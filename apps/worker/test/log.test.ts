@@ -1,0 +1,378 @@
+// POST /api/log: the append-only ascent ledger (spec §4.3, §5.0–5.2, §5.10, §7.2).
+import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_CONFIG } from '@vekt/engine';
+import { LogResponseSchema, type LogResponse, type LogSend } from '@vekt/shared';
+import { app, type Env } from '../src/index';
+import { isOpenAt, type OpenHours } from '../src/routes/log';
+import { d1, migratedDb } from './d1';
+
+const KEY = 'a'.repeat(32);
+const ORIGIN = 'http://localhost';
+const HOUR = 3_600_000;
+const GYM = { lat: 29.7712244, lng: -95.3774621 };
+const AT_GYM = { ...GYM, accuracy: 20 };
+const FAR = { lat: 29.8, lng: -95.5, accuracy: 20 }; // ~12 km away
+const HOURS: OpenHours = {
+  mon: ['06:00', '23:00'],
+  tue: ['06:00', '23:00'],
+  wed: ['06:00', '23:00'],
+  thu: ['06:00', '23:00'],
+  fri: ['06:00', '23:00'],
+  sat: ['08:00', '22:00'],
+  sun: ['08:00', '20:00'],
+};
+// Wednesday 18 Nov 2026, 12:00 in Houston (CST, UTC−6): the gym is open.
+const NOW = Date.UTC(2026, 10, 18, 18, 0, 0);
+const OLD_SET_END = NOW - 2 * HOUR;
+
+let db: DatabaseSync;
+let env: Env;
+let applied: unknown[][];
+let ipSeq = 0;
+
+function seed() {
+  db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
+    ('sst', 'sst', 'SST', 'America/Chicago', ${GYM.lat}, ${GYM.lng}, '${JSON.stringify(HOURS)}', '${JSON.stringify(DEFAULT_CONFIG)}')`);
+  db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
+    ('w1', 'sst', 'Arch', '[]', '{}', 0), ('w2', 'sst', 'Cave', '[]', '{}', 1)`);
+  db.exec(`insert into sets (id, wall_id, status, started_at, ended_at) values
+    ('s1', 'w1', 'turf', ${NOW - 20 * 24 * HOUR}, null),
+    ('s2', 'w2', 'archived', ${NOW - 40 * 24 * HOUR}, ${OLD_SET_END}),
+    ('s3', 'w2', 'fresh', ${OLD_SET_END}, null)`);
+  const climb = (id: string, set: string, grade: number | null, i: number) =>
+    `('${id}', '${set}', ${i}, 0, 0, '${grade === null ? 'V?' : `V${grade}`}', ${grade ?? 'null'}, '#000')`;
+  const rows = [
+    climb('v1', 's1', 1, 0),
+    climb('v1b', 's1', 1, 1),
+    climb('v5', 's1', 5, 2),
+    climb('ung', 's1', null, 3),
+    climb('v3a', 's1', 3, 4),
+    climb('v3b', 's1', 3, 5),
+    climb('v3c', 's1', 3, 6),
+    climb('v3d', 's1', 3, 7),
+    climb('old', 's2', 1, 0),
+    ...Array.from({ length: 31 }, (_, i) => climb(`bulk${i}`, 's1', 0, 10 + i)),
+  ];
+  db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color)
+    values ${rows.join(', ')}`);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  db = migratedDb();
+  seed();
+  applied = [];
+  const room = { applyAscents: async (a: unknown[]) => void applied.push(a) };
+  env = {
+    DB: d1(db),
+    ENVIRONMENT: 'preview',
+    KAYA_IMPORT_ENABLED: 'false',
+    BETTER_AUTH_SECRET: 's'.repeat(64),
+    PREVIEW_LOGIN_KEY: KEY,
+    GYM_ROOM: { idFromName: (n: string) => n, get: () => room },
+  } as unknown as Env;
+});
+
+afterEach(() => vi.useRealTimers());
+
+const post = (path: string, body: unknown, cookie?: string) =>
+  app.request(
+    `${ORIGIN}${path}`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: ORIGIN,
+        'cf-connecting-ip': `10.0.0.${++ipSeq}`,
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify(body),
+    },
+    env,
+  );
+
+/** A signed-in player who has passed the 13+ gate; returns the cookie header and user id. */
+async function player(name = 'Test Climber') {
+  const res = await post('/api/auth/preview', { key: KEY, name });
+  expect(res.status).toBe(200);
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  expect((await post('/api/me/profile', { displayName: name, birthYear: 1990 }, cookie)).status).toBe(200);
+  const { id } = db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  return { cookie, id };
+}
+
+const send = (climbId: string, over: Partial<LogSend> = {}): LogSend => ({
+  clientId: crypto.randomUUID(),
+  climbId,
+  isFlash: false,
+  isRepeat: false,
+  tappedAt: NOW - 60_000,
+  geo: AT_GYM,
+  ...over,
+});
+
+async function log(cookie: string, sends: LogSend[]): Promise<LogResponse> {
+  const res = await post('/api/log', { gym: 'sst', sends }, cookie);
+  expect(res.status).toBe(200);
+  return LogResponseSchema.parse(await res.json());
+}
+
+const count = (sql: string, ...args: (string | number)[]) =>
+  (db.prepare(`select count(*) as n from ${sql}`).get(...args) as { n: number }).n;
+
+const ascent = (clientId: string) =>
+  db.prepare('select * from ascents where client_id = ?').get(clientId) as Record<string, unknown>;
+
+describe('POST /api/log: auth and input', () => {
+  it('is 401 without a session and 403 before the profile is done', async () => {
+    expect((await post('/api/log', { gym: 'sst', sends: [send('v1')] })).status).toBe(401);
+    const res = await post('/api/auth/preview', { key: KEY, name: 'No Profile' });
+    const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const r = await post('/api/log', { gym: 'sst', sends: [send('v1')] }, cookie);
+    expect(r.status).toBe(403);
+    expect(await r.json()).toEqual({ error: 'profile_incomplete' });
+  });
+
+  it('is 400 on a bad body (0 or 41 sends, non-uuid clientId)', async () => {
+    const { cookie } = await player();
+    expect((await post('/api/log', { gym: 'sst', sends: [] }, cookie)).status).toBe(400);
+    const many = Array.from({ length: 41 }, () => send('v1'));
+    expect((await post('/api/log', { gym: 'sst', sends: many }, cookie)).status).toBe(400);
+    expect((await post('/api/log', { gym: 'sst', sends: [send('v1', { clientId: 'x' })] }, cookie)).status).toBe(400);
+  });
+});
+
+describe('POST /api/log: scoring a send', () => {
+  it('a verified at-tier send in hours: 100 points, kind at, counts, +10 XP, GymRoom told', async () => {
+    const { cookie, id } = await player();
+    const s = send('v1');
+    const body = await log(cookie, [s]);
+    expect(body.rejected).toEqual([]);
+    expect(body.accepted).toEqual([
+      { clientId: s.clientId, ascentId: expect.any(String), points: 100, kind: 'at', countsForTerritory: true },
+    ]);
+    expect(body.tier).toEqual({ tier: 'BASE', provisional: true });
+    expect(ascent(s.clientId)).toMatchObject({
+      user_id: id,
+      gym_id: 'sst',
+      wall_id: 'w1',
+      set_id: 's1',
+      source: 'vekt',
+      tier_at_send: 'BASE',
+      geo_status: 'verified',
+      counts_for_territory: 1,
+      is_repeat: 0,
+      reason: null,
+      hold_until: null,
+      logged_at: NOW,
+      effective_at: NOW - 60_000,
+    });
+    expect(db.prepare('select xp, kind, ref_id from xp_ledger where user_id = ?').all(id)).toEqual([
+      { xp: 10, kind: 'send', ref_id: body.accepted[0]!.ascentId },
+    ]);
+    expect(applied).toHaveLength(1);
+    expect(applied[0]).toEqual([expect.objectContaining({ id: body.accepted[0]!.ascentId, climbId: 'v1' })]);
+  });
+
+  it('a flash at tier is 120', async () => {
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { isFlash: true })]);
+    expect(body.accepted[0]).toMatchObject({ points: 120, kind: 'flash' });
+  });
+
+  it('an ungraded climb is saved with 0 points, no territory, reason ungraded, and still earns XP', async () => {
+    const { cookie, id } = await player();
+    const s = send('ung');
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 0, kind: 'ungraded', countsForTerritory: false, reason: 'ungraded' });
+    expect(ascent(s.clientId)).toMatchObject({ counts_for_territory: 0, reason: 'ungraded' });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(1);
+  });
+
+  it('a second send of the same climb in the same set is a repeat: 0 points, no XP', async () => {
+    const { cookie, id } = await player();
+    await log(cookie, [send('v1')]);
+    const again = send('v1');
+    const body = await log(cookie, [again, send('v1')]);
+    expect(body.accepted.map((a) => [a.points, a.kind])).toEqual([
+      [0, 'repeat'],
+      [0, 'repeat'],
+    ]);
+    expect(ascent(again.clientId)).toMatchObject({ is_repeat: 1, counts_for_territory: 1 });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(1);
+  });
+
+  it('an outlier send ≥ 2 tiers above placement is held for 24 h (nominal stretch points)', async () => {
+    const { cookie } = await player();
+    const s = send('v5');
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 130, kind: 'stretch', countsForTerritory: true, reason: 'held' });
+    expect(ascent(s.clientId)).toMatchObject({ reason: 'held', hold_until: NOW + 24 * HOUR, counts_for_territory: 1 });
+  });
+
+  it('an unknown climb is rejected and nothing is written', async () => {
+    const { cookie } = await player();
+    const s = send('nope');
+    const body = await log(cookie, [s]);
+    expect(body.accepted).toEqual([]);
+    expect(body.rejected).toEqual([{ clientId: s.clientId, reason: 'unknown_climb' }]);
+    expect(count('ascents')).toBe(0);
+  });
+
+  it('recomputes the tier after insert: four V3 sends place the player in CORE', async () => {
+    const { cookie, id } = await player();
+    const body = await log(cookie, ['v3a', 'v3b', 'v3c', 'v3d'].map((c) => send(c)));
+    // Each send was judged against the placement before this request (BASE): stretch.
+    expect(body.accepted.map((a) => a.kind)).toEqual(['stretch', 'stretch', 'stretch', 'stretch']);
+    expect(body.tier).toEqual({ tier: 'CORE', provisional: false });
+    expect(db.prepare('select tier, provisional, promoted_at from player_tiers where user_id = ?').get(id)).toEqual({
+      tier: 'CORE',
+      provisional: 0,
+      promoted_at: NOW,
+    });
+    // Next request: a V1 is now a warm-up.
+    expect((await log(cookie, [send('v1')])).accepted[0]).toMatchObject({ points: 25, kind: 'warmup' });
+  });
+});
+
+describe('Review Focus: the same offline queue posted twice', () => {
+  it('returns the original results, writes nothing new, no double XP', async () => {
+    const { cookie, id } = await player();
+    const sends = [send('v1'), send('v1b', { isFlash: true }), send('v5')];
+    const first = await log(cookie, sends);
+    const second = await log(cookie, sends);
+    expect(second).toEqual(first);
+    expect(count('ascents')).toBe(3);
+    expect(count('xp_ledger where user_id = ?', id)).toBe(3);
+  });
+
+  it('a clientId owned by another user is rejected without revealing that row', async () => {
+    const a = await player('First Climber');
+    const s = send('v1');
+    await log(a.cookie, [s]);
+    const b = await player('Second Climber');
+    const body = await log(b.cookie, [{ ...s, climbId: 'v1b' }]);
+    expect(body).toEqual({
+      accepted: [],
+      rejected: [{ clientId: s.clientId, reason: 'duplicate_client_id' }],
+      tier: { tier: 'BASE', provisional: true },
+    });
+    expect(count('ascents where user_id = ?', b.id)).toBe(0);
+  });
+});
+
+describe('Review Focus: the wall was reset before the queue synced', () => {
+  it('tapped before the set ended → saved on the old set as history only (old_set)', async () => {
+    const { cookie, id } = await player();
+    const s = send('old', { tappedAt: OLD_SET_END - 60_000 });
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 0, countsForTerritory: false, reason: 'old_set' });
+    expect(ascent(s.clientId)).toMatchObject({ set_id: 's2', wall_id: 'w2', counts_for_territory: 0, reason: 'old_set' });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(1); // history + XP
+  });
+
+  it('tapped after the set ended → rejected set_ended_before_tap, nothing saved', async () => {
+    const { cookie } = await player();
+    const s = send('old', { tappedAt: OLD_SET_END + 60_000 });
+    const body = await log(cookie, [s]);
+    expect(body.rejected).toEqual([{ clientId: s.clientId, reason: 'set_ended_before_tap' }]);
+    expect(count('ascents')).toBe(0);
+  });
+});
+
+describe('Review Focus: geolocation denied, timed out, or no GPS', () => {
+  it('geo null or far away → saved unverified, no territory, 0 points, still XP', async () => {
+    const { cookie, id } = await player();
+    const none = send('v1', { geo: null });
+    const far = send('v1b', { geo: FAR });
+    const body = await log(cookie, [none, far]);
+    for (const a of body.accepted) expect(a).toMatchObject({ points: 0, countsForTerritory: false, reason: 'unverified' });
+    expect(ascent(none.clientId)).toMatchObject({ geo_status: 'none', geo_json: null, reason: 'unverified' });
+    expect(ascent(far.clientId)).toMatchObject({ geo_status: 'unverified', geo_json: JSON.stringify(FAR) });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(2);
+  });
+});
+
+describe('Review Focus: the client clock is wrong', () => {
+  it('a future tappedAt is clamped to now and counts', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { tappedAt: NOW + 5 * HOUR });
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 100, countsForTerritory: true });
+    expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW, logged_at: NOW });
+  });
+
+  it('a tappedAt more than 24 h old is saved as history only (stale)', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { tappedAt: NOW - 25 * HOUR });
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 0, countsForTerritory: false, reason: 'stale' });
+    expect(ascent(s.clientId)).toMatchObject({ effective_at: NOW - 25 * HOUR, reason: 'stale' });
+  });
+
+  it('stale wins over every other reason (stale > old_set > outside_hours > unverified > ungraded)', async () => {
+    const { cookie } = await player();
+    // 25 h before NOW is Tuesday 11:00 CST (open), geo null, ungraded: stale is stored.
+    const body = await log(cookie, [send('ung', { tappedAt: NOW - 25 * HOUR, geo: null })]);
+    expect(body.accepted[0]!.reason).toBe('stale');
+    // In hours, unverified beats ungraded.
+    const b2 = await log(cookie, [send('ung', { geo: null })]);
+    expect(b2.accepted[0]!.reason).toBe('unverified');
+  });
+});
+
+describe('open hours (gym timezone)', () => {
+  it('a send outside hours, evaluated in Chicago time, earns no territory', async () => {
+    const { cookie } = await player();
+    // Wednesday 05:30 CST = 11:30 UTC: closed, though 11:30 UTC "looks" open.
+    vi.setSystemTime(Date.UTC(2026, 10, 18, 11, 30));
+    const body = await log(cookie, [send('v1', { tappedAt: Date.UTC(2026, 10, 18, 11, 30) })]);
+    expect(body.accepted[0]).toMatchObject({ points: 0, countsForTerritory: false, reason: 'outside_hours' });
+  });
+
+  it('outside_hours beats unverified', async () => {
+    const { cookie } = await player();
+    vi.setSystemTime(Date.UTC(2026, 10, 18, 11, 30));
+    const body = await log(cookie, [send('v1', { tappedAt: Date.UTC(2026, 10, 18, 11, 30), geo: null })]);
+    expect(body.accepted[0]!.reason).toBe('outside_hours');
+  });
+
+  it('isOpenAt follows DST: Sunday 08:00 opening on both sides of the change', () => {
+    // 1 Nov 2026, DST ends at 02:00: 13:30 UTC is 07:30 CST (closed), not 08:30 CDT.
+    expect(isOpenAt(Date.UTC(2026, 10, 1, 13, 30), 'America/Chicago', HOURS)).toBe(false);
+    expect(isOpenAt(Date.UTC(2026, 10, 1, 14, 30), 'America/Chicago', HOURS)).toBe(true);
+    // 8 Mar 2026, DST starts: 13:30 UTC is 08:30 CDT (open), not 07:30 CST.
+    expect(isOpenAt(Date.UTC(2026, 2, 8, 13, 30), 'America/Chicago', HOURS)).toBe(true);
+    // Closing time is exclusive; the weekday is the local one (Sat 22:00 CST = Sun 04:00 UTC).
+    expect(isOpenAt(Date.UTC(2026, 10, 22, 3, 59), 'America/Chicago', HOURS)).toBe(true);
+    expect(isOpenAt(Date.UTC(2026, 10, 22, 4, 0), 'America/Chicago', HOURS)).toBe(false);
+  });
+});
+
+describe('rate limits (counted in D1, per user)', () => {
+  it('a 6th request in one minute is HTTP 200 with every send rejected rate_limited', async () => {
+    const { cookie } = await player();
+    for (let i = 0; i < 5; i++) expect((await log(cookie, [send('v1')])).accepted).toHaveLength(1);
+    const s = [send('v1b'), send('v3a')];
+    const body = await log(cookie, s);
+    expect(body.accepted).toEqual([]);
+    expect(body.rejected).toEqual(s.map((x) => ({ clientId: x.clientId, reason: 'rate_limited' })));
+    expect(count('ascents where client_id in (?, ?)', s[0]!.clientId, s[1]!.clientId)).toBe(0);
+    // A minute later the same sends go through.
+    vi.setSystemTime(NOW + 61_000);
+    expect((await log(cookie, s)).accepted).toHaveLength(2);
+  });
+
+  it('caps sends at 30 per hour: the 31st is rejected rate_limited', async () => {
+    const { cookie } = await player();
+    const sends = Array.from({ length: 31 }, (_, i) => send(`bulk${i}`));
+    const body = await log(cookie, sends);
+    expect(body.accepted).toHaveLength(30);
+    expect(body.rejected).toEqual([{ clientId: sends[30]!.clientId, reason: 'rate_limited' }]);
+    // A replay of the accepted ones doesn't count against the cap again.
+    const again = await log(cookie, sends.slice(0, 30));
+    expect(again.accepted).toEqual(body.accepted);
+  });
+});

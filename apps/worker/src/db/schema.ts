@@ -149,6 +149,7 @@ export const ascents = sqliteTable(
     index('ascents_user_idx').on(t.userId, t.effectiveAt),
     index('ascents_climb_idx').on(t.climbId),
     index('ascents_set_user_idx').on(t.setId, t.userId),
+    index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
   ],
 );
 
@@ -345,4 +346,15 @@ export const previewLoginAttempts = sqliteTable(
     at: integer('at').notNull(),
   },
   (t) => [index('preview_login_attempts_ip_idx').on(t.ip, t.at)],
+);
+
+// POST /api/log submits, one row per accepted request, for the per-user requests-per-minute
+// limit (spec §5.10). Rows older than the window are pruned on each submit.
+export const logRequests = sqliteTable(
+  'log_requests',
+  {
+    userId: text('user_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('log_requests_user_idx').on(t.userId, t.at)],
 );

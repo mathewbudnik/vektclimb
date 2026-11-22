@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import pkg from '../package.json';
 import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
 import { gymRoutes } from './routes/gym';
+import { logRoutes, type LedgerAscent } from './routes/log';
 import { meRoutes } from './routes/me';
 
 export type Env = {
@@ -22,7 +23,10 @@ export type Env = {
   PREVIEW_LOGIN_KEY?: string;
 };
 
-export class GymRoom extends DurableObject {}
+export class GymRoom extends DurableObject {
+  /** New ledger rows from POST /api/log. No-op until the live gym state lands (Task 11). */
+  async applyAscents(_ascents: LedgerAscent[]): Promise<void> {}
+}
 
 export const app = new Hono<{ Bindings: Env }>();
 
@@ -31,6 +35,7 @@ app.use('/api/*', originCheck);
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);
 app.route('/api/me', meRoutes);
+app.route('/api/log', logRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));

@@ -16,6 +16,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./tiers": "./src/tiers.ts"
+    "./tiers": "./src/tiers.ts",
+    "./limits": "./src/limits.ts"
   }
 }

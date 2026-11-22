@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
+import { Payoff, type PayoffRun } from '../log/Payoff';
 import { SPRING_S, springEase } from '../design/spring';
 import { IsoWall } from './IsoWall';
 import { layoutLabels, type PlacedLabel } from './labels';
@@ -28,6 +29,9 @@ type Props = {
   tier: TierName;
   selectedWallId: string | null;
   onSelectWall: (id: string | null) => void;
+  /** The LOG payoff playing on a wall, if any. */
+  payoff?: PayoffRun | null;
+  onPayoffDone?: () => void;
 };
 
 /** Screen space kept clear for the tier selector (top) and the readout (bottom). */
@@ -148,7 +152,7 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * selected wall lifted 6 px, and the callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: Props) {
+export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone }: Props) {
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageA = useRef<HTMLDivElement>(null);
@@ -474,6 +478,7 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: 
   }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf]);
 
   const liftWall = liftId ? payload.walls.find((w) => w.id === liftId) : undefined;
+  const payoffWall = payoff ? payload.walls.find((w) => w.id === payoff.wallId) : undefined;
   const k = committed?.k ?? 1;
   const worldStyle = { ['--ik' as string]: String(1 / k) };
 
@@ -546,6 +551,17 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: 
               </g>
             </svg>
             <Callouts labels={labels} selected={selectedWallId} />
+            {payoffWall && payoff && (
+              <Payoff
+                key={payoff.id}
+                run={payoff}
+                wall={payoffWall}
+                view={committed}
+                lift={reduced ? 0 : LIFT_PX}
+                reduced={reduced}
+                onDone={() => onPayoffDone?.()}
+              />
+            )}
           </div>
         </>
       )}

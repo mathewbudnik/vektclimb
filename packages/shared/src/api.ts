@@ -1,8 +1,10 @@
 // API contracts shared by the worker (validation) and the web app (types).
 import { z } from 'zod';
+import { LOG_MAX_SENDS } from './limits';
 import { TIERS } from './tiers';
 
 export { TIERS, type TierName } from './tiers';
+export { LOG_MAX_SENDS } from './limits';
 export const TierSchema = z.enum(TIERS);
 
 /** `:slug` path param. Lowercase letters, digits and dashes. */
@@ -112,3 +114,56 @@ export const ProvidersSchema = z.object({ google: z.boolean(), magicLink: z.bool
 
 export type Me = z.infer<typeof MeSchema>;
 export type Providers = z.infer<typeof ProvidersSchema>;
+
+// ---------- POST /api/log (spec §4.3, §5.10, §7.2) ----------
+
+
+export const GeoFixSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracy: z.number().min(0).max(100_000),
+});
+
+export const LogSendSchema = z.object({
+  /** Client-made UUID; the server dedupes on it, so a retried queue never double-counts. */
+  clientId: z.uuid(),
+  climbId: z.string().min(1).max(64),
+  isFlash: z.boolean(),
+  isRepeat: z.boolean(),
+  /** When LOG was pressed (epoch ms). The server clamps future times to now. */
+  tappedAt: z.number().int().min(0),
+  geo: GeoFixSchema.nullable(),
+});
+
+export const LogRequestSchema = z.object({
+  gym: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  sends: z.array(LogSendSchema).min(1).max(LOG_MAX_SENDS),
+});
+
+/** Why a saved send earns no territory, or (`held`) not yet. First that applies, in this order. */
+export const LOG_REASONS = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
+export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id'] as const;
+
+export const LogResponseSchema = z.object({
+  accepted: z.array(
+    z.object({
+      clientId: z.string(),
+      ascentId: z.string(),
+      /** Nominal points (before the warm-up cap and territory); 0 when it doesn't count or repeats. */
+      points: z.number(),
+      kind: z.enum(['at', 'flash', 'stretch', 'warmup', 'repeat', 'ungraded']),
+      countsForTerritory: z.boolean(),
+      reason: z.enum(LOG_REASONS).optional(),
+    }),
+  ),
+  /** Not saved. `rate_limited` sends stay queued on the client and retry later. */
+  rejected: z.array(z.object({ clientId: z.string(), reason: z.enum(LOG_REJECT_REASONS) })),
+  tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
+});
+
+export type GeoFix = z.infer<typeof GeoFixSchema>;
+export type LogSend = z.infer<typeof LogSendSchema>;
+export type LogRequest = z.infer<typeof LogRequestSchema>;
+export type LogResponse = z.infer<typeof LogResponseSchema>;
+export type LogAccepted = LogResponse['accepted'][number];
+export type LogReason = (typeof LOG_REASONS)[number];

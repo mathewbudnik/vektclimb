@@ -1,10 +1,12 @@
-import type { GymClimb, GymWall, LayerStateDTO } from '@vekt/shared';
+import type { GymClimb, GymPayload, GymWall, LayerStateDTO, LogSend } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Chip, type ChipState } from '../design/Chip';
 import { LogButton } from '../design/LogButton';
 import { ditherFill } from '../design/patterns';
+import { predictPoints } from '../log/Payoff';
+import { getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useMe } from '../session';
 import type { Box, TierName } from './model';
 
@@ -40,7 +42,10 @@ type Props = {
   tier: TierName;
   inTier: (c: GymClimb) => boolean;
   layer: LayerStateDTO | undefined;
+  bands: GymPayload['gym']['config']['tierBands'];
   onClose: () => void;
+  /** LOG pressed: play the payoff on this wall with the locally predicted points. */
+  onPayoff: (wallId: string, points: number) => void;
 };
 
 const fmtDate = (ms: number) =>
@@ -66,10 +71,10 @@ function controlFill(wall: GymWall, layer: LayerStateDTO | undefined): string {
 
 /**
  * The wall sheet: name, set date, this tier's control as dither density, the holder,
- * the climbs left to right as chips, and the action dock. Read-only for now: chip taps
- * toggle here only; LOG stays off until logging ships, and signed-out players get a way in.
+ * the climbs left to right as chips, and the action dock. Chips cycle idle → sent → flash;
+ * LOG queues the marked sends, plays the payoff and syncs. Signed-out players get a way in.
  */
-export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props) {
+export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, onPayoff }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -122,7 +127,9 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
         tier={tier}
         inTier={inTier}
         layer={layer}
+        bands={bands}
         onClose={onClose}
+        onPayoff={onPayoff}
         titleId={titleId}
         onDragStart={(e) => !wide && drag.start(e)}
       />
@@ -130,28 +137,49 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
   );
 }
 
-/** Beside the disabled LOG: sign in (or finish the profile) first, otherwise say logging is on its way. */
-function DockNote() {
-  const me = useMe();
-  if (me.isPending) return null;
-  if (!me.data?.profileComplete) {
-    return (
-      <div className="flex flex-col items-start gap-1">
-        <Link
-          to="/onboarding"
-          className="vekt-press vekt-display inline-flex h-11 items-center border border-fg px-4 text-[15px] tracking-[0.04em]"
-        >
-          {me.data ? 'FINISH PROFILE TO LOG' : 'SIGN IN TO LOG'}
-        </Link>
-        <p className="text-[13px] leading-[1.35] text-fg-muted">Taps here aren’t saved yet.</p>
-      </div>
-    );
-  }
+/** Signed out or profile not done: the way in, beside a disabled LOG. */
+function SignInNote({ signedIn }: { signedIn: boolean }) {
   return (
-    <p className="max-w-[26ch] text-[13px] leading-[1.35] text-fg-muted">
-      Logging opens next. Taps here aren’t saved yet.
-    </p>
+    <div className="flex flex-col items-start gap-1">
+      <Link
+        to="/onboarding"
+        className="vekt-press vekt-display inline-flex h-11 items-center border border-fg px-4 text-[15px] tracking-[0.04em]"
+      >
+        {signedIn ? 'FINISH PROFILE TO LOG' : 'SIGN IN TO LOG'}
+      </Link>
+      <p className="text-[13px] leading-[1.35] text-fg-muted">Taps here aren’t saved yet.</p>
+    </div>
   );
+}
+
+/** The last LOG from this sheet: points (predicted, then the server's), and how it stands. */
+type LogResult = { sends: number; points: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
+
+const STATE_TEXT: Record<LogResult['state'], string> = {
+  syncing: 'SYNCING',
+  queued: 'QUEUED',
+  saved: 'SAVED',
+  failed: 'NOT SAVED',
+};
+
+/** Why some of this LOG earned no territory, in the system's voice. */
+function notices(r: LogResult): { code: string; text: string }[] {
+  if (r.state === 'failed') {
+    return [{ code: 'NOT SAVED // STORAGE BLOCKED', text: 'This browser wouldn’t store the sends. Tap them again and retry.' }];
+  }
+  if (r.outcome?.status !== 'synced') return [];
+  const { accepted, rejected } = r.outcome;
+  const out: { code: string; text: string }[] = [];
+  if (accepted.some((a) => a.reason === 'unverified')) {
+    out.push({ code: 'UNVERIFIED // LOCATION', text: 'Saved to your history, but no territory: your phone didn’t confirm you’re at the gym.' });
+  }
+  if (accepted.some((a) => a.reason === 'outside_hours')) {
+    out.push({ code: 'OUTSIDE HOURS', text: 'Saved to your history, but no territory: it only counts while the gym is open.' });
+  }
+  if (rejected.some((x) => x.reason === 'set_ended_before_tap')) {
+    out.push({ code: 'NEW SET', text: 'This wall was reset before these sends were tapped, so they weren’t saved.' });
+  }
+  return out;
 }
 
 function SheetContent({
@@ -160,11 +188,53 @@ function SheetContent({
   tier,
   inTier,
   layer,
+  bands,
   onClose,
+  onPayoff,
   titleId,
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
+  const [result, setResult] = useState<LogResult | null>(null);
+  const me = useMe();
+  const { log } = useLogQueue();
+  const canLog = me.data?.profileComplete === true;
+
+  async function onLog() {
+    const picks = climbs
+      .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
+      .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash' }));
+    if (picks.length === 0 || !me.data) return;
+    const tappedAt = Date.now();
+    // Payoff first, from the local engine pass: nothing waits on GPS or the network.
+    const points = predictPoints(picks, me.data.tier.tier, bands);
+    onPayoff(wall.id, points);
+    setMarks({});
+    setResult({ sends: picks.length, points, state: 'syncing' });
+
+    const geo = await getFix();
+    const sends: LogSend[] = picks.map(({ climb, isFlash }) => ({
+      clientId: crypto.randomUUID(),
+      climbId: climb.id,
+      isFlash,
+      isRepeat: false,
+      tappedAt,
+      geo,
+    }));
+    let outcome: LogOutcome;
+    try {
+      outcome = await log(sends);
+    } catch {
+      setResult({ sends: picks.length, points, state: 'failed' });
+      return;
+    }
+    setResult(
+      outcome.status === 'synced'
+        ? // The server's number replaces the prediction, quietly.
+          { sends: picks.length, points: outcome.accepted.reduce((s, a) => s + a.points, 0), state: 'saved', outcome }
+        : { sends: picks.length, points, state: 'queued', outcome },
+    );
+  }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const picked = Object.values(marks).filter((s) => s !== 'idle').length;
@@ -232,9 +302,32 @@ function SheetContent({
         )}
       </div>
 
+      {result && notices(result).length > 0 && (
+        <div role="status" data-log-notice className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
+          {notices(result).map((n) => (
+            <div key={n.code} className="flex flex-col gap-0.5 [&+&]:mt-2">
+              <p className="vekt-mono text-[11px] tracking-[0.06em]">{n.code}</p>
+              <p className="max-w-[44ch] text-[13px] leading-[1.35]">{n.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
       <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-3 lg:px-6 lg:py-4">
-        <LogButton count={picked} disabled />
-        <DockNote />
+        <LogButton count={picked} disabled={!canLog} onPress={onLog} />
+        {me.isPending ? null : !canLog ? (
+          <SignInNote signedIn={Boolean(me.data)} />
+        ) : result ? (
+          <p data-log-result aria-live="polite" className="vekt-mono flex flex-col gap-1 text-[13px] tracking-[0.04em]">
+            <span className="text-[22px] leading-none font-medium tabular-nums">+{result.points}</span>
+            <span className="text-fg-muted">
+              {String(result.sends).padStart(2, '0')} SENT // {STATE_TEXT[result.state]}
+            </span>
+          </p>
+        ) : (
+          <p className="vekt-mono max-w-[24ch] text-[11px] leading-[1.5] tracking-[0.06em] text-fg-muted">
+            TAP WHAT YOU SENT // TWICE = FLASH
+          </p>
+        )}
       </footer>
     </>
   );

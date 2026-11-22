@@ -44,9 +44,17 @@ export function d1(db: DatabaseSync): D1Database {
   };
   return {
     prepare: (sql: string) => stmt(sql),
+    // Like D1, a batch is one transaction: any failing statement rolls the whole batch back.
     batch: async (stmts: { run: () => Promise<unknown>; all: () => Promise<unknown> }[]) => {
       const out = [];
-      for (const s of stmts) out.push(await s.all());
+      db.exec('BEGIN');
+      try {
+        for (const s of stmts) out.push(await s.all());
+        db.exec('COMMIT');
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
       return out;
     },
   } as unknown as D1Database;

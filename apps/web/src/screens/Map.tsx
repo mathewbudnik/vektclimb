@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
+import type { PayoffRun } from '../log/Payoff';
 import { GymMap } from '../map/GymMap';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
@@ -75,6 +76,13 @@ export function MapScreen() {
   const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
+  const [payoff, setPayoff] = useState<PayoffRun | null>(null);
+  const payoffSeq = useRef(0);
+  const startPayoff = useCallback(
+    (wallId: string, points: number) => setPayoff({ id: ++payoffSeq.current, wallId, points }),
+    [],
+  );
+  const endPayoff = useCallback(() => setPayoff(null), []);
   const wide = useWide();
 
   // When the sheet closes, focus goes back to the wall it was opened from.
@@ -131,7 +139,15 @@ export function MapScreen() {
       <div className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
         <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide}>
-        <GymMap payload={payload} layers={layers} tier={tier} selectedWallId={selected} onSelectWall={setSelected} />
+        <GymMap
+          payload={payload}
+          layers={layers}
+          tier={tier}
+          selectedWallId={selected}
+          onSelectWall={setSelected}
+          payoff={payoff}
+          onPayoffDone={endPayoff}
+        />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
             <TierSelector tier={tier} onChange={setTier} bands={derived.labels} counts={derived.counts} />
@@ -147,7 +163,9 @@ export function MapScreen() {
               tier={tier}
               inTier={inTier}
               layer={layers.find((l) => l.tier === tier && (l.unitId === wall.id || l.unitId === wall.regionId))}
+              bands={derived.bands}
               onClose={close}
+              onPayoff={startPayoff}
             />
           )}
         </AnimatePresence>

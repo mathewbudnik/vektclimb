@@ -4,6 +4,7 @@ import { useLayoutEffect } from 'react';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { TabBar, themeForPath } from './design/TabBar';
+import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { CrewScreen } from './screens/Crew';
 import { MapScreen } from './screens/Map';
 import { LinkKayaScreen, OnboardingScreen } from './screens/Onboarding';
@@ -20,15 +21,18 @@ function Shell() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <DitherDefs />
-      <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
-        <main className="flex min-h-0 flex-col p-3 lg:order-2 lg:p-6">
-          <Outlet />
-        </main>
-        <div className="lg:order-1">
-          <TabBar />
+      <LogQueueProvider>
+        <DitherDefs />
+        <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
+          <main className="flex min-h-0 flex-col p-3 lg:order-2 lg:p-6">
+            <Outlet />
+          </main>
+          <div className="relative lg:order-1">
+            <QueueBanner />
+            <TabBar />
+          </div>
         </div>
-      </div>
+      </LogQueueProvider>
     </MotionConfig>
   );
 }
