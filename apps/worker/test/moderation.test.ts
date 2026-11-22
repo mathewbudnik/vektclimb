@@ -17,6 +17,9 @@ describe('isClean', () => {
     's h i t', 'sh it', 'f u c k', 'c-u-n-t',
     // look-alike exceptions don't hide a root next to them
     'shitass', 'shitakeshit', 'torpedofuck',
+    // one 1–2 letter piece next to a longer one
+    'f uck', 'fuc k', 'F.uck', 'Fuc.k', 'bi tch', 'b itch', 'bitc h', 'cun t', 'c unt', 'shi t', 's hit', 'wh ore',
+    'ped o',
   ])('blocks %s', (s) => {
     expect(isClean(s)).toBe(false);
   });
@@ -32,6 +35,9 @@ describe('isClean', () => {
     // roots inside real names
     'Yamashita', 'Kinoshita', 'Matsushita', 'Morishita', 'Shitara', 'Hashitani', 'Dickerson', 'Dickey', 'Cockrell',
     'Slutsky', 'Pedone', 'Stitson', 'Petits', 'Rapeyre', 'Speedo', 'Torpedos', 'Grapey', 'Pornic', 'Petitjean',
+    'Bass Hole', 'Zoë B',
+    // two-word names with a short particle; an exception at a word's edge doesn't join
+    'Jo Ann', 'Al Pacino', 'De Luca', 'Le Bon', 'Mo Shah', 'Kinoshita S',
   ])(
     'allows %s',
     (s) => {

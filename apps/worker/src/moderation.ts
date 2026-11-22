@@ -5,7 +5,8 @@
 // leetspeak all map to plain a–z. CamelCase is split into words ("BigShit"). Then:
 // - ROOTS: caught anywhere inside a word, so compounds count ("shitlord", "pedobear"), with
 //   doubled letters collapsed ("fucck", "biitch"). Words are checked one at a time ("Josh Ito"
-//   is fine); only runs of 1–2 letter pieces are joined first ("s h i t", "sh it", "F.u_c-k").
+//   is fine); only runs of 1–2 letter pieces are joined, to each other and to the words beside
+//   them ("s h i t", "F.u_c-k", "f uck", "wh ore").
 // - EXCEPTION_PARTS: real names and words that contain a root ("Scunthorpe", "Therapist",
 //   "Yamashita"). Each match is cut out of the word, then the pieces left are checked, so
 //   "torpedos" passes but "torpedofuck" and "shitakeshit" don't.
@@ -82,16 +83,28 @@ const hasRoot = (letters: string) =>
     return [v0, v1, v2].some((v) => v!.includes(r)) || (collapse(r, 2, '$1') === r && v3!.includes(r));
   });
 
-/** Words to check for roots: each word, plus each run of 2+ neighbouring 1–2 letter pieces joined. */
+/** A word split around its exception parts; the first/last piece is '' when an exception sits at that edge. */
+const cutExceptions = (w: string) => w.replace(EXCEPTION_PARTS, ' ').split(' ');
+
+/**
+ * Words to check for roots: each word, plus each run of 1–2 letter pieces joined, on its own and
+ * with the edge of the word on either side ("s h i t", "f uck", "wh ore", "bi tch"). Only the part of
+ * a neighbour outside its exception parts joins, so "Kinoshita S" doesn't become "shitas".
+ */
 function rootCandidates(tokens: string[]): string[] {
   const out = [...tokens];
-  let run: string[] = [];
-  for (const t of [...tokens, '']) {
-    if (t.length >= 1 && t.length <= 2) run.push(t);
-    else {
-      if (run.length >= 2) out.push(run.join(''));
-      run = [];
+  for (let i = 0; i < tokens.length; ) {
+    let j = i;
+    while (j < tokens.length && tokens[j]!.length <= 2) j++;
+    if (j === i) {
+      i++;
+      continue;
     }
+    const run = tokens.slice(i, j).join('');
+    const before = i > 0 ? cutExceptions(tokens[i - 1]!).at(-1)! : '';
+    const after = j < tokens.length ? cutExceptions(tokens[j]!)[0]! : '';
+    out.push(run, before + run, run + after, before + run + after);
+    i = j;
   }
   return out;
 }
