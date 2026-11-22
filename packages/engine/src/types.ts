@@ -17,3 +17,53 @@ export interface GymConfig {
   xpPerSend: number;
   regionThresholdPx: number;
 }
+
+export interface Climb {
+  id: string;
+  wallId: string;
+  setId: string;
+  grade: number;
+  spatialIndex: number;
+  holdColor: string;
+  styleTags: string[];
+}
+
+export interface Wall {
+  id: string;
+  regionId: string | null;
+}
+
+export interface Ascent {
+  id: string;
+  userId: string;
+  climbId: string;
+  wallId: string;
+  setId: string;
+  tierAtSend: Tier;
+  isFlash: boolean;
+  isRepeat: boolean;
+  effectiveAt: number;
+  countsForTerritory: boolean;
+}
+
+/** unit id (wall or region) + tier */
+export type LayerKey = `${string}:${Tier}`;
+
+export interface Standing {
+  userId: string;
+  raw: number;
+  live: number;
+  multiplier: number;
+  lastActivityAt: number;
+}
+
+export interface LayerState {
+  key: LayerKey;
+  unit: string;
+  tier: Tier;
+  standings: Standing[];
+  holder: string | null;
+  heldPct: number;
+  contested: boolean;
+  fading: boolean;
+}

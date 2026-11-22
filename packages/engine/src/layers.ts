@@ -1,0 +1,132 @@
+import type { Ascent, Climb, GymConfig, LayerKey, LayerState, Standing, Tier, Wall } from './types';
+import { tierForGrade } from './tiers';
+import { sendPoints } from './points';
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
+export function layerUnitFor(
+  wallId: string,
+  tier: Tier,
+  climbs: Climb[],
+  walls: Wall[],
+  cfg: GymConfig,
+): string {
+  const n = climbs.filter((c) => c.wallId === wallId && tierForGrade(c.grade, cfg) === tier).length;
+  if (n >= cfg.thinLayerMin) return wallId;
+  return walls.find((w) => w.id === wallId)?.regionId ?? wallId;
+}
+
+export function fadeMultiplier(lastActivityAt: number, now: number, cfg: GymConfig): number {
+  const past = now - lastActivityAt - cfg.shieldHours * HOUR_MS;
+  if (past <= 0) return 1;
+  return Math.max(0, 1 - (cfg.fadePerDay * past) / DAY_MS);
+}
+
+interface Acc {
+  raw: number;
+  last: number;
+}
+
+export function scoreLayers(args: {
+  ascents: Ascent[];
+  climbs: Climb[];
+  walls: Wall[];
+  cfg: GymConfig;
+  now: number;
+  turfStartAt: Record<string, number | null>;
+}): Map<LayerKey, LayerState> {
+  const { ascents, climbs, walls, cfg, now, turfStartAt } = args;
+  const climbById = new Map(climbs.map((c) => [c.id, c]));
+  const unitCache = new Map<string, string>();
+  const unitFor = (wallId: string, tier: Tier): string => {
+    const k = `${wallId}|${tier}`;
+    let u = unitCache.get(k);
+    if (u === undefined) {
+      u = layerUnitFor(wallId, tier, climbs, walls, cfg);
+      unitCache.set(k, u);
+    }
+    return u;
+  };
+
+  const eligible = ascents
+    .filter((a) => a.countsForTerritory && a.effectiveAt <= now && climbById.has(a.climbId))
+    .filter((a) => turfStartAt[climbById.get(a.climbId)!.setId] !== null)
+    .sort((a, b) => a.effectiveAt - b.effectiveAt);
+
+  const activityAt = (a: Ascent, setId: string): number => {
+    const flip = turfStartAt[setId];
+    return flip === undefined || flip === null ? a.effectiveAt : Math.max(a.effectiveAt, flip);
+  };
+
+  // layerKey -> userId -> accumulator
+  const layers = new Map<LayerKey, { unit: string; tier: Tier; users: Map<string, Acc> }>();
+  const touch = (key: LayerKey, unit: string, tier: Tier, userId: string, pts: number, at: number) => {
+    let l = layers.get(key);
+    if (!l) layers.set(key, (l = { unit, tier, users: new Map() }));
+    const acc = l.users.get(userId);
+    if (!acc) l.users.set(userId, { raw: pts, last: at });
+    else {
+      acc.raw += pts;
+      if (at > acc.last) acc.last = at;
+    }
+  };
+
+  const scored = new Set<string>();
+  const warmups = new Map<string, number>();
+  const repeats: { a: Ascent; wallId: string; setId: string }[] = [];
+
+  for (const a of eligible) {
+    const c = climbById.get(a.climbId)!;
+    const dupKey = `${a.userId}|${c.id}|${c.setId}`;
+    if (a.isRepeat || scored.has(dupKey)) {
+      repeats.push({ a, wallId: c.wallId, setId: c.setId });
+      continue;
+    }
+    scored.add(dupKey);
+    const unit = unitFor(c.wallId, a.tierAtSend);
+    const key = `${unit}:${a.tierAtSend}` as LayerKey;
+    const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, a.isFlash, cfg);
+    let pts = points;
+    if (kind === 'warmup') {
+      const wk = `${a.userId}|${c.wallId}|${c.setId}`;
+      const n = warmups.get(wk) ?? 0;
+      warmups.set(wk, n + 1);
+      if (n >= cfg.points.warmupCapPerWall) pts = 0;
+    }
+    touch(key, unit, a.tierAtSend, a.userId, pts, activityAt(a, c.setId));
+  }
+
+  // Repeats: 0 points, activity only where the user already has a standing.
+  for (const { a, wallId, setId } of repeats) {
+    const unit = unitFor(wallId, a.tierAtSend);
+    const key = `${unit}:${a.tierAtSend}` as LayerKey;
+    if (layers.get(key)?.users.has(a.userId)) {
+      touch(key, unit, a.tierAtSend, a.userId, 0, activityAt(a, setId));
+    }
+  }
+
+  const out = new Map<LayerKey, LayerState>();
+  for (const [key, l] of layers) {
+    const standings: Standing[] = [...l.users].map(([userId, acc]) => {
+      const multiplier = fadeMultiplier(acc.last, now, cfg);
+      return { userId, raw: acc.raw, live: acc.raw * multiplier, multiplier, lastActivityAt: acc.last };
+    });
+    standings.sort((x, y) => y.live - x.live || y.lastActivityAt - x.lastActivityAt);
+    const top = standings[0];
+    if (!top) continue;
+    const sum = standings.reduce((s, x) => s + x.live, 0);
+    const second = standings[1];
+    out.set(key, {
+      key,
+      unit: l.unit,
+      tier: l.tier,
+      standings,
+      holder: top.live > 0 ? top.userId : null,
+      heldPct: sum > 0 ? top.live / sum : 0,
+      contested: top.live > 0 && !!second && second.live >= (1 - cfg.contestedWithin) * top.live,
+      fading: top.live > 0 && top.multiplier < 1,
+    });
+  }
+  return out;
+}
