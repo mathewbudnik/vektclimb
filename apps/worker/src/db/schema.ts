@@ -5,10 +5,10 @@
 // owns its own `user`/`session`/`account`/`verification` tables (added later),
 // so VEKT never collides with them.
 import { sql } from 'drizzle-orm';
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const bool = (name: string) => integer(name, { mode: 'boolean' });
-const now = sql`(unixepoch('subsec') * 1000)`;
+const now = sql`(CAST(unixepoch('subsec') * 1000 AS INTEGER))`;
 
 // ---------- gym entities (rebuilt by the snapshot importer / sync) ----------
 
@@ -91,6 +91,7 @@ export const climbs = sqliteTable(
     faName: text('fa_name'),
     faAt: integer('fa_at'),
     kayaAscentTotal: integer('kaya_ascent_total'),
+    removedAt: integer('removed_at'), // set when the climb leaves Plastic; ledger rows keep pointing here
   },
   (t) => [index('climbs_set_idx').on(t.setId), index('climbs_source_idx').on(t.sourceId)],
 );
@@ -118,6 +119,8 @@ export const playerTiers = sqliteTable(
 );
 
 // ---------- ledgers (append-only; only `ascents.hold_until` clears by time) ----------
+// Triggers (migrations/0002_ledger_guards.sql) abort UPDATE/DELETE on xp_ledger and
+// bank_events, and DELETE on ascents.
 
 export const ascents = sqliteTable(
   'ascents',
@@ -145,6 +148,7 @@ export const ascents = sqliteTable(
     index('ascents_gym_set_idx').on(t.gymId, t.setId),
     index('ascents_user_idx').on(t.userId, t.effectiveAt),
     index('ascents_climb_idx').on(t.climbId),
+    index('ascents_set_user_idx').on(t.setId, t.userId),
   ],
 );
 
@@ -210,6 +214,8 @@ export const crewMembers = sqliteTable(
   (t) => [primaryKey({ columns: [t.crewId, t.userId] })],
 );
 
+export const REACTION_KINDS = ['SEND', 'BURL', 'CLEAN', 'RESPECT'] as const;
+
 export const reactions = sqliteTable(
   'reactions',
   {
@@ -217,10 +223,14 @@ export const reactions = sqliteTable(
     userId: text('user_id').notNull().references(() => players.id),
     targetType: text('target_type', { enum: ['ascent', 'banner', 'fa'] }).notNull(),
     targetId: text('target_id').notNull(), // ascent id, banner id, or climb id (FA)
-    kind: text('kind').notNull(), // one of the fixed reaction set, validated by the API
+    kind: text('kind', { enum: REACTION_KINDS }).notNull(),
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [uniqueIndex('reactions_uq').on(t.userId, t.targetType, t.targetId, t.kind)],
+  (t) => [
+    uniqueIndex('reactions_uq').on(t.userId, t.targetType, t.targetId, t.kind),
+    index('reactions_target_idx').on(t.targetType, t.targetId),
+    check('reactions_kind_check', sql`kind IN ('SEND', 'BURL', 'CLEAN', 'RESPECT')`),
+  ],
 );
 
 // ---------- integrations / ops ----------
@@ -254,4 +264,12 @@ export const events = sqliteTable(
     createdAt: integer('created_at').notNull().default(now),
   },
   (t) => [index('events_name_idx').on(t.name, t.createdAt)],
+);
+
+// Seed guard: the snapshot seed inserts count(ascents for the gym) here first, so the
+// CHECK aborts the whole seed once any ledger row exists. Always empty.
+export const seedGuard = sqliteTable(
+  'seed_guard',
+  { ascents: integer('ascents').notNull() },
+  (t) => [check('seed_only_no_ascents', sql`ascents = 0`)],
 );

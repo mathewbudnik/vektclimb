@@ -21,8 +21,17 @@ function freshDb() {
   return db;
 }
 
-// D1 runs a --file import as one transaction; mirror that here.
-const seed = (db: DatabaseSync, sql: string) => db.exec(`BEGIN;\n${sql}\nCOMMIT;`);
+// D1 runs a --file import as one transaction; mirror that here (rollback on error).
+const seed = (db: DatabaseSync, sql: string) => {
+  db.exec('BEGIN;');
+  try {
+    db.exec(sql);
+    db.exec('COMMIT;');
+  } catch (e) {
+    db.exec('ROLLBACK;');
+    throw e;
+  }
+};
 
 type Row = Record<string, unknown>;
 const all = (db: DatabaseSync, q: string) => db.prepare(q).all() as Row[];
@@ -109,19 +118,75 @@ describe('buildSeedSql (2-wall fixture)', () => {
     }
   });
 
-  it('is idempotent and never touches players or ascents', () => {
+  it('is re-runnable before play starts and never touches players', () => {
+    const db2 = freshDb();
+    seed(db2, sql);
+    db2.exec(`insert into players (id, display_name) values ('u1', 'Ada');`);
+    seed(db2, sql);
+    expect(all(db2, 'select count(*) n from climbs')[0]!.n).toBe(22);
+    expect(all(db2, 'select count(*) n from walls')[0]!.n).toBe(2);
+    expect(all(db2, 'select count(*) n from gyms')[0]!.n).toBe(1);
+    expect(all(db2, 'select count(*) n from players')[0]!.n).toBe(1);
+  });
+
+  it('is seed-only: with an ascent present it aborts, says why, and changes nothing', () => {
     const db2 = freshDb();
     seed(db2, sql);
     db2.exec(`insert into players (id, display_name) values ('u1', 'Ada');
       insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send,
         logged_at, effective_at, geo_status, counts_for_territory)
       values ('a1', 'c1', 'u1', 'sst-c2240201', 'sst-s71296', 'sst-w4500', 'sst', 'vekt', 'CORE', 1, 1, 'verified', 1);`);
-    seed(db2, sql);
+    const renamed = buildSeedSql({ ...snap, walls: snap.walls.map((w) => ({ ...w, name: `${w.name}!` })) });
+    expect(() => seed(db2, renamed)).toThrow(/seed_only_no_ascents/);
+    expect(all(db2, 'select name from walls order by name').map((r) => r.name)).toEqual(['Zone 13', 'Zone 14']);
     expect(all(db2, 'select count(*) n from climbs')[0]!.n).toBe(22);
-    expect(all(db2, 'select count(*) n from walls')[0]!.n).toBe(2);
-    expect(all(db2, 'select count(*) n from gyms')[0]!.n).toBe(1);
     expect(all(db2, 'select count(*) n from ascents')[0]!.n).toBe(1);
-    expect(all(db2, 'select count(*) n from players')[0]!.n).toBe(1);
+    expect(all(db2, 'select count(*) n from seed_guard')[0]!.n).toBe(0);
+  });
+
+  it('maps stripped climbs to removed_at = capturedAt', () => {
+    const db3 = freshDb();
+    seed(db3, buildSeedSql({ ...snap, climbs: snap.climbs.map((c, i) => ({ ...c, stripped: i === 0 })) }));
+    expect(all(db3, `select removed_at from climbs where source_id = '${snap.climbs[0]!.sourceId}'`)[0]).toEqual({
+      removed_at: Date.parse(snap.gym.capturedAt),
+    });
+    expect(all(db3, 'select count(*) n from climbs where removed_at is null')[0]!.n).toBe(21);
+  });
+});
+
+describe('schema guards', () => {
+  const db = freshDb();
+  seed(db, buildSeedSql(snap));
+  db.exec(`insert into players (id, display_name) values ('u1', 'Ada');
+    insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send,
+      logged_at, effective_at, geo_status, counts_for_territory)
+    values ('a1', 'c1', 'u1', 'sst-c2240201', 'sst-s71296', 'sst-w4500', 'sst', 'vekt', 'CORE', 1, 1, 'verified', 1);
+    insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x1', 'u1', 'sst', 10, 'send', 'a1', 1);
+    insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('b1', 'sst-s71296', 'CORE', 'u1', 70, 'pool70', 1);`);
+
+  it('xp_ledger and bank_events reject UPDATE and DELETE', () => {
+    expect(() => db.exec(`delete from xp_ledger where id = 'x1'`)).toThrow(/append-only/);
+    expect(() => db.exec(`update xp_ledger set xp = 99`)).toThrow(/append-only/);
+    expect(() => db.exec(`delete from bank_events`)).toThrow(/append-only/);
+    expect(() => db.exec(`update bank_events set xp = 99`)).toThrow(/append-only/);
+    expect(all(db, 'select xp from xp_ledger')).toEqual([{ xp: 10 }]);
+  });
+
+  it('ascents reject DELETE but allow clearing hold_until', () => {
+    expect(() => db.exec(`delete from ascents`)).toThrow(/append-only/);
+    db.exec(`update ascents set hold_until = null where id = 'a1'`);
+    expect(all(db, 'select count(*) n from ascents')[0]!.n).toBe(1);
+  });
+
+  it('reactions.kind is limited to the fixed set', () => {
+    db.exec(`insert into reactions (id, user_id, target_type, target_id, kind, created_at) values ('r1', 'u1', 'ascent', 'a1', 'BURL', 1)`);
+    expect(() =>
+      db.exec(`insert into reactions (id, user_id, target_type, target_id, kind, created_at) values ('r2', 'u1', 'ascent', 'a1', 'LOL', 1)`),
+    ).toThrow(/reactions_kind_check/);
+  });
+
+  it('created_at defaults are integers', () => {
+    expect(all(db, `select typeof(created_at) t from players`)).toEqual([{ t: 'integer' }]);
   });
 });
 
