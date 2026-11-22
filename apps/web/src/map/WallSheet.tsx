@@ -130,18 +130,18 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
   );
 }
 
-/** Beside the disabled LOG: sign in if signed out, otherwise say logging is on its way. */
+/** Beside the disabled LOG: sign in (or finish the profile) first, otherwise say logging is on its way. */
 function DockNote() {
   const me = useMe();
   if (me.isPending) return null;
-  if (!me.data) {
+  if (!me.data?.profileComplete) {
     return (
       <div className="flex flex-col items-start gap-1">
         <Link
           to="/onboarding"
           className="vekt-press vekt-display inline-flex h-11 items-center border border-fg px-4 text-[15px] tracking-[0.04em]"
         >
-          SIGN IN TO LOG
+          {me.data ? 'FINISH PROFILE TO LOG' : 'SIGN IN TO LOG'}
         </Link>
         <p className="text-[13px] leading-[1.35] text-fg-muted">Taps here aren’t saved yet.</p>
       </div>

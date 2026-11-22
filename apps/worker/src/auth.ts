@@ -12,9 +12,40 @@ import { HTTPException } from 'hono/http-exception';
 import * as z from 'zod';
 import * as schema from './db/schema';
 import type { Env } from './index';
-import { isClean } from './moderation';
+import { isClean, mixesScripts } from './moderation';
 
 type C = Context<{ Bindings: Env }>;
+
+/**
+ * The Better Auth routes VEKT serves (path after /api/auth). Everything else Better Auth
+ * ships, such as update-user (an unmoderated name and image) or email/password, is 404.
+ */
+const ROUTES: Record<string, readonly string[]> = {
+  '/get-session': ['GET'],
+  '/sign-out': ['POST'],
+  '/sign-in/social': ['POST'],
+  '/error': ['GET'],
+  '/ok': ['GET'],
+  // Magic link, live only when the plugin is on.
+  '/sign-in/magic-link': ['POST'],
+  '/magic-link/verify': ['GET'],
+};
+const CALLBACK = /^\/callback\/[a-z0-9-]+$/; // OAuth return (Google)
+
+export function isServedAuthRoute(method: string, path: string): boolean {
+  const p = path.replace(/^\/api\/auth/, '');
+  if (CALLBACK.test(p)) return method === 'GET' || method === 'POST';
+  return ROUTES[p]?.includes(method) ?? false;
+}
+
+// Defense in depth inside Better Auth itself (exact paths only, hence the allowlist above).
+const DISABLED_PATHS = [
+  '/update-user', '/change-email', '/change-password', '/delete-user', '/delete-user/callback',
+  '/update-session', '/sign-in/email', '/sign-up/email', '/link-social', '/unlink-account',
+  '/list-accounts', '/account-info', '/get-access-token', '/refresh-token', '/list-sessions',
+  '/revoke-session', '/revoke-sessions', '/revoke-other-sessions', '/request-password-reset',
+  '/reset-password', '/send-verification-email', '/verify-email', '/verify-password',
+];
 
 export const enabled = (env: Env) => ({
   google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
@@ -35,6 +66,7 @@ export const DisplayName = z
   .min(2)
   .max(24)
   .regex(/^[\p{L}\p{N} ._-]+$/u)
+  .refine((s) => !mixesScripts(s))
   .refine(isClean);
 
 // ---------- preview session (server-only: no HTTP route, called from the gated Hono handler) ----------
@@ -74,6 +106,7 @@ export function createAuth(env: Env, requestUrl: string) {
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [url],
+    disabledPaths: DISABLED_PATHS,
     database: drizzleAdapter(drizzle(env.DB), {
       provider: 'sqlite',
       schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
@@ -84,6 +117,7 @@ export function createAuth(env: Env, requestUrl: string) {
     advanced: {
       useSecureCookies: true,
       defaultCookieAttributes: { httpOnly: true, secure: true, sameSite: 'lax' },
+      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
     },
     telemetry: { enabled: false },
     plugins: [
@@ -120,18 +154,45 @@ export function getAuth(c: C): Auth {
   return auth;
 }
 
-// ---------- requireUser ----------
+// ---------- requireUser / requirePlayer ----------
 
 export type SessionUser = { id: string; displayName: string };
+type PlayerRow = { display_name: string; birth_year: number | null };
 
-/** The signed-in user, or a 401 `{error:'unauthorized'}` response thrown to the caller. */
-export async function requireUser(c: C): Promise<SessionUser> {
+async function sessionAndPlayer(c: C) {
   const s = await getAuth(c).api.getSession({ headers: c.req.raw.headers });
   if (!s) throw new HTTPException(401, { res: c.json({ error: 'unauthorized' }, 401) });
-  const p = await c.env.DB.prepare('SELECT display_name FROM players WHERE id = ?')
+  const p = await c.env.DB.prepare('SELECT display_name, birth_year FROM players WHERE id = ?')
     .bind(s.user.id)
-    .first<{ display_name: string }>();
-  return { id: s.user.id, displayName: p?.display_name ?? s.user.name };
+    .first<PlayerRow>();
+  return { id: s.user.id, player: p };
+}
+
+/**
+ * Any signed-in user, profile done or not; 401 `{error:'unauthorized'}` otherwise. Only for
+ * /api/me and /api/me/profile. `displayName` is the moderated players name, or '' before the
+ * profile exists (never Better Auth's `user.name`, which comes unfiltered from the provider).
+ */
+export async function requireUser(c: C): Promise<SessionUser & { profileComplete: boolean; birthYear: number | null }> {
+  const { id, player } = await sessionAndPlayer(c);
+  return {
+    id,
+    displayName: player?.display_name ?? '',
+    birthYear: player?.birth_year ?? null,
+    profileComplete: player?.birth_year != null,
+  };
+}
+
+/**
+ * A player who has passed the 13+ gate: 401 without a session, 403
+ * `{error:'profile_incomplete'}` without a players row or birth year. Every other route uses this.
+ */
+export async function requirePlayer(c: C): Promise<SessionUser> {
+  const { id, player } = await sessionAndPlayer(c);
+  if (!player || player.birth_year == null) {
+    throw new HTTPException(403, { res: c.json({ error: 'profile_incomplete' }, 403) });
+  }
+  return { id, displayName: player.display_name };
 }
 
 // ---------- CSRF: Origin check on state-changing /api/* requests ----------
@@ -173,12 +234,15 @@ export async function previewLogin(c: C) {
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
   const now = Date.now();
   await db.prepare('DELETE FROM preview_login_attempts WHERE at < ?').bind(now - WINDOW_MS).run();
-  const tries = await db
-    .prepare('SELECT count(*) AS n FROM preview_login_attempts WHERE ip = ? AND at >= ?')
-    .bind(ip, now - WINDOW_MS)
-    .first<{ n: number }>();
-  if ((tries?.n ?? 0) >= MAX_ATTEMPTS) return c.json({ error: 'rate_limited' }, 429);
-  await db.prepare('INSERT INTO preview_login_attempts (ip, at) VALUES (?, ?)').bind(ip, now).run();
+  // Count and record in one statement, so concurrent tries can't slip past the limit.
+  const recorded = await db
+    .prepare(
+      `INSERT INTO preview_login_attempts (ip, at)
+       SELECT ?1, ?2 WHERE (SELECT count(*) FROM preview_login_attempts WHERE ip = ?1 AND at >= ?3) < ?4`,
+    )
+    .bind(ip, now, now - WINDOW_MS, MAX_ATTEMPTS)
+    .run();
+  if (recorded.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
 
   const body = PreviewBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'invalid', field: 'body' }, 400);

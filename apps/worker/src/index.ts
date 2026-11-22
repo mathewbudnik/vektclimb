@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import pkg from '../package.json';
-import { enabled, getAuth, originCheck, previewLogin } from './auth';
+import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
 import { gymRoutes } from './routes/gym';
 import { meRoutes } from './routes/me';
 
@@ -35,7 +35,9 @@ app.route('/api/me', meRoutes);
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
 app.post('/api/auth/preview', previewLogin);
-app.on(['GET', 'POST'], '/api/auth/*', (c) => getAuth(c).handler(c.req.raw));
+app.on(['GET', 'POST'], '/api/auth/*', (c) =>
+  isServedAuthRoute(c.req.method, c.req.path) ? getAuth(c).handler(c.req.raw) : c.json({ error: 'not_found' }, 404),
+);
 
 const scheduled: ExportedHandlerScheduledHandler<Env> = async () => {};
 

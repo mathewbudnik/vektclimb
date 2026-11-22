@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MeSchema, ProvidersSchema } from '@vekt/shared';
+import { Hono } from 'hono';
+import { requirePlayer } from '../src/auth';
 import { app, type Env } from '../src/index';
 import { d1, migratedDb } from './d1';
 
@@ -89,6 +91,7 @@ describe('POST /api/auth/preview', () => {
     expect(body).toMatchObject({
       displayName: 'Test Climber',
       birthYear: null,
+      profileComplete: false,
       tier: { tier: 'BASE', provisional: true },
       kaya: { linked: false },
       crewId: null,
@@ -124,6 +127,13 @@ describe('POST /api/auth/preview', () => {
 });
 
 describe('Origin check', () => {
+  it('rejects a cross-origin POST to /api/me/profile with 403', async () => {
+    const cookie = await signIn();
+    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: 1990 }, { cookie, origin: 'https://evil.example' });
+    expect(res.status).toBe(403);
+    expect(db.prepare('select birth_year from players').get()).toEqual({ birth_year: null });
+  });
+
   it('rejects a cross-origin POST with 403', async () => {
     const res = await post('/api/auth/preview', { key: KEY, name: 'Test Climber' }, { origin: 'https://evil.example' });
     expect(res.status).toBe(403);
@@ -188,6 +198,9 @@ describe('POST /api/me/profile', () => {
     ['year too old', { displayName: 'Climber', birthYear: 1899 }, 'birthYear'],
     ['year in future', { displayName: 'Climber', birthYear: thisYear + 1 }, 'birthYear'],
     ['year not integer', { displayName: 'Climber', birthYear: 1990.5 }, 'birthYear'],
+    ['year as string', { displayName: 'Climber', birthYear: '2000' }, 'birthYear'],
+    ['mixed Latin and Cyrillic', { displayName: 'Mоss Back', birthYear: 1990 }, 'displayName'],
+    ['Cyrillic homoglyph swear', { displayName: 'fuсk', birthYear: 1990 }, 'displayName'],
   ])('rejects %s with 400', async (_, body, field) => {
     const cookie = await signIn();
     const res = await post('/api/me/profile', body, { cookie });
@@ -199,7 +212,7 @@ describe('POST /api/me/profile', () => {
     const cookie = await signIn();
     expect((await post('/api/me/profile', { displayName: '  Moss.Back_1 ', birthYear: 1995 }, { cookie })).status).toBe(200);
     const me = (await (await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).json()) as Record<string, unknown>;
-    expect(me).toMatchObject({ displayName: 'Moss.Back_1', birthYear: 1995 });
+    expect(me).toMatchObject({ displayName: 'Moss.Back_1', birthYear: 1995, profileComplete: true });
   });
 
   it('reads tier and crew from their tables', async () => {
@@ -227,5 +240,58 @@ describe('Better Auth surface', () => {
     const out = await post('/api/auth/sign-out', {}, { cookie });
     expect(out.status).toBe(200);
     expect((await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).status).toBe(401);
+  });
+});
+
+describe('Better Auth routes VEKT does not use', () => {
+  it.each([
+    ['POST', '/api/auth/update-user', { name: 'unmoderated', image: 'https://evil.example/x.png' }],
+    ['POST', '/api/auth/change-email', { newEmail: 'x@example.com' }],
+    ['POST', '/api/auth/delete-user', {}],
+    ['POST', '/api/auth/update-session', {}],
+    ['POST', '/api/auth/sign-in/email', { email: 'x@example.com', password: 'password1234' }],
+    ['GET', '/api/auth/list-sessions', undefined],
+    ['GET', '/api/auth/reset-password/abc', undefined],
+  ])('%s %s → 404 even when signed in', async (method, path, body) => {
+    const cookie = await signIn();
+    const res =
+      method === 'POST'
+        ? await post(path, body, { cookie })
+        : await app.request(`${ORIGIN}${path}`, { headers: { cookie } }, env);
+    expect(res.status).toBe(404);
+    expect(db.prepare('select name, image from user').get()).toEqual({ name: 'Test Climber', image: null });
+  });
+});
+
+describe('requirePlayer', () => {
+  const probe = new Hono<{ Bindings: Env }>();
+  probe.get('/probe', async (c) => c.json(await requirePlayer(c)));
+  const get = (cookie?: string) => probe.request(`${ORIGIN}/probe`, { headers: cookie ? { cookie } : {} }, env);
+
+  it('is 401 without a session', async () => {
+    expect((await get()).status).toBe(401);
+  });
+
+  it('is 403 profile_incomplete for a preview user who has not passed the age gate', async () => {
+    const res = await get(await signIn());
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'profile_incomplete' });
+  });
+
+  it('is 403 profile_incomplete for a user with no players row', async () => {
+    const cookie = await signIn();
+    db.exec('delete from players');
+    const res = await get(cookie);
+    expect(res.status).toBe(403);
+    const me = (await (await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).json()) as Record<string, unknown>;
+    expect(me).toMatchObject({ displayName: '', profileComplete: false });
+  });
+
+  it('returns {id, displayName} once the profile is saved', async () => {
+    const cookie = await signIn();
+    await post('/api/me/profile', { displayName: 'Moss Back', birthYear: 1990 }, { cookie });
+    const res = await get(cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ displayName: 'Moss Back' });
   });
 });

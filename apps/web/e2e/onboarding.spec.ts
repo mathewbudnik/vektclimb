@@ -19,6 +19,7 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
           id: 'u1',
           displayName: s.name,
           birthYear: s.birthYear,
+          profileComplete: s.birthYear !== null,
           tier: { tier: 'BASE', provisional: true },
           kaya: { linked: false },
           crewId: null,
@@ -93,6 +94,15 @@ test('Google button shows only when the provider is on', async ({ page }) => {
   await page.goto('/onboarding');
   await expect(page.getByRole('button', { name: 'CONTINUE WITH GOOGLE' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Preview sign-in' })).toHaveCount(0);
+});
+
+test('signed in with no profile: onboarding opens at the profile step with an empty name', async ({ page }) => {
+  const s = await mockApi(page);
+  Object.assign(s, { signedIn: true, name: '', birthYear: null });
+  await page.goto('/profile');
+  await page.getByRole('link', { name: 'FINISH PROFILE' }).click();
+  await expect(page.getByRole('heading', { name: 'PROFILE' })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Profile' }).getByLabel('DISPLAY NAME')).toHaveValue('');
 });
 
 test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed in', async ({ page }) => {

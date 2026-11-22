@@ -12,8 +12,7 @@ export const meRoutes = new Hono<{ Bindings: Env }>();
 meRoutes.get('/', async (c) => {
   const u = await requireUser(c);
   const db = c.env.DB;
-  const [player, tier, kaya, crew] = await Promise.all([
-    db.prepare('SELECT birth_year FROM players WHERE id = ?').bind(u.id).first<{ birth_year: number | null }>(),
+  const [tier, kaya, crew] = await Promise.all([
     db
       .prepare(
         'SELECT t.tier, t.provisional FROM player_tiers t JOIN gyms g ON g.id = t.gym_id WHERE t.user_id = ? AND g.slug = ?',
@@ -29,7 +28,8 @@ meRoutes.get('/', async (c) => {
   const me: Me = {
     id: u.id,
     displayName: u.displayName,
-    birthYear: player?.birth_year ?? null,
+    birthYear: u.birthYear,
+    profileComplete: u.profileComplete,
     tier: tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE', provisional: true },
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,

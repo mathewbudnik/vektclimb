@@ -227,7 +227,8 @@ export function OnboardingScreen() {
     body = <p className="vekt-mono px-4 py-6 text-[12px] tracking-[0.06em] text-fg-muted lg:px-8">CHECKING SESSION</p>;
   } else if (!me.data) {
     body = <SignIn />;
-  } else if (me.data.birthYear === null) {
+  } else if (!me.data.profileComplete) {
+    // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
     body = <ProfileStep initialName={me.data.displayName} onDone={() => setAfter('kaya')} />;
   } else if (after === 'kaya') {
     body = (

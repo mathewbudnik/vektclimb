@@ -93,11 +93,15 @@ export type GymPayload = z.infer<typeof GymPayloadSchema>;
 export type LayerStateDTO = z.infer<typeof LayerStateSchema>;
 export type GymState = z.infer<typeof GymStateSchema>;
 
-/** GET /api/me: the signed-in player. `birthYear` null means onboarding hasn't saved the profile yet. */
+/**
+ * GET /api/me: the signed-in user. `profileComplete` false means onboarding hasn't saved a
+ * display name and birth year (13+) yet; `displayName` is then '' or the preview name.
+ */
 export const MeSchema = z.object({
   id: z.string(),
   displayName: z.string(),
   birthYear: z.number().int().nullable(),
+  profileComplete: z.boolean(),
   tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
   kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
   crewId: z.string().nullable(),

@@ -64,6 +64,13 @@ function Account() {
       </Link>
     );
   }
+  if (!me.data.profileComplete) {
+    return (
+      <Link to="/onboarding" className={`${button} bg-fg text-bg`}>
+        FINISH PROFILE
+      </Link>
+    );
+  }
   const { displayName, tier } = me.data;
   return (
     <div className="flex flex-col gap-3 border-t border-hair pt-3">
