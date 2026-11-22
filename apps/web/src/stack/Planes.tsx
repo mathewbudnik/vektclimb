@@ -92,6 +92,7 @@ export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const slots = useRef<Partial<Record<TierName, SVGGElement | null>>>({});
   const [size, setSize] = useState<Size>({ w: 390, h: 360 });
+  const [ready, setReady] = useState(false); // true after the first real measurement
   const plate = useMemo(() => plateOf(gym), [gym]);
   const L = useMemo(() => layoutFor(size, plate), [size, plate]);
   const seen = useRef<{ L: Layout; focus: TierName } | null>(null);
@@ -99,7 +100,12 @@ export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const measure = () => setSize({ w: Math.round(el.clientWidth), h: Math.round(el.clientHeight) });
+    const measure = () => {
+      const w = Math.round(el.clientWidth);
+      const h = Math.round(el.clientHeight);
+      setSize((p) => (p.w === w && p.h === h ? p : { w, h }));
+      setReady(true);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -109,6 +115,7 @@ export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
   // Position the planes. First paint fans open from a collapsed stack; a tier change springs the
   // planes to their new slots; a resize snaps. Reduced motion: no travel, a 150 ms cross-fade.
   useLayoutEffect(() => {
+    if (!ready) return; // the intro waits for the first real size, or the resize would snap it
     const f = TIERS.indexOf(focus);
     const els = TIERS.map((t) => slots.current[t]).filter((e): e is SVGGElement => !!e);
     const prev = seen.current;
@@ -118,21 +125,25 @@ export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
       const el = slots.current[t];
       if (el) gsap.set(el, slotAt(L, i, f, collapsed));
     });
+    const stop = () => void gsap.killTweensOf(els);
     if (reduced) {
       place(false);
       if (prev && prev.L === L && prev.focus !== focus) gsap.fromTo(els, { opacity: 0.4 }, { opacity: 1, duration: 0.15, ease: 'none', overwrite: true });
       else gsap.set(els, { opacity: 1 });
-      return;
+      return stop;
     }
     gsap.set(els, { opacity: 1 });
-    if (prev && prev.L !== L) return place(false);
+    if (prev && prev.L !== L) {
+      place(false);
+      return stop;
+    }
     if (!prev) place(true);
     TIERS.forEach((t, i) => {
       const el = slots.current[t];
       if (el) gsap.to(el, { ...slotAt(L, i, f), duration: SPRING_S, ease: springEase, delay: prev ? 0 : i * 0.04, overwrite: true });
     });
-    return () => void gsap.killTweensOf(els);
-  }, [L, focus, reduced]);
+    return stop;
+  }, [L, focus, reduced, ready]);
 
   const bands = gym.gym.config.tierBands;
   const pt = (c: [number, number]) => `${(c[0] * L.s).toFixed(1)},${(c[1] * L.s).toFixed(1)}`;

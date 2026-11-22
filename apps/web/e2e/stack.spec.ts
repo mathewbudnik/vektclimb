@@ -83,14 +83,32 @@ test('signed out: planes, no numeral, a sign-in link to /onboarding', async ({ p
   await expect(page.getByRole('link', { name: 'SIGN IN TO HOLD A SECTOR' })).toHaveAttribute('href', '/onboarding');
 });
 
-test('reduced motion: tier change leaves no travel, planes snap in place', async ({ page }) => {
+const transforms = (page: Page) =>
+  page.locator('[data-plane]').evaluateAll((els) => els.map((e) => e.getAttribute('transform')));
+
+test('intro: planes fan open from a collapsed stack on first paint', async ({ page }) => {
+  await serve(page, true);
+  await page.goto('/stack');
+  await page.locator('[data-plane]').first().waitFor();
+  await page.waitForTimeout(50);
+  const early = await transforms(page);
+  await page.waitForTimeout(700);
+  const end = await transforms(page);
+  expect(early).not.toEqual(end);
+});
+
+test('reduced motion: a tier change jumps to the end state and only crossfades', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await serve(page, true);
   await page.goto('/stack');
-  const y = () => page.locator('[data-plane="APEX"]').evaluate((e) => e.getAttribute('transform'));
-  await page.locator('[data-plane="CORE"] [data-hit]').click();
-  const a = await y();
-  await page.waitForTimeout(40);
-  expect(await y()).toBe(a);
   await expect(page.locator('[data-plane="CORE"]')).toHaveAttribute('aria-current', 'true');
+  await page.waitForTimeout(300);
+  const before = await transforms(page);
+  await page.locator('[data-plane="BASE"] [data-hit]').click();
+  await expect(page.locator('[data-plane="BASE"]')).toHaveAttribute('aria-current', 'true');
+  const now = await transforms(page);
+  await page.waitForTimeout(60);
+  expect(now).not.toEqual(before); // the fan moved...
+  expect(await transforms(page)).toEqual(now); // ...but instantly: nothing tweens afterwards
+  await expect.poll(() => page.locator('[data-plane="BASE"]').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
 });
