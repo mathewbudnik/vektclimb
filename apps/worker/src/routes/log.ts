@@ -285,7 +285,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   // 5. Live state. The ledger is already the truth, so a GymRoom hiccup doesn't fail the log.
   try {
-    await x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug)).applyAscents(ledger);
+    await x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug)).applyAscents(ledger, gym.slug);
   } catch (e) {
     console.error('GymRoom.applyAscents failed', e);
   }

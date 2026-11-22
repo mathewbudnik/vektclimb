@@ -54,17 +54,22 @@ export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
   // Holder flipped: a dither wipe over the faces, 500 ms in stepped cells (a 150 ms crossfade when
-  // motion is reduced). Starts opaque in the old holder's ink and clears to the new state.
+  // motion is reduced). Only a real flip counts: the counter rising while the tier is unchanged.
+  // Switching tier swaps in another layer's counter, which must not replay the wipe.
+  const seen = useRef({ tier, seq: flipSeq });
   useEffect(() => {
+    const prev = seen.current;
+    seen.current = { tier, seq: flipSeq };
     const g = wipe.current;
-    if (!g || flipSeq === 0) return;
+    if (!g || prev.tier !== tier || flipSeq <= prev.seq) return;
     gsap.killTweensOf(g);
     const tween = gsap.fromTo(g, { opacity: 1 }, { opacity: 0, duration: reduced ? 0.15 : 0.5, ease: reduced ? 'none' : 'steps(5)' });
     return () => {
       tween.kill();
       gsap.set(g, { opacity: 0 });
     };
-  }, [flipSeq, reduced]);
+  }, [flipSeq, tier, reduced]);
+
   if (mode === 'shadow') {
     return (
       <g data-wall-id={wall.id} fill="var(--fg)">

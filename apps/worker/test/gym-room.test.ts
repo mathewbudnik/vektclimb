@@ -13,11 +13,14 @@ const T0 = Date.UTC(2026, 10, 18, 18, 0, 0);
 
 class FakeStorage {
   data = new Map<string, unknown>();
+  /** Yield to the event loop on writes, so overlapping calls really interleave. */
+  slow = false;
   alarm: number | null = null;
   async get(k: string) {
     return this.data.get(k);
   }
   async put(k: string | Record<string, unknown>, v?: unknown) {
+    if (this.slow) await new Promise((r) => setTimeout(r, 1));
     if (typeof k === 'string') this.data.set(k, v);
     else for (const [key, val] of Object.entries(k)) this.data.set(key, val);
   }
@@ -46,9 +49,9 @@ let db: DatabaseSync;
 let storage: FakeStorage;
 let sockets: FakeSocket[];
 
-const room = () =>
+const room = (name: string | null = 'sst') =>
   new GymRoom(
-    { id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
+    { id: { name: name ?? undefined }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
     { DB: d1(db) } as Env,
   );
 
@@ -157,6 +160,46 @@ describe('GymRoom.applyAscents', () => {
     await r.onSetEvent(event);
     expect(ws.sent[0]).toEqual({ type: 'set', event });
     expect((await r.getState()).layers).toEqual([]);
+  });
+});
+
+describe('GymRoom slug', () => {
+  it('works without ctx.id.name once the route has passed the slug, and remembers it across restarts', async () => {
+    insertAscent(asc('1', 'ua', 'a'));
+    const first = await room(null).getState('sst');
+    expect(first.layers.map((l) => l.key)).toEqual(['w1:BASE']);
+    // New instance, no name, no slug argument: read back from storage (the alarm path).
+    const again = room(null);
+    await expect(again.rebuild()).resolves.toEqual([]);
+    expect((await again.getState()).layers).toEqual(first.layers);
+  });
+
+  it('fails clearly when no slug is known anywhere', async () => {
+    await expect(room(null).getState()).rejects.toThrow(/slug/);
+  });
+});
+
+describe('GymRoom serialization', () => {
+  it('overlapping applyAscents persist the newest state and broadcast one flip', async () => {
+    storage.slow = true;
+    const ws = new FakeSocket();
+    sockets = [ws];
+    insertAscent(asc('3', 'ub', 'c')); // B already on the board when the room wakes
+    const r = room();
+    const mine = [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')];
+    for (const a of mine) insertAscent(a);
+    const theirs = [asc('3', 'ub', 'c')];
+    await Promise.all([r.applyAscents(mine), r.applyAscents(theirs), r.applyAscents([])]);
+
+    const state = await r.getState();
+    const meta = storage.data.get('meta') as { version: number };
+    expect(meta.version).toBe(state.version);
+    const persisted = [...storage.data].filter(([k]) => k.startsWith('l:')).map(([, v]) => v);
+    expect(persisted).toEqual(state.layers);
+    expect(state.layers[0]!.holder!.userId).toBe('ua');
+    const flips = ws.sent.flatMap((m) => (m.type === 'diff' ? m.diffs.filter((d) => d.flipped) : []));
+    expect(flips).toHaveLength(1);
+    expect(flips[0]!.before!.holder!.userId).toBe('ub');
   });
 });
 

@@ -130,7 +130,7 @@ gymRoutes.get('/:slug/state', async (c) => {
   const gym = await gymBySlug(c.env.DB, slug.data);
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
   c.header('Cache-Control', 'no-store');
-  const { layers, asOf } = await room(c.env, gym.slug).getState();
+  const { layers, asOf } = await room(c.env, gym.slug).getState(gym.slug);
   const state: GymState = { layers, asOf };
   return c.json(state);
 });
@@ -142,5 +142,7 @@ gymRoutes.get('/:slug/live', async (c) => {
   if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
   const gym = await gymBySlug(c.env.DB, slug.data);
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
-  return room(c.env, gym.slug).fetch(c.req.raw);
+  const req = new Request(c.req.raw);
+  req.headers.set('x-gym-slug', gym.slug);
+  return room(c.env, gym.slug).fetch(req);
 });

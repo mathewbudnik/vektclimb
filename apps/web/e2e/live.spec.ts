@@ -90,3 +90,21 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   // The wipe is over inside 600 ms.
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
 });
+
+test('switching tier does not replay an old flip', async ({ page }) => {
+  await serve(page);
+  const ws = await socket(page, LAYERS);
+  await page.goto('/');
+  const arch = page.locator(`[data-layer="base"] [data-wall-id="${wallId('Arch')}"]`);
+  await expect(arch).toHaveAttribute('data-mood', 'held');
+  const before = LAYERS[0]!;
+  ws().send(JSON.stringify({ type: 'diff', diffs: [{ key: before.key, before, after: layer(wallId('Arch'), 'Bo'), flipped: true }] } satisfies LiveMessage));
+  await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
+  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
+
+  await page.getByRole('radio', { name: /^CORE/ }).click();
+  await page.getByRole('radio', { name: /^BASE/ }).click();
+  // Back on BASE the counter is 1 again, but nothing flipped: the wipe stays clear.
+  await page.waitForTimeout(100);
+  expect(await arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity)).toBe('0');
+});

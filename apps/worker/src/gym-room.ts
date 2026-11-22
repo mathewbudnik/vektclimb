@@ -35,11 +35,26 @@ export class GymRoom extends DurableObject<Env> {
   private names = new Map<string, string>();
   private ready: Promise<void> | null = null;
 
-  /** The gym slug is the object's name. */
-  private get slug(): string {
-    const name = (this.ctx as DurableObjectState).id.name;
-    if (!name) throw new Error('GymRoom needs a named id');
-    return name;
+  /**
+   * The gym slug. `ctx.id.name` may be unset on workerd, so callers pass the slug on each call; it is
+   * stored the first time it is known and read back for the alarm and after eviction.
+   */
+  private slugValue: string | null = null;
+  private async bind(slug?: string): Promise<string> {
+    if (slug && slug !== this.slugValue) {
+      await this.storage.put('slug', slug);
+      this.slugValue = slug;
+    }
+    this.slugValue ??= (await this.storage.get<string>('slug')) ?? (this.ctx as DurableObjectState).id.name ?? null;
+    if (!this.slugValue) throw new Error('GymRoom has no gym slug yet');
+    return this.slugValue;
+  }
+  /** One operation at a time: D1 and storage awaits must not interleave across calls. */
+  private tail: Promise<unknown> = Promise.resolve();
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(fn, fn);
+    this.tail = run.catch(() => {});
+    return run;
   }
   private get storage() {
     return (this.ctx as DurableObjectState).storage;
@@ -74,8 +89,9 @@ export class GymRoom extends DurableObject<Env> {
    */
   private async loadContext(exclude?: Set<string>): Promise<Ctx> {
     const db = this.env.DB;
-    const gym = await db.prepare('SELECT id, config_json FROM gyms WHERE slug = ?').bind(this.slug).first<{ id: string; config_json: string }>();
-    if (!gym) throw new Error(`unknown gym ${this.slug}`);
+    const slug = await this.bind();
+    const gym = await db.prepare('SELECT id, config_json FROM gyms WHERE slug = ?').bind(slug).first<{ id: string; config_json: string }>();
+    if (!gym) throw new Error(`unknown gym ${slug}`);
     const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym.config_json) as Partial<GymConfig>) };
     const now = Date.now();
     const [w, s, c, a] = await Promise.all([
@@ -226,7 +242,11 @@ export class GymRoom extends DurableObject<Env> {
   // ---------- RPC ----------
 
   /** New ledger rows from POST /api/log. Held ones are skipped here; the alarm picks them up when the hold ends. */
-  async applyAscents(ascents: Incoming[]): Promise<LayerDiff[]> {
+  applyAscents(ascents: Incoming[], slug?: string): Promise<LayerDiff[]> {
+    return this.serial(() => this.doApply(ascents, slug));
+  }
+  private async doApply(ascents: Incoming[], slug?: string): Promise<LayerDiff[]> {
+    await this.bind(slug);
     // On a cold start with nothing stored, the first build leaves these rows out (they are already in
     // D1), so the diff below shows what they changed.
     await this.load(new Set(ascents.map((a) => a.id)));
@@ -240,24 +260,33 @@ export class GymRoom extends DurableObject<Env> {
     return diffs;
   }
 
-  async getState(): Promise<{ layers: LayerStateDTO[]; asOf: number; version: number }> {
-    await this.load();
-    return { layers: [...this.layers.values()], asOf: this.meta?.asOf ?? Date.now(), version: this.meta?.version ?? 0 };
+  getState(slug?: string): Promise<{ layers: LayerStateDTO[]; asOf: number; version: number }> {
+    return this.serial(async () => {
+      await this.bind(slug);
+      await this.load();
+      return { layers: [...this.layers.values()], asOf: this.meta?.asOf ?? Date.now(), version: this.meta?.version ?? 0 };
+    });
   }
 
   /** Throw the cache away and rebuild it from D1. */
-  async rebuild(): Promise<LayerDiff[]> {
-    await this.load();
-    const diffs = await this.recompute(true);
-    if (diffs.length) this.broadcast({ type: 'diff', diffs });
-    return diffs;
+  rebuild(slug?: string): Promise<LayerDiff[]> {
+    return this.serial(async () => {
+      await this.bind(slug);
+      await this.load();
+      const diffs = await this.recompute(true);
+      if (diffs.length) this.broadcast({ type: 'diff', diffs });
+      return diffs;
+    });
   }
 
-  async onSetEvent(e: SetEvent): Promise<void> {
-    await this.load();
-    const diffs = await this.recompute(true);
-    this.broadcast({ type: 'set', event: e });
-    if (diffs.length) this.broadcast({ type: 'diff', diffs });
+  onSetEvent(e: SetEvent, slug?: string): Promise<void> {
+    return this.serial(async () => {
+      await this.bind(slug);
+      await this.load();
+      const diffs = await this.recompute(true);
+      this.broadcast({ type: 'set', event: e });
+      if (diffs.length) this.broadcast({ type: 'diff', diffs });
+    });
   }
 
   // ---------- time ----------
@@ -266,8 +295,12 @@ export class GymRoom extends DurableObject<Env> {
    * Every 15 minutes: fade is time-based and held sends come due. Players whose hold just ended get
    * their placement recomputed (the same helpers as /api/log), then the layers are reloaded and diffed.
    */
-  async alarm(): Promise<void> {
+  alarm(): Promise<void> {
+    return this.serial(() => this.doAlarm());
+  }
+  private async doAlarm(): Promise<void> {
     try {
+      await this.bind();
       await this.load();
       const db = this.env.DB;
       const now = Date.now();
@@ -309,12 +342,16 @@ export class GymRoom extends DurableObject<Env> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     const state = this.ctx as DurableObjectState;
     if (state.getWebSockets().length >= MAX_SOCKETS) return new Response('too many connections', { status: 503 });
-    await this.load();
+    const snapshot = await this.serial(async () => {
+      await this.bind(req.headers.get('x-gym-slug') ?? undefined);
+      await this.load();
+      return JSON.stringify(this.snapshot());
+    });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     state.acceptWebSocket(server);
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    server.send(JSON.stringify(this.snapshot()));
+    server.send(snapshot);
     return new Response(null, { status: 101, webSocket: client });
   }
 
