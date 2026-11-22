@@ -193,7 +193,13 @@ function Signed({ name, tier, profile }: { name: string; tier: string; profile: 
       <div className="flex flex-col gap-4 lg:col-span-8">
         <figure>
           <Ribbon points={styles} selected={selected} onSelect={(s) => setSelected((cur) => (cur === s ? null : s))} />
-          <figcaption className={`${label} mt-2`}>STYLE // RIBBON // BAND WIDTH = SHARE OF SENDS</figcaption>
+          <figcaption data-ribbon-note className={`${label} mt-2`}>
+            {STYLE_NAMES.every((n) => styles[n] === 0)
+              ? profile.wallMap
+                ? 'STYLE // RIBBON // LOG A SEND TO DRAW IT'
+                : 'STYLES // AWAITING WALL MAP'
+              : 'STYLE // RIBBON // BAND WIDTH = SHARE OF SENDS'}
+          </figcaption>
         </figure>
         <StyleRows styles={styles} selected={selected} onSelect={setSelected} />
       </div>

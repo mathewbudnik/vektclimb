@@ -16,6 +16,8 @@ export interface GymConfig {
   resetRemovedPct: number;
   xpPerSend: number;
   regionThresholdPx: number;
+  /** PROFILE style classification. Tag first, then wall. byWall stays empty until the owner confirms a map. */
+  styles?: { byTag: Record<string, string>; byWall: Record<string, string> };
 }
 
 export interface Climb {

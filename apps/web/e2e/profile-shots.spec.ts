@@ -12,6 +12,11 @@ async function shot(page: Page, name: string, ready: string) {
   await page.screenshot({ path: `docs/checkpoints/shots/10-profile-${name}-${width}x${height}.png` });
 }
 
+test('shot default, nothing selected', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.goto('/profile');
+  await shot(page, 'default', '[data-level]');
+});
 test('shot signed in with progress', async ({ page }) => {
   await mockProfile(page, ME);
   await page.goto('/profile');

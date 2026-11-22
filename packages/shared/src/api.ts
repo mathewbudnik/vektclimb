@@ -224,6 +224,8 @@ export const ProfileSchema = z.object({
     COMPRESSION: z.number().int(),
     DYNAMIC: z.number().int(),
   }),
+  /** False until the owner supplies a wall-to-style map: the ribbon cannot be drawn from walls yet. */
+  wallMap: z.boolean(),
   /** Highest title earned per style (`SLAB I` to `SLAB III`). */
   titles: z.array(z.string()),
   banners: z.array(z.object({ setId: z.string(), wall: z.string(), tier: TierSchema, champion: z.boolean(), at: z.number() })),

@@ -21,4 +21,11 @@ export const DEFAULT_CONFIG: GymConfig = {
   resetRemovedPct: 0.5,
   xpPerSend: 10,
   regionThresholdPx: 40,
+  styles: {
+    byTag: {
+      slab: 'SLAB', crimp: 'CRIMP', crimps: 'CRIMP', overhang: 'OVERHANG',
+      compression: 'COMPRESSION', dyno: 'DYNAMIC', dynamic: 'DYNAMIC', coordination: 'DYNAMIC',
+    },
+    byWall: {},
+  },
 };

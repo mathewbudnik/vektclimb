@@ -1,3 +1,4 @@
--- Style classification for the PROFILE ribbon (Task 15). The Plastic snapshot has no tags, so SST is
--- classified by wall. A plausible first pass: the owner must confirm it.
-UPDATE `gyms` SET `config_json` = json_set(`config_json`, '$.styles', json('{"byTag":{"slab":"SLAB","crimp":"CRIMP","crimps":"CRIMP","overhang":"OVERHANG","compression":"COMPRESSION","dyno":"DYNAMIC","dynamic":"DYNAMIC","coordination":"DYNAMIC"},"byWall":{"sst-w4497":"OVERHANG","sst-w4503":"COMPRESSION","sst-w4510":"SLAB","sst-w4492":"CRIMP","sst-w4488":"DYNAMIC","sst-w4489":"OVERHANG","sst-w4490":"COMPRESSION","sst-w4491":"SLAB","sst-w4487":"CRIMP","sst-w4493":"DYNAMIC","sst-w4494":"OVERHANG","sst-w4495":"COMPRESSION","sst-w4496":"SLAB","sst-w4498":"CRIMP","sst-w4499":"DYNAMIC","sst-w4500":"OVERHANG","sst-w4501":"COMPRESSION","sst-w4502":"SLAB","sst-w4504":"CRIMP","sst-w4505":"DYNAMIC","sst-w4506":"OVERHANG","sst-w4507":"COMPRESSION","sst-w4508":"SLAB","sst-w4509":"CRIMP","sst-w4511":"DYNAMIC"}}')) WHERE `slug` = 'sst';
+-- Style classification for the PROFILE ribbon (Task 15). Mirrors DEFAULT_CONFIG.styles, which the snapshot
+-- generator emits. byWall is EMPTY on purpose: the owner has not confirmed an SST wall-to-style map, so no
+-- titles are awarded until one is added to gyms.config_json.
+UPDATE `gyms` SET `config_json` = json_set(`config_json`, '$.styles', json('{"byTag":{"slab":"SLAB","crimp":"CRIMP","crimps":"CRIMP","overhang":"OVERHANG","compression":"COMPRESSION","dyno":"DYNAMIC","dynamic":"DYNAMIC","coordination":"DYNAMIC"},"byWall":{}}')) WHERE `slug` = 'sst';

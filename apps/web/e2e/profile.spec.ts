@@ -32,7 +32,7 @@ test('tapping a style expands it with its title progress', async ({ page }) => {
   await expect(page.locator('[data-style-detail]')).toHaveCount(0);
   await page.locator('[data-style-row="CRIMP"]').click();
   await expect(page.locator('[data-style-detail]')).toContainText('13 TO CRIMP II');
-  await page.locator('[data-band="SLAB"]').click({ force: true });
+  await page.locator('[data-band="SLAB"]').dispatchEvent('click');
   await expect(page.locator('[data-style-row="SLAB"]')).toHaveAttribute('aria-expanded', 'true');
 });
 
@@ -61,6 +61,7 @@ test('zero style points: five equal hairline bands, not an empty box', async ({ 
   await expect(page.locator('[data-ribbon]')).toHaveAttribute('data-ribbon', 'empty');
   await expect(page.locator('[data-band]')).toHaveCount(5);
   await expect(page.locator('[data-level]')).toHaveText('01');
+  await expect(page.locator('[data-ribbon-note]')).toHaveText('STYLES // AWAITING WALL MAP');
 });
 
 test('signed out: sign in, with the zero ribbon', async ({ page }) => {

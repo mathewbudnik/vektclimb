@@ -134,12 +134,13 @@ meRoutes.get('/profile', async (c) => {
     db
       .prepare(
         `SELECT e.set_id, w.name AS wall, e.tier, SUM(e.xp) AS xp, MAX(e.created_at) AS at,
-                EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id AND b.tier = e.tier AND b.is_champion = 1) AS champion
+                EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id AND b.tier = e.tier AND b.is_champion = 1) AS champion,
+                EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id) AS recap
          FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
          WHERE e.user_id = ? AND w.gym_id = ? GROUP BY e.set_id, e.tier ORDER BY at DESC, e.set_id, e.tier LIMIT 100`,
       )
       .bind(u.id, gym.id)
-      .all<{ set_id: string; wall: string; tier: Tier; xp: number; at: number; champion: number }>(),
+      .all<{ set_id: string; wall: string; tier: Tier; xp: number; at: number; champion: number; recap: number }>(),
   ]);
 
   const styles = Object.fromEntries(STYLE_NAMES.map((s) => [s, 0])) as Record<StyleName, number>;
@@ -165,21 +166,17 @@ meRoutes.get('/profile', async (c) => {
   });
 
   const xp = Number(xpRow?.xp ?? 0);
-  const sets = [...new Set(history.results.map((h) => h.set_id))];
-  const cards = new Set(
-    (await Promise.all(sets.map(async (id) => ((await c.env.BLOBS.get(`recap/${id}/${u.id}.svg`)) !== null ? id : null)))).filter((x) => x !== null),
-  );
-
   const profile: Profile = {
     ...levelOf(xp),
     xp,
     styles,
+    wallMap: Object.keys(cfg.byWall).length > 0,
     titles,
     banners: banners.results.map((b) => ({ setId: b.set_id, wall: b.wall, tier: b.tier, champion: b.is_champion === 1, at: b.created_at })),
     faNames: faNames.results.map((r) => ({ climbId: r.id, name: r.fa_name, wall: r.wall })),
     faRights: faRights.results.map((r) => ({ climbId: r.id, grade: r.grade_label, wall: r.wall })),
     history: history.results.map((h) => ({
-      setId: h.set_id, wall: h.wall, tier: h.tier, xp: Number(h.xp), champion: h.champion === 1, recap: cards.has(h.set_id), at: h.at,
+      setId: h.set_id, wall: h.wall, tier: h.tier, xp: Number(h.xp), champion: h.champion === 1, recap: h.recap === 1, at: h.at,
     })),
   };
   c.header('Cache-Control', 'private, no-store');

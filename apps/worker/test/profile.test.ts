@@ -50,7 +50,7 @@ function send(user: string, climbId: string, over: { set?: string; wall?: string
 }
 const xp = (user: string, n: number) =>
   f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x${++seq}', '${user}', 'sst', ${n}, 'send', 'r${seq}', ${NOW})`);
-const get = async (cookie: string) => (await call('GET', '/api/me/profile', undefined, cookie)).json() as Promise<any>;
+const get_ = async (cookie: string) => (await call('GET', '/api/me/profile', undefined, cookie)).json() as Promise<any>;
 
 describe('GET /api/me/profile', () => {
   it('requires a signed-in player', async () => {
@@ -60,7 +60,7 @@ describe('GET /api/me/profile', () => {
   it.each([[0, 1, 100], [99, 1, 1], [100, 2, 300], [399, 2, 1], [400, 3, 500]])('xp %i is level %i, %i to next', async (n, level, toNext) => {
     const a = await player('Ada');
     if (n) xp(a.id, n);
-    const p = await get(a.cookie);
+    const p = await get_(a.cookie);
     expect(p).toMatchObject({ level, xp: n, xpToNext: toNext });
   });
 
@@ -69,7 +69,7 @@ describe('GET /api/me/profile', () => {
     for (let i = 0; i < 10; i++) { climb(`t${i}`, 's1', { tags: ['slab'] }); send(a.id, `t${i}`); } // tag SLAB beats wall OVERHANG
     climb('u1', 's1', { tags: ['mystery'] }); send(a.id, 'u1'); // unknown tag falls back to wall w1: OVERHANG
     climb('u2', 's3'); send(a.id, 'u2', { set: 's3', wall: 'w3' }); // wall w3 is not in the config: ignored
-    const p = await get(a.cookie);
+    const p = await get_(a.cookie);
     expect(p.styles).toEqual({ SLAB: 10, CRIMP: 0, OVERHANG: 1, COMPRESSION: 0, DYNAMIC: 0 });
     expect(p.titles).toEqual(['SLAB I']);
   });
@@ -80,11 +80,11 @@ describe('GET /api/me/profile', () => {
     send(a.id, 't0', { set: 's2', wall: 'w2' }); // repeat of the same climb
     climb('h', 's2'); send(a.id, 'h', { set: 's2', wall: 'w2', hold: NOW + HOUR });
     climb('n', 's2'); send(a.id, 'n', { set: 's2', wall: 'w2', counts: 0 });
-    let p = await get(a.cookie);
+    let p = await get_(a.cookie);
     expect(p.styles.SLAB).toBe(25);
     expect(p.titles).toEqual(['SLAB II']);
     for (let i = 25; i < 50; i++) { climb(`t${i}`, 's2'); send(a.id, `t${i}`, { set: 's2', wall: 'w2' }); }
-    p = await get(a.cookie);
+    p = await get_(a.cookie);
     expect(p.titles).toEqual(['SLAB III']);
   });
 
@@ -92,7 +92,7 @@ describe('GET /api/me/profile', () => {
     const a = await player('Ada');
     const b = await player('Bo');
     climb('c1', 's1'); send(b.id, 'c1'); xp(b.id, 500);
-    const p = await get(a.cookie);
+    const p = await get_(a.cookie);
     expect(p).toMatchObject({ xp: 0, styles: { OVERHANG: 0 } });
   });
 
@@ -106,16 +106,37 @@ describe('GET /api/me/profile', () => {
     climb('f1', 's1', { feature: 1 }); climb('f2', 's1', { feature: 1 }); climb('f3', 's1', { feature: 1 });
     send(a.id, 'f1'); send(a.id, 'f2');
     f.db.exec(`update climbs set fa_user_id = '${a.id}', fa_name = 'Sunday Drive', fa_at = ${NOW - HOUR} where id = 'f2'`);
-    const p = await get(a.cookie);
+    const p = await get_(a.cookie);
     expect(p.banners).toEqual([{ setId: 's2', wall: 'Cave', tier: 'CORE', champion: true, at: NOW - HOUR }]);
     expect(p.history).toEqual([{ setId: 's2', wall: 'Cave', tier: 'CORE', xp: 100, champion: true, recap: true, at: NOW - HOUR }]);
     expect(p.faNames).toEqual([{ climbId: 'f2', name: 'Sunday Drive', wall: 'The Arch' }]);
     expect(p.faRights).toEqual([{ climbId: 'f1', grade: 'V3', wall: 'The Arch' }]);
   });
 
+  it('reads the recap flag from D1: 60 history rows make no KV calls', async () => {
+    const a = await player('Ada');
+    const get = vi.spyOn(f.env.BLOBS, 'get');
+    for (let i = 0; i < 60; i++) {
+      f.db.exec(`insert into sets (id, wall_id, status, started_at, ended_at) values ('h${i}', 'w1', 'archived', ${NOW - 9 * HOUR}, ${NOW - i * 1000 - HOUR})`);
+      f.db.exec(`insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('he${i}', 'h${i}', 'CORE', '${a.id}', 10, 'pool70', ${NOW - i * 1000 - HOUR})`);
+      if (i % 2 === 0) f.db.exec(`insert into banners (id, user_id, set_id, tier, is_champion, created_at) values ('hb${i}', '${a.id}', 'h${i}', 'CORE', 0, ${NOW})`);
+    }
+    const p = await get_(a.cookie);
+    expect(p.history).toHaveLength(60);
+    expect(p.history.filter((h: any) => h.recap)).toHaveLength(30);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('reports wallMap false when byWall is empty', async () => {
+    const a = await player('Ada');
+    expect((await get_(a.cookie)).wallMap).toBe(true);
+    f.db.exec(`update gyms set config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, styles: { byTag: {}, byWall: {} } })}' where id = 'sst'`);
+    expect((await get_(a.cookie)).wallMap).toBe(false);
+  });
+
   it('is zero for a player with nothing, and keeps /api/me profileComplete', async () => {
     const a = await player('Ada');
-    const p = await get(a.cookie);
+    const p = await get_(a.cookie);
     expect(p).toMatchObject({ level: 1, xp: 0, titles: [], banners: [], faNames: [], faRights: [], history: [] });
     expect(((await (await call('GET', '/api/me', undefined, a.cookie)).json()) as any).profileComplete).toBe(true);
   });
