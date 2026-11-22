@@ -63,7 +63,7 @@ export function initials(name: string | undefined): string {
 export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO | undefined): string {
   const name = wall.name.toUpperCase();
   if (wall.setStatus === 'stripped') return `${name} // STRIPPED`;
-  if (wall.setStatus === 'fresh') return `${name} // FRESH SET`;
+  if (wall.setStatus === 'fresh') return `${name} // FRESH SET${wall.freshTarget ? ` ${wall.freshProgress}/${wall.freshTarget}` : ''}`;
   if (!layer) return `${name} // —`;
   const pooled = layer.unitKind === 'region' ? ' // POOLED' : '';
   return `${name} // ${tier} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer)}${pooled}`;

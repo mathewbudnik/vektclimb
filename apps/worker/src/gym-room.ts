@@ -85,7 +85,7 @@ export class GymRoom extends DurableObject<Env> {
   /**
    * Current sets' counting ascents, climbs and walls, from D1.
    * Ascents still under an outlier hold wait out their hold. turfStartAt: fresh → null (excluded);
-   * turf → sets.started_at (there is no separate turf_started_at column yet).
+   * turf → sets.turf_started_at (legacy rows without one fall back to started_at).
    */
   private async loadContext(exclude?: Set<string>): Promise<Ctx> {
     const db = this.env.DB;
@@ -98,11 +98,11 @@ export class GymRoom extends DurableObject<Env> {
       db.prepare('SELECT id, region_id FROM walls WHERE gym_id = ?').bind(gym.id).all<{ id: string; region_id: string | null }>(),
       db
         .prepare(
-          `SELECT s.id, s.status, s.started_at FROM sets s JOIN walls w ON w.id = s.wall_id
+          `SELECT s.id, s.status, s.started_at, s.turf_started_at FROM sets s JOIN walls w ON w.id = s.wall_id
            WHERE w.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL`,
         )
         .bind(gym.id)
-        .all<{ id: string; status: 'turf' | 'fresh'; started_at: number }>(),
+        .all<{ id: string; status: 'turf' | 'fresh'; started_at: number; turf_started_at: number | null }>(),
       db
         .prepare(
           `SELECT c.id, s.wall_id, c.set_id, c.grade_numeric, c.spatial_index, c.hold_color, c.style_tags_json
@@ -151,7 +151,7 @@ export class GymRoom extends DurableObject<Env> {
           },
         ]),
       ),
-      turfStartAt: Object.fromEntries(s.results.map((r) => [r.id, r.status === 'fresh' ? null : r.started_at])),
+      turfStartAt: Object.fromEntries(s.results.map((r) => [r.id, r.status === 'fresh' ? null : (r.turf_started_at ?? r.started_at)])),
     };
   }
 

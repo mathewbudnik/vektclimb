@@ -9,6 +9,7 @@ import { predictPoints } from '../log/Payoff';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useMe } from '../session';
 import { initials, layerMood, type Box, type TierName } from './model';
+import { useRecaps } from './useRecaps';
 
 export const PANEL_W = 440;
 export const SHEET_FRAC = 0.62;
@@ -208,6 +209,8 @@ function SheetContent({
   const me = useMe();
   const { log } = useLogQueue();
   const canLog = me.data?.profileComplete === true;
+  const recap = useRecaps(canLog).data?.recaps.find((r) => r.wallId === wall.id);
+  const features = climbs.filter((c) => c.isFeature);
 
   async function onLog() {
     const picks = climbs
@@ -311,6 +314,26 @@ function SheetContent({
         </ol>
         {climbs.length === 0 && (
           <p className="mt-4 max-w-[34ch] text-[15px] leading-[1.4]">No climbs on this wall right now.</p>
+        )}
+        {features.length > 0 && (
+          <ul aria-label="Features" data-features className="vekt-mono mt-4 grid gap-1 border-t border-hair pt-3 text-[11px] tracking-[0.06em]">
+            {features.map((c) => (
+              <li key={c.id} data-feature className="flex justify-between gap-3">
+                <span>FEATURE // {c.grade}</span>
+                <span className={c.faName ? '' : 'text-fg-muted'}>{c.faName ? `FA ${c.faName.toUpperCase()}` : 'FA OPEN'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {recap && (
+          <a
+            href={`/api/recap/${encodeURIComponent(recap.setId)}`}
+            download={`vekt-recap-${recap.setId}.svg`}
+            data-recap-link
+            className="vekt-press vekt-mono mt-4 inline-flex min-h-11 items-center border border-fg px-4 text-[12px] tracking-[0.06em]"
+          >
+            RECAP // NEW SET {fmtDate(recap.endedAt)}
+          </a>
         )}
       </div>
 

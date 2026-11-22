@@ -8,6 +8,12 @@ import { layerDensity, layerMood, type TierName } from './model';
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
 export const HATCH = 'url(#map-hatch)';
+/** STRIPPED walls: sparse hatching the other way, under a dashed edge. */
+export const STRIPPED_HATCH = 'url(#map-hatch-stripped)';
+export const FRESH_STEPS = 4;
+/** FRESH SET walls: 45° hatching that tightens in steps as the shared bar fills (spec §8.1). */
+export const freshHatch = (wall: GymWall) =>
+  `url(#map-hatch-fresh-${Math.min(FRESH_STEPS - 1, Math.floor(((wall.freshTarget ? wall.freshProgress / wall.freshTarget : 0) || 0) * FRESH_STEPS))})`;
 
 export type WallMode = 'base' | 'lift' | 'shadow';
 
@@ -27,8 +33,8 @@ type Props = {
 // floods the holder's ink by HELD %; contested overprints vermilion and cobalt, fading thins
 // the ink and adds hatching on top (spec §8.1).
 function faceFill(wall: GymWall, layer: LayerStateDTO | undefined, shade: number): string {
-  if (wall.setStatus === 'fresh') return HATCH;
-  if (wall.setStatus === 'stripped') return 'none';
+  if (wall.setStatus === 'fresh') return freshHatch(wall);
+  if (wall.setStatus === 'stripped') return STRIPPED_HATCH;
   if (layer) return mapPattern('cobalt', layerDensity(layer, shade));
   return mapPattern('ink', 0.125 + shade * 0.25);
 }

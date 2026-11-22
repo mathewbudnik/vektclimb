@@ -112,6 +112,8 @@ function Floor({ f }: { f: ReturnType<typeof floorOf> }) {
   );
 }
 
+const FRESH_PITCH = [14, 10, 7, 5];
+
 function MapPatterns({ k }: { k: number }) {
   const t = `scale(${1 / k})`;
   return (
@@ -143,6 +145,16 @@ function MapPatterns({ k }: { k: number }) {
       {/* Fresh-set hatching: 45° rules, the setter's mark. */}
       <pattern id="map-hatch" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform={`${t} rotate(45)`}>
         <rect width={1.5} height={6} style={{ fill: 'var(--fg)' }} />
+      </pattern>
+      {/* Fresh set: the rules close up as the break-in bar fills. */}
+      {FRESH_PITCH.map((pitch, i) => (
+        <pattern key={i} id={`map-hatch-fresh-${i}`} width={pitch} height={pitch} patternUnits="userSpaceOnUse" patternTransform={`${t} rotate(45)`}>
+          <rect width={1.5} height={pitch} style={{ fill: 'var(--fg)' }} />
+        </pattern>
+      ))}
+      {/* Stripped: sparse rules the other way. */}
+      <pattern id="map-hatch-stripped" width={9} height={9} patternUnits="userSpaceOnUse" patternTransform={`${t} rotate(-45)`}>
+        <rect width={1} height={9} style={{ fill: 'var(--fg)' }} />
       </pattern>
     </defs>
   );

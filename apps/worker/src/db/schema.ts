@@ -65,6 +65,7 @@ export const sets = sqliteTable(
     freshTarget: integer('fresh_target'),
     freshProgress: integer('fresh_progress').notNull().default(0),
     startedAt: integer('started_at').notNull(),
+    turfStartedAt: integer('turf_started_at'), // set when the fresh set flips to turf; null for legacy rows (use started_at)
     endedAt: integer('ended_at'),
   },
   (t) => [index('sets_wall_idx').on(t.wallId, t.status)],

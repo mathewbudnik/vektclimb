@@ -182,3 +182,21 @@ export type LogRequest = z.infer<typeof LogRequestSchema>;
 export type LogResponse = z.infer<typeof LogResponseSchema>;
 export type LogAccepted = LogResponse['accepted'][number];
 export type LogReason = (typeof LOG_REASONS)[number];
+
+/** POST /api/fa-name: 3–24 chars of letters, digits, spaces and . ' _ - (the word filter runs server-side). */
+export const FaNameSchema = z.object({
+  climbId: z.string().min(1).max(64),
+  name: z
+    .string()
+    .trim()
+    .min(3)
+    .max(24)
+    .regex(/^[\p{L}\p{N} .'_-]+$/u),
+});
+export type FaName = z.infer<typeof FaNameSchema>;
+
+/** GET /api/recap: the banked sets this player has a recap card for. */
+export const RecapListSchema = z.object({
+  recaps: z.array(z.object({ setId: z.string(), wallId: z.string(), endedAt: z.number() })),
+});
+export type RecapList = z.infer<typeof RecapListSchema>;

@@ -42,6 +42,8 @@ export function bankWall(args: {
   cfg: GymConfig;
   turfStartAt: Record<string, number | null>;
   setStartedAt: number;
+  /** Time-integrated control for the whole set, computed once per wall. Computed here when omitted. */
+  integral?: Map<LayerKey, Map<string, number>>;
 }): BankEvent[] {
   const { wallId, setId, endedAt, cfg, walls, turfStartAt, setStartedAt } = args;
   const climbs = args.climbs.filter((c) => c.setId === setId);
@@ -50,6 +52,7 @@ export function bankWall(args: {
   const wallClimbs = climbs.filter((c) => c.wallId === wallId);
   const turfStart = turfStartAt[setId] ?? setStartedAt;
   const events: BankEvent[] = [];
+  let integral = args.integral;
 
   for (const tier of TIERS) {
     const tierClimbs = wallClimbs.filter((c) => tierForGrade(c.grade, cfg) === tier);
@@ -94,9 +97,10 @@ export function bankWall(args: {
         champion = tied.map((u) => ({ u, at: reachedAt(u) })).sort((x, y) => x.at - y.at || byId(x.u, y.u))[0]!.u;
       }
     } else {
-      const users = controlIntegral({
+      integral ??= controlIntegral({
         ascents: setAscents, climbs, walls, cfg, now: endedAt, turfStartAt, from: turfStart, to: endedAt,
-      }).get(key);
+      });
+      const users = integral.get(key);
       let best = 0;
       for (const [u, ms] of [...(users ?? [])].sort(([a], [b]) => byId(a, b))) {
         if (ms > best) {

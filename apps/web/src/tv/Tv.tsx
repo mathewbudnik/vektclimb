@@ -88,7 +88,7 @@ const Empty = ({ children }: { children: string }) => (
   <p className="vekt-mono text-[18px] tracking-[0.06em] text-fg-muted">{children}</p>
 );
 
-export function TvView({ crews = [], fresh = [], fa = [] }: Extras) {
+export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
   const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym,
     retry: true,
     retryDelay: (n) => Math.min(1_000 * 2 ** n, 30_000),
@@ -103,6 +103,23 @@ export function TvView({ crews = [], fresh = [], fa = [] }: Extras) {
   const holders = useMemo(() => topHolders(layers), [layers]);
   const payload = gym.data;
   const bands = payload?.gym.config.tierBands;
+  // Fresh-set bars and named Features come straight from the gym payload; props override (tests, mocks).
+  const fresh = useMemo(
+    () =>
+      freshProp ??
+      (payload?.walls ?? [])
+        .filter((w) => w.setStatus === 'fresh' && w.freshTarget)
+        .map((w) => ({ id: w.id, wall: w.name.toUpperCase(), pct: w.freshProgress / w.freshTarget! })),
+    [freshProp, payload],
+  );
+  const fa = useMemo(
+    () =>
+      faProp ??
+      (payload?.climbs ?? [])
+        .filter((c) => c.faName)
+        .map((c) => ({ id: c.id, name: c.faName!, climb: `${c.grade} // ${payload!.walls.find((w) => w.id === c.wallId)?.name.toUpperCase() ?? ''}` })),
+    [faProp, payload],
+  );
   const counts = useMemo(() => {
     const c = Object.fromEntries(TIERS.map((t) => [t, 0])) as Record<TierName, number>;
     if (payload) for (const k of payload.climbs) { const t = tierOf(k.gradeNumeric, payload.gym.config.tierBands); if (t) c[t]++; }

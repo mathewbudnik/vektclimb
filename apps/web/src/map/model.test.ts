@@ -31,6 +31,7 @@ describe('model', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
     expect(wallReadout(w, 'CORE', undefined)).toBe('ZONE 12 // —');
     expect(wallReadout({ ...w, setStatus: 'fresh' }, 'CORE', undefined)).toBe('ZONE 12 // FRESH SET');
+    expect(wallReadout({ ...w, setStatus: 'fresh', freshProgress: 4, freshTarget: 10 }, 'CORE', undefined)).toBe('ZONE 12 // FRESH SET 4/10');
     expect(wallReadout({ ...w, setStatus: 'stripped' }, 'CORE', undefined)).toBe('ZONE 12 // STRIPPED');
     expect(wallReadout(w, 'CORE', layer())).toBe('ZONE 12 // CORE 64% HELD');
   });
