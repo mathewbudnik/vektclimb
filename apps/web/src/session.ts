@@ -1,0 +1,74 @@
+// Client side of sign-in: who is signed in, which providers are on, and the auth calls.
+import type { Me, Providers } from '@vekt/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+const schemas = () => import('@vekt/shared');
+
+/** null when signed out. */
+async function fetchMe(): Promise<Me | null> {
+  const res = await fetch('/api/me', { credentials: 'same-origin' });
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`/api/me → ${res.status}`);
+  const [body, api] = await Promise.all([res.json(), schemas()]);
+  return api.MeSchema.parse(body);
+}
+
+async function fetchProviders(): Promise<Providers> {
+  const res = await fetch('/api/auth/providers');
+  if (!res.ok) throw new Error(`/api/auth/providers → ${res.status}`);
+  const [body, api] = await Promise.all([res.json(), schemas()]);
+  return api.ProvidersSchema.parse(body);
+}
+
+export const ME_KEY = ['me'] as const;
+
+export function useMe() {
+  return useQuery({ queryKey: ME_KEY, queryFn: fetchMe, retry: false, staleTime: 30_000 });
+}
+
+export function useProviders() {
+  return useQuery({ queryKey: ['auth-providers'], queryFn: fetchProviders, staleTime: Infinity });
+}
+
+export function useRefreshMe() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ME_KEY });
+}
+
+/** A field-level error from the API (`{error, field}`), or a generic failure. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly field?: string,
+  ) {
+    super(code);
+  }
+}
+
+async function post(url: string, body: unknown): Promise<unknown> {
+  const res = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
+  if (!res.ok) throw new ApiError(res.status, json.error ?? 'failed', json.field);
+  return json;
+}
+
+export const previewSignIn = (key: string, name: string) => post('/api/auth/preview', { key, name });
+
+export const saveProfile = (displayName: string, birthYear: number) =>
+  post('/api/me/profile', { displayName, birthYear });
+
+export const signOut = () => post('/api/auth/sign-out', {});
+
+/** Starts Google sign-in; Better Auth answers with the provider URL to go to. */
+export async function googleSignIn(): Promise<void> {
+  const { url } = (await post('/api/auth/sign-in/social', { provider: 'google', callbackURL: '/onboarding' })) as {
+    url?: string;
+  };
+  if (url) window.location.assign(url);
+}

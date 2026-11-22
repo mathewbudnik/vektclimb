@@ -1,0 +1,231 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MeSchema, ProvidersSchema } from '@vekt/shared';
+import { app, type Env } from '../src/index';
+import { d1, migratedDb } from './d1';
+
+const KEY = 'a'.repeat(32);
+const ORIGIN = 'http://localhost';
+let db: DatabaseSync;
+let env: Env;
+let ipSeq = 0;
+
+beforeEach(() => {
+  db = migratedDb();
+  db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json)
+    values ('sst', 'sst', 'SST', 'America/Chicago', 0, 0, '{}', '{}')`);
+  env = {
+    DB: d1(db),
+    ENVIRONMENT: 'preview',
+    KAYA_IMPORT_ENABLED: 'false',
+    BETTER_AUTH_SECRET: 's'.repeat(64),
+    PREVIEW_LOGIN_KEY: KEY,
+  } as Env;
+});
+
+const post = (path: string, body: unknown, headers: Record<string, string> = {}, e = env) =>
+  app.request(
+    `${ORIGIN}${path}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': `10.0.0.${++ipSeq}`, ...headers },
+      body: JSON.stringify(body),
+    },
+    e,
+  );
+
+/** Preview-login and return the session cookie as a Cookie header value. */
+async function signIn(name = 'Test Climber') {
+  const res = await post('/api/auth/preview', { key: KEY, name });
+  expect(res.status).toBe(200);
+  const cookies = res.headers.getSetCookie();
+  return cookies.map((c) => c.split(';')[0]).join('; ');
+}
+
+const thisYear = new Date().getUTCFullYear();
+
+describe('GET /api/me', () => {
+  it('returns 401 JSON without a session', async () => {
+    const res = await app.request(`${ORIGIN}/api/me`, {}, env);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'unauthorized' });
+  });
+
+  it('returns 401 for a forged session cookie', async () => {
+    const res = await app.request(`${ORIGIN}/api/me`, { headers: { cookie: '__Secure-better-auth.session_token=forged.sig' } }, env);
+    expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /api/auth/preview', () => {
+  it('rejects the wrong key with 403', async () => {
+    const res = await post('/api/auth/preview', { key: 'b'.repeat(32), name: 'Test Climber' });
+    expect(res.status).toBe(403);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('is 404 when ENVIRONMENT is production', async () => {
+    const res = await post('/api/auth/preview', { key: KEY, name: 'Test Climber' }, {}, { ...env, ENVIRONMENT: 'production' });
+    expect(res.status).toBe(404);
+  });
+
+  it('is 404 when no PREVIEW_LOGIN_KEY is set', async () => {
+    const res = await post('/api/auth/preview', { key: KEY, name: 'Test Climber' }, {}, { ...env, PREVIEW_LOGIN_KEY: undefined });
+    expect(res.status).toBe(404);
+  });
+
+  it('signs in: httpOnly Secure SameSite=Lax session cookie, then /api/me is 200', async () => {
+    const res = await post('/api/auth/preview', { key: KEY, name: 'Test Climber' });
+    expect(res.status).toBe(200);
+    const [cookie] = res.headers.getSetCookie().filter((c) => c.includes('session_token'));
+    expect(cookie).toBeDefined();
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/Secure/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
+
+    const me = await app.request(`${ORIGIN}/api/me`, { headers: { cookie: cookie!.split(';')[0]! } }, env);
+    expect(me.status).toBe(200);
+    const body = MeSchema.parse(await me.json());
+    expect(body).toMatchObject({
+      displayName: 'Test Climber',
+      birthYear: null,
+      tier: { tier: 'BASE', provisional: true },
+      kaya: { linked: false },
+      crewId: null,
+    });
+    // The session is a real Better Auth session row.
+    expect(db.prepare('select count(*) as n from session').get()).toEqual({ n: 1 });
+    expect(db.prepare('select display_name from players where id = ?').get(body.id)).toEqual({
+      display_name: 'Test Climber',
+    });
+  });
+
+  it('reuses the same user for the same name', async () => {
+    await signIn('Same Name');
+    await signIn('same name');
+    expect(db.prepare('select count(*) as n from user').get()).toEqual({ n: 1 });
+    expect(db.prepare('select count(*) as n from players').get()).toEqual({ n: 1 });
+  });
+
+  it('rate-limits to 5 attempts per IP per 10 minutes', async () => {
+    const ip = { 'cf-connecting-ip': '203.0.113.7' };
+    for (let i = 0; i < 5; i++) {
+      expect((await post('/api/auth/preview', { key: 'wrong', name: 'Test Climber' }, ip)).status).toBe(403);
+    }
+    expect((await post('/api/auth/preview', { key: KEY, name: 'Test Climber' }, ip)).status).toBe(429);
+    // Another IP is unaffected.
+    expect((await post('/api/auth/preview', { key: KEY, name: 'Test Climber' })).status).toBe(200);
+  });
+
+  it('rejects a filtered name with 400', async () => {
+    const res = await post('/api/auth/preview', { key: KEY, name: 'shithead' });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('Origin check', () => {
+  it('rejects a cross-origin POST with 403', async () => {
+    const res = await post('/api/auth/preview', { key: KEY, name: 'Test Climber' }, { origin: 'https://evil.example' });
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects a POST with no Origin', async () => {
+    const res = await app.request(
+      `${ORIGIN}/api/me/profile`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+      env,
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('allows a GET with no Origin', async () => {
+    expect((await app.request(`${ORIGIN}/api/health`, {}, env)).status).toBe(200);
+  });
+});
+
+describe('GET /api/auth/providers', () => {
+  it('reports google and magic link off, preview on', async () => {
+    const res = await app.request(`${ORIGIN}/api/auth/providers`, {}, env);
+    expect(ProvidersSchema.parse(await res.json())).toEqual({ google: false, magicLink: false, preview: true });
+  });
+
+  it('reports preview off in production', async () => {
+    const res = await app.request(`${ORIGIN}/api/auth/providers`, {}, { ...env, ENVIRONMENT: 'production' });
+    expect(await res.json()).toMatchObject({ preview: false });
+  });
+});
+
+describe('POST /api/me/profile', () => {
+  it('returns 401 without a session', async () => {
+    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: 1990 });
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a birth year implying age 12 with 400', async () => {
+    const cookie = await signIn();
+    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: thisYear - 12 }, { cookie });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field: 'birthYear' });
+  });
+
+  it('accepts a birth year implying age 13', async () => {
+    const cookie = await signIn();
+    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: thisYear - 13 }, { cookie });
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects a display name containing a filtered word with 400', async () => {
+    const cookie = await signIn();
+    const res = await post('/api/me/profile', { displayName: 'big_fuck', birthYear: 1990 }, { cookie });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field: 'displayName' });
+  });
+
+  it.each([
+    ['too short', { displayName: 'a', birthYear: 1990 }, 'displayName'],
+    ['too long', { displayName: 'x'.repeat(25), birthYear: 1990 }, 'displayName'],
+    ['bad chars', { displayName: '<script>', birthYear: 1990 }, 'displayName'],
+    ['year too old', { displayName: 'Climber', birthYear: 1899 }, 'birthYear'],
+    ['year in future', { displayName: 'Climber', birthYear: thisYear + 1 }, 'birthYear'],
+    ['year not integer', { displayName: 'Climber', birthYear: 1990.5 }, 'birthYear'],
+  ])('rejects %s with 400', async (_, body, field) => {
+    const cookie = await signIn();
+    const res = await post('/api/me/profile', body, { cookie });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field });
+  });
+
+  it('saves the trimmed name and birth year, visible in /api/me', async () => {
+    const cookie = await signIn();
+    expect((await post('/api/me/profile', { displayName: '  Moss.Back_1 ', birthYear: 1995 }, { cookie })).status).toBe(200);
+    const me = (await (await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).json()) as Record<string, unknown>;
+    expect(me).toMatchObject({ displayName: 'Moss.Back_1', birthYear: 1995 });
+  });
+
+  it('reads tier and crew from their tables', async () => {
+    const cookie = await signIn();
+    const { id } = (await (await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).json()) as { id: string };
+    db.exec(`insert into player_tiers (user_id, gym_id, tier, provisional) values ('${id}', 'sst', 'PRIME', 0)`);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Crew', 'ABC', '${id}', 0)`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', '${id}', 0)`);
+    const me = (await (await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).json()) as Record<string, unknown>;
+    expect(me).toMatchObject({ tier: { tier: 'PRIME', provisional: false }, crewId: 'c1' });
+  });
+});
+
+describe('Better Auth surface', () => {
+  it('has no email/password sign-up', async () => {
+    const res = await post('/api/auth/sign-up/email', { email: 'x@example.com', password: 'password1234', name: 'X Y' });
+    expect(res.status).not.toBe(200);
+    expect(db.prepare('select count(*) as n from user').get()).toEqual({ n: 0 });
+  });
+
+  it('serves get-session and signs out with the preview cookie', async () => {
+    const cookie = await signIn();
+    const s = await app.request(`${ORIGIN}/api/auth/get-session`, { headers: { cookie } }, env);
+    expect(((await s.json()) as { user: { name: string } }).user.name).toBe('Test Climber');
+    const out = await post('/api/auth/sign-out', {}, { cookie });
+    expect(out.status).toBe(200);
+    expect((await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).status).toBe(401);
+  });
+});

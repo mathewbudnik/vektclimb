@@ -1,9 +1,11 @@
 import type { GymClimb, GymWall, LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Chip, type ChipState } from '../design/Chip';
 import { LogButton } from '../design/LogButton';
 import { ditherFill } from '../design/patterns';
+import { useMe } from '../session';
 import type { Box, TierName } from './model';
 
 export const PANEL_W = 440;
@@ -65,7 +67,7 @@ function controlFill(wall: GymWall, layer: LayerStateDTO | undefined): string {
 /**
  * The wall sheet: name, set date, this tier's control as dither density, the holder,
  * the climbs left to right as chips, and the action dock. Read-only for now: chip taps
- * toggle here only, and LOG waits for sign-in.
+ * toggle here only; LOG stays off until logging ships, and signed-out players get a way in.
  */
 export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props) {
   const wide = useWide();
@@ -125,6 +127,30 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
         onDragStart={(e) => !wide && drag.start(e)}
       />
     </motion.section>
+  );
+}
+
+/** Beside the disabled LOG: sign in if signed out, otherwise say logging is on its way. */
+function DockNote() {
+  const me = useMe();
+  if (me.isPending) return null;
+  if (!me.data) {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <Link
+          to="/onboarding"
+          className="vekt-press vekt-display inline-flex h-11 items-center border border-fg px-4 text-[15px] tracking-[0.04em]"
+        >
+          SIGN IN TO LOG
+        </Link>
+        <p className="text-[13px] leading-[1.35] text-fg-muted">Taps here aren’t saved yet.</p>
+      </div>
+    );
+  }
+  return (
+    <p className="max-w-[26ch] text-[13px] leading-[1.35] text-fg-muted">
+      Logging opens next. Taps here aren’t saved yet.
+    </p>
   );
 }
 
@@ -208,9 +234,7 @@ function SheetContent({
 
       <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-3 lg:px-6 lg:py-4">
         <LogButton count={picked} disabled />
-        <p className="max-w-[26ch] text-[13px] leading-[1.35] text-fg-muted">
-          Logging opens with sign-in, coming next. Taps here aren’t saved yet.
-        </p>
+        <DockNote />
       </footer>
     </>
   );

@@ -92,3 +92,19 @@ export type GymClimb = z.infer<typeof GymClimbSchema>;
 export type GymPayload = z.infer<typeof GymPayloadSchema>;
 export type LayerStateDTO = z.infer<typeof LayerStateSchema>;
 export type GymState = z.infer<typeof GymStateSchema>;
+
+/** GET /api/me: the signed-in player. `birthYear` null means onboarding hasn't saved the profile yet. */
+export const MeSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  birthYear: z.number().int().nullable(),
+  tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
+  kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
+  crewId: z.string().nullable(),
+});
+
+/** GET /api/auth/providers: which sign-in methods this deployment offers. */
+export const ProvidersSchema = z.object({ google: z.boolean(), magicLink: z.boolean(), preview: z.boolean() });
+
+export type Me = z.infer<typeof MeSchema>;
+export type Providers = z.infer<typeof ProvidersSchema>;

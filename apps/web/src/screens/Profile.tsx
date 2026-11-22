@@ -1,5 +1,8 @@
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import { ditherFill } from '../design/patterns';
 import { Frame } from '../design/Frame';
+import { signOut, useMe, useRefreshMe } from '../session';
 import { Lede, Stage } from './Stage';
 
 const STYLES = ['SLAB', 'CRIMP', 'OVERHANG', 'COMPRESSION', 'DYNAMIC'] as const;
@@ -46,11 +49,55 @@ function EmptyRibbon() {
   );
 }
 
+const button = 'vekt-press vekt-display inline-flex h-11 items-center self-start px-4 text-[15px] tracking-[0.04em]';
+
+/** Signed out: the way in. Signed in: name, tier and sign-out. */
+function Account() {
+  const me = useMe();
+  const refresh = useRefreshMe();
+  const [busy, setBusy] = useState(false);
+  if (me.isPending) return null;
+  if (!me.data) {
+    return (
+      <Link to="/onboarding" className={`${button} bg-fg text-bg`}>
+        SIGN IN
+      </Link>
+    );
+  }
+  const { displayName, tier } = me.data;
+  return (
+    <div className="flex flex-col gap-3 border-t border-hair pt-3">
+      <p className="vekt-display text-[28px] lg:text-[36px]">{displayName}</p>
+      <p className="vekt-mono text-[12px] tracking-[0.06em]">
+        {tier.tier}
+        {tier.provisional ? ' // PROVISIONAL' : ''}
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        className={`${button} border border-fg disabled:opacity-50`}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await signOut();
+          } finally {
+            await refresh();
+            setBusy(false);
+          }
+        }}
+      >
+        SIGN OUT
+      </button>
+    </div>
+  );
+}
+
 export function ProfileScreen() {
   return (
     <Frame title="PROFILE">
       <Stage figure={<EmptyRibbon />} caption="STYLE // RIBBON // LEVEL 0">
         <Lede>Your ribbon draws itself from the climbs you log. Banked sets, Set Banners and FA names collect here.</Lede>
+        <Account />
       </Stage>
     </Frame>
   );

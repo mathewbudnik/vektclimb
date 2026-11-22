@@ -6,6 +6,7 @@ import { Frame } from './design/Frame';
 import { TabBar, themeForPath } from './design/TabBar';
 import { CrewScreen } from './screens/Crew';
 import { MapScreen } from './screens/Map';
+import { LinkKayaScreen, OnboardingScreen } from './screens/Onboarding';
 import { ProfileScreen } from './screens/Profile';
 import { StackScreen } from './screens/Stack';
 
@@ -52,6 +53,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: CrewScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });
