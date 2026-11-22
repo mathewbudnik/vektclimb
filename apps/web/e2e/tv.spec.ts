@@ -49,6 +49,22 @@ test('fits 1920×1080 with no scrollbar and no tab bar', async ({ page }) => {
   await expect(page.getByTestId('tv-holder-BASE')).toContainText('Ada Climber');
 });
 
+test('the map shows short tags only; per-wall readouts live in the right column', async ({ page }) => {
+  await serve(page);
+  await closedSocket(page);
+  await page.goto('/tv/sst');
+  await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
+  await expect(page.locator('[data-label="tag"]', { hasText: /HELD|CONTESTED|FADING|\/\//u })).toHaveCount(0);
+  await expect(page.locator('[data-label="focus"]')).toHaveCount(0);
+  await expect(page.locator(`[data-label="tag"][data-wall-id="${id('Portside')}"]`)).toHaveAttribute('data-glyph', 'contested');
+  const rows = page.getByTestId('tv-walls').locator('li');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('PORTSIDE');
+  await expect(rows.first()).toContainText('52% CONTESTED');
+  await expect(page.getByTestId('tv-walls')).toContainText('70% FADING');
+  await expect(page.getByTestId('tv-walls')).toContainText('ARCH');
+});
+
 test('the tier label changes every 20 s', async ({ page }) => {
   await page.clock.install();
   await serve(page);

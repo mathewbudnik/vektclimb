@@ -1,6 +1,6 @@
 // The gym TV (/tv/sst): a read-only wall display. The live map on the left cycles through the
 // tiers every 20 s; the right column reads out who holds what. No auth, display names only.
-import type { LayerStateDTO } from '@vekt/shared';
+import type { GymWall, LayerStateDTO } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -8,13 +8,16 @@ import { ditherFill } from '../design/patterns';
 import { Crosshair } from '../design/Frame';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
-import { bandLabel, tierOf, type TierName } from '../map/model';
+import { StateGlyph } from '../map/StateGlyph';
+import { bandLabel, layerMood, tierOf, type TierName } from '../map/model';
+import { buildTags, type Tag } from '../map/tags';
 import { fetchGym } from '../screens/Map';
 
 const SLUG = 'sst';
 export const CYCLE_MS = 20_000;
 export const STALE_MS = 120_000;
 const GYM_REFRESH_MS = 600_000;
+const MAX_WALL_ROWS = 7;
 
 // Crews (Task 16), fresh sets and FA (Task 13) arrive later; until then these render empty states.
 export type TvCrew = { id: string; name: string; points: number };
@@ -38,6 +41,25 @@ export function topHolders(layers: LayerStateDTO[]): Record<TierName, { name: st
     out[t] = best ? { name: best.name, layers: best.n } : null;
   }
   return out;
+}
+
+export type TvWallRow = { id: string; tag: string; name: string; state: string; glyph: NonNullable<Tag['glyph']> };
+
+/** The tier's wall readouts for the right column, replacing the long callouts on the map: contested first, then fading, then held, strongest first. */
+export function wallRows(walls: GymWall[], layers: LayerStateDTO[], tier: TierName): TvWallRow[] {
+  const inTier = new Map(layers.filter((l) => l.tier === tier).map((l) => [l.unit, l]));
+  const layerFor = (id: string, regionId: string | null) => inTier.get(id) ?? (regionId ? inTier.get(regionId) : undefined);
+  const rank = { CONTESTED: 0, FADING: 1, HELD: 2 } as const;
+  return buildTags(walls, layerFor)
+    .flatMap((t) => {
+      const l = layerFor(t.id, walls.find((w) => w.id === t.id)?.regionId ?? null);
+      if (!l || !t.glyph) return [];
+      const wall = walls.find((w) => w.id === t.id)!;
+      const pooled = t.wallIds.length > 1;
+      return [{ id: t.id, tag: t.text, name: pooled ? 'POOLED' : wall.name.toUpperCase(), state: `${Math.round(l.heldPct * 100)}% ${layerMood(l)}`, glyph: t.glyph, rank: rank[layerMood(l)], pct: l.heldPct }];
+    })
+    .sort((a, b) => a.rank - b.rank || b.pct - a.pct || a.name.localeCompare(b.name))
+    .map(({ rank: _r, pct: _p, ...row }) => row);
 }
 
 const clock = (d: Date) => d.toTimeString().slice(0, 8);
@@ -120,6 +142,7 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
         .map((c) => ({ id: c.id, name: c.faName!, climb: `${c.grade} // ${payload!.walls.find((w) => w.id === c.wallId)?.name.toUpperCase() ?? ''}` })),
     [faProp, payload],
   );
+  const rows = useMemo(() => (payload ? wallRows(payload.walls, layers, tier) : []), [payload, layers, tier]);
   const counts = useMemo(() => {
     const c = Object.fromEntries(TIERS.map((t) => [t, 0])) as Record<TierName, number>;
     if (payload) for (const k of payload.climbs) { const t = tierOf(k.gradeNumeric, payload.gym.config.tierBands); if (t) c[t]++; }
@@ -181,7 +204,28 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
             })}
           </ul>
         </Panel>
-        <Panel n="02" title="CREWS">
+        <Panel n="02" title={`WALLS // ${tier}`}>
+          {rows.length === 0 ? (
+            <Empty>NO HOLDERS YET</Empty>
+          ) : (
+            <ul data-testid="tv-walls" className="flex flex-col">
+              {rows.slice(0, MAX_WALL_ROWS).map((r) => (
+                <li key={r.id} data-wall-row={r.id} className="flex items-center gap-3 border-t border-hair py-1 first:border-t-0">
+                  <svg aria-hidden="true" width={16} height={16} className="shrink-0 overflow-visible">
+                    <StateGlyph kind={r.glyph} x={0} y={0} size={14} />
+                  </svg>
+                  <span className="vekt-mono w-14 shrink-0 text-[18px]">{r.tag}</span>
+                  <span className="min-w-0 flex-1 truncate text-[20px]">{r.name}</span>
+                  <span className="vekt-mono text-[16px] tracking-[0.06em] text-fg-muted">{r.state}</span>
+                </li>
+              ))}
+              {rows.length > MAX_WALL_ROWS && (
+                <li className="vekt-mono border-t border-hair pt-1 text-[14px] tracking-[0.06em] text-fg-muted">+{rows.length - MAX_WALL_ROWS} MORE</li>
+              )}
+            </ul>
+          )}
+        </Panel>
+        <Panel n="03" title="CREWS">
           {crews.length === 0 ? (
             <Empty>NO CREWS YET</Empty>
           ) : (
@@ -196,7 +240,7 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
             </ol>
           )}
         </Panel>
-        <Panel n="03" title="FRESH SET">
+        <Panel n="04" title="FRESH SET">
           {fresh.length === 0 ? (
             <Empty>NO FRESH SET</Empty>
           ) : (
@@ -213,7 +257,7 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
             </ul>
           )}
         </Panel>
-        <Panel n="04" title="FA">
+        <Panel n="05" title="FA">
           {fa.length === 0 ? (
             <Empty>NO FA YET</Empty>
           ) : (

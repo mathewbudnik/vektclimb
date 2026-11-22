@@ -6,14 +6,15 @@ import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns'
 import { Payoff, type PayoffRun } from '../log/Payoff';
 import { SPRING_S, springEase } from '../design/spring';
 import { IsoWall } from './IsoWall';
-import { layoutLabels, type PlacedLabel } from './labels';
+import { GRID, NARROW, SLAB, floorOf, iso, labelBounds, viewsFor, worldOf, type FloorBox } from './geometry';
+import { metricsFor, type PlacedLabel } from './labels';
+import { StateGlyph } from './StateGlyph';
+import { placeTags } from './tags';
 import {
   climbsByWall,
-  fitView,
   planAt,
   tierOf,
   toScreen,
-  wallKey,
   wallReadout,
   zoomAt,
   type Box,
@@ -38,20 +39,10 @@ type Props = {
   tv?: boolean;
 };
 
-/** Screen space kept clear for the tier selector (top) and the readout (bottom). */
-const RESERVE_TOP = 64;
-const RESERVE_BOTTOM = 40;
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
 const CELL = 2;
-const GRID = 40; // floor grid pitch, plan units
-const NARROW = 640;
-const PHONE_ZOOM = 1.5;
-/** Full readouts need room: wide screens, or a phone zoomed past this × the fit. */
-const FULL_LABEL_ZOOM = 2.2;
 
-const COS30 = Math.cos(Math.PI / 6);
-const iso = (x: number, y: number, z = 0): Pt => [(x - y) * COS30, (x + y) / 2 - z];
 const pts = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
 const INK_VAR: Record<Ink, string> = {
@@ -60,20 +51,8 @@ const INK_VAR: Record<Ink, string> = {
   ink: 'var(--ink-ink)',
 };
 
-/** Plan-space floor plate around every wall, snapped to the grid. */
-function floorOf(payload: GymPayload) {
-  const all = payload.walls.flatMap((w) => w.polyline);
-  const snap = (n: number, up: boolean) => (up ? Math.ceil(n / GRID) : Math.floor(n / GRID)) * GRID;
-  const x0 = snap(Math.min(...all.map((p) => p[0])) - 12, false);
-  const y0 = snap(Math.min(...all.map((p) => p[1])) - 12, false);
-  const x1 = snap(Math.max(...all.map((p) => p[0])) + 12, true);
-  const y1 = snap(Math.max(...all.map((p) => p[1])) + 12, true);
-  return { x0, y0, x1, y1 };
-}
 
-const SLAB = 10;
-
-function Floor({ f }: { f: ReturnType<typeof floorOf> }) {
+function Floor({ f }: { f: FloorBox }) {
   const grid: string[] = [];
   for (let x = f.x0 + GRID; x < f.x1; x += GRID) {
     const [a, b] = [iso(x, f.y0), iso(x, f.y1)];
@@ -198,13 +177,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const layerFor = (wallId: string, regionId: string | null) =>
     layerOf.get(wallId) ?? (regionId ? layerOf.get(regionId) : undefined);
 
-  // World box: the floor plate plus wall height above and slab below.
-  const world = useMemo<Box>(() => {
-    const c = [iso(floor.x0, floor.y0), iso(floor.x1, floor.y0), iso(floor.x1, floor.y1), iso(floor.x0, floor.y1)];
-    const xs = c.map((p) => p[0]);
-    const ys = c.map((p) => p[1]);
-    return [Math.min(...xs), Math.min(...ys) - 48, Math.max(...xs), Math.max(...ys) + SLAB];
-  }, [floor]);
+  const world = useMemo<Box>(() => worldOf(floor), [floor]);
 
   // ----- view plumbing -----
 
@@ -254,11 +227,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // Fit the whole floor whenever the viewport size changes.
   useLayoutEffect(() => {
     if (!size) return;
-    const rect: Box = tv ? [12, 12, size[0] - 12, size[1] - 12] : [12, RESERVE_TOP, size[0] - 12, size[1] - RESERVE_BOTTOM];
-    const fit = fitView(world, rect, 0.04);
+    const { fit, open: v } = viewsFor(world, size, tv);
     fitRef.current = fit;
-    // Phones open a little closer than the whole floor so walls are big enough to tap.
-    const v = size[0] < NARROW ? zoomAt(fit, [(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2], PHONE_ZOOM, 0, 99) : fit;
     live.current = v;
     for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
     setCommitted(v);
@@ -477,21 +447,29 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   const labels = useMemo<PlacedLabel[]>(() => {
     if (!committed || !size) return [];
-    const bounds: Box = tv ? [8, 8, size[0] - 8, size[1] - 8] : [8, RESERVE_TOP, size[0] - 8, size[1] - RESERVE_BOTTOM];
-    const avoid: Box[] = selectedWallId ? [sheetRect(size)] : [];
-    return layoutLabels(
-      walls.map((w) => ({
-        id: w.id,
-        anchor: toScreen(committed, w.iso.labelAnchor),
-        full: wallReadout(w, tier, layerFor(w.id, w.regionId)),
-        key: wallKey(w.name),
-        priority: (w.id === selectedWallId ? 1000 : 0) + (byWall.get(w.id) ?? []).filter(inTier).length,
-      })),
-      bounds,
-      avoid,
-      (id) => id === selectedWallId || size[0] >= NARROW || committed.k >= (fitRef.current?.k ?? 1) * FULL_LABEL_ZOOM,
-    );
+    return placeTags({
+      walls,
+      layerFor,
+      tier,
+      view: committed,
+      bounds: labelBounds(size, tv),
+      tv,
+      selectedId: selectedWallId,
+      avoid: selectedWallId ? [sheetRect(size)] : [],
+      busy: (id) => (byWall.get(id) ?? []).filter(inTier).length,
+    });
+    // layerFor reads layerOf, so listing layerOf covers it.
   }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv]);
+
+  // Pointer devices also get the full readout on hover (never on touch, never on the TV).
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const hover = useMemo(() => {
+    if (!hoverId || hoverId === selectedWallId || tv || !committed) return null;
+    const w = payload.walls.find((x) => x.id === hoverId);
+    if (!w) return null;
+    const tag = labels.find((l) => l.id === hoverId);
+    return { text: wallReadout(w, tier, layerFor(w.id, w.regionId)), at: tag ? tag.box : null, anchor: toScreen(committed, w.iso.labelAnchor) };
+  }, [hoverId, selectedWallId, tv, payload, labels, committed, tier, layerOf]);
 
   const liftWall = liftId ? payload.walls.find((w) => w.id === liftId) : undefined;
   const payoffWall = payoff ? payload.walls.find((w) => w.id === payoff.wallId) : undefined;
@@ -503,6 +481,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       ref={viewportRef}
       data-map-viewport
       className="map-viewport relative h-full w-full touch-none overflow-hidden select-none"
+      onPointerOver={tv ? undefined : (e) => setHoverId(e.pointerType === 'mouse' ? ((e.target as Element).closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? null) : null)}
+      onPointerLeave={tv ? undefined : () => setHoverId(null)}
       onPointerDown={tv ? undefined : onPointerDown}
       onPointerMove={tv ? undefined : onPointerMove}
       onPointerUp={tv ? undefined : onPointerUp}
@@ -567,7 +547,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                 )}
               </g>
             </svg>
-            <Callouts labels={labels} selected={selectedWallId} />
+            <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}
@@ -597,55 +577,78 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   );
 }
 
-function Callouts({ labels, selected }: { labels: PlacedLabel[]; selected: string | null }) {
+type Hover = { text: string; at: Box | null; anchor: Pt } | null;
+
+/** Short tags with a state glyph. The full readout shows only for the selected wall, and on hover. */
+function Callouts({ labels, selected, tv, hover, bounds }: { labels: PlacedLabel[]; selected: string | null; tv: boolean; hover: Hover; bounds?: Box }) {
+  const m = metricsFor(tv);
+  const row = (l: PlacedLabel) => {
+    const midY = (l.box[1] + l.box[3]) / 2;
+    return { gx: l.box[0] + m.pad, tx: l.box[0] + m.pad + (l.glyph ? m.glyph + m.pad : 0), ty: midY + m.fontSize * 0.36, gy: midY - m.glyph / 2 };
+  };
   return (
     <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
       {labels.map((l) => {
-        const dim = selected !== null && l.id !== selected;
-        const end = l.side === 1 ? l.box[2] : l.box[0];
-        const tx = l.side === 1 ? l.box[0] + 4 : l.box[2] - 4;
-        const active = l.id === selected;
+        const active = l.mode === 'focus';
+        const dim = selected !== null && !active;
+        const r = row(l);
+        const midY = (l.box[1] + l.box[3]) / 2;
         return (
           <g
-            key={l.id}
+            key={`${l.id}:${l.mode}`}
             data-wall-id={l.id}
             data-label={l.mode}
+            data-glyph={l.glyph ?? 'none'}
             opacity={dim ? 0.3 : 1}
-            className="pointer-events-auto cursor-pointer"
+            className={tv ? undefined : 'pointer-events-auto cursor-pointer'}
+            pointerEvents={tv ? 'none' : undefined}
             style={{ transition: 'opacity var(--fade-ms) linear' }}
           >
-            {/* Invisible ≥ 44 px-tall touch target around the readout. */}
-            <rect x={l.box[0]} y={l.box[1] - 14} width={l.box[2] - l.box[0]} height={44} fill="transparent" />
-            {/* Knockout: the readout sits on paper, never on top of a wall's dither. */}
+            {/* Invisible touch target, at least 44 px square around the tag. */}
             <rect
-              x={l.box[0]}
-              y={l.box[1]}
-              width={l.box[2] - l.box[0]}
-              height={l.box[3] - l.box[1] - 3}
-              fill={active ? 'var(--fg)' : 'var(--bg)'}
+              x={Math.min(l.box[0], (l.box[0] + l.box[2]) / 2 - 22)}
+              y={midY - 22}
+              width={Math.max(l.box[2] - l.box[0], 44)}
+              height={44}
+              fill="transparent"
             />
-            <polyline
-              points={pts([l.anchor, l.elbow, [end, l.elbow[1]]])}
-              fill="none"
-              stroke="var(--fg)"
-              strokeWidth={active ? 1.25 : 0.75}
-            />
-            <circle cx={l.anchor[0]} cy={l.anchor[1]} r={active ? 2.5 : 1.75} fill="var(--fg)" />
+            {l.leader && <polyline points={pts(l.leader)} fill="none" stroke="var(--fg)" strokeWidth={0.75} />}
+            {l.leader && <circle cx={l.anchor[0]} cy={l.anchor[1]} r={1.5} fill="var(--fg)" />}
+            {/* Knockout: the tag sits on paper, never on top of a wall's dither. */}
+            <rect x={l.box[0]} y={l.box[1]} width={l.box[2] - l.box[0]} height={l.box[3] - l.box[1]} fill={active ? 'var(--fg)' : 'var(--bg)'} />
+            {l.glyph && <StateGlyph kind={l.glyph} x={r.gx} y={r.gy} size={m.glyph} inverse={active} />}
             <text
-              x={tx}
-              y={l.elbow[1] - 4}
-              textAnchor={l.side === 1 ? 'start' : 'end'}
+              x={r.tx}
+              y={r.ty}
               className="vekt-mono"
-              fontSize={11}
+              fontSize={m.fontSize}
               letterSpacing="0.02em"
               fill={active ? 'var(--bg)' : 'var(--fg)'}
-              fontWeight={l.mode === 'key' || active ? 500 : 400}
+              fontWeight={active ? 500 : 400}
             >
               {l.text}
             </text>
           </g>
         );
       })}
+      {hover && bounds && <HoverReadout hover={hover} bounds={bounds} m={m} />}
     </svg>
+  );
+}
+
+function HoverReadout({ hover, bounds, m }: { hover: NonNullable<Hover>; bounds: Box; m: ReturnType<typeof metricsFor> }) {
+  const w = hover.text.length * m.charW + m.pad * 2;
+  const h = m.rowH;
+  const cx = hover.at ? (hover.at[0] + hover.at[2]) / 2 : hover.anchor[0];
+  const top = hover.at ? hover.at[1] : hover.anchor[1];
+  const x = Math.min(bounds[2] - w, Math.max(bounds[0], cx - w / 2));
+  const y = Math.max(bounds[1], top - h - 4);
+  return (
+    <g data-label="hover" pointerEvents="none">
+      <rect x={x} y={y} width={w} height={h} fill="var(--fg)" />
+      <text x={x + m.pad} y={y + h / 2 + m.fontSize * 0.36} className="vekt-mono" fontSize={m.fontSize} letterSpacing="0.02em" fill="var(--bg)">
+        {hover.text}
+      </text>
+    </g>
   );
 }

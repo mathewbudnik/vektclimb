@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { GymWall, LayerStateDTO } from '@vekt/shared';
-import { layoutLabels } from './labels';
 import { fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
 
 const bands = [
@@ -71,26 +70,5 @@ describe('model', () => {
     const z = zoomAt(v, [50, 60], 2, 0.5, 3);
     expect(z.k).toBe(3); // clamped
     expect(50 - z.x).toBeCloseTo(((50 - v.x) / v.k) * z.k);
-  });
-});
-
-describe('layoutLabels', () => {
-  const bounds = [0, 0, 400, 400] as [number, number, number, number];
-  it('places non-overlapping labels and falls back to keys when crowded', () => {
-    const items = Array.from({ length: 20 }, (_, i) => ({
-      id: `w${i}`,
-      anchor: [20 + i * 18, 200] as [number, number],
-      full: `ZONE ${i} // —`,
-      key: String(i).padStart(2, '0'),
-      priority: i,
-    }));
-    const out = layoutLabels(items, bounds);
-    for (const a of out) for (const b of out) {
-      if (a === b) continue;
-      const overlap = a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3];
-      expect(overlap).toBe(false);
-    }
-    expect(out.find((l) => l.id === 'w19')!.mode).toBe('full'); // highest priority wins
-    expect(out.some((l) => l.mode === 'key')).toBe(true);
   });
 });
