@@ -1,0 +1,544 @@
+{
+ "gym": {
+  "slug": "sst",
+  "sourceSlug": "momentumsilverstreet",
+  "name": "Momentum Silver Street",
+  "capturedAt": "2026-11-22T09:42:45.454Z",
+  "frame": [
+   1000,
+   600
+  ]
+ },
+ "walls": [
+  {
+   "sourceId": "4500",
+   "name": "Zone 13",
+   "setDate": "2026-10-19T02:33:41.000Z",
+   "labelAt": [
+    616.6,
+    499.9
+   ],
+   "polyline": [
+    [
+     663.5,
+     537.9
+    ],
+    [
+     661.7,
+     524.7
+    ],
+    [
+     643.1,
+     508.9
+    ],
+    [
+     582.2,
+     498
+    ],
+    [
+     567.4,
+     506.6
+    ],
+    [
+     569.6,
+     509.8
+    ],
+    [
+     583.5,
+     501.5
+    ],
+    [
+     641.6,
+     512.3
+    ],
+    [
+     658.8,
+     526.7
+    ],
+    [
+     660,
+     537.6
+    ],
+    [
+     663.5,
+     537.9
+    ]
+   ]
+  },
+  {
+   "sourceId": "4501",
+   "name": "Zone 14",
+   "setDate": "2026-10-19T02:36:02.000Z",
+   "labelAt": [
+    502.7,
+    509.5
+   ],
+   "polyline": [
+    [
+     567.7,
+     506.9
+    ],
+    [
+     535.4,
+     526.8
+    ],
+    [
+     502.2,
+     526.7
+    ],
+    [
+     489,
+     547.2
+    ],
+    [
+     427.8,
+     545.6
+    ],
+    [
+     427.7,
+     549.9
+    ],
+    [
+     492.1,
+     551.2
+    ],
+    [
+     504.9,
+     530.2
+    ],
+    [
+     537.7,
+     530.7
+    ],
+    [
+     570,
+     510.4
+    ],
+    [
+     567.7,
+     506.9
+    ]
+   ]
+  }
+ ],
+ "climbs": [
+  {
+   "sourceId": "2234288",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v1 (solid)",
+   "holdColor": "#376bfb",
+   "holdColor2": "#376bfb",
+   "setDate": "2026-10-19T02:33:41.000Z",
+   "pin": [
+    668.2,
+    520.7
+   ],
+   "ascentCount": 47,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234289",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v5 (solid)",
+   "holdColor": "#fd9827",
+   "holdColor2": "#fd9827",
+   "setDate": "2026-10-19T02:33:54.000Z",
+   "pin": [
+    655.1,
+    515.8
+   ],
+   "ascentCount": 17,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234290",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v5 (solid)",
+   "holdColor": "#389867",
+   "holdColor2": "#389867",
+   "setDate": "2026-10-19T02:34:03.000Z",
+   "pin": [
+    628.1,
+    505
+   ],
+   "ascentCount": 5,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234291",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v7 (solid)",
+   "holdColor": "#fffd38",
+   "holdColor2": "#fffd38",
+   "setDate": "2026-10-19T02:34:17.000Z",
+   "pin": [
+    587.2,
+    497.6
+   ],
+   "ascentCount": 2,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234292",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v5 (solid)",
+   "holdColor": "#376bfb",
+   "holdColor2": "#376bfb",
+   "setDate": "2026-10-19T02:34:27.000Z",
+   "pin": [
+    606.1,
+    500.6
+   ],
+   "ascentCount": 14,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234293",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v5 (solid)",
+   "holdColor": "#fc28fc",
+   "holdColor2": "#fc28fc",
+   "setDate": "2026-10-19T02:34:35.000Z",
+   "pin": [
+    568.6,
+    507.1
+   ],
+   "ascentCount": 4,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2240202",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V2",
+   "gradeId": "4",
+   "consensus": "v2 (solid)",
+   "holdColor": "#7f0f7e",
+   "holdColor2": "#7f0f7e",
+   "setDate": "2026-10-23T21:28:01.000Z",
+   "pin": [
+    641.8,
+    507.6
+   ],
+   "ascentCount": 29,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2240201",
+   "wallSourceId": "4500",
+   "wallName": "Zone 13",
+   "grade": "V3",
+   "gradeId": "5",
+   "consensus": "v3 (solid)",
+   "holdColor": "#000000",
+   "holdColor2": "#000000",
+   "setDate": "2026-10-23T21:27:38.000Z",
+   "pin": [
+    576.5,
+    500.6
+   ],
+   "ascentCount": 33,
+   "wallSetId": "71296",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234294",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v5 (solid)",
+   "holdColor": "#389867",
+   "holdColor2": "#389867",
+   "setDate": "2026-10-19T02:36:02.000Z",
+   "pin": [
+    543.5,
+    520.4
+   ],
+   "ascentCount": 14,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234295",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "N/A ",
+   "holdColor": "#376bfb",
+   "holdColor2": "#376bfb",
+   "setDate": "2026-10-19T02:36:15.000Z",
+   "pin": [
+    523.5,
+    524.4
+   ],
+   "ascentCount": 3,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234296",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v4 (solid)",
+   "holdColor": "#fffd38",
+   "holdColor2": "#fffd38",
+   "setDate": "2026-10-19T02:36:25.000Z",
+   "pin": [
+    515.3,
+    527.5
+   ],
+   "ascentCount": 5,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234297",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v0 (solid)",
+   "holdColor": "#fd9827",
+   "holdColor2": "#fd9827",
+   "setDate": "2026-10-19T02:36:34.000Z",
+   "pin": [
+    496.4,
+    537.7
+   ],
+   "ascentCount": 28,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234298",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v5 (solid)",
+   "holdColor": "#389867",
+   "holdColor2": "#389867",
+   "setDate": "2026-10-19T02:36:52.000Z",
+   "pin": [
+    489.2,
+    546.6
+   ],
+   "ascentCount": 40,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234299",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v1 (solid)",
+   "holdColor": "#000000",
+   "holdColor2": "#000000",
+   "setDate": "2026-10-19T02:37:02.000Z",
+   "pin": [
+    475.9,
+    548.4
+   ],
+   "ascentCount": 37,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234300",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v6 (solid)",
+   "holdColor": "#fc0d1b",
+   "holdColor2": "#fc0d1b",
+   "setDate": "2026-10-19T02:37:17.000Z",
+   "pin": [
+    462.7,
+    543.5
+   ],
+   "ascentCount": 2,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234301",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v7 (solid)",
+   "holdColor": "#376bfb",
+   "holdColor2": "#376bfb",
+   "setDate": "2026-10-19T02:37:33.000Z",
+   "pin": [
+    445.1,
+    546
+   ],
+   "ascentCount": 4,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2234302",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V?",
+   "gradeId": "16",
+   "consensus": "v5 (solid)",
+   "holdColor": "#fffd38",
+   "holdColor2": "#fffd38",
+   "setDate": "2026-10-19T02:37:42.000Z",
+   "pin": [
+    434.2,
+    544.3
+   ],
+   "ascentCount": 12,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2240196",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V3",
+   "gradeId": "5",
+   "consensus": "v3 (solid)",
+   "holdColor": "#000000",
+   "holdColor2": "#000000",
+   "setDate": "2026-10-23T21:25:22.000Z",
+   "pin": [
+    429.5,
+    544.6
+   ],
+   "ascentCount": 21,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2240198",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V3",
+   "gradeId": "5",
+   "consensus": "v3 (solid)",
+   "holdColor": "#000000",
+   "holdColor2": "#000000",
+   "setDate": "2026-10-23T21:26:13.000Z",
+   "pin": [
+    504.4,
+    525.7
+   ],
+   "ascentCount": 18,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2240200",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V3",
+   "gradeId": "5",
+   "consensus": "v3 (solid)",
+   "holdColor": "#fffd38",
+   "holdColor2": "#fffd38",
+   "setDate": "2026-10-23T21:27:14.000Z",
+   "pin": [
+    553.7,
+    512.7
+   ],
+   "ascentCount": 31,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2240197",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V4",
+   "gradeId": "6",
+   "consensus": "v4 (solid)",
+   "holdColor": "#389867",
+   "holdColor2": "#389867",
+   "setDate": "2026-10-23T21:25:37.000Z",
+   "pin": [
+    454.1,
+    543.8
+   ],
+   "ascentCount": 27,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  },
+  {
+   "sourceId": "2240199",
+   "wallSourceId": "4501",
+   "wallName": "Zone 14",
+   "grade": "V4",
+   "gradeId": "6",
+   "consensus": "v4 (solid)",
+   "holdColor": "#fc28fc",
+   "holdColor2": "#fc28fc",
+   "setDate": "2026-10-23T21:26:37.000Z",
+   "pin": [
+    532.9,
+    524.6
+   ],
+   "ascentCount": 30,
+   "wallSetId": "71297",
+   "tagIds": [],
+   "stripped": false
+  }
+ ]
+}

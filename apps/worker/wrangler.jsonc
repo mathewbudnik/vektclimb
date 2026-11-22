@@ -18,7 +18,9 @@
   ],
   // R2 is not enabled on the account yet; enable it in the dashboard, run
   // `npx wrangler r2 bucket create vektclimb-assets`, then uncomment.
+  // Until then, blobs (raw sync snapshots, recap cards) go to the BLOBS KV namespace.
   // "r2_buckets": [{ "binding": "ASSETS_BUCKET", "bucket_name": "vektclimb-assets" }],
+  "kv_namespaces": [{ "binding": "BLOBS", "id": "d6acdfad1fb24b59b62f71960264bac9" }],
   "durable_objects": { "bindings": [{ "name": "GYM_ROOM", "class_name": "GymRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GymRoom"] }],
   "workers_dev": true,

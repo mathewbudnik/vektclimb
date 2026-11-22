@@ -44,6 +44,11 @@ function rdp(pts: Pt[], tol: number): Pt[] {
   return [...rdp(pts.slice(0, idx + 1), tol).slice(0, -1), ...rdp(pts.slice(idx), tol)];
 }
 
+/** Ramer–Douglas–Peucker simplification, same default tolerance as buildIsoWall. */
+export function simplifyPolyline(pts: Pt[], tolerance = 1.5): Pt[] {
+  return rdp(pts, tolerance);
+}
+
 function pathD(pts: Pt[], close = false): string {
   const d = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${r1(x)} ${r1(y)}`).join('');
   return close ? `${d}Z` : d;

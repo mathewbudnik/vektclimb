@@ -1,0 +1,257 @@
+// VEKT D1 schema (spec §7.1). Timestamps are integer epoch milliseconds.
+// Booleans are integers (0/1). Ids are text.
+//
+// The player table is `players`, keyed by the Better Auth user id. Better Auth
+// owns its own `user`/`session`/`account`/`verification` tables (added later),
+// so VEKT never collides with them.
+import { sql } from 'drizzle-orm';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+const bool = (name: string) => integer(name, { mode: 'boolean' });
+const now = sql`(unixepoch('subsec') * 1000)`;
+
+// ---------- gym entities (rebuilt by the snapshot importer / sync) ----------
+
+export const gyms = sqliteTable('gyms', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  sourceSlug: text('source_slug'),
+  address: text('address'),
+  timezone: text('timezone').notNull(),
+  lat: real('lat').notNull(),
+  lng: real('lng').notNull(),
+  openHoursJson: text('open_hours_json').notNull(),
+  configJson: text('config_json').notNull(),
+});
+
+export const regions = sqliteTable(
+  'regions',
+  {
+    id: text('id').primaryKey(),
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    name: text('name').notNull(),
+    wallIdsJson: text('wall_ids_json').notNull(),
+    override: bool('override').notNull().default(false),
+  },
+  (t) => [index('regions_gym_idx').on(t.gymId)],
+);
+
+export const walls = sqliteTable(
+  'walls',
+  {
+    id: text('id').primaryKey(),
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    sourceId: text('source_id'),
+    name: text('name').notNull(),
+    kind: text('kind', { enum: ['boulder'] }).notNull().default('boulder'),
+    polylineJson: text('polyline_json').notNull(),
+    labelAtJson: text('label_at_json'),
+    isoGeometryJson: text('iso_geometry_json').notNull(),
+    regionId: text('region_id').references(() => regions.id),
+    displayOrder: integer('display_order').notNull(),
+  },
+  (t) => [uniqueIndex('walls_gym_source_uq').on(t.gymId, t.sourceId)],
+);
+
+export const sets = sqliteTable(
+  'sets',
+  {
+    id: text('id').primaryKey(),
+    wallId: text('wall_id').notNull().references(() => walls.id),
+    sourceSetId: text('source_set_id'),
+    sourceSetDate: integer('source_set_date'),
+    status: text('status', { enum: ['fresh', 'turf', 'archived'] }).notNull(),
+    freshTarget: integer('fresh_target'),
+    freshProgress: integer('fresh_progress').notNull().default(0),
+    startedAt: integer('started_at').notNull(),
+    endedAt: integer('ended_at'),
+  },
+  (t) => [index('sets_wall_idx').on(t.wallId, t.status)],
+);
+
+export const climbs = sqliteTable(
+  'climbs',
+  {
+    id: text('id').primaryKey(),
+    setId: text('set_id').notNull().references(() => sets.id),
+    sourceId: text('source_id'),
+    spatialIndex: integer('spatial_index').notNull(),
+    pinX: real('pin_x').notNull(),
+    pinY: real('pin_y').notNull(),
+    gradeLabel: text('grade_label').notNull(),
+    gradeNumeric: integer('grade_numeric'),
+    gradeSource: text('grade_source', { enum: ['setter', 'consensus'] }),
+    holdColor: text('hold_color').notNull(),
+    holdColor2: text('hold_color2'),
+    setAt: integer('set_at'),
+    styleTagsJson: text('style_tags_json').notNull().default('[]'),
+    isFeature: bool('is_feature').notNull().default(false),
+    faUserId: text('fa_user_id').references(() => players.id),
+    faName: text('fa_name'),
+    faAt: integer('fa_at'),
+    kayaAscentTotal: integer('kaya_ascent_total'),
+  },
+  (t) => [index('climbs_set_idx').on(t.setId), index('climbs_source_idx').on(t.sourceId)],
+);
+
+// ---------- players ----------
+
+export const players = sqliteTable('players', {
+  id: text('id').primaryKey(), // = Better Auth user id
+  displayName: text('display_name').notNull(),
+  birthYear: integer('birth_year'),
+  isDemo: bool('is_demo').notNull().default(false),
+  createdAt: integer('created_at').notNull().default(now),
+});
+
+export const playerTiers = sqliteTable(
+  'player_tiers',
+  {
+    userId: text('user_id').notNull().references(() => players.id),
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    provisional: bool('provisional').notNull().default(true),
+    promotedAt: integer('promoted_at'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
+);
+
+// ---------- ledgers (append-only; only `ascents.hold_until` clears by time) ----------
+
+export const ascents = sqliteTable(
+  'ascents',
+  {
+    id: text('id').primaryKey(),
+    clientId: text('client_id').notNull().unique(),
+    userId: text('user_id').notNull().references(() => players.id),
+    climbId: text('climb_id').notNull().references(() => climbs.id),
+    setId: text('set_id').notNull().references(() => sets.id),
+    wallId: text('wall_id').notNull().references(() => walls.id),
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    source: text('source', { enum: ['vekt', 'kaya'] }).notNull(),
+    isFlash: bool('is_flash').notNull().default(false),
+    isRepeat: bool('is_repeat').notNull().default(false),
+    tierAtSend: text('tier_at_send', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    loggedAt: integer('logged_at').notNull(),
+    effectiveAt: integer('effective_at').notNull(),
+    geoStatus: text('geo_status', { enum: ['verified', 'unverified', 'none'] }).notNull(),
+    geoJson: text('geo_json'),
+    holdUntil: integer('hold_until'),
+    countsForTerritory: bool('counts_for_territory').notNull(),
+    reason: text('reason'),
+  },
+  (t) => [
+    index('ascents_gym_set_idx').on(t.gymId, t.setId),
+    index('ascents_user_idx').on(t.userId, t.effectiveAt),
+    index('ascents_climb_idx').on(t.climbId),
+  ],
+);
+
+export const bankEvents = sqliteTable(
+  'bank_events',
+  {
+    id: text('id').primaryKey(),
+    setId: text('set_id').notNull().references(() => sets.id),
+    tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    userId: text('user_id').notNull().references(() => players.id),
+    xp: integer('xp').notNull(),
+    share: text('share', { enum: ['pool70', 'champ30'] }).notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('bank_events_set_idx').on(t.setId), index('bank_events_user_idx').on(t.userId)],
+);
+
+export const xpLedger = sqliteTable(
+  'xp_ledger',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => players.id),
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    xp: integer('xp').notNull(),
+    kind: text('kind', { enum: ['send', 'bank'] }).notNull(),
+    refId: text('ref_id').notNull(), // ascent id or bank_event id
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('xp_ledger_user_idx').on(t.userId)],
+);
+
+// ---------- social / progression ----------
+
+export const banners = sqliteTable(
+  'banners',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => players.id),
+    setId: text('set_id').notNull().references(() => sets.id),
+    tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    isChampion: bool('is_champion').notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('banners_user_idx').on(t.userId)],
+);
+
+export const crews = sqliteTable('crews', {
+  id: text('id').primaryKey(),
+  gymId: text('gym_id').notNull().references(() => gyms.id),
+  name: text('name').notNull(),
+  inviteCode: text('invite_code').notNull().unique(),
+  createdBy: text('created_by').notNull().references(() => players.id),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const crewMembers = sqliteTable(
+  'crew_members',
+  {
+    crewId: text('crew_id').notNull().references(() => crews.id),
+    userId: text('user_id').notNull().unique().references(() => players.id), // one crew per player
+    joinedAt: integer('joined_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.crewId, t.userId] })],
+);
+
+export const reactions = sqliteTable(
+  'reactions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull().references(() => players.id),
+    targetType: text('target_type', { enum: ['ascent', 'banner', 'fa'] }).notNull(),
+    targetId: text('target_id').notNull(), // ascent id, banner id, or climb id (FA)
+    kind: text('kind').notNull(), // one of the fixed reaction set, validated by the API
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('reactions_uq').on(t.userId, t.targetType, t.targetId, t.kind)],
+);
+
+// ---------- integrations / ops ----------
+
+export const kayaLinks = sqliteTable('kaya_links', {
+  userId: text('user_id').primaryKey().references(() => players.id),
+  kayaUsername: text('kaya_username').notNull(),
+  kayaUserId: text('kaya_user_id'),
+  linkedAt: integer('linked_at'),
+  lastSeenAscentId: text('last_seen_ascent_id'),
+  status: text('status', { enum: ['pending', 'linked', 'paused', 'unlinked'] }).notNull(),
+});
+
+export const syncRuns = sqliteTable('sync_runs', {
+  id: text('id').primaryKey(),
+  source: text('source', { enum: ['plastic', 'kaya', 'snapshot'] }).notNull(),
+  startedAt: integer('started_at').notNull(),
+  ok: bool('ok').notNull(),
+  summaryJson: text('summary_json'),
+  blobKey: text('blob_key'), // key in the BLOBS KV namespace (spec: r2_key; R2 not enabled)
+});
+
+export const events = sqliteTable(
+  'events',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    userId: text('user_id'),
+    gymId: text('gym_id'),
+    propsJson: text('props_json'),
+    createdAt: integer('created_at').notNull().default(now),
+  },
+  (t) => [index('events_name_idx').on(t.name, t.createdAt)],
+);

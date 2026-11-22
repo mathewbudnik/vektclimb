@@ -7,5 +7,5 @@ export default defineConfig({
       'cloudflare:workers': fileURLToPath(new URL('./test/stubs/cloudflare-workers.ts', import.meta.url)),
     },
   },
-  test: { include: ['test/**/*.test.ts'] },
+  test: { include: ['test/**/*.test.ts'], execArgv: ['--disable-warning=ExperimentalWarning'] },
 });

@@ -4,6 +4,7 @@ import pkg from '../package.json';
 
 export type Env = {
   DB: D1Database;
+  BLOBS: KVNamespace;
   GYM_ROOM: DurableObjectNamespace<GymRoom>;
   ENVIRONMENT: string;
   KAYA_IMPORT_ENABLED: string;
