@@ -18,7 +18,7 @@ export interface IsoWall {
 
 const r1 = (n: number) => Math.round(n * 10) / 10 + 0; // + 0 turns -0 into 0
 
-function distToSeg(p: Pt, a: Pt, b: Pt): { d: number; q: Pt; side: number } {
+export function distToSeg(p: Pt, a: Pt, b: Pt): { d: number; q: Pt; side: number } {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const len2 = dx * dx + dy * dy;
@@ -29,12 +29,12 @@ function distToSeg(p: Pt, a: Pt, b: Pt): { d: number; q: Pt; side: number } {
 
 function rdp(pts: Pt[], tol: number): Pt[] {
   if (pts.length < 3) return pts;
-  const first = pts[0];
-  const last = pts[pts.length - 1];
+  const first = pts[0]!;
+  const last = pts[pts.length - 1]!;
   let idx = -1;
   let max = tol;
   for (let i = 1; i < pts.length - 1; i++) {
-    const { d } = distToSeg(pts[i], first, last);
+    const { d } = distToSeg(pts[i]!, first, last);
     if (d > max) {
       max = d;
       idx = i;
@@ -54,15 +54,16 @@ export function buildIsoWall(
   pins: Pt[],
   opts: { height: number; lean?: number; simplifyTolerance?: number },
 ): IsoWall {
+  if (polyline.length < 2) throw new Error('buildIsoWall: polyline needs ≥2 points');
   const { height, lean = 0, simplifyTolerance = 1.5 } = opts;
   const line = rdp(polyline, simplifyTolerance);
 
   // Snap pins; majority side decides which way the face extrudes (ties: left, +1).
   let votes = 0;
   const snapped: Pt[] = pins.map((p) => {
-    let best = { d: Infinity, q: line[0], side: 0 };
+    let best = { d: Infinity, q: line[0]!, side: 0 };
     for (let i = 0; i < line.length - 1; i++) {
-      const s = distToSeg(p, line[i], line[i + 1]);
+      const s = distToSeg(p, line[i]!, line[i + 1]!);
       if (s.d < best.d) best = s;
     }
     votes += Math.sign(best.side);
@@ -73,14 +74,14 @@ export function buildIsoWall(
   // Unit left-normals per segment, averaged at vertices, flipped toward the pin side.
   const segN: Pt[] = [];
   for (let i = 0; i < line.length - 1; i++) {
-    const dx = line[i + 1][0] - line[i][0];
-    const dy = line[i + 1][1] - line[i][1];
+    const dx = line[i + 1]![0] - line[i]![0];
+    const dy = line[i + 1]![1] - line[i]![1];
     const len = Math.hypot(dx, dy) || 1;
     segN.push([(-dy / len) * side, (dx / len) * side]);
   }
   const vertN = line.map((_, i): Pt => {
-    const a = segN[i - 1] ?? segN[i];
-    const b = segN[i] ?? segN[i - 1];
+    const a = (segN[i - 1] ?? segN[i])!;
+    const b = (segN[i] ?? segN[i - 1])!;
     const nx = a[0] + b[0];
     const ny = a[1] + b[1];
     const len = Math.hypot(nx, ny) || 1;
@@ -88,7 +89,7 @@ export function buildIsoWall(
   });
 
   const foot = line.map(([x, y]) => isoProject([x, y, 0]));
-  const capPlan = line.map(([x, y], i): Pt => [x + vertN[i][0] * lean, y + vertN[i][1] * lean]);
+  const capPlan = line.map(([x, y], i): Pt => [x + vertN[i]![0] * lean, y + vertN[i]![1] * lean]);
   const cap = capPlan.map(([x, y]) => isoProject([x, y, height]));
   const pinPts = snapped.map(([x, y]) => isoProject([x, y, height / 2]));
 
@@ -96,19 +97,24 @@ export function buildIsoWall(
   const lens: number[] = [];
   let total = 0;
   for (let i = 0; i < cap.length - 1; i++) {
-    const l = Math.hypot(cap[i + 1][0] - cap[i][0], cap[i + 1][1] - cap[i][1]);
+    const a = cap[i]!;
+    const b = cap[i + 1]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     lens.push(l);
     total += l;
   }
   let target = total / 2;
-  let anchor: Pt = cap[0];
+  let anchor: Pt = cap[0]!;
   for (let i = 0; i < lens.length; i++) {
-    if (target <= lens[i] || i === lens.length - 1) {
-      const t = lens[i] === 0 ? 0 : Math.min(1, target / lens[i]);
-      anchor = [cap[i][0] + (cap[i + 1][0] - cap[i][0]) * t, cap[i][1] + (cap[i + 1][1] - cap[i][1]) * t];
+    const len = lens[i]!;
+    if (target <= len || i === lens.length - 1) {
+      const a = cap[i]!;
+      const b = cap[i + 1]!;
+      const t = len === 0 ? 0 : Math.min(1, target / len);
+      anchor = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       break;
     }
-    target -= lens[i];
+    target -= len;
   }
 
   const all = [...foot, ...cap, ...pinPts, anchor];

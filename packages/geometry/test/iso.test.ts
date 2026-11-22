@@ -44,12 +44,18 @@ describe('buildIsoWall', () => {
     const [cx, cy] = isoProject([0, 10, 40]);
     expect(num(up.cap).slice(0, 2)[0]).toBeCloseTo(cx, 1);
     expect(num(up.cap).slice(0, 2)[1]).toBeCloseTo(cy, 1);
+    const [dx, dy] = isoProject([0, -10, 40]);
+    expect(num(dn.cap)[0]).toBeCloseTo(dx, 1);
+    expect(num(dn.cap)[1]).toBeCloseTo(dy, 1);
   });
   it('label anchor is cap arc-length midpoint', () => {
     const w = buildIsoWall([[0, 0], [100, 0]], [], { height: 40 });
     const [lx, ly] = isoProject([50, 0, 40]);
     expect(w.labelAnchor[0]).toBeCloseTo(lx, 1);
     expect(w.labelAnchor[1]).toBeCloseTo(ly, 1);
+  });
+  it('rejects degenerate polylines', () => {
+    expect(() => buildIsoWall([[0, 0]], [], { height: 40 })).toThrow('buildIsoWall: polyline needs ≥2 points');
   });
   it('rounds to 1 decimal', () => {
     const w = buildIsoWall([[0, 0], [100, 0]], [[33.333, 7]], { height: 40 });
@@ -71,7 +77,7 @@ describe('real SST snapshot', () => {
       expect(w.pins).toHaveLength(pins.length);
     }
     const regions = regionsFromGeometry(snap.walls.map((w: any) => ({ id: w.sourceId, polyline: w.polyline })), 40);
-    console.log('SST regions at 40px:', regions.length);
+    expect(regions).toHaveLength(6);
     expect(regions.flat().sort()).toEqual(snap.walls.map((w: any) => w.sourceId).sort());
   });
 });
