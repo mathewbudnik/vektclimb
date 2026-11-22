@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/*
+ * VEKT tokens. Every color is OKLCH (spec §8.1); hex in comments is the locked source value.
+ * Surfaces switch by `html[data-theme]`: paper (MAP, CREW, PROFILE) and obsidian (STACK, TV).
+ * Components read the semantic tokens (--bg, --fg, --hair…), never the raw palette.
+ */
+:root {
+  --paper: oklch(96.35% 0.0067 97.35); /* #F4F3EE */
+  --ink: oklch(19.13% 0 0); /* #141414 */
+  --obsidian: oklch(18.31% 0.004 286); /* #121214 */
+  --vermilion: oklch(62.82% 0.2003 33.84); /* #E84A27 */
+  --cobalt: oklch(49.57% 0.1738 263.61); /* #2B59C3 */
+
+  /* Underdamped spring (k 1000, c 42) sampled to linear(): settles in ~290 ms with ~6 % overshoot. */
+  --spring: linear(0, 0.126, 0.381, 0.638, 0.839, 0.969, 1.037, 1.06, 1.058, 1.044, 1.027, 1.013, 1.004, 0.999, 0.997, 0.996, 1);
+  --spring-ms: 290ms;
+  --press-ms: 60ms;
+  --fade-ms: 200ms;
+}
+
+:root,
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --fg-muted: oklch(19.13% 0 0 / 0.66);
+  --hair: oklch(19.13% 0 0 / 0.12); /* rgb(20 20 20 / 0.12) */
+  --hair-strong: oklch(19.13% 0 0 / 0.28);
+  --grid: oklch(19.13% 0 0 / 0.07);
+  --ink-ink: var(--ink);
+}
+
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --bg: var(--obsidian);
+  --fg: var(--paper);
+  --fg-muted: oklch(96.35% 0.0067 97.35 / 0.64);
+  --hair: oklch(96.35% 0.0067 97.35 / 0.14);
+  --hair-strong: oklch(96.35% 0.0067 97.35 / 0.32);
+  --grid: oklch(96.35% 0.0067 97.35 / 0.06);
+  --ink-ink: var(--paper);
+}
+
+:root {
+  --ink-vermilion: var(--vermilion);
+  --ink-cobalt: var(--cobalt);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-obsidian: var(--obsidian);
+  --color-vermilion: var(--vermilion);
+  --color-cobalt: var(--cobalt);
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-hair: var(--hair);
+  --color-hair-strong: var(--hair-strong);
+
+  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, sans-serif;
+  --font-display: "Archivo Variable", "Archivo", ui-sans-serif, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+}
+
+@theme {
+  /* 4 px base (Tailwind's own --spacing is 0.25rem = 4 px; restated so it can't drift). */
+  --spacing: 4px;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--fade-ms) linear,
+      color var(--fade-ms) linear;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    overscroll-behavior: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--fg);
+    color: var(--bg);
+  }
+}
+
+@layer components {
+  /* Hardware-switch press: compress in 60 ms, spring back on release (spec §8.4). */
+  .vekt-press {
+    transition: transform var(--spring-ms) var(--spring);
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .vekt-press:active:not(:disabled) {
+    transform: scale(0.96);
+    transition: transform var(--press-ms) linear;
+  }
+
+  .vekt-display {
+    font-family: var(--font-display);
+    font-stretch: 72%;
+    font-weight: 760;
+    letter-spacing: -0.02em;
+    line-height: 0.86;
+  }
+  .vekt-mono {
+    font-family: var(--font-mono);
+    font-feature-settings: "zero" 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fade-ms: 120ms;
+  }
+  .vekt-press,
+  .vekt-press:active:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
