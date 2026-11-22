@@ -1,0 +1,22 @@
+{
+  "name": "vektclimb",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "build": "npm run build -w apps/web && npm run build -w apps/worker",
+    "dev": "npm run dev -w apps/web",
+    "deploy:preview": "npm run build -w apps/web && npm run deploy:preview -w apps/worker",
+    "deploy": "npm run build -w apps/web && npm run deploy -w apps/worker",
+    "e2e": "playwright test",
+    "db:migrate:local": "npm run db:migrate:local -w apps/worker",
+    "db:migrate:remote": "npm run db:migrate:remote -w apps/worker"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "typescript": "^5.9.3"
+  }
+}

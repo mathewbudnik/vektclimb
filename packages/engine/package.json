@@ -1,0 +1,12 @@
+{
+  "name": "@vekt/engine",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": { "vitest": "^5.1.1" }
+}
