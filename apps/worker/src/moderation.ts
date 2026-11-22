@@ -3,10 +3,12 @@
 // Text is folded first: compatibility forms (fullwidth etc.), accents, Cyrillic/Greek
 // look-alikes ("fuсk" with a Cyrillic с), Latin small capitals (ꜰᴜᴄᴋ), case and common
 // leetspeak all map to plain a–z. CamelCase is split into words ("BigShit"). Then:
-// - ROOTS: caught anywhere, inside compounds ("shitlord", "pedobear") and across
-//   separators ("F.u_c-k"), with doubled letters collapsed ("fucck", "biitch").
-// - EXCEPTIONS: whole words that contain a root but are fine ("Scunthorpe", "Therapist").
-//   They are removed before the root check.
+// - ROOTS: caught anywhere inside a word, so compounds count ("shitlord", "pedobear"), with
+//   doubled letters collapsed ("fucck", "biitch"). Words are checked one at a time ("Josh Ito"
+//   is fine); only runs of 1–2 letter pieces are joined first ("s h i t", "sh it", "F.u_c-k").
+// - EXCEPTION_PARTS: real names and words that contain a root ("Scunthorpe", "Therapist",
+//   "Yamashita"). Each match is cut out of the word, then the pieces left are checked, so
+//   "torpedos" passes but "torpedofuck" and "shitakeshit" don't.
 // - TOKEN: short words that hide inside ordinary words ("ass" in "Cassie", "spic" in
 //   "Spicy"), caught only as a whole word, with their common forms listed.
 
@@ -16,12 +18,17 @@ const ROOTS = [
   'nigger', 'nigga', 'faggot', 'retard', 'hitler', 'molest', 'dildo', 'motherf', 'jizz',
 ];
 
-const EXCEPTIONS = new Set([
-  'shitake', 'shiitake', 'scunthorpe', 'therapist', 'therapists', 'torpedo', 'torpedoes',
-  'dickens', 'dickson', 'dickinson', 'cockburn', 'hancock', 'hitchcock', 'peacock', 'babcock',
-  'woodcock', 'middlesex', 'essex', 'titus', 'nigeria', 'assassin', 'classic', 'grape', 'drape',
-  'nazim', 'nazir', 'nazia',
-]);
+// Prefixes cover plurals and longer forms ("torpedo" → torpedos, "dicker" → Dickerson).
+const EXCEPTION_PARTS = new RegExp(
+  [
+    'shit(?=[ao](?!s))', // Japanese names: Yamashita, Kinoshita, Shitara, Hashitani (not "shitass")
+    'shiitake', 'shitake', 'scunthorpe', 'therapist', 'torpedo', 'speedo', 'dicken', 'dickson', 'dickinson',
+    'dicker', 'dickey', 'cockburn', 'cockrell', 'hancock', 'hitchcock', 'peacock', 'babcock', 'woodcock',
+    'middlesex', 'essex', 'titus', 'stitson', 'petit', 'nigeria', 'assassin', 'classic', 'grape', 'drape',
+    'rapeyre', 'nazim', 'nazir', 'nazia', 'slutsky', 'pedone', 'pornic',
+  ].join('|'),
+  'g',
+);
 
 const TOKEN = new Set([
   'ass', 'asses', 'arse', 'arses', 'fag', 'fags', 'fuk', 'fuq', 'rape', 'raped', 'rapes', 'sex',
@@ -75,10 +82,25 @@ const hasRoot = (letters: string) =>
     return [v0, v1, v2].some((v) => v!.includes(r)) || (collapse(r, 2, '$1') === r && v3!.includes(r));
   });
 
+/** Words to check for roots: each word, plus each run of 2+ neighbouring 1–2 letter pieces joined. */
+function rootCandidates(tokens: string[]): string[] {
+  const out = [...tokens];
+  let run: string[] = [];
+  for (const t of [...tokens, '']) {
+    if (t.length >= 1 && t.length <= 2) run.push(t);
+    else {
+      if (run.length >= 2) out.push(run.join(''));
+      run = [];
+    }
+  }
+  return out;
+}
+
 /** True when `text` contains no denylisted word. */
 export function isClean(text: string): boolean {
   const tokens = fold(text).split(/[^a-z]+/).filter(Boolean);
-  if (hasRoot(tokens.filter((t) => !EXCEPTIONS.has(t)).join(''))) return false;
+  const pieces = rootCandidates(tokens).flatMap((w) => w.replace(EXCEPTION_PARTS, ' ').split(' ').filter(Boolean));
+  if (pieces.some(hasRoot)) return false;
   return !tokens.some((t) => variants(t).some((v) => TOKEN.has(v)));
 }
 

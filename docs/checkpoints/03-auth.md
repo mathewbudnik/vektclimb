@@ -23,6 +23,15 @@ Live check: `/api/auth/providers` returns `{"google":false,"magicLink":false,"pr
 - Better Auth's own rate limiter uses its in-memory default; only preview login has a D1 limit.
 - Worker bundle is 471 KiB gzip (Better Auth is most of the growth).
 
+### Word filter limits (pilot)
+
+`apps/worker/src/moderation.ts` is a small built-in list, not a complete one. Moderation from the owner route comes later. Known gaps:
+
+- **Clever look-alikes get through.** Letters it doesn't fold (`ɑss` with Latin alpha) and sound-alike spellings (`phuck`, `fuhk`) pass.
+- **Words split into longer pieces pass.** A word is caught when it is typed in one piece or split into pieces of 1–2 letters. Splits like `sh itlord` pass.
+- **The Japanese-name rule lets some compounds through.** The rule allows `shita…`/`shito…` (Yamashita, Shitara), so compounds like `shitout` pass. `shitass` is still caught.
+- **Some real names are blocked.** A name that contains a root and isn't on the exception list is refused. Add it to `EXCEPTION_PARTS`.
+
 ## Launch checklist
 
 1. Set `"ENVIRONMENT": "production"` in `apps/worker/wrangler.jsonc` and deploy (preview login then answers 404).

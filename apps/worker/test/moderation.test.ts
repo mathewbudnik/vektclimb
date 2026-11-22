@@ -13,6 +13,10 @@ describe('isClean', () => {
     'slutbag', 'twatwaffle', 'assclown', 'dickface', 'cockface', 'tits4u', 'KKKlan', 'rapey',
     // Latin small capitals
     'ꜰuck', 'ꜰᴜᴄᴋ',
+    // split into 1–2 letter pieces
+    's h i t', 'sh it', 'f u c k', 'c-u-n-t',
+    // look-alike exceptions don't hide a root next to them
+    'shitass', 'shitakeshit', 'torpedofuck',
   ])('blocks %s', (s) => {
     expect(isClean(s)).toBe(false);
   });
@@ -23,6 +27,11 @@ describe('isClean', () => {
     // exceptions: whole words that contain a root
     'Shiitake', 'Dickens', 'Cockburn', 'Middlesex', 'Essex', 'Titus', 'Assassin', 'Classic', 'Grape', 'Drape',
     'Climb Scunthorpe', 'Hitchcock', 'Peacock', 'Dickinson', 'Nazim',
+    // roots across a space
+    'Josh Ito', 'Tina Zimmer', 'Gina Zito', 'Dan Azi', 'Sushi Time',
+    // roots inside real names
+    'Yamashita', 'Kinoshita', 'Matsushita', 'Morishita', 'Shitara', 'Hashitani', 'Dickerson', 'Dickey', 'Cockrell',
+    'Slutsky', 'Pedone', 'Stitson', 'Petits', 'Rapeyre', 'Speedo', 'Torpedos', 'Grapey', 'Pornic', 'Petitjean',
   ])(
     'allows %s',
     (s) => {

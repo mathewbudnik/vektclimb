@@ -62,7 +62,7 @@ export function baseURL(env: Env, requestUrl: string): string {
 
 export const DisplayName = z
   .string()
-  .normalize('NFC') // a decomposed "é" (e + combining accent) becomes one Latin letter
+  .normalize('NFKC') // fullwidth "Ｍoss" → "Moss"; a decomposed "é" becomes one Latin letter
   .trim()
   .min(2)
   .max(24)

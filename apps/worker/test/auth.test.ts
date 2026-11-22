@@ -218,6 +218,12 @@ describe('POST /api/me/profile', () => {
     expect(me).toMatchObject({ displayName: 'Moss.Back_1', birthYear: 1995, profileComplete: true });
   });
 
+  it('stores a fullwidth name NFKC-normalized', async () => {
+    const cookie = await signIn();
+    expect((await post('/api/me/profile', { displayName: 'Ｍｏｓｓ Back', birthYear: 1995 }, { cookie })).status).toBe(200);
+    expect(db.prepare('select display_name from players').get()).toEqual({ display_name: 'Moss Back' });
+  });
+
   it('accepts a decomposed accent and stores it composed', async () => {
     const cookie = await signIn();
     expect((await post('/api/me/profile', { displayName: 'Zoe\u0308 B', birthYear: 1995 }, { cookie })).status).toBe(200);
