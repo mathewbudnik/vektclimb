@@ -53,12 +53,16 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(base('Portside')).toHaveAttribute('data-mood', 'contested');
   await expect(base('Zone 1')).toHaveAttribute('data-mood', 'fading');
   await expect(base('Zone 1').locator('[data-hatch]').first()).toBeAttached();
-  // Phones show short key tags at overview zoom; the full readout is the desktop label.
-  if (test.info().project.name === 'desktop') {
-    await expect(page.locator('[data-label]', { hasText: 'ARCH // BASE 64% HELD' })).toBeVisible();
-    await expect(page.locator('[data-label]', { hasText: 'BASE 52% CONTESTED' })).toBeVisible();
-    await expect(page.locator('[data-label]', { hasText: 'BASE 80% FADING' })).toBeVisible();
-  }
+  // Every wall carries a short tag with a state glyph (shape, not colour); no long readout until a wall is focused.
+  const tag = (n: string) => page.locator(`[data-label="tag"][data-wall-id="${wallId(n)}"]`);
+  await expect(tag('Arch')).toHaveText('AR');
+  await expect(tag('Arch')).toHaveAttribute('data-glyph', 'held');
+  await expect(tag('Portside')).toHaveText('PO');
+  await expect(tag('Portside')).toHaveAttribute('data-glyph', 'contested');
+  await expect(tag('Zone 1')).toHaveText('01');
+  await expect(tag('Zone 1')).toHaveAttribute('data-glyph', 'fading');
+  await expect(tag('Zone 20')).toHaveAttribute('data-glyph', 'none');
+  await expect(page.locator('[data-label]', { hasText: /HELD|CONTESTED|FADING|\/\//u })).toHaveCount(0);
 
   const box = await base('Arch').locator('[data-face]').first().boundingBox();
   await page.keyboard.press('Tab'); // keep focus off the sheet trigger; the click below opens it
@@ -68,6 +72,10 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(sheet.locator('[data-holder]')).toHaveText('AC');
   await expect(sheet.locator('[data-standings] li')).toHaveCount(2);
   await expect(sheet).toContainText('64% HELD');
+  // The full readout belongs to the selected wall alone (it falls back to its tag where the sheet leaves no room).
+  await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
+  await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
+  await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 64% HELD');
 });
 
 test('a flip over the socket updates the wall and plays the wipe', async ({ page }) => {
@@ -84,9 +92,10 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
 
   await expect(arch).toHaveAttribute('data-mood', 'contested');
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
-  if (test.info().project.name === 'desktop') {
-    await expect(page.locator('[data-label]', { hasText: 'ARCH // BASE 55% CONTESTED' })).toBeVisible();
-  }
+  await expect(page.locator(`[data-label="tag"][data-wall-id="${wallId('Arch')}"]`)).toHaveAttribute('data-glyph', 'contested');
+  await arch.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 55% CONTESTED');
   // The wipe is over inside 600 ms.
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
 });
