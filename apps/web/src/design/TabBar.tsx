@@ -20,6 +20,7 @@ export function isTabActive(pathname: string, to: string): boolean {
 }
 
 export function themeForPath(pathname: string): Theme {
+  if (pathname.startsWith('/tv')) return 'obsidian';
   return TABS.find((t) => isTabActive(pathname, t.to))?.theme ?? 'paper';
 }
 

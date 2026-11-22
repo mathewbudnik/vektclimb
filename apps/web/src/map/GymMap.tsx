@@ -34,6 +34,8 @@ type Props = {
   /** The LOG payoff playing on a wall, if any. */
   payoff?: PayoffRun | null;
   onPayoffDone?: () => void;
+  /** Read-only TV mode: no gestures, no FIT control, fitted to its whole box. */
+  tv?: boolean;
 };
 
 /** Screen space kept clear for the tier selector (top) and the readout (bottom). */
@@ -154,7 +156,7 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * selected wall lifted 6 px, and the callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false }: Props) {
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageA = useRef<HTMLDivElement>(null);
@@ -240,7 +242,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // Fit the whole floor whenever the viewport size changes.
   useLayoutEffect(() => {
     if (!size) return;
-    const rect: Box = [12, RESERVE_TOP, size[0] - 12, size[1] - RESERVE_BOTTOM];
+    const rect: Box = tv ? [12, 12, size[0] - 12, size[1] - 12] : [12, RESERVE_TOP, size[0] - 12, size[1] - RESERVE_BOTTOM];
     const fit = fitView(world, rect, 0.04);
     fitRef.current = fit;
     // Phones open a little closer than the whole floor so walls are big enough to tap.
@@ -248,7 +250,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     live.current = v;
     for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
     setCommitted(v);
-  }, [size, world]);
+  }, [size, world, tv]);
 
   useEffect(() => {
     if (committed) paintReadout(committed);
@@ -360,7 +362,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const wheelIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const el = viewportRef.current;
-    if (!el) return;
+    if (!el || tv) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (!live.current) return;
@@ -378,7 +380,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       el.removeEventListener('wheel', onWheel);
       clearTimeout(wheelIdle.current);
     };
-  }, []);
+  }, [tv]);
 
   // Nothing pans after unmount (the selection effect below cleans up its own tweens).
   useEffect(() => () => void tween.current?.kill(), []);
@@ -463,7 +465,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   const labels = useMemo<PlacedLabel[]>(() => {
     if (!committed || !size) return [];
-    const bounds: Box = [8, RESERVE_TOP, size[0] - 8, size[1] - RESERVE_BOTTOM];
+    const bounds: Box = tv ? [8, 8, size[0] - 8, size[1] - 8] : [8, RESERVE_TOP, size[0] - 8, size[1] - RESERVE_BOTTOM];
     const avoid: Box[] = selectedWallId ? [sheetRect(size)] : [];
     return layoutLabels(
       walls.map((w) => ({
@@ -477,7 +479,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       avoid,
       (id) => id === selectedWallId || size[0] >= NARROW || committed.k >= (fitRef.current?.k ?? 1) * FULL_LABEL_ZOOM,
     );
-  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf]);
+  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv]);
 
   const liftWall = liftId ? payload.walls.find((w) => w.id === liftId) : undefined;
   const payoffWall = payoff ? payload.walls.find((w) => w.id === payoff.wallId) : undefined;
@@ -489,10 +491,10 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       ref={viewportRef}
       data-map-viewport
       className="map-viewport relative h-full w-full touch-none overflow-hidden select-none"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerDown={tv ? undefined : onPointerDown}
+      onPointerMove={tv ? undefined : onPointerMove}
+      onPointerUp={tv ? undefined : onPointerUp}
+      onPointerCancel={tv ? undefined : onPointerUp}
       onKeyDown={(e) => {
         const id = (e.target as Element).getAttribute?.('data-wall-id');
         if (id && (e.key === 'Enter' || e.key === ' ')) {
@@ -568,7 +570,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           </div>
         </>
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-between px-4 lg:px-8">
+      {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-between px-4 lg:px-8">
         <span ref={readoutRef} data-readout className="vekt-mono text-[11px] tracking-[0.06em] whitespace-pre text-fg-muted" />
         <button
           type="button"
@@ -578,7 +580,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         >
           FIT
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

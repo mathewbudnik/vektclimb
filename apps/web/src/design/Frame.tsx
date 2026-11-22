@@ -5,7 +5,7 @@ type FrameProps = {
   children?: ReactNode;
 };
 
-function Crosshair({ className }: { className: string }) {
+export function Crosshair({ className }: { className: string }) {
   return (
     <svg
       aria-hidden="true"

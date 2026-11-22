@@ -23,7 +23,7 @@ async function getJson(url: string): Promise<unknown> {
 // chunk, in parallel with the request, so zod stays out of the main bundle.
 const schemas = () => import('@vekt/shared');
 
-async function fetchGym(): Promise<GymPayload> {
+export async function fetchGym(): Promise<GymPayload> {
   const [body, api] = await Promise.all([getJson(`/api/gyms/${SLUG}`), schemas()]);
   return api.GymPayloadSchema.parse(body);
 }

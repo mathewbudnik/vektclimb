@@ -145,6 +145,26 @@
       transform: translateY(var(--plot-h, 60vh));
     }
   }
+  /* TV: the 20 s tier-cycle rule and the LIVE marker. Both are loops, so reduced motion stills them. */
+  .tv-cycle {
+    animation: tv-cycle var(--cycle-ms, 20s) linear forwards;
+  }
+  @keyframes tv-cycle {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  .tv-live {
+    animation: tv-blink 2s steps(1, end) infinite;
+  }
+  @keyframes tv-blink {
+    50% {
+      opacity: 0.25;
+    }
+  }
   .map-wall:focus-visible {
     outline: none;
   }

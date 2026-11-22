@@ -10,6 +10,7 @@ import { MapScreen } from './screens/Map';
 import { LinkKayaScreen, OnboardingScreen } from './screens/Onboarding';
 import { ProfileScreen } from './screens/Profile';
 import { StackScreen } from './screens/Stack';
+import { TvScreen } from './tv/Tv';
 
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -18,6 +19,16 @@ function Shell() {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'paper' ? '#F4F3EE' : '#121214');
   }, [theme]);
+
+  // The TV is a bare wall display: no tab bar, no log queue.
+  if (pathname.startsWith('/tv')) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <DitherDefs />
+        <Outlet />
+      </MotionConfig>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -58,6 +69,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: CrewScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/tv/sst', component: TvScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),
 ]);
 
