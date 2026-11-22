@@ -26,6 +26,8 @@ import { freeRect, sheetRect } from './WallSheet';
 type Props = {
   payload: GymPayload;
   layers: LayerStateDTO[];
+  /** Per layer key: bumps when its holder flips. */
+  flips?: Map<string, number>;
   tier: TierName;
   selectedWallId: string | null;
   onSelectWall: (id: string | null) => void;
@@ -152,7 +154,7 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * selected wall lifted 6 px, and the callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone }: Props) {
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageA = useRef<HTMLDivElement>(null);
@@ -175,7 +177,7 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall, pa
   const walls = useMemo(() => [...payload.walls].sort((a, b) => a.prism.depth - b.prism.depth), [payload]);
   const layerOf = useMemo(() => {
     const m = new Map<string, LayerStateDTO>();
-    for (const l of layers) if (l.tier === tier) m.set(l.unitId, l);
+    for (const l of layers) if (l.tier === tier) m.set(l.unit, l);
     return m;
   }, [layers, tier]);
   const inTier = useCallback((c: GymClimb) => tierOf(c.gradeNumeric, bands) === tier, [bands, tier]);
@@ -515,6 +517,7 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall, pa
                     tier={tier}
                     layer={layerFor(w.id, w.regionId)}
                     mode="base"
+                    flipSeq={flips?.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0}
                   />
                 ))}
               </g>

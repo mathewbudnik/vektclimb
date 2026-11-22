@@ -8,7 +8,7 @@ import { ditherFill } from '../design/patterns';
 import { predictPoints } from '../log/Payoff';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useMe } from '../session';
-import type { Box, TierName } from './model';
+import { initials, layerMood, type Box, type TierName } from './model';
 
 export const PANEL_W = 440;
 export const SHEET_FRAC = 0.62;
@@ -56,17 +56,18 @@ const fmtDate = (ms: number) =>
 /** One-line state for the control bar. */
 function controlText(wall: GymWall, layer: LayerStateDTO | undefined): string {
   if (wall.setStatus === 'stripped') return 'STRIPPED';
-  if (wall.setStatus === 'fresh' || layer?.state === 'FRESH SET') {
-    return `FRESH SET ${wall.freshProgress}/${wall.freshTarget ?? '—'}`;
-  }
+  if (wall.setStatus === 'fresh') return `FRESH SET ${wall.freshProgress}/${wall.freshTarget ?? '—'}`;
   if (!layer) return 'NO HOLDER YET';
-  return `${Math.round(layer.heldPct * 100)}% ${layer.state}`;
+  return `${Math.round(layer.heldPct * 100)}% ${layerMood(layer)}${layer.unitKind === 'region' ? ' // POOLED' : ''}`;
 }
 
-function controlFill(wall: GymWall, layer: LayerStateDTO | undefined): string {
-  if (wall.setStatus === 'fresh' || layer?.state === 'FRESH SET') return ditherFill('ink', 0.25);
-  if (!layer) return 'none';
-  return ditherFill('cobalt', layer.heldPct);
+/** The control strip's fills, bottom to top: contested lays vermilion under the cobalt. */
+function controlFills(wall: GymWall, layer: LayerStateDTO | undefined): string[] {
+  if (wall.setStatus === 'fresh') return [ditherFill('ink', 0.25)];
+  if (!layer) return [];
+  const mood = layerMood(layer);
+  const cobalt = ditherFill('cobalt', mood === 'FADING' ? layer.heldPct * 0.5 : layer.heldPct);
+  return mood === 'CONTESTED' ? [ditherFill('vermilion', 1), cobalt] : [cobalt];
 }
 
 /**
@@ -269,15 +270,30 @@ function SheetContent({
         <div className="grid grid-cols-[1fr_auto] items-end gap-x-3 gap-y-1.5 border-t border-hair pt-3">
           <p className="vekt-mono text-[11px] tracking-[0.06em]">{tier} // CONTROL</p>
           <p className="vekt-mono text-right text-[11px] tracking-[0.06em]">{controlText(wall, layer)}</p>
-          <svg className="h-5 w-full border border-fg" aria-hidden="true" preserveAspectRatio="none">
-            <rect width="100%" height="100%" fill={controlFill(wall, layer)} />
+          <svg className="h-5 w-full border border-fg" aria-hidden="true" preserveAspectRatio="none" data-control-strip>
+            {controlFills(wall, layer).map((fill, i) => (
+              <rect key={i} width="100%" height="100%" fill={fill} />
+            ))}
           </svg>
           <span
-            title="Holder"
+            title={layer?.holder?.displayName ?? 'Holder'}
+            data-holder
             className="vekt-mono grid h-5 min-w-10 place-items-center border border-fg px-1 text-[11px]"
           >
-            {layer?.holderInitials ?? '—'}
+            {initials(layer?.holder?.displayName)}
           </span>
+          {layer && layer.standings.length > 0 && (
+            <ol aria-label="Standings" data-standings className="vekt-mono col-span-2 mt-1 grid gap-0.5 text-[11px] tracking-[0.04em]">
+              {layer.standings.slice(0, 5).map((s, i) => (
+                <li key={s.userId} className="flex justify-between gap-3">
+                  <span className="truncate">
+                    {String(i + 1).padStart(2, '0')} {s.displayName.toUpperCase() || '—'}
+                  </span>
+                  <span className="text-fg-muted">{Math.round(s.live)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
 
         <ol aria-label="Climbs, left to right on the wall" className="mt-4 flex flex-wrap gap-2">

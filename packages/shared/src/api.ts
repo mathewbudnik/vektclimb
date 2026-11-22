@@ -76,14 +76,19 @@ export const GymPayloadSchema = z.object({
   climbs: z.array(GymClimbSchema),
 });
 
-/** One contest layer's live state (filled in by the territory engine, later). */
+/** One contest layer's live state (spec §5). Display names only: never email or birth year. */
 export const LayerStateSchema = z.object({
-  unitId: z.string(),
+  /** `<unitId>:<TIER>` */
+  key: z.string(),
+  unit: z.string(),
   unitKind: z.enum(['wall', 'region']),
   tier: TierSchema,
-  state: z.enum(['FRESH SET', 'HELD', 'CONTESTED', 'FADING']),
+  holder: z.object({ userId: z.string(), displayName: z.string() }).nullable(),
   heldPct: z.number(),
-  holderInitials: z.string().nullable(),
+  contested: z.boolean(),
+  fading: z.boolean(),
+  /** Top 5 by live points. */
+  standings: z.array(z.object({ userId: z.string(), displayName: z.string(), live: z.number() })),
 });
 
 export const GymStateSchema = z.object({ layers: z.array(LayerStateSchema), asOf: z.number() });
@@ -94,6 +99,15 @@ export type GymClimb = z.infer<typeof GymClimbSchema>;
 export type GymPayload = z.infer<typeof GymPayloadSchema>;
 export type LayerStateDTO = z.infer<typeof LayerStateSchema>;
 export type GymState = z.infer<typeof GymStateSchema>;
+
+/** `flipped`: the holder changed (including nobody to somebody and back). */
+export type LayerDiff = { key: string; before: LayerStateDTO | null; after: LayerStateDTO; flipped: boolean };
+export type SetEvent = { type: 'flip' | 'reset' | 'new_set'; wallId: string; setId: string; at: number };
+/** Server messages on WS /api/gyms/:slug/live. */
+export type LiveMessage =
+  | { type: 'snapshot'; layers: LayerStateDTO[]; asOf: number }
+  | { type: 'diff'; diffs: LayerDiff[] }
+  | { type: 'set'; event: SetEvent };
 
 /**
  * GET /api/me: the signed-in user. `profileComplete` false means onboarding hasn't saved a

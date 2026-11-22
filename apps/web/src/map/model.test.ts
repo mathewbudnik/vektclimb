@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { GymWall } from '@vekt/shared';
+import type { GymWall, LayerStateDTO } from '@vekt/shared';
 import { layoutLabels } from './labels';
-import { fitView, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
+import { fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
 
 const bands = [
   { tier: 'BASE' as const, min: 0, max: 2 },
@@ -9,6 +9,11 @@ const bands = [
   { tier: 'PRIME' as const, min: 5, max: 7 },
   { tier: 'APEX' as const, min: 8, max: null },
 ];
+
+const layer = (o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
+  key: 'w:CORE', unit: 'w', unitKind: 'wall', tier: 'CORE', holder: { userId: 'u', displayName: 'Ada Lovelace' },
+  heldPct: 0.64, contested: false, fading: false, standings: [], ...o,
+});
 
 describe('model', () => {
   it('maps grades to tiers; ungraded has none', () => {
@@ -27,9 +32,28 @@ describe('model', () => {
     expect(wallReadout(w, 'CORE', undefined)).toBe('ZONE 12 // —');
     expect(wallReadout({ ...w, setStatus: 'fresh' }, 'CORE', undefined)).toBe('ZONE 12 // FRESH SET');
     expect(wallReadout({ ...w, setStatus: 'stripped' }, 'CORE', undefined)).toBe('ZONE 12 // STRIPPED');
-    expect(
-      wallReadout(w, 'CORE', { unitId: 'w', unitKind: 'wall', tier: 'CORE', state: 'HELD', heldPct: 0.64, holderInitials: 'AB' }),
-    ).toBe('ZONE 12 // CORE 64% HELD');
+    expect(wallReadout(w, 'CORE', layer())).toBe('ZONE 12 // CORE 64% HELD');
+  });
+
+  it('reads CONTESTED over FADING, and marks pooled layers', () => {
+    const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
+    expect(wallReadout(w, 'CORE', layer({ fading: true }))).toBe('ZONE 12 // CORE 64% FADING');
+    expect(wallReadout(w, 'CORE', layer({ fading: true, contested: true }))).toBe('ZONE 12 // CORE 64% CONTESTED');
+    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('ZONE 12 // CORE 64% HELD // POOLED');
+  });
+
+  it('encodes HELD % as ink density, thinner when fading', () => {
+    expect(layerDensity(layer({ heldPct: 1 }), 1)).toBe(1);
+    expect(layerDensity(layer({ heldPct: 0.5 }), 0)).toBeCloseTo(0.3);
+    expect(layerDensity(layer({ heldPct: 0.01 }), 0)).toBe(0.125);
+    expect(layerDensity(layer({ heldPct: 1, fading: true }), 1)).toBe(0.5);
+    expect(layerDensity(layer({ heldPct: 1, fading: true, contested: true }), 1)).toBe(1);
+  });
+
+  it('takes initials from display names', () => {
+    expect(initials('Ada Lovelace')).toBe('AL');
+    expect(initials('bo')).toBe('B');
+    expect(initials(undefined)).toBe('—');
   });
 
   it('inverts the iso projection at z = 0', () => {

@@ -1,0 +1,123 @@
+// Live gym state: a WebSocket to the GymRoom (snapshot, then diffs) with reconnect backoff.
+// While the socket is down it polls /state every 30 s, so the map is never more than that stale.
+import type { GymState, LayerStateDTO, LiveMessage } from '@vekt/shared';
+import { useEffect, useState } from 'react';
+
+export type LiveState = {
+  layers: Map<string, LayerStateDTO>;
+  /** Bumped per layer key each time its holder flips, so the map can play the flip on that wall. */
+  flips: Map<string, number>;
+};
+
+export const POLL_MS = 30_000;
+const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
+
+export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map() });
+
+/** Fold one server message into the state. Pure; a 'set' event is handled by the caller (refetch). */
+export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
+  if (msg.type === 'snapshot') return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips };
+  if (msg.type === 'diff') {
+    const layers = new Map(s.layers);
+    const flips = new Map(s.flips);
+    for (const d of msg.diffs) {
+      layers.set(d.key, d.after);
+      if (d.flipped) flips.set(d.key, (flips.get(d.key) ?? 0) + 1);
+    }
+    return { layers, flips };
+  }
+  return s;
+}
+
+const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
+
+export function useGymLive(slug: string): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; connected: boolean } {
+  const [live, setLive] = useState<LiveState>(emptyLive);
+  const [connected, setConnected] = useState(false);
+
+  useEffect(() => {
+    let closed = false;
+    let ws: WebSocket | null = null;
+    let retry = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+    let up = false;
+
+    const fetchState = async () => {
+      try {
+        const res = await fetch(stateUrl(slug));
+        if (!res.ok) return;
+        const body = (await res.json()) as GymState;
+        if (!closed && Array.isArray(body.layers)) setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf }));
+      } catch {
+        /* offline: the next poll or reconnect tries again */
+      }
+    };
+    const startPolling = () => {
+      if (pollTimer) return;
+      void fetchState();
+      pollTimer = setInterval(() => void fetchState(), POLL_MS);
+    };
+    const stopPolling = () => {
+      clearInterval(pollTimer);
+      pollTimer = undefined;
+    };
+
+    const open = () => {
+      if (closed) return;
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      try {
+        ws = new WebSocket(`${proto}://${location.host}/api/gyms/${slug}/live`);
+      } catch {
+        schedule();
+        return;
+      }
+      ws.onopen = () => {
+        up = true;
+        retry = 0;
+        setConnected(true);
+        stopPolling();
+      };
+      ws.onmessage = (e) => {
+        let msg: LiveMessage;
+        try {
+          msg = JSON.parse(String(e.data)) as LiveMessage;
+        } catch {
+          return;
+        }
+        // A new, reset or flipped set changes which layers exist: take a fresh snapshot.
+        if (msg.type === 'set') void fetchState();
+        else setLive((s) => applyLive(s, msg));
+      };
+      ws.onclose = () => {
+        ws = null;
+        if (up) setConnected(false);
+        up = false;
+        if (!closed) {
+          startPolling();
+          schedule();
+        }
+      };
+      ws.onerror = () => ws?.close();
+    };
+    const schedule = () => {
+      if (closed || retryTimer) return;
+      const wait = BACKOFF_MS[Math.min(retry++, BACKOFF_MS.length - 1)]!;
+      retryTimer = setTimeout(() => {
+        retryTimer = undefined;
+        open();
+      }, wait);
+    };
+
+    startPolling(); // first paint doesn't wait for the socket
+    open();
+    return () => {
+      closed = true;
+      clearTimeout(retryTimer);
+      stopPolling();
+      ws?.close();
+    };
+  }, [slug]);
+
+  return { layers: live.layers, flips: live.flips, connected };
+}

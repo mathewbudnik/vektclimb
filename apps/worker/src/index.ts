@@ -1,9 +1,9 @@
-import { DurableObject } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import pkg from '../package.json';
 import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
+import { GymRoom } from './gym-room';
 import { gymRoutes } from './routes/gym';
-import { logRoutes, type LedgerAscent } from './routes/log';
+import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
 
 export type Env = {
@@ -23,10 +23,7 @@ export type Env = {
   PREVIEW_LOGIN_KEY?: string;
 };
 
-export class GymRoom extends DurableObject {
-  /** New ledger rows from POST /api/log. No-op until the live gym state lands (Task 11). */
-  async applyAscents(_ascents: LedgerAscent[]): Promise<void> {}
-}
+export { GymRoom };
 
 export const app = new Hono<{ Bindings: Env }>();
 

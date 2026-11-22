@@ -1,0 +1,195 @@
+// GymRoom: the per-gym territory cache (spec §5, §7), against in-memory storage, the node:sqlite D1 shim
+// and fake sockets.
+import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_CONFIG } from '@vekt/engine';
+import type { LiveMessage } from '@vekt/shared';
+import { GymRoom } from '../src/gym-room';
+import type { Env } from '../src/index';
+import { d1, migratedDb } from './d1';
+
+const HOUR = 3_600_000;
+const T0 = Date.UTC(2026, 10, 18, 18, 0, 0);
+
+class FakeStorage {
+  data = new Map<string, unknown>();
+  alarm: number | null = null;
+  async get(k: string) {
+    return this.data.get(k);
+  }
+  async put(k: string | Record<string, unknown>, v?: unknown) {
+    if (typeof k === 'string') this.data.set(k, v);
+    else for (const [key, val] of Object.entries(k)) this.data.set(key, val);
+  }
+  async delete(keys: string[]) {
+    for (const k of keys) this.data.delete(k);
+  }
+  async list({ prefix }: { prefix: string }) {
+    return new Map([...this.data].filter(([k]) => k.startsWith(prefix)));
+  }
+  async getAlarm() {
+    return this.alarm;
+  }
+  async setAlarm(t: number) {
+    this.alarm = t;
+  }
+}
+
+class FakeSocket {
+  sent: LiveMessage[] = [];
+  send(m: string) {
+    this.sent.push(JSON.parse(m));
+  }
+}
+
+let db: DatabaseSync;
+let storage: FakeStorage;
+let sockets: FakeSocket[];
+
+const room = () =>
+  new GymRoom(
+    { id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
+    { DB: d1(db) } as Env,
+  );
+
+const asc = (id: string, user: string, climb: string, set = 's1', wall = 'w1') => ({
+  id, userId: user, climbId: climb, wallId: wall, setId: set, tierAtSend: 'BASE' as const,
+  isFlash: false, isRepeat: false, effectiveAt: Date.now() - HOUR, countsForTerritory: true,
+});
+
+function insertAscent(a: ReturnType<typeof asc>, o: { counts?: number; holdUntil?: number | null } = {}) {
+  db.prepare(
+    `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat,
+       tier_at_send, logged_at, effective_at, geo_status, hold_until, counts_for_territory)
+     values (?, ?, ?, ?, ?, ?, 'sst', 'vekt', 0, 0, 'BASE', ?, ?, 'verified', ?, ?)`,
+  ).run(a.id, `c-${a.id}`, a.userId, a.climbId, a.setId, a.wallId, a.effectiveAt, a.effectiveAt, o.holdUntil ?? null, o.counts ?? 1);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(T0);
+  db = migratedDb();
+  storage = new FakeStorage();
+  sockets = [];
+  db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
+    ('sst', 'sst', 'SST', 'America/Chicago', 29.77, -95.37, '{}', '${JSON.stringify(DEFAULT_CONFIG)}')`);
+  db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
+    ('w1', 'sst', 'Arch', '[]', '{}', 0), ('w2', 'sst', 'Cave', '[]', '{}', 1)`);
+  db.exec(`insert into sets (id, wall_id, status, started_at) values
+    ('s1', 'w1', 'turf', ${T0 - 20 * 24 * HOUR}), ('s2', 'w2', 'fresh', ${T0 - 24 * HOUR})`);
+  const climbs = ['a', 'b', 'c', 'd'].map((n, i) => `('${n}', 's1', ${i}, 0, 0, 'V1', 1, '#000')`);
+  climbs.push(`('ung', 's1', 9, 0, 0, 'V?', null, '#000')`, `('f', 's2', 0, 0, 0, 'V1', 1, '#000')`);
+  db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values ${climbs.join(', ')}`);
+  db.exec(`insert into players (id, display_name) values ('ua', 'Ada'), ('ub', 'Bo')`);
+});
+afterEach(() => vi.useRealTimers());
+
+const send = async (r: GymRoom, list: ReturnType<typeof asc>[]) => {
+  for (const a of list) insertAscent(a);
+  return r.applyAscents(list);
+};
+
+describe('GymRoom.applyAscents', () => {
+  it('two sends from A create the layer with holder A', async () => {
+    const diffs = await send(room(), [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
+    expect(diffs).toHaveLength(1);
+    expect(diffs[0]).toMatchObject({ key: 'w1:BASE', before: null, flipped: true });
+    expect(diffs[0]!.after).toMatchObject({
+      unit: 'w1', unitKind: 'wall', tier: 'BASE', holder: { userId: 'ua', displayName: 'Ada' }, heldPct: 1,
+    });
+  });
+
+  it("B's larger total flips the holder", async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const diffs = await send(r, [asc('2', 'ub', 'a'), asc('3', 'ub', 'b'), asc('4', 'ub', 'c')]);
+    expect(diffs[0]).toMatchObject({ flipped: true });
+    expect(diffs[0]!.before!.holder!.userId).toBe('ua');
+    expect(diffs[0]!.after.holder!.userId).toBe('ub');
+    expect(diffs[0]!.after.standings.map((s) => s.displayName)).toEqual(['Bo', 'Ada']);
+  });
+
+  it('a send that keeps the same holder is a diff but not a flip', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
+    const diffs = await send(r, [asc('3', 'ua', 'c')]);
+    expect(diffs[0]).toMatchObject({ flipped: false });
+  });
+
+  it('getState after a restart equals the state before, without reading D1', async () => {
+    const before = await (async () => {
+      const r = room();
+      await send(r, [asc('1', 'ua', 'a'), asc('2', 'ub', 'b')]);
+      return r.getState();
+    })();
+    const noDb = new GymRoom(
+      { id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
+      { DB: null } as unknown as Env,
+    );
+    expect(await noDb.getState()).toEqual(before);
+    expect(before.version).toBeGreaterThan(0);
+  });
+
+  it('a WebSocket client receives a diff after applyAscents', async () => {
+    const ws = new FakeSocket();
+    sockets = [ws];
+    await send(room(), [asc('1', 'ua', 'a')]);
+    expect(ws.sent).toHaveLength(1);
+    expect(ws.sent[0]).toMatchObject({ type: 'diff', diffs: [{ key: 'w1:BASE', flipped: true }] });
+  });
+
+  it('a send that changes nothing broadcasts nothing', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const ws = new FakeSocket();
+    sockets = [ws];
+    await r.applyAscents([asc('1', 'ua', 'a')]);
+    expect(ws.sent).toEqual([]);
+  });
+
+  it('onSetEvent rebuilds and broadcasts the set event', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const ws = new FakeSocket();
+    sockets = [ws];
+    db.exec(`update sets set status = 'archived', ended_at = ${T0} where id = 's1'`);
+    const event = { type: 'reset' as const, wallId: 'w1', setId: 's1', at: T0 };
+    await r.onSetEvent(event);
+    expect(ws.sent[0]).toEqual({ type: 'set', event });
+    expect((await r.getState()).layers).toEqual([]);
+  });
+});
+
+describe('GymRoom loader', () => {
+  it('leaves out held, non-counting, fresh-set and ungraded rows', async () => {
+    insertAscent(asc('ok', 'ua', 'a'));
+    insertAscent(asc('held', 'ub', 'b'), { holdUntil: T0 + HOUR });
+    insertAscent(asc('nocount', 'ub', 'c'), { counts: 0 });
+    insertAscent(asc('fresh', 'ub', 'f', 's2', 'w2'));
+    insertAscent(asc('ungraded', 'ub', 'ung'));
+    const { layers } = await room().getState();
+    expect(layers.map((l) => l.key)).toEqual(['w1:BASE']);
+    expect(layers[0]!.standings.map((s) => s.userId)).toEqual(['ua']);
+  });
+});
+
+describe('GymRoom alarm', () => {
+  it('counts a held send once its hold has passed, recomputes placement and re-arms', async () => {
+    const r = room();
+    insertAscent(asc('1', 'ua', 'a'));
+    insertAscent(asc('held', 'ub', 'b'), { holdUntil: T0 + HOUR });
+    expect((await r.getState()).layers[0]!.standings.map((s) => s.userId)).toEqual(['ua']);
+    expect(db.prepare('select * from player_tiers where user_id = ?').get('ub')).toBeUndefined();
+
+    vi.setSystemTime(T0 + 2 * HOUR);
+    const ws = new FakeSocket();
+    sockets = [ws];
+    await r.alarm();
+
+    const standings = (await r.getState()).layers[0]!.standings.map((s) => s.userId);
+    expect(standings).toContain('ub');
+    expect(db.prepare('select tier from player_tiers where user_id = ?').get('ub')).toMatchObject({ tier: 'BASE' });
+    expect(ws.sent[0]).toMatchObject({ type: 'diff' });
+    expect(storage.alarm).toBe(T0 + 2 * HOUR + 15 * 60_000);
+  });
+});

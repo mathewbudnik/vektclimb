@@ -1,0 +1,331 @@
+// One GymRoom per gym (named by slug): a derived cache of territory state, rebuilt from D1 (spec §5, §7).
+// D1's ascents are the truth; this object scores them with the engine, keeps the DTOs in memory and
+// in its own storage (so getState survives eviction without a D1 read), and fans diffs out to sockets.
+import { DurableObject } from 'cloudflare:workers';
+import { DEFAULT_CONFIG, scoreLayers, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
+import type { LayerDiff, LayerStateDTO, LiveMessage, SetEvent } from '@vekt/shared';
+import type { Env } from './index';
+import { currentPlacement, nextPlacement, placementSends } from './placement';
+
+const ALARM_MS = 15 * 60_000;
+const MAX_SOCKETS = 500;
+const STANDINGS_SHOWN = 5;
+const NAME_CHUNK = 80; // D1 allows 100 bound parameters per statement
+
+/** What POST /api/log hands over: the engine's ascent plus its hold. */
+type Incoming = Ascent & { holdUntil?: number | null };
+
+type Ctx = {
+  gymId: string;
+  cfg: GymConfig;
+  walls: Wall[];
+  climbs: Climb[];
+  ascents: Map<string, Ascent>;
+  turfStartAt: Record<string, number | null>;
+};
+
+type Meta = { version: number; asOf: number; keys: string[]; lastTick: number };
+
+const dtoJson = (l: LayerStateDTO) => JSON.stringify(l);
+
+export class GymRoom extends DurableObject<Env> {
+  private layers = new Map<string, LayerStateDTO>();
+  private meta: Meta | null = null;
+  private context: Ctx | null = null;
+  private names = new Map<string, string>();
+  private ready: Promise<void> | null = null;
+
+  /** The gym slug is the object's name. */
+  private get slug(): string {
+    const name = (this.ctx as DurableObjectState).id.name;
+    if (!name) throw new Error('GymRoom needs a named id');
+    return name;
+  }
+  private get storage() {
+    return (this.ctx as DurableObjectState).storage;
+  }
+
+  // ---------- load ----------
+
+  /** From storage if it carries a version marker; otherwise rebuild from D1. Runs once per instance. */
+  private load(exclude?: Set<string>): Promise<void> {
+    this.ready ??= (async () => {
+      const meta = await this.storage.get<Meta>('meta');
+      if (meta && typeof meta.version === 'number') {
+        const rows = await this.storage.list<LayerStateDTO>({ prefix: 'l:' });
+        this.layers = new Map([...rows.values()].map((l) => [l.key, l]));
+        for (const l of this.layers.values()) for (const s of l.standings) this.names.set(s.userId, s.displayName);
+        this.meta = meta;
+      } else {
+        await this.recompute(true, exclude);
+      }
+      if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm(Date.now() + ALARM_MS);
+    })().catch((e) => {
+      this.ready = null; // try again next call
+      throw e;
+    });
+    return this.ready;
+  }
+
+  /**
+   * Current sets' counting ascents, climbs and walls, from D1.
+   * Ascents still under an outlier hold wait out their hold. turfStartAt: fresh → null (excluded);
+   * turf → sets.started_at (there is no separate turf_started_at column yet).
+   */
+  private async loadContext(exclude?: Set<string>): Promise<Ctx> {
+    const db = this.env.DB;
+    const gym = await db.prepare('SELECT id, config_json FROM gyms WHERE slug = ?').bind(this.slug).first<{ id: string; config_json: string }>();
+    if (!gym) throw new Error(`unknown gym ${this.slug}`);
+    const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym.config_json) as Partial<GymConfig>) };
+    const now = Date.now();
+    const [w, s, c, a] = await Promise.all([
+      db.prepare('SELECT id, region_id FROM walls WHERE gym_id = ?').bind(gym.id).all<{ id: string; region_id: string | null }>(),
+      db
+        .prepare(
+          `SELECT s.id, s.status, s.started_at FROM sets s JOIN walls w ON w.id = s.wall_id
+           WHERE w.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL`,
+        )
+        .bind(gym.id)
+        .all<{ id: string; status: 'turf' | 'fresh'; started_at: number }>(),
+      db
+        .prepare(
+          `SELECT c.id, s.wall_id, c.set_id, c.grade_numeric, c.spatial_index, c.hold_color, c.style_tags_json
+           FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+           WHERE w.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL AND c.grade_numeric IS NOT NULL`,
+        )
+        .bind(gym.id)
+        .all<{ id: string; wall_id: string; set_id: string; grade_numeric: number; spatial_index: number; hold_color: string; style_tags_json: string }>(),
+      db
+        .prepare(
+          `SELECT a.id, a.user_id, a.climb_id, a.wall_id, a.set_id, a.tier_at_send, a.is_flash, a.is_repeat, a.effective_at
+           FROM ascents a JOIN sets s ON s.id = a.set_id
+           WHERE a.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL
+             AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)`,
+        )
+        .bind(gym.id, now)
+        .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; is_flash: number; is_repeat: number; effective_at: number }>(),
+    ]);
+    return {
+      gymId: gym.id,
+      cfg,
+      walls: w.results.map((r) => ({ id: r.id, regionId: r.region_id })),
+      climbs: c.results.map((r) => ({
+        id: r.id,
+        wallId: r.wall_id,
+        setId: r.set_id,
+        grade: r.grade_numeric,
+        spatialIndex: r.spatial_index,
+        holdColor: r.hold_color,
+        styleTags: JSON.parse(r.style_tags_json) as string[],
+      })),
+      ascents: new Map(
+        a.results.filter((r) => !exclude?.has(r.id)).map((r) => [
+          r.id,
+          {
+            id: r.id,
+            userId: r.user_id,
+            climbId: r.climb_id,
+            wallId: r.wall_id,
+            setId: r.set_id,
+            tierAtSend: r.tier_at_send,
+            isFlash: r.is_flash === 1,
+            isRepeat: r.is_repeat === 1,
+            effectiveAt: r.effective_at,
+            countsForTerritory: true,
+          },
+        ]),
+      ),
+      turfStartAt: Object.fromEntries(s.results.map((r) => [r.id, r.status === 'fresh' ? null : r.started_at])),
+    };
+  }
+
+  // ---------- scoring ----------
+
+  private async fillNames(ids: string[]) {
+    const missing = [...new Set(ids)].filter((id) => !this.names.has(id));
+    for (let i = 0; i < missing.length; i += NAME_CHUNK) {
+      const chunk = missing.slice(i, i + NAME_CHUNK);
+      const { results } = await this.env.DB
+        .prepare(`SELECT id, display_name FROM players WHERE id IN (${chunk.map(() => '?').join(', ')})`)
+        .bind(...chunk)
+        .all<{ id: string; display_name: string }>();
+      for (const r of results) this.names.set(r.id, r.display_name);
+    }
+  }
+
+  private toDto(l: LayerState, wallIds: Set<string>): LayerStateDTO {
+    const name = (id: string) => this.names.get(id) ?? '';
+    const holder = l.holder ? { userId: l.holder, displayName: name(l.holder) } : null;
+    return {
+      key: l.key,
+      unit: l.unit,
+      unitKind: wallIds.has(l.unit) ? 'wall' : 'region',
+      tier: l.tier,
+      holder,
+      heldPct: Math.round(l.heldPct * 1000) / 1000,
+      contested: l.contested,
+      fading: l.fading,
+      standings: l.standings
+        .slice(0, STANDINGS_SHOWN)
+        .map((s) => ({ userId: s.userId, displayName: name(s.userId), live: Math.round(s.live * 10) / 10 })),
+    };
+  }
+
+  /** Score the in-memory context (reloading it from D1 when `reload`), persist, and return what changed. */
+  private async recompute(reload: boolean, exclude?: Set<string>): Promise<LayerDiff[]> {
+    if (reload || !this.context) this.context = await this.loadContext(exclude);
+    const x = this.context;
+    const now = Date.now();
+    const scored = scoreLayers({ ascents: [...x.ascents.values()], climbs: x.climbs, walls: x.walls, cfg: x.cfg, now, turfStartAt: x.turfStartAt });
+    await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, STANDINGS_SHOWN).map((s) => s.userId)));
+    const wallIds = new Set(x.walls.map((w) => w.id));
+    const next = new Map([...scored.values()].map((l) => [l.key as string, this.toDto(l, wallIds)]));
+
+    const diffs: LayerDiff[] = [];
+    for (const [key, after] of next) {
+      const before = this.layers.get(key) ?? null;
+      if (before && dtoJson(before) === dtoJson(after)) continue;
+      diffs.push({ key, before, after, flipped: (before?.holder?.userId ?? null) !== (after.holder?.userId ?? null) });
+    }
+    const removed = [...this.layers.keys()].filter((k) => !next.has(k));
+    const first = this.meta === null;
+    if (diffs.length || removed.length || first) {
+      const meta: Meta = { version: (this.meta?.version ?? 0) + 1, asOf: now, keys: [...next.keys()], lastTick: this.meta?.lastTick ?? now };
+      await this.persist(next, removed, meta);
+      this.layers = next;
+      this.meta = meta;
+    } else if (this.meta) {
+      this.meta = { ...this.meta, asOf: now };
+    }
+    return diffs;
+  }
+
+  /** Storage first, memory second. Layers are separate keys: a value is capped at 128 KiB. */
+  private async persist(next: Map<string, LayerStateDTO>, removed: string[], meta: Meta) {
+    const entries = [...next].map(([k, v]) => [`l:${k}`, v] as const);
+    for (let i = 0; i < entries.length; i += 100) await this.storage.put(Object.fromEntries(entries.slice(i, i + 100)));
+    for (let i = 0; i < removed.length; i += 100) await this.storage.delete(removed.slice(i, i + 100).map((k) => `l:${k}`));
+    await this.storage.put('meta', meta);
+  }
+
+  private broadcast(msg: LiveMessage) {
+    const text = JSON.stringify(msg);
+    for (const ws of (this.ctx as DurableObjectState).getWebSockets()) {
+      try {
+        ws.send(text);
+      } catch {
+        /* a dead socket is closed by the runtime */
+      }
+    }
+  }
+
+  private snapshot(): LiveMessage & { type: 'snapshot' } {
+    return { type: 'snapshot', layers: [...this.layers.values()], asOf: this.meta?.asOf ?? Date.now() };
+  }
+
+  // ---------- RPC ----------
+
+  /** New ledger rows from POST /api/log. Held ones are skipped here; the alarm picks them up when the hold ends. */
+  async applyAscents(ascents: Incoming[]): Promise<LayerDiff[]> {
+    // On a cold start with nothing stored, the first build leaves these rows out (they are already in
+    // D1), so the diff below shows what they changed.
+    await this.load(new Set(ascents.map((a) => a.id)));
+    const now = Date.now();
+    const counting = ascents.filter((a) => a.countsForTerritory && (a.holdUntil == null || a.holdUntil <= now));
+    // An unknown climb means the set changed since the context loaded: reload (the rows are already in D1).
+    const known = this.context && counting.every((a) => this.context!.climbs.some((c) => c.id === a.climbId));
+    if (known) for (const a of counting) this.context!.ascents.set(a.id, a);
+    const diffs = await this.recompute(!known);
+    if (diffs.length) this.broadcast({ type: 'diff', diffs });
+    return diffs;
+  }
+
+  async getState(): Promise<{ layers: LayerStateDTO[]; asOf: number; version: number }> {
+    await this.load();
+    return { layers: [...this.layers.values()], asOf: this.meta?.asOf ?? Date.now(), version: this.meta?.version ?? 0 };
+  }
+
+  /** Throw the cache away and rebuild it from D1. */
+  async rebuild(): Promise<LayerDiff[]> {
+    await this.load();
+    const diffs = await this.recompute(true);
+    if (diffs.length) this.broadcast({ type: 'diff', diffs });
+    return diffs;
+  }
+
+  async onSetEvent(e: SetEvent): Promise<void> {
+    await this.load();
+    const diffs = await this.recompute(true);
+    this.broadcast({ type: 'set', event: e });
+    if (diffs.length) this.broadcast({ type: 'diff', diffs });
+  }
+
+  // ---------- time ----------
+
+  /**
+   * Every 15 minutes: fade is time-based and held sends come due. Players whose hold just ended get
+   * their placement recomputed (the same helpers as /api/log), then the layers are reloaded and diffed.
+   */
+  async alarm(): Promise<void> {
+    try {
+      await this.load();
+      const db = this.env.DB;
+      const now = Date.now();
+      const since = this.meta?.lastTick ?? now - ALARM_MS;
+      const ctx = this.context ?? (await this.loadContext());
+      const { results: due } = await db
+        .prepare(
+          `SELECT DISTINCT user_id FROM ascents
+           WHERE gym_id = ? AND counts_for_territory = 1 AND hold_until IS NOT NULL AND hold_until > ? AND hold_until <= ?`,
+        )
+        .bind(ctx.gymId, since, now)
+        .all<{ user_id: string }>();
+      for (const { user_id } of due) {
+        const prev = await currentPlacement(db, user_id, ctx.gymId);
+        const next = nextPlacement(await placementSends(db, user_id, ctx.gymId, now, ctx.cfg), prev, now, ctx.cfg);
+        await db
+          .prepare(
+            `INSERT INTO player_tiers (user_id, gym_id, tier, provisional, promoted_at) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (user_id, gym_id) DO UPDATE SET
+               tier = excluded.tier, provisional = excluded.provisional, promoted_at = excluded.promoted_at`,
+          )
+          .bind(user_id, ctx.gymId, next.tier, next.provisional ? 1 : 0, next.promotedAt)
+          .run();
+      }
+      const diffs = await this.recompute(true);
+      if (this.meta) {
+        this.meta = { ...this.meta, lastTick: now };
+        await this.storage.put('meta', this.meta);
+      }
+      if (diffs.length) this.broadcast({ type: 'diff', diffs });
+    } finally {
+      await this.storage.setAlarm(Date.now() + ALARM_MS);
+    }
+  }
+
+  // ---------- WebSocket (hibernation API) ----------
+
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+    const state = this.ctx as DurableObjectState;
+    if (state.getWebSockets().length >= MAX_SOCKETS) return new Response('too many connections', { status: 503 });
+    await this.load();
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    state.acceptWebSocket(server);
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    server.send(JSON.stringify(this.snapshot()));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** Clients only listen; anything they send is ignored (ping/pong is answered without waking us). */
+  async webSocketMessage(_ws: WebSocket, _message: string | ArrayBuffer): Promise<void> {}
+
+  async webSocketClose(ws: WebSocket, code: number, _reason: string, _wasClean: boolean): Promise<void> {
+    try {
+      ws.close(code >= 1000 && code < 5000 && code !== 1005 && code !== 1006 ? code : 1000);
+    } catch {
+      /* already closed */
+    }
+  }
+}

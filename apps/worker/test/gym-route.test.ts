@@ -30,7 +30,8 @@ beforeAll(() => {
     db.exec(readFileSync(join(migrationsDir, f), 'utf8').replaceAll('--> statement-breakpoint', ''));
   }
   db.exec(buildSeedSql(mini as unknown as Snapshot));
-  env = { DB: d1(db) } as Env;
+  const room = { getState: async () => ({ layers: [], asOf: Date.now(), version: 1 }) };
+  env = { DB: d1(db), GYM_ROOM: { idFromName: (n: string) => n, get: () => room } } as unknown as Env;
 });
 
 describe('GET /api/gyms/:slug', () => {
@@ -90,9 +91,10 @@ describe('GET /api/gyms/:slug', () => {
 });
 
 describe('GET /api/gyms/:slug/state', () => {
-  it('returns no layers yet, with an asOf timestamp', async () => {
+  it('returns the room state, uncached, with an asOf timestamp', async () => {
     const res = await app.request('/api/gyms/sst/state', {}, env);
     expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     const body = GymStateSchema.parse(await res.json());
     expect(body.layers).toEqual([]);
     expect(body.asOf).toBeGreaterThan(0);

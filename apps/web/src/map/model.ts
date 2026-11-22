@@ -34,15 +34,39 @@ export function wallKey(name: string): string {
   return name.replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase() || '··';
 }
 
-/** The callout readout: `NAME // TIER NN% HELD`, or the set state when there is no holder. */
+export type LayerMood = 'HELD' | 'CONTESTED' | 'FADING';
+
+/** CONTESTED outranks FADING: a close race is the news even when the leader is slipping. */
+export const layerMood = (l: LayerStateDTO): LayerMood => (l.contested ? 'CONTESTED' : l.fading ? 'FADING' : 'HELD');
+
+/**
+ * Ink density (0..1) of a wall face for a layer. HELD % sets it, the shaded side runs denser;
+ * FADING thins it (a hatch is overprinted on top, see IsoWall).
+ */
+export function layerDensity(l: LayerStateDTO, shade: number): number {
+  const d = Math.max(0.125, l.heldPct * (0.6 + 0.4 * shade));
+  return l.fading && !l.contested ? Math.max(0.0625, d * 0.5) : d;
+}
+
+/** Two-letter-or-less initials from a display name; '—' when there is no holder. */
+export function initials(name: string | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '—';
+  const [a, b] = [parts[0]!, parts[1]];
+  return (Array.from(a)[0]! + (b ? Array.from(b)[0]! : '')).toUpperCase();
+}
+
+/**
+ * The callout readout: `NAME // TIER NN% HELD` (or CONTESTED / FADING). A pooled layer (one
+ * region standing in for thin walls) says so, since the number covers more than this wall.
+ */
 export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO | undefined): string {
   const name = wall.name.toUpperCase();
   if (wall.setStatus === 'stripped') return `${name} // STRIPPED`;
   if (wall.setStatus === 'fresh') return `${name} // FRESH SET`;
   if (!layer) return `${name} // —`;
-  if (layer.state === 'FRESH SET') return `${name} // FRESH SET`;
-  const pct = `${Math.round(layer.heldPct * 100)}%`;
-  return `${name} // ${tier} ${pct} ${layer.state === 'HELD' ? 'HELD' : layer.state}`;
+  const pooled = layer.unitKind === 'region' ? ' // POOLED' : '';
+  return `${name} // ${tier} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer)}${pooled}`;
 }
 
 /** Plan point (z = 0) under an iso point: inverse of isoProject. */

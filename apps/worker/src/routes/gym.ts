@@ -122,12 +122,25 @@ gymRoutes.get('/:slug', async (c) => {
   return c.json(await loadGymPayload(c.env.DB, gym));
 });
 
+const room = (env: Env, slug: string) => env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug));
+
 gymRoutes.get('/:slug/state', async (c) => {
   const slug = GymSlugSchema.safeParse(c.req.param('slug'));
   if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
   const gym = await gymBySlug(c.env.DB, slug.data);
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
-  // Layers arrive with the territory engine; until then the map shows no holders.
-  const state: GymState = { layers: [], asOf: Date.now() };
+  c.header('Cache-Control', 'no-store');
+  const { layers, asOf } = await room(c.env, gym.slug).getState();
+  const state: GymState = { layers, asOf };
   return c.json(state);
+});
+
+// Public live feed: a snapshot on connect, then diffs. The GymRoom holds the sockets (hibernation API).
+gymRoutes.get('/:slug/live', async (c) => {
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ error: 'expected_websocket' }, 426);
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const gym = await gymBySlug(c.env.DB, slug.data);
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  return room(c.env, gym.slug).fetch(c.req.raw);
 });

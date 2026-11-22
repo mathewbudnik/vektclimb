@@ -1,7 +1,9 @@
 import type { GymClimb, GymWall, LayerStateDTO } from '@vekt/shared';
-import { memo } from 'react';
+import gsap from 'gsap';
+import { useReducedMotion } from 'motion/react';
+import { memo, useEffect, useRef } from 'react';
 import { densityToLevel, type Ink } from '../design/patterns';
-import type { TierName } from './model';
+import { layerDensity, layerMood, type TierName } from './model';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -17,17 +19,27 @@ type Props = {
   tier: TierName;
   layer: LayerStateDTO | undefined;
   mode: WallMode;
+  /** Bumps each time this layer's holder flips; the wall plays a dither wipe on every change. */
+  flipSeq?: number;
 };
 
 // Neutral (no holder yet) faces: light ink, the shaded side twice as dense. A held layer
-// floods the holder's ink by HELD %; contested overprints both inks (spec §8.1).
+// floods the holder's ink by HELD %; contested overprints vermilion and cobalt, fading thins
+// the ink and adds hatching on top (spec §8.1).
 function faceFill(wall: GymWall, layer: LayerStateDTO | undefined, shade: number): string {
-  if (wall.setStatus === 'fresh' || layer?.state === 'FRESH SET') return HATCH;
+  if (wall.setStatus === 'fresh') return HATCH;
   if (wall.setStatus === 'stripped') return 'none';
-  if (layer) {
-    return mapPattern('cobalt', Math.max(0.125, layer.heldPct * (0.6 + 0.4 * shade)));
-  }
+  if (layer) return mapPattern('cobalt', layerDensity(layer, shade));
   return mapPattern('ink', 0.125 + shade * 0.25);
+}
+
+/** Second ink laid over the face: solid vermilion under the cobalt dither when contested (both inks read at once), hatching when fading. */
+function faceOverprint(wall: GymWall, layer: LayerStateDTO | undefined): { under?: string; over?: string } {
+  if (!layer || wall.setStatus !== 'turf') return {};
+  const mood = layerMood(layer);
+  if (mood === 'CONTESTED') return { under: mapPattern('vermilion', 1) };
+  if (mood === 'FADING') return { over: HATCH };
+  return {};
 }
 
 /** Pin ticks span z 10–30 around the pin (pins are projected at z 20, half wall height). */
@@ -37,8 +49,22 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer, mode }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer, mode, flipSeq = 0 }: Props) {
   const { prism } = wall;
+  const wipe = useRef<SVGGElement>(null);
+  const reduced = useReducedMotion() ?? false;
+  // Holder flipped: a dither wipe over the faces, 500 ms in stepped cells (a 150 ms crossfade when
+  // motion is reduced). Starts opaque in the old holder's ink and clears to the new state.
+  useEffect(() => {
+    const g = wipe.current;
+    if (!g || flipSeq === 0) return;
+    gsap.killTweensOf(g);
+    const tween = gsap.fromTo(g, { opacity: 1 }, { opacity: 0, duration: reduced ? 0.15 : 0.5, ease: reduced ? 'none' : 'steps(5)' });
+    return () => {
+      tween.kill();
+      gsap.set(g, { opacity: 0 });
+    };
+  }, [flipSeq, reduced]);
   if (mode === 'shadow') {
     return (
       <g data-wall-id={wall.id} fill="var(--fg)">
@@ -60,11 +86,13 @@ export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer
     strokeDasharray: stripped ? '3 3' : undefined,
   };
   const base = mode === 'base';
+  const mood = layer && wall.setStatus === 'turf' ? layerMood(layer).toLowerCase() : undefined;
 
   return (
     <g
       data-wall-id={wall.id}
       data-tier-climbs={live}
+      data-mood={mood}
       // Walls with nothing in this tier recede; the drawing stays whole.
       opacity={live === 0 && mode === 'base' ? 0.42 : 1}
       {...(base && {
@@ -89,10 +117,21 @@ export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer
         <g key={i}>
           {/* Paper first so the block is opaque: walls behind it, and its shadow, stay hidden. */}
           <path d={f.d} fill="var(--bg)" />
+          {faceOverprint(wall, layer).under && (
+            <path d={f.d} fill={faceOverprint(wall, layer).under} />
+          )}
           <path data-face d={f.d} fill={faceFill(wall, layer, f.shade)} {...edge} />
+          {faceOverprint(wall, layer).over && (
+            <path data-hatch d={f.d} fill={faceOverprint(wall, layer).over} pointerEvents="none" />
+          )}
         </g>
       ))}
       <path d={prism.cap} fill="var(--bg)" {...edge} />
+      <g ref={wipe} data-flip-wipe={flipSeq} opacity={0} pointerEvents="none">
+        {prism.faces.map((f, i) => (
+          <path key={i} d={f.d} fill={mapPattern('vermilion', 0.75)} />
+        ))}
+      </g>
       {climbs.map((c, i) => {
         const p = wall.iso.pins[i];
         if (!p) return null;

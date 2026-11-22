@@ -1,10 +1,11 @@
-import type { GymPayload, GymState } from '@vekt/shared';
+import type { GymPayload } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
 import type { PayoffRun } from '../log/Payoff';
+import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
@@ -25,11 +26,6 @@ const schemas = () => import('@vekt/shared');
 async function fetchGym(): Promise<GymPayload> {
   const [body, api] = await Promise.all([getJson(`/api/gyms/${SLUG}`), schemas()]);
   return api.GymPayloadSchema.parse(body);
-}
-
-async function fetchState(): Promise<GymState> {
-  const [body, api] = await Promise.all([getJson(`/api/gyms/${SLUG}/state`), schemas()]);
-  return api.GymStateSchema.parse(body);
 }
 
 /** Status panel for loading, error and empty: a mono readout over plain copy, on the drafting grid. */
@@ -68,11 +64,7 @@ function Plotting() {
 
 export function MapScreen() {
   const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
-  const state = useQuery({
-    queryKey: ['gym-state', SLUG],
-    queryFn: fetchState,
-    enabled: gym.isSuccess,
-  });
+  const live = useGymLive(SLUG);
   const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
@@ -98,7 +90,7 @@ export function MapScreen() {
   }, [selected]);
 
   const payload = gym.data;
-  const layers = state.data?.layers ?? [];
+  const layers = useMemo(() => [...live.layers.values()], [live.layers]);
   const derived = useMemo(() => {
     if (!payload) return null;
     const bands = payload.gym.config.tierBands;
@@ -142,6 +134,7 @@ export function MapScreen() {
         <GymMap
           payload={payload}
           layers={layers}
+          flips={live.flips}
           tier={tier}
           selectedWallId={selected}
           onSelectWall={setSelected}
@@ -162,7 +155,7 @@ export function MapScreen() {
               climbs={derived.byWall.get(wall.id) ?? []}
               tier={tier}
               inTier={inTier}
-              layer={layers.find((l) => l.tier === tier && (l.unitId === wall.id || l.unitId === wall.regionId))}
+              layer={layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId))}
               bands={derived.bands}
               onClose={close}
               onPayoff={startPayoff}
