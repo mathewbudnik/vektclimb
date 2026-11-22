@@ -33,11 +33,11 @@
 <body>
 <main>
   <h1>VEKT</h1>
-  <div class="slug">Pilot build // Momentum Silver Street // Checkpoints 01–04 · phone 390×844 next to desktop 1920×1080 · click any shot to enlarge</div>
+  <div class="slug">Pilot build // Momentum Silver Street // Checkpoints 01–05 · phone 390×844 next to desktop 1920×1080 · click any shot to enlarge</div>
 
   <section>
     <h2>Where it stands</h2>
-    <p><span class="tag live">LIVE</span> https://vektclimb.dailylab.workers.dev. Tasks 1–10 of 19 are done. Task 11 (live territory + real-time map) is in progress.</p>
+    <p><span class="tag live">LIVE</span> https://vektclimb.dailylab.workers.dev. Tasks 1–11 of 19 are done. Task 12 (gym TV) is next.</p>
     <p>Look: paper and obsidian themes, Archivo condensed + IBM Plex Mono, Bayer dither instead of gradients, crosshair registration marks, isometric walls extruded from the Plastic outlines. Vermilion and cobalt are the two player colors, the same pair as your icon.</p>
     <p><b>Animations built so far:</b> press compression on every tap (0.96 in 60 ms with a spring back), wall lift on select (6 px up the iso Z axis while the rest washes to 30%), sheet drawer, tier switch, plotter sweep while loading, and the LOG payoff (900 ms: the wall pulls back, vermilion floods its faces by dither density, and the points tally counts up). All of them have reduced-motion fallbacks.</p>
   </section>
@@ -87,16 +87,25 @@
     </div>
   </section>
 
+  <section>
+    <h2>05 · Live territory</h2>
+    <p>Each wall now shows who holds it at the selected tier. Dither density is how much of it they hold. Contested walls overprint vermilion over cobalt, and fading walls get a hatch. A wall that changes hands plays a short dither wipe. The map updates live over a WebSocket.</p>
+    <div class="pairs">
+      <figure><img src="shots/05-live-map-390x844.png" alt=""><img src="shots/05-live-map-1920x1080.png" alt=""><figcaption>Held / contested / fading (demo data)</figcaption></figure>
+      <figure><img src="shots/05-live-sheet-contested-390x844.png" alt=""><img src="shots/05-live-sheet-contested-1920x1080.png" alt=""><figcaption>Wall sheet: control bar + standings</figcaption></figure>
+    </div>
+  </section>
+
   <section class="icon">
-    <h2>App icon (queued)</h2>
+    <h2>App icon (first pass, live)</h2>
     <p>Your reference: the impossible-bar V, in a light and a dark version. Only the top two are used. It goes in as clean SVG (favicon, home-screen icon, PWA manifest), switching with light/dark mode.</p>
-    <img src="../brand/app-icon-reference.jpg" alt="App icon reference">
+    <img src="../brand/icon-compare.png" alt="Icon: reference vs redraw">
   </section>
 
   <section class="todo">
     <h2>Not built yet</h2>
     <ul>
-      <li><b>11 Live territory</b>: who holds each wall per tier, dither density = % held, contested overprint, fading hatch, wall flip animation. <i>In progress.</i></li>
+      <li><b>11 Live territory</b>: who holds each wall per tier, dither density = % held, contested overprint, fading hatch, wall flip animation. <i>Done.</i></li>
       <li><b>12 Gym TV</b>: /tv/sst big-screen view.</li>
       <li><b>13 New sets</b>: fresh set window, first ascents, banking, set recap.</li>
       <li><b>14 STACK</b>: leaderboards.</li>

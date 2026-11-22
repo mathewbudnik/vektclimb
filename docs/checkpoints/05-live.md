@@ -1,6 +1,6 @@
 # Checkpoint 05: Live (GymRoom durable object and live map)
 
-URL: https://vektclimb.dailylab.workers.dev. **Not yet deployed or live-checked**: `npm run deploy` was refused by the sandbox permission classifier in the implementing session, so the DO is untested on workerd. Run `npm run deploy`, then `curl /api/gyms/sst/state` and a node WebSocket client against `/api/gyms/sst/live` (expect a `snapshot` message). The `GymRoom` SQLite migration (`v1`) is already in `wrangler.jsonc`.
+URL: https://vektclimb.dailylab.workers.dev. Deployed 2026-11-22 (version 30a0755a) and live-checked on workerd: `/api/gyms/sst/state` returns 200 with `no-store` and the smoke-test player's BASE layer; a node WebSocket client on `/api/gyms/sst/live` gets a `snapshot` with 1 layer.
 
 Screenshots (390×844 and 1920×1080, mocked layer data): `shots/05-live-map-*` (held, contested, fading and a pooled region layer), `shots/05-live-sheet-contested-*` (control bar with dither strip, holder initials, standings). Regenerate with `SHOTS=1 npx playwright test live-shots`.
 
@@ -17,6 +17,5 @@ Screenshots (390×844 and 1920×1080, mocked layer data): `shots/05-live-map-*` 
 
 ## Known gaps
 
-- Live deploy check outstanding (see above).
 - Layers that disappear (set reset) are dropped on the next snapshot/refetch rather than by a diff; the client refetches `/state` on every `set` message.
 - Walls without a layer still read `NAME // —`.
