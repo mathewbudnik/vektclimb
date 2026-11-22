@@ -22,6 +22,7 @@ import {
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { applyFreshProgress } from '../sets/fresh';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
 
 const HOUR_MS = 3_600_000;
@@ -288,6 +289,18 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     await x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug)).applyAscents(ledger, gym.slug);
   } catch (e) {
     console.error('GymRoom.applyAscents failed', e);
+  }
+
+  // 6. Fresh-set bar (spec §5.5: every send on the wall from anyone fills it). New, non-repeat sends that
+  // count for territory (verified, in hours; held ones count) advance it; replays never reach here.
+  const byWall = new Map<string, number>();
+  for (const l of ledger) if (l.countsForTerritory && !l.isRepeat) byWall.set(l.wallId, (byWall.get(l.wallId) ?? 0) + 1);
+  for (const [wallId, delta] of byWall) {
+    try {
+      await applyFreshProgress(x.env, wallId, delta, now);
+    } catch (e) {
+      console.error('applyFreshProgress failed', e);
+    }
   }
   return { accepted, rejected, tier };
 }

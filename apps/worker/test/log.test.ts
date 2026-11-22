@@ -453,3 +453,40 @@ describe('rate limits (counted in D1, per user)', () => {
     expect(again.accepted).toEqual(body.accepted);
   });
 });
+
+describe('fresh-set bar (spec §5.5)', () => {
+  const addFresh = (n: number) => {
+    const rows = Array.from({ length: n }, (_, i) => `('f${i}', 's3', ${i}, 0, 0, 'V1', 1, '#000')`);
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values ${rows.join(', ')}`);
+    db.exec("update sets set fresh_target = 4 where id = 's3'");
+  };
+  const set3 = () => db.prepare("select status, fresh_progress, turf_started_at from sets where id = 's3'").get() as Record<string, unknown>;
+
+  it('advances by the number of qualifying sends, and flips to turf at the target', async () => {
+    addFresh(5);
+    const { cookie } = await player();
+    await log(cookie, [send('f0'), send('f1')]);
+    expect(set3()).toMatchObject({ status: 'fresh', fresh_progress: 2, turf_started_at: null });
+    await log(cookie, [send('f2'), send('f3')]);
+    expect(set3()).toMatchObject({ status: 'turf', fresh_progress: 4, turf_started_at: NOW });
+  });
+
+  it('does not double-count a replayed batch', async () => {
+    addFresh(5);
+    const { cookie } = await player();
+    const batch = [send('f0'), send('f1')];
+    await log(cookie, batch);
+    await log(cookie, batch);
+    expect(set3().fresh_progress).toBe(2);
+  });
+
+  it('ignores sends that do not count: unverified, repeats, other walls', async () => {
+    addFresh(5);
+    const { cookie } = await player();
+    await log(cookie, [send('f0', { geo: FAR }), send('v1')]); // unverified; a turf wall
+    expect(set3().fresh_progress).toBe(0);
+    await log(cookie, [send('f1')]);
+    await log(cookie, [send('f1')]); // repeat of a counted send
+    expect(set3().fresh_progress).toBe(1);
+  });
+});
