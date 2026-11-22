@@ -1,27 +1,39 @@
 // Word filter for player-chosen names (display names now, FA names later). Spec §9.
 //
 // Text is folded first: compatibility forms (fullwidth etc.), accents, Cyrillic/Greek
-// look-alikes ("fuсk" with a Cyrillic с), case and common leetspeak all map to plain
-// Latin. Then two lists:
-// - SUBSTRING: long, unambiguous words, caught anywhere ("F.u_c-k", "bigfuck").
-// - TOKEN: everything that hides inside ordinary words ("ass" in "Cassie", "rapist" in
-//   "Therapist", "cunt" in "Scunthorpe"), caught only as a whole word, with its common
-//   forms listed explicitly. CamelCase is split into words ("BigShit").
+// look-alikes ("fuсk" with a Cyrillic с), Latin small capitals (ꜰᴜᴄᴋ), case and common
+// leetspeak all map to plain a–z. CamelCase is split into words ("BigShit"). Then:
+// - ROOTS: caught anywhere, inside compounds ("shitlord", "pedobear") and across
+//   separators ("F.u_c-k"), with doubled letters collapsed ("fucck", "biitch").
+// - EXCEPTIONS: whole words that contain a root but are fine ("Scunthorpe", "Therapist").
+//   They are removed before the root check.
+// - TOKEN: short words that hide inside ordinary words ("ass" in "Cassie", "spic" in
+//   "Spicy"), caught only as a whole word, with their common forms listed.
 
-const SUBSTRING = [
-  'fuck', 'fvck', 'bitch', 'pussy', 'whore', 'nigger', 'nigga', 'faggot', 'retard', 'hitler',
-  'molest', 'dildo', 'asshole', 'cocksucker', 'motherf', 'jizz',
+const ROOTS = [
+  'shit', 'cunt', 'porn', 'pedo', 'paedo', 'nazi', 'slut', 'twat', 'fuck', 'fvck', 'bitch', 'whore',
+  'cock', 'dick', 'asshole', 'assclown', 'asshat', 'tits', 'kkk', 'rapey', 'rapist', 'pussy',
+  'nigger', 'nigga', 'faggot', 'retard', 'hitler', 'molest', 'dildo', 'motherf', 'jizz',
 ];
 
-const TOKEN = new Set([
-  'shit', 'shits', 'shitty', 'shithead', 'shithole', 'shitface', 'bullshit',
-  'cunt', 'cunts', 'cunty', 'ass', 'asses', 'arse', 'arses', 'fag', 'fags', 'fuk', 'fuq',
-  'rape', 'raped', 'rapes', 'rapist', 'sex', 'sexy', 'tit', 'tits', 'titty', 'titties', 'kkk',
-  'hoe', 'hoes', 'dick', 'dicks', 'dickhead', 'cock', 'cocks', 'cum', 'cumshot', 'spic',
-  'wank', 'wanks', 'wanker', 'dyke', 'anal', 'penis', 'vagina', 'twat', 'slut', 'sluts',
-  'slutty', 'porn', 'porno', 'pedo', 'pedos', 'paedo', 'nazi', 'nazis', 'kike', 'chink',
-  'tranny', 'bastard', 'bastards',
+const EXCEPTIONS = new Set([
+  'shitake', 'shiitake', 'scunthorpe', 'therapist', 'therapists', 'torpedo', 'torpedoes',
+  'dickens', 'dickson', 'dickinson', 'cockburn', 'hancock', 'hitchcock', 'peacock', 'babcock',
+  'woodcock', 'middlesex', 'essex', 'titus', 'nigeria', 'assassin', 'classic', 'grape', 'drape',
+  'nazim', 'nazir', 'nazia',
 ]);
+
+const TOKEN = new Set([
+  'ass', 'asses', 'arse', 'arses', 'fag', 'fags', 'fuk', 'fuq', 'rape', 'raped', 'rapes', 'sex',
+  'sexy', 'tit', 'titty', 'titties', 'hoe', 'hoes', 'cum', 'cumshot', 'spic', 'wank', 'wanks',
+  'wanker', 'dyke', 'anal', 'penis', 'vagina', 'kike', 'chink', 'tranny', 'bastard', 'bastards',
+]);
+
+// Latin small capitals and similar letters that read as plain ones.
+const SMALL_CAPS: Record<string, string> = {
+  ᴀ: 'a', ʙ: 'b', ᴄ: 'c', ᴅ: 'd', ᴇ: 'e', ꜰ: 'f', ɢ: 'g', ʜ: 'h', ɪ: 'i', ᴊ: 'j', ᴋ: 'k', ʟ: 'l', ᴍ: 'm',
+  ɴ: 'n', ᴏ: 'o', ᴘ: 'p', ꞯ: 'q', ʀ: 'r', ꜱ: 's', ᴛ: 't', ᴜ: 'u', ᴠ: 'v', ᴡ: 'w', ʏ: 'y', ᴢ: 'z',
+};
 
 // Cyrillic and Greek letters that read as Latin ones. Upper and lower case are listed
 // separately because they look like different Latin letters (Greek Η is H, η is n).
@@ -41,7 +53,7 @@ const CONFUSABLES: Record<string, string> = {
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', $: 's', '!': 'i' };
 
 const deconfuse = (s: string) =>
-  s.replace(/[\p{Script=Greek}\p{Script=Cyrillic}]/gu, (ch) => CONFUSABLES[ch] ?? ch);
+  s.replace(/[\p{Script=Greek}\p{Script=Cyrillic}\u1D00-\u1D2B\u0250-\u02AF\uA720-\uA7FF]/gu, (ch) => CONFUSABLES[ch] ?? SMALL_CAPS[ch] ?? ch);
 
 // Look-alikes are mapped before NFKD (which turns lunate Ϲ into Σ) and again after it
 // (which strips accents off Cyrillic letters).
@@ -51,15 +63,22 @@ const fold = (s: string) =>
     .toLowerCase()
     .replace(/[0-9@$!]/g, (ch) => LEET[ch] ?? ch);
 
-/** Runs of 3+ of a letter, collapsed to one and to two ("shiiit" → shit, "asss" → ass). */
-const variants = (w: string) => [w, w.replace(/(.)\1{2,}/g, '$1'), w.replace(/(.)\1{2,}/g, '$1$1')];
+const collapse = (w: string, min: number, to: string) => w.replace(new RegExp(`(.)\\1{${min - 1},}`, 'g'), to);
+
+/** Spellings to test: as typed, runs of 3+ collapsed to one and to two, every run collapsed. */
+const variants = (w: string) => [w, collapse(w, 3, '$1'), collapse(w, 3, '$1$1'), collapse(w, 2, '$1')];
+
+/** A root matches as typed, or, if it has no doubled letter itself, in the fully collapsed form. */
+const hasRoot = (letters: string) =>
+  ROOTS.some((r) => {
+    const [v0, v1, v2, v3] = variants(letters);
+    return [v0, v1, v2].some((v) => v!.includes(r)) || (collapse(r, 2, '$1') === r && v3!.includes(r));
+  });
 
 /** True when `text` contains no denylisted word. */
 export function isClean(text: string): boolean {
-  const folded = fold(text);
-  const letters = folded.replace(/[^a-z]/g, '');
-  if (variants(letters).some((v) => SUBSTRING.some((w) => v.includes(w)))) return false;
-  const tokens = folded.split(/[^a-z]+/).filter(Boolean);
+  const tokens = fold(text).split(/[^a-z]+/).filter(Boolean);
+  if (hasRoot(tokens.filter((t) => !EXCEPTIONS.has(t)).join(''))) return false;
   return !tokens.some((t) => variants(t).some((v) => TOKEN.has(v)));
 }
 

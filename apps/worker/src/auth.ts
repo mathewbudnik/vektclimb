@@ -62,10 +62,12 @@ export function baseURL(env: Env, requestUrl: string): string {
 
 export const DisplayName = z
   .string()
+  .normalize('NFC') // a decomposed "é" (e + combining accent) becomes one Latin letter
   .trim()
   .min(2)
   .max(24)
-  .regex(/^[\p{L}\p{N} ._-]+$/u)
+  // Latin, Cyrillic or Greek letters, ASCII digits, space and . _ -; no other scripts.
+  .regex(/^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}0-9 ._-]+$/u)
   .refine((s) => !mixesScripts(s))
   .refine(isClean);
 

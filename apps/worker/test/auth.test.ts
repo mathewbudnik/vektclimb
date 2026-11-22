@@ -201,6 +201,9 @@ describe('POST /api/me/profile', () => {
     ['year as string', { displayName: 'Climber', birthYear: '2000' }, 'birthYear'],
     ['mixed Latin and Cyrillic', { displayName: 'Mоss Back', birthYear: 1990 }, 'displayName'],
     ['Cyrillic homoglyph swear', { displayName: 'fuсk', birthYear: 1990 }, 'displayName'],
+    ['another script', { displayName: 'クライマー', birthYear: 1990 }, 'displayName'],
+    ['small-capital swear', { displayName: 'ꜰuck it', birthYear: 1990 }, 'displayName'],
+    ['non-ASCII digits', { displayName: 'Moss ١٢', birthYear: 1990 }, 'displayName'],
   ])('rejects %s with 400', async (_, body, field) => {
     const cookie = await signIn();
     const res = await post('/api/me/profile', body, { cookie });
@@ -213,6 +216,12 @@ describe('POST /api/me/profile', () => {
     expect((await post('/api/me/profile', { displayName: '  Moss.Back_1 ', birthYear: 1995 }, { cookie })).status).toBe(200);
     const me = (await (await app.request(`${ORIGIN}/api/me`, { headers: { cookie } }, env)).json()) as Record<string, unknown>;
     expect(me).toMatchObject({ displayName: 'Moss.Back_1', birthYear: 1995, profileComplete: true });
+  });
+
+  it('accepts a decomposed accent and stores it composed', async () => {
+    const cookie = await signIn();
+    expect((await post('/api/me/profile', { displayName: 'Zoe\u0308 B', birthYear: 1995 }, { cookie })).status).toBe(200);
+    expect(db.prepare('select display_name from players').get()).toEqual({ display_name: 'Zoë B' });
   });
 
   it('reads tier and crew from their tables', async () => {
