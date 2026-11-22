@@ -1,0 +1,604 @@
+import type { GymClimb, GymPayload, LayerStateDTO } from '@vekt/shared';
+import gsap from 'gsap';
+import { useReducedMotion } from 'motion/react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
+import { SPRING_S, springEase } from '../design/spring';
+import { IsoWall } from './IsoWall';
+import { layoutLabels, type PlacedLabel } from './labels';
+import {
+  climbsByWall,
+  fitView,
+  planAt,
+  tierOf,
+  toScreen,
+  wallKey,
+  wallReadout,
+  zoomAt,
+  type Box,
+  type Pt,
+  type TierName,
+  type View,
+} from './model';
+import { freeRect, sheetRect } from './WallSheet';
+
+type Props = {
+  payload: GymPayload;
+  layers: LayerStateDTO[];
+  tier: TierName;
+  selectedWallId: string | null;
+  onSelectWall: (id: string | null) => void;
+};
+
+/** Screen space kept clear for the tier selector (top) and the readout (bottom). */
+const RESERVE_TOP = 64;
+const RESERVE_BOTTOM = 40;
+const LIFT_PX = -6;
+const SHADOW: Pt = [4, 4];
+const CELL = 2;
+const GRID = 40; // floor grid pitch, plan units
+const NARROW = 640;
+const PHONE_ZOOM = 1.5;
+/** Full readouts need room: wide screens, or a phone zoomed past this × the fit. */
+const FULL_LABEL_ZOOM = 2.2;
+
+const COS30 = Math.cos(Math.PI / 6);
+const iso = (x: number, y: number, z = 0): Pt => [(x - y) * COS30, (x + y) / 2 - z];
+const pts = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+
+const INK_VAR: Record<Ink, string> = {
+  vermilion: 'var(--ink-vermilion)',
+  cobalt: 'var(--ink-cobalt)',
+  ink: 'var(--ink-ink)',
+};
+
+/** Plan-space floor plate around every wall, snapped to the grid. */
+function floorOf(payload: GymPayload) {
+  const all = payload.walls.flatMap((w) => w.polyline);
+  const snap = (n: number, up: boolean) => (up ? Math.ceil(n / GRID) : Math.floor(n / GRID)) * GRID;
+  const x0 = snap(Math.min(...all.map((p) => p[0])) - 12, false);
+  const y0 = snap(Math.min(...all.map((p) => p[1])) - 12, false);
+  const x1 = snap(Math.max(...all.map((p) => p[0])) + 12, true);
+  const y1 = snap(Math.max(...all.map((p) => p[1])) + 12, true);
+  return { x0, y0, x1, y1 };
+}
+
+const SLAB = 10;
+
+function Floor({ f }: { f: ReturnType<typeof floorOf> }) {
+  const grid: string[] = [];
+  for (let x = f.x0 + GRID; x < f.x1; x += GRID) {
+    const [a, b] = [iso(x, f.y0), iso(x, f.y1)];
+    grid.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`);
+  }
+  for (let y = f.y0 + GRID; y < f.y1; y += GRID) {
+    const [a, b] = [iso(f.x0, y), iso(f.x1, y)];
+    grid.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`);
+  }
+  const T = iso(f.x0, f.y0);
+  const R = iso(f.x1, f.y0);
+  const B = iso(f.x1, f.y1);
+  const L = iso(f.x0, f.y1);
+  const down = (p: Pt): Pt => [p[0], p[1] + SLAB];
+  const hair = { vectorEffect: 'non-scaling-stroke' as const, fill: 'none' };
+  return (
+    <g aria-hidden="true">
+      <polygon points={pts([L, B, down(B), down(L)])} fill="url(#map-ink-2)" />
+      <polygon points={pts([B, R, down(R), down(B)])} fill="url(#map-ink-4)" />
+      <path d={grid.join('')} stroke="var(--grid)" strokeWidth={1} {...hair} />
+      <polygon points={pts([T, R, B, L])} stroke="var(--hair-strong)" strokeWidth={1} {...hair} />
+      <polyline points={pts([L, down(L), down(B), down(R), R])} stroke="var(--fg)" strokeWidth={1} {...hair} />
+      <line x1={B[0]} y1={B[1]} x2={B[0]} y2={B[1] + SLAB} stroke="var(--fg)" strokeWidth={1} {...hair} />
+      {/* Registration crosshairs at the plate corners, fixed size on screen. */}
+      {[T, R, B, L].map(([x, y], i) => (
+        <path
+          key={i}
+          d="M-8 0H8M0 -8V8"
+          stroke="var(--fg)"
+          strokeWidth={1}
+          {...hair}
+          style={{ transform: `translate(${x}px, ${y}px) scale(var(--ik, 1))` }}
+        />
+      ))}
+    </g>
+  );
+}
+
+function MapPatterns({ k }: { k: number }) {
+  const t = `scale(${1 / k})`;
+  return (
+    <defs>
+      {INKS.map((ink) =>
+        DITHER_LEVELS.map((level) => (
+          <pattern
+            key={`${ink}-${level}`}
+            id={`map-${ink}-${level}`}
+            width={4 * CELL}
+            height={4 * CELL}
+            patternUnits="userSpaceOnUse"
+            patternTransform={t}
+          >
+            {bayerPattern(level, 4).cells.map(([x, y]) => (
+              <rect
+                key={`${x}-${y}`}
+                x={x * CELL}
+                y={y * CELL}
+                width={CELL}
+                height={CELL}
+                shapeRendering="crispEdges"
+                style={{ fill: INK_VAR[ink] }}
+              />
+            ))}
+          </pattern>
+        )),
+      )}
+      {/* Fresh-set hatching: 45° rules, the setter's mark. */}
+      <pattern id="map-hatch" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform={`${t} rotate(45)`}>
+        <rect width={1.5} height={6} style={{ fill: 'var(--fg)' }} />
+      </pattern>
+    </defs>
+  );
+}
+
+const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
+
+/**
+ * The isometric SST floor. Layers, bottom to top: the drawing, a paper wash that drops
+ * everything to 30 % ink while a wall is selected, the selected wall's hard shadow, the
+ * selected wall lifted 6 px, and the callout labels. Gestures move the layers with a CSS
+ * transform (compositor only) and commit to the SVG when they end.
+ */
+export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: Props) {
+  const reduced = useReducedMotion() ?? false;
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const stageA = useRef<HTMLDivElement>(null);
+  const stageB = useRef<HTMLDivElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<SVGSVGElement>(null);
+  const liftRef = useRef<SVGSVGElement>(null);
+  const readoutRef = useRef<HTMLSpanElement>(null);
+
+  const [size, setSize] = useState<[number, number] | null>(null);
+  /** The view the SVG is drawn at. `live` differs only mid-gesture. */
+  const [committed, setCommitted] = useState<View | null>(null);
+  const live = useRef<View | null>(null);
+  const fitRef = useRef<View | null>(null);
+  const tween = useRef<gsap.core.Tween | null>(null);
+
+  const bands = payload.gym.config.tierBands;
+  const floor = useMemo(() => floorOf(payload), [payload]);
+  const byWall = useMemo(() => climbsByWall(payload.climbs), [payload]);
+  const walls = useMemo(() => [...payload.walls].sort((a, b) => a.prism.depth - b.prism.depth), [payload]);
+  const layerOf = useMemo(() => {
+    const m = new Map<string, LayerStateDTO>();
+    for (const l of layers) if (l.tier === tier) m.set(l.unitId, l);
+    return m;
+  }, [layers, tier]);
+  const inTier = useCallback((c: GymClimb) => tierOf(c.gradeNumeric, bands) === tier, [bands, tier]);
+  const layerFor = (wallId: string, regionId: string | null) =>
+    layerOf.get(wallId) ?? (regionId ? layerOf.get(regionId) : undefined);
+
+  // World box: the floor plate plus wall height above and slab below.
+  const world = useMemo<Box>(() => {
+    const c = [iso(floor.x0, floor.y0), iso(floor.x1, floor.y0), iso(floor.x1, floor.y1), iso(floor.x0, floor.y1)];
+    const xs = c.map((p) => p[0]);
+    const ys = c.map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...ys) - 48, Math.max(...xs), Math.max(...ys) + SLAB];
+  }, [floor]);
+
+  // ----- view plumbing -----
+
+  const paintReadout = useCallback(
+    (v: View) => {
+      const el = readoutRef.current;
+      if (!el || !size) return;
+      const [px, py] = planAt([(size[0] / 2 - v.x) / v.k, (size[1] / 2 - v.y) / v.k]);
+      const n = (x: number) => String(Math.max(0, Math.round(x))).padStart(4, '0');
+      el.textContent = `X ${n(px)}  Y ${n(py)}  // 1:${v.k.toFixed(2)}`;
+    },
+    [size],
+  );
+
+  /** Move the stages to `v` with a CSS transform relative to what is drawn. */
+  const preview = useCallback(
+    (v: View) => {
+      live.current = v;
+      const c = committed;
+      if (!c) return;
+      const s = v.k / c.k;
+      const t = `translate(${v.x - s * c.x}px, ${v.y - s * c.y}px) scale(${s})`;
+      for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = t;
+      paintReadout(v);
+    },
+    [committed, paintReadout],
+  );
+
+  const commit = useCallback(() => {
+    const v = live.current;
+    if (!v) return;
+    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
+    setCommitted({ ...v });
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const r = e!.contentRect;
+      setSize([r.width, r.height]);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Fit the whole floor whenever the viewport size changes.
+  useLayoutEffect(() => {
+    if (!size) return;
+    const rect: Box = [12, RESERVE_TOP, size[0] - 12, size[1] - RESERVE_BOTTOM];
+    const fit = fitView(world, rect, 0.04);
+    fitRef.current = fit;
+    // Phones open a little closer than the whole floor so walls are big enough to tap.
+    const v = size[0] < NARROW ? zoomAt(fit, [(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2], PHONE_ZOOM, 0, 99) : fit;
+    live.current = v;
+    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
+    setCommitted(v);
+  }, [size, world]);
+
+  useEffect(() => {
+    if (committed) paintReadout(committed);
+  }, [committed, paintReadout]);
+
+  /** Zoom range: a little past the whole floor out, 8× in. */
+  const zoomLimits = () => {
+    const fit = fitRef.current?.k ?? 1;
+    return [fit * 0.8, fit * 8] as const;
+  };
+
+  const animateTo = useCallback(
+    (to: View) => {
+      tween.current?.kill();
+      const from = { ...(live.current ?? to) };
+      if (reduced) {
+        preview(to);
+        commit();
+        return;
+      }
+      tween.current = gsap.to(from, {
+        ...to,
+        duration: SPRING_S,
+        ease: springEase,
+        onUpdate: () => preview({ ...from }),
+        onComplete: commit,
+      });
+    },
+    [reduced, preview, commit],
+  );
+
+  // ----- gestures: pan, pinch, wheel, tap -----
+
+  const gesture = useRef({
+    pointers: new Map<number, Pt>(),
+    moved: false,
+    start: [0, 0] as Pt,
+    downWall: null as string | null,
+    pinch: null as { d: number; mid: Pt } | null,
+  });
+
+  const local = (e: { clientX: number; clientY: number }): Pt => {
+    const r = viewportRef.current!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    if (tween.current?.isActive()) {
+      tween.current.kill();
+      commit();
+    }
+    g.pointers.set(e.pointerId, local(e));
+    if (g.pointers.size === 1) {
+      g.moved = false;
+      g.start = local(e);
+      g.downWall = (e.target as Element).closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? null;
+    }
+    if (g.pointers.size === 2) {
+      const [a, b] = [...g.pointers.values()] as [Pt, Pt];
+      g.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+      g.moved = true;
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    const prev = g.pointers.get(e.pointerId);
+    if (!prev || !live.current) return;
+    const p = local(e);
+    if (g.pointers.size === 1) {
+      // Under a 6 px slop a press is still a tap; past it, the drag takes the whole distance.
+      if (!g.moved) {
+        if (Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) < 6) return;
+        g.moved = true;
+        viewportRef.current?.setPointerCapture(e.pointerId);
+      }
+      g.pointers.set(e.pointerId, p);
+      const dx = p[0] - prev[0];
+      const dy = p[1] - prev[1];
+      preview({ ...live.current, x: live.current.x + dx, y: live.current.y + dy });
+    } else if (g.pointers.size === 2 && g.pinch) {
+      g.pointers.set(e.pointerId, p);
+      const [a, b] = [...g.pointers.values()] as [Pt, Pt];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const [min, max] = zoomLimits();
+      const z = zoomAt(live.current, g.pinch.mid, d / g.pinch.d, min, max);
+      preview({ ...z, x: z.x + mid[0] - g.pinch.mid[0], y: z.y + mid[1] - g.pinch.mid[1] });
+      g.pinch = { d, mid };
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    if (!g.pointers.has(e.pointerId)) return;
+    g.pointers.delete(e.pointerId);
+    if (g.pointers.size === 1) g.pinch = null;
+    if (g.pointers.size > 0) return;
+    if (g.moved) commit();
+    else if (e.type === 'pointerup') onSelectWall(g.downWall);
+  };
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (!live.current) return;
+      tween.current?.kill();
+      const [min, max] = zoomLimits();
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+      preview(zoomAt(live.current, local(e), factor, min, max));
+      clearTimeout(idle);
+      idle = setTimeout(commit, 140);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      clearTimeout(idle);
+    };
+  });
+
+  // ----- selection: lift, shadow, wash -----
+
+  const [liftId, setLiftId] = useState<string | null>(selectedWallId);
+  useEffect(() => {
+    if (selectedWallId) setLiftId(selectedWallId);
+  }, [selectedWallId]);
+
+  useEffect(() => {
+    const lift = liftRef.current;
+    const shadow = shadowRef.current;
+    const dim = dimRef.current;
+    if (!lift || !shadow || !dim) return;
+    const on = selectedWallId !== null;
+    gsap.killTweensOf([lift, shadow, dim]);
+
+    if (reduced) {
+      // No transforms: the lifted copy and its shadow cross-fade in place.
+      gsap.set([lift, shadow], { clearProps: 'transform' });
+      gsap.to([lift, shadow, dim], {
+        opacity: (i: number) => (on ? (i === 2 ? 0.7 : 1) : 0),
+        duration: 0.15,
+        ease: 'none',
+        onComplete: () => !on && setLiftId(null),
+      });
+      return;
+    }
+
+    performance.mark('wall-lift-start');
+    const tl = gsap.timeline({
+      onComplete: () => {
+        performance.measure('wall-lift', 'wall-lift-start');
+        if (!on) setLiftId(null);
+      },
+    });
+    if (on) {
+      tl.fromTo(lift, { y: 0, opacity: 1 }, { y: LIFT_PX, duration: SPRING_S, ease: springEase }, 0)
+        .fromTo(shadow, { x: 0, y: 0, opacity: 0 }, { x: SHADOW[0], y: LIFT_PX + SHADOW[1], opacity: 1, duration: SPRING_S, ease: springEase }, 0)
+        .to(dim, { opacity: 0.7, duration: 0.18, ease: 'power1.out' }, 0);
+    } else {
+      tl.to([lift, shadow], { y: 0, x: 0, duration: 0.16, ease: 'power2.in' }, 0)
+        .to([lift, shadow], { opacity: 0, duration: 0.08 }, 0.12)
+        .to(dim, { opacity: 0, duration: 0.2, ease: 'power1.in' }, 0);
+    }
+    return () => {
+      tl.kill();
+    };
+  }, [selectedWallId, reduced]);
+
+  // Bring the selected wall into the part of the map the sheet leaves visible.
+  useEffect(() => {
+    if (!selectedWallId || !size || !live.current) return;
+    const wall = payload.walls.find((w) => w.id === selectedWallId);
+    if (!wall) return;
+    const v = live.current;
+    const free = freeRect(size);
+    const [bx0, by0, bx1, by1] = wall.iso.bbox;
+    const c = toScreen(v, [(bx0 + bx1) / 2, (by0 + by1) / 2]);
+    const inset = 0.18;
+    const fw = free[2] - free[0];
+    const fh = free[3] - free[1];
+    const inside =
+      c[0] > free[0] + fw * inset && c[0] < free[2] - fw * inset && c[1] > free[1] + fh * inset && c[1] < free[3] - fh * inset;
+    if (inside) return;
+    const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
+    const target: Pt = [
+      clamp(c[0], free[0] + fw * 0.3, free[2] - fw * 0.3),
+      clamp(c[1], free[1] + fh * 0.3, free[3] - fh * 0.3),
+    ];
+    animateTo({ ...v, x: v.x + target[0] - c[0], y: v.y + target[1] - c[1] });
+    // Only on selection change; later pans are the player's.
+  }, [selectedWallId]);
+
+  // ----- labels (screen space, laid out at the committed view) -----
+
+  const labels = useMemo<PlacedLabel[]>(() => {
+    if (!committed || !size) return [];
+    const bounds: Box = [8, RESERVE_TOP, size[0] - 8, size[1] - RESERVE_BOTTOM];
+    const avoid: Box[] = selectedWallId ? [sheetRect(size)] : [];
+    return layoutLabels(
+      walls.map((w) => ({
+        id: w.id,
+        anchor: toScreen(committed, w.iso.labelAnchor),
+        full: wallReadout(w, tier, layerFor(w.id, w.regionId)),
+        key: wallKey(w.name),
+        priority: (w.id === selectedWallId ? 1000 : 0) + (byWall.get(w.id) ?? []).filter(inTier).length,
+      })),
+      bounds,
+      avoid,
+      (id) => id === selectedWallId || size[0] >= NARROW || committed.k >= (fitRef.current?.k ?? 1) * FULL_LABEL_ZOOM,
+    );
+  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf]);
+
+  const liftWall = liftId ? payload.walls.find((w) => w.id === liftId) : undefined;
+  const k = committed?.k ?? 1;
+  const worldStyle = { ['--ik' as string]: String(1 / k) };
+
+  return (
+    <div
+      ref={viewportRef}
+      data-map-viewport
+      className="map-viewport relative h-full w-full touch-none overflow-hidden select-none"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onKeyDown={(e) => {
+        const id = (e.target as Element).getAttribute?.('data-wall-id');
+        if (id && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onSelectWall(id);
+        }
+      }}
+    >
+      {committed && (
+        <>
+          <div ref={stageA} className="absolute inset-0 origin-top-left will-change-transform">
+            <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
+              <MapPatterns k={k} />
+              <g transform={transformOf(committed)}>
+                <Floor f={floor} />
+                {walls.map((w) => (
+                  <IsoWall
+                    key={w.id}
+                    wall={w}
+                    climbs={byWall.get(w.id) ?? []}
+                    inTier={inTier}
+                    tier={tier}
+                    layer={layerFor(w.id, w.regionId)}
+                    mode="base"
+                  />
+                ))}
+              </g>
+            </svg>
+          </div>
+          <div ref={dimRef} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-bg opacity-0" />
+          <div ref={stageB} className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
+            <svg ref={shadowRef} aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
+              <g transform={transformOf(committed)}>
+                {liftWall && (
+                  <IsoWall wall={liftWall} climbs={[]} inTier={inTier} tier={tier} layer={undefined} mode="shadow" />
+                )}
+              </g>
+            </svg>
+            <svg
+              ref={liftRef}
+              data-layer="lift"
+              data-wall={liftId ?? ''}
+              aria-hidden="true"
+              className="absolute inset-0 size-full overflow-visible opacity-0 will-change-transform"
+              style={worldStyle}
+            >
+              <g transform={transformOf(committed)}>
+                {liftWall && (
+                  <IsoWall
+                    wall={liftWall}
+                    climbs={byWall.get(liftWall.id) ?? []}
+                    inTier={inTier}
+                    tier={tier}
+                    layer={layerFor(liftWall.id, liftWall.regionId)}
+                    mode="lift"
+                  />
+                )}
+              </g>
+            </svg>
+            <Callouts labels={labels} selected={selectedWallId} />
+          </div>
+        </>
+      )}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-between px-4 lg:px-8">
+        <span ref={readoutRef} data-readout className="vekt-mono text-[11px] tracking-[0.06em] whitespace-pre text-fg-muted" />
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => fitRef.current && animateTo(fitRef.current)}
+          className="vekt-mono vekt-press pointer-events-auto -mr-3 h-11 px-3 text-[11px] tracking-[0.06em] text-fg hover:underline"
+        >
+          FIT
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Callouts({ labels, selected }: { labels: PlacedLabel[]; selected: string | null }) {
+  return (
+    <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
+      {labels.map((l) => {
+        const dim = selected !== null && l.id !== selected;
+        const end = l.side === 1 ? l.box[2] : l.box[0];
+        const tx = l.side === 1 ? l.box[0] + 4 : l.box[2] - 4;
+        const active = l.id === selected;
+        return (
+          <g
+            key={l.id}
+            data-wall-id={l.id}
+            data-label={l.mode}
+            opacity={dim ? 0.3 : 1}
+            className="pointer-events-auto cursor-pointer"
+            style={{ transition: 'opacity var(--fade-ms) linear' }}
+          >
+            {/* Invisible ≥ 44 px-tall touch target around the readout. */}
+            <rect x={l.box[0]} y={l.box[1] - 14} width={l.box[2] - l.box[0]} height={44} fill="transparent" />
+            {/* Knockout: the readout sits on paper, never on top of a wall's dither. */}
+            <rect
+              x={l.box[0]}
+              y={l.box[1]}
+              width={l.box[2] - l.box[0]}
+              height={l.box[3] - l.box[1] - 3}
+              fill={active ? 'var(--fg)' : 'var(--bg)'}
+            />
+            <polyline
+              points={pts([l.anchor, l.elbow, [end, l.elbow[1]]])}
+              fill="none"
+              stroke="var(--fg)"
+              strokeWidth={active ? 1.25 : 0.75}
+            />
+            <circle cx={l.anchor[0]} cy={l.anchor[1]} r={active ? 2.5 : 1.75} fill="var(--fg)" />
+            <text
+              x={tx}
+              y={l.elbow[1] - 4}
+              textAnchor={l.side === 1 ? 'start' : 'end'}
+              className="vekt-mono"
+              fontSize={11}
+              letterSpacing="0.02em"
+              fill={active ? 'var(--bg)' : 'var(--fg)'}
+              fontWeight={l.mode === 'key' || active ? 500 : 400}
+            >
+              {l.text}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

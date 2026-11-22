@@ -1,0 +1,206 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { GymPayload } from '@vekt/shared';
+
+// The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
+const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
+const gym = JSON.parse(fixture) as GymPayload;
+
+async function serveGym(page: Page, body = fixture) {
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body }));
+  await page.route('**/api/gyms/sst/state', (r) =>
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }),
+  );
+}
+
+/** Center of the wall's largest visible face: a parallelogram, so its center is on the wall. */
+async function wallPoint(page: Page, wallId: string) {
+  const boxes = await page.locator(`[data-wall-id="${wallId}"] [data-face]`).evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
+  );
+  const b = boxes.sort((p, q) => q.w * q.h - p.w * p.h)[0]!;
+  return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+}
+
+/** The wall with the biggest drawn face, so a tap lands on it at any viewport. */
+function bigWall() {
+  return gym.walls.find((w) => w.name === 'Arch') ?? gym.walls[0]!;
+}
+
+test('the map renders the SST walls from the API', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  expect(gym.walls.length).toBeGreaterThanOrEqual(20);
+});
+
+test('tapping a wall opens its sheet with chips in spatial order', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const p = await wallPoint(page, wall.id);
+  await page.mouse.click(p.x, p.y);
+
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  await expect(sheet).toBeVisible();
+  const expected = gym.climbs
+    .filter((c) => c.wallId === wall.id)
+    .sort((a, b) => a.spatialIndex - b.spatialIndex)
+    .map((c) => c.grade);
+  await expect(sheet.locator('[data-chip-grade]')).toHaveText(expected);
+  await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
+
+  // Chips toggle locally; LOG stays disabled until sign-in exists.
+  await sheet.locator('button[data-state]').first().click();
+  await expect(sheet.locator('button[data-state]').first()).toHaveAttribute('data-state', 'sent');
+  await expect(sheet.getByRole('button', { name: /^LOG/ })).toBeDisabled();
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});
+
+test('reduced motion opens the sheet with no transform animation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const p = await wallPoint(page, wall.id);
+  await page.mouse.click(p.x, p.y);
+  await expect(page.getByRole('dialog', { name: wall.name })).toBeAttached();
+
+  // Sample every frame for 400 ms: the sheet and the lifted wall never carry a transform.
+  const transforms = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const seen = new Set<string>();
+        const t0 = performance.now();
+        const tick = () => {
+          for (const sel of ['[role="dialog"]', '[data-layer="lift"]']) {
+            const el = document.querySelector(sel);
+            if (el) seen.add(getComputedStyle(el).transform);
+          }
+          if (performance.now() - t0 < 400) requestAnimationFrame(tick);
+          else resolve([...seen]);
+        };
+        tick();
+      }),
+  );
+  expect(transforms).toEqual(['none']);
+});
+
+test('reduced motion turns off the press compression', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveGym(page);
+  await page.goto('/');
+  const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'STACK' });
+  const box = (await tab.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  expect(await tab.evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  await page.mouse.up();
+});
+
+test('loading, error with retry, and empty states', async ({ page }) => {
+  let fail = true;
+  await page.route('**/api/gyms/sst', async (r) => {
+    await new Promise((res) => setTimeout(res, 400));
+    if (fail) return r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"down"}' });
+    return r.fulfill({ contentType: 'application/json', body: fixture });
+  });
+  await page.route('**/api/gyms/sst/state', (r) =>
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }),
+  );
+  await page.goto('/');
+  await expect(page.getByText('PLOTTING SST')).toBeVisible();
+  await expect(page.getByText('SIGNAL LOST')).toBeVisible({ timeout: 10_000 });
+  fail = false;
+  await page.getByRole('button', { name: 'RETRY' }).click();
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+
+  await page.unroute('**/api/gyms/sst');
+  await serveGym(page, JSON.stringify({ ...gym, walls: [], climbs: [] }));
+  await page.reload();
+  await expect(page.getByText('NO WALLS YET')).toBeVisible();
+});
+
+test('pinch-free zoom: the wheel zooms around the cursor and the readout follows', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const readout = page.locator('[data-readout]');
+  await expect(readout).toContainText('1:');
+  const before = await readout.textContent();
+  const vp = page.locator('[data-map-viewport]');
+  const box = (await vp.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -400);
+  await expect(readout).not.toHaveText(before!);
+});
+
+test('wall lift stays inside the frame budget at 4× CPU throttle', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'CPU throttling needs CDP');
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const p = await wallPoint(page, wall.id);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  // Per frame: time from the rAF callback to a task queued from it, i.e. after that
+  // frame's style, layout and paint on the main thread.
+  const sample = page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const work: number[] = [];
+        const t0 = performance.now();
+        const tick = () => {
+          const start = performance.now();
+          setTimeout(() => work.push(performance.now() - start), 0);
+          if (start - t0 < 450) requestAnimationFrame(tick);
+          else setTimeout(() => resolve(work), 20);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  await page.mouse.click(p.x, p.y);
+  const work = await sample;
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const lift = await page.evaluate(() => performance.getEntriesByName('wall-lift', 'measure').at(-1)?.duration ?? -1);
+  const avg = work.reduce((s, n) => s + n, 0) / work.length;
+  console.log(`wall-lift ${lift.toFixed(0)} ms, ${work.length} frames, avg frame work ${avg.toFixed(2)} ms`);
+  expect(lift).toBeGreaterThan(0);
+  expect(avg).toBeLessThan(16);
+});
+
+test('dragging pans the map without selecting a wall', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const readout = page.locator('[data-readout]');
+  await expect(readout).toContainText('1:');
+  const before = await readout.textContent();
+  const p = await wallPoint(page, bigWall().id);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x - 40, p.y + 30, { steps: 6 });
+  await page.mouse.up();
+  await expect(readout).not.toHaveText(before!);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the tier selector re-weights which climbs the map emphasizes', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = page.locator(`[data-layer="base"] [data-wall-id="${bigWall().id}"]`);
+  const count = (t: string) =>
+    gym.climbs.filter((c) => {
+      if (c.wallId !== bigWall().id || c.gradeNumeric === null) return false;
+      const b = gym.gym.config.tierBands.find((x) => c.gradeNumeric! >= x.min && (x.max === null || c.gradeNumeric! <= x.max));
+      return b?.tier === t;
+    }).length;
+  await expect(page.getByRole('radio', { name: /BASE/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(wall).toHaveAttribute('data-tier-climbs', String(count('BASE')));
+  await page.getByRole('radio', { name: /PRIME/ }).click();
+  await expect(wall).toHaveAttribute('data-tier-climbs', String(count('PRIME')));
+});

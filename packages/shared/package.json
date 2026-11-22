@@ -8,5 +8,14 @@
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p ."
   },
-  "devDependencies": { "vitest": "^5.1.1" }
+  "devDependencies": {
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./tiers": "./src/tiers.ts"
+  }
 }

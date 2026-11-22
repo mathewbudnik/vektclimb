@@ -1,71 +1,129 @@
-import { ditherFill } from '../design/patterns';
+import type { GymPayload, GymState } from '@vekt/shared';
+import { TIERS } from '@vekt/shared/tiers';
+import { useQuery } from '@tanstack/react-query';
+import { AnimatePresence } from 'motion/react';
+import { useCallback, useMemo, useState } from 'react';
 import { Frame } from '../design/Frame';
-import { Lede, Stage } from './Stage';
+import { GymMap } from '../map/GymMap';
+import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
+import { TierSelector } from '../map/TierSelector';
+import { WallSheet } from '../map/WallSheet';
 
-// Isometric floor plate (30°).
-const CX = 180;
-const CY = 140;
-const HW = 150;
-const HH = 87; // 150·tan30
-const T = { x: CX, y: CY - HH };
-const R = { x: CX + HW, y: CY };
-const B = { x: CX, y: CY + HH };
-const L = { x: CX - HW, y: CY };
-const SLAB = 10;
-const DIV = 10;
+const SLUG = 'sst';
 
-const lerp = (a: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
-  x: a.x + (b.x - a.x) * t,
-  y: a.y + (b.y - a.y) * t,
-});
-const pts = (...p: { x: number; y: number }[]) => p.map((q) => `${q.x},${q.y}`).join(' ');
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} → ${res.status}`);
+  return (await res.json()) as T;
+}
 
-function FloorPlate() {
-  const grid: string[] = [];
-  for (let i = 1; i < DIV; i++) {
-    const t = i / DIV;
-    const a = lerp(T, R, t), b = lerp(L, B, t);
-    const c = lerp(T, L, t), d = lerp(R, B, t);
-    grid.push(`M${a.x} ${a.y}L${b.x} ${b.y}`, `M${c.x} ${c.y}L${d.x} ${d.y}`);
-  }
-  const down = (p: { x: number; y: number }) => ({ x: p.x, y: p.y + SLAB });
-  const anchor = lerp(lerp(T, R, 0.62), lerp(L, B, 0.62), 0.38);
+/** Status panel for loading, error and empty: a mono readout over plain copy, on the drafting grid. */
+function Status({
+  code,
+  children,
+  action,
+  scan = false,
+}: {
+  code: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+  scan?: boolean;
+}) {
   return (
-    <svg viewBox="0 0 360 260" className="w-full max-w-[600px] text-fg" role="img" aria-label="Empty isometric floor of SST">
-      <polygon points={pts(L, B, down(B), down(L))} fill={ditherFill('ink', 0.25)} />
-      <polygon points={pts(B, R, down(R), down(B))} fill={ditherFill('ink', 0.625)} />
-      <path d={grid.join('')} stroke="var(--hair-strong)" strokeWidth="1" vectorEffect="non-scaling-stroke" fill="none" />
-      <polygon points={pts(T, R, B, L)} fill="none" stroke="currentColor" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-      <polyline
-        points={pts(L, down(L), down(B), down(R), R)}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1"
-        vectorEffect="non-scaling-stroke"
-      />
-      <line x1={B.x} y1={B.y} x2={B.x} y2={B.y + SLAB} stroke="currentColor" vectorEffect="non-scaling-stroke" />
-      {/* Leader-line label, dimension style */}
-      <circle cx={anchor.x} cy={anchor.y} r="2.5" fill="currentColor" />
-      <polyline
-        points={pts(anchor, { x: 262, y: 30 }, { x: 358, y: 30 })}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1"
-        vectorEffect="non-scaling-stroke"
-      />
-      <text x="358" y="23" textAnchor="end" className="vekt-mono" fontSize="12" fill="currentColor" letterSpacing="0.06em">
-        FLOOR // NO WALLS YET
-      </text>
-    </svg>
+    <div className="relative h-full" aria-busy={scan || undefined}>
+      <div aria-hidden="true" className={`map-plotting-grid absolute inset-0 ${scan ? 'map-plotting-scan' : ''}`} />
+      <div className="relative flex h-full flex-col items-start justify-end px-4 py-6 lg:justify-center lg:px-8">
+        <div className="flex flex-col gap-3 bg-bg py-3 pr-4">
+          <p className="vekt-mono text-[13px] tracking-[0.06em] lg:text-[15px]">{code}</p>
+          <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">{children}</p>
+          {action}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Plotting() {
+  return (
+    <Status code="PLOTTING SST // ISO 30°" scan>
+      Drawing the walls from the latest set data.
+    </Status>
   );
 }
 
 export function MapScreen() {
-  return (
-    <Frame title="MAP">
-      <Stage figure={<FloorPlate />} caption="ISO 30° // GRID 10 × 10">
-        <Lede>Walls rise here from the SST set data. Tap a wall to see its climbs and log your sends.</Lede>
-      </Stage>
-    </Frame>
-  );
+  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: () => getJson<GymPayload>(`/api/gyms/${SLUG}`), retry: 1 });
+  const state = useQuery({
+    queryKey: ['gym-state', SLUG],
+    queryFn: () => getJson<GymState>(`/api/gyms/${SLUG}/state`),
+    enabled: gym.isSuccess,
+  });
+  const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
+  const [selected, setSelected] = useState<string | null>(null);
+  const close = useCallback(() => setSelected(null), []);
+
+  const payload = gym.data;
+  const layers = state.data?.layers ?? [];
+  const derived = useMemo(() => {
+    if (!payload) return null;
+    const bands = payload.gym.config.tierBands;
+    const counts = Object.fromEntries(TIERS.map((t) => [t, 0])) as Record<TierName, number>;
+    for (const c of payload.climbs) {
+      const t = tierOf(c.gradeNumeric, bands);
+      if (t) counts[t]++;
+    }
+    const labels = Object.fromEntries(TIERS.map((t) => [t, bandLabel(t, bands)])) as Record<TierName, string>;
+    return { bands, counts, labels, byWall: climbsByWall(payload.climbs) };
+  }, [payload]);
+
+  let body: React.ReactNode;
+  if (gym.isPending) body = <Plotting />;
+  else if (gym.isError)
+    body = (
+      <Status
+        code="SIGNAL LOST // RETRY"
+        action={
+          <button
+            type="button"
+            onClick={() => gym.refetch()}
+            className="vekt-display vekt-press mt-2 inline-flex h-12 items-center self-start border border-fg px-5 text-[22px]"
+          >
+            RETRY
+          </button>
+        }
+      >
+        The gym map didn’t load. Check your connection, then retry.
+      </Status>
+    );
+  else if (!payload || !derived || payload.walls.length === 0)
+    body = <Status code="NO WALLS YET // SST">Walls appear here after the next sync from the gym’s set data.</Status>;
+  else {
+    const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
+    const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
+    body = (
+      <div className="relative h-full overflow-hidden">
+        <GymMap payload={payload} layers={layers} tier={tier} selectedWallId={selected} onSelectWall={setSelected} />
+        <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
+          <div className="pointer-events-auto lg:max-w-[680px]">
+            <TierSelector tier={tier} onChange={setTier} bands={derived.labels} counts={derived.counts} />
+          </div>
+        </div>
+        <AnimatePresence>
+          {wall && (
+            <WallSheet
+              key="sheet"
+              wall={wall}
+              climbs={derived.byWall.get(wall.id) ?? []}
+              tier={tier}
+              inTier={inTier}
+              layer={layers.find((l) => l.tier === tier && (l.unitId === wall.id || l.unitId === wall.regionId))}
+              onClose={close}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  return <Frame title="MAP">{body}</Frame>;
 }

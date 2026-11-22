@@ -1,0 +1,117 @@
+// Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
+import { Hono } from 'hono';
+import { buildIsoPrism, type IsoWall, type Pt } from '@vekt/geometry';
+import { GymSlugSchema, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
+import type { Env } from '../index';
+
+/** Wall height in plan units; matches the height the iso pins were built at (seed). */
+export const WALL_HEIGHT = 40;
+
+type GymRow = { id: string; slug: string; name: string; config_json: string };
+type WallRow = {
+  id: string;
+  name: string;
+  region_id: string | null;
+  polyline_json: string;
+  label_at_json: string | null;
+  iso_geometry_json: string;
+  set_id: string | null;
+  status: 'fresh' | 'turf' | null;
+  started_at: number | null;
+  fresh_progress: number | null;
+  fresh_target: number | null;
+};
+type ClimbRow = {
+  id: string;
+  wall_id: string;
+  set_id: string;
+  grade_label: string;
+  grade_numeric: number | null;
+  hold_color: string;
+  hold_color2: string | null;
+  spatial_index: number;
+  is_feature: number;
+  fa_name: string | null;
+};
+
+const gymBySlug = (db: D1Database, slug: string) =>
+  db.prepare('SELECT id, slug, name, config_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
+
+// The wall's current set is its newest non-archived one; none means the wall is stripped.
+const WALLS_SQL = `
+  SELECT w.id, w.name, w.region_id, w.polyline_json, w.label_at_json, w.iso_geometry_json,
+         s.id AS set_id, s.status, s.started_at, s.fresh_progress, s.fresh_target
+  FROM walls w
+  LEFT JOIN sets s ON s.id = (
+    SELECT id FROM sets WHERE wall_id = w.id AND status != 'archived' ORDER BY started_at DESC LIMIT 1)
+  WHERE w.gym_id = ?
+  ORDER BY w.display_order`;
+
+const CLIMBS_SQL = `
+  SELECT c.id, s.wall_id, c.set_id, c.grade_label, c.grade_numeric, c.hold_color, c.hold_color2,
+         c.spatial_index, c.is_feature, c.fa_name
+  FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+  WHERE w.gym_id = ? AND s.status != 'archived' AND c.removed_at IS NULL
+  ORDER BY s.wall_id, c.spatial_index`;
+
+export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPayload> {
+  const [walls, climbs] = await Promise.all([
+    db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
+    db.prepare(CLIMBS_SQL).bind(gym.id).all<ClimbRow>(),
+  ]);
+  return {
+    gym: { slug: gym.slug, name: gym.name, config: JSON.parse(gym.config_json) },
+    walls: walls.results.map((w): GymWall => {
+      const polyline = JSON.parse(w.polyline_json) as Pt[];
+      return {
+        id: w.id,
+        name: w.name,
+        regionId: w.region_id,
+        polyline,
+        labelAt: w.label_at_json ? (JSON.parse(w.label_at_json) as Pt) : null,
+        iso: JSON.parse(w.iso_geometry_json) as IsoWall,
+        prism: buildIsoPrism(polyline, WALL_HEIGHT),
+        setId: w.set_id,
+        setStatus: w.status ?? 'stripped',
+        setStartedAt: w.started_at,
+        freshProgress: w.fresh_progress ?? 0,
+        freshTarget: w.fresh_target,
+      };
+    }),
+    climbs: climbs.results.map(
+      (c): GymClimb => ({
+        id: c.id,
+        wallId: c.wall_id,
+        setId: c.set_id,
+        grade: c.grade_label,
+        gradeNumeric: c.grade_numeric,
+        holdColor: c.hold_color,
+        holdColor2: c.hold_color2,
+        spatialIndex: c.spatial_index,
+        isFeature: c.is_feature === 1,
+        faName: c.fa_name,
+      }),
+    ),
+  };
+}
+
+export const gymRoutes = new Hono<{ Bindings: Env }>();
+
+gymRoutes.get('/:slug', async (c) => {
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const gym = await gymBySlug(c.env.DB, slug.data);
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  c.header('Cache-Control', 'public, max-age=60');
+  return c.json(await loadGymPayload(c.env.DB, gym));
+});
+
+gymRoutes.get('/:slug/state', async (c) => {
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const gym = await gymBySlug(c.env.DB, slug.data);
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  // Layers arrive with the territory engine; until then the map shows no holders.
+  const state: GymState = { layers: [], asOf: Date.now() };
+  return c.json(state);
+});

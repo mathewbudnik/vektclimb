@@ -14,7 +14,7 @@ export function LogButton({ count, disabled = false, onPress }: LogButtonProps) 
     <button
       type="button"
       disabled={off}
-      aria-label={off ? 'LOG, nothing selected' : `LOG ${count}`}
+      aria-label={count <= 0 ? 'LOG, nothing selected' : off ? `LOG ${count}, unavailable` : `LOG ${count}`}
       onPointerDown={() => !off && pressFeedback('commit')}
       onClick={() => !off && onPress?.()}
       className={[

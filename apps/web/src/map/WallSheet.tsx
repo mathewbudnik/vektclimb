@@ -1,0 +1,185 @@
+import type { GymClimb, GymWall, LayerStateDTO } from '@vekt/shared';
+import { motion, useDragControls, useReducedMotion } from 'motion/react';
+import { useEffect, useId, useState } from 'react';
+import { Chip, type ChipState } from '../design/Chip';
+import { LogButton } from '../design/LogButton';
+import { ditherFill } from '../design/patterns';
+import type { Box, TierName } from './model';
+
+export const PANEL_W = 440;
+export const SHEET_FRAC = 0.62;
+const WIDE = '(min-width: 1024px)';
+const isWide = () => typeof window !== 'undefined' && window.matchMedia(WIDE).matches;
+
+/** Where the sheet sits over a map of `size`: right panel on desktop, bottom sheet on phones. */
+export function sheetRect([w, h]: [number, number]): Box {
+  return isWide() ? [w - PANEL_W, 0, w, h] : [0, h * (1 - SHEET_FRAC), w, h];
+}
+
+/** The part of the map the sheet leaves visible (minus the tier selector strip). */
+export function freeRect([w, h]: [number, number]): Box {
+  return isWide() ? [0, 64, w - PANEL_W, h - 40] : [0, 64, w, h * (1 - SHEET_FRAC)];
+}
+
+function useWide() {
+  const [wide, setWide] = useState(isWide);
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE);
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+type Props = {
+  wall: GymWall;
+  climbs: GymClimb[];
+  tier: TierName;
+  inTier: (c: GymClimb) => boolean;
+  layer: LayerStateDTO | undefined;
+  onClose: () => void;
+};
+
+const fmtDate = (ms: number) =>
+  new Date(ms)
+    .toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .toUpperCase();
+
+/** One-line state for the control bar. */
+function controlText(wall: GymWall, layer: LayerStateDTO | undefined): string {
+  if (wall.setStatus === 'stripped') return 'STRIPPED';
+  if (wall.setStatus === 'fresh' || layer?.state === 'FRESH SET') {
+    return `FRESH SET ${wall.freshProgress}/${wall.freshTarget ?? '—'}`;
+  }
+  if (!layer) return 'NO HOLDER YET';
+  return `${Math.round(layer.heldPct * 100)}% ${layer.state}`;
+}
+
+function controlFill(wall: GymWall, layer: LayerStateDTO | undefined): string {
+  if (wall.setStatus === 'fresh' || layer?.state === 'FRESH SET') return ditherFill('ink', 0.25);
+  if (!layer) return 'none';
+  return ditherFill('cobalt', layer.heldPct);
+}
+
+/**
+ * The wall sheet: name, set date, this tier's control as dither density, the holder,
+ * the climbs left to right as chips, and the action dock. Read-only for now: chip taps
+ * toggle here only, and LOG waits for sign-in.
+ */
+export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props) {
+  const wide = useWide();
+  const reduced = useReducedMotion() ?? false;
+  const drag = useDragControls();
+  const titleId = useId();
+  const [marks, setMarks] = useState<Record<string, ChipState>>({});
+  useEffect(() => setMarks({}), [wall.id]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const picked = Object.values(marks).filter((s) => s !== 'idle').length;
+  const tierCount = climbs.filter(inTier).length;
+  const off = wide ? { x: '100%' } : { y: '100%' };
+  const motionProps = reduced
+    ? {
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+        transition: { duration: 0.15, ease: 'linear' as const },
+      }
+    : {
+        initial: off,
+        animate: { x: 0, y: 0 },
+        exit: { ...off, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] as const } },
+        transition: { type: 'spring' as const, visualDuration: 0.28, bounce: 0.12 },
+      };
+
+  return (
+    <motion.section
+      role="dialog"
+      aria-labelledby={titleId}
+      {...motionProps}
+      drag={!wide && !reduced ? 'y' : false}
+      dragListener={false}
+      dragControls={drag}
+      dragConstraints={{ top: 0, bottom: 0 }}
+      dragElastic={{ top: 0, bottom: 0.7 }}
+      onDragEnd={(_, info) => (info.offset.y > 90 || info.velocity.y > 600) && onClose()}
+      className={[
+        'absolute inset-x-0 bottom-0 z-10 flex flex-col border-t border-fg bg-bg',
+        'h-[62%] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l',
+      ].join(' ')}
+    >
+      <header
+        className="shrink-0 touch-none px-4 pt-2 pb-3 lg:touch-auto lg:px-6 lg:pt-6"
+        onPointerDown={(e) => !wide && drag.start(e)}
+      >
+        <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 bg-hair-strong lg:hidden" />
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={titleId} className="vekt-display text-[44px] uppercase lg:text-[72px]">
+            {wall.name}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close wall"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={onClose}
+            className="vekt-press -mt-1 -mr-2 grid size-11 shrink-0 place-items-center text-fg"
+          >
+            <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+              <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </button>
+        </div>
+        <p className="vekt-mono mt-2 text-[12px] tracking-[0.04em] text-fg-muted">
+          {wall.setStartedAt ? `SET ${fmtDate(wall.setStartedAt)}` : 'NO SET'} // {String(climbs.length).padStart(2, '0')}{' '}
+          CLIMBS // {String(tierCount).padStart(2, '0')} {tier}
+        </p>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 lg:px-6">
+        <div className="grid grid-cols-[1fr_auto] items-end gap-x-3 gap-y-1.5 border-t border-hair pt-3">
+          <p className="vekt-mono text-[11px] tracking-[0.06em]">{tier} // CONTROL</p>
+          <p className="vekt-mono text-right text-[11px] tracking-[0.06em]">{controlText(wall, layer)}</p>
+          <svg className="h-5 w-full border border-fg" aria-hidden="true" preserveAspectRatio="none">
+            <rect width="100%" height="100%" fill={controlFill(wall, layer)} />
+          </svg>
+          <span
+            title="Holder"
+            className="vekt-mono grid h-5 min-w-10 place-items-center border border-fg px-1 text-[11px]"
+          >
+            {layer?.holderInitials ?? '—'}
+          </span>
+        </div>
+
+        <ol aria-label="Climbs, left to right on the wall" className="mt-4 flex flex-wrap gap-2">
+          {climbs.map((c) => (
+            <li key={c.id} data-chip-grade>
+              <Chip
+                grade={c.grade}
+                color={c.holdColor}
+                ungraded={c.gradeNumeric === null}
+                state={marks[c.id] ?? 'idle'}
+                onToggle={(next) => setMarks((m) => ({ ...m, [c.id]: next }))}
+              />
+            </li>
+          ))}
+        </ol>
+        {climbs.length === 0 && (
+          <p className="mt-4 max-w-[34ch] text-[15px] leading-[1.4]">No climbs on this wall right now.</p>
+        )}
+      </div>
+
+      <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-3 lg:px-6 lg:py-4">
+        <LogButton count={picked} disabled />
+        <p className="max-w-[26ch] text-[13px] leading-[1.35] text-fg-muted">
+          Logging opens with sign-in, coming next. Taps here aren’t saved yet.
+        </p>
+      </footer>
+    </motion.section>
+  );
+}

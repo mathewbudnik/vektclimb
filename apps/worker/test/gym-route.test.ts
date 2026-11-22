@@ -1,0 +1,82 @@
+/// <reference types="node" />
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { GymPayloadSchema, GymStateSchema, type GymPayload } from '@vekt/shared';
+import { app, type Env } from '../src/index';
+import { buildSeedSql, type Snapshot } from '../src/db/snapshot';
+import mini from './fixtures/mini-snapshot.json';
+
+const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
+
+/** The slice of D1's API the routes use, backed by node:sqlite. */
+function d1(db: DatabaseSync): D1Database {
+  const stmt = (sql: string, args: unknown[] = []) => ({
+    bind: (...a: unknown[]) => stmt(sql, a),
+    all: async () => ({ results: db.prepare(sql).all(...(args as [])), success: true, meta: {} }),
+    first: async () => db.prepare(sql).get(...(args as [])) ?? null,
+  });
+  return { prepare: (sql: string) => stmt(sql) } as unknown as D1Database;
+}
+
+let env: Env;
+
+beforeAll(() => {
+  const db = new DatabaseSync(':memory:');
+  for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
+    db.exec(readFileSync(join(migrationsDir, f), 'utf8').replaceAll('--> statement-breakpoint', ''));
+  }
+  db.exec(buildSeedSql(mini as unknown as Snapshot));
+  env = { DB: d1(db) } as Env;
+});
+
+describe('GET /api/gyms/:slug', () => {
+  it('returns the seeded gym: 2 walls, climbs sorted by wallId then spatialIndex', async () => {
+    const res = await app.request('/api/gyms/sst', {}, env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+    const body = GymPayloadSchema.parse(await res.json()) as GymPayload;
+
+    expect(body.gym).toMatchObject({ slug: 'sst', name: (mini as unknown as Snapshot).gym.name });
+    expect(body.gym.config.tierBands).toHaveLength(4);
+    expect(body.walls.map((w) => w.name)).toEqual(['Zone 13', 'Zone 14']);
+    for (const w of body.walls) {
+      expect(w.setStatus).toBe('turf');
+      expect(w.prism.faces.length).toBeGreaterThan(0);
+      expect(w.iso.pins).toHaveLength(body.climbs.filter((c) => c.wallId === w.id).length);
+    }
+
+    expect(body.climbs).toHaveLength(22);
+    const keys = body.climbs.map((c) => [c.wallId, c.spatialIndex] as const);
+    const sorted = [...keys].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+    expect(keys).toEqual(sorted);
+    expect(body.climbs.find((c) => c.id === 'sst-c2234295')).toMatchObject({ grade: 'V?', gradeNumeric: null });
+  });
+
+  it('returns 404 JSON for an unknown slug', async () => {
+    const res = await app.request('/api/gyms/nope', {}, env);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'gym_not_found' });
+  });
+
+  it('rejects a malformed slug with 400', async () => {
+    const res = await app.request('/api/gyms/BAD_SLUG!', {}, env);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('GET /api/gyms/:slug/state', () => {
+  it('returns no layers yet, with an asOf timestamp', async () => {
+    const res = await app.request('/api/gyms/sst/state', {}, env);
+    expect(res.status).toBe(200);
+    const body = GymStateSchema.parse(await res.json());
+    expect(body.layers).toEqual([]);
+    expect(body.asOf).toBeGreaterThan(0);
+  });
+
+  it('returns 404 for an unknown slug', async () => {
+    expect((await app.request('/api/gyms/nope/state', {}, env)).status).toBe(404);
+  });
+});

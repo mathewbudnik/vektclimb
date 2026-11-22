@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 
 const TABS = ['MAP', 'STACK', 'CREW', 'PROFILE'] as const;
 
+// The shell doesn't need gym data; keep MAP's fetch off the (absent) API server.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/**', (r) => r.abort());
+});
+
 test('tab bar has exactly 4 tabs with the exact labels', async ({ page }) => {
   await page.goto('/');
   const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('link');

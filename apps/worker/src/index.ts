@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import pkg from '../package.json';
+import { gymRoutes } from './routes/gym';
 
 export type Env = {
   DB: D1Database;
@@ -15,6 +16,7 @@ export class GymRoom extends DurableObject {}
 export const app = new Hono<{ Bindings: Env }>();
 
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
+app.route('/api/gyms', gymRoutes);
 
 const scheduled: ExportedHandlerScheduledHandler<Env> = async () => {};
 

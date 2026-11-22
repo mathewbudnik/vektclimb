@@ -12,8 +12,15 @@ export const TABS = [
   { to: '/profile', label: 'PROFILE', theme: 'paper' },
 ] as const satisfies readonly { to: string; label: string; theme: Theme }[];
 
+/** `/crew/` and `/crew` are the same route. */
+const normalize = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
+
+export function isTabActive(pathname: string, to: string): boolean {
+  return normalize(pathname) === to;
+}
+
 export function themeForPath(pathname: string): Theme {
-  return TABS.find((t) => t.to === pathname)?.theme ?? 'paper';
+  return TABS.find((t) => isTabActive(pathname, t.to))?.theme ?? 'paper';
 }
 
 const SPRING = { type: 'spring', stiffness: 1000, damping: 42 } as const;
@@ -31,7 +38,7 @@ export function TabBar() {
     >
       <ul className="grid grid-cols-4 lg:grid-cols-1">
         {TABS.map((tab) => {
-          const active = pathname === tab.to;
+          const active = isTabActive(pathname, tab.to);
           return (
             <li key={tab.to} className="border-l border-hair first:border-l-0 lg:border-b lg:border-l-0 lg:first:border-t">
               <Link

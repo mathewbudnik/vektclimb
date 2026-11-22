@@ -123,6 +123,36 @@
   }
 }
 
+@layer components {
+  /* MAP loading: the floor grid with a plotter rule sweeping down it. */
+  .map-plotting-grid {
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .map-plotting-scan::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: var(--fg);
+    animation: map-plot 1.6s steps(48, end) infinite;
+  }
+  @keyframes map-plot {
+    to {
+      transform: translateY(var(--plot-h, 60vh));
+    }
+  }
+  .map-wall:focus-visible {
+    outline: none;
+  }
+  .map-wall:focus-visible > path[data-face] {
+    stroke-width: 2.5;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --fade-ms: 120ms;
