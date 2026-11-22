@@ -1,0 +1,24 @@
+import type { GymConfig } from './types';
+
+export const DEFAULT_CONFIG: GymConfig = {
+  tierBands: [
+    { tier: 'BASE', min: 0, max: 2 },
+    { tier: 'CORE', min: 3, max: 4 },
+    { tier: 'PRIME', min: 5, max: 7 },
+    { tier: 'APEX', min: 8, max: null },
+  ],
+  points: { atTier: 100, flash: 120, stretch: 130, warmup: 25, warmupCapPerWall: 2 },
+  shieldHours: 96,
+  fadePerDay: 0.1,
+  contestedWithin: 0.1,
+  thinLayerMin: 3,
+  placement: { nth: 4, windowDays: 60, demotionLockDays: 30 },
+  fresh: { minTarget: 10, medianFactor: 0.6, autoCompleteHours: 72 },
+  bank: { poolPerClimb: 100, sharedPct: 0.7, champPct: 0.3, eligibilityPct: 0.5 },
+  geo: { radiusM: 150, maxAccuracyCreditM: 100 },
+  limits: { sendsPerHour: 30, logsPerMinute: 5, maxBackdateHours: 24 },
+  outlier: { tierJump: 2, holdHours: 24 },
+  resetRemovedPct: 0.5,
+  xpPerSend: 10,
+  regionThresholdPx: 40,
+};
