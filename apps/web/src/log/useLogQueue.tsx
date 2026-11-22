@@ -1,14 +1,16 @@
 // The sync loop around the offline queue: flush on app load, on `online`, and after each LOG;
-// retry with exponential backoff (capped at 60 s) on network errors and rate limits.
+// retry with exponential backoff (capped at 60 s) on network errors and rate limits. Only the
+// signed-in player's sends are posted; another player's stay held on the device.
 import type { GeoFix, LogAccepted, LogRequest, LogResponse, LogSend } from '@vekt/shared';
+import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ME_KEY } from '../session';
-import { backoffMs, logQueue, type LogQueue } from './queue';
+import { ME_KEY, useMe } from '../session';
+import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 
 const schemas = () => import('@vekt/shared');
 
-/** POST /api/log. Throws on network errors and non-2xx answers, so the sends stay queued. */
+/** POST /api/log. Throws on network errors and non-2xx answers (LogPostError), so the sends stay queued. */
 export async function postLog(req: LogRequest): Promise<LogResponse> {
   const res = await fetch('/api/log', {
     method: 'POST',
@@ -16,7 +18,7 @@ export async function postLog(req: LogRequest): Promise<LogResponse> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(req),
   });
-  if (!res.ok) throw new Error(`/api/log → ${res.status}`);
+  if (!res.ok) throw new LogPostError(res.status);
   const [body, api] = await Promise.all([res.json(), schemas()]);
   return api.LogResponseSchema.parse(body);
 }
@@ -42,47 +44,88 @@ export function getFix(): Promise<GeoFix | null> {
   });
 }
 
-/** This LOG's answer from the server, or `queued` when it couldn't reach it (yet). */
+/** This LOG's answer from the server; `queued` when it couldn't reach it (yet); `failed` when nothing could keep it. */
 export type LogOutcome =
   | { status: 'synced'; accepted: LogAccepted[]; rejected: LogResponse['rejected'] }
-  | { status: 'queued' };
+  | { status: 'queued' }
+  | { status: 'failed' };
 
-type Ctx = { waiting: number; log: (sends: LogSend[]) => Promise<LogOutcome> };
+type Blocked = 'signin' | 'profile' | null;
+
+type Ctx = {
+  /** The signed-in player's queued sends (all of them when signed out). */
+  waiting: number;
+  /** Sends queued on this device by another player, held until they sign back in. */
+  others: number;
+  /** Sends the server refused as malformed and that were dropped, until dismissed. */
+  dropped: number;
+  /** Why nothing syncs right now, if it's the session. */
+  blocked: Blocked;
+  log: (sends: Omit<LogSend, 'geo'>[]) => Promise<LogOutcome>;
+  discardOthers: () => Promise<void>;
+  dismissDropped: () => void;
+};
 
 const LogQueueContext = createContext<Ctx | null>(null);
 
 export function LogQueueProvider({ children, queue = logQueue }: { children: ReactNode; queue?: LogQueue }) {
   const qc = useQueryClient();
-  const [waiting, setWaiting] = useState(0);
+  const me = useMe();
+  const userId = me.data?.profileComplete ? me.data.id : null;
+  const [counts, setCounts] = useState({ waiting: 0, others: 0 });
+  const [dropped, setDropped] = useState(0);
+  const [authError, setAuthError] = useState<Blocked>(null);
   const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const refresh = useCallback(async () => setWaiting((await queue.pending()).length), [queue]);
+  const refresh = useCallback(async () => {
+    try {
+      const all = await queue.pending();
+      const mine = me.data ? all.filter((s) => s.userId === me.data!.id).length : all.length;
+      setCounts({ waiting: mine, others: all.length - mine });
+    } catch {
+      setCounts({ waiting: 0, others: 0 }); // no IndexedDB: nothing is ever queued
+    }
+  }, [queue, me.data]);
+
+  useEffect(() => setAuthError(null), [userId]);
 
   /** One flush, then: more to send → go again now; only rate-limited or failed → back off. */
-  const sync = useCallback(async (): Promise<LogResponse | null> => {
+  const sync = useCallback(async (): Promise<FlushResult | null> => {
     clearTimeout(timer.current);
+    if (!userId || authError) {
+      await refresh();
+      return null;
+    }
     const retry = () => {
       timer.current = setTimeout(() => void sync(), backoffMs(attempt.current));
       attempt.current++;
     };
     try {
-      const res = await queue.flush(postLog);
+      const res = await queue.flush(postLog, userId);
       if (res) qc.invalidateQueries({ queryKey: ME_KEY }); // the tier may have moved
-      const left = (await queue.pending()).length;
-      setWaiting(left);
-      const progressed = res && res.rejected.length + res.accepted.length > res.rejected.filter((r) => r.reason === 'rate_limited').length;
+      if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
+      const left = (await queue.pending()).filter((s) => s.userId === userId).length;
+      await refresh();
+      const limited = res ? res.rejected.filter((r) => r.reason === 'rate_limited').length : 0;
+      const progressed = res !== null && res.accepted.length + res.rejected.length + res.dropped.length > limited;
       if (left > 0) {
         if (progressed) void sync();
-        else retry();
+        else retry(); // rate limited, or waiting on a position
       } else attempt.current = 0;
       return res;
-    } catch {
-      await refresh().catch(() => undefined);
+    } catch (e) {
+      await refresh();
+      if (e instanceof LogPostError && (e.status === 401 || e.status === 403)) {
+        // The session is gone or the profile isn't done: hold the sends and say so; no retry loop.
+        setAuthError(e.status === 401 ? 'signin' : 'profile');
+        qc.invalidateQueries({ queryKey: ME_KEY });
+        return null;
+      }
       retry();
       return null;
     }
-  }, [queue, qc, refresh]);
+  }, [queue, qc, refresh, userId, authError]);
 
   useEffect(() => {
     void sync();
@@ -98,25 +141,45 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   }, [sync]);
 
   const log = useCallback(
-    async (sends: LogSend[]): Promise<LogOutcome> => {
-      for (const s of sends) await queue.enqueue(s);
-      await refresh();
-      attempt.current = 0;
-      const res = await sync();
-      if (!res) return { status: 'queued' };
+    async (sends: Omit<LogSend, 'geo'>[]): Promise<LogOutcome> => {
+      if (!userId) return { status: 'failed' };
+      const saved = await submit(queue, sends, userId, getFix, postLog, () => void refresh());
       const ids = new Set(sends.map((s) => s.clientId));
+      let res: Pick<FlushResult, 'accepted' | 'rejected'> & { dropped?: string[] };
+      if (!saved.stored) {
+        // No IndexedDB: it was one direct post, with nothing to retry.
+        if (!saved.res) return { status: 'failed' };
+        res = saved.res;
+      } else {
+        await refresh();
+        attempt.current = 0;
+        const flushed = await sync();
+        if (!flushed) return { status: 'queued' };
+        res = flushed;
+      }
       const accepted = res.accepted.filter((a) => ids.has(a.clientId));
       const rejected = res.rejected.filter((r) => ids.has(r.clientId));
+      const gone = (res.dropped ?? []).filter((id) => ids.has(id)).length;
       // Not all of this LOG answered yet (rate limited, or behind an older backlog): still queued.
-      if (accepted.length + rejected.length < ids.size || rejected.some((r) => r.reason === 'rate_limited')) {
+      if (accepted.length + rejected.length + gone < ids.size || rejected.some((r) => r.reason === 'rate_limited')) {
         return { status: 'queued' };
       }
       return { status: 'synced', accepted, rejected };
     },
-    [queue, refresh, sync],
+    [queue, refresh, sync, userId],
   );
 
-  const value = useMemo(() => ({ waiting, log }), [waiting, log]);
+  const discardOthers = useCallback(async () => {
+    if (!me.data) return;
+    await queue.discardOthers(me.data.id);
+    await refresh();
+  }, [queue, refresh, me.data]);
+
+  const blocked: Blocked = me.isPending ? null : !me.data ? 'signin' : !me.data.profileComplete ? 'profile' : authError;
+  const value = useMemo(
+    () => ({ ...counts, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0) }),
+    [counts, dropped, blocked, log, discardOthers],
+  );
   return <LogQueueContext.Provider value={value}>{children}</LogQueueContext.Provider>;
 }
 
@@ -126,25 +189,63 @@ export function useLogQueue(): Ctx {
   return ctx;
 }
 
+const plural = (n: number) => `${n} ${n === 1 ? 'SEND' : 'SENDS'}`;
+
+const action = 'vekt-press shrink-0 underline underline-offset-2 hover:no-underline';
+
 /**
- * "N SENDS WAITING TO SYNC" while the queue isn't empty: a strip on top of the tab bar on
- * phones, at the foot of the rail on desktop. It floats (absolute), so showing it never
- * resizes the screen above, and it fits in the frame's bottom padding.
+ * Queue status lines: a strip on top of the tab bar on phones, at the foot of the rail on
+ * desktop. It floats (absolute), so showing it never resizes the screen above; the plain
+ * "waiting" line fits in the frame's bottom padding.
  */
 export function QueueBanner() {
-  const { waiting } = useLogQueue();
-  if (waiting === 0) return null;
+  const { waiting, others, dropped, blocked, discardOthers, dismissDropped } = useLogQueue();
+  const rows: ReactNode[] = [];
+  if (waiting > 0) {
+    rows.push(
+      <p key="waiting" data-queue-banner className="flex items-center gap-2">
+        <span aria-hidden="true" className="size-1.5 shrink-0 bg-vermilion" />
+        <span>{plural(waiting)} WAITING TO SYNC</span>
+        {blocked && (
+          <Link to="/onboarding" className={`${action} ml-auto`}>
+            {blocked === 'signin' ? 'SIGN IN TO SYNC' : 'FINISH PROFILE TO SYNC'}
+          </Link>
+        )}
+      </p>,
+    );
+  }
+  if (others > 0) {
+    rows.push(
+      <p key="others" data-queue-others className="flex items-center gap-2">
+        <span className="whitespace-normal">{plural(others)} FROM ANOTHER PLAYER ON THIS DEVICE</span>
+        <button type="button" onClick={() => void discardOthers()} className={`${action} ml-auto`}>
+          DISCARD
+        </button>
+      </p>,
+    );
+  }
+  if (dropped > 0) {
+    rows.push(
+      <p key="dropped" data-queue-dropped className="flex items-center gap-2">
+        <span className="whitespace-normal">{plural(dropped)} REFUSED // NOT SAVED</span>
+        <button type="button" onClick={dismissDropped} className={`${action} ml-auto`}>
+          DISMISS
+        </button>
+      </p>,
+    );
+  }
+  if (rows.length === 0) return null;
+  const tall = rows.length > 1 || blocked !== null || others > 0 || dropped > 0; // has actions: 44 px rows
   return (
-    <p
+    <div
       role="status"
-      data-queue-banner
       className={[
-        'vekt-mono absolute inset-x-0 bottom-full z-20 flex h-6 items-center gap-2 border-t border-hair bg-bg px-4',
-        'text-[11px] tracking-[0.08em] whitespace-nowrap lg:inset-x-4 lg:bottom-6 lg:h-9 lg:border lg:px-3 lg:tracking-[0.04em]',
+        'vekt-mono absolute inset-x-0 bottom-full z-20 flex flex-col border-t border-hair bg-bg px-4',
+        'text-[11px] tracking-[0.08em] whitespace-nowrap lg:inset-x-4 lg:bottom-6 lg:border lg:px-3 lg:tracking-[0.04em]',
+        tall ? '[&>p]:min-h-11 [&>p+p]:border-t [&>p+p]:border-hair' : '[&>p]:h-6 lg:[&>p]:h-9',
       ].join(' ')}
     >
-      <span aria-hidden="true" className="size-1.5 shrink-0 bg-vermilion" />
-      {waiting} {waiting === 1 ? 'SEND' : 'SENDS'} WAITING TO SYNC
-    </p>
+      {rows}
+    </div>
   );
 }

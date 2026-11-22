@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
 import { LogResponseSchema, type LogResponse, type LogSend } from '@vekt/shared';
 import { app, type Env } from '../src/index';
-import { isOpenAt, type OpenHours } from '../src/routes/log';
+import { SEND_XP_SQL, isOpenAt, type OpenHours } from '../src/routes/log';
 import { d1, migratedDb } from './d1';
 
 const KEY = 'a'.repeat(32);
@@ -52,10 +52,13 @@ function seed() {
     climb('v3c', 's1', 3, 6),
     climb('v3d', 's1', 3, 7),
     climb('old', 's2', 1, 0),
+    climb('gone', 's1', 1, 8),
     ...Array.from({ length: 31 }, (_, i) => climb(`bulk${i}`, 's1', 0, 10 + i)),
   ];
   db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color)
     values ${rows.join(', ')}`);
+  // Left Plastic mid-set; its set is still live.
+  db.exec(`update climbs set removed_at = ${OLD_SET_END} where id = 'gone'`);
 }
 
 beforeEach(() => {
@@ -263,6 +266,57 @@ describe('Review Focus: the same offline queue posted twice', () => {
   });
 });
 
+describe('a send that did not count does not use up the climb', () => {
+  const xp = (id: string) => count('xp_ledger where user_id = ?', id);
+
+  it.each([
+    ['unverified', { geo: null }],
+    ['outside_hours', { tappedAt: Date.UTC(2026, 10, 18, 11, 30) }], // Wed 05:30 CST
+    ['stale', { tappedAt: NOW - 25 * HOUR }],
+  ] as const)('%s first, then a verified send → 100 at, counts, no second XP', async (reason, over) => {
+    const { cookie, id } = await player();
+    const first = await log(cookie, [send('v1', over)]);
+    expect(first.accepted[0]).toMatchObject({ reason, countsForTerritory: false, points: 0 });
+    const s = send('v1');
+    const second = await log(cookie, [s]);
+    expect(second.accepted[0]).toMatchObject({ points: 100, kind: 'at', countsForTerritory: true });
+    expect(second.accepted[0]!.reason).toBeUndefined();
+    expect(ascent(s.clientId)).toMatchObject({ is_repeat: 0, counts_for_territory: 1 });
+    expect(xp(id)).toBe(1);
+    // A third, verified, is now a repeat.
+    expect((await log(cookie, [send('v1')])).accepted[0]).toMatchObject({ points: 0, kind: 'repeat' });
+  });
+
+  it('the same within one request', async () => {
+    const { cookie, id } = await player();
+    const body = await log(cookie, [send('v1', { geo: null }), send('v1'), send('v1')]);
+    expect(body.accepted.map((a) => [a.points, a.kind, a.reason])).toEqual([
+      [0, 'at', 'unverified'],
+      [100, 'at', undefined],
+      [0, 'repeat', undefined],
+    ]);
+    expect(xp(id)).toBe(1);
+  });
+
+  it('tier placement counts the verified send', async () => {
+    const { cookie } = await player();
+    const v3 = ['v3a', 'v3b', 'v3c', 'v3d'];
+    expect((await log(cookie, v3.map((c) => send(c, { geo: null })))).tier).toEqual({ tier: 'BASE', provisional: true });
+    expect((await log(cookie, v3.map((c) => send(c))))).toMatchObject({ tier: { tier: 'CORE', provisional: false } });
+  });
+});
+
+describe('a climb removed from Plastic mid-set', () => {
+  it('tapped before it left → saved and counts on its live set; after → set_ended_before_tap', async () => {
+    const { cookie } = await player();
+    const before = await log(cookie, [send('gone', { tappedAt: OLD_SET_END - 60_000 })]);
+    expect(before.accepted[0]).toMatchObject({ points: 100, countsForTerritory: true });
+    expect(before.accepted[0]!.reason).toBeUndefined();
+    const after = send('gone', { tappedAt: OLD_SET_END });
+    expect((await log(cookie, [after])).rejected).toEqual([{ clientId: after.clientId, reason: 'set_ended_before_tap' }]);
+  });
+});
+
 describe('Review Focus: the wall was reset before the queue synced', () => {
   it('tapped before the set ended → saved on the old set as history only (old_set)', async () => {
     const { cookie, id } = await player();
@@ -283,6 +337,12 @@ describe('Review Focus: the wall was reset before the queue synced', () => {
 });
 
 describe('Review Focus: geolocation denied, timed out, or no GPS', () => {
+  it('accepts any reported accuracy (the engine caps the credit)', async () => {
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { geo: { ...FAR, accuracy: 500_000 } })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'unverified', countsForTerritory: false });
+  });
+
   it('geo null or far away → saved unverified, no territory, 0 points, still XP', async () => {
     const { cookie, id } = await player();
     const none = send('v1', { geo: null });
@@ -352,6 +412,23 @@ describe('open hours (gym timezone)', () => {
 });
 
 describe('rate limits (counted in D1, per user)', () => {
+  it('send XP is paid once per climb even when a racing request already wrote its own row', async () => {
+    const { cookie, id } = await player();
+    const body = await log(cookie, [send('v1')]);
+    // The losing side of a race: its own unique ascent row, then its XP insert.
+    db.prepare(
+      `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at,
+         effective_at, geo_status, counts_for_territory) values ('race', ?, ?, 'v1', 's1', 'w1', 'sst', 'vekt', 'BASE', ?, ?, 'none', 1)`,
+    ).run(crypto.randomUUID(), id, NOW, NOW);
+    db.prepare(SEND_XP_SQL).run('xp-race', id, 'sst', 10, 'race', NOW, 'v1');
+    expect(db.prepare('select ref_id from xp_ledger where user_id = ?').all(id)).toEqual([
+      { ref_id: body.accepted[0]!.ascentId },
+    ]);
+    // Another climb still pays.
+    db.prepare(SEND_XP_SQL).run('xp-other', id, 'sst', 10, 'race', NOW, 'v1b');
+    expect(count('xp_ledger where user_id = ?', id)).toBe(2);
+  });
+
   it('a 6th request in one minute is HTTP 200 with every send rejected rate_limited', async () => {
     const { cookie } = await player();
     for (let i = 0; i < 5; i++) expect((await log(cookie, [send('v1')])).accepted).toHaveLength(1);

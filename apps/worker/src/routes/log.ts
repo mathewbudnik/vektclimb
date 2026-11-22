@@ -114,22 +114,29 @@ async function currentPlacement(db: D1Database, userId: string, gymId: string): 
     : { tier: 'BASE', provisional: true, promotedAt: null, stored: false };
 }
 
-/**
- * Placement after this request: the 4th-hardest unique, graded, counting send in the window
- * (held sends wait until their hold passes), then the 30-day demotion lock.
- */
-async function recomputeTier(db: D1Database, userId: string, gymId: string, prev: Placement, now: number, cfg: GymConfig) {
+type PlacementSend = { climbId: string; grade: number; at: number };
+
+/** This player's unique, graded, counting, un-held sends in the placement window, before this request. */
+async function placementSends(db: D1Database, userId: string, gymId: string, now: number, cfg: GymConfig) {
   const { results } = await db
     .prepare(
-      `SELECT a.climb_id, c.grade_numeric AS grade, a.effective_at AS at
+      `SELECT a.climb_id AS climbId, c.grade_numeric AS grade, a.effective_at AS at
        FROM ascents a JOIN climbs c ON c.id = a.climb_id
        WHERE a.user_id = ? AND a.gym_id = ? AND a.is_repeat = 0 AND a.counts_for_territory = 1
          AND c.grade_numeric IS NOT NULL AND a.effective_at >= ?
          AND (a.hold_until IS NULL OR a.hold_until <= ?)`,
     )
     .bind(userId, gymId, now - cfg.placement.windowDays * DAY_MS, now)
-    .all<{ climb_id: string; grade: number; at: number }>();
-  const unique = new Map(results.map((r) => [r.climb_id, { grade: r.grade, at: r.at }]));
+    .all<PlacementSend>();
+  return results;
+}
+
+/**
+ * Placement after this request: the 4th-hardest unique send (held ones wait for their hold),
+ * then the 30-day demotion lock. Pure; the caller writes it in the same batch as the ascents.
+ */
+function nextPlacement(sends: PlacementSend[], prev: Placement, now: number, cfg: GymConfig) {
+  const unique = new Map(sends.map((r) => [r.climbId, { grade: r.grade, at: r.at }]));
   const placed = placeTier([...unique.values()], now, cfg);
   const locked = applyDemotionLock(
     prev.stored ? { tier: prev.tier, promotedAt: prev.promotedAt ?? 0 } : null,
@@ -138,16 +145,19 @@ async function recomputeTier(db: D1Database, userId: string, gymId: string, prev
     cfg,
   );
   const provisional = locked.tier === placed.tier ? placed.provisional : false;
-  await db
-    .prepare(
-      `INSERT INTO player_tiers (user_id, gym_id, tier, provisional, promoted_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (user_id, gym_id) DO UPDATE SET
-         tier = excluded.tier, provisional = excluded.provisional, promoted_at = excluded.promoted_at`,
-    )
-    .bind(userId, gymId, locked.tier, provisional ? 1 : 0, locked.promotedAt)
-    .run();
-  return { tier: locked.tier, provisional };
+  return { tier: locked.tier, provisional, promotedAt: locked.promotedAt };
 }
+
+/**
+ * Send XP, once per (player, climb) — a climb belongs to one set, so once per climb per set.
+ * Binds: id, user, gym, xp, ascent id, now, climb. Race-safe: when a parallel request already
+ * paid this climb's XP, the insert is a no-op.
+ */
+export const SEND_XP_SQL = `INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at)
+  SELECT ?1, ?2, ?3, ?4, 'send', ?5, ?6
+  WHERE NOT EXISTS (
+    SELECT 1 FROM xp_ledger x JOIN ascents a ON a.id = x.ref_id
+    WHERE x.kind = 'send' AND x.user_id = ?2 AND a.climb_id = ?7)`;
 
 // ---------- the request ----------
 
@@ -192,15 +202,21 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     .all<ClimbRow>();
   const climbs = new Map(climbRows.map((c) => [c.id, c]));
 
-  // Climbs this player already has a unique send on (a climb belongs to one set).
-  const { results: sentRows } = await db
+  // This player's earlier sends of these climbs (a climb belongs to one set):
+  // - `scored`: a counting unique send exists, so a new one is a repeat (0 points).
+  // - `xpGiven`: a unique send exists at all, so its XP is already paid (once per climb per set).
+  // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb.
+  const { results: priorRows } = await db
     .prepare(
-      `SELECT DISTINCT climb_id FROM ascents
-       WHERE user_id = ? AND is_repeat = 0 AND climb_id IN (${placeholders(climbIds.length)})`,
+      `SELECT climb_id, max(counts_for_territory) AS counted FROM ascents
+       WHERE user_id = ? AND is_repeat = 0 AND climb_id IN (${placeholders(climbIds.length)})
+       GROUP BY climb_id`,
     )
     .bind(userId, ...climbIds)
-    .all<{ climb_id: string }>();
-  const sent = new Set(sentRows.map((r) => r.climb_id));
+    .all<{ climb_id: string; counted: number }>();
+  const scored = new Set(priorRows.filter((r) => r.counted === 1).map((r) => r.climb_id));
+  const xpGiven = new Set(priorRows.map((r) => r.climb_id));
+  const window = await placementSends(db, userId, gym.id, now, cfg);
 
   // 3. Hourly cap on new sends (replays above don't count against it).
   const { n: lastHour } = (await db
@@ -216,9 +232,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
        tier_at_send, logged_at, effective_at, geo_status, geo_json, hold_until, counts_for_territory, reason)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'vekt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  const insertXp = db.prepare(
-    `INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'send', ?, ?)`,
-  );
+  const insertXp = db.prepare(SEND_XP_SQL);
 
   for (const s of fresh) {
     const climb = climbs.get(s.climbId);
@@ -227,9 +241,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       continue;
     }
     const effectiveAt = Math.min(s.tappedAt, now);
-    // A climb that left Plastic is treated like its set ending then.
-    const endedAt = climb.ended_at ?? climb.removed_at;
-    if (endedAt !== null && effectiveAt >= endedAt) {
+    const endedAt = climb.ended_at;
+    // Tapped after the set ended, or after the climb left Plastic: not saved.
+    if ((endedAt !== null && effectiveAt >= endedAt) || (climb.removed_at !== null && effectiveAt >= climb.removed_at)) {
       rejected.push({ clientId: s.clientId, reason: 'set_ended_before_tap' });
       continue;
     }
@@ -240,7 +254,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     room--;
 
     const geoStatus = s.geo === null ? 'none' : isGeoVerified(s.geo, gym, cfg) ? 'verified' : 'unverified';
-    const isRepeat = s.isRepeat || sent.has(climb.id);
+    const isRepeat = s.isRepeat || scored.has(climb.id);
     const outlier =
       climb.grade_numeric !== null &&
       tierIndex(tierForGrade(climb.grade_numeric, cfg)) - tierIndex(before.tier) >= cfg.outlier.tierJump;
@@ -264,9 +278,13 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
         before.tier, now, effectiveAt, geoStatus, s.geo ? JSON.stringify(s.geo) : null, holdUntil, counts ? 1 : 0, reason,
       ),
     );
-    if (!isRepeat) {
-      statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now));
-      sent.add(climb.id); // a second tap of it in this batch is a repeat
+    if (!isRepeat && !xpGiven.has(climb.id)) {
+      statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now, climb.id));
+      xpGiven.add(climb.id);
+    }
+    if (!isRepeat && counts) scored.add(climb.id); // a later tap of it in this batch is a repeat
+    if (!isRepeat && counts && holdUntil === null && climb.grade_numeric !== null) {
+      window.push({ climbId: climb.id, grade: climb.grade_numeric, at: effectiveAt });
     }
     ledger.push({
       id,
@@ -300,9 +318,19 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   if (statements.length === 0) return { accepted, rejected, tier: { tier: before.tier, provisional: before.provisional } };
 
-  // 4. One D1 batch: the ascents and their XP land together or not at all.
+  // 4. One D1 batch: the ascents, their XP and the new placement land together or not at all.
+  const next = nextPlacement(window, before, now, cfg);
+  statements.push(
+    db
+      .prepare(
+        `INSERT INTO player_tiers (user_id, gym_id, tier, provisional, promoted_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, gym_id) DO UPDATE SET
+           tier = excluded.tier, provisional = excluded.provisional, promoted_at = excluded.promoted_at`,
+      )
+      .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
+  );
   await db.batch(statements);
-  const tier = await recomputeTier(db, userId, gym.id, before, now, cfg);
+  const tier = { tier: next.tier, provisional: next.provisional };
 
   // 5. Live state. The ledger is already the truth, so a GymRoom hiccup doesn't fail the log.
   try {

@@ -12,12 +12,13 @@ const json = (r: Route, body: unknown, status = 200) =>
 /** Signed-in, profile done, and a /api/log that marks sends without a position unverified. */
 async function mockApi(page: Page) {
   const posts: LogRequest[] = [];
-  const net = { offline: false };
+  /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
+  const net = { offline: false, user: 'u1', status: 200 };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
   await page.route('**/api/me', (r) =>
     json(r, {
-      id: 'u1',
+      id: net.user,
       displayName: 'Moss Back',
       birthYear: 1990,
       profileComplete: true,
@@ -29,6 +30,7 @@ async function mockApi(page: Page) {
   await page.route('**/api/log', (r) => {
     // Routed requests skip Playwright's offline emulation, so the mock drops them itself.
     if (net.offline) return r.abort('internetdisconnected');
+    if (net.status !== 200) return json(r, { error: 'unauthorized' }, net.status);
     const req = r.request().postDataJSON() as LogRequest;
     posts.push(req);
     const res: LogResponse = {
@@ -133,4 +135,68 @@ test('reduced motion: the payoff is a fade of the tally, the wall does not move'
   await expect(payoff).toBeVisible();
   await expect(payoff.locator('svg')).toHaveCount(0);
   await expect(payoff).toContainText('+260'); // V6 + V4 for a BASE player: two stretch sends
+});
+
+test.describe('the app closes while the position is still coming', () => {
+  test('the sends were already saved: after a reload they sync without a position', async ({ page }) => {
+    // A permission prompt nobody answers: getCurrentPosition never calls back.
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = () => {};
+    });
+    const { posts } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-payoff]')).toBeVisible();
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    expect(posts).toHaveLength(0);
+
+    await page.reload(); // the app "closes" mid-wait
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    // After the ~5 s wait for a position, they post without one.
+    await expect(page.locator('[data-queue-banner]')).toBeHidden({ timeout: 15_000 });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.sends.map((s) => s.geo)).toEqual([null, null]);
+  });
+});
+
+test.describe('one device, two players', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+
+  test("another player's queued sends are held, never posted, and can be discarded", async ({ page }) => {
+    const { posts, net } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    net.offline = true; // /api/log unreachable, so u1's sends stay queued
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+
+    net.user = 'u2'; // someone else signs in on this phone
+    await page.reload();
+    net.offline = false;
+    const others = page.locator('[data-queue-others]');
+    await expect(others).toContainText('2 SENDS FROM ANOTHER PLAYER ON THIS DEVICE');
+    await expect(page.locator('[data-queue-banner]')).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect(posts).toHaveLength(0);
+    await others.getByRole('button', { name: 'DISCARD' }).click();
+    await expect(others).toHaveCount(0);
+    expect(posts).toHaveLength(0);
+  });
+});
+
+test.describe('the session expired', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+
+  test('a 401 keeps the sends queued and asks to sign in', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.status = 401;
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const banner = page.locator('[data-queue-banner]');
+    await expect(banner).toContainText('2 SENDS WAITING TO SYNC');
+    await expect(banner.getByRole('link', { name: 'SIGN IN TO SYNC' })).toBeVisible();
+    await expect(sheet.locator('[data-log-result]')).toContainText('QUEUED');
+  });
 });

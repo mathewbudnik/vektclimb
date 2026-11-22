@@ -121,7 +121,8 @@ export type Providers = z.infer<typeof ProvidersSchema>;
 export const GeoFixSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  accuracy: z.number().min(0).max(100_000),
+  /** Metres. Any size is accepted; the engine caps how much of it counts as credit. */
+  accuracy: z.number().min(0),
 });
 
 export const LogSendSchema = z.object({

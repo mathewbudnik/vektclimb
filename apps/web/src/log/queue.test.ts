@@ -1,18 +1,22 @@
 import 'fake-indexeddb/auto';
 import type { LogRequest, LogResponse, LogSend } from '@vekt/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { backoffMs, createQueue } from './queue';
+import { GEO_WAIT_MS, LogPostError, backoffMs, createQueue, submit, type LogQueue, type QueuedSend } from './queue';
 
 let n = 0;
 const fresh = () => createQueue(`vekt-log-test-${++n}`);
+const ME = 'u1';
 
-const send = (over: Partial<LogSend> = {}): LogSend => ({
+const send = (over: Partial<QueuedSend> = {}): QueuedSend => ({
   clientId: crypto.randomUUID(),
   climbId: 'c1',
   isFlash: false,
   isRepeat: false,
   tappedAt: Date.now(),
   geo: null,
+  userId: ME,
+  geoPending: false,
+  queuedAt: Date.now(),
   ...over,
 });
 
@@ -21,6 +25,8 @@ const ok = (req: LogRequest): LogResponse => ({
   rejected: [],
   tier: { tier: 'BASE', provisional: true },
 });
+
+const wireOf = ({ userId: _u, geoPending: _g, queuedAt: _q, ...s }: QueuedSend): LogSend => s;
 
 describe('log queue (IndexedDB)', () => {
   it('enqueue twice → 2 pending, oldest first', async () => {
@@ -32,13 +38,13 @@ describe('log queue (IndexedDB)', () => {
     expect((await q.pending()).map((s) => s.clientId)).toEqual([a.clientId, b.clientId]);
   });
 
-  it('flush success → 0 pending, and posts the queued sends for the gym', async () => {
+  it('flush success → 0 pending, and posts the wire sends (no queue fields) for the gym', async () => {
     const q = fresh();
     const sends = [send(), send({ isFlash: true })];
     for (const s of sends) await q.enqueue(s);
     const post = vi.fn(async (req: LogRequest) => ok(req));
-    const res = await q.flush(post);
-    expect(post).toHaveBeenCalledWith({ gym: 'sst', sends });
+    const res = await q.flush(post, ME);
+    expect(post).toHaveBeenCalledWith({ gym: 'sst', sends: sends.map(wireOf) });
     expect(res?.accepted).toHaveLength(2);
     expect(await q.pending()).toEqual([]);
   });
@@ -47,14 +53,14 @@ describe('log queue (IndexedDB)', () => {
     const q = fresh();
     await q.enqueue(send());
     await q.enqueue(send());
-    await expect(q.flush(async () => Promise.reject(new TypeError('Failed to fetch')))).rejects.toThrow('Failed to fetch');
+    await expect(q.flush(async () => Promise.reject(new TypeError('Failed to fetch')), ME)).rejects.toThrow('Failed to fetch');
     expect(await q.pending()).toHaveLength(2);
   });
 
   it('flush with nothing queued posts nothing and returns null', async () => {
     const q = fresh();
     const post = vi.fn(async (req: LogRequest) => ok(req));
-    expect(await q.flush(post)).toBeNull();
+    expect(await q.flush(post, ME)).toBeNull();
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -62,14 +68,17 @@ describe('log queue (IndexedDB)', () => {
     const q = fresh();
     const [a, b, c] = [send(), send(), send()];
     for (const s of [a, b, c]) await q.enqueue(s);
-    await q.flush(async () => ({
-      accepted: [{ clientId: a.clientId, ascentId: 'x', points: 0, kind: 'at', countsForTerritory: false, reason: 'unverified' }],
-      rejected: [
-        { clientId: b.clientId, reason: 'rate_limited' },
-        { clientId: c.clientId, reason: 'unknown_climb' },
-      ],
-      tier: { tier: 'BASE', provisional: true },
-    }));
+    await q.flush(
+      async () => ({
+        accepted: [{ clientId: a.clientId, ascentId: 'x', points: 0, kind: 'at', countsForTerritory: false, reason: 'unverified' }],
+        rejected: [
+          { clientId: b.clientId, reason: 'rate_limited' },
+          { clientId: c.clientId, reason: 'unknown_climb' },
+        ],
+        tier: { tier: 'BASE', provisional: true },
+      }),
+      ME,
+    );
     expect((await q.pending()).map((s) => s.clientId)).toEqual([b.clientId]);
   });
 
@@ -77,7 +86,7 @@ describe('log queue (IndexedDB)', () => {
     const q = fresh();
     for (let i = 0; i < 45; i++) await q.enqueue(send({ tappedAt: i }));
     const post = vi.fn(async (req: LogRequest) => ok(req));
-    await q.flush(post);
+    await q.flush(post, ME);
     expect(post.mock.calls[0]![0].sends.map((s) => s.tappedAt)).toEqual(Array.from({ length: 40 }, (_, i) => i));
     expect(await q.pending()).toHaveLength(5);
   });
@@ -86,8 +95,108 @@ describe('log queue (IndexedDB)', () => {
     const q = fresh();
     await q.enqueue(send());
     const post = vi.fn(async (req: LogRequest) => ok(req));
-    await Promise.all([q.flush(post), q.flush(post)]);
+    await Promise.all([q.flush(post, ME), q.flush(post, ME)]);
     expect(post).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('position pending', () => {
+  it('flush skips a send whose position is still coming, then posts it with the patched geo', async () => {
+    const q = fresh();
+    const s = send({ geoPending: true });
+    await q.enqueue(s);
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    expect(await q.flush(post, ME)).toBeNull();
+    const geo = { lat: 1, lng: 2, accuracy: 10 };
+    await q.setGeo([s.clientId], geo);
+    await q.flush(post, ME);
+    expect(post.mock.calls[0]![0].sends[0]!.geo).toEqual(geo);
+  });
+
+  it(`gives up waiting after ${GEO_WAIT_MS} ms and posts without a position`, async () => {
+    const q = fresh();
+    await q.enqueue(send({ geoPending: true, queuedAt: Date.now() - GEO_WAIT_MS - 1 }));
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    await q.flush(post, ME);
+    expect(post.mock.calls[0]![0].sends[0]!.geo).toBeNull();
+  });
+});
+
+describe('one device, several players', () => {
+  it("flushes only the signed-in player's sends and holds the rest until discarded", async () => {
+    const q = fresh();
+    const mine = send();
+    const theirs = send({ userId: 'u2' });
+    await q.enqueue(theirs);
+    await q.enqueue(mine);
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    await q.flush(post, ME);
+    expect(post.mock.calls[0]![0].sends.map((s) => s.clientId)).toEqual([mine.clientId]);
+    expect((await q.pending()).map((s) => s.userId)).toEqual(['u2']);
+    await q.discardOthers(ME);
+    expect(await q.pending()).toEqual([]);
+  });
+});
+
+describe('server refusals', () => {
+  it('400: splits the batch until the malformed sends stand alone, drops them, saves the rest', async () => {
+    const q = fresh();
+    const sends = Array.from({ length: 5 }, () => send());
+    const bad = sends[3]!.clientId;
+    for (const s of sends) await q.enqueue(s);
+    const post = vi.fn(async (req: LogRequest) => {
+      if (req.sends.some((s) => s.clientId === bad)) throw new LogPostError(400);
+      return ok(req);
+    });
+    const res = await q.flush(post, ME);
+    expect(res?.dropped).toEqual([bad]);
+    expect(res?.accepted.map((a) => a.clientId).sort()).toEqual(sends.filter((s) => s.clientId !== bad).map((s) => s.clientId).sort());
+    expect(await q.pending()).toEqual([]);
+  });
+
+  it.each([401, 403])('%i: rejects and keeps every send', async (status) => {
+    const q = fresh();
+    await q.enqueue(send());
+    await q.enqueue(send());
+    await expect(q.flush(async () => Promise.reject(new LogPostError(status)), ME)).rejects.toMatchObject({ status });
+    expect(await q.pending()).toHaveLength(2);
+  });
+});
+
+describe('submit', () => {
+  const base = { clientId: crypto.randomUUID(), climbId: 'c1', isFlash: false, isRepeat: false, tappedAt: 5 };
+  const geo = { lat: 1, lng: 2, accuracy: 10 };
+
+  it('queues before asking for the position, then patches it in', async () => {
+    const q = fresh();
+    let queuedWhileAsking = -1;
+    const fix = async () => {
+      queuedWhileAsking = (await q.pending()).length;
+      return geo;
+    };
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    expect(await submit(q, [base], ME, fix, post)).toEqual({ stored: true });
+    expect(queuedWhileAsking).toBe(1);
+    expect(post).not.toHaveBeenCalled();
+    expect(await q.pending()).toMatchObject([{ clientId: base.clientId, geo, geoPending: false, userId: ME }]);
+  });
+
+  it('without IndexedDB: posts directly with the position, nothing queued', async () => {
+    const broken: LogQueue = {
+      enqueue: () => Promise.reject(new DOMException('blocked', 'InvalidStateError')),
+      pending: () => Promise.reject(new Error('no idb')),
+      setGeo: () => Promise.reject(new Error('no idb')),
+      discardOthers: () => Promise.reject(new Error('no idb')),
+      flush: () => Promise.reject(new Error('no idb')),
+    };
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    const out = await submit(broken, [base], ME, async () => geo, post);
+    expect(post).toHaveBeenCalledWith({ gym: 'sst', sends: [{ ...base, geo }] });
+    expect(out).toMatchObject({ stored: false, res: { accepted: [{ clientId: base.clientId }] } });
+    // A failed direct post reports null, and is not retried.
+    const fail = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await submit(broken, [base], ME, async () => null, fail)).toEqual({ stored: false, res: null });
+    expect(fail).toHaveBeenCalledTimes(1);
   });
 });
 

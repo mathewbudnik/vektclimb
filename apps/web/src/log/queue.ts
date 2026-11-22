@@ -1,10 +1,20 @@
 // The offline LOG queue (spec §7.2). Sends go to IndexedDB first, then a sync loop posts them;
 // the server dedupes on clientId, so posting the same queue twice never double-counts.
-import type { LogRequest, LogResponse, LogSend } from '@vekt/shared';
+import type { GeoFix, LogRequest, LogResponse, LogSend } from '@vekt/shared';
 import { LOG_MAX_SENDS } from '@vekt/shared/limits';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
-export type QueuedSend = LogSend;
+/** A queued send: the wire send plus who logged it and whether its position is still coming. */
+export type QueuedSend = LogSend & {
+  /** The player who pressed LOG. Only their session posts it. */
+  userId: string;
+  /** Saved before the position answer; the geo is patched in when it arrives. */
+  geoPending: boolean;
+  queuedAt: number;
+};
+
+/** How long a flush waits for a pending position before posting the send without one. */
+export const GEO_WAIT_MS = 5000;
 
 const GYM = 'sst'; // pilot: one gym
 const STORE = 'sends';
@@ -19,15 +29,66 @@ export function backoffMs(attempt: number): number {
   return Math.min(60_000, 1000 * 2 ** attempt);
 }
 
+/** A non-2xx answer from POST /api/log. */
+export class LogPostError extends Error {
+  constructor(readonly status: number) {
+    super(`/api/log → ${status}`);
+  }
+}
+
+export type Post = (req: LogRequest) => Promise<LogResponse>;
+
+/**
+ * A flush's answer: the server's, merged over any split requests, plus the sends it refused as
+ * malformed (`dropped`). `tier` is null only when every send was dropped.
+ */
+export type FlushResult = Omit<LogResponse, 'tier'> & { tier: LogResponse['tier'] | null; dropped: string[] };
+
+const wire = ({ clientId, climbId, isFlash, isRepeat, tappedAt, geo }: QueuedSend | LogSend): LogSend => ({
+  clientId,
+  climbId,
+  isFlash,
+  isRepeat,
+  tappedAt,
+  geo,
+});
+
+/**
+ * Posts `sends`. A 400 means something in the batch is malformed: split it in halves until the
+ * bad sends stand alone, and drop those. Every other error (network, 401/403, 5xx) rejects.
+ */
+async function postSplitting(post: Post, sends: QueuedSend[]): Promise<FlushResult> {
+  try {
+    return { ...(await post({ gym: GYM, sends: sends.map(wire) })), dropped: [] };
+  } catch (e) {
+    if (!(e instanceof LogPostError && e.status === 400)) throw e;
+    if (sends.length === 1) return { accepted: [], rejected: [], tier: null, dropped: [sends[0]!.clientId] };
+    const mid = Math.ceil(sends.length / 2);
+    const a = await postSplitting(post, sends.slice(0, mid));
+    const b = await postSplitting(post, sends.slice(mid));
+    return {
+      accepted: [...a.accepted, ...b.accepted],
+      rejected: [...a.rejected, ...b.rejected],
+      tier: b.tier ?? a.tier,
+      dropped: [...a.dropped, ...b.dropped],
+    };
+  }
+}
+
 export type LogQueue = {
   enqueue(send: QueuedSend): Promise<void>;
   pending(): Promise<QueuedSend[]>;
+  /** Patches the position into sends saved with `geoPending`. */
+  setGeo(clientIds: string[], geo: GeoFix | null): Promise<void>;
+  /** Deletes every queued send not logged by `userId`. */
+  discardOthers(userId: string): Promise<void>;
   /**
-   * Posts the oldest LOG_MAX_SENDS queued sends. Every answered send leaves the queue except
-   * `rate_limited` ones, which wait for a later flush. Null when nothing is queued; a network
+   * Posts the oldest LOG_MAX_SENDS sends of `userId` (others are held), skipping ones still
+   * waiting for a position unless they've waited GEO_WAIT_MS. Every answered or dropped send
+   * leaves the queue except `rate_limited` ones. Null when nothing is ready; a network or auth
    * error rejects and leaves the queue as it was. Flushes run one at a time.
    */
-  flush(post: (req: LogRequest) => Promise<LogResponse>): Promise<LogResponse | null>;
+  flush(post: Post, userId: string): Promise<FlushResult | null>;
 };
 
 export function createQueue(name = 'vekt-log'): LogQueue {
@@ -41,21 +102,28 @@ export function createQueue(name = 'vekt-log'): LogQueue {
 
   const pending = async () => (await open()).getAll(STORE);
 
-  async function flushOnce(post: (req: LogRequest) => Promise<LogResponse>) {
-    const sends = (await pending()).slice(0, LOG_MAX_SENDS);
-    if (sends.length === 0) return null;
-    const res = await post({ gym: GYM, sends });
-    const done = new Set([
-      ...res.accepted.map((a) => a.clientId),
-      ...res.rejected.filter((r) => r.reason !== 'rate_limited').map((r) => r.clientId),
-    ]);
+  async function remove(ids: Iterable<string>) {
     const tx = (await open()).transaction(STORE, 'readwrite');
     const byClient = tx.store.index('clientId');
-    for (const id of done) {
+    for (const id of ids) {
       const key = await byClient.getKey(id);
       if (key !== undefined) await tx.store.delete(key);
     }
     await tx.done;
+  }
+
+  async function flushOnce(post: Post, userId: string) {
+    const now = Date.now();
+    const sends = (await pending())
+      .filter((s) => s.userId === userId && !(s.geoPending && now - s.queuedAt < GEO_WAIT_MS))
+      .slice(0, LOG_MAX_SENDS);
+    if (sends.length === 0) return null;
+    const res = await postSplitting(post, sends);
+    await remove([
+      ...res.accepted.map((a) => a.clientId),
+      ...res.rejected.filter((r) => r.reason !== 'rate_limited').map((r) => r.clientId),
+      ...res.dropped,
+    ]);
     return res;
   }
 
@@ -65,12 +133,59 @@ export function createQueue(name = 'vekt-log'): LogQueue {
       await (await open()).add(STORE, send);
     },
     pending,
-    flush(post) {
-      const run = chain.then(() => flushOnce(post));
+    async setGeo(clientIds, geo) {
+      const tx = (await open()).transaction(STORE, 'readwrite');
+      const byClient = tx.store.index('clientId');
+      for (const id of clientIds) {
+        const key = await byClient.getKey(id);
+        const s = key === undefined ? undefined : await tx.store.get(key);
+        if (key !== undefined && s) await tx.store.put({ ...s, geo, geoPending: false }, key);
+      }
+      await tx.done;
+    },
+    async discardOthers(userId) {
+      await remove((await pending()).filter((s) => s.userId !== userId).map((s) => s.clientId));
+    },
+    flush(post, userId) {
+      const run = chain.then(() => flushOnce(post, userId));
       chain = run.catch(() => undefined);
       return run;
     },
   };
+}
+
+/**
+ * Saves a LOG's sends to the queue at once (position pending), then waits for the position and
+ * patches it in. If this browser has no usable IndexedDB, nothing can wait offline: it waits for
+ * the position and posts directly instead (`res`, or null when that post failed).
+ */
+export async function submit(
+  queue: LogQueue,
+  sends: Omit<LogSend, 'geo'>[],
+  userId: string,
+  fix: () => Promise<GeoFix | null>,
+  post: Post,
+  /** Called once the sends are safely queued, before the position is asked for. */
+  onQueued: () => void = () => {},
+): Promise<{ stored: true } | { stored: false; res: LogResponse | null }> {
+  const queuedAt = Date.now();
+  let stored = true;
+  try {
+    for (const s of sends) await queue.enqueue({ ...s, geo: null, userId, geoPending: true, queuedAt });
+  } catch {
+    stored = false;
+  }
+  if (stored) onQueued();
+  const geo = await fix();
+  if (!stored) {
+    const res = await post({ gym: GYM, sends: sends.map((s) => wire({ ...s, geo })) }).catch(() => null);
+    return { stored: false, res };
+  }
+  await queue.setGeo(
+    sends.map((s) => s.clientId),
+    geo,
+  );
+  return { stored: true };
 }
 
 /** The app's queue. */

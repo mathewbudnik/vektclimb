@@ -12,7 +12,7 @@ test.skip(!process.env.SHOTS, 'set SHOTS=1 to write checkpoint screenshots');
 
 const shot = async (page: Page, name: string) => {
   const { width, height } = page.viewportSize()!;
-  await page.screenshot({ path: `docs/checkpoints/shots/03-log-${name}-${width}x${height}.png` });
+  await page.screenshot({ path: `docs/checkpoints/shots/04-log-${name}-${width}x${height}.png` });
 };
 
 async function setup(page: Page, opts: { offline?: () => boolean } = {}) {
@@ -92,4 +92,27 @@ test('shot unverified notice', async ({ page }) => {
   await expect(sheet.locator('[data-log-notice]')).toBeVisible();
   await expect(page.locator('[data-payoff]')).toHaveCount(0);
   await shot(page, 'unverified');
+});
+
+test("shot another player's sends", async ({ page }) => {
+  let offline = true;
+  const sheet = await setup(page, { offline: () => offline });
+  await sheet.getByRole('button', { name: /^LOG 3/ }).click();
+  await expect(page.locator('[data-queue-banner]')).toBeVisible();
+  await page.route('**/api/me', (r) =>
+    json(r, {
+      id: 'u2',
+      displayName: 'Second Climber',
+      birthYear: 1990,
+      profileComplete: true,
+      tier: { tier: 'BASE', provisional: true },
+      kaya: { linked: false },
+      crewId: null,
+    }),
+  );
+  await page.reload();
+  offline = false;
+  await expect(page.locator('[data-queue-others]')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await shot(page, 'others');
 });

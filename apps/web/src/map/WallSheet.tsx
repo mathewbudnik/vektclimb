@@ -1,4 +1,4 @@
-import type { GymClimb, GymPayload, GymWall, LayerStateDTO, LogSend } from '@vekt/shared';
+import type { GymClimb, GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -6,7 +6,7 @@ import { Chip, type ChipState } from '../design/Chip';
 import { LogButton } from '../design/LogButton';
 import { ditherFill } from '../design/patterns';
 import { predictPoints } from '../log/Payoff';
-import { getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useMe } from '../session';
 import type { Box, TierName } from './model';
 
@@ -165,7 +165,12 @@ const STATE_TEXT: Record<LogResult['state'], string> = {
 /** Why some of this LOG earned no territory, in the system's voice. */
 function notices(r: LogResult): { code: string; text: string }[] {
   if (r.state === 'failed') {
-    return [{ code: 'NOT SAVED // STORAGE BLOCKED', text: 'This browser wouldn’t store the sends. Tap them again and retry.' }];
+    return [
+      {
+        code: 'NOT SAVED // NO OFFLINE STORAGE',
+        text: 'This browser can’t keep sends offline and the server didn’t answer. Tap them again and retry.',
+      },
+    ];
   }
   if (r.outcome?.status !== 'synced') return [];
   const { accepted, rejected } = r.outcome;
@@ -175,6 +180,9 @@ function notices(r: LogResult): { code: string; text: string }[] {
   }
   if (accepted.some((a) => a.reason === 'outside_hours')) {
     out.push({ code: 'OUTSIDE HOURS', text: 'Saved to your history, but no territory: it only counts while the gym is open.' });
+  }
+  if (accepted.some((a) => a.reason === 'held')) {
+    out.push({ code: 'HELD // COUNTS IN 24H', text: 'Saved. A send this far above your tier waits a day before it takes territory.' });
   }
   if (rejected.some((x) => x.reason === 'set_ended_before_tap')) {
     out.push({ code: 'NEW SET', text: 'This wall was reset before these sends were tapped, so they weren’t saved.' });
@@ -212,27 +220,15 @@ function SheetContent({
     setMarks({});
     setResult({ sends: picks.length, points, state: 'syncing' });
 
-    const geo = await getFix();
-    const sends: LogSend[] = picks.map(({ climb, isFlash }) => ({
-      clientId: crypto.randomUUID(),
-      climbId: climb.id,
-      isFlash,
-      isRepeat: false,
-      tappedAt,
-      geo,
-    }));
-    let outcome: LogOutcome;
-    try {
-      outcome = await log(sends);
-    } catch {
-      setResult({ sends: picks.length, points, state: 'failed' });
-      return;
-    }
+    // Saved to the queue at once; the position is asked for after and patched in.
+    const outcome: LogOutcome = await log(
+      picks.map(({ climb, isFlash }) => ({ clientId: crypto.randomUUID(), climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
+    ).catch(() => ({ status: 'failed' }) as const);
     setResult(
       outcome.status === 'synced'
         ? // The server's number replaces the prediction, quietly.
           { sends: picks.length, points: outcome.accepted.reduce((s, a) => s + a.points, 0), state: 'saved', outcome }
-        : { sends: picks.length, points, state: 'queued', outcome },
+        : { sends: picks.length, points, state: outcome.status, outcome },
     );
   }
   const heading = useRef<HTMLHeadingElement>(null);
