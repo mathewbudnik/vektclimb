@@ -8,11 +8,12 @@ const DAY_MS = 86_400_000;
 export function layerUnitFor(
   wallId: string,
   tier: Tier,
+  setId: string,
   climbs: Climb[],
   walls: Wall[],
   cfg: GymConfig,
 ): string {
-  const n = climbs.filter((c) => c.wallId === wallId && tierForGrade(c.grade, cfg) === tier).length;
+  const n = climbs.filter((c) => c.wallId === wallId && c.setId === setId && tierForGrade(c.grade, cfg) === tier).length;
   if (n >= cfg.thinLayerMin) return wallId;
   return walls.find((w) => w.id === wallId)?.regionId ?? wallId;
 }
@@ -39,11 +40,11 @@ export function scoreLayers(args: {
   const { ascents, climbs, walls, cfg, now, turfStartAt } = args;
   const climbById = new Map(climbs.map((c) => [c.id, c]));
   const unitCache = new Map<string, string>();
-  const unitFor = (wallId: string, tier: Tier): string => {
-    const k = `${wallId}|${tier}`;
+  const unitFor = (wallId: string, tier: Tier, setId: string): string => {
+    const k = `${wallId}|${tier}|${setId}`;
     let u = unitCache.get(k);
     if (u === undefined) {
-      u = layerUnitFor(wallId, tier, climbs, walls, cfg);
+      u = layerUnitFor(wallId, tier, setId, climbs, walls, cfg);
       unitCache.set(k, u);
     }
     return u;
@@ -52,7 +53,7 @@ export function scoreLayers(args: {
   const eligible = ascents
     .filter((a) => a.countsForTerritory && a.effectiveAt <= now && climbById.has(a.climbId))
     .filter((a) => turfStartAt[climbById.get(a.climbId)!.setId] !== null)
-    .sort((a, b) => a.effectiveAt - b.effectiveAt);
+    .sort((a, b) => a.effectiveAt - b.effectiveAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const activityAt = (a: Ascent, setId: string): number => {
     const flip = turfStartAt[setId];
@@ -84,7 +85,7 @@ export function scoreLayers(args: {
       continue;
     }
     scored.add(dupKey);
-    const unit = unitFor(c.wallId, a.tierAtSend);
+    const unit = unitFor(c.wallId, a.tierAtSend, c.setId);
     const key = `${unit}:${a.tierAtSend}` as LayerKey;
     const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, a.isFlash, cfg);
     let pts = points;
@@ -99,7 +100,7 @@ export function scoreLayers(args: {
 
   // Repeats: 0 points, activity only where the user already has a standing.
   for (const { a, wallId, setId } of repeats) {
-    const unit = unitFor(wallId, a.tierAtSend);
+    const unit = unitFor(wallId, a.tierAtSend, setId);
     const key = `${unit}:${a.tierAtSend}` as LayerKey;
     if (layers.get(key)?.users.has(a.userId)) {
       touch(key, unit, a.tierAtSend, a.userId, 0, activityAt(a, setId));

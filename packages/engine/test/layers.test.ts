@@ -89,9 +89,9 @@ describe('scoreLayers', () => {
 
   it('thin layers pool into the region', () => {
     const apex = [climb('a1', 'A', 8), climb('a2', 'A', 9)];
-    expect(layerUnitFor('A', 'APEX', [...core, ...apex], walls, cfg)).toBe('R');
-    expect(layerUnitFor('A', 'CORE', [...core, ...apex], walls, cfg)).toBe('A');
-    expect(layerUnitFor('A', 'APEX', apex, [{ id: 'A', regionId: null }], cfg)).toBe('A');
+    expect(layerUnitFor('A', 'APEX', 's1', [...core, ...apex], walls, cfg)).toBe('R');
+    expect(layerUnitFor('A', 'CORE', 's1', [...core, ...apex], walls, cfg)).toBe('A');
+    expect(layerUnitFor('A', 'APEX', 's1', apex, [{ id: 'A', regionId: null }], cfg)).toBe('A');
     const out = run([asc('1', 'u', apex[0], 'APEX', T0), asc('2', 'u', core[0], 'CORE', T0)], T0 + H, [...core, ...apex]);
     expect([...out.keys()].sort()).toEqual(['A:CORE', 'R:APEX']);
   });
@@ -121,11 +121,55 @@ describe('scoreLayers', () => {
     expect(l.contested).toBe(false);
   });
 
-  it('ties go to the later activity; fading flag set after shield', () => {
-    const l = run([asc('1', 'u', core[0], 'CORE', T0), asc('2', 'v', core[0], 'CORE', T0 + 10 * H)], T0 + 100 * H).get('A:CORE')!;
-    expect(l.holder).toBe('v');
-    expect(l.contested).toBe(true);
-    expect(l.fading).toBe(false);
+  it('real tie goes to the later activity, regardless of input order', () => {
+    const early = asc('1', 'u', core[0], 'CORE', T0);
+    const late = asc('2', 'v', core[1], 'CORE', T0 + 10 * H);
+    for (const input of [[early, late], [late, early]]) {
+      const l = run(input, T0 + 50 * H).get('A:CORE')!;
+      expect(l.standings.map((s) => s.live)).toEqual([100, 100]);
+      expect(l.holder).toBe('v');
+      expect(l.contested).toBe(true);
+    }
+  });
+
+  it('equal effectiveAt results do not depend on input order', () => {
+    const base = [climb('b1', 'A', 1), climb('b2', 'A', 1), climb('b3', 'A', 1)];
+    const as = base.map((c, i) => asc(`w${i}`, 'u', c, 'CORE', T0));
+    const a = run(as, T0 + H, [...core, ...base]).get('A:CORE')!;
+    const b = run([...as].reverse(), T0 + H, [...core, ...base]).get('A:CORE')!;
+    expect(a).toEqual(b);
+  });
+
+  it('thin-layer counts are per set: old-set climbs do not inflate', () => {
+    const cur = [climb('a1', 'A', 8), climb('a2', 'A', 9)];
+    const old = [3, 4, 5].map((i) => climb(`o${i}`, 'A', 8, 'old'));
+    const out = run([asc('1', 'u', cur[0], 'APEX', T0)], T0 + H, [...core, ...cur, ...old]);
+    expect([...out.keys()]).toEqual(['R:APEX']);
+  });
+
+  it.each([[80, true], [79, false]])('contested boundary: 200 vs 100+%i', (w, expected) => {
+    const cfg2 = { ...cfg, points: { ...cfg.points, warmup: w } };
+    const base = climb('b1', 'A', 1);
+    const l = scoreLayers({
+      ascents: [
+        asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0),
+        asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', base, 'CORE', T0),
+      ],
+      climbs: [...core, base], walls, cfg: cfg2, now: T0 + H, turfStartAt: {},
+    }).get('A:CORE')!;
+    expect(l.contested).toBe(expected);
+  });
+
+  it('heldPct is top live over the sum', () => {
+    const l = run([
+      asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0),
+      asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', core[3], 'CORE', T0, { isFlash: true }),
+    ]).get('A:CORE')!;
+    expect(l.heldPct).toBeCloseTo(220 / 420);
+  });
+
+  it('fading flag set after shield', () => {
     expect(run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 100 * H).get('A:CORE')!.fading).toBe(true);
+    expect(run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * H).get('A:CORE')!.fading).toBe(false);
   });
 });
