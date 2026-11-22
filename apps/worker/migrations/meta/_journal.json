@@ -43,6 +43,13 @@
       "when": 1795372973723,
       "tag": "0005_sets_turf_started",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795459373723,
+      "tag": "0006_gym_styles",
+      "breakpoints": true
     }
   ]
 }

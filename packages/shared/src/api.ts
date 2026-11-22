@@ -200,3 +200,38 @@ export const RecapListSchema = z.object({
   recaps: z.array(z.object({ setId: z.string(), wallId: z.string(), endedAt: z.number() })),
 });
 export type RecapList = z.infer<typeof RecapListSchema>;
+
+// ---------- GET /api/me/profile (spec §4.4, §5.8) ----------
+
+export const STYLE_NAMES = ['SLAB', 'CRIMP', 'OVERHANG', 'COMPRESSION', 'DYNAMIC'] as const;
+export const StyleSchema = z.enum(STYLE_NAMES);
+export type StyleName = z.infer<typeof StyleSchema>;
+
+/** The Plastic snapshot carries no tags: classify by tag when a climb has one, otherwise by its wall. */
+export const StyleConfigSchema = z.object({
+  byTag: z.record(z.string(), StyleSchema),
+  byWall: z.record(z.string(), StyleSchema),
+});
+
+export const ProfileSchema = z.object({
+  level: z.number().int(),
+  xp: z.number().int(),
+  xpToNext: z.number().int(),
+  styles: z.object({
+    SLAB: z.number().int(),
+    CRIMP: z.number().int(),
+    OVERHANG: z.number().int(),
+    COMPRESSION: z.number().int(),
+    DYNAMIC: z.number().int(),
+  }),
+  /** Highest title earned per style (`SLAB I` to `SLAB III`). */
+  titles: z.array(z.string()),
+  banners: z.array(z.object({ setId: z.string(), wall: z.string(), tier: TierSchema, champion: z.boolean(), at: z.number() })),
+  faNames: z.array(z.object({ climbId: z.string(), name: z.string(), wall: z.string() })),
+  /** Feature climbs of live sets whose FA this player holds and has not named yet. */
+  faRights: z.array(z.object({ climbId: z.string(), grade: z.string(), wall: z.string() })),
+  history: z.array(
+    z.object({ setId: z.string(), wall: z.string(), tier: TierSchema, xp: z.number().int(), champion: z.boolean(), recap: z.boolean(), at: z.number() }),
+  ),
+});
+export type Profile = z.infer<typeof ProfileSchema>;

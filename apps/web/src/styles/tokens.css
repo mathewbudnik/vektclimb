@@ -173,6 +173,21 @@
   }
 }
 
+/* PROFILE ribbon: a slow breathing loop. Defined only when motion is allowed, so reduced motion has no animation at all. */
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-breathe {
+    animation: ribbon-breathe 7s ease-in-out infinite alternate;
+  }
+  @keyframes ribbon-breathe {
+    from {
+      stroke-width: var(--w);
+    }
+    to {
+      stroke-width: calc(var(--w) * 1.14);
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --fade-ms: 120ms;

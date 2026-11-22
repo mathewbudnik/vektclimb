@@ -1,3 +1,4 @@
+import { ZERO_PROFILE } from './profile.fixture';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -34,6 +35,7 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
     return json(r, { ok: true });
   });
   await page.route('**/api/me/profile', (r) => {
+    if (r.request().method() === 'GET') return json(r, ZERO_PROFILE);
     const body = r.request().postDataJSON() as { displayName: string; birthYear: number };
     if (new Date().getUTCFullYear() - body.birthYear < 13) return json(r, { error: 'too_young', field: 'birthYear' }, 400);
     s.name = body.displayName;

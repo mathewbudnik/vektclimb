@@ -72,3 +72,6 @@ export async function googleSignIn(): Promise<void> {
   };
   if (url) window.location.assign(url);
 }
+
+/** Names a Feature the player holds FA rights to. Errors carry the API code (`name_not_allowed`, `not_fa_holder`, ...). */
+export const postFaName = (climbId: string, name: string) => post('/api/fa-name', { climbId, name });

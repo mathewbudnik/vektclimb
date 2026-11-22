@@ -1,11 +1,12 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
-import type { Me } from '@vekt/shared';
+import { StyleConfigSchema, STYLE_NAMES, type Me, type Profile, type StyleName } from '@vekt/shared';
 import { Hono } from 'hono';
 import * as z from 'zod';
-import { DisplayName, requireUser } from '../auth';
+import { DisplayName, requirePlayer, requireUser } from '../auth';
 import type { Env } from '../index';
 
 const GYM_SLUG = 'sst'; // pilot: one gym
+type Tier = Me['tier']['tier'];
 
 export const meRoutes = new Hono<{ Bindings: Env }>();
 
@@ -66,4 +67,121 @@ meRoutes.post('/profile', async (c) => {
     .bind(u.id, displayName, birthYear)
     .run();
   return c.json({ ok: true });
+});
+
+// ---------- GET /api/me/profile (spec §5.8) ----------
+
+const TITLE_AT = [10, 25, 50] as const;
+const ROMAN = ['I', 'II', 'III'] as const;
+
+/** level = floor(sqrt(xp / 100)) + 1; xpToNext is the XP still missing for the next level. */
+function levelOf(xp: number) {
+  const level = Math.floor(Math.sqrt(Math.max(0, xp) / 100)) + 1;
+  return { level, xpToNext: level * level * 100 - xp };
+}
+
+meRoutes.get('/profile', async (c) => {
+  const u = await requirePlayer(c);
+  const db = c.env.DB;
+
+  const gym = await db
+    .prepare('SELECT id, config_json FROM gyms WHERE slug = ?')
+    .bind(GYM_SLUG)
+    .first<{ id: string; config_json: string }>();
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  const parsedStyles = StyleConfigSchema.safeParse((JSON.parse(gym.config_json) as { styles?: unknown }).styles);
+  const cfg = parsedStyles.success ? parsedStyles.data : { byTag: {}, byWall: {} };
+  const byTag = new Map(Object.entries(cfg.byTag).map(([k, v]) => [k.trim().toLowerCase(), v]));
+
+  const [xpRow, sends, banners, faNames, faRights, history] = await Promise.all([
+    db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE user_id = ? AND gym_id = ?').bind(u.id, gym.id).first<{ xp: number }>(),
+    // One row per unique climb: counting, verified-for-territory, not held.
+    db
+      .prepare(
+        `SELECT c.style_tags_json AS tags, s.wall_id AS wall_id FROM ascents a
+         JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id
+         WHERE a.user_id = ? AND a.gym_id = ? AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
+         GROUP BY a.climb_id`,
+      )
+      .bind(u.id, gym.id, Date.now())
+      .all<{ tags: string; wall_id: string }>(),
+    db
+      .prepare(
+        `SELECT b.set_id, w.name AS wall, b.tier, b.is_champion, b.created_at FROM banners b
+         JOIN sets s ON s.id = b.set_id JOIN walls w ON w.id = s.wall_id
+         WHERE b.user_id = ? AND w.gym_id = ? ORDER BY b.created_at DESC, b.id`,
+      )
+      .bind(u.id, gym.id)
+      .all<{ set_id: string; wall: string; tier: Tier; is_champion: number; created_at: number }>(),
+    db
+      .prepare(
+        `SELECT c.id, c.fa_name, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+         WHERE c.fa_user_id = ? AND c.fa_name IS NOT NULL AND w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL
+         ORDER BY c.fa_at DESC, c.id`,
+      )
+      .bind(u.id, gym.id)
+      .all<{ id: string; fa_name: string; wall: string }>(),
+    db
+      .prepare(
+        `SELECT c.id, c.grade_label, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+         WHERE c.is_feature = 1 AND c.fa_name IS NULL AND c.removed_at IS NULL AND w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL
+           AND (SELECT a.user_id FROM ascents a WHERE a.climb_id = c.id AND a.source = 'vekt' AND a.counts_for_territory = 1
+                ORDER BY a.effective_at, a.logged_at, a.id LIMIT 1) = ?
+         ORDER BY w.display_order, c.spatial_index`,
+      )
+      .bind(gym.id, u.id)
+      .all<{ id: string; grade_label: string; wall: string }>(),
+    db
+      .prepare(
+        `SELECT e.set_id, w.name AS wall, e.tier, SUM(e.xp) AS xp, MAX(e.created_at) AS at,
+                EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id AND b.tier = e.tier AND b.is_champion = 1) AS champion
+         FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
+         WHERE e.user_id = ? AND w.gym_id = ? GROUP BY e.set_id, e.tier ORDER BY at DESC, e.set_id, e.tier LIMIT 100`,
+      )
+      .bind(u.id, gym.id)
+      .all<{ set_id: string; wall: string; tier: Tier; xp: number; at: number; champion: number }>(),
+  ]);
+
+  const styles = Object.fromEntries(STYLE_NAMES.map((s) => [s, 0])) as Record<StyleName, number>;
+  for (const row of sends.results) {
+    let tags: unknown;
+    try {
+      tags = JSON.parse(row.tags);
+    } catch {
+      tags = [];
+    }
+    const hit = new Set<StyleName>();
+    for (const t of Array.isArray(tags) ? tags : []) {
+      const style = typeof t === 'string' ? byTag.get(t.trim().toLowerCase()) : undefined;
+      if (style) hit.add(style);
+    }
+    const byWall = cfg.byWall[row.wall_id];
+    if (hit.size === 0 && byWall) hit.add(byWall);
+    for (const s of hit) styles[s] += 1;
+  }
+  const titles = STYLE_NAMES.flatMap((s) => {
+    const n = TITLE_AT.filter((at) => styles[s] >= at).length;
+    return n > 0 ? [`${s} ${ROMAN[n - 1]}`] : [];
+  });
+
+  const xp = Number(xpRow?.xp ?? 0);
+  const sets = [...new Set(history.results.map((h) => h.set_id))];
+  const cards = new Set(
+    (await Promise.all(sets.map(async (id) => ((await c.env.BLOBS.get(`recap/${id}/${u.id}.svg`)) !== null ? id : null)))).filter((x) => x !== null),
+  );
+
+  const profile: Profile = {
+    ...levelOf(xp),
+    xp,
+    styles,
+    titles,
+    banners: banners.results.map((b) => ({ setId: b.set_id, wall: b.wall, tier: b.tier, champion: b.is_champion === 1, at: b.created_at })),
+    faNames: faNames.results.map((r) => ({ climbId: r.id, name: r.fa_name, wall: r.wall })),
+    faRights: faRights.results.map((r) => ({ climbId: r.id, grade: r.grade_label, wall: r.wall })),
+    history: history.results.map((h) => ({
+      setId: h.set_id, wall: h.wall, tier: h.tier, xp: Number(h.xp), champion: h.champion === 1, recap: cards.has(h.set_id), at: h.at,
+    })),
+  };
+  c.header('Cache-Control', 'private, no-store');
+  return c.json(profile);
 });

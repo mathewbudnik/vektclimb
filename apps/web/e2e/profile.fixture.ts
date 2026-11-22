@@ -1,0 +1,33 @@
+import type { Page } from '@playwright/test';
+import type { Profile } from '@vekt/shared';
+
+export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null };
+const T = Date.UTC(2026, 10, 12);
+
+export const PROGRESS: Profile = {
+  level: 7, xp: 3120, xpToNext: 480,
+  styles: { SLAB: 27, CRIMP: 12, OVERHANG: 41, COMPRESSION: 6, DYNAMIC: 3 },
+  titles: ['SLAB II', 'CRIMP I', 'OVERHANG II'],
+  banners: [
+    { setId: 's3', wall: 'Arch', tier: 'CORE', champion: true, at: T },
+    { setId: 's2', wall: 'Zone 4', tier: 'BASE', champion: false, at: T - 9 * 864e5 },
+    { setId: 's1', wall: 'Portside', tier: 'CORE', champion: false, at: T - 21 * 864e5 },
+  ],
+  faNames: [{ climbId: 'f9', name: 'Sunday Drive', wall: 'Starboard' }],
+  faRights: [],
+  history: [
+    { setId: 's3', wall: 'Arch', tier: 'CORE', xp: 340, champion: true, recap: true, at: T },
+    { setId: 's2', wall: 'Zone 4', tier: 'BASE', xp: 120, champion: false, recap: true, at: T - 9 * 864e5 },
+    { setId: 's1', wall: 'Portside', tier: 'CORE', xp: 95, champion: false, recap: false, at: T - 21 * 864e5 },
+  ],
+};
+export const ZERO_PROFILE: Profile = { level: 1, xp: 0, xpToNext: 100, styles: { SLAB: 0, CRIMP: 0, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 }, titles: [], banners: [], faNames: [], faRights: [], history: [] };
+export const WITH_RIGHTS: Profile = { ...PROGRESS, faRights: [{ climbId: 'f1', grade: 'V4', wall: 'Zone 7' }, { climbId: 'f2', grade: 'V6', wall: 'Portside' }] };
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+/** Mocks /api/me and GET /api/me/profile. `me` null = signed out; a number = that HTTP error. */
+export async function mockProfile(page: Page, me: typeof ME | null | number, profile: Profile | number = PROGRESS) {
+  await page.route('**/api/me', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
+  await page.route('**/api/me/profile', (r) => r.fulfill(typeof profile === 'number' ? json({ error: 'boom' }, profile) : json(profile)));
+}

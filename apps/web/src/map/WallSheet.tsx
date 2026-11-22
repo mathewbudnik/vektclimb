@@ -7,6 +7,8 @@ import { LogButton } from '../design/LogButton';
 import { ditherFill } from '../design/patterns';
 import { predictPoints } from '../log/Payoff';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { NameIt } from '../profile/NameIt';
+import { useProfile } from '../profile/useProfile';
 import { useMe } from '../session';
 import { initials, layerMood, type Box, type TierName } from './model';
 import { useRecaps } from './useRecaps';
@@ -211,6 +213,7 @@ function SheetContent({
   const canLog = me.data?.profileComplete === true;
   const recap = useRecaps(canLog).data?.recaps.find((r) => r.wallId === wall.id);
   const features = climbs.filter((c) => c.isFeature);
+  const faRights = new Set(useProfile(canLog).data?.faRights.map((r) => r.climbId));
 
   async function onLog() {
     const picks = climbs
@@ -318,9 +321,14 @@ function SheetContent({
         {features.length > 0 && (
           <ul aria-label="Features" data-features className="vekt-mono mt-4 grid gap-1 border-t border-hair pt-3 text-[11px] tracking-[0.06em]">
             {features.map((c) => (
-              <li key={c.id} data-feature className="flex justify-between gap-3">
-                <span>FEATURE // {c.grade}</span>
-                <span className={c.faName ? '' : 'text-fg-muted'}>{c.faName ? `FA ${c.faName.toUpperCase()}` : 'FA OPEN'}</span>
+              <li key={c.id} data-feature className="flex flex-col gap-2">
+                <div className="flex justify-between gap-3">
+                  <span>FEATURE // {c.grade}</span>
+                  <span className={c.faName ? '' : 'text-fg-muted'}>
+                    {c.faName ? `FA ${c.faName.toUpperCase()}` : faRights.has(c.id) ? 'FA YOURS' : 'FA OPEN'}
+                  </span>
+                </div>
+                {!c.faName && faRights.has(c.id) && <NameIt climbId={c.id} label={`${wall.name} ${c.grade}`} />}
               </li>
             ))}
           </ul>
