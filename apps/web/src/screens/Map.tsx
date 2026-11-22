@@ -2,19 +2,33 @@ import type { GymPayload, GymState } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
 import { GymMap } from '../map/GymMap';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
-import { WallSheet } from '../map/WallSheet';
+import { useWide, WallSheet } from '../map/WallSheet';
 
 const SLUG = 'sst';
 
-async function getJson<T>(url: string): Promise<T> {
+async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url} → ${res.status}`);
-  return (await res.json()) as T;
+  return res.json();
+}
+
+// Responses are validated against the shared zod schemas. The schemas load as their own
+// chunk, in parallel with the request, so zod stays out of the main bundle.
+const schemas = () => import('@vekt/shared');
+
+async function fetchGym(): Promise<GymPayload> {
+  const [body, api] = await Promise.all([getJson(`/api/gyms/${SLUG}`), schemas()]);
+  return api.GymPayloadSchema.parse(body);
+}
+
+async function fetchState(): Promise<GymState> {
+  const [body, api] = await Promise.all([getJson(`/api/gyms/${SLUG}/state`), schemas()]);
+  return api.GymStateSchema.parse(body);
 }
 
 /** Status panel for loading, error and empty: a mono readout over plain copy, on the drafting grid. */
@@ -52,15 +66,28 @@ function Plotting() {
 }
 
 export function MapScreen() {
-  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: () => getJson<GymPayload>(`/api/gyms/${SLUG}`), retry: 1 });
+  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
   const state = useQuery({
     queryKey: ['gym-state', SLUG],
-    queryFn: () => getJson<GymState>(`/api/gyms/${SLUG}/state`),
+    queryFn: fetchState,
     enabled: gym.isSuccess,
   });
   const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
+  const wide = useWide();
+
+  // When the sheet closes, focus goes back to the wall it was opened from.
+  const lastWall = useRef<string | null>(null);
+  useEffect(() => {
+    if (selected) {
+      lastWall.current = selected;
+      return;
+    }
+    const id = lastWall.current;
+    lastWall.current = null;
+    if (id) document.querySelector<HTMLElement>(`[data-layer="base"] [data-wall-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }, [selected]);
 
   const payload = gym.data;
   const layers = state.data?.layers ?? [];
@@ -102,11 +129,14 @@ export function MapScreen() {
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
     body = (
       <div className="relative h-full overflow-hidden">
+        {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
+        <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide}>
         <GymMap payload={payload} layers={layers} tier={tier} selectedWallId={selected} onSelectWall={setSelected} />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
             <TierSelector tier={tier} onChange={setTier} bands={derived.labels} counts={derived.counts} />
           </div>
+        </div>
         </div>
         <AnimatePresence>
           {wall && (

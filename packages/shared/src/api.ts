@@ -67,7 +67,8 @@ export const GymPayloadSchema = z.object({
   gym: z.object({
     slug: z.string(),
     name: z.string(),
-    config: z.object({ tierBands: z.array(TierBandSchema) }).passthrough(),
+    /** Only what the client needs; the rest of the gym config stays server-side. Unknown keys are stripped. */
+    config: z.object({ tierBands: z.array(TierBandSchema) }),
   }),
   walls: z.array(GymWallSchema),
   climbs: z.array(GymClimbSchema),

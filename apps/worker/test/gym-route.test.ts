@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GymPayloadSchema, GymStateSchema, type GymPayload } from '@vekt/shared';
 import { app, type Env } from '../src/index';
 import { buildSeedSql, type Snapshot } from '../src/db/snapshot';
@@ -22,9 +22,10 @@ function d1(db: DatabaseSync): D1Database {
 }
 
 let env: Env;
+let db: DatabaseSync;
 
 beforeAll(() => {
-  const db = new DatabaseSync(':memory:');
+  db = new DatabaseSync(':memory:');
   for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
     db.exec(readFileSync(join(migrationsDir, f), 'utf8').replaceAll('--> statement-breakpoint', ''));
   }
@@ -53,6 +54,27 @@ describe('GET /api/gyms/:slug', () => {
     const sorted = [...keys].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
     expect(keys).toEqual(sorted);
     expect(body.climbs.find((c) => c.id === 'sst-c2234295')).toMatchObject({ grade: 'V?', gradeNumeric: null });
+  });
+
+  it('sends only the config the client needs (no anti-abuse thresholds)', async () => {
+    const body = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
+    expect(Object.keys(body.gym.config)).toEqual(['tierBands']);
+  });
+
+  it('skips a wall with a degenerate polyline instead of failing the whole gym', async () => {
+    db.exec(`insert into walls (id, gym_id, source_id, name, polyline_json, iso_geometry_json, display_order)
+      values ('sst-wbad', 'sst', 'bad', 'Broken', '[[1,2]]', '{"footprint":"","face":"","cap":"","pins":[],"labelAnchor":[0,0],"bbox":[0,0,0,0]}', 99)`);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const res = await app.request('/api/gyms/sst', {}, env);
+      expect(res.status).toBe(200);
+      const body = GymPayloadSchema.parse(await res.json());
+      expect(body.walls.map((w) => w.name)).toEqual(['Zone 13', 'Zone 14']);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('sst-wbad'));
+    } finally {
+      warn.mockRestore();
+      db.exec(`delete from walls where id = 'sst-wbad'`);
+    }
   });
 
   it('returns 404 JSON for an unknown slug', async () => {

@@ -204,3 +204,68 @@ test('the tier selector re-weights which climbs the map emphasizes', async ({ pa
   await page.getByRole('radio', { name: /PRIME/ }).click();
   await expect(wall).toHaveAttribute('data-tier-climbs', String(count('PRIME')));
 });
+
+test('a re-render in the middle of a wheel zoom still commits it', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]').first()).toBeVisible();
+  // Wheel, then re-render the map (tier change) inside the 140 ms settle window, in one task.
+  await page.evaluate(() => {
+    const vp = document.querySelector('[data-map-viewport]')!;
+    const r = vp.getBoundingClientRect();
+    const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true };
+    vp.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: -300 }));
+    (document.querySelector('[role="radio"][aria-checked="false"]') as HTMLElement).click();
+  });
+  await page.waitForTimeout(500);
+  const stages = await page
+    .locator('[data-stage]')
+    .evaluateAll((els) => els.map((el) => (el as HTMLElement).style.transform));
+  expect(stages).toEqual(['', '']);
+  const drawn = await page.locator('[data-layer="base"] > g').getAttribute('transform');
+  const k = Number(/scale\(([\d.]+)\)/.exec(drawn!)![1]);
+  await expect(page.locator('[data-readout]')).toContainText(`1:${k.toFixed(2)}`);
+});
+
+test('the sheet takes focus, gives it back to the wall, and holds the map inert on phones', async ({ page }, info) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  const el = page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`);
+  await el.focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: wall.name })).toBeFocused();
+  const phone = info.project.name === 'mobile';
+  await expect(sheet).toHaveAttribute('aria-modal', phone ? 'true' : 'false');
+  const region = page.locator('[data-map-region]');
+  if (phone) await expect(region).toHaveAttribute('inert', '');
+  else await expect(region).not.toHaveAttribute('inert');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(el).toBeFocused();
+  await expect(region).not.toHaveAttribute('inert');
+});
+
+test('switching walls resets the chip marks', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const [a, b] = gym.walls;
+  await page.locator(`[data-layer="base"] [data-wall-id="${a!.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  const chip = page.locator('[role="dialog"] button[data-state]').first();
+  await chip.click();
+  await expect(chip).toHaveAttribute('data-state', 'sent');
+  await page.keyboard.press('Escape');
+  await page.locator(`[data-layer="base"] [data-wall-id="${b!.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: b!.name })).toBeVisible();
+  await expect(page.locator('[role="dialog"] button[data-state="sent"]')).toHaveCount(0);
+});
+
+test('a payload that fails the schema shows the error state', async ({ page }) => {
+  await serveGym(page, JSON.stringify({ ...gym, walls: 'nope' }));
+  await page.goto('/');
+  await expect(page.getByText('SIGNAL LOST')).toBeVisible({ timeout: 10_000 });
+});

@@ -346,26 +346,36 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: 
     else if (e.type === 'pointerup') onSelectWall(g.downWall);
   };
 
+  // The wheel listener registers once (it must be non-passive, so it can't be a React prop);
+  // it reaches the current handlers through a ref. Its settle timer survives re-renders,
+  // so a render mid-zoom can't cancel the commit.
+  const handlers = useRef({ preview, commit, zoomLimits });
+  handlers.current = { preview, commit, zoomLimits };
+  const wheelIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
-    let idle: ReturnType<typeof setTimeout> | undefined;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (!live.current) return;
       tween.current?.kill();
-      const [min, max] = zoomLimits();
+      const h = handlers.current;
+      const [min, max] = h.zoomLimits();
       const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
-      preview(zoomAt(live.current, local(e), factor, min, max));
-      clearTimeout(idle);
-      idle = setTimeout(commit, 140);
+      const r = el.getBoundingClientRect();
+      h.preview(zoomAt(live.current, [e.clientX - r.left, e.clientY - r.top], factor, min, max));
+      clearTimeout(wheelIdle.current);
+      wheelIdle.current = setTimeout(() => handlers.current.commit(), 140);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       el.removeEventListener('wheel', onWheel);
-      clearTimeout(idle);
+      clearTimeout(wheelIdle.current);
     };
-  });
+  }, []);
+
+  // Nothing pans after unmount (the selection effect below cleans up its own tweens).
+  useEffect(() => () => void tween.current?.kill(), []);
 
   // ----- selection: lift, shadow, wash -----
 
@@ -385,13 +395,16 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: 
     if (reduced) {
       // No transforms: the lifted copy and its shadow cross-fade in place.
       gsap.set([lift, shadow], { clearProps: 'transform' });
-      gsap.to([lift, shadow, dim], {
+      const fade = gsap.to([lift, shadow, dim], {
         opacity: (i: number) => (on ? (i === 2 ? 0.7 : 1) : 0),
         duration: 0.15,
         ease: 'none',
         onComplete: () => !on && setLiftId(null),
       });
-      return;
+      return () => {
+        fade.kill();
+        gsap.killTweensOf([lift, shadow, dim]);
+      };
     }
 
     performance.mark('wall-lift-start');
@@ -412,6 +425,7 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: 
     }
     return () => {
       tl.kill();
+      gsap.killTweensOf([lift, shadow, dim]);
     };
   }, [selectedWallId, reduced]);
 
@@ -482,7 +496,7 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: 
     >
       {committed && (
         <>
-          <div ref={stageA} className="absolute inset-0 origin-top-left will-change-transform">
+          <div ref={stageA} data-stage className="absolute inset-0 origin-top-left will-change-transform">
             <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
               <MapPatterns k={k} />
               <g transform={transformOf(committed)}>
@@ -502,7 +516,7 @@ export function GymMap({ payload, layers, tier, selectedWallId, onSelectWall }: 
             </svg>
           </div>
           <div ref={dimRef} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-bg opacity-0" />
-          <div ref={stageB} className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
+          <div ref={stageB} data-stage className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
             <svg ref={shadowRef} aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
               <g transform={transformOf(committed)}>
                 {liftWall && (

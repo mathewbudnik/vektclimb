@@ -1,6 +1,6 @@
 import type { GymClimb, GymWall, LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Chip, type ChipState } from '../design/Chip';
 import { LogButton } from '../design/LogButton';
 import { ditherFill } from '../design/patterns';
@@ -21,7 +21,7 @@ export function freeRect([w, h]: [number, number]): Box {
   return isWide() ? [0, 64, w - PANEL_W, h - 40] : [0, 64, w, h * (1 - SHEET_FRAC)];
 }
 
-function useWide() {
+export function useWide() {
   const [wide, setWide] = useState(isWide);
   useEffect(() => {
     const mq = window.matchMedia(WIDE);
@@ -72,17 +72,12 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
   const titleId = useId();
-  const [marks, setMarks] = useState<Record<string, ChipState>>({});
-  useEffect(() => setMarks({}), [wall.id]);
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const picked = Object.values(marks).filter((s) => s !== 'idle').length;
-  const tierCount = climbs.filter(inTier).length;
   const off = wide ? { x: '100%' } : { y: '100%' };
   const motionProps = reduced
     ? {
@@ -101,6 +96,9 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
   return (
     <motion.section
       role="dialog"
+      // Phones: the sheet owns the screen and the map behind it is inert. Desktop: a side
+      // panel next to a live map, so not modal.
+      aria-modal={!wide}
       aria-labelledby={titleId}
       {...motionProps}
       drag={!wide && !reduced ? 'y' : false}
@@ -114,13 +112,47 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
         'h-[62%] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l',
       ].join(' ')}
     >
+      {/* Keyed by wall: switching walls starts with fresh chip marks and refocuses the name. */}
+      <SheetContent
+        key={wall.id}
+        wall={wall}
+        climbs={climbs}
+        tier={tier}
+        inTier={inTier}
+        layer={layer}
+        onClose={onClose}
+        titleId={titleId}
+        onDragStart={(e) => !wide && drag.start(e)}
+      />
+    </motion.section>
+  );
+}
+
+function SheetContent({
+  wall,
+  climbs,
+  tier,
+  inTier,
+  layer,
+  onClose,
+  titleId,
+  onDragStart,
+}: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
+  const [marks, setMarks] = useState<Record<string, ChipState>>({});
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  const picked = Object.values(marks).filter((s) => s !== 'idle').length;
+  const tierCount = climbs.filter(inTier).length;
+
+  return (
+    <>
       <header
         className="shrink-0 touch-none px-4 pt-2 pb-3 lg:touch-auto lg:px-6 lg:pt-6"
-        onPointerDown={(e) => !wide && drag.start(e)}
+        onPointerDown={onDragStart}
       >
         <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 bg-hair-strong lg:hidden" />
         <div className="flex items-start justify-between gap-3">
-          <h2 id={titleId} className="vekt-display text-[44px] uppercase lg:text-[72px]">
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="vekt-display text-[44px] uppercase outline-none lg:text-[72px]">
             {wall.name}
           </h2>
           <button
@@ -180,6 +212,6 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, onClose }: Props)
           Logging opens with sign-in, coming next. Taps here aren’t saved yet.
         </p>
       </footer>
-    </motion.section>
+    </>
   );
 }

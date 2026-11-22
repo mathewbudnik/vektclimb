@@ -43,7 +43,7 @@ const WALLS_SQL = `
          s.id AS set_id, s.status, s.started_at, s.fresh_progress, s.fresh_target
   FROM walls w
   LEFT JOIN sets s ON s.id = (
-    SELECT id FROM sets WHERE wall_id = w.id AND status != 'archived' ORDER BY started_at DESC LIMIT 1)
+    SELECT id FROM sets WHERE wall_id = w.id AND status != 'archived' ORDER BY started_at DESC, id DESC LIMIT 1)
   WHERE w.gym_id = ?
   ORDER BY w.display_order`;
 
@@ -54,44 +54,60 @@ const CLIMBS_SQL = `
   WHERE w.gym_id = ? AND s.status != 'archived' AND c.removed_at IS NULL
   ORDER BY s.wall_id, c.spatial_index`;
 
+/** The slice of the gym config the client uses. Anti-abuse thresholds stay server-side. */
+function publicConfig(configJson: string): GymPayload['gym']['config'] {
+  const cfg = JSON.parse(configJson) as GymPayload['gym']['config'];
+  return { tierBands: cfg.tierBands };
+}
+
 export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPayload> {
-  const [walls, climbs] = await Promise.all([
+  const [wallRows, climbRows] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
     db.prepare(CLIMBS_SQL).bind(gym.id).all<ClimbRow>(),
   ]);
+  const walls: GymWall[] = [];
+  for (const w of wallRows.results) {
+    const polyline = JSON.parse(w.polyline_json) as Pt[];
+    if (!Array.isArray(polyline) || polyline.length < 2) {
+      // One bad outline must not take the whole map down.
+      console.warn(`gym ${gym.slug}: skipping wall ${w.id}, polyline has ${polyline?.length ?? 0} points`);
+      continue;
+    }
+    walls.push({
+      id: w.id,
+      name: w.name,
+      regionId: w.region_id,
+      polyline,
+      labelAt: w.label_at_json ? (JSON.parse(w.label_at_json) as Pt) : null,
+      iso: JSON.parse(w.iso_geometry_json) as IsoWall,
+      prism: buildIsoPrism(polyline, WALL_HEIGHT),
+      setId: w.set_id,
+      setStatus: w.status ?? 'stripped',
+      setStartedAt: w.started_at,
+      freshProgress: w.fresh_progress ?? 0,
+      freshTarget: w.fresh_target,
+    });
+  }
+  const kept = new Set(walls.map((w) => w.id));
   return {
-    gym: { slug: gym.slug, name: gym.name, config: JSON.parse(gym.config_json) },
-    walls: walls.results.map((w): GymWall => {
-      const polyline = JSON.parse(w.polyline_json) as Pt[];
-      return {
-        id: w.id,
-        name: w.name,
-        regionId: w.region_id,
-        polyline,
-        labelAt: w.label_at_json ? (JSON.parse(w.label_at_json) as Pt) : null,
-        iso: JSON.parse(w.iso_geometry_json) as IsoWall,
-        prism: buildIsoPrism(polyline, WALL_HEIGHT),
-        setId: w.set_id,
-        setStatus: w.status ?? 'stripped',
-        setStartedAt: w.started_at,
-        freshProgress: w.fresh_progress ?? 0,
-        freshTarget: w.fresh_target,
-      };
-    }),
-    climbs: climbs.results.map(
-      (c): GymClimb => ({
-        id: c.id,
-        wallId: c.wall_id,
-        setId: c.set_id,
-        grade: c.grade_label,
-        gradeNumeric: c.grade_numeric,
-        holdColor: c.hold_color,
-        holdColor2: c.hold_color2,
-        spatialIndex: c.spatial_index,
-        isFeature: c.is_feature === 1,
-        faName: c.fa_name,
-      }),
-    ),
+    gym: { slug: gym.slug, name: gym.name, config: publicConfig(gym.config_json) },
+    walls,
+    climbs: climbRows.results
+      .filter((c) => kept.has(c.wall_id))
+      .map(
+        (c): GymClimb => ({
+          id: c.id,
+          wallId: c.wall_id,
+          setId: c.set_id,
+          grade: c.grade_label,
+          gradeNumeric: c.grade_numeric,
+          holdColor: c.hold_color,
+          holdColor2: c.hold_color2,
+          spatialIndex: c.spatial_index,
+          isFeature: c.is_feature === 1,
+          faName: c.fa_name,
+        }),
+      ),
   };
 }
 
