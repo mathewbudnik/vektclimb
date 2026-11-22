@@ -31,9 +31,18 @@ export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
 
 const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
 
-export function useGymLive(slug: string): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; connected: boolean } {
+/**
+ * `lastUpdate`: when a snapshot, diff or poll was last applied (0 before the first). `keepPolling`
+ * (the TV) polls /state even while the socket is up, so a half-open socket can't pass for fresh data.
+ */
+export function useGymLive(
+  slug: string,
+  opts: { keepPolling?: boolean } = {},
+): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; connected: boolean; lastUpdate: number } {
+  const keepPolling = opts.keepPolling ?? false;
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connected, setConnected] = useState(false);
+  const [lastUpdate, setLastUpdate] = useState(0);
 
   useEffect(() => {
     let closed = false;
@@ -48,7 +57,10 @@ export function useGymLive(slug: string): { layers: Map<string, LayerStateDTO>; 
         const res = await fetch(stateUrl(slug));
         if (!res.ok) return;
         const body = (await res.json()) as GymState;
-        if (!closed && Array.isArray(body.layers)) setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf }));
+        if (!closed && Array.isArray(body.layers)) {
+          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf }));
+          setLastUpdate(Date.now());
+        }
       } catch {
         /* offline: the next poll or reconnect tries again */
       }
@@ -76,7 +88,7 @@ export function useGymLive(slug: string): { layers: Map<string, LayerStateDTO>; 
         up = true;
         retry = 0;
         setConnected(true);
-        stopPolling();
+        if (!keepPolling) stopPolling();
       };
       ws.onmessage = (e) => {
         let msg: LiveMessage;
@@ -87,7 +99,10 @@ export function useGymLive(slug: string): { layers: Map<string, LayerStateDTO>; 
         }
         // A new, reset or flipped set changes which layers exist: take a fresh snapshot.
         if (msg.type === 'set') void fetchState();
-        else setLive((s) => applyLive(s, msg));
+        else {
+          setLive((s) => applyLive(s, msg));
+          setLastUpdate(Date.now());
+        }
       };
       ws.onclose = () => {
         ws = null;
@@ -117,7 +132,7 @@ export function useGymLive(slug: string): { layers: Map<string, LayerStateDTO>; 
       stopPolling();
       ws?.close();
     };
-  }, [slug]);
+  }, [slug, keepPolling]);
 
-  return { layers: live.layers, flips: live.flips, connected };
+  return { layers: live.layers, flips: live.flips, connected, lastUpdate };
 }

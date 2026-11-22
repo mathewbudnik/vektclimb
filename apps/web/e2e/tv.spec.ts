@@ -15,17 +15,27 @@ const LAYERS = [layer('Arch', 'Ada'), layer('Portside', 'Bo', { heldPct: 0.52, c
 
 test.skip(({ viewport }) => (viewport?.width ?? 0) < 1920, 'the TV page is built for 1920×1080');
 
-async function serve(page: Page) {
-  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
-  await page.route('**/api/gyms/sst/state', (r) =>
-    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: LAYERS, asOf: Date.now() }) }),
+type Feed = { stateOk: boolean; gymFails: number };
+
+/** `feed.stateOk` false makes /state fail (no polling data); `gymFails` fails that many /api/gyms/sst calls first. */
+async function serve(page: Page, feed: Feed = { stateOk: true, gymFails: 0 }) {
+  await page.route('**/api/gyms/sst', (r) =>
+    feed.gymFails-- > 0 ? r.fulfill({ status: 500, body: 'no' }) : r.fulfill({ contentType: 'application/json', body: fixture }),
   );
-  // The socket never opens: the page must cope on polling alone.
+  await page.route('**/api/gyms/sst/state', (r) =>
+    feed.stateOk
+      ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: LAYERS, asOf: Date.now() }) })
+      : r.fulfill({ status: 503, body: 'no' }),
+  );
+}
+
+async function closedSocket(page: Page) {
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
 }
 
 test('fits 1920×1080 with no scrollbar and no tab bar', async ({ page }) => {
   await serve(page);
+  await closedSocket(page);
   await page.goto('/tv/sst');
   await expect(page.getByTestId('tv-tier')).toHaveText('BASE');
   const m = await page.evaluate(() => {
@@ -42,6 +52,7 @@ test('fits 1920×1080 with no scrollbar and no tab bar', async ({ page }) => {
 test('the tier label changes every 20 s', async ({ page }) => {
   await page.clock.install();
   await serve(page);
+  await closedSocket(page);
   await page.goto('/tv/sst');
   const tier = page.getByTestId('tv-tier');
   await expect(tier).toHaveText('BASE');
@@ -51,14 +62,42 @@ test('the tier label changes every 20 s', async ({ page }) => {
   await expect(tier).toHaveText('PRIME');
 });
 
-test('shows SIGNAL LOST // RETRYING when the live socket stays down for 2 min', async ({ page }) => {
+test('a closed socket alone is not SIGNAL LOST while polling still delivers', async ({ page }) => {
   await page.clock.install();
   await serve(page);
+  await closedSocket(page);
   await page.goto('/tv/sst');
   await expect(page.getByTestId('tv-tier')).toBeVisible();
+  await page.clock.runFor(150_000);
   await expect(page.getByText('SIGNAL LOST')).toHaveCount(0);
+});
+
+test('an open but silent socket with no polling data shows SIGNAL LOST after 2 min, and clears when data returns', async ({ page }) => {
+  const feed: Feed = { stateOk: true, gymFails: 0 };
+  await page.clock.install();
+  await serve(page, feed);
+  // Accepts the connection, then says nothing: a half-open socket.
+  await page.routeWebSocket('**/api/gyms/sst/live', () => {});
+  await page.goto('/tv/sst');
+  await expect(page.getByTestId('tv-tier')).toBeVisible();
+  feed.stateOk = false;
   await page.clock.runFor(60_000);
   await expect(page.getByText('SIGNAL LOST')).toHaveCount(0);
-  await page.clock.runFor(61_000);
+  await page.clock.runFor(100_000);
   await expect(page.getByText('SIGNAL LOST // RETRYING')).toBeVisible();
+  feed.stateOk = true;
+  await page.clock.runFor(31_000);
+  await expect(page.getByText('SIGNAL LOST')).toHaveCount(0);
+  await expect(page.getByText(/^LIVE/)).toBeVisible();
+});
+
+test('a failed first gym load retries and the map renders', async ({ page }) => {
+  await page.clock.install();
+  await serve(page, { stateOk: true, gymFails: 1 });
+  await closedSocket(page);
+  await page.goto('/tv/sst');
+  await expect(page.getByTestId('tv-tier')).toBeVisible();
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(0);
+  await page.clock.runFor(1_500);
+  await expect(page.locator('[data-layer="base"] [data-wall-id]').first()).toBeVisible();
 });

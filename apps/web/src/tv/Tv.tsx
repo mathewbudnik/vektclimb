@@ -14,6 +14,7 @@ import { fetchGym } from '../screens/Map';
 const SLUG = 'sst';
 export const CYCLE_MS = 20_000;
 export const STALE_MS = 120_000;
+const GYM_REFRESH_MS = 600_000;
 
 // Crews (Task 16), fresh sets and FA (Task 13) arrive later; until then these render empty states.
 export type TvCrew = { id: string; name: string; points: number };
@@ -41,13 +42,14 @@ export function topHolders(layers: LayerStateDTO[]): Record<TierName, { name: st
 
 const clock = (d: Date) => d.toTimeString().slice(0, 8);
 
-function useNow(): Date {
+/** Its own component: the 1 s tick re-renders only this, not the map. */
+function Clock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
-  return now;
+  return <>{clock(now)}</>;
 }
 
 /** Steps through the tiers on a timer. */
@@ -60,17 +62,14 @@ function useTierCycle(): TierName {
   return TIERS[i]!;
 }
 
-/** True once the live socket has been down for STALE_MS (counted from mount, if it never opens). */
-function useSignalLost(connected: boolean): boolean {
+/** True once no snapshot, diff or poll has landed for STALE_MS (counted from mount, if none ever does). */
+function useSignalLost(lastUpdate: number): boolean {
   const [lost, setLost] = useState(false);
   useEffect(() => {
-    if (connected) {
-      setLost(false);
-      return;
-    }
+    setLost(false);
     const t = setTimeout(() => setLost(true), STALE_MS);
     return () => clearTimeout(t);
-  }, [connected]);
+  }, [lastUpdate]);
   return lost;
 }
 
@@ -90,11 +89,15 @@ const Empty = ({ children }: { children: string }) => (
 );
 
 export function TvView({ crews = [], fresh = [], fa = [] }: Extras) {
-  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
-  const live = useGymLive(SLUG);
+  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym,
+    retry: true,
+    retryDelay: (n) => Math.min(1_000 * 2 ** n, 30_000),
+    refetchInterval: GYM_REFRESH_MS,
+    refetchIntervalInBackground: true,
+  });
+  const live = useGymLive(SLUG, { keepPolling: true });
   const tier = useTierCycle();
-  const lost = useSignalLost(live.connected);
-  const now = useNow();
+  const lost = useSignalLost(live.lastUpdate);
 
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
   const holders = useMemo(() => topHolders(layers), [layers]);
@@ -127,7 +130,7 @@ export function TvView({ crews = [], fresh = [], fa = [] }: Extras) {
             ) : (
               <p className="flex items-center gap-3 text-[28px] tracking-[0.06em]">
                 <span aria-hidden="true" className="tv-live size-3 bg-vermilion" />
-                LIVE {clock(now)}
+                LIVE <Clock />
               </p>
             )}
           </div>

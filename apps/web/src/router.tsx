@@ -21,7 +21,7 @@ function Shell() {
   }, [theme]);
 
   // The TV is a bare wall display: no tab bar, no log queue.
-  if (pathname.startsWith('/tv')) {
+  if (pathname === '/tv' || pathname.startsWith('/tv/')) {
     return (
       <MotionConfig reducedMotion="user">
         <DitherDefs />
