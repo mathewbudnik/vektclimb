@@ -109,6 +109,32 @@ I checked every screen in the browser after the MAP push. MAP is clean. STACK, P
 - **Check: STACK becomes one sentence instead of a dashboard** ("In Core you hold 64% of the gym: 6 walls, one contested and one fading."). Its planes print held walls in cobalt or vermilion, since you asked for more colour there. The animation stays.
 - **The CREW roster bars were vermilion for your own crew.** That breaks the ink rule (your crew is cobalt). The bars go, and the counts turn cobalt.
 
+### Identity pass: done and reviewed
+
+All four tasks (shell, STACK, PROFILE, CREW/TV/onboarding) are on `map-flow`, `7d2b3e6..428e244`. The final review (Sonnet) found 0 critical and 2 important issues, both fixed in `428e244`: the TV crews panel now counts distinct walls, and the generated `tsconfig.tsbuildinfo` is no longer tracked.
+
+Rulings I made in this pass:
+
+1. **Check:** screen titles are sentence-case Hanken ("Map", "Stack", "Crew", "Profile"), and Archivo and Plex are gone app-wide. If wrong, it costs the big condensed titles, if you miss them.
+2. A `live.spec` focus-label test was retargeted to Portside, because the taller map pushed Arch's label to its fallback. The assertion stays strict. If wrong, it costs nothing.
+3. STACK on mobile reserves space below the "sign in" link, so the planes don't jump when the sentence changes length. If wrong, it costs some empty space under short sentences.
+4. The CREW header counts distinct walls ("Low Tide holds 6 walls across 2 tiers."), not layers. If wrong, the number differs from the crew score, which still drives the ranking.
+5. The colour squares were removed from the since-last-visit replay, because the caption already says lost or contested. The dead `.vekt-mono` class was removed too.
+6. The TV crews panel counts distinct held units (a wall or a region), the same way CREW does.
+
+**Check:** the "VEKT" wordmark on onboarding and the "SST" gym label in the header are the only all-caps text left. I kept both as names.
+
+Minor follow-ups, not blocking:
+- "Roster 4" and "Since your last visit 5" show bare counts in headings. They need a unit, or no count.
+- `font-bold` is used, but only Hanken 400/500/600 are loaded.
+- `tabular-nums` should be set once on `html`.
+- Profile champion banners are filled vermilion, but they are yours, so they should be cobalt.
+- The tells sweep doesn't check uppercase text.
+- `ChipState` and `nextChipState` should be renamed.
+- `LogButton.tsx` is dead.
+- The roster is matched by display name, so the worker should send a `userId` with held walls.
+- The STACK tier underline is 2.96:1 on obsidian.
+
 ### Screenshots after the identity pass
 
 - Every screen's checkpoint shots were retaken with the new header and tabs. The exceptions are `04-log-*` and `14-map-log-*`, which still show the old chrome: `log-shots.spec` is stale (8/8 fail), and the `14-*` pair was a one-off shot from MAP Task 7 that no spec writes. Follow-up: rewrite `log-shots.spec` against the current wall sheet and fold the 14 shots into it.
