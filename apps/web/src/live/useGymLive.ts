@@ -1,7 +1,7 @@
 // Live gym state: a WebSocket to the GymRoom (snapshot, then diffs) with reconnect backoff.
 // While the socket is down it polls /state every 30 s, so the map is never more than that stale.
 import type { GymState, LayerStateDTO, LiveMessage } from '@vekt/shared';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type LiveState = {
   layers: Map<string, LayerStateDTO>;
@@ -38,11 +38,13 @@ const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
 export function useGymLive(
   slug: string,
   opts: { keepPolling?: boolean } = {},
-): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; connected: boolean; lastUpdate: number } {
+): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; connected: boolean; lastUpdate: number; refetch: () => Promise<void> } {
   const keepPolling = opts.keepPolling ?? false;
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connected, setConnected] = useState(false);
   const [lastUpdate, setLastUpdate] = useState(0);
+  const refetchRef = useRef<() => Promise<void>>(async () => {});
+  const refetch = useCallback(() => refetchRef.current(), []);
 
   useEffect(() => {
     let closed = false;
@@ -65,6 +67,7 @@ export function useGymLive(
         /* offline: the next poll or reconnect tries again */
       }
     };
+    refetchRef.current = fetchState;
     const startPolling = () => {
       if (pollTimer) return;
       void fetchState();
@@ -134,5 +137,5 @@ export function useGymLive(
     };
   }, [slug, keepPolling]);
 
-  return { layers: live.layers, flips: live.flips, connected, lastUpdate };
+  return { layers: live.layers, flips: live.flips, connected, lastUpdate, refetch };
 }

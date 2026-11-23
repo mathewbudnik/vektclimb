@@ -8,9 +8,13 @@ import { useLayoutEffect, useRef } from 'react';
 import { haptic } from '../design/haptics';
 import { springEase } from '../design/spring';
 import type { Prediction } from '../map/logReaction';
+import { RESERVE_TOP } from '../map/geometry';
 import { toScreen, type TierName, type View } from '../map/model';
 
 export const PAYOFF_MS = 900;
+
+/** The tally's bottom edge never rises above this: it stays under the tier tabs (the map reserves RESERVE_TOP for them). */
+const MIN_TOP = RESERVE_TOP + 34;
 
 /** One LOG on a wall: the points, and what the reaction on the map needs (the band's climb and colour, and what the log does to the wall). */
 export type PayoffRun = Prediction & { id: number; wallId: string; points: number };
@@ -89,9 +93,13 @@ export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
       <div
         ref={tally}
         className="absolute -translate-x-1/2 -translate-y-full"
-        style={{ left: tx, top: ty + (reduced ? 0 : lift) - 10, opacity: 0 }}
+        style={{ left: tx, top: Math.max(MIN_TOP, ty + (reduced ? 0 : lift) - 10), opacity: 0 }}
       >
-        <span ref={num} className="vekt-mono block bg-fg px-2 py-1 text-[28px] leading-none font-medium tabular-nums text-bg">
+        <span
+          ref={num}
+          className="block text-[28px] leading-none font-semibold tabular-nums text-fg"
+          style={{ WebkitTextStroke: '5px var(--bg)', paintOrder: 'stroke fill' }}
+        >
           +0
         </span>
       </div>

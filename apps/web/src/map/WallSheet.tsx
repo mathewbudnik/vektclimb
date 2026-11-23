@@ -58,6 +58,8 @@ type Props = {
   onClose: () => void;
   /** LOG pressed: play the payoff and the map's reaction on this wall, from the locally predicted points and outcome. */
   onPayoff: (wallId: string, points: number, prediction: Prediction) => void;
+  /** The log's POST settled (any outcome): the map refetches the layers and retires a flood that was only a prediction. */
+  onSettled?: (wallId: string, status: LogOutcome['status']) => void;
 };
 
 const fmtDate = (ms: number) =>
@@ -113,7 +115,7 @@ function Sentence({ wall, layer, tier, viewer, perSend }: Pick<Props, 'wall' | '
  * A row's action cycles Log, Sent, Flash; the footer's Log saves the marked sends, plays the payoff
  * and syncs. Tapping a row lights that climb's tick on the wall. Signed-out players get a way in.
  */
-export function WallSheet({ wall, climbs, tier, inTier, layer, bands, perSend, viewer, picked, onPick, onClose, onPayoff }: Props) {
+export function WallSheet({ wall, climbs, tier, inTier, layer, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -173,6 +175,7 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, perSend, v
         onPick={onPick}
         onClose={onClose}
         onPayoff={onPayoff}
+        onSettled={onSettled}
         titleId={titleId}
         onDragStart={(e) => !wide && drag.start(e)}
       />
@@ -247,6 +250,7 @@ function SheetContent({
   onPick,
   onClose,
   onPayoff,
+  onSettled,
   titleId,
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
@@ -290,6 +294,7 @@ function SheetContent({
     const outcome: LogOutcome = await log(
       picks.map(({ climb, isFlash }) => ({ clientId: crypto.randomUUID(), climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
     ).catch(() => ({ status: 'failed' }) as const);
+    onSettled?.(wall.id, outcome.status);
     setResult(
       outcome.status === 'synced'
         ? // The server's number replaces the prediction, quietly.

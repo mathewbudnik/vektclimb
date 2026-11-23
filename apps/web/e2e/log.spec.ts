@@ -10,12 +10,12 @@ const json = (r: Route, body: unknown, status = 200) =>
   r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 /** Signed-in, profile done, and a /api/log that marks sends without a position unverified. */
-async function mockApi(page: Page, layers: unknown[] = []) {
+async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
   const posts: LogRequest[] = [];
   /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
   const net = { offline: false, user: 'u1', status: 200 };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
-  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers, asOf: 1 }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1 }));
   await page.route('**/api/me', (r) =>
     json(r, {
       id: net.user,
@@ -270,6 +270,20 @@ test.describe('the log reaction', () => {
     expect(offsets.walls.every((t) => t === '')).toBe(true);
     expect(offsets.waves).toBe(0);
     expect(await page.locator('[data-layer="base"] [data-band]').count()).toBe(2);
+  });
+
+  test('the server answers: the sheet sentence shows the new truth and the predicted flood is gone', async ({ page }) => {
+    let logged = false;
+    const youHold = [{ ...heldByRival[0]!, holder: { userId: 'u1', displayName: 'Moss Back' }, standings: [{ userId: 'u1', displayName: 'Moss Back', live: 200 }] }];
+    await mockApi(page, () => (logged ? youHold : [{ ...heldByRival[0]!, standings: [{ userId: 'rival', displayName: 'Ana', live: 150 }] }]));
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await expect(sheet.locator('[data-race]')).toContainText('Ana holds it');
+    logged = true;
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(sheet.locator('[data-race]')).toContainText('You hold it with 2 sends');
+    await page.waitForTimeout(2200);
+    await expect(page.locator('[data-flood]')).toHaveCount(0);
   });
 
   test('a send the rival still outranks leaves no flood, and reduced motion prints the band without a wave', async ({ page }) => {

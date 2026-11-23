@@ -44,6 +44,8 @@ type Props = {
   /** The LOG payoff playing on a wall, if any. */
   payoff?: PayoffRun | null;
   onPayoffDone?: () => void;
+  /** A log on this wall settled (its POST answered, and the layers were refetched when it synced). */
+  settled?: { seq: number; wallId: string } | null;
   /** The climb picked in the sheet: its tick is emphasised on the wall. */
   pickedClimbId?: string | null;
   /** Read-only TV mode: no gestures, no FIT control, fitted to its whole box. */
@@ -229,7 +231,7 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false, viewer: viewerProp, pickedClimbId = null }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -577,6 +579,9 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     if (screens.length === 0) return drop();
     gsap.to(screens, { opacity: 0, duration: 0.15, ease: 'none', overwrite: true, onComplete: drop });
   }, []);
+  /** A reaction is playing; a flood to retire waits for its end. */
+  const running = useRef(false);
+  const retireAfter = useRef(new Set<string>());
   const floodTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => () => {
     endLog();
@@ -649,9 +654,26 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       plates: all(`[data-wall-id="${esc}"] [data-fk][data-ink="both"] polygon[fill="url(#ht-d-c)"]`),
       rings: lead && trail ? { lead, trail, origin: here } : undefined,
       reduced,
-      onDone: () => setRx((r) => ({ ...r, wave: null, flood: run.flip ? r.flood : r.flood.filter((x) => x !== run.wallId) })),
+      onDone: () => {
+        running.current = false;
+        setRx((r) => ({ ...r, wave: null, flood: run.flip ? r.flood : r.flood.filter((x) => x !== run.wallId) }));
+        for (const id of retireAfter.current) retireFlood(id);
+        retireAfter.current.clear();
+      },
     });
+    running.current = true;
   }, [rx.seq]);
+
+  // The server answered: the flood that was only a prediction gives way to the true render (the live layers, already refetched), in 150 ms.
+  useEffect(() => {
+    if (!settled) return;
+    const w = payload.walls.find((x) => x.id === settled.wallId);
+    const key = w ? (layerFor(w.id, w.regionId)?.key ?? `${w.id}:${tier}`) : '';
+    predicted.current.delete(key);
+    clearTimeout(floodTimers.current.get(settled.wallId));
+    if (running.current) retireAfter.current.add(settled.wallId);
+    else retireFlood(settled.wallId);
+  }, [settled?.seq]);
 
   // The flood that stayed retires when the server's layer says you hold the wall (the same flip, no wipe), and on a tier change.
   useEffect(() => {

@@ -91,6 +91,17 @@ export function MapScreen() {
     [],
   );
   const endPayoff = useCallback(() => setPayoff(null), []);
+  /** A log's POST settled. Synced: take the server's layers first. Queued or failed: there is no news, so the prediction retires at once. */
+  const [settled, setSettled] = useState<{ seq: number; wallId: string } | null>(null);
+  const settleSeq = useRef(0);
+  const { refetch } = live;
+  const onSettled = useCallback(
+    async (wallId: string, status: string) => {
+      if (status === 'synced') await refetch();
+      setSettled({ seq: ++settleSeq.current, wallId });
+    },
+    [refetch],
+  );
   const wide = useWide();
 
   // Since-last-visit replay: it borrows the tier switch and the flip wipe, then puts the tier back.
@@ -172,6 +183,7 @@ export function MapScreen() {
           onSelectWall={setSelected}
           payoff={payoff}
           onPayoffDone={endPayoff}
+          settled={settled}
           viewer={viewer}
           pickedClimbId={picked}
         />
@@ -198,6 +210,7 @@ export function MapScreen() {
               onPick={setPicked}
               onClose={close}
               onPayoff={startPayoff}
+              onSettled={onSettled}
             />
           )}
         </AnimatePresence>
