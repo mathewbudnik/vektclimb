@@ -13,6 +13,8 @@ export type LiveState = {
 
 export const POLL_MS = 30_000;
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
+/** While /state is failing, retry at these gaps (the last repeats) whether or not the socket is up: a quiet gym sends nothing to clear the notice. */
+export const RECOVER_MS = [5_000, 10_000, 20_000, 30_000];
 
 export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map(), territory: null });
 
@@ -60,12 +62,21 @@ export function useGymLive(
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     let up = false;
+    let recoverTimer: ReturnType<typeof setTimeout> | undefined;
+    let misses = 0;
+
+    const failedAgain = () => {
+      if (closed) return;
+      setFailed(true);
+      clearTimeout(recoverTimer);
+      recoverTimer = setTimeout(() => void fetchState(), RECOVER_MS[Math.min(misses++, RECOVER_MS.length - 1)]);
+    };
 
     const fetchState = async () => {
       try {
         const res = await fetch(stateUrl(slug));
         if (!res.ok) {
-          if (!closed) setFailed(true);
+          failedAgain();
           return;
         }
         const body = (await res.json()) as GymState;
@@ -73,10 +84,12 @@ export function useGymLive(
           setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, territory: body.territory, sides: body.sides, timeZone: body.timeZone }));
           setLastUpdate(Date.now());
           setFailed(false);
+          clearTimeout(recoverTimer);
+          misses = 0;
         }
       } catch {
-        /* offline: the next poll or reconnect tries again */
-        if (!closed) setFailed(true);
+        /* offline: the recovery timer (and the poll, while the socket is down) tries again */
+        failedAgain();
       }
     };
     refetchRef.current = fetchState;
@@ -117,7 +130,10 @@ export function useGymLive(
         else {
           setLive((s) => applyLive(s, msg));
           setLastUpdate(Date.now());
+          // A live socket is live data, so a message clears `failed` even when the last /state request failed.
           setFailed(false);
+          clearTimeout(recoverTimer);
+          misses = 0;
         }
       };
       ws.onclose = () => {
@@ -145,6 +161,7 @@ export function useGymLive(
     return () => {
       closed = true;
       clearTimeout(retryTimer);
+      clearTimeout(recoverTimer);
       stopPolling();
       ws?.close();
     };

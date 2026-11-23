@@ -299,7 +299,8 @@ test('offline with no cache shows the floor and Try again', async ({ page }) => 
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
   await dropGym(page);
   await page.goto('/');
-  await expect(page.getByText(/Can.t reach VEKT\./)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Can’t reach VEKT. Check your connection and try again.', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-offline]')).not.toContainText(/\d:\d\d/); // no time to give
   await expect(page.locator('[data-floor-lines] polyline').first()).toBeAttached();
   await expect(page.locator(wallEls)).toHaveCount(0);
   await expect(page.getByText('Still loading the map')).toHaveCount(0);
@@ -343,6 +344,22 @@ test('only /state failing still says the map may be out of date', async ({ page 
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText(/Can.t reach VEKT/)).toHaveCount(0);
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '1');
+});
+
+test('a /state failure with the socket up clears itself once /state answers', async ({ page }) => {
+  let down = true;
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
+  await page.route('**/api/gyms/sst/state', (r) =>
+    down ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }),
+  );
+  await page.routeWebSocket('**/api/gyms/sst/live', () => {}); // the socket opens and stays quiet
+  await page.goto('/');
+  await expect(page.locator(wallEls)).toHaveCount(gym.walls.length);
+  await expect(page.getByText(/Can.t reach VEKT/)).toBeVisible({ timeout: 10_000 });
+  down = false;
+  // The first recovery retry is 5 s after the failure; no user action.
+  await expect(page.getByText(/Can.t reach VEKT/)).toHaveCount(0, { timeout: 12_000 });
   await expect(page.locator(WALLS)).toHaveCSS('opacity', '1');
 });
 

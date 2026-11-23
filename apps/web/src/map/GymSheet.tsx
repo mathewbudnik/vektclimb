@@ -55,7 +55,7 @@ type Props = {
   onArea: (id: string | null) => void;
   onWall: (id: string) => void;
   /** No connection: the sheet says when this map is from and offers a retry, in place of the territory. */
-  offline?: { since: number; onRetry: () => void };
+  offline?: { since: number | null; onRetry: () => void };
   /** The first of the month with nothing held: the sheet says so, then lists the newest sets. */
   firstDay?: { month: string; band: string; fresh: { wall: GymWall; n: number }[] };
   /** The map's load-in is still running: the sheet's text waits, then follows with a slower stagger. */

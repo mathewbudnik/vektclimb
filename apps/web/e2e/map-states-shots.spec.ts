@@ -44,8 +44,7 @@ test('shot offline with a cached map', async ({ page }, info) => {
   await shot(page, 'offline-cached');
 });
 
-test('shot offline with a wall sheet open', async ({ page }, info) => {
-  phoneOnly(info);
+test('shot offline with a wall sheet open', async ({ page }) => {
   await mockAreas(page);
   await page.goto('/');
   await page.locator(walls).first().waitFor();
