@@ -299,7 +299,12 @@ test.describe('the log reaction', () => {
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+    // The band and the wave mount together; the wave leaving marks the end of the reaction.
     await expect(page.locator('[data-wave]')).toHaveCount(0);
-    await expect(page.locator('[data-flood]')).toHaveCount(0);
+    // Only then: no flood, and none arrives late.
+    for (let i = 0; i < 5; i++) {
+      await expect(page.locator('[data-flood]')).toHaveCount(0);
+      await page.waitForTimeout(100);
+    }
   });
 });
