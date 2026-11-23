@@ -3,12 +3,15 @@
 // every side of every wall (the turned-away ones `display: none`) when a turn starts and again when it
 // settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
 import type { Face } from '@vekt/geometry';
+import { bandQuad } from './logReaction';
 import { facesRight, faceStyle, flatStyle, type Inks } from './print';
 import type { PlacedWall } from './viewWalls';
 
 type FaceDom = {
   g: Element;
   polys: Element[];
+  /** Log-reaction bands on this face: their polygons and the span along the face. */
+  bands: Array<{ polys: Element[]; t0: number; t1: number }>;
   thin: Element | null;
   dense: Element | null;
   other: Element | null;
@@ -49,7 +52,11 @@ function indexWall(g: Element): Entry {
   for (const fg of faces?.querySelectorAll(':scope > [data-fk]') ?? []) {
     list.set(fg.getAttribute('data-fk')!, {
       g: fg,
-      polys: [...fg.querySelectorAll('polygon')],
+      polys: [...fg.querySelectorAll('polygon:not([data-band-poly])')],
+      bands: [...fg.querySelectorAll('[data-band]')].map((b) => {
+        const [t0, t1] = b.getAttribute('data-band-t')!.split(' ').map(Number);
+        return { polys: [...b.querySelectorAll('polygon')], t0: t0!, t1: t1! };
+      }),
       thin: fg.querySelector('[data-p="thin"]'),
       dense: fg.querySelector('[data-p="dense"]'),
       other: fg.querySelector('[data-p="other"]'),
@@ -120,6 +127,10 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
     order += `${f.key} `;
     const p = pointsOf(f);
     for (const el of fd.polys) el.setAttribute('points', p);
+    for (const b of fd.bands) {
+      const q = pointsOf({ ...f, pts: bandQuad(f.pts, b.t0, b.t1) });
+      for (const el of b.polys) el.setAttribute('points', q);
+    }
     if (!f.cap && fd.ink) {
       const right = facesRight(f);
       if (right !== fd.right || fd.flat !== flat) {

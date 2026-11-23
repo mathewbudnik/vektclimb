@@ -5,7 +5,8 @@ import { memo, useEffect, useRef } from 'react';
 import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
 import { layerMood, mutedOpacity, type TierName } from './model';
-import { PrintFace, PrintTop, inkFor, type Viewer } from './print';
+import { bandQuad, type Band } from './logReaction';
+import { PrintFace, PrintTop, bandScreenId, inkFor, type Viewer } from './print';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -40,7 +41,37 @@ type Props = {
   dimmed?: boolean;
   /** The climb picked in the sheet: its tick prints larger. */
   pickedClimbId?: string | null;
+  /** Bands the log reaction printed on this wall, each on one face. */
+  bands?: Band[];
+  /** Your ink's flood screen sits over the faces (the log reaction's, until the server confirms the flip). */
+  flood?: boolean;
+  /** The server flipped this wall unpredicted just after a log here: a 150 ms cross-fade, not the wipe. */
+  quietFlip?: boolean;
 };
+
+/** The clip the flood sweeps up: a rect over the wall's faces, moved by transform. */
+function FloodClip({ id, faces }: { id: string; faces: Face[] }) {
+  const all = faces.flatMap((f) => f.pts);
+  const [x0, y0] = [Math.min(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1]))];
+  const [x1, y1] = [Math.max(...all.map((p) => p[0])), Math.max(...all.map((p) => p[1]))];
+  return (
+    <clipPath id={id}>
+      <rect data-flood-clip x={x0 - 2} y={y0 - 2} width={x1 - x0 + 4} height={y1 - y0 + 4} />
+    </clipPath>
+  );
+}
+
+/** A climb's band: paper, its hold colour as a halftone screen, a 1 px edge. Kept on its face through every turn. */
+function BandMark({ band, face }: { band: Band; face: Face }) {
+  const p = bandQuad(face.pts, band.t0, band.t1).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  return (
+    <g data-band={band.id} data-band-t={`${band.t0} ${band.t1}`} pointerEvents="none">
+      <polygon data-band-poly points={p} fill="#F4F3EE" />
+      <polygon data-band-poly points={p} fill={`url(#${bandScreenId(band.color)})`} />
+      <polygon data-band-poly points={p} fill="none" stroke="#141414" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+    </g>
+  );
+}
 
 /** FADING walls get hatching over the printed faces (spec §8.1). */
 const showFading = (wall: GymWall, layer: LayerStateDTO | undefined) => Boolean(layer) && wall.setStatus === 'turf' && layerMood(layer!) === 'FADING';
@@ -52,7 +83,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, pickedClimbId = null }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, pickedClimbId = null, bands, flood = false, quietFlip = false }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -66,12 +97,14 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
     const g = wipe.current;
     if (!g || prev.tier !== tier || flipSeq <= prev.seq) return;
     gsap.killTweensOf(g);
-    const tween = gsap.fromTo(g, { opacity: 1 }, { opacity: 0, duration: reduced ? 0.15 : 0.5, ease: reduced ? 'none' : 'steps(5)' });
+    const soft = reduced || quietFlip;
+    const tween = gsap.fromTo(g, { opacity: 1 }, { opacity: 0, duration: soft ? 0.15 : 0.5, ease: soft ? 'none' : 'steps(5)' });
     return () => {
       tween.kill();
       gsap.set(g, { opacity: 0 });
     };
   }, [flipSeq, tier, reduced]);
+  const clipId = `flood-${mode}-${wall.id}`;
 
   if (mode === 'shadow') {
     return (
@@ -122,6 +155,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
           strokeLinejoin="round"
         />
       )}
+      {flood && <FloodClip id={clipId} faces={faces} />}
       <g data-faces>
         {faces.map((f) =>
           f.cap ? (
@@ -135,6 +169,10 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
               {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
               {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
               {showFading(wall, layer) && <polygon data-hatch points={pts(f)} fill={HATCH} pointerEvents="none" />}
+              {flood && (
+                <polygon data-flood points={pts(f)} fill="url(#ht-d-c)" mask="url(#mUp)" clipPath={`url(#${clipId})`} opacity={0} pointerEvents="none" style={{ mixBlendMode: 'multiply' }} />
+              )}
+              {bands?.filter((b) => b.faceKey === f.key).map((b) => <BandMark key={b.id} band={b} face={f} />)}
             </g>
           ),
         )}

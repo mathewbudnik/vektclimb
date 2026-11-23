@@ -10,12 +10,12 @@ const json = (r: Route, body: unknown, status = 200) =>
   r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 /** Signed-in, profile done, and a /api/log that marks sends without a position unverified. */
-async function mockApi(page: Page) {
+async function mockApi(page: Page, layers: unknown[] = []) {
   const posts: LogRequest[] = [];
   /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
   const net = { offline: false, user: 'u1', status: 200 };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
-  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers, asOf: 1 }));
   await page.route('**/api/me', (r) =>
     json(r, {
       id: net.user,
@@ -198,5 +198,89 @@ test.describe('the session expired', () => {
     await expect(banner).toContainText('2 SENDS WAITING TO SYNC');
     await expect(banner.getByRole('link', { name: 'SIGN IN TO SYNC' })).toBeVisible();
     await expect(sheet.locator('[data-log-result]')).toContainText('queued');
+  });
+});
+
+// The log reaction: a rival holds the Arch with far more than two sends, so nothing flips and nothing stays on the wall.
+const arch = gym.walls.find((w) => w.name === 'Arch')!;
+const heldByRival = [
+  {
+    key: `${arch.id}:BASE`,
+    unit: arch.id,
+    unitKind: 'wall',
+    tier: 'BASE',
+    holder: { userId: 'rival', displayName: 'Ana' },
+    heldPct: 0.9,
+    contested: false,
+    fading: false,
+    standings: [{ userId: 'rival', displayName: 'Ana', live: 100_000 }],
+  },
+];
+/** The map's walls without the persistent bands (the one thing a log adds that a reload doesn't show). */
+const mapMarkup = (page: Page) =>
+  page.evaluate(() => {
+    const walls = document.querySelector('[data-layer="base"] [data-walls]')!.cloneNode(true) as Element;
+    walls.querySelectorAll('[data-band]').forEach((b) => b.remove());
+    return walls.outerHTML;
+  });
+
+test.describe('the log reaction', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+
+  test('log reaction ends in the same render as a fresh load', async ({ page }) => {
+    await mockApi(page, heldByRival);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+    await page.waitForTimeout(2000);
+    await sheet.getByRole('button', { name: 'Close wall' }).click(); // the sheet's wash is selection, not the reaction
+    await page.waitForTimeout(600);
+    const after = await mapMarkup(page);
+    // the wall's own copy carries a band, the layers it moved are back at rest
+    expect(await page.locator('[data-react] [data-flood], [data-react] [data-wall-id] [data-flood]').count()).toBe(0);
+    await page.reload();
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await page.waitForTimeout(500);
+    const fresh = await mapMarkup(page);
+    const at = [...after].findIndex((c, i) => c !== fresh[i]);
+    expect(at < 0 && after.length === fresh.length ? 'same' : `differs at ${at}: ${after.slice(Math.max(0, at - 120), at + 120)} <> ${fresh.slice(Math.max(0, at - 120), at + 120)}`).toBe('same');
+  });
+
+  test('two quick logs do not leave a wall offset', async ({ page }) => {
+    await mockApi(page, heldByRival);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    const log = sheet.getByRole('button', { name: /^log/i });
+    await log.click();
+    // a second send marked and logged while the first reaction is still playing
+    const rows = sheet.locator('button[data-state="idle"]');
+    await rows.first().click();
+    await page.waitForTimeout(150);
+    await log.click();
+    await page.waitForTimeout(2500);
+    const offsets = await page.evaluate(() => {
+      const moved = (e: Element) => e.getAttribute('transform') || e.getAttribute('data-svg-origin') || '';
+      const react = [...document.querySelectorAll('[data-react]')].map(moved);
+      const walls = [...document.querySelectorAll('[data-layer="base"] [data-walls] > [data-wall-id]')].map(moved);
+      const waves = document.querySelectorAll('[data-wave]').length;
+      return { react, walls, waves };
+    });
+    expect(offsets.react.every((t) => t === '')).toBe(true);
+    expect(offsets.walls.every((t) => t === '')).toBe(true);
+    expect(offsets.waves).toBe(0);
+    expect(await page.locator('[data-layer="base"] [data-band]').count()).toBe(2);
+  });
+
+  test('a send the rival still outranks leaves no flood, and reduced motion prints the band without a wave', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockApi(page, heldByRival);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+    await expect(page.locator('[data-wave]')).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await expect(page.locator('[data-flood]')).toHaveCount(0);
   });
 });

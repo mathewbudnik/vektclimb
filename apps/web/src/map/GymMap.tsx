@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { flushSync } from 'react-dom';
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
+import { endLog, placeBand, playLog, type Band } from './logReaction';
 import { SPRING_S, springEase } from '../design/spring';
 import { Compass, northDeg } from './Compass';
 import { FloorLines } from './FloorLines';
@@ -12,7 +13,7 @@ import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
 import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
-import { PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
+import { BandScreens, PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { useCamera } from './useCamera';
@@ -198,6 +199,27 @@ const MapPatterns = memo(function MapPatterns({ k }: { k: number }) {
 
 /** The screens depend on the zoom only, so a turn frame never rebuilds them. */
 const PrintPatterns = memo(PrintPatternsRaw);
+
+/** The wave's two rings on the floor: the plan circle at the wave's full radius, as dots that keep their size on screen. The log reaction scales them out. */
+const WaveRings = memo(function WaveRings({ wave, angle }: { wave: Wave; angle: number }) {
+  const at = project({ angle });
+  const ring = Array.from({ length: 72 }, (_, i) => {
+    const a = (i / 72) * 2 * Math.PI;
+    const [x, y] = at(wave.centre[0] + wave.R * Math.cos(a), wave.centre[1] + wave.R * Math.sin(a));
+    return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join('');
+  const dots = { d: `${ring}Z`, fill: 'none', strokeWidth: 4, strokeLinecap: 'round' as const, strokeDasharray: '0 7', vectorEffect: 'non-scaling-stroke' as const, opacity: 0, pointerEvents: 'none' as const };
+  return (
+    <g data-wave aria-hidden="true">
+      <path data-wave-lead stroke="#2B59C3" {...dots} />
+      <path data-wave-trail stroke="#141414" {...dots} />
+    </g>
+  );
+});
+
+/** What the map keeps of the log reactions: the bands printed this session, the flood that stays until the server confirms a flip, and the wave in flight. */
+type Wave = { R: number; centre: Pt };
+type Reaction = { seq: number; bands: Band[]; flood: string[]; wave: Wave | null };
 
 const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
 
@@ -519,6 +541,130 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     return { text: w.name, at: tag ? tag.box : null, anchor: toScreen(committed, w.iso.labelAnchor) };
   }, [hoverId, selectedWallId, tv, allWalls, labels, committed, tier, layerOf]);
 
+  // ----- the log reaction -----
+
+  const [rx, setRx] = useState<Reaction>({ seq: 0, bands: [], flood: [], wave: null });
+  const pendingRun = useRef<PayoffRun | null>(null);
+  const bandsOf = useMemo(() => {
+    const m = new Map<string, Band[]>();
+    for (const b of rx.bands) m.set(b.wallId, [...(m.get(b.wallId) ?? []), b]);
+    return m;
+  }, [rx.bands]);
+  const bandColors = useMemo(() => [...new Set(rx.bands.map((b) => b.color))], [rx.bands]);
+  const centreOf = useCallback(
+    (w: GymWall): Pt => [w.polyline.reduce((n, p) => n + p[0], 0) / w.polyline.length, w.polyline.reduce((n, p) => n + p[1], 0) / w.polyline.length],
+    [],
+  );
+  /** Layer keys of flips this device predicted and is waiting on; and per key, flips already shown or absorbed. */
+  const predicted = useRef(new Set<string>());
+  const absorbed = useRef(new Map<string, number>());
+  const reactedAt = useRef(new Map<string, number>());
+  const lastFlips = useRef(flips);
+  if (flips !== lastFlips.current) {
+    // A server flip on a wall whose flip we already played is the same flip: no wipe. An unpredicted one just after a log here is a soft cross-fade.
+    for (const [key, n] of flips ?? []) {
+      const was = lastFlips.current?.get(key) ?? 0;
+      if (n > was && predicted.current.delete(key)) absorbed.current.set(key, (absorbed.current.get(key) ?? 0) + (n - was));
+    }
+    lastFlips.current = flips;
+  }
+  const flipSeqOf = (key: string) => (flips?.get(key) ?? 0) - (absorbed.current.get(key) ?? 0);
+
+  /** The flood that stayed gives way to the true render in a 150 ms cross-fade, never a replay. */
+  const retireFlood = useCallback((wallId: string) => {
+    const screens = [...(viewportRef.current?.querySelectorAll(`[data-wall-id="${CSS.escape(wallId)}"] [data-flood]`) ?? [])];
+    const drop = () => setRx((r) => (r.flood.includes(wallId) ? { ...r, flood: r.flood.filter((x) => x !== wallId) } : r));
+    if (screens.length === 0) return drop();
+    gsap.to(screens, { opacity: 0, duration: 0.15, ease: 'none', overwrite: true, onComplete: drop });
+  }, []);
+  const floodTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => () => {
+    endLog();
+    floodTimers.current.forEach(clearTimeout);
+  }, []);
+
+  // A log arrives: print its band into the map's data, then (next effect) play the timeline on the committed DOM.
+  useLayoutEffect(() => {
+    if (!payoff || !size) return;
+    const wall = placed.find((p) => p.wall.id === payoff.wallId);
+    if (!wall) return;
+    const i = (byWall.get(wall.wall.id) ?? []).findIndex((c) => c.id === payoff.climbId);
+    const pin = i >= 0 ? wall.wall.iso.pins[i] : undefined;
+    const spot = pin ? placeBand(wall.faces, pin, payoff.claim || payoff.flip) : null;
+    const band: Band | null = spot ? { ...spot, id: payoff.climbId, wallId: wall.wall.id, color: payoff.holdColor } : null;
+    const key = layerFor(wall.wall.id, wall.wall.regionId)?.key ?? `${wall.wall.id}:${tier}`;
+    reactedAt.current.set(key, Date.now());
+    if (payoff.flip) predicted.current.add(key);
+    pendingRun.current = payoff;
+    setRx((r) => ({
+      seq: r.seq + 1,
+      bands: band ? [...r.bands.filter((b) => b.id !== band.id), band] : r.bands,
+      flood: payoff.flip && !r.flood.includes(wall.wall.id) ? [...r.flood, wall.wall.id] : r.flood,
+      wave: { R: payoff.flip ? 760 : 330, centre: centreOf(wall.wall) },
+    }));
+    if (payoff.flip) {
+      // If the server never confirms the flip, the true render replaces the flood.
+      clearTimeout(floodTimers.current.get(wall.wall.id));
+      floodTimers.current.set(wall.wall.id, setTimeout(() => {
+        predicted.current.delete(key);
+        retireFlood(wall.wall.id);
+      }, 8000));
+    }
+  }, [payoff?.id]);
+
+  useLayoutEffect(() => {
+    const run = pendingRun.current;
+    pendingRun.current = null;
+    const root = viewportRef.current;
+    if (!run || !root || !committed) return;
+    const wall = placed.find((p) => p.wall.id === run.wallId);
+    if (!wall) return;
+    const esc = CSS.escape(run.wallId);
+    const all = <T extends Element>(sel: string) => [...root.querySelectorAll<T>(sel)];
+    const wallEl = root.querySelector<SVGGElement>('[data-react="lift"]');
+    if (!wallEl || liftId !== run.wallId) return;
+    const [bx0, , bx1, by1] = wall.wall.iso.bbox;
+    const lead = root.querySelector<SVGElement>('[data-wave-lead]');
+    const trail = root.querySelector<SVGElement>('[data-wave-trail]');
+    const c0 = centreOf(wall.wall);
+    const here = project({ angle })(c0[0], c0[1]);
+    playLog({
+      wallEl,
+      follow: all<SVGGElement>('[data-react="shadow"]'),
+      faces: wall.faces,
+      holdColor: run.holdColor,
+      claim: run.claim,
+      flip: run.flip,
+      shareBefore: run.shareBefore,
+      shareAfter: run.shareAfter,
+      camera: handle,
+      others: payload.walls.flatMap((w) => {
+        const el = root.querySelector<SVGGElement>(`[data-walls] > [data-wall-id="${CSS.escape(w.id)}"]`);
+        const c = centreOf(w);
+        return w.id === run.wallId || !el ? [] : [{ el, dist: Math.hypot(c[0] - c0[0], c[1] - c0[1]) }];
+      }),
+      origin: toScreen(committed, [(bx0 + bx1) / 2, by1]),
+      band: all(`[data-band="${CSS.escape(run.climbId)}"] polygon`),
+      flood: { screens: all(`[data-wall-id="${esc}"] [data-flood]`), clips: all(`[data-wall-id="${esc}"] [data-flood-clip]`) },
+      plates: all(`[data-wall-id="${esc}"] [data-fk][data-ink="both"] polygon[fill="url(#ht-d-c)"]`),
+      rings: lead && trail ? { lead, trail, origin: here } : undefined,
+      reduced,
+      onDone: () => setRx((r) => ({ ...r, wave: null, flood: run.flip ? r.flood : r.flood.filter((x) => x !== run.wallId) })),
+    });
+  }, [rx.seq]);
+
+  // The flood that stayed retires when the server's layer says you hold the wall (the same flip, no wipe), and on a tier change.
+  useEffect(() => {
+    for (const id of rx.flood) {
+      const w = payload.walls.find((x) => x.id === id);
+      const l = w ? layerFor(w.id, w.regionId) : undefined;
+      if (l?.holder && viewer.userId && l.holder.userId === viewer.userId) retireFlood(id);
+    }
+  }, [layerOf, rx.flood]);
+  useEffect(() => {
+    for (const id of rx.flood) retireFlood(id);
+  }, [tier]);
+
   const liftWall = liftId ? allWalls.find((w) => w.id === liftId) : undefined;
   const payoffWall = payoff ? allWalls.find((w) => w.id === payoff.wallId) : undefined;
   const k = committed?.k ?? 1;
@@ -552,8 +698,10 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
               <MapPatterns k={k} />
               <PrintPatterns k={k} />
+              <BandScreens colors={bandColors} k={k} />
               <g transform={transformOf(committed)}>
                 <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null} angle={angle} liveRef={floorLive} />
+                {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls>
                 {walls.map((w) => (
                   <IsoWall
@@ -569,7 +717,10 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     emphasis={emphasis.get(w.id)}
                     dimmed={selectedWallId !== null}
                     pickedClimbId={w.id === selectedWallId ? pickedClimbId : null}
-                    flipSeq={flips?.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0}
+                    flipSeq={flipSeqOf(layerFor(w.id, w.regionId)?.key ?? '')}
+                    quietFlip={Date.now() - (reactedAt.current.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0) < 10_000}
+                    bands={bandsOf.get(w.id)}
+                    flood={rx.flood.includes(w.id)}
                   />
                 ))}
                 </g>
@@ -578,10 +729,12 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           </div>
           <div ref={stageB} data-stage className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
             <svg ref={shadowRef} data-shadow aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
+              <g data-react="shadow">
               <g transform={transformOf(committed)}>
                 {liftWall && (
                   <IsoWall wall={liftWall} faces={facesOf.get(liftWall.id) ?? []} viewer={viewer} climbs={[]} inTier={inTier} tier={tier} layer={undefined} mode="shadow" />
                 )}
+              </g>
               </g>
             </svg>
             <svg
@@ -592,6 +745,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               className="absolute inset-0 size-full overflow-visible opacity-0 will-change-transform"
               style={worldStyle}
             >
+              <g data-react="lift">
               <g transform={transformOf(committed)}>
                 {liftWall && (
                   <IsoWall
@@ -604,8 +758,11 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     layer={layerFor(liftWall.id, liftWall.regionId)}
                     mode="lift"
                     pickedClimbId={pickedClimbId}
+                    bands={bandsOf.get(liftWall.id)}
+                    flood={rx.flood.includes(liftWall.id)}
                   />
                 )}
+              </g>
               </g>
             </svg>
             <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />

@@ -6,6 +6,7 @@ import { TIERS } from '@vekt/shared/tiers';
 import { nextChipState, type ChipState } from '../design/Chip';
 import { pressFeedback } from '../design/haptics';
 import { predictPoints } from '../log/Payoff';
+import { predictLog, type Prediction } from './logReaction';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
@@ -55,8 +56,8 @@ type Props = {
   picked: string | null;
   onPick: (climbId: string | null) => void;
   onClose: () => void;
-  /** LOG pressed: play the payoff on this wall with the locally predicted points. */
-  onPayoff: (wallId: string, points: number) => void;
+  /** LOG pressed: play the payoff and the map's reaction on this wall, from the locally predicted points and outcome. */
+  onPayoff: (wallId: string, points: number, prediction: Prediction) => void;
 };
 
 const fmtDate = (ms: number) =>
@@ -270,7 +271,17 @@ function SheetContent({
     const tappedAt = Date.now();
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands);
-    onPayoff(wall.id, points);
+    const prediction = predictLog({
+      picks: picks.map(({ climb, isFlash }) => ({
+        climbId: climb.id,
+        holdColor: climb.holdColor,
+        isFlash,
+        points: predictPoints([{ climb, isFlash }], me.data!.tier.tier, bands),
+      })),
+      layer,
+      viewer,
+    });
+    onPayoff(wall.id, points, prediction);
     setMarks({});
     setDone((d) => new Set([...d, ...picks.map((p) => p.climb.id)]));
     setResult({ sends: picks.length, points, state: 'syncing' });

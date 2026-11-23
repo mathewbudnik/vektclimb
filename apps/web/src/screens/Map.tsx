@@ -10,6 +10,7 @@ import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { useMe } from '../session';
 import type { PayoffRun } from '../log/Payoff';
+import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
@@ -86,7 +87,7 @@ export function MapScreen() {
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
   const payoffSeq = useRef(0);
   const startPayoff = useCallback(
-    (wallId: string, points: number) => setPayoff({ id: ++payoffSeq.current, wallId, points }),
+    (wallId: string, points: number, prediction: Prediction) => setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points }),
     [],
   );
   const endPayoff = useCallback(() => setPayoff(null), []);

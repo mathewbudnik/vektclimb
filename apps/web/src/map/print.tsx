@@ -30,6 +30,25 @@ function Halftone({ id, ink, r, grid, k }: { id: string; ink: Ink; r: number; gr
   );
 }
 
+/** A climb's hold colour as a halftone band screen (r 1.3, grid 2.2, 45°), one per colour. */
+export const bandScreenId = (color: string) => `ht-band-${color.replace(/[^0-9a-z]/gi, '')}`;
+export function BandScreens({ colors, k }: { colors: string[]; k: number }) {
+  return (
+    <defs>
+      {colors.map((c) => {
+        const grid = 2.2;
+        const r = 1.3;
+        return (
+          <pattern key={c} id={bandScreenId(c)} width={grid} height={grid} patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k}) rotate(45)`}>
+            <circle cx={grid / 2} cy={grid / 2} r={r} fill={c} />
+            {[0, grid].flatMap((x) => [0, grid].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r * 0.6} fill={c} />))}
+          </pattern>
+        );
+      })}
+    </defs>
+  );
+}
+
 const MASKS = [
   { id: 'mUp', x1: 0, y1: 1, x2: 0, y2: 0, lo: 0.12 },
   { id: 'mDn', x1: 0, y1: 0, x2: 0, y2: 1, lo: 0.12 },
