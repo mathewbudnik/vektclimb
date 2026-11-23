@@ -37,6 +37,10 @@ describe('old payloads', () => {
     expect(p.gym.floorLines).toEqual([]);
     expect(p.walls[0]!.parts).toBeNull();
   });
+  it('a config without atTierPoints parses to 100', () => {
+    const p = GymPayloadSchema.parse({ gym: { slug: 'sst', name: 'SST', config: { tierBands: [] } }, walls: [], climbs: [] });
+    expect(p.gym.config.atTierPoints).toBe(100);
+  });
   it('passes floorLines and parts through', () => {
     const parts = [
       { kind: 'block', poly: [[0, 0], [1, 0], [1, 1]] },
