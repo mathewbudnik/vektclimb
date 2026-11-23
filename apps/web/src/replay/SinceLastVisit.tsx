@@ -56,8 +56,6 @@ async function fetchReplay(since: number): Promise<ReplayEvent[]> {
 
 let started = false; // once per page load, however often the map remounts
 
-const mark = { held: 'bg-fg', lost: 'bg-vermilion', contested: 'bg-cobalt', fa: 'bg-fg', banked: 'bg-fg' } as const;
-
 type Props = {
   /** Switch the map to this tier before a wall flips. */
   onTier: (tier: TierName) => void;
@@ -137,8 +135,7 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
         </header>
         <ul className="min-h-0 overflow-y-auto px-3 pb-3 lg:px-8">
           {events.map((e, i) => (
-            <li key={i} className="flex min-h-11 items-center gap-2 border-t border-hair text-[16px]">
-              <span aria-hidden="true" className={`inline-block size-2 shrink-0 ${mark[e.type]}`} />
+            <li key={i} className="flex min-h-11 items-center border-t border-hair text-[16px]">
               {caption(e)}
             </li>
           ))}
@@ -159,8 +156,7 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
           Skip
         </button>
       </div>
-      <p data-replay-caption className="flex items-center gap-2 text-[18px] font-medium lg:text-[22px]">
-        <span aria-hidden="true" className={`inline-block size-2.5 shrink-0 ${mark[cur.type]}`} />
+      <p data-replay-caption className="text-[18px] font-medium lg:text-[22px]">
         {caption(cur)}
       </p>
     </section>

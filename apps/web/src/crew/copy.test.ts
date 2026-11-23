@@ -20,3 +20,22 @@ describe('openSeatsLine', () => {
     expect(openSeatsLine(0)).toBeNull();
   });
 });
+
+import { heldSummary, wallsHeldBy } from './copy';
+
+describe('held list counts', () => {
+  const held = [
+    { wall: 'Arch', tier: 'BASE', by: 'Mat' },
+    { wall: 'Arch', tier: 'CORE', by: 'Mat' },
+    { wall: 'Zone 4', tier: 'CORE', by: 'Ada' },
+  ];
+  it('counts a wall held in two tiers once', () => {
+    expect(heldSummary(held)).toEqual({ walls: 2, tiers: 2 });
+    expect(heldSummary([])).toEqual({ walls: 0, tiers: 0 });
+  });
+  it('counts each member\'s distinct walls', () => {
+    expect(wallsHeldBy(held, 'Mat')).toBe(1);
+    expect(wallsHeldBy(held, 'Ada')).toBe(1);
+    expect(wallsHeldBy(held, 'Cy')).toBe(0);
+  });
+});

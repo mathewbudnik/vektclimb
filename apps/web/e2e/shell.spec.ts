@@ -87,7 +87,12 @@ test('shell has no drafting chrome, and everything is set in Hanken', async ({ p
 async function tells(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   return page.evaluate(() => ({
-    slashes: document.body.innerText.includes('//'),
+    slashes:
+      document.body.innerText.includes('//') ||
+      document.title.includes('//') ||
+      [...document.querySelectorAll('[aria-label], [placeholder], [title], [alt], svg title')].some((el) =>
+        ['aria-label', 'placeholder', 'title', 'alt'].some((a) => el.getAttribute(a)?.includes('//')) || (el.tagName === 'title' && el.textContent?.includes('//')),
+      ),
     fonts: [...new Set([...document.body.querySelectorAll('*')].map((el) => getComputedStyle(el).fontFamily))].filter((f) => /archivo|plex|mono/i.test(f)),
     meters: document.querySelectorAll('[role=progressbar], progress, meter').length,
     crosshairs: document.querySelectorAll('svg[viewBox="0 0 17 17"]').length,
@@ -102,9 +107,9 @@ test('no drafting tells on any screen', async ({ page }) => {
     await mockMap(page, layers);
     await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(crews)));
   };
-  const states: [string, string, () => Promise<void>, string?][] = [
-    ['map', '/', async () => { await mockCrew(page, ME); await mapStack(); }],
-    ['stack', '/stack', async () => { await mockCrew(page, ME); await mapStack(); }],
+  const states: [string, string, () => Promise<void>, string, (() => Promise<void>)?][] = [
+    ['map', '/', async () => { await mockCrew(page, ME); await mapStack(); }, '[data-layer="base"] [data-wall-id]'],
+    ['stack', '/stack', async () => { await mockCrew(page, ME); await mapStack(); }, '[data-tally]'],
     ['crew, none', '/crew', async () => { await mockCrew(page, ME); }, '[data-crew-form]'],
     ['crew, joined', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-crew-score]'],
     ['crew, feed', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-item]'],
@@ -113,6 +118,7 @@ test('no drafting tells on any screen', async ({ page }) => {
     ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); }, '[data-level]'],
     ['profile, error', '/profile', async () => { await mockProfile(page, 500); }, '[data-retry]'],
     ['tv', '/tv/sst', async () => { await mapStack(); }, '[data-testid=tv-tier]'],
+    ['onboarding how-to', '/onboarding', async () => { await mockCrew(page, ME); }, 'role=heading[name="Log"]', async () => { await page.getByRole('button', { name: 'Skip' }).click(); }],
     ['onboarding', '/onboarding', async () => {
       await page.route('**/api/auth/providers', (r) => r.fulfill(json({ google: true, magicLink: false, preview: true })));
       await mockCrew(page, null);
@@ -123,14 +129,24 @@ test('no drafting tells on any screen', async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem('vekt.lastVisit', String(Date.now() - 6 * 3_600_000)));
       await page.route('**/api/replay**', (r) => r.fulfill(json({ events: gymEvents().reverse() })));
     }, '[data-replay]'],
+    ['tv, signal lost', '/tv/sst', async () => {
+      await page.clock.install();
+      await mapStack();
+      await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ status: 503, body: 'no' }));
+      await page.routeWebSocket('**/api/gyms/sst/live', () => {});
+    }, '[data-testid=tv-tier]', async () => {
+      await page.clock.runFor(130_000);
+      await expect(page.getByRole('status')).toContainText('Signal lost');
+    }],
   ];
-  for (const [name, path, setup, ready] of states) {
+  for (const [name, path, setup, ready, after] of states) {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.route('**/api/**', (r) => r.abort());
     await setup();
     await page.goto(path);
     await expect(page.getByRole('heading').first()).toBeVisible();
-    if (ready) await page.locator(ready).first().waitFor();
+    await after?.();
+    await expect(page.locator(ready).first(), `${name} is drawn`).toBeVisible();
     expect(await tells(page), name).toEqual({ slashes: false, fonts: [], meters: 0, crosshairs: 0 });
   }
 });

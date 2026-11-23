@@ -54,7 +54,7 @@ test.describe('CREW screen', () => {
     await page.goto('/crew');
     await expect(page.locator('[data-crew-name]')).toHaveText('Low Tide');
     await expect(page.locator('[data-invite-code]')).toHaveText('K7M2QX');
-    await expect(page.locator('[data-crew-score]')).toHaveText('7');
+    await expect(page.locator('[data-crew-score]')).toHaveText('6');
     await expect(page.locator('[data-roster] li').filter({ hasText: 'Ada' })).toBeVisible();
     await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(page.locator('[data-leave-confirm]')).toBeVisible();

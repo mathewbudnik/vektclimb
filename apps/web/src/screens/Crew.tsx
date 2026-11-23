@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { CREW_MAX_MEMBERS, REACTION_KINDS, type CrewFeedItem, type CrewMine, type ReactionKind } from '@vekt/shared';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { openSeatsLine, wallCount } from '../crew/copy';
+import { heldSummary, openSeatsLine, wallCount, wallsHeldBy } from '../crew/copy';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
 import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
@@ -291,15 +291,18 @@ function Roster({ crew }: { crew: CrewMine }) {
   return (
     <>
       <ul data-roster>
-        {crew.members.map((m) => (
+        {crew.members.map((m) => {
+          const walls = wallsHeldBy(crew.heldWalls, m.displayName);
+          return (
           <li key={m.userId} className="flex min-h-12 items-center justify-between gap-3 border-t border-hair py-1.5">
             <span className="truncate text-[20px] font-semibold lg:text-[24px]">
               {m.displayName}
               {m.you && <span className="ml-2 align-middle text-[14px] font-normal text-fg-muted">you</span>}
             </span>
-            <span className={`${num} shrink-0 text-[16px] ${m.held > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(m.held)}</span>
+            <span className={`${num} shrink-0 text-[16px] ${walls > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
           </li>
-        ))}
+          );
+        })}
       </ul>
       {open && <p className={`${quiet} border-t border-hair pt-2`}>{open}</p>}
     </>
@@ -307,20 +310,22 @@ function Roster({ crew }: { crew: CrewMine }) {
 }
 
 function Joined({ crew }: { crew: CrewMine }) {
+  const held = heldSummary(crew.heldWalls);
   return (
     <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-3 lg:col-span-4">
         <p className="text-[32px] leading-[1.1] font-bold tracking-[-0.01em] break-words lg:text-[52px]">
           <span data-crew-name>{crew.name}</span>{' '}
-          {crew.score === 0 ? (
+          {held.walls === 0 ? (
             'holds no walls yet.'
           ) : (
             <>
               holds{' '}
               <span data-crew-score className={`${num} text-cobalt`}>
-                {crew.score}
+                {held.walls}
               </span>{' '}
-              {crew.score === 1 ? 'wall' : 'walls'} across the tiers.
+              {held.walls === 1 ? 'wall' : 'walls'} across{' '}
+              <span className={`${num} text-cobalt`}>{held.tiers}</span> {held.tiers === 1 ? 'tier' : 'tiers'}.
             </>
           )}
         </p>
@@ -334,7 +339,7 @@ function Joined({ crew }: { crew: CrewMine }) {
         <Section title="Roster" count={crew.members.length}>
           <Roster crew={crew} />
         </Section>
-        <Section title="Walls your crew holds" count={crew.heldWalls.length}>
+        <Section title="Walls your crew holds">
           {crew.heldWalls.length === 0 ? (
             <p className="text-[15px] leading-[1.4]">No walls held yet. Log sends to take a wall.</p>
           ) : (
