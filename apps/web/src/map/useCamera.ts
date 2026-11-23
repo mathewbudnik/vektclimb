@@ -65,7 +65,17 @@ export function useCamera(options: Options) {
     unsettled.current = !settled;
     o.current.paint(c, settled);
   };
+  /** A reduced-motion cross-fade in flight: its stages and the camera it is heading for. */
+  const fade = useRef<{ stages: Element[]; end: Camera; applied: boolean } | null>(null);
   const stop = () => {
+    const f = fade.current;
+    if (f) {
+      // Interrupted mid-fade: the end camera lands and the stages come back to full opacity.
+      fade.current = null;
+      tw.current?.kill();
+      gsap.set(f.stages, { clearProps: 'opacity' });
+      if (!f.applied) apply(f.end, true);
+    }
     tw.current?.kill();
     tw.current = null;
     goal.current = null;
@@ -90,9 +100,20 @@ export function useCamera(options: Options) {
         if (o.current.reduced) {
           // No camera moves: the end state replaces the old one in a 150 ms cross-fade through the paper.
           const stages = [...(o.current.viewportRef.current?.querySelectorAll('[data-stage]') ?? [])];
-          const t = gsap.timeline({ onComplete: () => void (tw.current = null) });
+          const f = { stages, end, applied: false };
+          fade.current = f;
+          const t = gsap.timeline({
+            onComplete: () => {
+              tw.current = null;
+              fade.current = null;
+              gsap.set(stages, { clearProps: 'opacity' });
+            },
+          });
           t.to(stages, { opacity: 0, duration: 0.075, ease: 'none' })
-            .call(() => apply(end, true))
+            .call(() => {
+              f.applied = true;
+              apply(end, true);
+            })
             .to(stages, { opacity: 1, duration: 0.075, ease: 'none' });
           tw.current = t as unknown as gsap.core.Tween;
           return t as unknown as gsap.core.Tween;

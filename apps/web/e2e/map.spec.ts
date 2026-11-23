@@ -309,15 +309,40 @@ test('a selected wall turns with the map: its lifted copy stays on the wall', as
   await page.locator('[data-map-viewport]').focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', '90');
-  await page.waitForTimeout(500);
   const box = (sel: string) =>
     page.locator(sel).evaluateAll((els) => {
       const r = els.map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
       return [Math.min(...r.map((b) => b.left)), Math.min(...r.map((b) => b.top)), Math.max(...r.map((b) => b.right)), Math.max(...r.map((b) => b.bottom))];
     });
-  const base = await box(`[data-layer="base"] [data-wall-id="${wall.id}"] [data-face]`);
-  const lift = await box('[data-layer="lift"] [data-face]');
-  for (let i = 0; i < 4; i++) expect(Math.abs(base[i]! - lift[i]!)).toBeLessThan(10); // lifted 6 px
+  // The lifted copy sits on its wall, 6 px up; poll until the glide and the lift have settled.
+  await expect
+    .poll(async () => {
+      const base = await box(`[data-layer="base"] [data-wall-id="${wall.id}"] [data-face]`);
+      const lift = await box('[data-layer="lift"] [data-face]');
+      return Math.max(...base.map((b, i) => Math.abs(b - lift[i]!)));
+    })
+    .toBeLessThan(10);
+});
+
+test('reduced motion: interrupting the snap cross-fade never leaves the map dim', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveGym(page);
+  await page.goto('/');
+  const walls = page.locator('[data-layer="base"] [data-wall-id]');
+  await expect(walls).toHaveCount(gym.walls.length);
+  const vp = page.locator('[data-map-viewport]');
+  await vp.focus();
+  await page.keyboard.press('ArrowRight'); // starts the 150 ms fade
+  const box = (await vp.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); // within the fade
+  await page.mouse.up();
+  await expect(vp).toHaveAttribute('data-angle', '90');
+  await expect(walls).toHaveCount(gym.walls.length);
+  await expect
+    .poll(() => page.locator('[data-stage]').evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity)))
+    .toEqual(['1', '1']);
+  await expect(page.locator('[data-readout]')).toContainText('1:');
 });
 
 test('a turned map still hovers, selects and lifts its walls', async ({ page }, info) => {
