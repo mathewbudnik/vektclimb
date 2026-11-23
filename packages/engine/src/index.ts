@@ -7,3 +7,4 @@ export * from './layers';
 export * from './fresh';
 export * from './sets';
 export * from './bank';
+export * from './territory';

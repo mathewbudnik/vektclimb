@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { monthOf, territorySummary } from '../src/index';
+import type { LayerState, Tier, Wall } from '../src/index';
+
+const T0 = Date.UTC(2026, 10, 1, 12);
+const END = Date.UTC(2026, 11, 1);
+
+/** A layer held by `holder` since `at` (the holder's reachedAt). */
+const layer = (unit: string, holder: string | null, at = T0, tier: Tier = 'BASE'): LayerState => ({
+  key: `${unit}:${tier}`,
+  unit,
+  tier,
+  standings: holder ? [{ userId: holder, raw: 100, live: 100, multiplier: 1, lastActivityAt: at, reachedAt: at }] : [],
+  holder,
+  heldPct: holder ? 1 : 0,
+  contested: false,
+  fading: false,
+});
+
+const walls: Wall[] = [
+  { id: 'w1', regionId: 'R1' },
+  { id: 'w2', regionId: 'R1' },
+  { id: 'w3', regionId: 'R1' },
+  { id: 'w4', regionId: 'R2' },
+];
+const regions = [
+  { id: 'R1', name: 'Middle island', wallIds: ['w1', 'w2', 'w3'] },
+  { id: 'R2', name: 'Corner', wallIds: ['w4'] },
+];
+const sideOf = (u: string) => ({ ana: 'crewA', bo: 'crewA', cy: 'crewB' })[u] ?? u;
+
+const run = (layers: LayerState[], prev = new Map<string, string>(), tier: Tier = 'BASE') =>
+  territorySummary({ layers, walls, regions, sideOf, prev, tier, month: '2026-11', monthEndsAt: END });
+
+describe('territorySummary', () => {
+  it('the side with the most walls holds the area and the gym', () => {
+    const t = run([layer('w1', 'ana'), layer('w2', 'bo'), layer('w3', 'cy'), layer('w4', 'cy')]);
+    const a = t.areas.find((x) => x.regionId === 'R1')!;
+    expect(a).toEqual({ regionId: 'R1', name: 'Middle island', holder: 'crewA', counts: { crewA: 2, crewB: 1 }, open: 0 });
+    expect(t.gym.holder).toBe('crewA'); // 2 to 2, same time: the lower id, so it is stable
+    expect(t.gym.counts).toEqual({ crewA: 2, crewB: 2 });
+    expect(t.gym.endsAt).toBe(END);
+    expect(t.tier).toBe('BASE');
+  });
+
+  it('an exact tie keeps the previous holder when it is among the tied sides', () => {
+    const layers = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1)];
+    const kept = run(layers, new Map([['area:R1:BASE', 'crewA']]));
+    expect(kept.areas[0]!.holder).toBe('crewA');
+    const other = run(layers, new Map([['area:R1:BASE', 'crewB']]));
+    expect(other.areas[0]!.holder).toBe('crewB');
+  });
+
+  it('a tie with no usable previous holder goes to the earliest reachedAt', () => {
+    const layers = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1)];
+    expect(run(layers).areas[0]!.holder).toBe('crewB');
+    expect(run(layers, new Map([['area:R1:BASE', 'ghost']])).areas[0]!.holder).toBe('crewB');
+  });
+
+  it('the earliest-held wall of a side is the one that counts', () => {
+    const layers = [layer('w1', 'ana', T0 + 9), layer('w2', 'bo', T0 + 2), layer('w3', 'cy', T0 + 3), layer('w4', 'cy', T0 + 4)];
+    const t = run(layers);
+    expect(t.gym.counts).toEqual({ crewA: 2, crewB: 2 });
+    expect(t.gym.holder).toBe('crewA');
+  });
+
+  it('the gym tie reads its own prev key, by tier and month', () => {
+    const layers = [layer('w1', 'ana', T0 + 5), layer('w4', 'cy', T0 + 1)];
+    const prev = new Map([['gym:BASE:2026-11', 'crewA']]);
+    expect(run(layers, prev).gym.holder).toBe('crewA');
+    expect(run(layers, new Map([['gym:BASE:2026-10', 'crewA']])).gym.holder).toBe('crewB');
+  });
+
+  it('a pooled wall counts for its region layer holder', () => {
+    const t = run([layer('R1', 'ana')]);
+    const a = t.areas.find((x) => x.regionId === 'R1')!;
+    expect(a.counts).toEqual({ crewA: 3 });
+    expect(a.holder).toBe('crewA');
+    expect(a.open).toBe(0);
+    expect(t.gym.counts).toEqual({ crewA: 3 });
+  });
+
+  it('a crewless player is a side of one', () => {
+    const t = run([layer('w1', 'dee'), layer('w2', 'dee'), layer('w3', 'ana')]);
+    expect(t.areas[0]!.counts).toEqual({ dee: 2, crewA: 1 });
+    expect(t.areas[0]!.holder).toBe('dee');
+  });
+
+  it('only the asked tier counts', () => {
+    const t = run([layer('w1', 'ana', T0, 'CORE')]);
+    expect(t.areas.every((a) => a.holder === null)).toBe(true);
+  });
+
+  it('an empty month gives every area no holder and all walls open', () => {
+    const t = run([]);
+    expect(t.areas.map((a) => [a.holder, a.open])).toEqual([[null, 3], [null, 1]]);
+    expect(t.gym).toEqual({ holder: null, counts: {}, endsAt: END });
+  });
+
+  it('a layer with no holder leaves its wall open', () => {
+    const t = run([layer('w1', null), layer('w2', 'ana')]);
+    expect(t.areas[0]!.open).toBe(2);
+  });
+});
+
+describe('monthOf', () => {
+  it('is the calendar month in the zone, ending at its next midnight', () => {
+    const m = monthOf(Date.UTC(2026, 10, 30, 23, 30), 'Europe/London');
+    expect(m).toEqual({ key: '2026-11', endsAt: Date.UTC(2026, 11, 1), zone: 'Europe/London' });
+  });
+  it('a late-evening UTC instant is already tomorrow east of Greenwich', () => {
+    const m = monthOf(Date.UTC(2026, 10, 30, 23, 30), 'Asia/Tokyo');
+    expect(m.key).toBe('2026-12');
+    expect(m.endsAt).toBe(Date.UTC(2026, 11, 31, 15));
+  });
+  it('west of Greenwich the month ends later and stays put', () => {
+    const m = monthOf(Date.UTC(2026, 11, 1, 3), 'America/Chicago');
+    expect(m.key).toBe('2026-11');
+    expect(m.endsAt).toBe(Date.UTC(2026, 11, 1, 6));
+  });
+  it('falls back to London for an unknown zone', () => {
+    const m = monthOf(Date.UTC(2026, 6, 15), 'Nowhere/Land');
+    expect(m.endsAt).toBe(Date.UTC(2026, 6, 31, 23));
+    expect(m.zone).toBe('Europe/London');
+  });
+});

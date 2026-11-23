@@ -166,8 +166,8 @@ gymRoutes.get('/:slug/state', async (c) => {
   const gym = await gymBySlug(c.env.DB, slug.data);
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
   c.header('Cache-Control', 'no-store');
-  const { layers, asOf } = await room(c.env, gym.slug).getState(gym.slug);
-  const state: GymState = { layers, asOf };
+  const { layers, asOf, territory, sides, timeZone } = await room(c.env, gym.slug).getState(gym.slug);
+  const state: GymState = { layers, asOf, territory, sides, timeZone };
   return c.json(state);
 });
 
