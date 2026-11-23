@@ -1,4 +1,4 @@
-// Label placement in screen space. Every wall (or pooled region) gets one short mono tag with a
+// Label placement in screen space. Every wall (or pooled region) gets one short tag with a
 // state glyph; only the focused wall carries its full readout. Placement is greedy, highest
 // priority first: each tag tries its own anchor, then a few spots around it, and is rejected
 // where it would touch another tag, a reserved box, the selected wall, or (first pass) the
@@ -34,10 +34,10 @@ export type PlacedLabel = {
 
 export type Metrics = { fontSize: number; charW: number; rowH: number; glyph: number; pad: number };
 
-/** IBM Plex Mono at 11 px is the floor; the TV runs larger. */
+/** Hanken Grotesk is proportional: charW is a slightly generous average. The TV runs larger. */
 export const metricsFor = (tv: boolean): Metrics => {
   const fontSize = tv ? 16 : 12;
-  return { fontSize, charW: fontSize * 0.6 + 0.3, rowH: Math.round(fontSize * 1.5), glyph: Math.round(fontSize * 0.75), pad: tv ? 6 : 4 };
+  return { fontSize, charW: fontSize * 0.56, rowH: Math.round(fontSize * 1.5), glyph: Math.round(fontSize * 0.75), pad: tv ? 6 : 4 };
 };
 
 /** A wall's screen footprint: its whole bounding box, and tighter boxes around each face. */

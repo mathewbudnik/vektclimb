@@ -34,7 +34,7 @@ export async function fetchGym(): Promise<GymPayload> {
   return api.GymPayloadSchema.parse(body);
 }
 
-/** Status panel for loading, error and empty: a mono readout over plain copy, on the drafting grid. */
+/** Status panel for loading, error and empty: a plain heading over plain copy. */
 function Status({
   code,
   children,
@@ -51,7 +51,7 @@ function Status({
       <div aria-hidden="true" className={`map-plotting-grid absolute inset-0 ${scan ? 'map-plotting-scan' : ''}`} />
       <div className="relative flex h-full flex-col items-start justify-end px-4 py-6 lg:justify-center lg:px-8">
         <div className="flex flex-col gap-3 bg-bg py-3 pr-4">
-          <p className="vekt-mono text-[13px] tracking-[0.06em] lg:text-[15px]">{code}</p>
+          <p className="text-[15px] font-semibold lg:text-[17px]">{code}</p>
           <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">{children}</p>
           {action}
         </div>
@@ -62,7 +62,7 @@ function Status({
 
 function Plotting() {
   return (
-    <Status code="PLOTTING SST // ISO 30°" scan>
+    <Status code="Plotting SST" scan>
       Drawing the walls from the latest set data.
     </Status>
   );
@@ -130,13 +130,8 @@ export function MapScreen() {
   const derived = useMemo(() => {
     if (!payload) return null;
     const bands = payload.gym.config.tierBands;
-    const counts = Object.fromEntries(TIERS.map((t) => [t, 0])) as Record<TierName, number>;
-    for (const c of payload.climbs) {
-      const t = tierOf(c.gradeNumeric, bands);
-      if (t) counts[t]++;
-    }
     const labels = Object.fromEntries(TIERS.map((t) => [t, bandLabel(t, bands)])) as Record<TierName, string>;
-    return { bands, counts, labels, byWall: climbsByWall(payload.climbs) };
+    return { bands, labels, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
 
   let body: React.ReactNode;
@@ -144,14 +139,14 @@ export function MapScreen() {
   else if (gym.isError)
     body = (
       <Status
-        code="SIGNAL LOST // RETRY"
+        code="Signal lost"
         action={
           <button
             type="button"
             onClick={() => gym.refetch()}
-            className="vekt-display vekt-press mt-2 inline-flex h-12 items-center self-start border border-fg px-5 text-[22px]"
+            className="vekt-press mt-1 inline-flex h-12 items-center self-start text-[17px] font-semibold underline underline-offset-4"
           >
-            RETRY
+            Retry
           </button>
         }
       >
@@ -159,7 +154,7 @@ export function MapScreen() {
       </Status>
     );
   else if (!payload || !derived || payload.walls.length === 0)
-    body = <Status code="NO WALLS YET // SST">Walls appear here after the next sync from the gym’s set data.</Status>;
+    body = <Status code="No walls yet">Walls appear here after the next sync from the gym’s set data.</Status>;
   else {
     const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
@@ -181,7 +176,7 @@ export function MapScreen() {
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
-            <TierSelector tier={tier} onChange={setTier} bands={derived.labels} counts={derived.counts} />
+            <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
           </div>
         </div>
         </div>

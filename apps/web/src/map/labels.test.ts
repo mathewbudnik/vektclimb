@@ -122,13 +122,13 @@ describe('what the labels say', () => {
     const focus = out.filter((l) => l.mode === 'focus');
     expect(focus).toHaveLength(1);
     expect(focus[0]!.id).toBe(wallId('Arch'));
-    expect(focus[0]!.text).toBe('ARCH // BASE 90% HELD');
+    expect(focus[0]!.text).toBe('Arch, base 90% held');
     expect(out.filter((l) => l.mode === 'tag').every((l) => l.text.length <= 5)).toBe(true);
   });
 
-  it('a selected pooled member reads POOLED, beside the region tag', () => {
+  it('a selected pooled member reads as pooled, beside the region tag', () => {
     const out = place([1920, 1080], false, wallId('Zone 9'));
-    expect(out.filter((l) => l.mode === 'focus').map((l) => l.text)).toEqual(['ZONE 9 // BASE 60% HELD // POOLED']);
+    expect(out.filter((l) => l.mode === 'focus').map((l) => l.text)).toEqual(['Zone 9, base 60% held with its area']);
   });
 });
 

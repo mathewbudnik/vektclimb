@@ -45,7 +45,7 @@ async function socket(page: Page, snapshot: LayerStateDTO[]): Promise<() => WebS
   return () => route!;
 }
 
-test('held, contested and fading layers show on the walls and in the sheet', async ({ page }, info) => {
+test('held, contested and fading layers show on the walls and in the sheet', async ({ page }) => {
   await serve(page);
   await page.goto('/');
   const base = (n: string) => page.locator(`[data-layer="base"] [data-wall-id="${wallId(n)}"]`);
@@ -62,7 +62,7 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(tag('Zone 1')).toHaveText('01');
   await expect(tag('Zone 1')).toHaveAttribute('data-glyph', 'fading');
   await expect(tag('Zone 20')).toHaveAttribute('data-glyph', 'none');
-  await expect(page.locator('[data-label]', { hasText: /HELD|CONTESTED|FADING|\/\//u })).toHaveCount(0);
+  await expect(page.locator('[data-label]', { hasText: /held|contested|fading|\/\//iu })).toHaveCount(0);
 
   const box = await base('Arch').locator('[data-face]').first().boundingBox();
   await page.keyboard.press('Tab'); // keep focus off the sheet trigger; the click below opens it
@@ -73,11 +73,8 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(sheet.locator('[data-race]')).toHaveText('Ada Climber holds it with 1 send. Zed Second has 1.');
   // The full readout belongs to the selected wall alone (it falls back to its tag where the sheet leaves no room).
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
-  // At phone width the camera frames the wall tightly above the sheet, leaving the long readout no room.
-  if (info.project.name !== 'mobile') {
-    await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
-    await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 64% HELD');
-  }
+  await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
+  await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, base 64% held');
 });
 
 test('a flip over the socket updates the wall and plays the wipe', async ({ page }) => {
@@ -99,7 +96,7 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   await expect(page.locator(`[data-label="tag"][data-wall-id="${wallId('Arch')}"]`)).toHaveAttribute('data-glyph', 'contested');
   await arch.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 55% CONTESTED');
+  await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, base 55% contested');
   // The wipe is over inside 600 ms.
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
 });
@@ -115,8 +112,8 @@ test('switching tier does not replay an old flip', async ({ page }) => {
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
 
-  await page.getByRole('radio', { name: /^CORE/ }).click();
-  await page.getByRole('radio', { name: /^BASE/ }).click();
+  await page.getByRole('radio', { name: /^Core/ }).click();
+  await page.getByRole('radio', { name: /^Base/ }).click();
   // Back on BASE the counter is 1 again, but nothing flipped: the wipe stays clear.
   await page.waitForTimeout(100);
   expect(await arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity)).toBe('0');

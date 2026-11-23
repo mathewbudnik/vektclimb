@@ -57,16 +57,17 @@ export function initials(name: string | undefined): string {
 }
 
 /**
- * The callout readout: `NAME // TIER NN% HELD` (or CONTESTED / FADING). A pooled layer (one
- * region standing in for thin walls) says so, since the number covers more than this wall.
+ * The callout readout, in plain sentence copy: `Zone 12, core 64% held` (or contested / fading).
+ * A pooled layer (one region standing in for thin walls) says so, since the number covers more
+ * than this wall.
  */
 export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO | undefined): string {
-  const name = wall.name.toUpperCase();
-  if (wall.setStatus === 'stripped') return `${name} // STRIPPED`;
-  if (wall.setStatus === 'fresh') return `${name} // FRESH SET${wall.freshTarget ? ` ${wall.freshProgress}/${wall.freshTarget}` : ''}`;
-  if (!layer) return `${name} // —`;
-  const pooled = layer.unitKind === 'region' ? ' // POOLED' : '';
-  return `${name} // ${tier} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer)}${pooled}`;
+  const name = wall.name;
+  if (wall.setStatus === 'stripped') return `${name}, stripped`;
+  if (wall.setStatus === 'fresh') return `${name}, fresh set${wall.freshTarget ? `, ${wall.freshProgress} of ${wall.freshTarget}` : ''}`;
+  if (!layer) return name;
+  const pooled = layer.unitKind === 'region' ? ' with its area' : '';
+  return `${name}, ${tier.toLowerCase()} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}${pooled}`;
 }
 
 /** Plan point (z = 0) under a map point: inverse of `projector` at the map's fixed angle. */

@@ -14,6 +14,9 @@ async function serveGym(page: Page, body = fixture) {
   );
 }
 
+/** Where the camera has the map: the transform of the drawn world, which changes with every pan, zoom and settled turn. */
+const drawnView = (page: Page) => page.locator('[data-layer="base"] > g').getAttribute('transform');
+
 /** Center of the wall's largest visible face: a parallelogram, so its center is on the wall. */
 async function wallPoint(page: Page, wallId: string) {
   const boxes = await page.locator(`[data-wall-id="${wallId}"] [data-face]`).evaluateAll((els) =>
@@ -221,17 +224,16 @@ test('loading, error with retry, and empty states', async ({ page }) => {
   await expect(page.getByText('NO WALLS YET')).toBeVisible();
 });
 
-test('pinch-free zoom: the wheel zooms around the cursor and the readout follows', async ({ page }) => {
+test('pinch-free zoom: the wheel zooms around the cursor and the map follows', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
-  const readout = page.locator('[data-readout]');
-  await expect(readout).toContainText('1:');
-  const before = await readout.textContent();
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const before = await drawnView(page);
   const vp = page.locator('[data-map-viewport]');
   const box = (await vp.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -400);
-  await expect(readout).not.toHaveText(before!);
+  await expect.poll(() => drawnView(page)).not.toBe(before);
 });
 
 test('wall lift stays inside the frame budget at 4× CPU throttle', async ({ page, browserName }) => {
@@ -273,15 +275,14 @@ test('wall lift stays inside the frame budget at 4× CPU throttle', async ({ pag
 test('dragging pans the map without selecting a wall', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
-  const readout = page.locator('[data-readout]');
-  await expect(readout).toContainText('1:');
-  const before = await readout.textContent();
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const before = await drawnView(page);
   const p = await wallPoint(page, bigWall().id);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
   await page.mouse.move(p.x - 40, p.y + 30, { steps: 6 });
   await page.mouse.up();
-  await expect(readout).not.toHaveText(before!);
+  await expect.poll(() => drawnView(page)).not.toBe(before);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -289,16 +290,15 @@ test('a drag that starts on a wall pans and does not select', async ({ page }) =
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  const readout = page.locator('[data-readout]');
-  await expect(readout).toContainText('1:');
-  const before = await readout.textContent();
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const before = await drawnView(page);
   const p = await wallHitPoint(page, bigWall().id);
   expect(p).not.toBeNull();
   await page.mouse.move(p!.x, p!.y);
   await page.mouse.down();
   await page.mouse.move(p!.x - 50, p!.y + 20, { steps: 6 });
   await page.mouse.up();
-  await expect(readout).not.toHaveText(before!);
+  await expect.poll(() => drawnView(page)).not.toBe(before);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -402,7 +402,6 @@ test('reduced motion: interrupting the snap cross-fade never leaves the map dim'
   await expect
     .poll(() => page.locator('[data-stage]').evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity)))
     .toEqual(['1', '1']);
-  await expect(page.locator('[data-readout]')).toContainText('1:');
 });
 
 test('a turned map still hovers, selects and lifts its walls', async ({ page }, info) => {
@@ -440,9 +439,9 @@ test('the tier selector re-weights which climbs the map emphasizes', async ({ pa
       const b = gym.gym.config.tierBands.find((x) => c.gradeNumeric! >= x.min && (x.max === null || c.gradeNumeric! <= x.max));
       return b?.tier === t;
     }).length;
-  await expect(page.getByRole('radio', { name: /BASE/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: /Base/ })).toHaveAttribute('aria-checked', 'true');
   await expect(wall).toHaveAttribute('data-tier-climbs', String(count('BASE')));
-  await page.getByRole('radio', { name: /PRIME/ }).click();
+  await page.getByRole('radio', { name: /Prime/ }).click();
   await expect(wall).toHaveAttribute('data-tier-climbs', String(count('PRIME')));
 });
 
@@ -450,6 +449,7 @@ test('a re-render in the middle of a wheel zoom still commits it', async ({ page
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]').first()).toBeVisible();
+  const k0 = Number(/scale\(([\d.]+)\)/.exec((await drawnView(page))!)![1]);
   // Wheel, then re-render the map (tier change) inside the 140 ms settle window, in one task.
   await page.evaluate(() => {
     const vp = document.querySelector('[data-map-viewport]')!;
@@ -465,7 +465,7 @@ test('a re-render in the middle of a wheel zoom still commits it', async ({ page
   expect(stages).toEqual(['', '']);
   const drawn = await page.locator('[data-layer="base"] > g').getAttribute('transform');
   const k = Number(/scale\(([\d.]+)\)/.exec(drawn!)![1]);
-  await expect(page.locator('[data-readout]')).toContainText(`1:${k.toFixed(2)}`);
+  expect(k).toBeGreaterThan(k0);
 });
 
 test('the sheet takes focus, gives it back to the wall, and holds the map inert on phones', async ({ page }, info) => {
@@ -601,9 +601,8 @@ test('a drag that starts on a zone pans and does not select', async ({ page }) =
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  const readout = page.locator('[data-readout]');
-  await expect(readout).toContainText('1:');
-  const before = await readout.textContent();
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const before = await drawnView(page);
   const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
   const p = await zonePoint(page, wall.id);
   expect(p).not.toBeNull();
@@ -611,7 +610,7 @@ test('a drag that starts on a zone pans and does not select', async ({ page }) =
   await page.mouse.down();
   await page.mouse.move(p!.x - 60, p!.y, { steps: 6 });
   await page.mouse.up();
-  await expect(readout).not.toHaveText(before!);
+  await expect.poll(() => drawnView(page)).not.toBe(before);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -688,4 +687,18 @@ test('holder ink survives a turn, by keys and by twist', async ({ page }, info) 
   await expect(dense('Arch', 'c').first()).toBeAttached();
   await expect(dense('Zone 2', 'v').first()).toBeAttached();
   expect(await wall('Arch').locator('[data-p="thin"]').first().getAttribute('fill')).toBe('url(#ht-t-c)');
+});
+
+test('the map screen carries no drafting chrome: plain tier names, no // and no mono', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const region = page.locator('[data-map-region]');
+  await expect(region).not.toContainText('//');
+  await expect(page.locator('[data-readout]')).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveText([/^Base\s*V/, /^Core\s*V/, /^Prime\s*V/, /^Apex\s*V/]);
+  const mono = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-map-region], [data-map-region] *')].filter((el) => /mono/i.test(getComputedStyle(el).fontFamily)).length,
+  );
+  expect(mono).toBe(0);
 });

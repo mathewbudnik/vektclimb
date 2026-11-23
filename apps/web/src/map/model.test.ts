@@ -29,18 +29,18 @@ describe('model', () => {
 
   it('reads out set state when no layer exists', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
-    expect(wallReadout(w, 'CORE', undefined)).toBe('ZONE 12 // —');
-    expect(wallReadout({ ...w, setStatus: 'fresh' }, 'CORE', undefined)).toBe('ZONE 12 // FRESH SET');
-    expect(wallReadout({ ...w, setStatus: 'fresh', freshProgress: 4, freshTarget: 10 }, 'CORE', undefined)).toBe('ZONE 12 // FRESH SET 4/10');
-    expect(wallReadout({ ...w, setStatus: 'stripped' }, 'CORE', undefined)).toBe('ZONE 12 // STRIPPED');
-    expect(wallReadout(w, 'CORE', layer())).toBe('ZONE 12 // CORE 64% HELD');
+    expect(wallReadout(w, 'CORE', undefined)).toBe('Zone 12');
+    expect(wallReadout({ ...w, setStatus: 'fresh' }, 'CORE', undefined)).toBe('Zone 12, fresh set');
+    expect(wallReadout({ ...w, setStatus: 'fresh', freshProgress: 4, freshTarget: 10 }, 'CORE', undefined)).toBe('Zone 12, fresh set, 4 of 10');
+    expect(wallReadout({ ...w, setStatus: 'stripped' }, 'CORE', undefined)).toBe('Zone 12, stripped');
+    expect(wallReadout(w, 'CORE', layer())).toBe('Zone 12, core 64% held');
   });
 
   it('reads CONTESTED over FADING, and marks pooled layers', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
-    expect(wallReadout(w, 'CORE', layer({ fading: true }))).toBe('ZONE 12 // CORE 64% FADING');
-    expect(wallReadout(w, 'CORE', layer({ fading: true, contested: true }))).toBe('ZONE 12 // CORE 64% CONTESTED');
-    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('ZONE 12 // CORE 64% HELD // POOLED');
+    expect(wallReadout(w, 'CORE', layer({ fading: true }))).toBe('Zone 12, core 64% fading');
+    expect(wallReadout(w, 'CORE', layer({ fading: true, contested: true }))).toBe('Zone 12, core 64% contested');
+    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('Zone 12, core 64% held with its area');
   });
 
   it('encodes HELD % as ink density, thinner when fading', () => {

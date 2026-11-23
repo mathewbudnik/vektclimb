@@ -215,7 +215,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const stageB = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<SVGSVGElement>(null);
   const liftRef = useRef<SVGSVGElement>(null);
-  const readoutRef = useRef<HTMLSpanElement>(null);
 
   const [size, setSize] = useState<[number, number] | null>(null);
   /** The view the SVG is drawn at, and the angle it was projected at. Mid-gesture the stages move by CSS transform instead. */
@@ -244,13 +243,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     layerOf.get(wallId) ?? (regionId ? layerOf.get(regionId) : undefined);
 
   // ----- view plumbing -----
-
-  const paintReadout = useCallback((c: Camera) => {
-    const el = readoutRef.current;
-    if (!el) return;
-    const n = (x: number) => String(Math.max(0, Math.round(x))).padStart(4, '0');
-    el.textContent = `X ${n(c.cx)}  Y ${n(c.cy)}  // 1:${c.k.toFixed(2)}`;
-  }, []);
 
   // A turn frame draws at most once per animation frame; a settle draws at once.
   const pending = useRef<{ view: View; angle: number; settled: boolean } | null>(null);
@@ -313,7 +305,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const paint = useCallback(
     (c: Camera, settled: boolean) => {
       if (!size) return;
-      paintReadout(c);
       if (arrowRef.current) arrowRef.current.style.transform = `rotate(${northDeg(c.angle)}deg)`;
       const v = viewOf(c, size);
       const d = drawn.current;
@@ -339,7 +330,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         turnDom.current = { ix: null, cam: c, raf: 0 };
       }
     },
-    [size, payload, paintReadout, draw, moveStages, turnFrame],
+    [size, payload, draw, moveStages, turnFrame],
   );
   useEffect(() => () => {
     cancelAnimationFrame(raf.current);
@@ -633,15 +624,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         </>
       )}
       {!tv && <Compass angle={angle} onReset={resetAngle} arrowRef={arrowRef} />}
-      {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-between px-4 lg:px-8">
-        <span ref={readoutRef} data-readout className="vekt-mono text-[11px] tracking-[0.06em] whitespace-pre text-fg-muted" />
+      {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-end px-4 lg:px-8">
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={fit}
-          className="vekt-mono vekt-press pointer-events-auto -mr-3 h-11 px-3 text-[11px] tracking-[0.06em] text-fg hover:underline"
+          className="vekt-press pointer-events-auto -mr-3 h-11 px-3 text-[13px] font-medium text-fg hover:underline"
         >
-          FIT
+          Fit
         </button>
       </div>}
     </div>
@@ -685,17 +675,18 @@ function Callouts({ labels, selected, tv, hover, bounds }: { labels: PlacedLabel
             />
             {l.leader && <polyline points={pts(l.leader)} fill="none" stroke="var(--fg)" strokeWidth={0.75} />}
             {l.leader && <circle cx={l.anchor[0]} cy={l.anchor[1]} r={1.5} fill="var(--fg)" />}
-            {/* Knockout: the tag sits on paper, never on top of a wall's dither. */}
-            <rect x={l.box[0]} y={l.box[1]} width={l.box[2] - l.box[0]} height={l.box[3] - l.box[1]} fill={active ? 'var(--fg)' : 'var(--bg)'} />
-            {l.glyph && <StateGlyph kind={l.glyph} x={r.gx} y={r.gy} size={m.glyph} inverse={active} />}
+            {l.glyph && <StateGlyph kind={l.glyph} x={r.gx} y={r.gy} size={m.glyph} />}
+            {/* Ink on a paper halo, so the text reads over halftone without a box behind it. */}
             <text
               x={r.tx}
               y={r.ty}
-              className="vekt-mono"
               fontSize={m.fontSize}
-              letterSpacing="0.02em"
-              fill={active ? 'var(--bg)' : 'var(--fg)'}
-              fontWeight={active ? 500 : 400}
+              fill="var(--fg)"
+              stroke="var(--bg)"
+              strokeWidth={3}
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              fontWeight={active ? 600 : 500}
             >
               {l.text}
             </text>

@@ -5,10 +5,10 @@ import type { Glyph } from './labels';
  * by its diagonal (two inks, one rule through it) is contested, a hatched square is fading.
  * Neutral walls get none.
  */
-export function StateGlyph({ kind, x, y, size, inverse = false }: { kind: NonNullable<Glyph>; x: number; y: number; size: number; inverse?: boolean }) {
+export function StateGlyph({ kind, x, y, size }: { kind: NonNullable<Glyph>; x: number; y: number; size: number }) {
   const s = size;
-  const line = inverse ? 'var(--bg)' : 'var(--fg)';
-  const id = `glyph-hatch-${inverse ? 'i' : 'n'}`;
+  const line = 'var(--fg)';
+  const id = 'glyph-hatch-n';
   return (
     <g data-state-glyph={kind} transform={`translate(${x} ${y})`} pointerEvents="none" shapeRendering="crispEdges">
       {kind === 'fading' && (

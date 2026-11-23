@@ -140,7 +140,7 @@ test('shot wall', async ({ page }) => {
     layer('Arch', 'CORE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
   ]);
   await page.goto('/');
-  await page.getByRole('radio', { name: /CORE/ }).click();
+  await page.getByRole('radio', { name: /Core/ }).click();
   const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -148,4 +148,24 @@ test('shot wall', async ({ page }) => {
   await page.locator('[data-climb-row]').nth(1).click();
   await page.waitForTimeout(600);
   await shot(page, 'sheet', '12-map-wall');
+});
+
+/** Quiet print: plain tier tabs, no readout strip, labels on a paper halo, one wall selected. */
+test('shot chrome', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockMap(page, [
+    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
+    layer('Zone 2', 'BASE', 'Rival'),
+    layer('Zone 4', 'BASE', 'Rival'),
+    layer('Zone 10', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 14', 'BASE', 'Rival', { contested: true }),
+    layer('Portside', 'BASE', 'Rival', { contested: true }),
+  ]);
+  await page.goto('/');
+  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor();
+  await shot(page, 'chrome', '13-map');
 });
