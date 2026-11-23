@@ -31,7 +31,8 @@ test('tapping a style expands it with its title progress', async ({ page }) => {
   await page.goto('/profile');
   await expect(page.locator('[data-style-detail]')).toHaveCount(0);
   await page.locator('[data-style-row="CRIMP"]').click();
-  await expect(page.locator('[data-style-detail]')).toContainText('Crimp I earned. 13 more sends to Crimp II.');
+  await expect(page.locator('[data-style-detail]')).toHaveText('Crimp I earned. Crimp II at 25 sends, 13 to go.');
+  await expect(page.locator('[data-style-detail] svg, [data-style-detail] [role="meter"], [data-style-detail] [role="progressbar"]')).toHaveCount(0);
   await page.locator('[data-band="SLAB"]').dispatchEvent('click');
   await expect(page.locator('[data-style-row="SLAB"]')).toHaveAttribute('aria-expanded', 'true');
 });

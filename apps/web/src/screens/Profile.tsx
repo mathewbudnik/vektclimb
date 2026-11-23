@@ -25,32 +25,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Next title for a style: the ruler marks 10 / 25 / 50 and fills to the player's points. */
-function Ruler({ points }: { points: number }) {
-  const next = TITLE_AT.find((t) => points < t);
-  return (
-    <svg viewBox="0 0 250 25" className="w-full max-w-[420px] text-fg" aria-hidden="true">
-      {Array.from({ length: 50 }, (_, k) => (
-        <line
-          key={k}
-          x1={k * 5 + 2.5}
-          x2={k * 5 + 2.5}
-          y1={TITLE_AT.includes((k + 1) as 10 | 25 | 50) ? 0 : 8}
-          y2="16"
-          stroke={k < points ? 'var(--vermilion)' : 'var(--hair-strong)'}
-          strokeWidth={k < points ? 2 : 1}
-        />
-      ))}
-      {TITLE_AT.map((t, i) => (
-        <text key={t} x={t * 5 - 2.5} y="24" textAnchor="end" fontSize="7.5" fill="var(--fg)">
-          {ROMAN[i]} {t}
-        </text>
-      ))}
-      <title>{next ? `${next - points} more ${next - points === 1 ? 'send' : 'sends'} to the next title` : 'All titles earned'}</title>
-    </svg>
-  );
-}
-
 function StyleRows({ styles, selected, onSelect }: { styles: Profile['styles']; selected: StyleName | null; onSelect: (s: StyleName | null) => void }) {
   const total = STYLE_NAMES.reduce((s, n) => s + styles[n], 0);
   return (
@@ -74,10 +48,9 @@ function StyleRows({ styles, selected, onSelect }: { styles: Profile['styles']; 
             </button>
             {open && (
               <div data-style-detail className="flex flex-col gap-2 pb-3">
-                <Ruler points={pts} />
                 <p className={note}>
                   {earned > 0 ? `${sentenceCase(name)} ${ROMAN[earned - 1]} earned. ` : ''}
-                  {next ? `${next - pts} more ${next - pts === 1 ? 'send' : 'sends'} to ${sentenceCase(name)} ${ROMAN[earned]}.` : `All ${sentenceCase(name)} titles earned.`}
+                  {next ? `${sentenceCase(name)} ${ROMAN[earned]} at ${next} sends, ${next - pts} to go.` : `All ${sentenceCase(name)} titles earned.`}
                 </p>
               </div>
             )}
