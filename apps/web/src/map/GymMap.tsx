@@ -13,6 +13,7 @@ import { StateGlyph } from './StateGlyph';
 import { placeTags } from './tags';
 import {
   climbsByWall,
+  emphasisFor,
   planAt,
   tierOf,
   toScreen,
@@ -47,8 +48,6 @@ const CELL = 2;
 /** The wall an element belongs to: a wall itself, or the floor zone under it. */
 const wallIdOf = (el: Element | null): string | null =>
   el?.closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? el?.closest('[data-zone-of]')?.getAttribute('data-zone-of') ?? null;
-
-const NO_EMPHASIS = new Map<string, 'hover' | 'muted'>();
 
 const pts = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
@@ -470,6 +469,10 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const emphasis = useMemo(
+    () => emphasisFor(tv ? null : hoverId, selectedWallId, payload.walls.map((w) => w.id)),
+    [tv, hoverId, selectedWallId, payload],
+  );
   const hover = useMemo(() => {
     if (!hoverId || hoverId === selectedWallId || tv || !committed) return null;
     const w = payload.walls.find((x) => x.id === hoverId);
@@ -509,7 +512,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <MapPatterns k={k} />
               <g transform={transformOf(committed)}>
                 <Floor f={floor} />
-                <FloorZones walls={walls} emphasis={NO_EMPHASIS} />
+                <FloorZones walls={walls} emphasis={emphasis} />
                 {walls.map((w) => (
                   <IsoWall
                     key={w.id}
@@ -519,6 +522,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     tier={tier}
                     layer={layerFor(w.id, w.regionId)}
                     mode="base"
+                    emphasis={emphasis.get(w.id)}
                     flipSeq={flips?.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0}
                   />
                 ))}

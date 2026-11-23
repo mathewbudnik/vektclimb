@@ -339,3 +339,67 @@ test("tapping a zone opens its wall's sheet", async ({ page }) => {
   await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
 });
+
+test('hovering a wall highlights it and its zone, mutes the rest', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  const other = gym.walls.find((w) => w.id !== wall.id)!;
+  const p = await wallHitPoint(page, wall.id);
+  expect(p).not.toBeNull();
+  await page.mouse.move(p!.x, p!.y);
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
+  await expect(page.locator(`[data-layer="base"] [data-zone-of="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${other.id}"]`)).toHaveAttribute('data-emphasis', 'muted');
+  await page.mouse.move(2, 2);
+  await expect(page.locator('[data-emphasis]')).toHaveCount(0);
+});
+
+test('hovering a zone highlights its wall', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  const p = await zonePoint(page, wall.id);
+  expect(p).not.toBeNull();
+  await page.mouse.move(p!.x, p!.y);
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
+});
+
+test('no hover emphasis while a wall is selected', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'the phone sheet holds the map inert, so no other wall can be hovered');
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const [a, b] = [gym.walls.find((w) => w.name === 'Zone 10')!, bigWall()];
+  const pa = await wallHitPoint(page, a.id);
+  await page.mouse.click(pa!.x, pa!.y);
+  await expect(page.getByRole('dialog', { name: a.name })).toBeVisible();
+  // The sheet and pan can cover walls on phones: hover whichever other wall is reachable.
+  let pb = null;
+  for (const w of [b, ...gym.walls]) {
+    if (w.id !== a.id && (pb = await wallHitPoint(page, w.id))) break;
+  }
+  expect(pb, 'another wall to hover').not.toBeNull();
+  await page.mouse.move(pb!.x, pb!.y);
+  await expect(page.locator('[data-emphasis]')).toHaveCount(0);
+});
+
+test('a drag that starts on a zone pans and does not select', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const readout = page.locator('[data-readout]');
+  await expect(readout).toContainText('1:');
+  const before = await readout.textContent();
+  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  const p = await zonePoint(page, wall.id);
+  expect(p).not.toBeNull();
+  await page.mouse.move(p!.x, p!.y);
+  await page.mouse.down();
+  await page.mouse.move(p!.x - 60, p!.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(readout).not.toHaveText(before!);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

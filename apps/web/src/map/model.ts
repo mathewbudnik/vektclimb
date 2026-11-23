@@ -100,3 +100,11 @@ export function zoomAt(v: View, p: Pt, factor: number, min: number, max: number)
 }
 
 export const toScreen = (v: View, [x, y]: Pt): Pt => [x * v.k + v.x, y * v.k + v.y];
+
+/** Mouse hover on a wall or its zone: it lights up, every other wall mutes. Nothing while a wall is selected. */
+export function emphasisFor(hoverId: string | null, selectedWallId: string | null, wallIds: string[]): Map<string, 'hover' | 'muted'> {
+  const out = new Map<string, 'hover' | 'muted'>();
+  if (!hoverId || selectedWallId !== null) return out;
+  for (const id of wallIds) out.set(id, id === hoverId ? 'hover' : 'muted');
+  return out;
+}

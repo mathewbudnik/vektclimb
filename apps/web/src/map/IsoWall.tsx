@@ -27,16 +27,18 @@ type Props = {
   mode: WallMode;
   /** Bumps each time this layer's holder flips; the wall plays a dither wipe on every change. */
   flipSeq?: number;
+  /** Mouse hover: 'hover' deepens the faces, 'muted' fades the wall. */
+  emphasis?: 'hover' | 'muted';
 };
 
 // Neutral (no holder yet) faces: light ink, the shaded side twice as dense. A held layer
 // floods the holder's ink by HELD %; contested overprints vermilion and cobalt, fading thins
 // the ink and adds hatching on top (spec §8.1).
-function faceFill(wall: GymWall, layer: LayerStateDTO | undefined, shade: number): string {
+function faceFill(wall: GymWall, layer: LayerStateDTO | undefined, shade: number, boost = 0): string {
   if (wall.setStatus === 'fresh') return freshHatch(wall);
   if (wall.setStatus === 'stripped') return STRIPPED_HATCH;
-  if (layer) return mapPattern('cobalt', layerDensity(layer, shade));
-  return mapPattern('ink', 0.125 + shade * 0.25);
+  if (layer) return mapPattern('cobalt', Math.min(1, layerDensity(layer, shade) + boost));
+  return mapPattern('ink', Math.min(1, 0.125 + shade * 0.25 + boost));
 }
 
 /** Second ink laid over the face: solid vermilion under the cobalt dither when contested (both inks read at once), hatching when fading. */
@@ -55,7 +57,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer, mode, flipSeq = 0 }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -105,7 +107,11 @@ export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer
       data-tier-climbs={live}
       data-mood={mood}
       // Walls with nothing in this tier recede; the drawing stays whole.
-      opacity={live === 0 && mode === 'base' ? 0.42 : 1}
+      data-emphasis={base ? emphasis : undefined}
+      style={{
+        opacity: (live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? 0.45 : 1),
+        transition: reduced ? 'none' : 'opacity 150ms',
+      }}
       {...(base && {
         role: 'button',
         tabIndex: 0,
@@ -131,7 +137,7 @@ export const IsoWall = memo(function IsoWall({ wall, climbs, inTier, tier, layer
           {faceOverprint(wall, layer).under && (
             <path d={f.d} fill={faceOverprint(wall, layer).under} />
           )}
-          <path data-face d={f.d} fill={faceFill(wall, layer, f.shade)} {...edge} />
+          <path data-face d={f.d} fill={faceFill(wall, layer, f.shade, emphasis === 'hover' ? 0.25 : 0)} {...edge} />
           {faceOverprint(wall, layer).over && (
             <path data-hatch d={f.d} fill={faceOverprint(wall, layer).over} pointerEvents="none" />
           )}

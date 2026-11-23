@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GymWall, LayerStateDTO } from '@vekt/shared';
-import { fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
+import { emphasisFor, fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
 
 const bands = [
   { tier: 'BASE' as const, min: 0, max: 2 },
@@ -70,5 +70,15 @@ describe('model', () => {
     const z = zoomAt(v, [50, 60], 2, 0.5, 3);
     expect(z.k).toBe(3); // clamped
     expect(50 - z.x).toBeCloseTo(((50 - v.x) / v.k) * z.k);
+  });
+});
+
+describe('emphasisFor', () => {
+  it('is empty with no hover or while a wall is selected', () => {
+    expect(emphasisFor(null, null, ['a', 'b']).size).toBe(0);
+    expect(emphasisFor('a', 'b', ['a', 'b']).size).toBe(0);
+  });
+  it('highlights the hovered wall and mutes the rest', () => {
+    expect([...emphasisFor('a', null, ['a', 'b'])]).toEqual([['a', 'hover'], ['b', 'muted']]);
   });
 });
