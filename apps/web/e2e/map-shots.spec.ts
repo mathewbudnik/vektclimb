@@ -81,7 +81,7 @@ test('shot loading', async ({ page }) => {
 test('shot error', async ({ page }) => {
   await serve(page, { status: 503 });
   await page.goto('/');
-  await page.getByText('SIGNAL LOST').waitFor({ timeout: 10_000 });
+  await page.getByText(/Can.t reach VEKT/).waitFor({ timeout: 10_000 });
   await shot(page, 'error');
 });
 

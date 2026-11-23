@@ -61,6 +61,8 @@ type Props = {
   /** The area the camera is framing: the walls outside it drop back. */
   selectedAreaId?: string | null;
   onSelectArea?: (id: string | null) => void;
+  /** No connection: the walls are the last map loaded, shown at 45 %. */
+  stale?: boolean;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -129,7 +131,7 @@ function Floor({ f, at }: { f: FloorBox; at: (x: number, y: number) => Pt }) {
 }
 
 /** Floor, outlines and zones at the live angle. A turn re-renders only this (a few hundred nodes), not the map. */
-const FloorLayer = memo(function FloorLayer({
+export const FloorLayer = memo(function FloorLayer({
   floor,
   lines,
   walls,
@@ -141,7 +143,7 @@ const FloorLayer = memo(function FloorLayer({
 }: {
   floor: FloorBox;
   lines: Pt[][];
-  walls: GymWall[];
+  walls: Pick<GymWall, 'id' | 'zone'>[];
   emphasis: Map<string, 'hover' | 'muted'>;
   /** A wall is selected: the muted walls recede to 32 %. */
   dimmed: boolean;
@@ -170,7 +172,7 @@ const FloorLayer = memo(function FloorLayer({
 
 const FRESH_PITCH = [14, 10, 7, 5];
 
-const MapPatterns = memo(function MapPatterns({ k }: { k: number }) {
+export const MapPatterns = memo(function MapPatterns({ k }: { k: number }) {
   const t = `scale(${1 / k})`;
   return (
     <defs>
@@ -240,7 +242,7 @@ const WaveRings = memo(function WaveRings({ wave, angle }: { wave: Wave; angle: 
 type Wave = { R: number; centre: Pt };
 type Reaction = { seq: number; bands: Band[]; flood: string[]; wave: Wave | null };
 
-const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
+export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
 
 /**
  * The isometric SST floor. Layers, bottom to top: the drawing (the other walls drop to 32 % while
@@ -248,7 +250,7 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, selectedAreaId = null, onSelectArea }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, selectedAreaId = null, onSelectArea, stale = false }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -805,7 +807,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <g transform={transformOf(committed)}>
                 <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
-                <g data-walls>
+                <g data-walls style={{ opacity: stale ? 0.45 : 1, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
                   <IsoWall
                     key={w.id}

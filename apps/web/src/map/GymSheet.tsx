@@ -1,8 +1,9 @@
 import type { GymWall, LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { areaName } from './areaName';
+import { OfflineNotice } from './OfflineNotice';
 import type { Box, TierName } from './model';
 import type { Viewer } from './print';
 import { PANEL_W, useWide } from './WallSheet';
@@ -53,7 +54,16 @@ type Props = {
   areaId: string | null;
   onArea: (id: string | null) => void;
   onWall: (id: string) => void;
+  /** No connection: the sheet says when this map is from and offers a retry, in place of the territory. */
+  offline?: { since: number; onRetry: () => void };
+  /** The first of the month with nothing held: the sheet says so, then lists the newest sets. */
+  firstDay?: { month: string; band: string; fresh: { wall: GymWall; n: number }[] };
+  /** The map's load-in is still running: the sheet's text waits, then follows with a slower stagger. */
+  hold?: boolean;
 };
+
+/** The first reveal after the load-in uses the load-in's timing (250 ms, 60 ms apart). */
+const Slow = createContext(false);
 
 /**
  * The sheet for the map with no wall selected. The gym: its name, one sentence on who holds it, and a
@@ -72,6 +82,11 @@ export function GymSheet(p: Props) {
         transition: { type: 'spring' as const, visualDuration: 0.28, bounce: 0.12 },
       };
   const { areaId } = p;
+  // A sheet that mounts while the walls are still printing reveals itself once, at the load-in's pace.
+  const slow = useRef(Boolean(p.hold));
+  useEffect(() => {
+    if (areaId) slow.current = false;
+  }, [areaId]);
 
   return (
     <motion.section
@@ -86,11 +101,11 @@ export function GymSheet(p: Props) {
           data-sheet-view={areaId ? 'area' : 'gym'}
           className="flex min-h-0 flex-1 flex-col"
           initial="hidden"
-          animate="show"
+          animate={p.hold ? 'hidden' : 'show'}
           exit={{ opacity: 0, y: reduced ? 0 : -4, transition: { duration: reduced ? 0.15 : 0.12, ease: reduced ? 'linear' : 'easeIn' } }}
-          variants={{ hidden: { opacity: 0 }, show: { opacity: 1, transition: reduced ? { duration: 0.15, ease: 'linear' } : { duration: 0.12, ease: 'easeOut', staggerChildren: 0.03 } } }}
+          variants={{ hidden: { opacity: 0 }, show: { opacity: 1, transition: reduced ? { duration: 0.15, ease: 'linear' } : { duration: 0.12, ease: 'easeOut', staggerChildren: slow.current ? 0.06 : 0.03 } } }}
         >
-          {areaId ? <AreaView {...p} areaId={areaId} reduced={reduced} /> : <GymView {...p} reduced={reduced} />}
+          <Slow.Provider value={slow.current}>{areaId ? <AreaView {...p} areaId={areaId} reduced={reduced} /> : <GymView {...p} reduced={reduced} />}</Slow.Provider>
         </motion.div>
       </AnimatePresence>
     </motion.section>
@@ -99,7 +114,8 @@ export function GymSheet(p: Props) {
 
 /** A block that comes in with the stagger: 4 px up into place. Under reduced motion it just shows. */
 function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean; className?: string; children: React.ReactNode; as?: 'div' | 'li' }) {
-  const v = reduced ? undefined : { hidden: { opacity: 0, y: 4 }, show: { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' as const } } };
+  const slow = useContext(Slow);
+  const v = reduced ? undefined : { hidden: { opacity: 0, y: 4 }, show: { opacity: 1, y: 0, transition: { duration: slow ? 0.25 : 0.2, ease: 'easeOut' as const } } };
   const C = as === 'li' ? motion.li : motion.div;
   return (
     <C variants={v} className={className}>
@@ -108,7 +124,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, reduced }: Props & { reduced: boolean }) {
+function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, onWall, offline, firstDay, reduced }: Props & { reduced: boolean }) {
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
   const tierNo = TIERS.indexOf(tier) + 1;
@@ -123,14 +139,34 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, re
             </p>
           )}
         </div>
-        {territory && (
-          <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-            <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-              <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />
-            </p>
+        {offline ? (
+          <Enter reduced={reduced}>
+            <OfflineNotice since={offline.since} onRetry={offline.onRetry} />
           </Enter>
+        ) : (
+          territory && (
+            <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
+              <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
+                {firstDay ? `${firstDay.month} starts today, so every wall in Tier ${tierNo} is open. Send any ${firstDay.band} to take its wall.` : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
+              </p>
+            </Enter>
+          )
         )}
       </header>
+      {offline ? null : firstDay && firstDay.fresh.length > 0 ? (
+        <ul aria-label="New this week" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+          {firstDay.fresh.map(({ wall, n }) => (
+            <Enter as="li" reduced={reduced} key={wall.id} className="border-t border-hair">
+              <button type="button" data-new-wall={wall.id} onClick={() => onWall(wall.id)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="text-[16px] font-medium">{wall.name}</span>
+                  <span className="text-[14px] text-fg-muted tabular-nums">{n} new this week</span>
+                </span>
+              </button>
+            </Enter>
+          ))}
+        </ul>
+      ) : (
       <ul aria-label="Areas" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
         {(territory?.areas ?? []).map((a) => {
           const r = areaRow(a, who);
@@ -150,6 +186,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, re
           );
         })}
       </ul>
+      )}
     </>
   );
 }

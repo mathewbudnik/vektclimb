@@ -137,26 +137,9 @@
   .map-print .vekt-display {
     font-weight: 600;
   }
-  /* MAP loading: the floor grid with a plotter rule sweeping down it. */
-  .map-plotting-grid {
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-  .map-plotting-scan::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 1px;
-    background: var(--fg);
-    animation: map-plot 1.6s steps(48, end) infinite;
-  }
-  @keyframes map-plot {
-    to {
-      transform: translateY(var(--plot-h, 60vh));
-    }
+  /* MAP first draw: the walls wait, hidden, until the load-in starts them. */
+  [data-loadin="pending"] [data-layer="base"] [data-walls] {
+    visibility: hidden;
   }
   /* TV: the 20 s tier-cycle rule and the LIVE marker. Both are loops, so reduced motion stills them. */
   .tv-cycle {

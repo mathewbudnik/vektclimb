@@ -1,6 +1,6 @@
 import type { LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { areaLine, areaRow, areaSentence, contestedLine, countsText, daysLeft, daysLeftText, gymSentence, isTied, monthName, tiedNote, type Who } from './territoryCopy';
+import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -156,5 +156,49 @@ describe('contestedLine', () => {
     expect(contestedLine(l([['a', 'Ana', 500], ['me', 'Mat', 300]]), 'me', 100)).toBe('Contested: Ana 5, you 3');
     expect(contestedLine(l([['me', 'Mat', 500], ['a', 'Ana', 400]]), 'me', 100)).toBe('Contested: You 5, Ana 4');
     expect(contestedLine(l([['a', 'Ana', 500], ['b', '', 300]]), null, 100)).toBe('Contested: Ana 5, Someone 3');
+  });
+});
+
+describe('first day and the week of new sets', () => {
+  it('names a tier\'s grades in words', () => {
+    expect(bandPhrase({ min: 3, max: 4 })).toBe('V3 or V4');
+    expect(bandPhrase({ min: 0, max: 2 })).toBe('V0 to V2');
+    expect(bandPhrase({ min: 8, max: null })).toBe('V8 or harder');
+    expect(bandPhrase({ min: 5, max: 5 })).toBe('V5');
+  });
+  it('counts the day of the month in the gym zone, UTC when it is missing or unknown', () => {
+    const t = Date.UTC(2026, 11, 1, 0, 30); // 00:30 UTC on 1 Dec
+    expect(dayOfMonth(t, 'UTC')).toBe(1);
+    expect(dayOfMonth(t, 'America/New_York')).toBe(30); // still 30 Nov there
+    expect(dayOfMonth(t, 'Pacific/Auckland')).toBe(1);
+    expect(dayOfMonth(t)).toBe(1);
+    expect(dayOfMonth(t, 'Not/AZone')).toBe(1);
+  });
+  it('knows when nothing is held', () => {
+    const open = { tier: 'CORE', areas: [{ regionId: 'a', name: 'A', holder: null, counts: {}, open: 2 }], gym: { holder: null, counts: {}, endsAt: 0 } } as Territory;
+    expect(everythingOpen(open)).toBe(true);
+    expect(everythingOpen({ ...open, gym: { ...open.gym, holder: 'x' } })).toBe(false);
+    expect(everythingOpen({ ...open, areas: [{ ...open.areas[0]!, holder: 'x' }] })).toBe(false);
+  });
+  const NOW = Date.UTC(2026, 11, 1, 12);
+  const DAY = 86_400_000;
+  const wall = (id: string, setStartedAt: number | null) => ({ id, name: id, setId: `s-${id}`, setStartedAt });
+  const climbs = (id: string, n: number, setId = `s-${id}`) => Array.from({ length: n }, () => ({ wallId: id, setId }));
+  it('takes the three walls with the most climbs set in the last 7 days', () => {
+    const walls = [wall('a', NOW - DAY), wall('b', NOW - 3 * DAY), wall('c', NOW - 6 * DAY), wall('d', NOW - 2 * DAY), wall('old', NOW - 8 * DAY)];
+    const all = [...climbs('a', 2), ...climbs('b', 5), ...climbs('c', 3), ...climbs('d', 1), ...climbs('old', 9)];
+    expect(newThisWeek(walls, all, NOW).map((x) => [x.wall.id, x.n])).toEqual([['b', 5], ['c', 3], ['a', 2]]);
+  });
+  it('shows fewer than three when fewer walls have new climbs, and none when none do', () => {
+    expect(newThisWeek([wall('a', NOW - DAY), wall('b', NOW - 9 * DAY)], [...climbs('a', 2), ...climbs('b', 4)], NOW)).toHaveLength(1);
+    expect(newThisWeek([wall('b', NOW - 9 * DAY), wall('n', null)], [...climbs('b', 4), ...climbs('n', 4)], NOW)).toEqual([]);
+  });
+  it('ignores climbs of an earlier set and sets that start in the future', () => {
+    expect(newThisWeek([wall('a', NOW - DAY)], climbs('a', 3, 'older'), NOW)).toEqual([]);
+    expect(newThisWeek([wall('a', NOW + DAY)], climbs('a', 3), NOW)).toEqual([]);
+  });
+  it('writes a time of day in lowercase', () => {
+    expect(clockTime(Date.UTC(2026, 11, 1, 20, 14))).toMatch(/^\d{1,2}:14 (am|pm)$|^\d{2}:14$/);
+    expect(clockTime(Date.now())).not.toMatch(/[AP]M/);
   });
 });

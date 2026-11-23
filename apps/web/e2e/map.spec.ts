@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { CREW, ME_IN_CREW, layer, mockCrew, mockMap } from './crew.fixture';
-import { mockAreas, regionIds, wallsIn } from './areas.fixture';
+import { mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
 
 // The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -202,27 +202,145 @@ test('reduced motion turns off the press compression', async ({ page }) => {
   await page.mouse.up();
 });
 
-test('loading, error with retry, and empty states', async ({ page }) => {
-  let fail = true;
+const WALLS = '[data-layer="base"] [data-walls]';
+const wallEls = '[data-layer="base"] [data-wall-id]';
+
+/** The gym payload with these walls' sets started at these times. */
+const withSets = (sets: Record<string, number>): string =>
+  JSON.stringify({ ...gym, walls: gym.walls.map((w) => (w.id in sets ? { ...w, setStartedAt: sets[w.id]! } : { ...w, setStartedAt: Date.UTC(2026, 9, 1) })) });
+
+/** Fail the gym request (a dropped connection), answering /state as usual. */
+async function dropGym(page: Page) {
+  await page.route('**/api/gyms/sst', (r) => r.abort('connectionrefused'));
+}
+
+/** Tell react-query the tab is back, so it refetches the stale gym query. */
+const comeBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+
+test('slow load shows the floor first and the still-loading line after 2 s', async ({ page }) => {
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
   await page.route('**/api/gyms/sst', async (r) => {
-    await new Promise((res) => setTimeout(res, 400));
+    await new Promise((res) => setTimeout(res, 3500));
+    await r.fulfill({ contentType: 'application/json', body: fixture });
+  });
+  await page.goto('/');
+  // The floor is the bundled one: outlines and zones, before any request answers.
+  await expect(page.locator('[data-floor-lines] polyline').first()).toBeAttached();
+  await expect(page.locator('[data-zone-of]').first()).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Momentum Silver Street' })).toBeVisible();
+  await expect(page.locator(wallEls)).toHaveCount(0);
+  await expect(page.getByText('Still loading the map')).toHaveCount(0);
+  await expect(page.getByText('Still loading the map')).toBeVisible({ timeout: 2500 });
+  // Then the walls arrive and the line goes.
+  await expect(page.locator(wallEls)).toHaveCount(gym.walls.length, { timeout: 5000 });
+  await expect(page.getByText('Still loading the map')).toHaveCount(0);
+});
+
+test('the load-in plays once: walls rise back to front, and a refetch does not replay it', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const first = page.locator(`${WALLS} > [data-wall-id]`).first();
+  await expect(first).toBeAttached();
+  // Mid-load some wall is still short of its place; by the end none has a transform left.
+  await expect.poll(() => page.locator(`${WALLS} > [data-wall-id][transform]`).count(), { timeout: 1500 }).toBeGreaterThan(0);
+  await expect.poll(() => page.locator(`${WALLS} > [data-wall-id][transform]`).count(), { timeout: 6000 }).toBe(0);
+  await comeBack(page);
+  await page.waitForTimeout(300);
+  expect(await page.locator(`${WALLS} > [data-wall-id][transform]`).count()).toBe(0);
+});
+
+test('offline with a cached map shows the stale line and Try again restores', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator(wallEls)).toHaveCount(gym.walls.length);
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '1', { timeout: 6000 });
+  await page.unroute('**/api/gyms/sst');
+  await dropGym(page);
+  await comeBack(page);
+  await expect(page.getByText(/Can.t reach VEKT\. This is the map from \d{1,2}:\d{2} (am|pm), so walls may have changed hands since\./)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '0.45');
+  const retry = page.getByRole('button', { name: 'Try again' });
+  const box = (await retry.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await expect(retry).toHaveCSS('border-top-width', '0px');
+  await expect(retry).toHaveCSS('text-decoration-line', 'underline');
+  await page.unroute('**/api/gyms/sst');
+  await serveGym(page);
+  await retry.click();
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '1');
+  await expect(page.getByText(/Can.t reach VEKT/)).toHaveCount(0);
+  await expect(page.locator(wallEls)).toHaveCount(gym.walls.length);
+});
+
+test('offline with no cache shows the floor and Try again', async ({ page }) => {
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
+  await dropGym(page);
+  await page.goto('/');
+  await expect(page.getByText(/Can.t reach VEKT\./)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-floor-lines] polyline').first()).toBeAttached();
+  await expect(page.locator(wallEls)).toHaveCount(0);
+  await expect(page.getByText('Still loading the map')).toHaveCount(0);
+  await page.unroute('**/api/gyms/sst');
+  await serveGym(page);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator(wallEls)).toHaveCount(gym.walls.length);
+});
+
+test('first of the month shows every wall open', async ({ page }) => {
+  // Four sets started this week (the 28th to the 30th), the rest long ago.
+  const D = (d: number) => Date.UTC(2026, 10, d, 12);
+  const recent = ['Zone 10', 'Zone 3', 'Starboard', 'Portside'].map((n) => gym.walls.find((w) => w.name === n)!);
+  const sets = Object.fromEntries(recent.map((w, i) => [w.id, D(28 + (i % 3))]));
+  const core = (id: string, setId: string | null) => gym.climbs.filter((c) => c.wallId === id && c.setId === setId && c.gradeNumeric !== null && c.gradeNumeric >= 3 && c.gradeNumeric <= 4).length;
+  const counts = recent.map((w) => ({ name: w.name, n: core(w.id, w.setId) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1)).slice(0, 3);
+  expect(counts.length).toBeGreaterThan(0);
+
+  await page.clock.install({ time: Date.UTC(2026, 11, 1, 12) });
+  await mockAreas(page, [], (() => {
+    const s = territoryState();
+    s.territory = s.territory.map((t) => ({ ...t, areas: t.areas.map((a) => ({ ...a, holder: null, counts: {}, open: wallsIn(a.regionId).length })), gym: { ...t.gym, holder: null, counts: {}, endsAt: Date.UTC(2027, 0, 1) } }));
+    return s;
+  })());
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: withSets(sets) }));
+  await page.goto('/');
+  await page.getByRole('radio', { name: /Core/ }).click();
+  const sheet = page.locator('[data-gym-sheet]');
+  await expect(sheet.getByText('December starts today, so every wall in Tier 2 is open. Send any V3 or V4 to take its wall.')).toBeVisible({ timeout: 10_000 });
+  await expect(sheet.locator('[data-sheet-view]')).toHaveCSS('opacity', '1'); // the sheet has followed the load-in
+  const rows = sheet.locator('[data-new-wall]');
+  await expect(rows).toHaveCount(counts.length);
+  for (const [i, c] of counts.entries()) {
+    await expect(rows.nth(i)).toContainText(c.name);
+    await expect(rows.nth(i)).toContainText(`${c.n} new this week`);
+  }
+  // No wall is held: every wall prints in plain ink.
+  await expect(page.locator('[data-layer="base"] [data-wall-id][data-mood]')).toHaveCount(0);
+});
+
+test('MAP has no PLOTTING or SIGNAL LOST text', async ({ page }) => {
+  let fail = false;
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
+  await page.route('**/api/gyms/sst', async (r) => {
+    await new Promise((res) => setTimeout(res, 800));
     if (fail) return r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"down"}' });
     return r.fulfill({ contentType: 'application/json', body: fixture });
   });
-  await page.route('**/api/gyms/sst/state', (r) =>
-    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }),
-  );
+  const clean = async () => expect((await page.locator('body').innerText()).match(/plotting|signal lost/i)).toBeNull();
   await page.goto('/');
-  await expect(page.getByText('PLOTTING SST')).toBeVisible();
-  await expect(page.getByText('SIGNAL LOST')).toBeVisible({ timeout: 10_000 });
-  fail = false;
-  await page.getByRole('button', { name: 'RETRY' }).click();
-  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-
-  await page.unroute('**/api/gyms/sst');
-  await serveGym(page, JSON.stringify({ ...gym, walls: [], climbs: [] }));
+  await clean(); // loading
+  fail = true;
   await page.reload();
-  await expect(page.getByText('NO WALLS YET')).toBeVisible();
+  await expect(page.getByText(/Can.t reach VEKT/)).toBeVisible({ timeout: 10_000 });
+  await clean(); // error
+  expect(await page.locator('.map-plotting-grid, .map-plotting-scan').count()).toBe(0);
+});
+
+test('a gym with no walls synced shows the floor and the sync line', async ({ page }) => {
+  await serveGym(page, JSON.stringify({ ...gym, walls: [], climbs: [] }));
+  await page.goto('/');
+  await expect(page.getByText(/Walls appear here after the next sync from the gym.s set data\./)).toBeVisible();
+  await expect(page.locator('[data-floor-lines] polyline').first()).toBeAttached();
+  await expect(page.getByRole('button', { name: /retry|try again/i })).toHaveCount(0);
 });
 
 test('pinch-free zoom: the wheel zooms around the cursor and the map follows', async ({ page }) => {
@@ -509,7 +627,7 @@ test('switching walls resets the chip marks', async ({ page }) => {
 test('a payload that fails the schema shows the error state', async ({ page }) => {
   await serveGym(page, JSON.stringify({ ...gym, walls: 'nope' }));
   await page.goto('/');
-  await expect(page.getByText('SIGNAL LOST')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Can.t reach VEKT/)).toBeVisible({ timeout: 10_000 });
 });
 
 test('draws a floor zone for every wall that has one', async ({ page }) => {

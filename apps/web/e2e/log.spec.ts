@@ -51,7 +51,15 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
 }
 
 /** Opens the Arch sheet and marks its first two graded climbs. */
+/** The map's load-in has finished: the walls are in place and nothing is left mid-animation. */
+const loadedIn = async (page: Page) => {
+  await expect(page.locator('[data-layer="base"] [data-walls] > [data-wall-id]').first()).toBeAttached();
+  await expect(page.locator('[data-loadin]')).toHaveCount(0, { timeout: 8000 }); // the ink has started
+  await expect(page.locator('[data-layer="base"] [data-walls]')).not.toHaveAttribute('style', /visibility/, { timeout: 8000 }); // and ended
+};
+
 async function tapTwo(page: Page) {
+  await loadedIn(page);
   const wall = gym.walls.find((w) => w.name === 'Arch')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -247,6 +255,7 @@ test.describe('the log reaction', () => {
     expect(await page.locator('[data-react] [data-flood], [data-react] [data-wall-id] [data-flood]').count()).toBe(0);
     await page.reload();
     await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await loadedIn(page);
     await expect(page.locator('[data-band]')).toHaveCount(0);
     const fresh = await mapMarkup(page);
     const at = [...after].findIndex((c, i) => c !== fresh[i]);

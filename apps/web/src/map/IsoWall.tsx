@@ -135,7 +135,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       // Walls with nothing in this tier recede; the drawing stays whole.
       data-emphasis={base ? emphasis : undefined}
       style={{
-        opacity: (live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? mutedOpacity(dimmed) : 1),
+        // `--rise` is the load-in's: it fades the wall in without fighting the opacity React owns.
+        opacity: `calc(var(--rise, 1) * ${(live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? mutedOpacity(dimmed) : 1)})`,
         transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms`,
       }}
       {...(base && {

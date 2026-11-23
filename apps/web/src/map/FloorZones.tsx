@@ -10,7 +10,7 @@ export function FloorZones({
   areaDim = false,
   at,
 }: {
-  walls: GymWall[];
+  walls: Pick<GymWall, 'id' | 'zone'>[];
   emphasis: Map<string, 'hover' | 'muted'>;
   dimmed?: boolean;
   areaDim?: boolean;

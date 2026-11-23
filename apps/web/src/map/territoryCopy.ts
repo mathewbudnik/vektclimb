@@ -167,3 +167,35 @@ export function contestedLine(l: LayerStateDTO, viewerId: string | null, perSend
   });
   return `Contested: ${top.join(', ')}`;
 }
+
+/** The day of the month in the gym's zone. */
+export const dayOfMonth = (ms: number, timeZone?: string): number =>
+  Number(new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: zoneOr(timeZone) }).format(ms));
+
+/** Nothing is held in this tier: no area and not the gym. */
+export const everythingOpen = (t: Territory): boolean => t.gym.holder === null && t.areas.every((a) => a.holder === null);
+
+/** A tier's grades as words: "V3 or V4" for two, "V0 to V2" for more, "V8 or harder" for an open end. */
+export function bandPhrase(b: { min: number; max: number | null }): string {
+  if (b.max === null) return `V${b.min} or harder`;
+  if (b.max === b.min) return `V${b.min}`;
+  return b.max === b.min + 1 ? `V${b.min} or V${b.max}` : `V${b.min} to V${b.max}`;
+}
+
+const WEEK_MS = 7 * DAY_MS;
+type SetWall = { id: string; name: string; setId: string | null; setStartedAt: number | null };
+
+/** Up to three walls with the most climbs set in the last 7 days (`climbs` are the ones the caller already filtered to the tier). */
+export function newThisWeek<W extends SetWall>(walls: W[], climbs: { wallId: string; setId: string }[], now: number): { wall: W; n: number }[] {
+  const out: { wall: W; n: number }[] = [];
+  for (const wall of walls) {
+    if (wall.setStartedAt === null || wall.setStartedAt > now || now - wall.setStartedAt >= WEEK_MS) continue;
+    const n = climbs.filter((c) => c.wallId === wall.id && c.setId === wall.setId).length;
+    if (n > 0) out.push({ wall, n });
+  }
+  return out.sort((a, b) => b.n - a.n || (a.wall.name < b.wall.name ? -1 : 1)).slice(0, 3);
+}
+
+/** A time of day in the viewer's own zone and locale, with a lowercase am/pm: "8:14 pm". */
+export const clockTime = (ms: number): string =>
+  new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(ms).replace(/[  ]/g, ' ').toLowerCase();

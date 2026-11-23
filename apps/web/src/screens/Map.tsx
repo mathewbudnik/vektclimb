@@ -1,7 +1,7 @@
 import type { GymPayload } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '@fontsource/hanken-grotesk/400.css';
 import '@fontsource/hanken-grotesk/500.css';
@@ -15,7 +15,10 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
-import { areaLine } from '../map/territoryCopy';
+import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
+import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
+import { BUNDLED_FLOOR, FloorOnly, StatePanel, StillLoading, floorFromLines } from '../map/MapStates';
+import { OfflineNotice } from '../map/OfflineNotice';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
@@ -36,40 +39,6 @@ const schemas = () => import('@vekt/shared');
 export async function fetchGym(): Promise<GymPayload> {
   const [body, api] = await Promise.all([getJson(`/api/gyms/${SLUG}`), schemas()]);
   return api.GymPayloadSchema.parse(body);
-}
-
-/** Status panel for loading, error and empty: a plain heading over plain copy. */
-function Status({
-  code,
-  children,
-  action,
-  scan = false,
-}: {
-  code: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-  scan?: boolean;
-}) {
-  return (
-    <div className="relative h-full" aria-busy={scan || undefined}>
-      <div aria-hidden="true" className={`map-plotting-grid absolute inset-0 ${scan ? 'map-plotting-scan' : ''}`} />
-      <div className="relative flex h-full flex-col items-start justify-end px-4 py-6 lg:justify-center lg:px-8">
-        <div className="flex flex-col gap-3 bg-bg py-3 pr-4">
-          <p className="text-[15px] font-semibold lg:text-[17px]">{code}</p>
-          <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">{children}</p>
-          {action}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Plotting() {
-  return (
-    <Status code="Plotting SST" scan>
-      Drawing the walls from the latest set data.
-    </Status>
-  );
 }
 
 export function MapScreen() {
@@ -158,28 +127,75 @@ export function MapScreen() {
     return { bands, labels, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
 
+  const offline = gym.isError;
+  const retry = useCallback(() => void Promise.all([gym.refetch(), refetch()]), [gym.refetch, refetch]);
+  const ready = Boolean(payload && derived && payload.walls.length > 0);
+
+  // The load-in: the first time the walls are drawn on this page load, they rise onto the floor, then
+  // the ink prints and the sheet follows. The CSS holds the walls hidden until this starts.
+  const reduced = useReducedMotion() ?? false;
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [intro, setIntro] = useState<'wait' | 'done'>(() => (loadInPlayed() ? 'done' : 'wait'));
+  const reveal = useCallback(() => setIntro('done'), []);
+  useEffect(() => {
+    if (intro === 'done' || !ready) return;
+    const root = mapRef.current;
+    let frame = 0;
+    let stop = () => {};
+    let tries = 0;
+    const start = () => {
+      if (root && wallsDrawn(root)) stop = playLoadIn(root, reduced, reveal);
+      else if (++tries < 120) frame = requestAnimationFrame(start);
+      else reveal();
+    };
+    start();
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+    };
+  }, [intro, ready, reduced, reveal]);
+
+  const firstDay = useMemo(() => {
+    const t = tierTerritory;
+    const now = Date.now();
+    const zone = live.territory?.timeZone;
+    if (!t || !derived || !payload || !everythingOpen(t) || dayOfMonth(now, zone) !== 1) return undefined;
+    const band = derived.bands.find((b) => b.tier === tier);
+    if (!band) return undefined;
+    const inBand = payload.climbs.filter((c) => tierOf(c.gradeNumeric, derived.bands) === tier);
+    return { month: monthName(t.gym.endsAt, zone), band: bandPhrase(band), fresh: newThisWeek(payload.walls, inBand, now) };
+  }, [tierTerritory, derived, payload, tier, live.territory?.timeZone]);
+
   let body: React.ReactNode;
-  if (gym.isPending) body = <Plotting />;
-  else if (gym.isError)
+  if (gym.isPending)
     body = (
-      <Status
-        code="Signal lost"
-        action={
-          <button
-            type="button"
-            onClick={() => gym.refetch()}
-            className="vekt-press mt-1 inline-flex h-12 items-center self-start text-[17px] font-semibold underline underline-offset-4"
-          >
-            Retry
-          </button>
-        }
-      >
-        The gym map didn’t load. Check your connection, then retry.
-      </Status>
+      <div className="relative h-full overflow-hidden">
+        <FloorOnly floor={BUNDLED_FLOOR} />
+        <StatePanel name={BUNDLED_FLOOR.name} busy>
+          <StillLoading />
+        </StatePanel>
+      </div>
     );
-  else if (!payload || !derived || payload.walls.length === 0)
-    body = <Status code="No walls yet">Walls appear here after the next sync from the gym’s set data.</Status>;
-  else {
+  else if (!payload || !derived)
+    body = (
+      <div className="relative h-full overflow-hidden">
+        <FloorOnly floor={BUNDLED_FLOOR} />
+        <StatePanel name={BUNDLED_FLOOR.name}>
+          <OfflineNotice since={null} onRetry={retry} />
+        </StatePanel>
+      </div>
+    );
+  else if (payload.walls.length === 0) {
+    const floor = floorFromLines(payload.gym.name, payload.gym.floorLines);
+    body = (
+      <div className="relative h-full overflow-hidden">
+        {floor && <FloorOnly floor={floor} />}
+        <StatePanel name={payload.gym.name}>
+          <p className="mt-1 max-w-[34ch] text-[15px] leading-[1.4]">Walls appear here after the next sync from the gym’s set data.</p>
+        </StatePanel>
+      </div>
+    );
+  } else {
     const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
     const wallLayer = wall ? layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId)) : undefined;
@@ -189,7 +205,7 @@ export function MapScreen() {
       ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: live.territory?.sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
       : undefined;
     body = (
-      <div className="relative h-full overflow-hidden">
+      <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
         <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide}>
         <GymMap
@@ -207,6 +223,7 @@ export function MapScreen() {
           territory={tierTerritory ?? undefined}
           selectedAreaId={area}
           onSelectArea={setArea}
+          stale={offline}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
@@ -216,14 +233,14 @@ export function MapScreen() {
         </div>
         <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} />
         <AnimatePresence>
-          {!wall && live.territory && (
+          {!wall && (live.territory || offline) && (
             <GymSheet
               key="gym-sheet"
               gymName={payload.gym.name}
               tier={tier}
               territory={tierTerritory}
-              sides={live.territory.sides}
-              timeZone={live.territory.timeZone}
+              sides={live.territory?.sides ?? {}}
+              timeZone={live.territory?.timeZone}
               viewer={viewer}
               walls={payload.walls}
               layerFor={(w) => layers.find((l) => l.tier === tier && (l.unit === w.id || l.unit === w.regionId))}
@@ -231,6 +248,9 @@ export function MapScreen() {
               areaId={area}
               onArea={setArea}
               onWall={setSelected}
+              offline={offline ? { since: gym.dataUpdatedAt, onRetry: retry } : undefined}
+              firstDay={firstDay}
+              hold={intro === 'wait'}
             />
           )}
           {wall && (
