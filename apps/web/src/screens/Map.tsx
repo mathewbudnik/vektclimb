@@ -63,7 +63,7 @@ export function MapScreen() {
   const close = useCallback(() => setSelected(null), []);
   /** The climb picked in the sheet; its tick lights on the wall. */
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => setPicked(null), [selected]);
+  useEffect(() => setPicked(null), [selected, tier]);
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
   const payoffSeq = useRef(0);
   const startPayoff = useCallback(
@@ -139,8 +139,12 @@ export function MapScreen() {
   const mapRef = useRef<HTMLDivElement>(null);
   const [intro, setIntro] = useState<'wait' | 'done'>(() => (loadInPlayed() ? 'done' : 'wait'));
   const reveal = useCallback(() => setIntro('done'), []);
+  // `reveal` flips `intro` while the ink is still fading in: the effect must not list it, or its cleanup
+  // would jump the fade to the end. It runs again only for a real change (ready, a replaced payload, motion).
+  const introRef = useRef(intro);
+  introRef.current = intro;
   useEffect(() => {
-    if (intro === 'done' || !ready) return;
+    if (introRef.current === 'done' || !ready) return;
     const root = mapRef.current;
     let frame = 0;
     let stop = () => {};
@@ -155,7 +159,7 @@ export function MapScreen() {
       cancelAnimationFrame(frame);
       stop();
     };
-  }, [intro, ready, reduced, reveal]);
+  }, [ready, payload, reduced, reveal]);
 
   const firstDay = useMemo(() => {
     const t = tierTerritory;

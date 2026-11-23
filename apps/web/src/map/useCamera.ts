@@ -8,6 +8,8 @@ import type { Box, Pt } from './model';
 
 export type CameraHandle = {
   get(): Camera;
+  /** Where the camera is at rest: the end of the tween in flight, or the camera as it stands. */
+  rest(): Camera;
   /** Jump to a camera and settle there. */
   set(c: Camera): void;
   /** Ease to a camera, any of whose fields may be left as they are. Instant under reduced motion. */
@@ -39,6 +41,8 @@ export function useCamera(options: Options) {
   o.current = options;
   const cam = useRef<Camera>({ cx: 500, cy: 300, k: 1, angle: DEFAULT_ANGLE });
   const tw = useRef<gsap.core.Tween | null>(null);
+  /** The end of the tween in flight, while there is one. */
+  const target = useRef<Camera | null>(null);
   /** Where a running turn tween is heading, so key presses stack. */
   const goal = useRef<number | null>(null);
   /** True from the first moving frame until the camera settles. */
@@ -79,11 +83,13 @@ export function useCamera(options: Options) {
     tw.current?.kill();
     tw.current = null;
     goal.current = null;
+    target.current = null;
   };
 
   const handle = useMemo<CameraHandle>(() => {
     const self: CameraHandle = {
       get: () => cam.current,
+      rest: () => target.current ?? cam.current,
       set(c) {
         stop();
         apply(c, true);
@@ -97,6 +103,7 @@ export function useCamera(options: Options) {
           apply(end, true);
           return gsap.to({}, { duration: 0 });
         }
+        target.current = end;
         if (o.current.reduced) {
           // No camera moves: the end state replaces the old one in a 150 ms cross-fade through the paper.
           const stages = [...(o.current.viewportRef.current?.querySelectorAll('[data-stage]') ?? [])];
@@ -106,6 +113,7 @@ export function useCamera(options: Options) {
             onComplete: () => {
               tw.current = null;
               fade.current = null;
+              target.current = null;
               gsap.set(stages, { clearProps: 'opacity' });
             },
           });
@@ -127,11 +135,13 @@ export function useCamera(options: Options) {
           angle: end.angle,
           duration,
           ease,
-          // GSAP rounds what it writes; a camera that is not turning keeps its angle exactly.
-          onUpdate: () => apply({ ...p, ...(to.angle === undefined && { angle: start.angle }) }, false),
+          // GSAP rounds what it writes; a camera that is not turning keeps its angle exactly (a glide that carries
+          // its own, unchanged angle too: stopped half way, its rounded angle would be what the camera settles at).
+          onUpdate: () => apply({ ...p, ...(end.angle === start.angle && { angle: start.angle }) }, false),
           onComplete: () => {
             tw.current = null;
             goal.current = null;
+            target.current = null;
             apply(end, true);
           },
         });

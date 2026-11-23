@@ -2,6 +2,7 @@ import type { Face } from '@vekt/geometry';
 import type { LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import { describe, expect, it } from 'vitest';
+import type { Camera } from './camera';
 import type { CameraHandle } from './useCamera';
 import {
   BEATS,
@@ -47,12 +48,33 @@ function camera(): CameraHandle & { calls: Array<{ k?: number; duration: number 
   return {
     calls,
     get: () => cam,
+    rest: () => cam,
     set: () => {},
     tween(to, o) {
       calls.push({ k: to.k, duration: o.duration });
       return gsap.to({}, { duration: 0 });
     },
   };
+}
+
+/** A camera that is part-way to wherever it was last sent, like one mid-tween: `get` lags, `rest` is the destination. */
+function movingCamera(start: Camera, heading: Camera | null = null) {
+  let now = { ...start };
+  let target: Camera | null = heading;
+  const calls: Array<Partial<Camera> & { duration: number }> = [];
+  const cam: CameraHandle & { calls: typeof calls } = {
+    calls,
+    get: () => now,
+    rest: () => target ?? now,
+    set: () => {},
+    tween(to, o) {
+      calls.push({ ...to, duration: o.duration });
+      target = { ...(target ?? now), ...to };
+      now = { ...now, k: (now.k + target.k) / 2 };
+      return gsap.to({}, { duration: 0 });
+    },
+  };
+  return cam;
 }
 
 function args(over: Partial<LogArgs> = {}) {
@@ -150,6 +172,23 @@ describe('buildLogTimeline', () => {
     buildLogTimeline(t.a).progress(1, false);
     expect(t.cam.calls[0]).toEqual({ k: 2 * 1.14, duration: 0.2 });
     expect(t.cam.calls[1]!.k).toBe(2);
+  });
+
+  it('punches in and back out about the camera\'s resting target, not where a glide has got to', () => {
+    // A 0.5 s glide to the wall is half done: get() is mid-way, rest() is where it ends.
+    const cam = movingCamera({ cx: 0, cy: 0, k: 1.5, angle: 0 }, { cx: 100, cy: 50, k: 2, angle: 0 });
+    buildLogTimeline(args({ camera: cam }).a).progress(1, false);
+    expect(cam.calls[0]).toEqual({ cx: 100, cy: 50, k: 2 * 1.14, duration: 0.2 });
+    expect(cam.calls[1]).toMatchObject({ cx: 100, cy: 50, k: 2 });
+  });
+
+  it('two quick logs leave the camera at the rest zoom, not part-way back from the first punch', () => {
+    const cam = movingCamera({ cx: 0, cy: 0, k: 2, angle: 0 });
+    const first = playLog(args({ camera: cam }).a);
+    first.progress(0.1, false); // the punch has started: get() is between 2 and 2.28
+    const second = playLog(args({ camera: cam }).a); // ends the first, which sends the camera back to 2
+    second.progress(1, false);
+    expect(cam.rest().k).toBe(2);
   });
 
   it('the wave only reaches walls inside its radius, nearer ones first', () => {

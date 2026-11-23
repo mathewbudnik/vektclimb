@@ -541,6 +541,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     if (!size) return;
     if (!selectedWallId) {
       // The sheet is gone: if the glide left the middle of the screen past the gym's edge, ease back inside.
+      // (A wall opened from an area hands the camera back to that area: the area effect below does it.)
       const c = handle.get();
       const { world, min } = limitsAt(c.angle);
       const inside = clampCamera(c, world, size, { min });
@@ -554,19 +555,34 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   }, [selectedWallId]);
 
   // The camera glides to a tapped area (600 ms, ease-in-out), and back out to the whole gym when it is let go.
+  // It also runs when a wall is let go with an area still selected (the camera goes back to the area), and when
+  // an area is tapped while a wall's sheet is open on a wide screen (the camera leaves the wall for the area).
   const areaWas = useRef<string | null>(null);
+  const wallWas = useRef<string | null>(selectedWallId);
   useEffect(() => {
     const was = areaWas.current;
+    const wallBefore = wallWas.current;
     areaWas.current = selectedAreaId;
-    if (!size || selectedWallId) return; // a wall's glide wins
+    wallWas.current = selectedWallId;
+    if (!size) return;
+    const areaChanged = was !== selectedAreaId;
+    if (selectedWallId) {
+      // The wall's glide wins, unless the area is what just changed: then the area is where the player is headed.
+      if (areaChanged && selectedAreaId) {
+        const target = frame(areaWalls.get(selectedAreaId) ?? [], freeRect(size));
+        if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
+      }
+      return;
+    }
     if (selectedAreaId) {
+      if (!areaChanged && !wallBefore) return;
       const target = frame(areaWalls.get(selectedAreaId) ?? [], gymFreeRect(size));
       if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
-    } else if (was) {
+    } else if (was && areaChanged) {
       const angle = handle.get().angle;
       handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle }), size, tv, reserve).open, angle, size), { duration: 0.6, ease: 'power2.inOut' });
     }
-  }, [selectedAreaId]);
+  }, [selectedAreaId, selectedWallId]);
 
   // ----- labels (screen space, laid out at the committed view) -----
 
@@ -579,6 +595,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       view: committed,
       bounds: labelBounds(size, tv),
       tv,
+      viewer,
       selectedId: selectedWallId,
       avoid: selectedWallId ? [sheetRect(size)] : [],
       busy: (id) => (byWall.get(id) ?? []).filter(inTier).length,
@@ -595,7 +612,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       const boxes = members.map((w) => w.iso.bbox as Box);
       const [x0, y0] = toScreen(committed, [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))]);
       const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
-      viewer,
       return [{ id: a.regionId, text: areaName(a.name), cluster: [x0, y0, x1, y1] as Box }];
     });
     const cover = selectedWallId ? sheetRect(size) : gymSheetRect(size);
@@ -808,7 +824,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <g transform={transformOf(committed)}>
                 <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
-                <g data-walls style={{ opacity: stale ? 0.45 : 1, transition: reduced ? 'none' : 'opacity 150ms' }}>
+                <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
                   <IsoWall
                     key={w.id}

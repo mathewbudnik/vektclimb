@@ -35,8 +35,9 @@ export function playLoadIn(root: ParentNode, reduced: boolean, onInk: () => void
   });
 
   if (reduced) {
-    const saved = group.style.opacity;
-    tl.fromTo(group, { opacity: 0 }, { opacity: saved === '' ? 1 : Number(saved), duration: 0.15, ease: 'none', onComplete: () => { group.style.opacity = saved; } });
+    // The group's own opacity is React's (dimmed when stale); the fade runs through `--load`, which that opacity multiplies,
+    // so a stale toggle during the fade is never overwritten.
+    tl.fromTo(group, { '--load': 0 }, { '--load': 1, duration: 0.15, ease: 'none', clearProps: '--load' });
     onInk();
     return () => tl.progress(1);
   }

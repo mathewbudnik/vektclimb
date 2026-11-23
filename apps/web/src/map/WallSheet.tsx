@@ -264,6 +264,12 @@ function SheetContent({
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
+  // Marks belong to the tier they were made in: the rows of another tier aren't on screen, so they'd be logged unseen.
+  const [markTier, setMarkTier] = useState(tier);
+  if (markTier !== tier) {
+    setMarkTier(tier);
+    setMarks({});
+  }
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
   const [done, setDone] = useState<Set<string>>(() => new Set());
   const [result, setResult] = useState<LogResult | null>(null);

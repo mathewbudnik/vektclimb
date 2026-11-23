@@ -177,8 +177,9 @@ export function buildLogTimeline(a: LogArgs): gsap.core.Timeline {
   const wall = [a.wallEl, ...(a.follow ?? [])];
   const screens = a.flood?.screens ?? [];
   const clips = a.flood?.clips ?? [];
-  const k0 = a.camera.get().k;
-  const kUp = k0 * 1.14;
+  // The zoom the camera is at rest at: where a glide in flight is heading, not where it has got to.
+  let k0 = a.camera.rest().k;
+  let kUp = k0 * 1.14;
 
   const tl = gsap.timeline({
     onComplete: () => {
@@ -190,10 +191,28 @@ export function buildLogTimeline(a: LogArgs): gsap.core.Timeline {
     },
   });
 
-  // Camera: punch in on ease-out, ride back out on ease-in-out. A pinch or pan in between keeps its own zoom.
-  const near = (k: number) => Math.abs(a.camera.get().k - k) < 1e-6 * Math.max(1, k);
-  tl.call(() => a.camera.tween({ k: kUp }, { duration: 0.2, ease: 'power3.out' }), [], T.press);
-  tl.call(() => (near(kUp) || near(k0)) && a.camera.tween({ k: k0 }, { duration: WAVE_S * 0.9, ease: 'power2.inOut' }), [], T.wave);
+  // Camera: punch in on ease-out, ride back out on ease-in-out. Both are about the resting target, so a glide
+  // in flight carries on to where it was going. A pinch or pan in between keeps its own zoom: it stops the
+  // camera's tween, which leaves nothing at kUp or k0 for the ride back to claim.
+  const near = (r: number, k: number) => Math.abs(r - k) < 1e-6 * Math.max(1, k);
+  tl.call(
+    () => {
+      const r = a.camera.rest();
+      k0 = r.k;
+      kUp = k0 * 1.14;
+      a.camera.tween({ cx: r.cx, cy: r.cy, k: kUp }, { duration: 0.2, ease: 'power3.out' });
+    },
+    [],
+    T.press,
+  );
+  tl.call(
+    () => {
+      const r = a.camera.rest();
+      if (near(r.k, kUp) || near(r.k, k0)) a.camera.tween({ cx: r.cx, cy: r.cy, k: k0 }, { duration: WAVE_S * 0.9, ease: 'power2.inOut' });
+    },
+    [],
+    T.wave,
+  );
 
   // The wall: press, spring, settle, about its base.
   if (a.origin) origin(wall, a.origin);
