@@ -9,6 +9,7 @@ const ORIGIN = 'http://localhost';
 let f: Fixture;
 let ip = 0;
 let layers: LayerStateDTO[];
+let room: { getState: () => Promise<unknown>; crewChanged: ReturnType<typeof vi.fn> };
 
 const layer = (unit: string, tier: LayerStateDTO['tier'], holder: string | null): LayerStateDTO => ({
   key: `${unit}:${tier}`, unit, unitKind: 'wall', tier, holder: holder ? { userId: holder, displayName: holder } : null,
@@ -21,7 +22,7 @@ beforeEach(() => {
   f = fixture();
   layers = [];
   // The fixture's room spy has no state; crews read it for scores.
-  const room = { getState: async () => ({ layers, asOf: NOW, version: 1 }) };
+  room = { getState: async () => ({ layers, asOf: NOW, version: 1 }), crewChanged: vi.fn(async () => {}) };
   (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
   f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 5 * DAY})`);
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature)
@@ -66,6 +67,19 @@ describe('invite codes', () => {
 });
 
 describe('create, join, leave', () => {
+  it('tells the gym room after a create, a join and a leave, so it recounts areas', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode } = await crewOf(a);
+    expect(room.crewChanged).toHaveBeenCalledTimes(1);
+    await join(b, inviteCode);
+    expect(room.crewChanged).toHaveBeenCalledTimes(2);
+    await call('POST', '/api/crews/leave', {}, b.cookie);
+    expect(room.crewChanged).toHaveBeenCalledTimes(3);
+    await join(b, 'ZZZZZZ'); // a refused join says nothing
+    expect(room.crewChanged).toHaveBeenCalledTimes(3);
+  });
+
   it('creates a crew and puts its owner in it', async () => {
     const a = await player('Ada');
     const res = await create(a);

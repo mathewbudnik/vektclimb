@@ -6,7 +6,7 @@ import { areaName } from './areaName';
 import type { Box, TierName } from './model';
 import type { Viewer } from './print';
 import { PANEL_W, useWide } from './WallSheet';
-import { TIED_NOTE, areaRow, areaSentence, contestedLine, gymSentence, monthName, type Part, type Who } from './territoryCopy';
+import { areaRow, areaSentence, contestedLine, gymSentence, monthName, type Part, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -44,7 +44,7 @@ type Props = {
   /** This tier's summary; null until the server has sent one. */
   territory: Territory | null;
   sides: TerritoryState['sides'];
-  timeZone: string;
+  timeZone?: string;
   viewer: Viewer;
   walls: GymWall[];
   layerFor: (w: GymWall) => LayerStateDTO | undefined;
@@ -109,7 +109,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
 }
 
 function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, reduced }: Props & { reduced: boolean }) {
-  const who: Who = { sides, mine: viewer.sideId ?? null };
+  const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
   const tierNo = TIERS.indexOf(tier) + 1;
   return (
@@ -126,7 +126,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, re
         {territory && (
           <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
             <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-              <Parts parts={gymSentence(territory.gym, who, now)} />
+              <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />
             </p>
           </Enter>
         )}
@@ -144,7 +144,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, re
                   </span>
                 </span>
                 <span className="text-[13px] text-fg-muted tabular-nums">{r.counts}</span>
-                {r.tied && <span data-tied className="text-[13px] text-fg-muted">{TIED_NOTE}</span>}
+                {r.tied && <span data-tied className="text-[13px] text-fg-muted">{r.tied}</span>}
               </button>
             </Enter>
           );
@@ -156,7 +156,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, re
 
 function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, reduced }: Props & { areaId: string; reduced: boolean }) {
   const area = territory?.areas.find((a) => a.regionId === areaId);
-  const who: Who = { sides, mine: viewer.sideId ?? null };
+  const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const members = walls.filter((w) => w.regionId === areaId);

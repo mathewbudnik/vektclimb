@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { monthOf, territorySummary } from '../src/index';
 import type { LayerState, Tier, Wall } from '../src/index';
 
@@ -103,24 +103,46 @@ describe('territorySummary', () => {
   });
 });
 
+describe('territorySummary: a side id that changed', () => {
+  it('a tie stored under a user id stays with the crew that user has since joined', () => {
+    const layers = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1)];
+    // Ana is crewA now; prev was written when she was a side of one.
+    const t = run(layers, new Map([['area:R1:BASE', 'ana']]));
+    expect(t.areas[0]!.holder).toBe('crewA');
+    expect(run(layers, new Map([['gym:BASE:2026-11', 'ana']])).gym.holder).toBe('crewA');
+  });
+});
+
 describe('monthOf', () => {
   it('is the calendar month in the zone, ending at its next midnight', () => {
-    const m = monthOf(Date.UTC(2026, 10, 30, 23, 30), 'Europe/London');
-    expect(m).toEqual({ key: '2026-11', endsAt: Date.UTC(2026, 11, 1), zone: 'Europe/London' });
+    expect(monthOf(Date.UTC(2026, 10, 30, 23, 30), 'Europe/London')).toEqual({ key: '2026-11', endsAt: Date.UTC(2026, 11, 1), zone: 'Europe/London' });
   });
   it('a late-evening UTC instant is already tomorrow east of Greenwich', () => {
     const m = monthOf(Date.UTC(2026, 10, 30, 23, 30), 'Asia/Tokyo');
     expect(m.key).toBe('2026-12');
     expect(m.endsAt).toBe(Date.UTC(2026, 11, 31, 15));
   });
-  it('west of Greenwich the month ends later and stays put', () => {
-    const m = monthOf(Date.UTC(2026, 11, 1, 3), 'America/Chicago');
-    expect(m.key).toBe('2026-11');
-    expect(m.endsAt).toBe(Date.UTC(2026, 11, 1, 6));
+  it('Chicago: the month rolls over at local midnight, not UTC midnight', () => {
+    const before = monthOf(Date.UTC(2026, 11, 1, 5, 59), 'America/Chicago'); // Nov 30, 11:59 pm CST
+    expect(before.key).toBe('2026-11');
+    expect(before.endsAt).toBe(Date.UTC(2026, 11, 1, 6));
+    expect(monthOf(Date.UTC(2026, 11, 1, 6, 0), 'America/Chicago').key).toBe('2026-12');
   });
-  it('falls back to London for an unknown zone', () => {
+  it('Chicago across DST: March ends at CDT midnight, November at CST midnight', () => {
+    const mar = monthOf(Date.UTC(2026, 2, 10, 12), 'America/Chicago'); // DST began Mar 8
+    expect(mar.key).toBe('2026-03');
+    expect(mar.endsAt).toBe(Date.UTC(2026, 3, 1, 5)); // Apr 1, 00:00 CDT
+    const nov = monthOf(Date.UTC(2026, 10, 15, 12), 'America/Chicago'); // DST ended Nov 1
+    expect(nov.endsAt).toBe(Date.UTC(2026, 11, 1, 6)); // Dec 1, 00:00 CST
+    const oct = monthOf(Date.UTC(2026, 9, 15, 12), 'America/Chicago');
+    expect(oct.endsAt).toBe(Date.UTC(2026, 10, 1, 5)); // Nov 1, 00:00 CDT, before the 2 am change
+  });
+  it('an unknown zone falls back to UTC and says so', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const m = monthOf(Date.UTC(2026, 6, 15), 'Nowhere/Land');
-    expect(m.endsAt).toBe(Date.UTC(2026, 6, 31, 23));
-    expect(m.zone).toBe('Europe/London');
+    expect(m.endsAt).toBe(Date.UTC(2026, 7, 1));
+    expect(m.zone).toBe('UTC');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

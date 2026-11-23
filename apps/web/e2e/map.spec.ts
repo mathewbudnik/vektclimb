@@ -726,7 +726,7 @@ test('the gym sheet opens with the map: the sentence, one row per area, in plain
   await expect(row('sst-r4488')).toContainText('Arch and three more');
   await expect(row('sst-r4488')).toContainText('Your crew');
   await expect(row('sst-r4490')).toContainText('Open');
-  await expect(row('sst-r4503')).toContainText('Tied, so it stays with the crew that held it first');
+  await expect(row('sst-r4503')).toContainText('Tied, so it stays with Ana, who held it first');
   // It leaves the map in view: well under the wall sheet's share of a phone, a side panel on desktop.
   const vp = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
@@ -741,24 +741,68 @@ test('the gym sheet opens with the map: the sentence, one row per area, in plain
   await expect(sheet).not.toContainText('//');
 });
 
-test('tapping an area glides in and lists its walls; All areas goes back', async ({ page }, info) => {
+/** Records, every animation frame, the camera (drawn view + stage transform) and the area sheet's opacity and transform. */
+async function startRecording(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __rec: { t: number; cam: string; op: number | null; tf: string | null; gym: boolean }[]; __stop: boolean };
+    w.__rec = [];
+    w.__stop = false;
+    const t0 = performance.now();
+    const tick = () => {
+      const g = document.querySelector('[data-layer="base"] > g')?.getAttribute('transform') ?? '';
+      const st = (document.querySelector('[data-stage]') as HTMLElement | null)?.style.transform ?? '';
+      const area = document.querySelector('[data-sheet-view="area"]') as HTMLElement | null;
+      const cs = area ? getComputedStyle(area) : null;
+      w.__rec.push({ t: performance.now() - t0, cam: `${g}|${st}`, op: cs ? Number(cs.opacity) : null, tf: cs ? cs.transform : null, gym: !!document.querySelector('[data-sheet-view="gym"]') });
+      if (!w.__stop) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+async function stopRecording(page: Page) {
+  return page.evaluate(() => {
+    const w = window as unknown as { __rec: { t: number; cam: string; op: number | null; tf: string | null; gym: boolean }[]; __stop: boolean };
+    w.__stop = true;
+    return w.__rec;
+  });
+}
+
+test('tapping an area glides the camera in by interpolation, swaps the sheet, and All areas glides back', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  await page.waitForTimeout(400);
   const before = await stageView(page);
   const outside = gym.walls.find((w) => w.regionId !== BIG)!;
   const inside = wallsIn(BIG)[0]!;
-  await page.locator(`[data-area-row="${BIG}"]`).click();
 
+  await startRecording(page);
+  const clickedAt = Date.now();
+  await page.locator(`[data-area-row="${BIG}"]`).click();
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet.locator('[data-sheet-view="area"]')).toBeVisible();
-  await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12');
-  await expect(sheet.locator('[data-area-line]')).toHaveText("Ana holds it with 4 of 7 walls. Your crew has 1, and two are open.");
-  await expect(sheet.locator('[data-area-wall]')).toHaveCount(wallsIn(BIG).length);
-  await expect(sheet.getByRole('button', { name: 'All areas' })).toBeVisible();
-  // The glide ends on a closer view; the walls outside the area drop to 32 %, the ones inside stay whole.
   await expect.poll(() => stageView(page)).not.toBe(before);
+  await page.waitForTimeout(900);
+  const rec = await stopRecording(page);
+  const endCam = rec[rec.length - 1]!.cam;
+  // Mid-glide (about 300 ms after the tap) the camera is neither where it started nor where it ends.
+  const t0 = rec.findIndex((r) => r.cam !== rec[0]!.cam);
+  expect(t0).toBeGreaterThan(-1);
+  const mid = rec.find((r) => r.t >= rec[t0]!.t + 300)!;
+  expect(mid.cam).not.toBe(rec[0]!.cam);
+  expect(mid.cam).not.toBe(endCam);
+  // And it passed through many frames on the way: an interpolation, not a jump.
+  expect(new Set(rec.map((r) => r.cam)).size).toBeGreaterThan(6);
+  void clickedAt;
+
+  // The sheet swapped: the gym content is gone, the area's is in, and its rows are the area's walls.
+  await expect(sheet.locator('[data-sheet-view="gym"]')).toHaveCount(0);
+  await expect(sheet.locator('[data-area-row]')).toHaveCount(0);
+  await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12');
+  await expect(sheet.locator('[data-area-line]')).toHaveText('Ana holds it with 4 of 7 walls. Your crew has 1, and two are open.');
+  await expect(sheet.locator('[data-area-wall]')).toHaveCount(wallsIn(BIG).length);
+  // The walls outside the area drop to 32 %, the ones inside stay whole.
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('opacity', /^0\.32/);
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${inside.id}"]`)).not.toHaveAttribute('data-emphasis', /.+/);
   // The framed area sits in the part of the map the sheet leaves free.
@@ -774,10 +818,18 @@ test('tapping an area glides in and lists its walls; All areas goes back', async
     })
     .toBe(true);
 
+  // All areas: the gym content returns and the camera glides back to the gym framing.
+  const inArea = await stageView(page);
+  await startRecording(page);
   await sheet.getByRole('button', { name: 'All areas' }).click();
   await expect(sheet.locator('[data-sheet-view="gym"]')).toBeVisible();
+  await expect(sheet.locator('[data-sheet-view="area"]')).toHaveCount(0);
+  await expect.poll(() => stageView(page)).not.toBe(inArea);
+  await page.waitForTimeout(900);
+  const back = await stopRecording(page);
+  expect(new Set(back.map((r) => r.cam)).size).toBeGreaterThan(6);
+  await expect.poll(() => stageView(page)).toBe(before);
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('opacity', '1');
-  void info;
 });
 
 test('an area wall row opens the wall, and closing it returns to the area', async ({ page }) => {
@@ -882,18 +934,36 @@ test('tapping an area name on the map opens that area', async ({ page }) => {
   expect(await page.locator('[data-area-wall]').count()).toBe(wallsIn(id!).length);
 });
 
-test('reduced motion: the area glide has no camera move, and the sheet swap is a cross-fade', async ({ page }) => {
+test('reduced motion: the area glide is instant and the sheet swap is a 150 ms opacity fade with no movement', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  await page.waitForTimeout(400);
+  const before = await stageView(page);
+  await startRecording(page);
   await page.locator(`[data-area-row="${BIG}"]`).click();
   await expect(page.locator('[data-sheet-view="area"]')).toBeVisible();
+  await page.waitForTimeout(700);
+  const rec = await stopRecording(page);
+  // The camera has no tween: only the start and the end ever appear (plus nothing in between).
+  const cams = [...new Set(rec.map((r) => r.cam))];
+  expect(cams[0]).toBe(`${before}|`);
+  expect(cams.length).toBeLessThanOrEqual(2);
+  expect(cams[cams.length - 1]).not.toBe(`${before}|`);
+  // The sheet swap: the old view is gone before the new one is in (a cross-fade), the new one's opacity passes
+  // through intermediate values over about 150 ms, and it never moves.
+  const seen = rec.filter((r) => r.op !== null);
+  expect(seen.length).toBeGreaterThan(2);
+  const fadeIn = seen.filter((r) => r.op! < 0.999);
+  expect(fadeIn.length).toBeGreaterThan(0);
+  const span = seen.find((r) => r.op! >= 0.999)!.t - seen[0]!.t;
+  expect(span).toBeGreaterThan(100);
+  expect(span).toBeLessThan(300);
+  for (const r of seen) expect(r.tf === 'none' || r.tf === 'matrix(1, 0, 0, 1, 0, 0)').toBe(true);
   const outside = gym.walls.find((w) => w.regionId !== BIG)!;
-  await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('transition-property', /none|all/);
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('opacity', /^0\.32/);
-  const y = await page.locator('[data-sheet-view="area"]').evaluate((el) => getComputedStyle(el).transform);
-  expect(y === 'none' || y === 'matrix(1, 0, 0, 1, 0, 0)').toBe(true);
 });
 
 test('a territory message on the live socket updates the gym sheet and the area names', async ({ page }) => {

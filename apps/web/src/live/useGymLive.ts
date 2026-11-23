@@ -20,7 +20,7 @@ export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map()
 export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
   if (msg.type === 'snapshot') {
     const { territory, sides, timeZone } = msg;
-    return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips, territory: territory && sides && timeZone ? { territory, sides, timeZone } : s.territory };
+    return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips, territory: territory && sides ? { territory, sides, timeZone } : s.territory };
   }
   if (msg.type === 'territory') return { ...s, territory: { territory: msg.territory, sides: msg.sides, timeZone: msg.timeZone } };
   if (msg.type === 'diff') {

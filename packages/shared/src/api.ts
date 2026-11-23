@@ -127,7 +127,8 @@ export const TerritoryStateSchema = z.object({
   territory: z.array(TerritorySchema),
   /** Display names only: a crew's name, or a crewless player's. */
   sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean() })),
-  timeZone: z.string(),
+  /** The gym's IANA zone (`gyms.timezone`). Optional so older payloads parse; the client then counts days in UTC. */
+  timeZone: z.string().optional(),
 });
 
 export const GymStateSchema = z

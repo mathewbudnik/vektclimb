@@ -18,6 +18,8 @@ type Incoming = Ascent & { holdUntil?: number | null };
 type Ctx = {
   gymId: string;
   cfg: GymConfig;
+  /** `gyms.timezone`: the zone the month runs in. */
+  timeZone: string;
   walls: Wall[];
   regions: Array<{ id: string; name: string; wallIds: string[] }>;
   climbs: Climb[];
@@ -60,6 +62,9 @@ export class GymRoom extends DurableObject<Env> {
   private territory: TerritoryState | null = null;
   /** Set by a recompute that changed `territory`; `announce` sends it on and clears it. */
   private territoryChanged = false;
+  /** Crew membership (user -> crew), read from D1 once and kept until the crew routes say it changed. */
+  private crews: Map<string, { id: string; name: string }> | null = null;
+  private territoryMonth: string | null = null;
   /** Who held each area and gym last (`area:<region>:<tier>`, `gym:<tier>:<yyyy-mm>`): a tie stays with them. */
   private prevHolders = new Map<string, string>();
   private ready: Promise<void> | null = null;
@@ -124,7 +129,7 @@ export class GymRoom extends DurableObject<Env> {
   private async loadContext(exclude?: Set<string>): Promise<Ctx> {
     const db = this.env.DB;
     const slug = await this.bind();
-    const gym = await db.prepare('SELECT id, config_json FROM gyms WHERE slug = ?').bind(slug).first<{ id: string; config_json: string }>();
+    const gym = await db.prepare('SELECT id, config_json, timezone FROM gyms WHERE slug = ?').bind(slug).first<{ id: string; config_json: string; timezone: string }>();
     if (!gym) throw new Error(`unknown gym ${slug}`);
     const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym.config_json) as Partial<GymConfig>) };
     const now = Date.now();
@@ -159,6 +164,7 @@ export class GymRoom extends DurableObject<Env> {
     return {
       gymId: gym.id,
       cfg,
+      timeZone: gym.timezone,
       walls: w.results.map((r) => ({ id: r.id, regionId: r.region_id })),
       regions: rg.results.map((r) => ({ id: r.id, name: r.name, wallIds: JSON.parse(r.wall_ids_json) as string[] })),
       climbs: c.results.map((r) => ({
@@ -225,13 +231,16 @@ export class GymRoom extends DurableObject<Env> {
 
   /** Areas and the gym for every tier, from the layers just scored. Crewless players are sides of one. */
   private async computeTerritory(scored: Map<string, LayerState>, x: Ctx, now: number): Promise<{ state: TerritoryState; prev: Map<string, string> }> {
-    const { results: members } = await this.env.DB
-      .prepare('SELECT m.user_id, c.id AS crew_id, c.name FROM crew_members m JOIN crews c ON c.id = m.crew_id WHERE c.gym_id = ?')
-      .bind(x.gymId)
-      .all<{ user_id: string; crew_id: string; name: string }>();
-    const crewOf = new Map(members.map((m) => [m.user_id, m]));
-    const sideOf = (userId: string) => crewOf.get(userId)?.crew_id ?? userId;
-    const month = monthOf(now, x.cfg.timeZone);
+    if (!this.crews) {
+      const { results } = await this.env.DB
+        .prepare('SELECT m.user_id, c.id AS crew_id, c.name FROM crew_members m JOIN crews c ON c.id = m.crew_id WHERE c.gym_id = ?')
+        .bind(x.gymId)
+        .all<{ user_id: string; crew_id: string; name: string }>();
+      this.crews = new Map(results.map((m) => [m.user_id, { id: m.crew_id, name: m.name }]));
+    }
+    const crewOf = this.crews;
+    const sideOf = (userId: string) => crewOf.get(userId)?.id ?? userId;
+    const month = monthOf(now, x.timeZone);
     const layers = [...scored.values()];
     const prev = new Map(this.prevHolders);
     const territory = TIERS.map((tier) =>
@@ -246,13 +255,14 @@ export class GymRoom extends DurableObject<Env> {
       if (t.gym.holder) prev.set(`gym:${t.tier}:${month.key}`, t.gym.holder);
       for (const id of Object.keys(t.gym.counts)) sideIds.add(id);
     }
-    const crewNames = new Map(members.map((m) => [m.crew_id, m.name]));
+    const crewNames = new Map([...crewOf.values()].map((c) => [c.id, c.name]));
     await this.fillNames([...sideIds].filter((id) => !crewNames.has(id)));
     const sides: TerritoryState['sides'] = {};
     for (const id of [...sideIds].sort()) {
       const crew = crewNames.get(id);
       sides[id] = crew !== undefined ? { name: crew, crew: true } : { name: this.names.get(id) ?? '', crew: false };
     }
+    this.territoryMonth = month.key;
     return { state: { territory, sides, timeZone: month.zone }, prev };
   }
 
@@ -274,13 +284,17 @@ export class GymRoom extends DurableObject<Env> {
     }
     const removed = [...this.layers.keys()].filter((k) => !next.has(k));
     const first = this.meta === null;
-    const t = await this.computeTerritory(scored, x, now);
-    if (JSON.stringify(t.state) !== JSON.stringify(this.territory)) {
-      await this.storage.put({ t: t.state, prev: Object.fromEntries(t.prev) });
-      this.territory = t.state;
-      this.territoryChanged = true;
+    // The summary only moves with the layers, the crews or the month: skip it when none of them did.
+    const stale = !this.territory || !this.crews || diffs.length > 0 || removed.length > 0 || this.territoryMonth !== monthOf(now, x.timeZone).key;
+    if (stale) {
+      const t = await this.computeTerritory(scored, x, now);
+      if (JSON.stringify(t.state) !== JSON.stringify(this.territory)) {
+        await this.storage.put({ t: t.state, prev: Object.fromEntries(t.prev) });
+        this.territory = t.state;
+        this.territoryChanged = true;
+      }
+      this.prevHolders = t.prev;
     }
-    this.prevHolders = t.prev;
     // The first build only establishes the baseline: nobody "took" a layer by the cache warming up.
     if (diffs.length || removed.length || first) {
       const meta: Meta = { version: (this.meta?.version ?? 0) + 1, asOf: now, keys: [...next.keys()], lastTick: this.meta?.lastTick ?? now };
@@ -366,7 +380,7 @@ export class GymRoom extends DurableObject<Env> {
     return diffs;
   }
 
-  getState(slug?: string): Promise<{ layers: LayerStateDTO[]; asOf: number; version: number } & TerritoryState> {
+  getState(slug?: string): Promise<{ layers: LayerStateDTO[]; asOf: number; version: number } & Partial<TerritoryState>> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
@@ -374,8 +388,18 @@ export class GymRoom extends DurableObject<Env> {
         layers: [...this.layers.values()],
         asOf: this.meta?.asOf ?? Date.now(),
         version: this.meta?.version ?? 0,
-        ...(this.territory ?? { territory: [], sides: {}, timeZone: 'Europe/London' }),
+        ...this.territory,
       };
+    });
+  }
+
+  /** A crew was made, joined or left: forget the cached membership and recount. */
+  crewChanged(slug?: string): Promise<void> {
+    return this.serial(async () => {
+      await this.bind(slug);
+      await this.load();
+      this.crews = null;
+      this.announce(await this.recompute(false));
     });
   }
 

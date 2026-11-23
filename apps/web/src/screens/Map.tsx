@@ -83,6 +83,7 @@ export function MapScreen() {
       crewUserIds: new Set([...(me.data ? [me.data.id] : []), ...(crew.data?.members.map((m) => m.userId) ?? [])]),
       // Area and gym counts are per side: your crew, or you when you have none. Signed out, no side.
       sideId: me.data ? (me.data.crewId ?? me.data.id) : null,
+      crewed: Boolean(me.data?.crewId),
     }),
     [me.data, crew.data],
   );
@@ -185,7 +186,7 @@ export function MapScreen() {
     const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
     const heldByMine = Boolean(wallLayer?.holder && (wallLayer.holder.userId === viewer.userId || viewer.crewUserIds.has(wallLayer.holder.userId)));
     const wallArea = wallAreaData
-      ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: live.territory?.sides ?? {}, mine: viewer.sideId }, heldByMine) }
+      ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: live.territory?.sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
       : undefined;
     body = (
       <div className="relative h-full overflow-hidden">

@@ -55,6 +55,15 @@ async function takeAttempt(db: D1Database, userId: string, now: number): Promise
 const liveLayers = async (env: Env): Promise<LayerStateDTO[]> =>
   (await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(GYM_SLUG)).getState(GYM_SLUG)).layers;
 
+/** Tell the gym room its crews changed, so it recounts areas and the gym. Best effort: the next recompute catches up anyway. */
+async function crewChanged(env: Env): Promise<void> {
+  try {
+    await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(GYM_SLUG)).crewChanged(GYM_SLUG);
+  } catch (e) {
+    console.error('GymRoom.crewChanged failed', e);
+  }
+}
+
 /** Wall and region names by id, for readouts of layers whose unit may be either. */
 export async function unitNames(db: D1Database, gymId: string): Promise<Map<string, string>> {
   const [w, r] = await Promise.all([
@@ -113,6 +122,7 @@ crewRoutes.post('/', async (c) => {
         db.prepare('INSERT INTO crews (id, gym_id, name, invite_code, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, gym.id, parsed.data.name, code, player.id, now),
         db.prepare('INSERT INTO crew_members (crew_id, user_id, joined_at) VALUES (?, ?, ?)').bind(id, player.id, now),
       ]);
+      await crewChanged(c.env);
       return c.json({ id, inviteCode: code });
     } catch (e) {
       if (!/UNIQUE/i.test(String(e))) throw e;
@@ -147,6 +157,7 @@ crewRoutes.post('/join', async (c) => {
     if (/UNIQUE/i.test(String(e))) return c.json({ error: 'already_in_crew' }, 409);
     throw e;
   }
+  await crewChanged(c.env);
   return c.json({ id: crew.id });
 });
 
@@ -161,6 +172,7 @@ crewRoutes.post('/leave', async (c) => {
     db.prepare('DELETE FROM crew_members WHERE user_id = ?').bind(player.id),
     db.prepare('DELETE FROM crews WHERE id = ? AND NOT EXISTS (SELECT 1 FROM crew_members WHERE crew_id = ?)').bind(m.crew_id, m.crew_id),
   ]);
+  await crewChanged(c.env);
   return c.json({ ok: true });
 });
 

@@ -6,14 +6,15 @@ import { areaName, word } from './areaName';
 export type Sides = TerritoryState['sides'];
 export type Area = Territory['areas'][number];
 /** `mine`: the viewer's side (their crew, or themselves when crewless); null when signed out. */
-export type Who = { sides: Sides; mine: string | null };
+/** `crewed`: whether the viewer is in a crew, from the crew store (their crew may hold nothing, so `sides` can lack it). */
+export type Who = { sides: Sides; mine: string | null; crewed?: boolean };
 export type Part = { t: string; ink?: 'c' | 'v' };
 
 const DAY_MS = 86_400_000;
 
 const nameOf = (id: string, w: Who) => w.sides[id]?.name.trim() || 'Someone';
 const isMine = (id: string, w: Who) => w.mine !== null && id === w.mine;
-const crewed = (w: Who) => (w.mine !== null ? (w.sides[w.mine]?.crew ?? false) : false);
+const crewed = (w: Who) => (w.mine === null ? false : (w.crewed ?? w.sides[w.mine]?.crew ?? false));
 const inkOf = (id: string, w: Who): 'c' | 'v' => (isMine(id, w) ? 'c' : 'v');
 
 /** "Your crew" / "You" / the side's name. */
@@ -28,24 +29,34 @@ const ranked = (counts: Record<string, number>) =>
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
 
-/** Whole calendar days left in the month, not counting today. Zero on the last day. */
-export function daysLeft(endsAt: number, now: number): number {
-  return Math.max(0, Math.ceil((endsAt - now) / DAY_MS) - 1);
+/** The calendar date of an instant in a zone, as a day number (UTC midnight of that date). */
+function dayIn(ms: number, timeZone: string): number {
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' });
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year!, p.month! - 1, p.day!) / DAY_MS;
 }
-export const daysLeftText = (endsAt: number, now: number): string => {
-  const d = daysLeft(endsAt, now);
+const zoneOr = (tz?: string) => {
+  try {
+    if (tz) new Intl.DateTimeFormat('en-GB', { timeZone: tz });
+    return tz || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+};
+
+/** Whole calendar days left in the month, in the gym's zone, not counting today. Zero on the last day. */
+export function daysLeft(endsAt: number, now: number, timeZone?: string): number {
+  const zone = zoneOr(timeZone);
+  return Math.max(0, dayIn(endsAt - 1, zone) - dayIn(now, zone));
+}
+export const daysLeftText = (endsAt: number, now: number, timeZone?: string): string => {
+  const d = daysLeft(endsAt, now, timeZone);
   return d === 0 ? 'Last day.' : `${d} ${d === 1 ? 'day' : 'days'} left.`;
 };
 
 /** The month the gym is in, by name, in the gym's zone. `endsAt` is the instant it ends. */
-export const monthName = (endsAt: number, timeZone: string): string => {
-  const at = endsAt - 1;
-  try {
-    return new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone }).format(at);
-  } catch {
-    return new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'Europe/London' }).format(at);
-  }
-};
+export const monthName = (endsAt: number, timeZone?: string): string =>
+  new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: zoneOr(timeZone) }).format(endsAt - 1);
 
 const more = (n: number) => `${word(n)[0]!.toUpperCase()}${word(n).slice(1)} more ${n === 1 ? 'wall' : 'walls'} takes it.`;
 const parts = (...items: (string | Part)[]): Part[] => items.map((i) => (typeof i === 'string' ? { t: i } : i));
@@ -54,8 +65,8 @@ const parts = (...items: (string | Part)[]): Part[] => items.map((i) => (typeof 
  * One sentence on the gym: who holds it, with how many walls, what it takes to change hands, and how
  * long is left. As parts, so a name and its count print in their ink.
  */
-export function gymSentence(gym: Territory['gym'], w: Who, now: number): Part[] {
-  const days = daysLeftText(gym.endsAt, now);
+export function gymSentence(gym: Territory['gym'], w: Who, now: number, timeZone?: string): Part[] {
+  const days = daysLeftText(gym.endsAt, now, timeZone);
   const ranks = ranked(gym.counts);
   const holder = gym.holder;
   if (!holder) return parts('Nobody holds the gym yet. One wall takes it. ', days);
@@ -88,16 +99,22 @@ export const isTied = (a: { counts: Record<string, number> }): boolean => {
   const r = ranked(a.counts);
   return r.length > 1 && r[0]![1] === r[1]![1];
 };
-export const TIED_NOTE = 'Tied, so it stays with the crew that held it first';
+/** The note on a tied area's row. A crew is "the crew"; a person is named. */
+export function tiedNote(holder: string, w: Who): string {
+  const crew = w.sides[holder]?.crew ?? (isMine(holder, w) && crewed(w));
+  if (crew) return 'Tied, so it stays with the crew that held it first';
+  const who = isMine(holder, w) ? 'you' : nameOf(holder, w);
+  return `Tied, so it stays with ${who}, who held it first`;
+}
 
 /** A row on the gym sheet: who holds the area, and the counts. */
-export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: 'c' | 'v' | 'k'; counts: string; tied: boolean } {
+export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: 'c' | 'v' | 'k'; counts: string; tied: string | null } {
   return {
     name: areaName(a.name),
     holder: a.holder ? subject(a.holder, w) : 'Open',
     ink: a.holder ? inkOf(a.holder, w) : 'k',
     counts: countsText(a, w),
-    tied: a.holder !== null && isTied(a),
+    tied: a.holder !== null && isTied(a) ? tiedNote(a.holder, w) : null,
   };
 }
 

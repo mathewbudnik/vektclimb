@@ -1,6 +1,6 @@
 import type { LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { areaLine, areaRow, areaSentence, contestedLine, countsText, daysLeft, daysLeftText, gymSentence, isTied, monthName, type Who } from './territoryCopy';
+import { areaLine, areaRow, areaSentence, contestedLine, countsText, daysLeft, daysLeftText, gymSentence, isTied, monthName, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -24,6 +24,47 @@ describe('month copy', () => {
   it('names the month in the gym zone', () => {
     expect(monthName(END, 'Europe/London')).toBe('November');
     expect(monthName(Date.UTC(2026, 10, 30, 15), 'Asia/Tokyo')).toBe('November');
+  });
+});
+
+describe('days left are calendar days in the gym zone', () => {
+  // Chicago DST began Mar 8 2026 at 2 am; the month's last day is Mar 14 (endsAt is Mar 15 00:00 CDT).
+  const endsAt = Date.UTC(2026, 2, 15, 5);
+  const chi = 'America/Chicago';
+  it('the day before, the day of and the day after the change', () => {
+    expect(daysLeft(endsAt, Date.UTC(2026, 2, 8, 5, 30), chi)).toBe(7); // Mar 7, 11:30 pm CST (6 days 23.5 h of clock time)
+    expect(daysLeft(endsAt, Date.UTC(2026, 2, 8, 17), chi)).toBe(6); // Mar 8, noon CDT
+    expect(daysLeft(endsAt, Date.UTC(2026, 2, 9, 17), chi)).toBe(5);
+    expect(daysLeftText(endsAt, Date.UTC(2026, 2, 14, 15), chi)).toBe('Last day.');
+  });
+  it('the zone decides the date', () => {
+    const end = Date.UTC(2026, 11, 1, 6); // Dec 1 00:00 CST
+    expect(daysLeftText(end, Date.UTC(2026, 11, 1, 4), chi)).toBe('Last day.'); // Nov 30, 10 pm in Chicago
+    expect(daysLeft(Date.UTC(2026, 11, 1), Date.UTC(2026, 10, 30, 23), 'UTC')).toBe(0);
+  });
+  it('an unknown or missing zone counts in UTC', () => {
+    expect(daysLeft(END, NOW, 'Nowhere/Land')).toBe(8);
+    expect(daysLeft(END, NOW)).toBe(8);
+  });
+});
+
+describe('a viewer in a crew that holds nothing', () => {
+  const quiet: Who = { sides, mine: 'cQuiet', crewed: true }; // no sides entry: the crew holds no wall
+  it('is still "your crew", never "you"', () => {
+    expect(text(gymSentence(gym({ cA: 4 }, 'cA'), quiet, NOW))).toBe('Ana holds the gym with 4 walls. Five more walls takes it. 8 days left.');
+    expect(text(areaSentence(area({ cA: 2 }, 'cA', 1), quiet))).not.toMatch(/\bYou\b/);
+    expect(areaLine(area({ cA: 2 }, 'cA', 1), quiet, false)).toBe('Middle island: your crew holds 0 of 3 walls. This one would make 1.');
+  });
+});
+
+describe('the tie note names who it stays with', () => {
+  it('a crew is "the crew"; a person is named', () => {
+    expect(tiedNote('cA', { sides: { cA: { name: 'Ana', crew: true } }, mine: null })).toBe('Tied, so it stays with the crew that held it first');
+    const people: Who = { sides: { p: { name: 'Ana', crew: false } }, mine: null };
+    expect(tiedNote('p', people)).toBe('Tied, so it stays with Ana, who held it first');
+    expect(tiedNote('ghost', OUT)).toBe('Tied, so it stays with Someone, who held it first');
+    expect(tiedNote('me', SOLO)).toBe('Tied, so it stays with you, who held it first');
+    expect(tiedNote('cMine', MY_CREW)).toBe('Tied, so it stays with the crew that held it first');
   });
 });
 
@@ -63,15 +104,16 @@ describe('gymSentence', () => {
 describe('area rows and sentences', () => {
   it('a row: holder and counts', () => {
     const a = area({ cMine: 3, cA: 2 }, 'cMine', 2);
-    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: false });
+    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: null });
     expect(areaRow(area({ cA: 2 }, 'cA', 1), MY_CREW)).toMatchObject({ holder: 'Ana', ink: 'v', counts: '2 theirs, 1 open' });
   });
   it('an open area', () => {
-    expect(areaRow(area({}, null, 4), MY_CREW)).toMatchObject({ holder: 'Open', ink: 'k', counts: '4 open', tied: false });
+    expect(areaRow(area({}, null, 4), MY_CREW)).toMatchObject({ holder: 'Open', ink: 'k', counts: '4 open', tied: null });
   });
   it('flags a tie', () => {
     expect(isTied(area({ cA: 2, cB: 2 }, 'cA', 0))).toBe(true);
-    expect(areaRow(area({ cA: 2, cB: 2 }, 'cA', 0), OUT).tied).toBe(true);
+    expect(areaRow(area({ cA: 2, cB: 2 }, 'cA', 0), OUT).tied).toBe('Tied, so it stays with the crew that held it first');
+    expect(areaRow(area({ me: 2, cB: 2 }, 'me', 0), OUT).tied).toBe('Tied, so it stays with Mat, who held it first');
   });
   it('signed out has no "yours"', () => {
     expect(countsText(area({ cA: 3, cB: 2 }, 'cA', 2), OUT)).toBe('5 held, 2 open');

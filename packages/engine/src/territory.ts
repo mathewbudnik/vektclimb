@@ -13,12 +13,17 @@ export type Territory = {
 type Held = { side: string; at: number };
 
 /** The winner of `counts`: most walls; on a tie `prev` if it is among them, else the earliest reachedAt, else the lower id. */
-function winner(counts: Record<string, number>, earliest: Map<string, number>, prevHolder: string | undefined): string | null {
+function winner(counts: Record<string, number>, earliest: Map<string, number>, prevHolder: string | undefined, sideOf: (userId: string) => string): string | null {
   const top = Math.max(0, ...Object.values(counts));
   if (top === 0) return null;
   const tied = Object.keys(counts).filter((s) => counts[s] === top);
   if (tied.length === 1) return tied[0]!;
-  if (prevHolder !== undefined && tied.includes(prevHolder)) return prevHolder;
+  // The previous holder may be stored as a user id that has since joined a crew: its crew keeps the tie.
+  if (prevHolder !== undefined) {
+    if (tied.includes(prevHolder)) return prevHolder;
+    const now = sideOf(prevHolder);
+    if (tied.includes(now)) return now;
+  }
   return [...tied].sort((a, b) => (earliest.get(a) ?? Infinity) - (earliest.get(b) ?? Infinity) || (a < b ? -1 : 1))[0]!;
 }
 
@@ -62,13 +67,11 @@ export function territorySummary(args: {
 
   const areas = regions.map((r) => {
     const t = tally(r.wallIds);
-    return { regionId: r.id, name: r.name, holder: winner(t.counts, t.earliest, prev.get(`area:${r.id}:${tier}`)), counts: t.counts, open: t.open };
+    return { regionId: r.id, name: r.name, holder: winner(t.counts, t.earliest, prev.get(`area:${r.id}:${tier}`), sideOf), counts: t.counts, open: t.open };
   });
   const g = tally(walls.map((w) => w.id));
-  return { tier, areas, gym: { holder: winner(g.counts, g.earliest, prev.get(`gym:${tier}:${month}`)), counts: g.counts, endsAt: monthEndsAt } };
+  return { tier, areas, gym: { holder: winner(g.counts, g.earliest, prev.get(`gym:${tier}:${month}`), sideOf), counts: g.counts, endsAt: monthEndsAt } };
 }
-
-const DEFAULT_ZONE = 'Europe/London';
 
 /** Wall-clock parts of an instant in a zone. */
 function partsIn(ms: number, timeZone: string) {
@@ -77,7 +80,7 @@ function partsIn(ms: number, timeZone: string) {
   return { y: p.year!, m: p.month!, d: p.day!, h: p.hour!, mi: p.minute!, s: p.second! };
 }
 
-/** The instant at which a zone's wall clock reads midnight on y-m-1 (m is 1-based, 13 rolls into January). */
+/** The instant at which a zone's wall clock reads midnight on y-m-1 (m is 1-based). */
 function midnightOfFirst(y: number, m: number, timeZone: string): number {
   const wall = Date.UTC(y, m - 1, 1);
   let guess = wall;
@@ -88,13 +91,17 @@ function midnightOfFirst(y: number, m: number, timeZone: string): number {
   return guess;
 }
 
-/** The calendar month containing `now` in the gym's zone (`Europe/London` when unset or unknown): its `yyyy-mm` key, the instant it ends and the zone used. */
-export function monthOf(now: number, timeZone?: string): { key: string; endsAt: number; zone: string } {
-  let zone = timeZone || DEFAULT_ZONE;
+/**
+ * The calendar month containing `now` in the gym's zone (`gyms.timezone`): its `yyyy-mm` key, the
+ * instant it ends and the zone used. A zone name the runtime doesn't know falls back to UTC, logged.
+ */
+export function monthOf(now: number, timeZone: string): { key: string; endsAt: number; zone: string } {
+  let zone = timeZone;
   try {
     new Intl.DateTimeFormat('en-GB', { timeZone: zone });
   } catch {
-    zone = DEFAULT_ZONE;
+    console.warn(`monthOf: unknown time zone "${timeZone}", using UTC`);
+    zone = 'UTC';
   }
   const { y, m } = partsIn(now, zone);
   return { zone, key: `${y}-${String(m).padStart(2, '0')}`, endsAt: midnightOfFirst(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, zone) };

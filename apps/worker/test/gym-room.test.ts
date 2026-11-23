@@ -328,7 +328,7 @@ describe('GymRoom territory', () => {
 
     const state = await r.getState();
     expect(state.sides).toMatchObject({ ua: { name: 'Ada', crew: false }, ub: { name: 'Bo', crew: false } });
-    expect(state.timeZone).toBe('Europe/London');
+    expect(state.timeZone).toBe('America/Chicago');
     expect(state.territory).toHaveLength(4);
   });
 
@@ -349,7 +349,7 @@ describe('GymRoom territory', () => {
     await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
     const t = await base(r);
     expect(area(t)).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
-    expect((await r.getState()).sides.c1).toEqual({ name: 'Low Tide', crew: true });
+    expect((await r.getState()).sides!.c1).toEqual({ name: 'Low Tide', crew: true });
   });
 
   it('broadcasts the new summary when a send changes it', async () => {
@@ -360,11 +360,37 @@ describe('GymRoom territory', () => {
     expect(ws.sent.map((m) => m.type)).toEqual(['diff', 'territory']);
   });
 
-  it('reads the month from the gym config zone, London when unset', async () => {
+  it('reads the month zone from gyms.timezone, and says nothing of a config zone', async () => {
     const r = room();
-    expect((await r.getState()).timeZone).toBe('Europe/London');
-    db.exec(`update gyms set config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, timeZone: 'America/Chicago' })}'`);
+    expect((await r.getState()).timeZone).toBe('America/Chicago');
+    db.exec(`update gyms set timezone = 'Asia/Tokyo', config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, timeZone: 'Europe/London' })}'`);
     await room().rebuild();
-    expect((await room().getState()).timeZone).toBe('America/Chicago');
+    expect((await room().getState()).timeZone).toBe('Asia/Tokyo');
+  });
+
+  it('keeps crew membership cached until crewChanged, then recounts', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    expect(area(await base(r)).counts).toEqual({ ua: 1, ub: 1 });
+    // A membership change nobody announced is not read: the cache holds.
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    await r.rebuild();
+    expect(area(await base(r)).counts).toEqual({ ua: 1, ub: 1 });
+    await r.crewChanged();
+    expect(area(await base(r))).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
+  });
+
+  it('a tie held by a player who then joins a crew stays with that crew', async () => {
+    twoWallArea();
+    const r = room();
+    // Bo reaches first and holds the tie. He then joins a crew: the crew keeps it.
+    await send(r, [{ ...asc('1', 'ub', 'x', 's3', 'w3'), effectiveAt: at(3) }, { ...asc('2', 'ua', 'a'), effectiveAt: at(2) }]);
+    expect(area(await base(r)).holder).toBe('ub');
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ub', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ub', ${T0})`);
+    await r.crewChanged();
+    expect(area(await base(r)).holder).toBe('c1');
   });
 });

@@ -14,8 +14,6 @@ export interface GymConfig {
   limits: { sendsPerHour: number; logsPerMinute: number; maxBackdateHours: number };
   outlier: { tierJump: number; holdHours: number };
   resetRemovedPct: number;
-  /** IANA zone the gym's month runs in. Unset means Europe/London. */
-  timeZone?: string;
   xpPerSend: number;
   regionThresholdPx: number;
   /** PROFILE style classification. Tag first, then wall. byWall stays empty until the owner confirms a map. */
