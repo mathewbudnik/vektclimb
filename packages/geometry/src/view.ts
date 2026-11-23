@@ -6,7 +6,17 @@ export type View3 = { angle: number };
 export type Part = { kind: 'block'; poly: Pt[] } | { kind: 'rib'; line: Pt[] };
 
 /** `pts` are screen coordinates. Larger `depth` draws later; buried stubs use -Infinity. */
-export type Face = { pts: Pt[]; shade: number; depth: number; cap: boolean; buried?: boolean };
+export type Face = {
+  pts: Pt[];
+  shade: number;
+  depth: number;
+  cap: boolean;
+  buried?: boolean;
+  /** Names the face within its wall, the same at every angle: part index, then edge (`c` for a cap). */
+  key: string;
+  /** Turned away from the viewer. Only present when asked for with `all`. */
+  hidden?: boolean;
+};
 
 const C30 = Math.cos(Math.PI / 6);
 const CENTRE: Pt = [500, 300];
@@ -38,7 +48,7 @@ export function wallParts(wall: { polyline: Pt[]; parts?: Part[] | null }): Part
   return wall.parts ?? [{ kind: 'block', poly: wall.polyline }];
 }
 
-function blockFaces(poly: Pt[], height: number, view: View3): Face[] {
+function blockFaces(poly: Pt[], height: number, view: View3, part: number, all: boolean): Face[] {
   const p = projector(view);
   const ring = [...poly, poly[0]!];
   const v = ring.map(([x, y]) => p(x, y));
@@ -57,21 +67,24 @@ function blockFaces(poly: Pt[], height: number, view: View3): Face[] {
     const len = Math.hypot(ex, ey);
     if (!len) continue;
     // a face shows when its floor edge runs the way that puts the outside toward the viewer
-    if ((turn * -ex) / len <= 1e-3) continue;
+    const hidden = (turn * -ex) / len <= 1e-3;
+    if (hidden && !all) continue;
     out.push({
       pts: [A, B, p(b[0], b[1], height), p(a[0], a[1], height)],
       shade: Math.min(1, Math.max(0, 0.5 - ((turn * -ey) / len) * 0.5)),
       depth: depthAt(view, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2),
       cap: false,
+      key: `${part}.${i}`,
+      ...(hidden && { hidden }),
     });
   }
   // the sketch sorts the cap with the whole block; sit it just after the nearest visible face
-  const capDepth = out.length ? Math.max(...out.map((f) => f.depth)) + 0.05 : 0;
-  out.push({ pts: poly.map(([x, y]) => p(x, y, height)), shade: 1, depth: capDepth, cap: true });
+  const capDepth = out.length ? Math.max(...out.filter((f) => !f.hidden).map((f) => f.depth)) + 0.05 : 0;
+  out.push({ pts: poly.map(([x, y]) => p(x, y, height)), shade: 1, depth: capDepth, cap: true, key: `${part}.c` });
   return out;
 }
 
-function ribFaces(line: Pt[], height: number, view: View3): Face[] {
+function ribFaces(line: Pt[], height: number, view: View3, part: number): Face[] {
   const p = projector(view);
   const seg: Pt[] = [];
   for (let i = 0; i < line.length - 1; i++) {
@@ -135,6 +148,7 @@ function ribFaces(line: Pt[], height: number, view: View3): Face[] {
         shade: k === 'l' ? 0.2 : 0.7,
         depth: dm(k),
         cap: false,
+        key: `${part}.${i}${k}`,
         ...(bur && { buried: true }),
       });
     }
@@ -143,16 +157,21 @@ function ribFaces(line: Pt[], height: number, view: View3): Face[] {
       shade: 1,
       depth: bur ? -Infinity : Math.max(dm('l'), dm('r')) + 0.05,
       cap: true,
+      key: `${part}.${i}c`,
       ...(bur && { buried: true }),
     });
   }
   return out;
 }
 
-/** Faces for every part of a wall at this view, sorted back to front. */
-export function buildFaces(parts: Part[], height: number, view: View3): Face[] {
-  const faces = parts.flatMap((part) =>
-    part.kind === 'block' ? blockFaces(part.poly, height, view) : ribFaces(part.line, height, view),
+/**
+ * Faces for every part of a wall at this view, sorted back to front. `all` keeps the sides turned
+ * away from the viewer, flagged `hidden`, so a caller can keep an element for each while turning.
+ */
+export function buildFaces(parts: Part[], height: number, view: View3, opts: { all?: boolean } = {}): Face[] {
+  const all = opts.all ?? false;
+  const faces = parts.flatMap((part, i) =>
+    part.kind === 'block' ? blockFaces(part.poly, height, view, i, all) : ribFaces(part.line, height, view, i),
   );
   return faces.sort((a, b) => (a.depth < b.depth ? -1 : a.depth > b.depth ? 1 : 0));
 }

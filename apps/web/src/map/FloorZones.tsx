@@ -1,9 +1,9 @@
 import type { GymWall } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
-import { iso } from './geometry';
+import type { Pt } from './model';
 
 /** Each wall's floor footprint, drawn under the walls. Neutral ink only: ownership never colours the floor. */
-export function FloorZones({ walls, emphasis }: { walls: GymWall[]; emphasis: Map<string, 'hover' | 'muted'> }) {
+export function FloorZones({ walls, emphasis, at }: { walls: GymWall[]; emphasis: Map<string, 'hover' | 'muted'>; at: (x: number, y: number) => Pt }) {
   const reduced = useReducedMotion() ?? false;
   return (
     <g aria-hidden="true">
@@ -11,7 +11,7 @@ export function FloorZones({ walls, emphasis }: { walls: GymWall[]; emphasis: Ma
         if (!w.zone) return null;
         const e = emphasis.get(w.id);
         const points = w.zone
-          .map(([x, y]) => iso(x, y))
+          .map(([x, y]) => at(x, y))
           .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
           .join(' ');
         return (

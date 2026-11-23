@@ -101,3 +101,14 @@ test('shot print', async ({ page }) => {
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
   await shot(page, 'print', '12-map');
 });
+
+/** The map turned off its opening angle, the compass turned with it. */
+test('shot turned', async ({ page }) => {
+  await serve(page);
+  await page.goto('/');
+  await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+  await page.locator('[data-map-viewport]').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(500);
+  await shot(page, 'turned', '12-map');
+});

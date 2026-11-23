@@ -72,8 +72,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
   if (mode === 'shadow') {
     return (
       <g data-wall-id={wall.id} fill="var(--fg)">
-        {faces.map((f, i) => (
-          <polygon key={i} points={pts(f)} />
+        {faces.filter((f) => !f.hidden).map((f) => (
+          <polygon key={f.key} points={pts(f)} />
         ))}
       </g>
     );
@@ -84,6 +84,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
   const dash = stripped ? '3 3' : undefined;
   const inks = inkFor(wall.setStatus === 'turf' ? layer : undefined, viewer);
   const base = mode === 'base';
+  // The lifted wall and the hovered wall draw their edges at 1.25 px: the dense layer has no headroom.
+  const edge = mode === 'lift' || (base && emphasis === 'hover') ? 1.25 : 1;
   const mood = layer && wall.setStatus === 'turf' ? layerMood(layer).toLowerCase() : undefined;
 
   return (
@@ -107,6 +109,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       {base && (
         // Generous invisible hit area: thin walls are hard to tap.
         <path
+          data-hit
           d={prism.cap}
           fill="transparent"
           stroke="transparent"
@@ -115,22 +118,26 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
           strokeLinejoin="round"
         />
       )}
-      {faces.map((f, i) =>
-        f.cap ? (
-          <PrintTop key={i} face={f} top={inks.top} edge={mode === 'lift' ? 1.25 : 1} />
-        ) : (
-          <g key={i}>
-            <polygon points={pts(f)} fill="var(--bg)" />
-            <PrintFace face={f} ink={inks.faces} dash={dash} edge={mode === 'lift' ? 1.25 : 1} />
-            {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
-            {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
-            {showFading(wall, layer) && <polygon data-hatch points={pts(f)} fill={HATCH} pointerEvents="none" />}
-          </g>
-        ),
-      )}
+      <g data-faces>
+        {faces.map((f) =>
+          f.cap ? (
+            <g key={f.key} data-fk={f.key} display={f.hidden ? 'none' : undefined}>
+              <PrintTop face={f} top={inks.top} edge={edge} />
+            </g>
+          ) : (
+            <g key={f.key} data-fk={f.key} data-ink={inks.faces} display={f.hidden ? 'none' : undefined}>
+              <polygon points={pts(f)} fill="var(--bg)" />
+              <PrintFace face={f} ink={inks.faces} dash={dash} edge={edge} />
+              {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
+              {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
+              {showFading(wall, layer) && <polygon data-hatch points={pts(f)} fill={HATCH} pointerEvents="none" />}
+            </g>
+          ),
+        )}
+      </g>
       <g ref={wipe} data-flip-wipe={flipSeq} opacity={0} pointerEvents="none">
-        {faces.filter((f) => !f.cap).map((f, i) => (
-          <polygon key={i} points={pts(f)} fill="url(#ht-d-v)" />
+        {faces.filter((f) => !f.cap && !f.hidden).map((f) => (
+          <polygon key={f.key} points={pts(f)} fill="url(#ht-d-v)" />
         ))}
       </g>
       {climbs.map((c, i) => {
@@ -138,38 +145,30 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         if (!p) return null;
         const on = inTier(c);
         return on ? (
-          <g key={c.id} data-pin={c.spatialIndex}>
+          <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} transform={`translate(${p[0]} ${p[1]})`}>
             <line
-              x1={p[0]}
-              x2={p[0]}
-              y1={p[1] - TICK}
-              y2={p[1] + TICK}
+              x1={0}
+              x2={0}
+              y1={-TICK}
+              y2={TICK}
               stroke="var(--fg)"
               strokeWidth={4.5}
               vectorEffect="non-scaling-stroke"
             />
             <line
-              x1={p[0]}
-              x2={p[0]}
-              y1={p[1] - TICK + 1.5}
-              y2={p[1] + TICK - 1.5}
+              x1={0}
+              x2={0}
+              y1={-TICK + 1.5}
+              y2={TICK - 1.5}
               stroke={c.holdColor}
               strokeWidth={2.5}
               vectorEffect="non-scaling-stroke"
             />
           </g>
         ) : (
-          <line
-            key={c.id}
-            data-pin={c.spatialIndex}
-            x1={p[0]}
-            x2={p[0]}
-            y1={p[1] - TICK / 2}
-            y2={p[1] + TICK / 2}
-            stroke="var(--hair-strong)"
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-          />
+          <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} transform={`translate(${p[0]} ${p[1]})`}>
+            <line x1={0} x2={0} y1={-TICK / 2} y2={TICK / 2} stroke="var(--hair-strong)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          </g>
         );
       })}
     </g>

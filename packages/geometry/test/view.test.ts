@@ -95,3 +95,19 @@ describe('view', () => {
     expect(wallParts({ polyline, parts: null })).toEqual([{ kind: 'block', poly: polyline }]);
   });
 });
+
+describe('face keys', () => {
+  it('a face keeps its key at every angle, and `all` adds the culled sides as hidden', () => {
+    const keys = (a: number, all: boolean) => buildFaces([square], 40, { angle: a }, { all }).map((f) => f.key + (f.hidden ? '!' : ''));
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4 + 0.1;
+      const all = buildFaces([square], 40, { angle: a }, { all: true });
+      expect(all.map((f) => f.key).sort()).toEqual(['0.0', '0.1', '0.2', '0.3', '0.c']);
+      const shown = buildFaces([square], 40, { angle: a });
+      expect(shown.every((f) => !f.hidden)).toBe(true);
+      expect(shown.map((f) => f.key).sort()).toEqual(all.filter((f) => !f.hidden).map((f) => f.key).sort());
+      expect(all.filter((f) => f.hidden).length).toBe(4 - (shown.length - 1));
+    }
+    expect(keys(0.1, true).length).toBe(5);
+  });
+});

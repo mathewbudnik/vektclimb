@@ -1,15 +1,20 @@
-import type { GymClimb, GymPayload, LayerStateDTO } from '@vekt/shared';
+import type { GymClimb, GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
 import { SPRING_S, springEase } from '../design/spring';
+import { Compass, northDeg } from './Compass';
 import { FloorLines } from './FloorLines';
 import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
-import { GRID, MAP_VIEW, NARROW, SLAB, floorOf, iso, labelBounds, viewsFor, worldOf, type FloorBox } from './geometry';
-import { PrintPatterns, type Viewer } from './print';
+import { DEFAULT_ANGLE, SNAP, cameraOf, viewOf, type Camera } from './camera';
+import { GRID, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
+import { PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
+import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
+import { useCamera } from './useCamera';
 import { placeWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
@@ -17,10 +22,8 @@ import { placeTags } from './tags';
 import {
   climbsByWall,
   emphasisFor,
-  planAt,
   tierOf,
   toScreen,
-  zoomAt,
   type Box,
   type Pt,
   type TierName,
@@ -65,37 +68,81 @@ const INK_VAR: Record<Ink, string> = {
 };
 
 
-function Floor({ f }: { f: FloorBox }) {
+/** The floor plate: grid, outline, and the slab's visible sides, wherever the map is turned to. */
+function Floor({ f, at }: { f: FloorBox; at: (x: number, y: number) => Pt }) {
   const grid: string[] = [];
   for (let x = f.x0 + GRID; x < f.x1; x += GRID) {
-    const [a, b] = [iso(x, f.y0), iso(x, f.y1)];
+    const [a, b] = [at(x, f.y0), at(x, f.y1)];
     grid.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`);
   }
   for (let y = f.y0 + GRID; y < f.y1; y += GRID) {
-    const [a, b] = [iso(f.x0, y), iso(f.x1, y)];
+    const [a, b] = [at(f.x0, y), at(f.x1, y)];
     grid.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`);
   }
-  const T = iso(f.x0, f.y0);
-  const R = iso(f.x1, f.y0);
-  const B = iso(f.x1, f.y1);
-  const L = iso(f.x0, f.y1);
+  const ring = [at(f.x0, f.y0), at(f.x1, f.y0), at(f.x1, f.y1), at(f.x0, f.y1)];
+  const mid: Pt = [ring.reduce((n, p) => n + p[0], 0) / 4, ring.reduce((n, p) => n + p[1], 0) / 4];
   const down = (p: Pt): Pt => [p[0], p[1] + SLAB];
+  // A side shows when its outward normal points down the screen; the left-leaning ones print lighter.
+  const sides = ring.flatMap((a, i) => {
+    const b = ring[(i + 1) % 4]!;
+    const nx = b[1] - a[1];
+    const ny = a[0] - b[0];
+    const out = (nx * ((a[0] + b[0]) / 2 - mid[0]) + ny * ((a[1] + b[1]) / 2 - mid[1])) >= 0 ? 1 : -1;
+    return ny * out > 1e-3 ? [{ a, b, left: nx * out < -1e-3 }] : [];
+  });
   const hair = { vectorEffect: 'non-scaling-stroke' as const, fill: 'none' };
   return (
     <g aria-hidden="true">
-      <polygon points={pts([L, B, down(B), down(L)])} fill="url(#map-ink-2)" />
-      <polygon points={pts([B, R, down(R), down(B)])} fill="url(#map-ink-4)" />
+      {sides.map(({ a, b, left }, i) => (
+        <polygon key={i} points={pts([a, b, down(b), down(a)])} fill={left ? 'url(#map-ink-2)' : 'url(#map-ink-4)'} />
+      ))}
       <path d={grid.join('')} stroke="var(--grid)" strokeWidth={1} {...hair} />
-      <polygon points={pts([T, R, B, L])} stroke="var(--hair-strong)" strokeWidth={1} {...hair} />
-      <polyline points={pts([L, down(L), down(B), down(R), R])} stroke="var(--fg)" strokeWidth={1} {...hair} />
-      <line x1={B[0]} y1={B[1]} x2={B[0]} y2={B[1] + SLAB} stroke="var(--fg)" strokeWidth={1} {...hair} />
+      <polygon points={pts(ring)} stroke="var(--hair-strong)" strokeWidth={1} {...hair} />
+      {sides.map(({ a, b }, i) => (
+        <polyline key={i} points={pts([a, down(a), down(b), b])} stroke="var(--fg)" strokeWidth={1} {...hair} />
+      ))}
     </g>
   );
 }
 
+/** Floor, outlines and zones at the live angle. A turn re-renders only this (a few hundred nodes), not the map. */
+const FloorLayer = memo(function FloorLayer({
+  floor,
+  lines,
+  walls,
+  emphasis,
+  angle,
+  liveRef,
+}: {
+  floor: FloorBox;
+  lines: Pt[][];
+  walls: GymWall[];
+  emphasis: Map<string, 'hover' | 'muted'>;
+  angle: number;
+  /** Receives a setter for the angle drawn mid-turn; `null` goes back to the settled one. */
+  liveRef: React.MutableRefObject<((a: number | null) => void) | null>;
+}) {
+  const [live, setLive] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    liveRef.current = (a) => (a === null ? setLive(null) : flushSync(() => setLive(a)));
+    return () => {
+      liveRef.current = null;
+    };
+  }, [liveRef]);
+  const a = live ?? angle;
+  const at = useMemo(() => project({ angle: a }), [a]);
+  return (
+    <>
+      <Floor f={floor} at={at} />
+      <FloorLines lines={lines} at={at} />
+      <FloorZones walls={walls} emphasis={emphasis} at={at} />
+    </>
+  );
+});
+
 const FRESH_PITCH = [14, 10, 7, 5];
 
-function MapPatterns({ k }: { k: number }) {
+const MapPatterns = memo(function MapPatterns({ k }: { k: number }) {
   const t = `scale(${1 / k})`;
   return (
     <defs>
@@ -139,7 +186,10 @@ function MapPatterns({ k }: { k: number }) {
       </pattern>
     </defs>
   );
-}
+});
+
+/** The screens depend on the zoom only, so a turn frame never rebuilds them. */
+const PrintPatterns = memo(PrintPatternsRaw);
 
 const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
 
@@ -161,17 +211,19 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const readoutRef = useRef<HTMLSpanElement>(null);
 
   const [size, setSize] = useState<[number, number] | null>(null);
-  /** The view the SVG is drawn at. `live` differs only mid-gesture. */
+  /** The view the SVG is drawn at, and the angle it was projected at. Mid-gesture the stages move by CSS transform instead. */
   const [committed, setCommitted] = useState<View | null>(null);
-  const live = useRef<View | null>(null);
-  const fitRef = useRef<View | null>(null);
-  const tween = useRef<gsap.core.Tween | null>(null);
+  const [angle, setAngle] = useState(DEFAULT_ANGLE);
+  /** True while the map is turning: labels sit out until it settles. */
+  const [turning, setTurning] = useState(false);
+  const drawn = useRef<{ view: View; angle: number } | null>(null);
 
   const bands = payload.gym.config.tierBands;
   const floor = useMemo(() => floorOf(payload), [payload]);
   const byWall = useMemo(() => climbsByWall(payload.climbs), [payload]);
-  // The walls at the map's view: faces from buildFaces, pins, anchors and boxes re-projected to match.
-  const placed = useMemo(() => payload.walls.map((w) => placeWall(w, MAP_VIEW)), [payload]);
+  // The walls at the camera's angle: faces from buildFaces, pins, anchors and boxes re-projected to match.
+  // A turn re-projects once per frame; a settled map reuses this.
+  const placed = useMemo(() => payload.walls.map((w) => placeWall(w, { angle }, { all: turning })), [payload, angle, turning]);
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const walls = useMemo(() => [...allWalls].sort((a, b) => a.prism.depth - b.prism.depth), [allWalls]);
@@ -184,41 +236,133 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const layerFor = (wallId: string, regionId: string | null) =>
     layerOf.get(wallId) ?? (regionId ? layerOf.get(regionId) : undefined);
 
-  const world = useMemo<Box>(() => worldOf(allWalls), [allWalls]);
-
   // ----- view plumbing -----
 
-  const paintReadout = useCallback(
-    (v: View) => {
-      const el = readoutRef.current;
-      if (!el || !size) return;
-      const [px, py] = planAt([(size[0] / 2 - v.x) / v.k, (size[1] / 2 - v.y) / v.k]);
-      const n = (x: number) => String(Math.max(0, Math.round(x))).padStart(4, '0');
-      el.textContent = `X ${n(px)}  Y ${n(py)}  // 1:${v.k.toFixed(2)}`;
-    },
-    [size],
-  );
-
-  /** Move the stages to `v` with a CSS transform relative to what is drawn. */
-  const preview = useCallback(
-    (v: View) => {
-      live.current = v;
-      const c = committed;
-      if (!c) return;
-      const s = v.k / c.k;
-      const t = `translate(${v.x - s * c.x}px, ${v.y - s * c.y}px) scale(${s})`;
-      for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = t;
-      paintReadout(v);
-    },
-    [committed, paintReadout],
-  );
-
-  const commit = useCallback(() => {
-    const v = live.current;
-    if (!v) return;
-    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
-    setCommitted({ ...v });
+  const paintReadout = useCallback((c: Camera) => {
+    const el = readoutRef.current;
+    if (!el) return;
+    const n = (x: number) => String(Math.max(0, Math.round(x))).padStart(4, '0');
+    el.textContent = `X ${n(c.cx)}  Y ${n(c.cy)}  // 1:${c.k.toFixed(2)}`;
   }, []);
+
+  // A turn frame draws at most once per animation frame; a settle draws at once.
+  const pending = useRef<{ view: View; angle: number; settled: boolean } | null>(null);
+  const raf = useRef(0);
+  const floorLive = useRef<((a: number | null) => void) | null>(null);
+  const arrowRef = useRef<SVGSVGElement>(null);
+  /** Turn frames skip React while this holds: the SVG is rewritten in place. Not while a wall is lifted (its copies would need it too). */
+  const writable = useRef(true);
+  const turnDom = useRef<{ ix: TurnIndex | null; cam: Camera | null; raf: number } | null>(null);
+
+  const draw = useCallback(() => {
+    raf.current = 0;
+    const p = pending.current;
+    pending.current = null;
+    if (!p) return;
+    drawn.current = { view: p.view, angle: p.angle };
+    const set = () => {
+      setCommitted(p.view);
+      setAngle(p.angle);
+      setTurning(!p.settled);
+    };
+    if (p.settled) {
+      floorLive.current?.(null);
+      set();
+    } else flushSync(set);
+  }, []);
+
+  /** Stages follow the camera by CSS transform, relative to the view the SVG was last drawn at. */
+  const moveStages = useCallback((v: View) => {
+    const d = drawn.current;
+    if (!d) return;
+    const s = v.k / d.view.k;
+    const t = `translate(${v.x - s * d.view.x}px, ${v.y - s * d.view.y}px) scale(${s})`;
+    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = t;
+  }, []);
+
+  /** One turn frame: project the walls at the camera's angle and write them into the SVG. */
+  const turnFrame = useCallback(() => {
+    const t = turnDom.current;
+    if (!t?.cam) return;
+    t.raf = 0;
+    const c = t.cam;
+    t.ix ??= indexWalls(viewportRef.current!);
+    if (t.ix) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true })));
+    floorLive.current?.(c.angle);
+  }, [payload]);
+
+  /** Leave in-place mode: write the final frame, and hand React the DOM in the order it expects. */
+  const endTurn = (final?: Camera) => {
+    const t = turnDom.current;
+    if (!t) return;
+    cancelAnimationFrame(t.raf);
+    turnDom.current = null;
+    if (!t.ix) return;
+    if (final) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: final.angle }, { all: true })), false);
+    restoreOrder(t.ix);
+  };
+
+  /** Paint a camera. Moves at the drawn angle go to the stages as a CSS transform; turns and settles redraw. */
+  const paint = useCallback(
+    (c: Camera, settled: boolean) => {
+      if (!size) return;
+      paintReadout(c);
+      if (arrowRef.current) arrowRef.current.style.transform = `rotate(${northDeg(c.angle)}deg)`;
+      const v = viewOf(c, size);
+      const d = drawn.current;
+      if (settled) {
+        endTurn(c);
+        pending.current = { view: v, angle: c.angle, settled };
+        cancelAnimationFrame(raf.current);
+        draw();
+        return;
+      }
+      const t = turnDom.current;
+      if (t) {
+        // Mid-turn: the SVG is rewritten in place, at most once per frame.
+        moveStages(v);
+        t.cam = c;
+        if (!t.raf) t.raf = requestAnimationFrame(turnFrame);
+      } else if (d && c.angle === d.angle) {
+        moveStages(v);
+      } else if (writable.current) {
+        // A turn begins: one render that draws every side of every wall, then in-place writes.
+        pending.current = { view: v, angle: c.angle, settled };
+        draw();
+        turnDom.current = { ix: null, cam: c, raf: 0 };
+      } else {
+        pending.current = { view: v, angle: c.angle, settled };
+        if (!raf.current) raf.current = requestAnimationFrame(draw);
+      }
+    },
+    [size, payload, paintReadout, draw, moveStages, turnFrame],
+  );
+  useEffect(() => () => {
+    cancelAnimationFrame(raf.current);
+    endTurn();
+  }, []);
+
+  // Whatever the SVG now shows, the stages sit at rest on it.
+  useLayoutEffect(() => {
+    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
+  }, [committed]);
+
+  // The smallest zoom keeps the whole gym on screen at every 45° turn, so turning never needs a zoom.
+  const minK = useMemo(() => {
+    if (!size) return 0;
+    return Math.min(...Array.from({ length: 8 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: i * SNAP }), size, tv).fit.k));
+  }, [payload, size, tv]);
+
+  const { handle, resetAngle, bind } = useCamera({
+    viewportRef,
+    screen: size,
+    limitsAt: (a) => ({ world: worldAt(payload.walls, { angle: a }), min: minK }),
+    paint,
+    wallOf: wallIdOf,
+    onTap: onSelectWall,
+    enabled: !tv,
+    reduced,
+  });
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -231,152 +375,23 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     return () => ro.disconnect();
   }, []);
 
-  // Fit the whole floor whenever the viewport size changes.
+  // Fit the whole floor whenever the viewport size changes, at whatever angle the map is turned to.
   useLayoutEffect(() => {
     if (!size) return;
-    const { fit, open: v } = viewsFor(world, size, tv);
-    fitRef.current = fit;
-    live.current = v;
-    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
-    setCommitted(v);
-  }, [size, world, tv]);
+    const a = drawn.current?.angle ?? DEFAULT_ANGLE;
+    handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv).open, a, size));
+  }, [size, payload, tv, handle]);
 
-  useEffect(() => {
-    if (committed) paintReadout(committed);
-  }, [committed, paintReadout]);
-
-  /** Zoom range: a little past the whole floor out, 8× in. */
-  const zoomLimits = () => {
-    const fit = fitRef.current?.k ?? 1;
-    return [fit * 0.8, fit * 8] as const;
+  /** Glide to a view at the current angle. */
+  const glideTo = (v: View) => {
+    if (size) handle.tween(cameraOf(v, handle.get().angle, size), { duration: SPRING_S, ease: springEase });
   };
-
-  const animateTo = useCallback(
-    (to: View) => {
-      tween.current?.kill();
-      const from = { ...(live.current ?? to) };
-      if (reduced) {
-        preview(to);
-        commit();
-        return;
-      }
-      tween.current = gsap.to(from, {
-        ...to,
-        duration: SPRING_S,
-        ease: springEase,
-        onUpdate: () => preview({ ...from }),
-        onComplete: commit,
-      });
-    },
-    [reduced, preview, commit],
-  );
-
-  // ----- gestures: pan, pinch, wheel, tap -----
-
-  const gesture = useRef({
-    pointers: new Map<number, Pt>(),
-    moved: false,
-    start: [0, 0] as Pt,
-    downWall: null as string | null,
-    pinch: null as { d: number; mid: Pt } | null,
-  });
-
-  const local = (e: { clientX: number; clientY: number }): Pt => {
-    const r = viewportRef.current!.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
-  };
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    const g = gesture.current;
-    if (tween.current?.isActive()) {
-      tween.current.kill();
-      commit();
-    }
-    g.pointers.set(e.pointerId, local(e));
-    if (g.pointers.size === 1) {
-      g.moved = false;
-      g.start = local(e);
-      g.downWall = wallIdOf(e.target as Element);
-    }
-    if (g.pointers.size === 2) {
-      const [a, b] = [...g.pointers.values()] as [Pt, Pt];
-      g.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
-      g.moved = true;
-    }
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    const g = gesture.current;
-    const prev = g.pointers.get(e.pointerId);
-    if (!prev || !live.current) return;
-    const p = local(e);
-    if (g.pointers.size === 1) {
-      // Under a 6 px slop a press is still a tap; past it, the drag takes the whole distance.
-      if (!g.moved) {
-        if (Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) < 6) return;
-        g.moved = true;
-        viewportRef.current?.setPointerCapture(e.pointerId);
-      }
-      g.pointers.set(e.pointerId, p);
-      const dx = p[0] - prev[0];
-      const dy = p[1] - prev[1];
-      preview({ ...live.current, x: live.current.x + dx, y: live.current.y + dy });
-    } else if (g.pointers.size === 2 && g.pinch) {
-      g.pointers.set(e.pointerId, p);
-      const [a, b] = [...g.pointers.values()] as [Pt, Pt];
-      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const [min, max] = zoomLimits();
-      const z = zoomAt(live.current, g.pinch.mid, d / g.pinch.d, min, max);
-      preview({ ...z, x: z.x + mid[0] - g.pinch.mid[0], y: z.y + mid[1] - g.pinch.mid[1] });
-      g.pinch = { d, mid };
-    }
-  };
-
-  const onPointerUp = (e: React.PointerEvent) => {
-    const g = gesture.current;
-    if (!g.pointers.has(e.pointerId)) return;
-    g.pointers.delete(e.pointerId);
-    if (g.pointers.size === 1) g.pinch = null;
-    if (g.pointers.size > 0) return;
-    if (g.moved) commit();
-    else if (e.type === 'pointerup') onSelectWall(g.downWall);
-  };
-
-  // The wheel listener registers once (it must be non-passive, so it can't be a React prop);
-  // it reaches the current handlers through a ref. Its settle timer survives re-renders,
-  // so a render mid-zoom can't cancel the commit.
-  const handlers = useRef({ preview, commit, zoomLimits });
-  handlers.current = { preview, commit, zoomLimits };
-  const wheelIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => {
-    const el = viewportRef.current;
-    if (!el || tv) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      if (!live.current) return;
-      tween.current?.kill();
-      const h = handlers.current;
-      const [min, max] = h.zoomLimits();
-      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
-      const r = el.getBoundingClientRect();
-      h.preview(zoomAt(live.current, [e.clientX - r.left, e.clientY - r.top], factor, min, max));
-      clearTimeout(wheelIdle.current);
-      wheelIdle.current = setTimeout(() => handlers.current.commit(), 140);
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
-      el.removeEventListener('wheel', onWheel);
-      clearTimeout(wheelIdle.current);
-    };
-  }, [tv]);
-
-  // Nothing pans after unmount (the selection effect below cleans up its own tweens).
-  useEffect(() => () => void tween.current?.kill(), []);
+  const fit = () => size && glideTo(viewsFor(worldAt(payload.walls, { angle: handle.get().angle }), size, tv).fit);
 
   // ----- selection: lift, shadow, wash -----
 
   const [liftId, setLiftId] = useState<string | null>(selectedWallId);
+  writable.current = liftId === null;
   useEffect(() => {
     if (selectedWallId) setLiftId(selectedWallId);
   }, [selectedWallId]);
@@ -428,10 +443,10 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   // Bring the selected wall into the part of the map the sheet leaves visible.
   useEffect(() => {
-    if (!selectedWallId || !size || !live.current) return;
+    if (!selectedWallId || !size) return;
     const wall = allWalls.find((w) => w.id === selectedWallId);
     if (!wall) return;
-    const v = live.current;
+    const v = viewOf(handle.get(), size);
     const free = freeRect(size);
     const [bx0, by0, bx1, by1] = wall.iso.bbox;
     const c = toScreen(v, [(bx0 + bx1) / 2, (by0 + by1) / 2]);
@@ -446,14 +461,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       clamp(c[0], free[0] + fw * 0.3, free[2] - fw * 0.3),
       clamp(c[1], free[1] + fh * 0.3, free[3] - fh * 0.3),
     ];
-    animateTo({ ...v, x: v.x + target[0] - c[0], y: v.y + target[1] - c[1] });
+    glideTo({ ...v, x: v.x + target[0] - c[0], y: v.y + target[1] - c[1] });
     // Only on selection change; later pans are the player's.
   }, [selectedWallId]);
 
   // ----- labels (screen space, laid out at the committed view) -----
 
   const labels = useMemo<PlacedLabel[]>(() => {
-    if (!committed || !size) return [];
+    if (!committed || !size || turning) return [];
     return placeTags({
       walls,
       layerFor,
@@ -466,7 +481,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       busy: (id) => (byWall.get(id) ?? []).filter(inTier).length,
     });
     // layerFor reads layerOf, so listing layerOf covers it.
-  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv]);
+  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv, turning]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -491,14 +506,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     <div
       ref={viewportRef}
       data-map-viewport
-      className="map-viewport relative h-full w-full touch-none overflow-hidden select-none"
+      className="map-viewport relative h-full w-full touch-none overflow-hidden outline-none select-none"
       onPointerOver={tv ? undefined : (e) => setHoverId(e.pointerType === 'mouse' ? wallIdOf(e.target as Element) : null)}
       onPointerLeave={tv ? undefined : () => setHoverId(null)}
-      onPointerDown={tv ? undefined : onPointerDown}
-      onPointerMove={tv ? undefined : onPointerMove}
-      onPointerUp={tv ? undefined : onPointerUp}
-      onPointerCancel={tv ? undefined : onPointerUp}
+      data-angle={Math.round((((angle * 180) / Math.PI) % 360 + 360) % 360)}
+      tabIndex={tv ? undefined : 0}
+      onPointerDown={tv ? undefined : bind.onPointerDown}
+      onPointerMove={tv ? undefined : bind.onPointerMove}
+      onPointerUp={tv ? undefined : bind.onPointerUp}
+      onPointerCancel={tv ? undefined : bind.onPointerCancel}
       onKeyDown={(e) => {
+        if (!tv) bind.onKeyDown(e);
         const id = wallIdOf(e.target as Element);
         if (id && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
@@ -513,9 +531,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <MapPatterns k={k} />
               <PrintPatterns k={k} />
               <g transform={transformOf(committed)}>
-                <Floor f={floor} />
-                <FloorLines lines={payload.gym.floorLines} />
-                <FloorZones walls={walls} emphasis={emphasis} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} angle={angle} liveRef={floorLive} />
+                <g data-walls>
                 {walls.map((w) => (
                   <IsoWall
                     key={w.id}
@@ -531,6 +548,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     flipSeq={flips?.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0}
                   />
                 ))}
+                </g>
               </g>
             </svg>
           </div>
@@ -581,12 +599,13 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           </div>
         </>
       )}
+      {!tv && <Compass angle={angle} onReset={resetAngle} arrowRef={arrowRef} />}
       {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-between px-4 lg:px-8">
         <span ref={readoutRef} data-readout className="vekt-mono text-[11px] tracking-[0.06em] whitespace-pre text-fg-muted" />
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => fitRef.current && animateTo(fitRef.current)}
+          onClick={fit}
           className="vekt-mono vekt-press pointer-events-auto -mr-3 h-11 px-3 text-[11px] tracking-[0.06em] text-fg hover:underline"
         >
           FIT

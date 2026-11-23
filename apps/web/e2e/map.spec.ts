@@ -225,6 +225,104 @@ test('dragging pans the map without selecting a wall', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('a drag that starts on a wall pans and does not select', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const readout = page.locator('[data-readout]');
+  await expect(readout).toContainText('1:');
+  const before = await readout.textContent();
+  const p = await wallHitPoint(page, bigWall().id);
+  expect(p).not.toBeNull();
+  await page.mouse.move(p!.x, p!.y);
+  await page.mouse.down();
+  await page.mouse.move(p!.x - 50, p!.y + 20, { steps: 6 });
+  await page.mouse.up();
+  await expect(readout).not.toHaveText(before!);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('turning the map keeps every wall drawn', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const walls = page.locator('[data-layer="base"] [data-wall-id]');
+  await expect(walls).toHaveCount(gym.walls.length);
+  const vp = page.locator('[data-map-viewport]');
+  await expect(vp).toHaveAttribute('data-angle', '45');
+  await vp.focus();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect(vp).toHaveAttribute('data-angle', String((45 + 45 * (i + 1)) % 360));
+    await expect(walls).toHaveCount(gym.walls.length);
+    await expect(page.locator('[data-layer="base"] [data-zone-of]')).not.toHaveCount(0);
+  }
+  await expect(vp).toHaveAttribute('data-angle', '225');
+  await page.getByRole('button', { name: 'Reset map direction' }).click();
+  await expect(vp).toHaveAttribute('data-angle', '45');
+  await expect(walls).toHaveCount(gym.walls.length);
+});
+
+/** Every wall polygon's points, in drawing order: what the walls look like, whatever turned them. */
+const drawing = (page: Page) =>
+  page.locator('[data-layer="base"] [data-walls] polygon').evaluateAll((els) => els.map((el) => el.getAttribute('points')));
+
+test('a two-finger twist writes the same drawing the keys do', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'mobile', 'phone gesture');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const vp = page.locator('[data-map-viewport]');
+  const cdp = await ctx.newCDPSession(page);
+  const [cx, cy, r] = [195, 420, 90];
+  const at = (a: number) => [
+    { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), id: 1 },
+    { x: cx - r * Math.cos(a), y: cy - r * Math.sin(a), id: 2 },
+  ];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let i = 1; i <= 20; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at((i / 20) * 0.8) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  // 0.8 rad (46°) of twist lands on the next 45° step.
+  await expect(vp).toHaveAttribute('data-angle', '90');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const twisted = await drawing(page);
+
+  await page.reload();
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  await vp.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(vp).toHaveAttribute('data-angle', '90');
+  await page.waitForTimeout(400);
+  expect(await drawing(page)).toEqual(twisted);
+  await ctx.close();
+});
+
+test('a turned map still hovers, selects and lifts its walls', async ({ page }, info) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  const vp = page.locator('[data-map-viewport]');
+  await vp.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(vp).toHaveAttribute('data-angle', '135');
+  // Turned, a wall can sit off a phone's screen: take the first one that is reachable.
+  let wall = bigWall();
+  let p = null;
+  for (const w of [wall, ...gym.walls]) if ((p = await wallHitPoint(page, w.id))) { wall = w; break; }
+  expect(p, 'a reachable wall').not.toBeNull();
+  if (info.project.name === 'desktop') {
+    await page.mouse.move(p!.x, p!.y);
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
+    await expect(page.locator(`[data-layer="base"] [data-zone-of="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
+  }
+  await page.mouse.click(p!.x, p!.y);
+  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
+  await expect(page.locator('[data-layer="lift"] [data-face]').first()).toBeVisible();
+});
+
 test('the tier selector re-weights which climbs the map emphasizes', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
@@ -353,8 +451,13 @@ test('hovering a wall highlights it and its zone, mutes the rest', async ({ page
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
   await expect(page.locator(`[data-layer="base"] [data-zone-of="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${other.id}"]`)).toHaveAttribute('data-emphasis', 'muted');
+  // The dense layer has no headroom: the hovered wall's faces take a 1.25 px edge, as the lift does.
+  const edges = (id: string) => page.locator(`[data-layer="base"] [data-wall-id="${id}"] [data-face]`).evaluateAll((els) => els.map((el) => el.getAttribute('stroke-width')));
+  expect(new Set(await edges(wall.id))).toEqual(new Set(['1.25']));
+  expect(new Set(await edges(other.id))).toEqual(new Set(['1']));
   await page.mouse.move(2, 2);
   await expect(page.locator('[data-emphasis]')).toHaveCount(0);
+  expect(new Set(await edges(wall.id))).toEqual(new Set(['1']));
 });
 
 test('hovering a zone highlights its wall', async ({ page }) => {

@@ -76,19 +76,28 @@ const multiply = { mixBlendMode: 'multiply' as const };
 
 type FaceProps = { face: Face; ink: Inks['faces']; dash?: string; edge?: number };
 
-/** One side face: thin screen, dense screen fading across it, the other ink overprinted when contested, a 1 px edge. */
-export function PrintFace({ face, ink, dash, edge = 1 }: FaceProps) {
-  const right = facesRight(face);
-  const p = pointsOf(face);
+/** The screens of a side face. Which way it faces decides the fade direction, and which ink a contested face prints where. */
+export function faceStyle(ink: Inks['faces'], right: boolean) {
   const main: Ink = ink === 'both' ? (right ? 'v' : 'c') : ink;
   const other: Ink = main === 'c' ? 'v' : 'c';
+  return {
+    thin: `url(#ht-t-${main})`,
+    dense: `url(#ht-d-${main})`,
+    denseMask: `url(#${right ? 'mUp' : 'mL'})`,
+    other: `url(#ht-d-${other})`,
+    otherMask: `url(#${right ? 'mDn' : 'mR'})`,
+  };
+}
+
+/** One side face: thin screen, dense screen fading across it, the other ink overprinted when contested, a 1 px edge. */
+export function PrintFace({ face, ink, dash, edge = 1 }: FaceProps) {
+  const p = pointsOf(face);
+  const st = faceStyle(ink, facesRight(face));
   return (
     <>
-      <polygon points={p} fill={`url(#ht-t-${main})`} />
-      <polygon points={p} fill={`url(#ht-d-${main})`} mask={`url(#${right ? 'mUp' : 'mL'})`} data-dense />
-      {ink === 'both' && (
-        <polygon points={p} fill={`url(#ht-d-${other})`} mask={`url(#${right ? 'mDn' : 'mR'})`} style={multiply} />
-      )}
+      <polygon data-p="thin" points={p} fill={st.thin} />
+      <polygon data-p="dense" points={p} fill={st.dense} mask={st.denseMask} data-dense />
+      {ink === 'both' && <polygon data-p="other" points={p} fill={st.other} mask={st.otherMask} style={multiply} />}
       <polygon data-face points={p} fill="none" strokeDasharray={dash} {...EDGE} strokeWidth={edge} />
     </>
   );

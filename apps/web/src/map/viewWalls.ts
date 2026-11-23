@@ -18,9 +18,11 @@ export type PlacedWall = { wall: GymWall; faces: Face[] };
 
 const d = (pts: Pt[]) => `${pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('')}Z`;
 
-export function placeWall(w: GymWall, view: View3): PlacedWall {
+/** `all` also returns the turned-away sides (flagged `hidden`) in `faces`; the wall itself still describes what shows. */
+export function placeWall(w: GymWall, view: View3, opts: { all?: boolean } = {}): PlacedWall {
   const h = w.prism.height;
-  const faces = buildFaces(wallParts(w), h, view);
+  const every = buildFaces(wallParts(w), h, view, opts);
+  const faces = every.filter((f) => !f.hidden);
   const proj = project(view);
   // server iso point at height z → plan → this view
   const re = (p: Pt, z: number): Pt => {
@@ -36,7 +38,7 @@ export function placeWall(w: GymWall, view: View3): PlacedWall {
   const ring = w.polyline;
   const c: Pt = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
   return {
-    faces,
+    faces: every,
     wall: {
       ...w,
       iso: { ...w.iso, pins, labelAnchor, bbox },
