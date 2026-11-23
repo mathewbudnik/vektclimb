@@ -61,6 +61,40 @@ Later: "Your wall was taken" alerts, which need push notifications.
 
 Achievements and rewards go into their own catalogue (planning step 5).
 
+## Flow 4: Lose a wall, then take it back (agreed)
+
+**When:** someone takes one of your walls while you're away.
+**Feel:** a sting first, then a target.
+
+1. Your next open leads with the rival card: "Ana took Arch. Two ticks and it's back." Tapping it opens Arch.
+2. **The scar (private).** On your map only, Ana's ink sits over Arch, with the edges of your old ink still showing, like a poster pasted over another. It stays until you retake the wall or the month resets. Other players' maps stay clean.
+3. The sheet leads with what you had and the gap: "You held Arch for 12 days. Ana's got 5 ticks to your 3. Two more takes it back."
+4. Several losses become one card: "You lost 2 walls. Arch is closest: two ticks."
+5. **The retake.** Your fresh ink overprints the scar: "Back in your ink." A quick retake earns a recognition ("Took Arch back in 2 days"), and retakes count toward a revenge-style achievement.
+
+## What the whole gym sees, and the attention budget (agreed)
+
+- **Public:**
+  - the top 3 per division, with movement shown plainly;
+  - headlines for big shifts only: a top-3 player dethroned from a long-held wall, a top-3 change, an area flip, the gym title. Example: "Ana held Arch for 41 days. Mat took it."
+- **Attention budget:**
+  - At most one interrupting card per open. Priority runs from your own loss, to your own take, to a gym headline.
+  - At most one headline line on the map at a time, and none on quiet days.
+  - The gym TV carries the headlines.
+  - No pop-ups for routine events.
+  - Later push alerts get a hard weekly limit that the player controls.
+
+## STACK becomes Divisions (agreed)
+
+The original reference (`design-refs/app-screens-topography-stack-ribbon.jpg`) was "Division // Stack". The four tier planes are the division ladder, modelled on Duolingo leagues and Clash Royale arenas.
+
+- **Your plane** shows your division's standings: the top 3, you, and what's shifting. It uses the same Me / Crew switch as MAP, so both climbers and crews are ranked.
+- **The plane above** shows the way up, tied to calibration: "Two more V5 ticks and you're in Prime."
+- **A promotion** lifts your mark off your plane onto the next: "Four V5s this month. You're not sandbagging Core anymore. Welcome to Prime."
+- **The existing roll and fan animation** is how you browse divisions.
+- **The split of jobs:** MAP answers *where* the battle is, and Divisions answers *where you stand and how high you can go*.
+- **Possible later:** swipe sideways through past months (the archive).
+
 ## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
 
 - **Level from sends.** The level is calculated from your sends, never declared. The rough grade given at sign-up is provisional. Existing engine rules:
