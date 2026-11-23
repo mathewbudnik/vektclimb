@@ -4,22 +4,22 @@ import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './cre
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 test.describe('CREW screen', () => {
-  test('signed out shows SIGN IN', async ({ page }) => {
+  test('signed out shows Sign in', async ({ page }) => {
     await mockCrew(page, null);
     await page.goto('/crew');
-    await expect(page.getByRole('link', { name: 'SIGN IN' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   });
 
-  test('a /api/me 5xx shows a retry state, never SIGN IN', async ({ page }) => {
+  test('a /api/me 5xx shows a retry state, never Sign in', async ({ page }) => {
     await mockCrew(page, 503);
     await page.goto('/crew');
     await expect(page.locator('[data-retry]')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'SIGN IN' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
     await mockCrew(page, ME);
     await page.unroute('**/api/me');
     await page.route('**/api/me', (r) => r.fulfill(json(ME)));
-    await page.getByRole('button', { name: 'RETRY' }).click();
-    await expect(page.getByRole('form', { name: 'START A CREW' })).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('form', { name: 'Start a crew' })).toBeVisible();
   });
 
   test('no crew: create sends the name, join sends the upper-cased code', async ({ page }) => {
@@ -29,12 +29,12 @@ test.describe('CREW screen', () => {
     await page.route('**/api/crews/join', (r) => (bodies.push(r.request().postDataJSON()), r.fulfill(json({ error: 'crew_full' }, 409))));
     await page.goto('/crew');
     await page.getByLabel('Crew name').fill('Low Tide');
-    await page.getByRole('button', { name: 'CREATE' }).click();
+    await page.getByRole('button', { name: 'Create' }).click();
     await expect.poll(() => bodies[0]).toEqual({ name: 'Low Tide' });
     await page.getByLabel('Invite code').fill('k7m2qx');
-    await page.getByRole('button', { name: 'JOIN' }).click();
+    await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect.poll(() => bodies[1]).toEqual({ inviteCode: 'K7M2QX' });
-    await expect(page.locator('[data-crew-error]')).toContainText('FULL');
+    await expect(page.locator('[data-crew-error]')).toContainText('full');
   });
 
   test('a refused name is shown without saying which word matched', async ({ page }) => {
@@ -42,32 +42,32 @@ test.describe('CREW screen', () => {
     await page.route('**/api/crews', (r) => r.fulfill(json({ error: 'name_not_allowed' }, 400)));
     await page.goto('/crew');
     await page.getByLabel('Crew name').fill('Badword Crew');
-    await page.getByRole('button', { name: 'CREATE' }).click();
-    await expect(page.locator('[data-crew-error]')).toContainText('NOT ALLOWED');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.locator('[data-crew-error]')).toContainText('not allowed');
     await expect(page.locator('[data-crew-error]')).not.toContainText(/badword/i);
   });
 
-  test('in a crew: name, code, roster, score; LEAVE asks first', async ({ page }) => {
+  test('in a crew: name, code, roster, score; Leave asks first', async ({ page }) => {
     await mockCrew(page, ME_IN_CREW, CREW);
     let left = 0;
     await page.route('**/api/crews/leave', (r) => (left++, r.fulfill(json({ ok: true }))));
     await page.goto('/crew');
-    await expect(page.locator('[data-crew-name]')).toHaveText('LOW TIDE');
+    await expect(page.locator('[data-crew-name]')).toHaveText('Low Tide');
     await expect(page.locator('[data-invite-code]')).toHaveText('K7M2QX');
-    await expect(page.locator('[data-crew-score]')).toHaveText('07');
+    await expect(page.locator('[data-crew-score]')).toHaveText('7');
     await expect(page.locator('[data-roster] li').filter({ hasText: 'Ada' })).toBeVisible();
-    await page.getByRole('button', { name: 'LEAVE', exact: true }).click();
+    await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(page.locator('[data-leave-confirm]')).toBeVisible();
     expect(left).toBe(0);
-    await page.getByRole('button', { name: 'STAY' }).click();
+    await page.getByRole('button', { name: 'Stay' }).click();
     await expect(page.locator('[data-leave-confirm]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'LEAVE', exact: true }).click();
+    await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await mockCrew(page, ME, null);
     await page.unroute('**/api/me');
     await page.route('**/api/me', (r) => r.fulfill(json(ME)));
-    await page.getByRole('button', { name: 'LEAVE CREW' }).click();
+    await page.getByRole('button', { name: 'Leave crew' }).click();
     await expect.poll(() => left).toBe(1);
-    await expect(page.getByRole('form', { name: 'START A CREW' })).toBeVisible();
+    await expect(page.getByRole('form', { name: 'Start a crew' })).toBeVisible();
   });
 
   test('reactions toggle and post; your own send has no buttons', async ({ page }) => {
@@ -78,6 +78,7 @@ test.describe('CREW screen', () => {
     const ada = page.locator('[data-feed-item="as1"]');
     await expect(ada.locator('[data-reaction="SEND"]')).toHaveAttribute('aria-pressed', 'true'); // already mine
     const respect = ada.locator('[data-reaction="RESPECT"]');
+    for (const b of await ada.locator('[data-reaction]').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44); // plain text, still a full tap target
     await expect(respect).toHaveAttribute('aria-pressed', 'false');
     await respect.click();
     await expect(respect).toHaveAttribute('aria-pressed', 'true');
@@ -93,7 +94,7 @@ test.describe('since-last-visit replay', () => {
       if (!localStorage.getItem('vekt.lastVisit')) localStorage.setItem('vekt.lastVisit', String(Date.now() - 6 * 3_600_000));
     });
 
-  test('plays over the map with a caption per event, then SKIP ends it and stores the visit', async ({ page }) => {
+  test('plays over the map with a caption per event, then Skip ends it and stores the visit', async ({ page }) => {
     await mockCrew(page, ME);
     await mockMap(page, layers);
     await seed(page);
@@ -103,10 +104,10 @@ test.describe('since-last-visit replay', () => {
     await page.goto('/');
     const overlay = page.locator('[data-replay="playing"]');
     await expect(overlay).toBeVisible();
-    await expect(page.locator('[data-replay-caption]')).toContainText('BANKED // STARBOARD // BASE');
-    await expect(page.locator('[data-replay-caption]')).toContainText('LOST // ARCH // BASE // BO TOOK IT', { timeout: 4000 });
+    await expect(page.locator('[data-replay-caption]')).toContainText('Banked Starboard at BASE');
+    await expect(page.locator('[data-replay-caption]')).toContainText('Bo took Arch at BASE from you', { timeout: 4000 });
     expect(asked[0]).toMatch(/since=\d+/);
-    await overlay.getByRole('button', { name: 'SKIP' }).click();
+    await overlay.getByRole('button', { name: 'Skip' }).click();
     await expect(overlay).toHaveCount(0);
     const stored = Number(await page.evaluate(() => localStorage.getItem('vekt.lastVisit')));
     expect(stored).toBeGreaterThanOrEqual(before);
@@ -140,7 +141,7 @@ test.describe('since-last-visit replay', () => {
     await page.goto('/');
     const list = page.locator('[data-replay="static"]');
     await expect(list.locator('li')).toHaveCount(5);
-    await list.getByRole('button', { name: 'DISMISS' }).click();
+    await list.getByRole('button', { name: 'Dismiss' }).click();
     await expect(list).toHaveCount(0);
   });
 

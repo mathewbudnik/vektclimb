@@ -228,12 +228,14 @@ export class GymRoom extends DurableObject<Env> {
     const removed = [...this.layers.keys()].filter((k) => !next.has(k));
     const first = this.meta === null;
     // The first build only establishes the baseline: nobody "took" a layer by the cache warming up.
-    if (!first) await this.recordEvents(diffs, x.gymId, now);
     if (diffs.length || removed.length || first) {
       const meta: Meta = { version: (this.meta?.version ?? 0) + 1, asOf: now, keys: [...next.keys()], lastTick: this.meta?.lastTick ?? now };
       await this.persist(next, removed, meta);
       this.layers = next;
       this.meta = meta;
+      // After persist: a failed persist leaves the old layers in place, so the retry diffs (and records)
+      // the same changes again. Recording first would write them twice into the append-only history.
+      if (!first) await this.recordEvents(diffs, x.gymId, now);
     } else if (this.meta) {
       this.meta = { ...this.meta, asOf: now };
     }

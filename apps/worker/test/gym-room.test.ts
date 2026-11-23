@@ -118,6 +118,23 @@ describe('GymRoom layer_events (the replay history)', () => {
     expect(events()).toHaveLength(n);
   });
 
+  it('a failed persist does not leave events behind: the retry records each one once', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const n = events().length;
+    const persist = vi.spyOn(r as unknown as { persist: () => Promise<void> }, 'persist').mockRejectedValueOnce(new Error('storage down'));
+    const overtake = [asc('2', 'ub', 'a'), asc('3', 'ub', 'b'), asc('4', 'ub', 'c')];
+    for (const a of overtake) insertAscent(a);
+    await expect(r.applyAscents(overtake)).rejects.toThrow('storage down');
+    vi.setSystemTime(T0 + 60_000); // the retry happens later, so its events carry a later time
+    await r.rebuild();
+    persist.mockRestore();
+    expect(events().slice(n)).toEqual([
+      { type: 'held', user_id: 'ub', prev_user_id: 'ua', layer_key: 'w1:BASE', tier: 'BASE' },
+      { type: 'lost', user_id: 'ua', prev_user_id: 'ub', layer_key: 'w1:BASE', tier: 'BASE' },
+    ]);
+  });
+
   it('a failed write is logged and does not fail the recompute', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     db.exec('drop table layer_events');

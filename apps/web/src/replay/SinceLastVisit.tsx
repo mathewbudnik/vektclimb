@@ -1,6 +1,6 @@
 // "Since your last visit": on app open, if anything changed for the player (layers gained or lost,
 // layers that turned CONTESTED, FAs named, sets banked), a short replay plays over the map: each
-// event flips its wall (at most 600 ms apart) with one mono caption. SKIP ends it. Reduced motion
+// event flips its wall (at most 600 ms apart) with one plain sentence. Skip ends it. Reduced motion
 // gets a static list instead.
 import type { ReplayEvent } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
@@ -30,19 +30,17 @@ export function writeLastVisit(ms: number) {
 }
 
 export function caption(e: ReplayEvent): string {
-  const wall = e.wall.toUpperCase();
-  const by = e.by?.toUpperCase();
   switch (e.type) {
     case 'held':
-      return `HELD // ${wall} // ${e.tier}${by ? ` // FROM ${by}` : ''}`;
+      return `You took ${e.wall} at ${e.tier}${e.by ? ` from ${e.by}` : ''}`;
     case 'lost':
-      return `LOST // ${wall} // ${e.tier}${by ? ` // ${by} TOOK IT` : ''}`;
+      return e.by ? `${e.by} took ${e.wall} at ${e.tier} from you` : `You lost ${e.wall} at ${e.tier}`;
     case 'contested':
-      return `CONTESTED // ${wall} // ${e.tier}`;
+      return `${e.wall} at ${e.tier} is contested`;
     case 'fa':
-      return `FA // ${wall} // ${(e.name ?? '').toUpperCase()}`;
+      return `You named the FA on ${e.wall}: ${e.name ?? ''}`;
     case 'banked':
-      return `BANKED // ${wall} // ${e.tier}`;
+      return `Banked ${e.wall} at ${e.tier}`;
   }
 }
 
@@ -127,14 +125,16 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
     return (
       <section aria-label="Since your last visit" data-replay="static" className="absolute inset-x-0 bottom-0 z-20 flex max-h-[60%] flex-col border-t border-fg bg-bg">
         <header className="flex items-center justify-between gap-3 px-3 pt-2 lg:px-8">
-          <h2 className="vekt-mono text-[11px] tracking-[0.08em]">SINCE LAST VISIT // {String(events.length).padStart(2, '0')}</h2>
-          <button type="button" onClick={finish} className="vekt-press vekt-display h-11 px-4 text-[15px] tracking-[0.04em] bg-fg text-bg">
-            DISMISS
+          <h2 className="text-[17px] font-semibold">
+            Since your last visit <span className="vekt-mono text-[14px] font-normal tabular-nums text-fg-muted">{events.length}</span>
+          </h2>
+          <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-[16px] font-semibold underline underline-offset-4">
+            Dismiss
           </button>
         </header>
         <ul className="min-h-0 overflow-y-auto px-3 pb-3 lg:px-8">
           {events.map((e, i) => (
-            <li key={i} className="vekt-mono flex min-h-9 items-center gap-2 border-t border-hair text-[12px] tracking-[0.06em]">
+            <li key={i} className="flex min-h-11 items-center gap-2 border-t border-hair text-[16px]">
               <span aria-hidden="true" className={`inline-block size-2 shrink-0 ${mark[e.type]}`} />
               {caption(e)}
             </li>
@@ -148,15 +148,15 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
   return (
     <section aria-label="Since your last visit" data-replay="playing" data-replay-step={step} className="absolute inset-x-0 bottom-0 z-20 border-t border-fg bg-bg px-3 pt-2 pb-3 lg:px-8">
       <div className="flex items-center justify-between gap-3">
-        <p className="vekt-mono text-[11px] tracking-[0.08em] text-fg-muted">
-          SINCE LAST VISIT // {String(step + 1).padStart(2, '0')}/{String(seq.length).padStart(2, '0')}
-          {events.length > seq.length && ` // +${events.length - seq.length} OLDER`}
+        <p className="text-[14px] text-fg-muted">
+          Since your last visit, <span className="vekt-mono tabular-nums">{step + 1}</span> of <span className="vekt-mono tabular-nums">{seq.length}</span>
+          {events.length > seq.length && <>, and <span className="vekt-mono tabular-nums">{events.length - seq.length}</span> older</>}
         </p>
-        <button type="button" onClick={finish} className="vekt-press vekt-display h-11 px-4 text-[15px] tracking-[0.04em] border border-fg">
-          SKIP
+        <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-[16px] font-semibold underline underline-offset-4">
+          Skip
         </button>
       </div>
-      <p data-replay-caption className="vekt-mono flex items-center gap-2 text-[13px] tracking-[0.06em] lg:text-[16px]">
+      <p data-replay-caption className="flex items-center gap-2 text-[18px] font-medium lg:text-[22px]">
         <span aria-hidden="true" className={`inline-block size-2.5 shrink-0 ${mark[cur.type]}`} />
         {caption(cur)}
       </p>
