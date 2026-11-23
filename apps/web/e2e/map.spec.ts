@@ -22,6 +22,41 @@ async function wallPoint(page: Page, wallId: string) {
   return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
 }
 
+/** A screen point where the wall itself is the hit target: at phone width, neighbours can cover a small wall's face center. */
+async function wallHitPoint(page: Page, wallId: string) {
+  return page.evaluate((id) => {
+    for (const face of document.querySelectorAll(`[data-layer="base"] [data-wall-id="${id}"] [data-face]`)) {
+      const r = face.getBoundingClientRect();
+      for (let i = 1; i < 8; i++) {
+        for (let j = 1; j < 8; j++) {
+          const x = r.x + (r.width * i) / 8;
+          const y = r.y + (r.height * j) / 8;
+          if (document.elementFromPoint(x, y)?.closest('[data-wall-id]')?.getAttribute('data-wall-id') === id) return { x, y };
+        }
+      }
+    }
+    return null;
+  }, wallId);
+}
+
+/** A screen point on the wall's floor zone that no wall face or tag covers, or null if the zone is fully covered. */
+async function zonePoint(page: Page, wallId: string) {
+  return page.evaluate((id) => {
+    const zone = document.querySelector(`[data-layer="base"] [data-zone-of="${id}"]`);
+    if (!zone) return null;
+    const r = zone.getBoundingClientRect();
+    const N = 24;
+    for (let i = 1; i < N; i++) {
+      for (let j = 1; j < N; j++) {
+        const x = r.x + (r.width * i) / N;
+        const y = r.y + (r.height * j) / N;
+        if (document.elementFromPoint(x, y) === zone) return { x, y };
+      }
+    }
+    return null;
+  }, wallId);
+}
+
 /** The wall with the biggest drawn face, so a tap lands on it at any viewport. */
 function bigWall() {
   return gym.walls.find((w) => w.name === 'Arch') ?? gym.walls[0]!;
@@ -268,4 +303,39 @@ test('a payload that fails the schema shows the error state', async ({ page }) =
   await serveGym(page, JSON.stringify({ ...gym, walls: 'nope' }));
   await page.goto('/');
   await expect(page.getByText('SIGNAL LOST')).toBeVisible({ timeout: 10_000 });
+});
+
+test('draws a floor zone for every wall that has one', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  await expect(page.locator('[data-layer="base"] [data-zone-of]')).toHaveCount(gym.walls.filter((w) => w.zone).length);
+});
+
+test('a wall without a zone renders and opens', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const bare = gym.walls.filter((w) => w.zone === null);
+  expect(bare.length).toBeGreaterThan(0);
+  for (const wall of bare) {
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+    const p = await wallHitPoint(page, wall.id);
+    expect(p, `a point where ${wall.name} is hit`).not.toBeNull();
+    await page.mouse.click(p!.x, p!.y);
+    await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: wall.name })).toBeHidden();
+  }
+});
+
+test("tapping a zone opens its wall's sheet", async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  await expect(page.locator(`[data-layer="base"] [data-zone-of="${wall.id}"]`)).toBeAttached();
+  const p = await zonePoint(page, wall.id);
+  expect(p, 'a point on the zone not covered by a wall').not.toBeNull();
+  await page.mouse.click(p!.x, p!.y);
+  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
 });

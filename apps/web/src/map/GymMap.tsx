@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
 import { SPRING_S, springEase } from '../design/spring';
+import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
 import { GRID, NARROW, SLAB, floorOf, iso, labelBounds, viewsFor, worldOf, type FloorBox } from './geometry';
 import { metricsFor, type PlacedLabel } from './labels';
@@ -42,6 +43,12 @@ type Props = {
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
 const CELL = 2;
+
+/** The wall an element belongs to: a wall itself, or the floor zone under it. */
+const wallIdOf = (el: Element | null): string | null =>
+  el?.closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? el?.closest('[data-zone-of]')?.getAttribute('data-zone-of') ?? null;
+
+const NO_EMPHASIS = new Map<string, 'hover' | 'muted'>();
 
 const pts = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
@@ -289,7 +296,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     if (g.pointers.size === 1) {
       g.moved = false;
       g.start = local(e);
-      g.downWall = (e.target as Element).closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? null;
+      g.downWall = wallIdOf(e.target as Element);
     }
     if (g.pointers.size === 2) {
       const [a, b] = [...g.pointers.values()] as [Pt, Pt];
@@ -481,14 +488,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       ref={viewportRef}
       data-map-viewport
       className="map-viewport relative h-full w-full touch-none overflow-hidden select-none"
-      onPointerOver={tv ? undefined : (e) => setHoverId(e.pointerType === 'mouse' ? ((e.target as Element).closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? null) : null)}
+      onPointerOver={tv ? undefined : (e) => setHoverId(e.pointerType === 'mouse' ? wallIdOf(e.target as Element) : null)}
       onPointerLeave={tv ? undefined : () => setHoverId(null)}
       onPointerDown={tv ? undefined : onPointerDown}
       onPointerMove={tv ? undefined : onPointerMove}
       onPointerUp={tv ? undefined : onPointerUp}
       onPointerCancel={tv ? undefined : onPointerUp}
       onKeyDown={(e) => {
-        const id = (e.target as Element).getAttribute?.('data-wall-id');
+        const id = wallIdOf(e.target as Element);
         if (id && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onSelectWall(id);
@@ -502,6 +509,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <MapPatterns k={k} />
               <g transform={transformOf(committed)}>
                 <Floor f={floor} />
+                <FloorZones walls={walls} emphasis={NO_EMPHASIS} />
                 {walls.map((w) => (
                   <IsoWall
                     key={w.id}
