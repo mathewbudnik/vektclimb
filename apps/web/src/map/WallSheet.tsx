@@ -43,6 +43,8 @@ export function useWide() {
 }
 
 type Props = {
+  /** No connection: the one-line notice that sits above the sheet's content. */
+  notice?: React.ReactNode;
   wall: GymWall;
   climbs: GymClimb[];
   tier: TierName;
@@ -117,7 +119,7 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
  * A row's action cycles Log, Sent, Flash; the footer's Log saves the marked sends, plays the payoff
  * and syncs. Tapping a row lights that climb's tick on the wall. Signed-out players get a way in.
  */
-export function WallSheet({ wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled }: Props) {
+export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -162,6 +164,7 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, area, bands, perS
         'h-[62%] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l',
       ].join(' ')}
     >
+      {notice && <div className="shrink-0 px-4 pt-2 lg:px-6 lg:pt-4">{notice}</div>}
       {/* Keyed by wall: switching walls starts with fresh marks and refocuses the name. */}
       <SheetContent
         key={wall.id}

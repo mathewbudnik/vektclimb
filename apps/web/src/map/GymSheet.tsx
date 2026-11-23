@@ -191,7 +191,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
   );
 }
 
-function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, reduced }: Props & { areaId: string; reduced: boolean }) {
+function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced }: Props & { areaId: string; reduced: boolean }) {
   const area = territory?.areas.find((a) => a.regionId === areaId);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
@@ -200,6 +200,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
   return (
     <>
       <header className="shrink-0 px-4 pt-1 pb-2 lg:px-6 lg:pt-4">
+        {offline && <OfflineNotice short since={offline.since} onRetry={offline.onRetry} />}
         <button type="button" data-all-areas onClick={() => onArea(null)} className={`${TEXT_ACTION} -ml-2`}>
           All areas
         </button>

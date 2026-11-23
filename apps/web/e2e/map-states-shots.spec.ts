@@ -44,6 +44,23 @@ test('shot offline with a cached map', async ({ page }, info) => {
   await shot(page, 'offline-cached');
 });
 
+test('shot offline with a wall sheet open', async ({ page }, info) => {
+  phoneOnly(info);
+  await mockAreas(page);
+  await page.goto('/');
+  await page.locator(walls).first().waitFor();
+  await page.waitForTimeout(2500);
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: 'Arch' }).waitFor();
+  await page.unroute('**/api/gyms/sst');
+  await page.route('**/api/gyms/sst', (r) => r.abort('connectionrefused'));
+  await comeBack(page);
+  await page.getByText(/Walls may have changed hands since/).waitFor({ timeout: 10_000 });
+  await shot(page, 'offline-wall');
+});
+
 test('shot offline with no cache', async ({ page }, info) => {
   phoneOnly(info);
   await page.route('**/api/gyms/sst', (r) => r.abort('connectionrefused'));

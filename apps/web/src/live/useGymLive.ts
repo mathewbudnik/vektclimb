@@ -44,11 +44,12 @@ const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
 export function useGymLive(
   slug: string,
   opts: { keepPolling?: boolean } = {},
-): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; territory: TerritoryState | null; connected: boolean; lastUpdate: number; refetch: () => Promise<void> } {
+): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; territory: TerritoryState | null; connected: boolean; lastUpdate: number; /** The last /state request failed (cleared by the next one that answers). */ failed: boolean; refetch: () => Promise<void> } {
   const keepPolling = opts.keepPolling ?? false;
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connected, setConnected] = useState(false);
   const [lastUpdate, setLastUpdate] = useState(0);
+  const [failed, setFailed] = useState(false);
   const refetchRef = useRef<() => Promise<void>>(async () => {});
   const refetch = useCallback(() => refetchRef.current(), []);
 
@@ -63,14 +64,19 @@ export function useGymLive(
     const fetchState = async () => {
       try {
         const res = await fetch(stateUrl(slug));
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!closed) setFailed(true);
+          return;
+        }
         const body = (await res.json()) as GymState;
         if (!closed && Array.isArray(body.layers)) {
           setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, territory: body.territory, sides: body.sides, timeZone: body.timeZone }));
           setLastUpdate(Date.now());
+          setFailed(false);
         }
       } catch {
         /* offline: the next poll or reconnect tries again */
+        if (!closed) setFailed(true);
       }
     };
     refetchRef.current = fetchState;
@@ -111,6 +117,7 @@ export function useGymLive(
         else {
           setLive((s) => applyLive(s, msg));
           setLastUpdate(Date.now());
+          setFailed(false);
         }
       };
       ws.onclose = () => {
@@ -143,5 +150,5 @@ export function useGymLive(
     };
   }, [slug, keepPolling]);
 
-  return { layers: live.layers, flips: live.flips, territory: live.territory, connected, lastUpdate, refetch };
+  return { layers: live.layers, flips: live.flips, territory: live.territory, connected, lastUpdate, failed, refetch };
 }

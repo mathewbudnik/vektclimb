@@ -237,14 +237,37 @@ test('slow load shows the floor first and the still-loading line after 2 s', asy
 });
 
 test('the load-in plays once: walls rise back to front, and a refetch does not replay it', async ({ page }) => {
-  await serveGym(page);
+  let gymRequests = 0;
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
+  await page.route('**/api/gyms/sst', (r) => {
+    gymRequests++;
+    return r.fulfill({ contentType: 'application/json', body: fixture });
+  });
   await page.goto('/');
-  const first = page.locator(`${WALLS} > [data-wall-id]`).first();
-  await expect(first).toBeAttached();
+  await expect(page.locator(`${WALLS} > [data-wall-id]`).first()).toBeAttached();
   // Mid-load some wall is still short of its place; by the end none has a transform left.
   await expect.poll(() => page.locator(`${WALLS} > [data-wall-id][transform]`).count(), { timeout: 1500 }).toBeGreaterThan(0);
   await expect.poll(() => page.locator(`${WALLS} > [data-wall-id][transform]`).count(), { timeout: 6000 }).toBe(0);
+  await expect(page.locator(WALLS)).not.toHaveAttribute('style', /visibility/);
+  // A real refetch (the tab comes back), watched in the page for a while: nothing rises again.
+  const before = gymRequests;
+  await page.evaluate(() => {
+    (window as unknown as { seen: number }).seen = 0;
+    const until = performance.now() + 900;
+    const tick = () => {
+      const walls = document.querySelector('[data-layer="base"] [data-walls]')!;
+      const moving = [...walls.children].some((w) => w.hasAttribute('transform') || (w as HTMLElement).style.getPropertyValue('--rise') !== '');
+      if (moving || walls.getAttribute('style')?.includes('visibility')) (window as unknown as { seen: number }).seen++;
+      if (performance.now() < until) requestAnimationFrame(tick);
+    };
+    tick();
+  });
   await comeBack(page);
+  await expect.poll(() => gymRequests).toBeGreaterThan(before);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => (window as unknown as { seen: number }).seen)).toBe(0);
+  // Switching tier does not replay it either.
+  await page.getByRole('radio', { name: /Core/ }).click();
   await page.waitForTimeout(300);
   expect(await page.locator(`${WALLS} > [data-wall-id][transform]`).count()).toBe(0);
 });
@@ -284,6 +307,43 @@ test('offline with no cache shows the floor and Try again', async ({ page }) => 
   await serveGym(page);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator(wallEls)).toHaveCount(gym.walls.length);
+});
+
+test('a wall sheet says why the walls dimmed, and Try again restores', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await expect(page.locator(`${WALLS} > [data-wall-id="${wall.id}"]`)).toBeAttached();
+  await expect(page.locator(WALLS)).not.toHaveAttribute('style', /visibility/, { timeout: 6000 });
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText(/Can.t reach VEKT/)).toHaveCount(0);
+  await page.unroute('**/api/gyms/sst');
+  await dropGym(page);
+  await comeBack(page);
+  await expect(sheet.getByText(/Can.t reach VEKT\. Walls may have changed hands since \d{1,2}:\d{2} (am|pm)\./)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '0.45');
+  await page.unroute('**/api/gyms/sst');
+  await serveGym(page);
+  await sheet.getByRole('button', { name: 'Try again' }).click();
+  await expect(sheet.getByText(/Can.t reach VEKT/)).toHaveCount(0);
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '1');
+});
+
+test('only /state failing still says the map may be out of date', async ({ page }) => {
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+  await page.goto('/');
+  await expect(page.locator(wallEls)).toHaveCount(gym.walls.length);
+  await expect(page.getByText(/Can.t reach VEKT\. This is the map from \d{1,2}:\d{2} (am|pm)/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '0.45');
+  await page.unroute('**/api/gyms/sst/state');
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText(/Can.t reach VEKT/)).toHaveCount(0);
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '1');
 });
 
 test('first of the month shows every wall open', async ({ page }) => {
@@ -332,6 +392,14 @@ test('MAP has no PLOTTING or SIGNAL LOST text', async ({ page }) => {
   await page.reload();
   await expect(page.getByText(/Can.t reach VEKT/)).toBeVisible({ timeout: 10_000 });
   await clean(); // error
+  // A saved map gone stale.
+  fail = false;
+  await page.reload();
+  await expect(page.locator(wallEls)).toHaveCount(gym.walls.length);
+  fail = true;
+  await comeBack(page);
+  await expect(page.getByText(/This is the map from/)).toBeVisible({ timeout: 10_000 });
+  await clean();
   expect(await page.locator('.map-plotting-grid, .map-plotting-scan').count()).toBe(0);
 });
 

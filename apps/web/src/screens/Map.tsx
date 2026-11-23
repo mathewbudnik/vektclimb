@@ -127,8 +127,10 @@ export function MapScreen() {
     return { bands, labels, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
 
-  const offline = gym.isError;
+  // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
+  const offline = gym.isError || live.failed;
   const retry = useCallback(() => void Promise.all([gym.refetch(), refetch()]), [gym.refetch, refetch]);
+  const since = live.lastUpdate > 0 && gym.dataUpdatedAt > 0 ? Math.min(gym.dataUpdatedAt, live.lastUpdate) : gym.dataUpdatedAt || live.lastUpdate;
   const ready = Boolean(payload && derived && payload.walls.length > 0);
 
   // The load-in: the first time the walls are drawn on this page load, they rise onto the floor, then
@@ -248,7 +250,7 @@ export function MapScreen() {
               areaId={area}
               onArea={setArea}
               onWall={setSelected}
-              offline={offline ? { since: gym.dataUpdatedAt, onRetry: retry } : undefined}
+              offline={offline ? { since, onRetry: retry } : undefined}
               firstDay={firstDay}
               hold={intro === 'wait'}
             />
@@ -256,6 +258,7 @@ export function MapScreen() {
           {wall && (
             <WallSheet
               key="sheet"
+              notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
               wall={wall}
               climbs={derived.byWall.get(wall.id) ?? []}
               tier={tier}
