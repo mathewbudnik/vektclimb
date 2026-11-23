@@ -250,8 +250,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const raf = useRef(0);
   const floorLive = useRef<((a: number | null) => void) | null>(null);
   const arrowRef = useRef<SVGSVGElement>(null);
-  /** Turn frames skip React while this holds: the SVG is rewritten in place. Not while a wall is lifted (its copies would need it too). */
-  const writable = useRef(true);
   const turnDom = useRef<{ ix: TurnIndex | null; cam: Camera | null; raf: number } | null>(null);
 
   const draw = useCallback(() => {
@@ -325,16 +323,13 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         moveStages(v);
         t.cam = c;
         if (!t.raf) t.raf = requestAnimationFrame(turnFrame);
-      } else if (d && c.angle === d.angle) {
+      } else if (d && Math.abs(c.angle - d.angle) < 1e-5) {
         moveStages(v);
-      } else if (writable.current) {
+      } else {
         // A turn begins: one render that draws every side of every wall, then in-place writes.
         pending.current = { view: v, angle: c.angle, settled };
         draw();
         turnDom.current = { ix: null, cam: c, raf: 0 };
-      } else {
-        pending.current = { view: v, angle: c.angle, settled };
-        if (!raf.current) raf.current = requestAnimationFrame(draw);
       }
     },
     [size, payload, paintReadout, draw, moveStages, turnFrame],
@@ -355,10 +350,23 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     return Math.min(...Array.from({ length: 8 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: i * SNAP }), size, tv).fit.k));
   }, [payload, size, tv]);
 
+  // The world box per angle: a twist asks for it on every pointer move.
+  const limitsAt = useMemo(() => {
+    const worlds = new Map<number, Box>();
+    return (a: number) => {
+      let world = worlds.get(a);
+      if (!world) {
+        if (worlds.size > 256) worlds.clear();
+        worlds.set(a, (world = worldAt(payload.walls, { angle: a })));
+      }
+      return { world, min: minK };
+    };
+  }, [payload, minK]);
+
   const { handle, resetAngle, bind } = useCamera({
     viewportRef,
     screen: size,
-    limitsAt: (a) => ({ world: worldAt(payload.walls, { angle: a }), min: minK }),
+    limitsAt,
     paint,
     wallOf: wallIdOf,
     onTap: onSelectWall,
@@ -393,7 +401,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // ----- selection: lift, shadow, wash -----
 
   const [liftId, setLiftId] = useState<string | null>(selectedWallId);
-  writable.current = liftId === null;
   useEffect(() => {
     if (selectedWallId) setLiftId(selectedWallId);
   }, [selectedWallId]);
@@ -508,7 +515,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     <div
       ref={viewportRef}
       data-map-viewport
-      className="map-viewport relative h-full w-full touch-none overflow-hidden outline-none select-none"
+      className="map-viewport relative h-full w-full touch-none overflow-hidden select-none focus-visible:-outline-offset-2"
       onPointerOver={tv ? undefined : (e) => setHoverId(e.pointerType === 'mouse' ? wallIdOf(e.target as Element) : null)}
       onPointerLeave={tv ? undefined : () => setHoverId(null)}
       data-angle={Math.round((((angle * 180) / Math.PI) % 360 + 360) % 360)}
@@ -556,7 +563,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           </div>
           <div ref={dimRef} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-bg opacity-0" />
           <div ref={stageB} data-stage className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
-            <svg ref={shadowRef} aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
+            <svg ref={shadowRef} data-shadow aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
               <g transform={transformOf(committed)}>
                 {liftWall && (
                   <IsoWall wall={liftWall} faces={facesOf.get(liftWall.id) ?? []} viewer={viewer} climbs={[]} inTier={inTier} tier={tier} layer={undefined} mode="shadow" />

@@ -7,8 +7,10 @@ export const northDeg = (angle: number) => {
   return (Math.atan2(sx, -sy) * 180) / Math.PI;
 };
 
-/** A thin north arrow in ink. It turns with the map; a tap sends the map back to its opening angle. */
-/** `arrowRef` lets the map turn the arrow every frame without rendering. */
+/**
+ * A thin north arrow in ink. It turns with the map; a tap sends the map back to its opening angle.
+ * `arrowRef` lets the map turn the arrow every frame without rendering.
+ */
 export function Compass({ angle, onReset, arrowRef }: { angle: number; onReset: () => void; arrowRef: Ref<SVGSVGElement> }) {
   return (
     <button

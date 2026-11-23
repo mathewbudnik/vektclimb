@@ -72,8 +72,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
   if (mode === 'shadow') {
     return (
       <g data-wall-id={wall.id} fill="var(--fg)">
-        {faces.filter((f) => !f.hidden).map((f) => (
-          <polygon key={f.key} points={pts(f)} />
+        {faces.map((f) => (
+          <polygon key={f.key} data-wk={f.key} display={f.hidden ? 'none' : undefined} points={pts(f)} />
         ))}
       </g>
     );
@@ -136,8 +136,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         )}
       </g>
       <g ref={wipe} data-flip-wipe={flipSeq} opacity={0} pointerEvents="none">
-        {faces.filter((f) => !f.cap && !f.hidden).map((f) => (
-          <polygon key={f.key} points={pts(f)} fill="url(#ht-d-v)" />
+        {faces.filter((f) => !f.cap).map((f) => (
+          <polygon key={f.key} data-wk={f.key} display={f.hidden ? 'none' : undefined} points={pts(f)} fill="url(#ht-d-v)" />
         ))}
       </g>
       {climbs.map((c, i) => {

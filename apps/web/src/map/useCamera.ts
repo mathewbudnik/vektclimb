@@ -83,9 +83,19 @@ export function useCamera(options: Options) {
         const start = cam.current;
         const end: Camera = { ...start, ...to };
         end.angle = nearestTurn(end.angle, start.angle);
-        if (o.current.reduced || duration <= 0) {
+        if (duration <= 0) {
           apply(end, true);
           return gsap.to({}, { duration: 0 });
+        }
+        if (o.current.reduced) {
+          // No camera moves: the end state replaces the old one in a 150 ms cross-fade through the paper.
+          const stages = [...(o.current.viewportRef.current?.querySelectorAll('[data-stage]') ?? [])];
+          const t = gsap.timeline({ onComplete: () => void (tw.current = null) });
+          t.to(stages, { opacity: 0, duration: 0.075, ease: 'none' })
+            .call(() => apply(end, true))
+            .to(stages, { opacity: 1, duration: 0.075, ease: 'none' });
+          tw.current = t as unknown as gsap.core.Tween;
+          return t as unknown as gsap.core.Tween;
         }
         if (to.angle !== undefined) goal.current = end.angle;
         const p = { ...start };
@@ -96,7 +106,8 @@ export function useCamera(options: Options) {
           angle: end.angle,
           duration,
           ease,
-          onUpdate: () => apply({ ...p }, false),
+          // GSAP rounds what it writes; a camera that is not turning keeps its angle exactly.
+          onUpdate: () => apply({ ...p, ...(to.angle === undefined && { angle: start.angle }) }, false),
           onComplete: () => {
             tw.current = null;
             goal.current = null;

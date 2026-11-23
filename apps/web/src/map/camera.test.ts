@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { clampCamera, fitTo, hold, snapAngle, viewOf, type Camera } from './camera';
+import { clampCamera, fitTo, hold, nearestTurn, snapAngle, viewOf, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -19,6 +19,25 @@ describe('snapAngle', () => {
     expect(snapAngle(-0.1)).toBe(0);
     expect(snapAngle(Math.PI / 4 + 0.3)).toBe(Math.PI / 4);
     expect(snapAngle(Math.PI / 4 + 0.5)).toBe(Math.PI / 2);
+  });
+});
+
+describe('wrap-around', () => {
+  const TAU = 2 * Math.PI;
+  it('snapAngle holds across the seam', () => {
+    expect(snapAngle(-TAU + 0.1)).toBeCloseTo(-TAU);
+    expect(snapAngle(TAU - 0.1)).toBeCloseTo(TAU);
+    expect(snapAngle(TAU + 0.1)).toBeCloseTo(TAU);
+  });
+  it('nearestTurn picks the short way round', () => {
+    expect(nearestTurn(TAU - 0.1, 0.1)).toBeCloseTo(-0.1);
+    expect(nearestTurn(-TAU + 0.1, 0)).toBeCloseTo(0.1);
+    expect(nearestTurn(Math.PI / 4, Math.PI / 4)).toBeCloseTo(Math.PI / 4);
+  });
+  it('a tween across the seam travels less than half a turn', () => {
+    const from = (7 * Math.PI) / 4; // 315 degrees
+    const to = nearestTurn(Math.PI / 4, from); // the compass target
+    expect(Math.abs(to - from)).toBeCloseTo(Math.PI / 2);
   });
 });
 

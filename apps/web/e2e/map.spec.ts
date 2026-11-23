@@ -298,6 +298,28 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
   await ctx.close();
 });
 
+test('a selected wall turns with the map: its lifted copy stays on the wall', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'the phone sheet holds the map inert');
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await page.locator('[data-map-viewport]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', '90');
+  await page.waitForTimeout(500);
+  const box = (sel: string) =>
+    page.locator(sel).evaluateAll((els) => {
+      const r = els.map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
+      return [Math.min(...r.map((b) => b.left)), Math.min(...r.map((b) => b.top)), Math.max(...r.map((b) => b.right)), Math.max(...r.map((b) => b.bottom))];
+    });
+  const base = await box(`[data-layer="base"] [data-wall-id="${wall.id}"] [data-face]`);
+  const lift = await box('[data-layer="lift"] [data-face]');
+  for (let i = 0; i < 4; i++) expect(Math.abs(base[i]! - lift[i]!)).toBeLessThan(10); // lifted 6 px
+});
+
 test('a turned map still hovers, selects and lifts its walls', async ({ page }, info) => {
   await serveGym(page);
   await page.goto('/');
