@@ -75,7 +75,7 @@ test.describe('geolocation granted at the gym', () => {
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
     await expect(sheet.locator('[data-log-result]')).toContainText('+200');
-    await expect(sheet.locator('[data-log-result]')).toContainText('02 SENT // SAVED');
+    await expect(sheet.locator('[data-log-result]')).toContainText('2 sent, saved');
     await expect(page.locator('[data-queue-banner]')).toBeHidden();
     await expect(page.locator('[data-payoff]')).toHaveCount(0); // ≤ 900 ms, then gone
     expect(posts).toHaveLength(1);
@@ -94,7 +94,7 @@ test('geolocation denied: an unverified notice, and no crash', async ({ page }) 
   await sheet.getByRole('button', { name: 'LOG 2' }).click();
 
   await expect(page.locator('[data-payoff]')).toBeVisible();
-  await expect(sheet.locator('[data-log-notice]')).toContainText('UNVERIFIED');
+  await expect(sheet.locator('[data-log-notice]')).toContainText('Unverified location');
   await expect(sheet.locator('[data-log-notice]')).toContainText('no territory');
   await expect(sheet.locator('[data-log-result]')).toContainText('+0');
   expect(posts[0]!.sends.every((s) => s.geo === null)).toBe(true);
@@ -114,7 +114,7 @@ test.describe('offline', () => {
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
     await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
-    await expect(sheet.locator('[data-log-result]')).toContainText('QUEUED');
+    await expect(sheet.locator('[data-log-result]')).toContainText('queued');
     expect(posts).toHaveLength(0);
 
     net.offline = false;
@@ -134,7 +134,7 @@ test('reduced motion: the payoff is a fade of the tally, the wall does not move'
   const payoff = page.locator('[data-payoff]');
   await expect(payoff).toBeVisible();
   await expect(payoff.locator('svg')).toHaveCount(0);
-  await expect(payoff).toContainText('+260'); // V6 + V4 for a BASE player: two stretch sends
+  await expect(payoff).toContainText('+200'); // the first two BASE climbs, both at tier
 });
 
 test.describe('the app closes while the position is still coming', () => {
@@ -197,6 +197,6 @@ test.describe('the session expired', () => {
     const banner = page.locator('[data-queue-banner]');
     await expect(banner).toContainText('2 SENDS WAITING TO SYNC');
     await expect(banner.getByRole('link', { name: 'SIGN IN TO SYNC' })).toBeVisible();
-    await expect(sheet.locator('[data-log-result]')).toContainText('QUEUED');
+    await expect(sheet.locator('[data-log-result]')).toContainText('queued');
   });
 });

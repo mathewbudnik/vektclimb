@@ -70,7 +70,7 @@ test('the map renders the SST walls from the API', async ({ page }) => {
   expect(gym.walls.length).toBeGreaterThanOrEqual(20);
 });
 
-test('tapping a wall opens its sheet with chips in spatial order', async ({ page }) => {
+test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s climbs in spatial order', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
   const wall = bigWall();
@@ -80,20 +80,80 @@ test('tapping a wall opens its sheet with chips in spatial order', async ({ page
 
   const sheet = page.getByRole('dialog', { name: wall.name });
   await expect(sheet).toBeVisible();
-  const expected = gym.climbs
-    .filter((c) => c.wallId === wall.id)
-    .sort((a, b) => a.spatialIndex - b.spatialIndex)
-    .map((c) => c.grade);
-  await expect(sheet.locator('[data-chip-grade]')).toHaveText(expected);
+  await expect(sheet.getByRole('heading', { name: wall.name })).toBeVisible();
+  await expect(sheet.locator('[data-race]')).toContainText(/holds|Nobody holds/);
+  await expect(sheet).toContainText('Tier 1, this month');
+
+  const band = gym.gym.config.tierBands.find((b) => b.tier === 'BASE')!;
+  const mine = gym.climbs
+    .filter((c) => c.wallId === wall.id && c.gradeNumeric !== null && c.gradeNumeric >= band.min && (band.max === null || c.gradeNumeric <= band.max))
+    .sort((a, b) => a.spatialIndex - b.spatialIndex);
+  await expect(sheet.locator('[data-climb-grade]')).toHaveText(mine.map((c) => new RegExp(`^${c.grade} [A-Z][a-z]+$`)));
+  const other = gym.climbs.filter((c) => c.wallId === wall.id).length - mine.length;
+  if (other > 0) await expect(sheet.locator('[data-other-tiers]')).toHaveText(`${other} more in other tiers`);
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
 
-  // Chips toggle locally; LOG stays disabled until sign-in exists.
+  // The sheet is plain: no button shows a border.
+  const bordered = await sheet.getByRole('button').evaluateAll((els) =>
+    els.filter((el) => {
+      const s = getComputedStyle(el);
+      return ['Top', 'Right', 'Bottom', 'Left'].some((side) => s.getPropertyValue(`border-${side.toLowerCase()}-style`) !== 'none' && parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0);
+    }).length,
+  );
+  expect(bordered).toBe(0);
+
+  // Marks toggle locally; Log stays disabled until sign-in exists.
   await sheet.locator('button[data-state]').first().click();
   await expect(sheet.locator('button[data-state]').first()).toHaveAttribute('data-state', 'sent');
-  await expect(sheet.getByRole('button', { name: /^LOG/ })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: /^Log/ })).toBeDisabled();
 
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
+});
+
+test('tapping a wall glides the camera to it and drops the other walls back to 32%', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  const other = gym.walls.find((w) => w.id !== wall.id)!;
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const before = await page.locator('[data-layer="base"] > g').getAttribute('transform');
+  const p = await wallPoint(page, wall.id);
+  await page.mouse.click(p.x, p.y);
+  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  // The glide ends in a closer view that frames the wall, in the part of the map the sheet leaves free.
+  await expect.poll(() => page.locator('[data-layer="base"] > g').getAttribute('transform')).not.toBe(before);
+  await expect
+    .poll(async () => {
+      const r = await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"] [data-face]`).evaluateAll((els) => {
+        const b = els.map((e) => e.getBoundingClientRect());
+        return { x0: Math.min(...b.map((x) => x.left)), x1: Math.max(...b.map((x) => x.right)), y0: Math.min(...b.map((x) => x.top)), y1: Math.max(...b.map((x) => x.bottom)) };
+      });
+      const sheet = (await page.getByRole('dialog').boundingBox())!;
+      const vp = page.viewportSize()!;
+      const wide = vp.width >= 1024;
+      return r.x0 >= 0 && r.y0 >= 0 && (wide ? r.x1 <= sheet.x + 1 : r.y1 <= sheet.y + 1);
+    })
+    .toBe(true);
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${other.id}"]`)).toHaveAttribute('data-emphasis', 'muted');
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${other.id}"]`)).toHaveCSS('opacity', /^0\.32/);
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).not.toHaveAttribute('data-emphasis', /.+/);
+});
+
+test('tapping a climb row lights its tick on the wall', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  await expect(sheet).toBeVisible();
+  await expect(page.locator('[data-pin][data-picked]')).toHaveCount(0);
+  await sheet.locator('[data-climb-row]').nth(1).click();
+  await expect(sheet.locator('[data-climb-row]').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-layer="lift"] [data-pin][data-picked]')).toHaveCount(1);
+  await sheet.locator('[data-climb-row]').nth(1).click();
+  await expect(page.locator('[data-pin][data-picked]')).toHaveCount(0);
 });
 
 test('reduced motion opens the sheet with no transform animation', async ({ page }) => {
@@ -518,7 +578,7 @@ test('hovering a zone highlights its wall', async ({ page }) => {
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
 });
 
-test('no hover emphasis while a wall is selected', async ({ page }, info) => {
+test('no hover emphasis while a wall is selected: the other walls stay muted', async ({ page }, info) => {
   test.skip(info.project.name === 'mobile', 'the phone sheet holds the map inert, so no other wall can be hovered');
   await serveGym(page);
   await page.goto('/');
@@ -534,7 +594,7 @@ test('no hover emphasis while a wall is selected', async ({ page }, info) => {
   }
   expect(pb, 'another wall to hover').not.toBeNull();
   await page.mouse.move(pb!.x, pb!.y);
-  await expect(page.locator('[data-emphasis]')).toHaveCount(0);
+  await expect(page.locator('[data-emphasis="hover"]')).toHaveCount(0);
 });
 
 test('a drag that starts on a zone pans and does not select', async ({ page }) => {

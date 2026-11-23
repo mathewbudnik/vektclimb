@@ -10,9 +10,10 @@ import { Compass, northDeg } from './Compass';
 import { FloorLines } from './FloorLines';
 import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
-import { DEFAULT_ANGLE, SNAP, cameraOf, viewOf, type Camera } from './camera';
+import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
+import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { useCamera } from './useCamera';
 import { placeWall } from './viewWalls';
@@ -42,6 +43,8 @@ type Props = {
   /** The LOG payoff playing on a wall, if any. */
   payoff?: PayoffRun | null;
   onPayoffDone?: () => void;
+  /** The climb picked in the sheet: its tick is emphasised on the wall. */
+  pickedClimbId?: string | null;
   /** Read-only TV mode: no gestures, no FIT control, fitted to its whole box. */
   tv?: boolean;
   /** Who is looking: decides cobalt (you, your crew) or vermilion (anyone else). */
@@ -54,6 +57,8 @@ const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
 const CELL = 2;
+/** Clear space around a wall the camera glides to, px. */
+const PAD = 24;
 
 /** The wall an element belongs to: a wall itself, or the floor zone under it. */
 const wallIdOf = (el: Element | null): string | null =>
@@ -111,6 +116,7 @@ const FloorLayer = memo(function FloorLayer({
   lines,
   walls,
   emphasis,
+  dimmed,
   angle,
   liveRef,
 }: {
@@ -118,6 +124,8 @@ const FloorLayer = memo(function FloorLayer({
   lines: Pt[][];
   walls: GymWall[];
   emphasis: Map<string, 'hover' | 'muted'>;
+  /** A wall is selected: the muted walls recede to 32 %. */
+  dimmed: boolean;
   angle: number;
   /** Receives a setter for the angle drawn mid-turn; `null` goes back to the settled one. */
   liveRef: React.MutableRefObject<((a: number | null) => void) | null>;
@@ -135,7 +143,7 @@ const FloorLayer = memo(function FloorLayer({
     <>
       <Floor f={floor} at={at} />
       <FloorLines lines={lines} at={at} />
-      <FloorZones walls={walls} emphasis={emphasis} at={at} />
+      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} at={at} />
     </>
   );
 });
@@ -194,18 +202,17 @@ const PrintPatterns = memo(PrintPatternsRaw);
 const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
 
 /**
- * The isometric SST floor. Layers, bottom to top: the drawing, a paper wash that drops
- * everything to 30 % ink while a wall is selected, the selected wall's hard shadow, the
- * selected wall lifted 6 px, and the callout labels. Gestures move the layers with a CSS
+ * The isometric SST floor. Layers, bottom to top: the drawing (the other walls drop to 32 % while
+ * a wall is selected), the selected wall's hard shadow, the selected wall lifted 6 px, and the
+ * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false, viewer: viewerProp }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false, viewer: viewerProp, pickedClimbId = null }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageA = useRef<HTMLDivElement>(null);
   const stageB = useRef<HTMLDivElement>(null);
-  const dimRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<SVGSVGElement>(null);
   const liftRef = useRef<SVGSVGElement>(null);
   const readoutRef = useRef<HTMLSpanElement>(null);
@@ -351,6 +358,10 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   }, [payload, size, tv]);
 
   // The world box per angle: a twist asks for it on every pointer move.
+  // While a wall is selected the sheet covers part of the screen, so the middle of the screen may
+  // sit that far past the gym's edge: otherwise a wall on the south or east edge couldn't be framed.
+  const selectedNow = useRef(selectedWallId);
+  selectedNow.current = selectedWallId;
   const limitsAt = useMemo(() => {
     const worlds = new Map<number, Box>();
     return (a: number) => {
@@ -359,9 +370,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         if (worlds.size > 256) worlds.clear();
         worlds.set(a, (world = worldAt(payload.walls, { angle: a })));
       }
+      if (selectedNow.current && size && minK > 0) {
+        const [fx0, fy0, fx1, fy1] = freeRect(size);
+        const cover: Pt = [size[0] / 2 - (fx0 + fx1) / 2, size[1] / 2 - (fy0 + fy1) / 2];
+        world = [world[0] + Math.min(0, cover[0]) / minK, world[1] + Math.min(0, cover[1]) / minK, world[2] + Math.max(0, cover[0]) / minK, world[3] + Math.max(0, cover[1]) / minK];
+      }
       return { world, min: minK };
     };
-  }, [payload, minK]);
+  }, [payload, minK, size]);
 
   const { handle, resetAngle, bind } = useCamera({
     viewportRef,
@@ -408,23 +424,22 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   useEffect(() => {
     const lift = liftRef.current;
     const shadow = shadowRef.current;
-    const dim = dimRef.current;
-    if (!lift || !shadow || !dim) return;
+    if (!lift || !shadow) return;
     const on = selectedWallId !== null;
-    gsap.killTweensOf([lift, shadow, dim]);
+    gsap.killTweensOf([lift, shadow]);
 
     if (reduced) {
       // No transforms: the lifted copy and its shadow cross-fade in place.
       gsap.set([lift, shadow], { clearProps: 'transform' });
-      const fade = gsap.to([lift, shadow, dim], {
-        opacity: (i: number) => (on ? (i === 2 ? 0.7 : 1) : 0),
+      const fade = gsap.to([lift, shadow], {
+        opacity: on ? 1 : 0,
         duration: 0.15,
         ease: 'none',
         onComplete: () => !on && setLiftId(null),
       });
       return () => {
         fade.kill();
-        gsap.killTweensOf([lift, shadow, dim]);
+        gsap.killTweensOf([lift, shadow]);
       };
     }
 
@@ -437,40 +452,47 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     });
     if (on) {
       tl.fromTo(lift, { y: 0, opacity: 1 }, { y: LIFT_PX, duration: SPRING_S, ease: springEase }, 0)
-        .fromTo(shadow, { x: 0, y: 0, opacity: 0 }, { x: SHADOW[0], y: LIFT_PX + SHADOW[1], opacity: 1, duration: SPRING_S, ease: springEase }, 0)
-        .to(dim, { opacity: 0.7, duration: 0.18, ease: 'power1.out' }, 0);
+        .fromTo(shadow, { x: 0, y: 0, opacity: 0 }, { x: SHADOW[0], y: LIFT_PX + SHADOW[1], opacity: 1, duration: SPRING_S, ease: springEase }, 0);
     } else {
       tl.to([lift, shadow], { y: 0, x: 0, duration: 0.16, ease: 'power2.in' }, 0)
-        .to([lift, shadow], { opacity: 0, duration: 0.08 }, 0.12)
-        .to(dim, { opacity: 0, duration: 0.2, ease: 'power1.in' }, 0);
+        .to([lift, shadow], { opacity: 0, duration: 0.08 }, 0.12);
     }
     return () => {
       tl.kill();
-      gsap.killTweensOf([lift, shadow, dim]);
+      gsap.killTweensOf([lift, shadow]);
     };
   }, [selectedWallId, reduced]);
 
-  // Bring the selected wall into the part of the map the sheet leaves visible.
+  // The camera glides to the tapped wall, fitted into the part of the map the sheet leaves free.
   useEffect(() => {
-    if (!selectedWallId || !size) return;
-    const wall = allWalls.find((w) => w.id === selectedWallId);
+    if (!size) return;
+    if (!selectedWallId) {
+      // The sheet is gone: if the glide left the middle of the screen past the gym's edge, ease back inside.
+      const c = handle.get();
+      const { world, min } = limitsAt(c.angle);
+      const inside = clampCamera(c, world, size, { min });
+      if (inside !== c) handle.tween(inside, { duration: 0.3, ease: 'power2.inOut' });
+      return;
+    }
+    const wall = payload.walls.find((w) => w.id === selectedWallId);
     if (!wall) return;
-    const v = viewOf(handle.get(), size);
-    const free = freeRect(size);
-    const [bx0, by0, bx1, by1] = wall.iso.bbox;
-    const c = toScreen(v, [(bx0 + bx1) / 2, (by0 + by1) / 2]);
-    const inset = 0.18;
-    const fw = free[2] - free[0];
-    const fh = free[3] - free[1];
-    const inside =
-      c[0] > free[0] + fw * inset && c[0] < free[2] - fw * inset && c[1] > free[1] + fh * inset && c[1] < free[3] - fh * inset;
-    if (inside) return;
-    const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
-    const target: Pt = [
-      clamp(c[0], free[0] + fw * 0.3, free[2] - fw * 0.3),
-      clamp(c[1], free[1] + fh * 0.3, free[3] - fh * 0.3),
-    ];
-    glideTo({ ...v, x: v.x + target[0] - c[0], y: v.y + target[1] - c[1] });
+    const plan = wallParts(wall).flatMap((p): Pt[] => (p.kind === 'block' ? p.poly : p.line));
+    if (plan.length === 0) return;
+    const [x0, y0, x1, y1] = freeRect(size);
+    const [fw, fh] = [x1 - x0, y1 - y0];
+    const angle = handle.get().angle;
+    const view = { angle };
+    // fitTo frames the floor outline and gives the centre; the wall also rises by its height, so the zoom leaves room for that.
+    const proj = project(view);
+    const xs = plan.map(([x, y]) => proj(x, y)[0]);
+    const ys = plan.map(([x, y]) => proj(x, y)[1]);
+    const [pw, ph] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+    const fit = { ...fitTo(plan, view, [fw, fh], PAD), k: Math.min((fw - 2 * PAD) / Math.max(pw, 1e-6), (fh - 2 * PAD) / Math.max(ph + wall.prism.height, 1e-6)) };
+    const rise = wall.prism.height * fit.k;
+    const mid: Pt = [(x0 + x1) / 2, (y0 + y1) / 2 + rise / 2];
+    const { world, min } = limitsAt(angle);
+    const target = clampCamera(hold(size, [fit.cx, fit.cy], mid, fit.k, angle), world, size, { min });
+    handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
     // Only on selection change; later pans are the player's.
   }, [selectedWallId]);
 
@@ -540,7 +562,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <MapPatterns k={k} />
               <PrintPatterns k={k} />
               <g transform={transformOf(committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} angle={angle} liveRef={floorLive} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null} angle={angle} liveRef={floorLive} />
                 <g data-walls>
                 {walls.map((w) => (
                   <IsoWall
@@ -554,6 +576,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     layer={layerFor(w.id, w.regionId)}
                     mode="base"
                     emphasis={emphasis.get(w.id)}
+                    dimmed={selectedWallId !== null}
+                    pickedClimbId={w.id === selectedWallId ? pickedClimbId : null}
                     flipSeq={flips?.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0}
                   />
                 ))}
@@ -561,7 +585,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               </g>
             </svg>
           </div>
-          <div ref={dimRef} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-bg opacity-0" />
           <div ref={stageB} data-stage className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
             <svg ref={shadowRef} data-shadow aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
               <g transform={transformOf(committed)}>
@@ -589,6 +612,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     tier={tier}
                     layer={layerFor(liftWall.id, liftWall.regionId)}
                     mode="lift"
+                    pickedClimbId={pickedClimbId}
                   />
                 )}
               </g>

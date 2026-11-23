@@ -128,7 +128,7 @@ test('wall sheet: signed out, LOG stays off and SIGN IN TO LOG goes to onboardin
   await wall.focus();
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('button', { name: /^LOG/ })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: /^Log/ })).toBeDisabled();
   await sheet.getByRole('link', { name: 'SIGN IN TO LOG' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
 });

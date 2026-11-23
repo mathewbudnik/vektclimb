@@ -76,7 +76,7 @@ describe('model', () => {
 describe('emphasisFor', () => {
   it('is empty with no hover or while a wall is selected', () => {
     expect(emphasisFor(null, null, ['a', 'b']).size).toBe(0);
-    expect(emphasisFor('a', 'b', ['a', 'b']).size).toBe(0);
+    expect([...emphasisFor('a', 'b', ['a', 'b', 'c'])]).toEqual([['a', 'muted'], ['c', 'muted']]);
   });
   it('highlights the hovered wall and mutes the rest', () => {
     expect([...emphasisFor('a', null, ['a', 'b'])]).toEqual([['a', 'hover'], ['b', 'muted']]);

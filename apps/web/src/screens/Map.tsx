@@ -80,6 +80,9 @@ export function MapScreen() {
   const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
+  /** The climb picked in the sheet; its tick lights on the wall. */
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [selected]);
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
   const payoffSeq = useRef(0);
   const startPayoff = useCallback(
@@ -174,6 +177,7 @@ export function MapScreen() {
           payoff={payoff}
           onPayoffDone={endPayoff}
           viewer={viewer}
+          pickedClimbId={picked}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
@@ -192,6 +196,10 @@ export function MapScreen() {
               inTier={inTier}
               layer={layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId))}
               bands={derived.bands}
+              perSend={payload.gym.config.atTierPoints}
+              viewer={viewer}
+              picked={picked}
+              onPick={setPicked}
               onClose={close}
               onPayoff={startPayoff}
             />

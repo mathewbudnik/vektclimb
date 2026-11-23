@@ -105,10 +105,20 @@ export function zoomAt(v: View, p: Pt, factor: number, min: number, max: number)
 
 export const toScreen = (v: View, [x, y]: Pt): Pt => [x * v.k + v.x, y * v.k + v.y];
 
-/** Mouse hover on a wall or its zone: it lights up, every other wall mutes. Nothing while a wall is selected. */
+/** How far a muted wall drops back: 32 % behind a selected wall, 45 % behind a mouse hover. */
+export const mutedOpacity = (selected: boolean): number => (selected ? 0.32 : 0.45);
+
+/**
+ * Mouse hover on a wall or its zone lights it up and mutes the rest. With a wall selected the
+ * selection wins: every other wall is muted and hover does nothing.
+ */
 export function emphasisFor(hoverId: string | null, selectedWallId: string | null, wallIds: string[]): Map<string, 'hover' | 'muted'> {
   const out = new Map<string, 'hover' | 'muted'>();
-  if (!hoverId || selectedWallId !== null) return out;
+  if (selectedWallId !== null) {
+    for (const id of wallIds) if (id !== selectedWallId) out.set(id, 'muted');
+    return out;
+  }
+  if (!hoverId) return out;
   for (const id of wallIds) out.set(id, id === hoverId ? 'hover' : 'muted');
   return out;
 }

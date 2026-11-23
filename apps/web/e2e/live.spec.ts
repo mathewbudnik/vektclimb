@@ -45,7 +45,7 @@ async function socket(page: Page, snapshot: LayerStateDTO[]): Promise<() => WebS
   return () => route!;
 }
 
-test('held, contested and fading layers show on the walls and in the sheet', async ({ page }) => {
+test('held, contested and fading layers show on the walls and in the sheet', async ({ page }, info) => {
   await serve(page);
   await page.goto('/');
   const base = (n: string) => page.locator(`[data-layer="base"] [data-wall-id="${wallId(n)}"]`);
@@ -69,13 +69,15 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   const sheet = page.getByRole('dialog', { name: 'Arch' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator('[data-holder]')).toHaveText('AC');
-  await expect(sheet.locator('[data-standings] li')).toHaveCount(2);
-  await expect(sheet).toContainText('64% HELD');
+  // One quiet sentence, signed out: names only, never "you".
+  await expect(sheet.locator('[data-race]')).toHaveText('Ada Climber holds it with 1 send. Zed Second has 1.');
   // The full readout belongs to the selected wall alone (it falls back to its tag where the sheet leaves no room).
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
-  await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
-  await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 64% HELD');
+  // At phone width the camera frames the wall tightly above the sheet, leaving the long readout no room.
+  if (info.project.name !== 'mobile') {
+    await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
+    await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 64% HELD');
+  }
 });
 
 test('a flip over the socket updates the wall and plays the wipe', async ({ page }) => {

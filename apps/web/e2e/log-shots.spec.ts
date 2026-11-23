@@ -53,10 +53,9 @@ async function setup(page: Page, opts: { offline?: () => boolean } = {}) {
   await sheet.waitFor();
   await page.evaluate(() => document.fonts.ready);
   const chips = sheet.locator('button[data-state]');
-  await chips.nth(1).click(); // V4: sent
-  await chips.nth(11).click(); // V4: flash
-  await chips.nth(11).click();
-  await chips.nth(12).click(); // V3: sent
+  await chips.nth(0).click(); // sent
+  await chips.nth(1).click(); // flash
+  await chips.nth(1).click();
   await page.waitForTimeout(400);
   return sheet;
 }

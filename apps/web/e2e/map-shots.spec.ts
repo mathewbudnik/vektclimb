@@ -122,3 +122,30 @@ test('shot turned', async ({ page }) => {
   await page.waitForTimeout(500);
   await shot(page, 'turned', '12-map');
 });
+
+/** A wall tapped: the camera has glided to it, the sheet says who holds it, and a climb row is picked. */
+test('shot wall', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockMap(page, [
+    layer('Zone 10', 'CORE', 'Ana', {
+      holder: { userId: 'ana', displayName: 'Ana' },
+      contested: true,
+      standings: [
+        { userId: 'ana', displayName: 'Ana', live: 500 },
+        { userId: 'me', displayName: 'Mat', live: 300 },
+      ],
+    }),
+    layer('Zone 1', 'CORE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 2', 'CORE', 'Rival'),
+    layer('Arch', 'CORE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+  ]);
+  await page.goto('/');
+  await page.getByRole('radio', { name: /CORE/ }).click();
+  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor();
+  await page.locator('[data-climb-row]').nth(1).click();
+  await page.waitForTimeout(600);
+  await shot(page, 'sheet', '12-map-wall');
+});

@@ -2,15 +2,17 @@ import type { GymClimb, GymPayload, GymWall, LayerStateDTO } from '@vekt/shared'
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Chip, type ChipState } from '../design/Chip';
-import { LogButton } from '../design/LogButton';
-import { ditherFill } from '../design/patterns';
+import { TIERS } from '@vekt/shared/tiers';
+import { nextChipState, type ChipState } from '../design/Chip';
+import { pressFeedback } from '../design/haptics';
 import { predictPoints } from '../log/Payoff';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
 import { useMe } from '../session';
-import { initials, layerMood, type Box, type TierName } from './model';
+import type { Box, TierName } from './model';
+import type { Viewer } from './print';
+import { raceSentence } from './race';
 import { useRecaps } from './useRecaps';
 
 export const PANEL_W = 440;
@@ -46,39 +48,71 @@ type Props = {
   inTier: (c: GymClimb) => boolean;
   layer: LayerStateDTO | undefined;
   bands: GymPayload['gym']['config']['tierBands'];
+  /** Points one at-tier send is worth: sends shown are live points over this. */
+  perSend: number;
+  viewer: Viewer;
+  /** The climb picked on this sheet: its tick lights on the wall. */
+  picked: string | null;
+  onPick: (climbId: string | null) => void;
   onClose: () => void;
   /** LOG pressed: play the payoff on this wall with the locally predicted points. */
   onPayoff: (wallId: string, points: number) => void;
 };
 
 const fmtDate = (ms: number) =>
-  new Date(ms)
-    .toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
-    .toUpperCase();
+  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-/** One-line state for the control bar. */
-function controlText(wall: GymWall, layer: LayerStateDTO | undefined): string {
-  if (wall.setStatus === 'stripped') return 'STRIPPED';
-  if (wall.setStatus === 'fresh') return `FRESH SET ${wall.freshProgress}/${wall.freshTarget ?? '—'}`;
-  if (!layer) return 'NO HOLDER YET';
-  return `${Math.round(layer.heldPct * 100)}% ${layerMood(layer)}${layer.unitKind === 'region' ? ' // POOLED' : ''}`;
+/** Plastic's hold colours in words: the nearest of a small named set. */
+const HOLD_NAMES: [string, [number, number, number]][] = [
+  ['Red', [252, 13, 27]],
+  ['Orange', [253, 152, 39]],
+  ['Yellow', [255, 253, 56]],
+  ['Green', [56, 152, 103]],
+  ['Blue', [55, 107, 251]],
+  ['Purple', [127, 15, 126]],
+  ['Pink', [252, 40, 252]],
+  ['Black', [0, 0, 0]],
+  ['White', [255, 255, 255]],
+  ['Grey', [128, 128, 128]],
+];
+export function holdName(hex: string): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return '';
+  const rgb = [1, 2, 3].map((i) => parseInt(m[i]!, 16));
+  const dist = ([, c]: (typeof HOLD_NAMES)[number]) => c.reduce((n, v, i) => n + (v - rgb[i]!) ** 2, 0);
+  return HOLD_NAMES.reduce((best, h) => (dist(h) < dist(best) ? h : best))[0];
 }
 
-/** The control strip's fills, bottom to top: contested lays vermilion under the cobalt. */
-function controlFills(wall: GymWall, layer: LayerStateDTO | undefined): string[] {
-  if (wall.setStatus === 'fresh') return [ditherFill('ink', 0.25)];
-  if (!layer) return [];
-  const mood = layerMood(layer);
-  const cobalt = ditherFill('cobalt', mood === 'FADING' ? layer.heldPct * 0.5 : layer.heldPct);
-  return mood === 'CONTESTED' ? [ditherFill('vermilion', 1), cobalt] : [cobalt];
+const INK_CLASS = { c: 'text-[#2B59C3]', v: 'text-[#E84A27]' } as const;
+
+/** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
+function Sentence({ wall, layer, tier, viewer, perSend }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend'>) {
+  if (wall.setStatus === 'stripped') return <p data-race className="text-[15px] leading-[1.4]">Stripped for a new set.</p>;
+  if (wall.setStatus === 'fresh') {
+    return (
+      <p data-race className="text-[15px] leading-[1.4]">
+        Fresh set, broken in {wall.freshProgress} of {wall.freshTarget ?? '?'}.
+      </p>
+    );
+  }
+  const { parts } = raceSentence(layer, viewer, perSend, tier);
+  return (
+    <p data-race className="text-[15px] leading-[1.4] tabular-nums">
+      {parts.map((p, i) => (
+        <span key={i} className={p.ink ? `${INK_CLASS[p.ink]} font-semibold` : undefined}>
+          {p.t}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 /**
- * The wall sheet: name, set date, this tier's control as dither density, the holder,
- * the climbs left to right as chips, and the action dock. Chips cycle idle → sent → flash;
- * LOG queues the marked sends, plays the payoff and syncs. Signed-out players get a way in.
+ * The wall sheet: the wall's name, the race in one sentence, and this tier's climbs as plain rows.
+ * A row's action cycles Log, Sent, Flash; the footer's Log saves the marked sends, plays the payoff
+ * and syncs. Tapping a row lights that climb's tick on the wall. Signed-out players get a way in.
  */
-export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, onPayoff }: Props) {
+export function WallSheet({ wall, climbs, tier, inTier, layer, bands, perSend, viewer, picked, onPick, onClose, onPayoff }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -119,11 +153,11 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, o
       dragElastic={{ top: 0, bottom: 0.7 }}
       onDragEnd={(_, info) => (info.offset.y > 90 || info.velocity.y > 600) && onClose()}
       className={[
-        'absolute inset-x-0 bottom-0 z-10 flex flex-col border-t border-fg bg-bg',
+        'absolute inset-x-0 bottom-0 z-10 flex flex-col border-t border-hair-strong bg-bg',
         'h-[62%] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l',
       ].join(' ')}
     >
-      {/* Keyed by wall: switching walls starts with fresh chip marks and refocuses the name. */}
+      {/* Keyed by wall: switching walls starts with fresh marks and refocuses the name. */}
       <SheetContent
         key={wall.id}
         wall={wall}
@@ -132,6 +166,10 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, o
         inTier={inTier}
         layer={layer}
         bands={bands}
+        perSend={perSend}
+        viewer={viewer}
+        picked={picked}
+        onPick={onPick}
         onClose={onClose}
         onPayoff={onPayoff}
         titleId={titleId}
@@ -141,38 +179,37 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, o
   );
 }
 
-/** Signed out or profile not done: the way in, beside a disabled LOG. */
+const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
+
+/** Signed out or profile not done: the way in. */
 function SignInNote({ signedIn }: { signedIn: boolean }) {
   return (
-    <div className="flex flex-col items-start gap-1">
-      <Link
-        to="/onboarding"
-        className="vekt-press vekt-display inline-flex h-11 items-center border border-fg px-4 text-[15px] tracking-[0.04em]"
-      >
-        {signedIn ? 'FINISH PROFILE TO LOG' : 'SIGN IN TO LOG'}
+    <div className="flex flex-col items-start">
+      <Link to="/onboarding" className={`${TEXT_ACTION} -ml-2`}>
+        {signedIn ? 'Finish your profile to log' : 'Sign in to log'}
       </Link>
-      <p className="text-[13px] leading-[1.35] text-fg-muted">Taps here aren’t saved yet.</p>
+      <p className="text-[13px] leading-[1.35] text-fg-muted">Marks here aren’t saved yet.</p>
     </div>
   );
 }
 
-/** The last LOG from this sheet: points (predicted, then the server's), and how it stands. */
+/** The last log from this sheet: points (predicted, then the server's), and how it stands. */
 type LogResult = { sends: number; points: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
 
 const STATE_TEXT: Record<LogResult['state'], string> = {
-  syncing: 'SYNCING',
-  queued: 'QUEUED',
-  saved: 'SAVED',
-  failed: 'NOT SAVED',
+  syncing: 'syncing',
+  queued: 'queued',
+  saved: 'saved',
+  failed: 'not saved',
 };
 
-/** Why some of this LOG earned no territory, in the system's voice. */
+/** Why some of this log earned no territory, in plain words. */
 function notices(r: LogResult): { code: string; text: string }[] {
   if (r.state === 'failed') {
     return [
       {
-        code: 'NOT SAVED // NO OFFLINE STORAGE',
-        text: 'This browser can’t keep sends offline and the server didn’t answer. Tap them again and retry.',
+        code: 'no-storage',
+        text: 'Not saved. This browser can’t keep sends offline and the server didn’t answer. Tap them again and retry.',
       },
     ];
   }
@@ -180,19 +217,21 @@ function notices(r: LogResult): { code: string; text: string }[] {
   const { accepted, rejected } = r.outcome;
   const out: { code: string; text: string }[] = [];
   if (accepted.some((a) => a.reason === 'unverified')) {
-    out.push({ code: 'UNVERIFIED // LOCATION', text: 'Saved to your history, but no territory: your phone didn’t confirm you’re at the gym.' });
+    out.push({ code: 'unverified', text: 'Unverified location. Saved to your history, but no territory: your phone didn’t confirm you’re at the gym.' });
   }
   if (accepted.some((a) => a.reason === 'outside_hours')) {
-    out.push({ code: 'OUTSIDE HOURS', text: 'Saved to your history, but no territory: it only counts while the gym is open.' });
+    out.push({ code: 'outside-hours', text: 'Outside hours. Saved to your history, but no territory: it only counts while the gym is open.' });
   }
   if (accepted.some((a) => a.reason === 'held')) {
-    out.push({ code: 'HELD // COUNTS IN 24H', text: 'Saved. A send this far above your tier waits a day before it takes territory.' });
+    out.push({ code: 'held', text: 'Held for a day. Saved. A send this far above your tier waits 24 hours before it takes territory.' });
   }
   if (rejected.some((x) => x.reason === 'set_ended_before_tap')) {
-    out.push({ code: 'NEW SET', text: 'This wall was reset before these sends were tapped, so they weren’t saved.' });
+    out.push({ code: 'new-set', text: 'New set. This wall was reset before these sends were tapped, so they weren’t saved.' });
   }
   return out;
 }
+
+const ACTION_TEXT: Record<ChipState, string> = { idle: 'Log', sent: 'Sent', flash: 'Flash' };
 
 function SheetContent({
   wall,
@@ -201,12 +240,18 @@ function SheetContent({
   inTier,
   layer,
   bands,
+  perSend,
+  viewer,
+  picked,
+  onPick,
   onClose,
   onPayoff,
   titleId,
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
+  /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
+  const [done, setDone] = useState<Set<string>>(() => new Set());
   const [result, setResult] = useState<LogResult | null>(null);
   const me = useMe();
   const { log } = useLogQueue();
@@ -214,6 +259,8 @@ function SheetContent({
   const recap = useRecaps(canLog).data?.recaps.find((r) => r.wallId === wall.id);
   const features = climbs.filter((c) => c.isFeature);
   const faRights = new Set(useProfile(canLog).data?.faRights.map((r) => r.climbId));
+  const mine = climbs.filter(inTier);
+  const others = climbs.length - mine.length;
 
   async function onLog() {
     const picks = climbs
@@ -225,6 +272,7 @@ function SheetContent({
     const points = predictPoints(picks, me.data.tier.tier, bands);
     onPayoff(wall.id, points);
     setMarks({});
+    setDone((d) => new Set([...d, ...picks.map((p) => p.climb.id)]));
     setResult({ sends: picks.length, points, state: 'syncing' });
 
     // Saved to the queue at once; the position is asked for after and patched in.
@@ -240,92 +288,92 @@ function SheetContent({
   }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  const picked = Object.values(marks).filter((s) => s !== 'idle').length;
-  const tierCount = climbs.filter(inTier).length;
+  const count = Object.values(marks).filter((s) => s !== 'idle').length;
+  const tierNo = TIERS.indexOf(tier) + 1;
 
   return (
     <>
-      <header
-        className="shrink-0 touch-none px-4 pt-2 pb-3 lg:touch-auto lg:px-6 lg:pt-6"
-        onPointerDown={onDragStart}
-      >
-        <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 bg-hair-strong lg:hidden" />
+      <header className="shrink-0 touch-none px-4 pt-3 pb-2 lg:touch-auto lg:px-6 lg:pt-6" onPointerDown={onDragStart}>
         <div className="flex items-start justify-between gap-3">
-          <h2 ref={heading} id={titleId} tabIndex={-1} className="vekt-display text-[44px] uppercase outline-none lg:text-[72px]">
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
             {wall.name}
           </h2>
-          <button
-            type="button"
-            aria-label="Close wall"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onClose}
-            className="vekt-press -mt-1 -mr-2 grid size-11 shrink-0 place-items-center text-fg"
-          >
-            <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
-              <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </button>
+          <div className="flex shrink-0 items-start">
+            <p className="pt-2.5 text-right text-[13px] text-fg-muted">Tier {tierNo}, this month</p>
+            <button
+              type="button"
+              aria-label="Close wall"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onClose}
+              className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg"
+            >
+              <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+                <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+          </div>
         </div>
-        <p className="vekt-mono mt-2 text-[12px] tracking-[0.04em] text-fg-muted">
-          {wall.setStartedAt ? `SET ${fmtDate(wall.setStartedAt)}` : 'NO SET'} // {String(climbs.length).padStart(2, '0')}{' '}
-          CLIMBS // {String(tierCount).padStart(2, '0')} {tier}
-        </p>
+        <div className="mt-1 max-w-[46ch]">
+          <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} />
+          {/* The area line: Task 8 fills this. */}
+          <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted empty:hidden" />
+        </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 lg:px-6">
-        <div className="grid grid-cols-[1fr_auto] items-end gap-x-3 gap-y-1.5 border-t border-hair pt-3">
-          <p className="vekt-mono text-[11px] tracking-[0.06em]">{tier} // CONTROL</p>
-          <p className="vekt-mono text-right text-[11px] tracking-[0.06em]">{controlText(wall, layer)}</p>
-          <svg className="h-5 w-full border border-fg" aria-hidden="true" preserveAspectRatio="none" data-control-strip>
-            {controlFills(wall, layer).map((fill, i) => (
-              <rect key={i} width="100%" height="100%" fill={fill} />
-            ))}
-          </svg>
-          <span
-            title={layer?.holder?.displayName ?? 'Holder'}
-            data-holder
-            className="vekt-mono grid h-5 min-w-10 place-items-center border border-fg px-1 text-[11px]"
-          >
-            {initials(layer?.holder?.displayName)}
-          </span>
-          {layer && layer.standings.length > 0 && (
-            <ol aria-label="Standings" data-standings className="vekt-mono col-span-2 mt-1 grid gap-0.5 text-[11px] tracking-[0.04em]">
-              {layer.standings.slice(0, 5).map((s, i) => (
-                <li key={s.userId} className="flex justify-between gap-3">
-                  <span className="truncate">
-                    {String(i + 1).padStart(2, '0')} {s.displayName.toUpperCase() || '—'}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+        <ul aria-label={`${tier} climbs, left to right on the wall`} data-climbs className="mt-1">
+          {mine.map((c) => {
+            const state = marks[c.id] ?? 'idle';
+            const saved = done.has(c.id);
+            const name = `${c.grade} ${holdName(c.holdColor)}`.trim();
+            return (
+              <li key={c.id} data-climb={c.id} className="grid grid-cols-[1fr_auto] items-center border-t border-hair">
+                <button
+                  type="button"
+                  data-climb-row
+                  aria-pressed={picked === c.id}
+                  onClick={() => onPick(picked === c.id ? null : c.id)}
+                  className="vekt-press flex min-h-[52px] flex-col justify-center text-left"
+                >
+                  <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
+                    {name}
                   </span>
-                  <span className="text-fg-muted">{Math.round(s.live)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-
-        <ol aria-label="Climbs, left to right on the wall" className="mt-4 flex flex-wrap gap-2">
-          {climbs.map((c) => (
-            <li key={c.id} data-chip-grade>
-              <Chip
-                grade={c.grade}
-                color={c.holdColor}
-                ungraded={c.gradeNumeric === null}
-                state={marks[c.id] ?? 'idle'}
-                onToggle={(next) => setMarks((m) => ({ ...m, [c.id]: next }))}
-              />
-            </li>
-          ))}
-        </ol>
-        {climbs.length === 0 && (
-          <p className="mt-4 max-w-[34ch] text-[15px] leading-[1.4]">No climbs on this wall right now.</p>
+                  <span className="text-[13px] text-fg-muted">{wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date'}</span>
+                </button>
+                {saved && state === 'idle' ? (
+                  <span data-climb-sent className="px-2 text-[13px] text-fg-muted">
+                    Sent
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-state={state}
+                    aria-label={`${name}, ${state === 'idle' ? 'not sent' : state}`}
+                    onPointerDown={() => pressFeedback('tick')}
+                    onClick={() => setMarks((m) => ({ ...m, [c.id]: nextChipState(state) }))}
+                    className={`${TEXT_ACTION} -mr-2 ${state === 'idle' ? '' : 'font-semibold'}`}
+                  >
+                    {ACTION_TEXT[state]}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {mine.length === 0 && <p className="mt-2 text-[15px] leading-[1.4]">No {tier} climbs on this wall right now.</p>}
+        {others > 0 && (
+          <p data-other-tiers className="mt-2 border-t border-hair pt-3 text-[13px] text-fg-muted tabular-nums">
+            {others} more in other tiers
+          </p>
         )}
         {features.length > 0 && (
-          <ul aria-label="Features" data-features className="vekt-mono mt-4 grid gap-1 border-t border-hair pt-3 text-[11px] tracking-[0.06em]">
+          <ul aria-label="Features" data-features className="mt-4 grid gap-1 border-t border-hair pt-3 text-[13px]">
             {features.map((c) => (
               <li key={c.id} data-feature className="flex flex-col gap-2">
                 <div className="flex justify-between gap-3">
-                  <span>FEATURE // {c.grade}</span>
+                  <span>Feature, {c.grade}</span>
                   <span className={c.faName ? '' : 'text-fg-muted'}>
-                    {c.faName ? `FA ${c.faName.toUpperCase()}` : faRights.has(c.id) ? 'FA YOURS' : 'FA OPEN'}
+                    {c.faName ? `First ascent ${c.faName}` : faRights.has(c.id) ? 'First ascent is yours' : 'First ascent open'}
                   </span>
                 </div>
                 {!c.faName && faRights.has(c.id) && <NameIt climbId={c.id} label={`${wall.name} ${c.grade}`} />}
@@ -338,9 +386,9 @@ function SheetContent({
             href={`/api/recap/${encodeURIComponent(recap.setId)}`}
             download={`vekt-recap-${recap.setId}.svg`}
             data-recap-link
-            className="vekt-press vekt-mono mt-4 inline-flex min-h-11 items-center border border-fg px-4 text-[12px] tracking-[0.06em]"
+            className={`${TEXT_ACTION} mt-3 -ml-2`}
           >
-            RECAP // NEW SET {fmtDate(recap.endedAt)}
+            New set recap, {fmtDate(recap.endedAt)}
           </a>
         )}
       </div>
@@ -348,28 +396,32 @@ function SheetContent({
       {result && notices(result).length > 0 && (
         <div role="status" data-log-notice className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
           {notices(result).map((n) => (
-            <div key={n.code} className="flex flex-col gap-0.5 [&+&]:mt-2">
-              <p className="vekt-mono text-[11px] tracking-[0.06em]">{n.code}</p>
-              <p className="max-w-[44ch] text-[13px] leading-[1.35]">{n.text}</p>
-            </div>
+            <p key={n.code} className="max-w-[44ch] text-[13px] leading-[1.35] [&+&]:mt-2">
+              {n.text}
+            </p>
           ))}
         </div>
       )}
-      <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-3 lg:px-6 lg:py-4">
-        <LogButton count={picked} disabled={!canLog} onPress={onLog} />
+      <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-2 lg:px-6 lg:py-3">
+        <button
+          type="button"
+          disabled={!canLog || count === 0}
+          onClick={onLog}
+          className={`${TEXT_ACTION} -ml-2 disabled:no-underline disabled:opacity-40`}
+        >
+          Log{count > 0 ? ` ${count}` : ''}
+        </button>
         {me.isPending ? null : !canLog ? (
           <SignInNote signedIn={Boolean(me.data)} />
         ) : result ? (
-          <p data-log-result aria-live="polite" className="vekt-mono flex flex-col gap-1 text-[13px] tracking-[0.04em]">
-            <span className="text-[22px] leading-none font-medium tabular-nums">+{result.points}</span>
-            <span className="text-fg-muted">
-              {String(result.sends).padStart(2, '0')} SENT // {STATE_TEXT[result.state]}
+          <p data-log-result aria-live="polite" className="flex items-baseline gap-2 text-[13px] text-fg-muted tabular-nums">
+            <span className="text-[22px] leading-none font-medium text-fg">+{result.points}</span>
+            <span>
+              {result.sends} sent, {STATE_TEXT[result.state]}
             </span>
           </p>
         ) : (
-          <p className="vekt-mono max-w-[24ch] text-[11px] leading-[1.5] tracking-[0.06em] text-fg-muted">
-            TAP WHAT YOU SENT // TWICE = FLASH
-          </p>
+          <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">Tap what you sent. Twice is a flash.</p>
         )}
       </footer>
     </>

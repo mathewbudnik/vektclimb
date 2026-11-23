@@ -4,7 +4,7 @@ import { useReducedMotion } from 'motion/react';
 import { memo, useEffect, useRef } from 'react';
 import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
-import { layerMood, type TierName } from './model';
+import { layerMood, mutedOpacity, type TierName } from './model';
 import { PrintFace, PrintTop, inkFor, type Viewer } from './print';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
@@ -36,6 +36,10 @@ type Props = {
   flipSeq?: number;
   /** Mouse hover: 'hover' deepens the faces, 'muted' fades the wall. */
   emphasis?: 'hover' | 'muted';
+  /** A wall is selected: a muted wall drops to 32 %, not the hover 45 %. */
+  dimmed?: boolean;
+  /** The climb picked in the sheet: its tick prints larger. */
+  pickedClimbId?: string | null;
 };
 
 /** FADING walls get hatching over the printed faces (spec §8.1). */
@@ -48,7 +52,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, pickedClimbId = null }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -96,7 +100,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       // Walls with nothing in this tier recede; the drawing stays whole.
       data-emphasis={base ? emphasis : undefined}
       style={{
-        opacity: (live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? 0.45 : 1),
+        opacity: (live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? mutedOpacity(dimmed) : 1),
         transition: reduced ? 'none' : 'opacity 150ms',
       }}
       {...(base && {
@@ -144,24 +148,27 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         const p = wall.iso.pins[i];
         if (!p) return null;
         const on = inTier(c);
+        // The picked climb's tick stands out: longer and heavier (a placeholder marker).
+        const picked = c.id === pickedClimbId;
+        const t = picked ? TICK * 1.6 : TICK;
         return on ? (
-          <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} transform={`translate(${p[0]} ${p[1]})`}>
+          <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} data-picked={picked || undefined} transform={`translate(${p[0]} ${p[1]})`}>
             <line
               x1={0}
               x2={0}
-              y1={-TICK}
-              y2={TICK}
+              y1={-t}
+              y2={t}
               stroke="var(--fg)"
-              strokeWidth={4.5}
+              strokeWidth={picked ? 7.5 : 4.5}
               vectorEffect="non-scaling-stroke"
             />
             <line
               x1={0}
               x2={0}
-              y1={-TICK + 1.5}
-              y2={TICK - 1.5}
+              y1={-t + 1.5}
+              y2={t - 1.5}
               stroke={c.holdColor}
-              strokeWidth={2.5}
+              strokeWidth={picked ? 4.5 : 2.5}
               vectorEffect="non-scaling-stroke"
             />
           </g>
