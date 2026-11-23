@@ -4,14 +4,14 @@ import type { GymWall, LayerStateDTO } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { ditherFill } from '../design/patterns';
-import { Crosshair } from '../design/Frame';
+import { wallCount } from '../crew/copy';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { StateGlyph } from '../map/StateGlyph';
 import { bandLabel, layerMood, tierOf, type TierName } from '../map/model';
 import type { Viewer } from '../map/print';
 import { buildTags, type Tag } from '../map/tags';
+import { sentenceCase } from '../profile/copy';
 import { fetchGym } from '../screens/Map';
 
 const SLUG = 'sst';
@@ -60,7 +60,7 @@ export function wallRows(walls: GymWall[], layers: LayerStateDTO[], tier: TierNa
       if (!l || !t.glyph) return [];
       const wall = walls.find((w) => w.id === t.id)!;
       const pooled = t.wallIds.length > 1;
-      return [{ id: t.id, tag: t.text, name: pooled ? 'POOLED' : wall.name.toUpperCase(), state: `${Math.round(l.heldPct * 100)}% ${layerMood(l)}`, glyph: t.glyph, rank: rank[layerMood(l)], pct: l.heldPct }];
+      return [{ id: t.id, tag: t.text, name: pooled ? 'Pooled' : wall.name, state: `${Math.round(l.heldPct * 100)}% ${layerMood(l).toLowerCase()}`, glyph: t.glyph, rank: rank[layerMood(l)], pct: l.heldPct }];
     })
     .sort((a, b) => a.rank - b.rank || b.pct - a.pct || a.name.localeCompare(b.name))
     .map(({ rank: _r, pct: _p, ...row }) => row);
@@ -99,20 +99,16 @@ function useSignalLost(lastUpdate: number): boolean {
   return lost;
 }
 
-function Panel({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col border-t border-hair px-8 py-5 first:border-t-0">
-      <h2 className="vekt-mono mb-3 text-[14px] tracking-[0.08em] text-fg-muted">
-        {n} // {title}
-      </h2>
+    <section className="flex flex-col border-t border-hair px-8 py-3 first:border-t-0">
+      <h2 className="mb-2 text-[24px] font-semibold">{title}</h2>
       {children}
     </section>
   );
 }
 
-const Empty = ({ children }: { children: string }) => (
-  <p className="vekt-mono text-[18px] tracking-[0.06em] text-fg-muted">{children}</p>
-);
+const Empty = ({ children }: { children: string }) => <p className="text-[22px] text-fg-muted">{children}</p>;
 
 export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
   const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym,
@@ -135,7 +131,7 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
       freshProp ??
       (payload?.walls ?? [])
         .filter((w) => w.setStatus === 'fresh' && w.freshTarget)
-        .map((w) => ({ id: w.id, wall: w.name.toUpperCase(), pct: w.freshProgress / w.freshTarget! })),
+        .map((w) => ({ id: w.id, wall: w.name, pct: w.freshProgress / w.freshTarget! })),
     [freshProp, payload],
   );
   const fa = useMemo(
@@ -143,7 +139,7 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
       faProp ??
       (payload?.climbs ?? [])
         .filter((c) => c.faName)
-        .map((c) => ({ id: c.id, name: c.faName!, climb: `${c.grade} // ${payload!.walls.find((w) => w.id === c.wallId)?.name.toUpperCase() ?? ''}` })),
+        .map((c) => ({ id: c.id, name: c.faName!, climb: `${c.grade} on ${payload!.walls.find((w) => w.id === c.wallId)?.name ?? ''}` })),
     [faProp, payload],
   );
   const rows = useMemo(() => (payload ? wallRows(payload.walls, layers, tier) : []), [payload, layers, tier]);
@@ -156,34 +152,24 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6 overflow-hidden p-6">
       <section className="relative flex min-h-0 flex-col border border-hair">
-        <Crosshair className="-top-[9px] -left-[9px]" />
-        <Crosshair className="-top-[9px] -right-[9px]" />
-        <Crosshair className="-bottom-[9px] -left-[9px]" />
-        <Crosshair className="-right-[9px] -bottom-[9px]" />
         <header className="relative flex items-end justify-between gap-6 border-b border-hair px-8 pt-5 pb-4">
           <div className="flex items-end gap-6">
-            <h1 data-testid="tv-tier" className="vekt-display text-[104px]">{tier}</h1>
-            <p className="vekt-mono pb-1 text-[18px] tracking-[0.08em] text-fg-muted">
-              {bands ? bandLabel(tier, bands) : ''} // {counts[tier]} CLIMBS
+            <h1 data-testid="tv-tier" className="text-[104px] leading-[0.95] font-bold tracking-[-0.03em]">{sentenceCase(tier)}</h1>
+            <p className="pb-2 text-[26px] text-fg-muted">
+              {counts[tier]} {counts[tier] === 1 ? 'climb' : 'climbs'}{bands ? ` in ${bandLabel(tier, bands)}` : ''}
             </p>
           </div>
-          <div className="vekt-mono flex flex-col items-end gap-2 pb-1 text-right">
-            <p className="text-[16px] tracking-[0.08em] text-fg-muted">VEKT // SST{payload ? ` // ${payload.gym.name.toUpperCase()}` : ''}</p>
+          <div className="flex flex-col items-end gap-2 pb-1 text-right">
+            {payload && <p className="text-[24px] text-fg-muted">{payload.gym.name}</p>}
             {lost ? (
-              <p role="status" className="text-[28px] tracking-[0.06em] text-vermilion">SIGNAL LOST // RETRYING</p>
+              <p role="status" className="text-[32px] font-semibold text-[color:var(--ink-vermilion-text)]">Signal lost, retrying</p>
             ) : (
-              <p className="flex items-center gap-3 text-[28px] tracking-[0.06em]">
-                <span aria-hidden="true" className="tv-live size-3 bg-vermilion" />
-                LIVE <Clock />
+              <p className="flex items-center gap-3 text-[32px] font-semibold tabular-nums">
+                <span aria-hidden="true" className="tv-live size-3 bg-fg" />
+                Live <Clock />
               </p>
             )}
           </div>
-          <span
-            key={tier}
-            aria-hidden="true"
-            className="tv-cycle absolute inset-x-0 bottom-[-1px] h-px origin-left bg-fg motion-reduce:hidden"
-            style={{ ['--cycle-ms' as string]: `${CYCLE_MS}ms` }}
-          />
         </header>
         <div className="relative min-h-0 flex-1">
           {payload && <GymMap tv payload={payload} layers={layers} flips={live.flips} tier={tier} selectedWallId={null} onSelectWall={() => {}} />}
@@ -191,26 +177,26 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
       </section>
 
       <aside className="flex min-h-0 flex-col border border-hair">
-        <Panel n="01" title="TOP HOLDER">
+        <Panel title="Top holders">
           <ul className="flex flex-col">
             {TIERS.map((t) => {
               const h = holders[t];
               return (
-                <li key={t} data-testid={`tv-holder-${t}`} className="relative flex items-baseline gap-4 border-t border-hair py-2 first:border-t-0">
+                <li key={t} data-testid={`tv-holder-${t}`} className="relative flex items-baseline gap-4 border-t border-hair py-1.5 first:border-t-0">
                   {t === tier && <span aria-hidden="true" className="absolute -left-8 inset-y-0 w-1 bg-fg" />}
-                  <span className="vekt-display w-[110px] text-[34px]">{t}</span>
-                  <span className={`min-w-0 flex-1 truncate text-[26px] leading-tight ${h ? '' : 'vekt-mono text-[18px] text-fg-muted'}`}>
-                    {h ? h.name : 'NO HOLDER'}
+                  <span className="w-[110px] text-[34px] font-bold tracking-[-0.01em]">{sentenceCase(t)}</span>
+                  <span className={`min-w-0 flex-1 truncate text-[26px] leading-tight ${h ? '' : 'text-[22px] text-fg-muted'}`}>
+                    {h ? h.name : 'No holder'}
                   </span>
-                  <span className="vekt-mono text-[16px] tracking-[0.06em] text-fg-muted">{h ? `${h.layers} ${h.layers === 1 ? 'LAYER' : 'LAYERS'}` : ''}</span>
+                  <span className="text-[20px] tabular-nums text-fg-muted">{h ? wallCount(h.layers) : ''}</span>
                 </li>
               );
             })}
           </ul>
         </Panel>
-        <Panel n="02" title={`WALLS // ${tier}`}>
+        <Panel title={`Walls in ${sentenceCase(tier)}`}>
           {rows.length === 0 ? (
-            <Empty>NO HOLDERS YET</Empty>
+            <Empty>No holders yet.</Empty>
           ) : (
             <ul data-testid="tv-walls" className="flex flex-col">
               {rows.slice(0, MAX_WALL_ROWS).map((r) => (
@@ -218,58 +204,55 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
                   <svg aria-hidden="true" width={16} height={16} className="shrink-0 overflow-visible">
                     <StateGlyph kind={r.glyph} ink="c" x={0} y={0} size={14} />
                   </svg>
-                  <span className="vekt-mono w-14 shrink-0 text-[18px]">{r.tag}</span>
-                  <span className="min-w-0 flex-1 truncate text-[20px]">{r.name}</span>
-                  <span className="vekt-mono text-[16px] tracking-[0.06em] text-fg-muted">{r.state}</span>
+                  <span className="w-16 shrink-0 text-[20px] tabular-nums text-fg-muted">{r.tag}</span>
+                  <span className="min-w-0 flex-1 truncate text-[22px]">{r.name}</span>
+                  <span className="text-[20px] tabular-nums text-fg-muted">{r.state}</span>
                 </li>
               ))}
               {rows.length > MAX_WALL_ROWS && (
-                <li className="vekt-mono border-t border-hair pt-1 text-[14px] tracking-[0.06em] text-fg-muted">+{rows.length - MAX_WALL_ROWS} MORE</li>
+                <li className="border-t border-hair pt-1 text-[18px] text-fg-muted">{rows.length - MAX_WALL_ROWS} more {rows.length - MAX_WALL_ROWS === 1 ? 'wall' : 'walls'}</li>
               )}
             </ul>
           )}
         </Panel>
-        <Panel n="03" title="CREWS">
+        <Panel title="Crews">
           {crews.length === 0 ? (
-            <Empty>NO CREWS YET</Empty>
+            <Empty>No crews yet.</Empty>
           ) : (
             <ol className="flex flex-col">
               {crews.slice(0, 5).map((c, i) => (
-                <li key={c.id} className="flex items-baseline gap-4 border-t border-hair py-1.5 first:border-t-0">
-                  <span className="vekt-mono w-8 text-[16px] text-fg-muted">{String(i + 1).padStart(2, '0')}</span>
+                <li key={c.id} className="flex items-baseline gap-4 border-t border-hair py-1 first:border-t-0">
+                  <span className="w-8 text-[20px] tabular-nums text-fg-muted">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-[24px]">{c.name}</span>
-                  <span className="vekt-mono text-[20px]">{c.points.toLocaleString('en-US')}</span>
+                  <span className="text-[22px] tabular-nums">{wallCount(c.points)}</span>
                 </li>
               ))}
             </ol>
           )}
         </Panel>
-        <Panel n="04" title="FRESH SET">
+        <Panel title="Fresh sets">
           {fresh.length === 0 ? (
-            <Empty>NO FRESH SET</Empty>
+            <Empty>No fresh sets.</Empty>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {fresh.slice(0, 4).map((f) => (
-                <li key={f.id} className="flex items-center gap-4">
-                  <span className="w-[140px] truncate text-[20px]">{f.wall}</span>
-                  <svg aria-hidden="true" className="h-4 min-w-0 flex-1 border border-hair">
-                    <rect width={`${Math.round(Math.min(1, f.pct) * 100)}%`} height="100%" fill={ditherFill('vermilion', 1)} />
-                  </svg>
-                  <span className="vekt-mono w-14 text-right text-[18px]">{Math.round(f.pct * 100)}%</span>
+                <li key={f.id} className="flex items-baseline gap-4 border-t border-hair py-1 first:border-t-0">
+                  <span className="min-w-0 flex-1 truncate text-[22px]">{f.wall}</span>
+                  <span className="text-[20px] tabular-nums text-fg-muted">{Math.round(f.pct * 100)}% broken in</span>
                 </li>
               ))}
             </ul>
           )}
         </Panel>
-        <Panel n="05" title="FA">
+        <Panel title="First ascents">
           {fa.length === 0 ? (
-            <Empty>NO FA YET</Empty>
+            <Empty>No first ascents yet.</Empty>
           ) : (
             <ul className="flex flex-col">
               {fa.slice(0, 4).map((f) => (
                 <li key={f.id} className="flex items-baseline gap-4 border-t border-hair py-1.5 first:border-t-0">
-                  <span className="min-w-0 flex-1 truncate text-[24px]">{f.name}</span>
-                  <span className="vekt-mono text-[18px] tracking-[0.06em] text-fg-muted">{f.climb}</span>
+                  <span className="min-w-0 flex-1 truncate text-[26px]">{f.name}</span>
+                  <span className="text-[20px] text-fg-muted">{f.climb}</span>
                 </li>
               ))}
             </ul>

@@ -104,8 +104,8 @@ test.describe('since-last-visit replay', () => {
     await page.goto('/');
     const overlay = page.locator('[data-replay="playing"]');
     await expect(overlay).toBeVisible();
-    await expect(page.locator('[data-replay-caption]')).toContainText('Banked Starboard at BASE');
-    await expect(page.locator('[data-replay-caption]')).toContainText('Bo took Arch at BASE from you', { timeout: 4000 });
+    await expect(page.locator('[data-replay-caption]')).toContainText('Banked Starboard at Base');
+    await expect(page.locator('[data-replay-caption]')).toContainText('Bo took Arch at Base from you', { timeout: 4000 });
     expect(asked[0]).toMatch(/since=\d+/);
     await overlay.getByRole('button', { name: 'Skip' }).click();
     await expect(overlay).toHaveCount(0);
@@ -172,11 +172,17 @@ test.describe('TV crews', () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) < 1920, 'the TV page is built for 1920×1080');
   test('lists the top crews from the public endpoint', async ({ page }) => {
     await mockMap(page, [layer('Arch', 'BASE', 'Ada')]);
-    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7 }, { id: 'c2', name: 'Chalk Ghosts', points: 3 }] })));
+    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7 }, { id: 'c2', name: 'Chalk Ghosts', points: 3 }, { id: 'c3', name: 'Dead Hang Society', points: 3 }, { id: 'c4', name: 'Sloper Sunday', points: 2 }, { id: 'c5', name: 'Beta Spray', points: 0 }] })));
     await page.goto('/tv/sst');
-    const panel = page.locator('section', { hasText: '03 // CREWS' });
+    const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Crews' }) });
     await expect(panel).toContainText('Low Tide');
     await expect(panel).toContainText('Chalk Ghosts');
-    await expect(panel).not.toContainText('NO CREWS YET');
+    await expect(panel).not.toContainText('No crews yet');
+    // Five crews still leave room for the last panel: nothing is pushed past the column.
+    const fit = await page.evaluate(() => {
+      const col = document.querySelector('aside')!.getBoundingClientRect();
+      return document.querySelector('aside')!.lastElementChild!.getBoundingClientRect().bottom <= col.bottom + 1;
+    });
+    expect(fit).toBe(true);
   });
 });

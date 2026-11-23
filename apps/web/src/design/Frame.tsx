@@ -5,19 +5,6 @@ type FrameProps = {
   children?: ReactNode;
 };
 
-/** Still used by the TV screen, which Task 4 clears. The shell itself draws no crosshairs. */
-export function Crosshair({ className }: { className: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 17 17"
-      className={`pointer-events-none absolute size-[17px] text-fg ${className}`}
-    >
-      <path d="M8.5 0v17M0 8.5h17" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" />
-    </svg>
-  );
-}
-
 /** The sheet every screen sits on: a hairline border, the screen title, and the gym's short name. */
 export function Frame({ title, children }: FrameProps) {
   return (

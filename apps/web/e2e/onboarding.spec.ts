@@ -54,39 +54,39 @@ test('sign in → profile with 13+ gate → skip Kaya → 3 how-to panels → MA
   const s = await mockApi(page);
   await page.goto('/onboarding');
 
-  await expect(page.getByRole('heading', { name: 'SIGN IN' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /GOOGLE/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /google/i })).toHaveCount(0);
 
   const form = page.getByRole('form', { name: 'Preview sign-in' });
-  await form.getByLabel('KEY').fill('wrong-key');
-  await form.getByLabel('NAME').fill('Moss Back');
-  await form.getByRole('button', { name: 'SIGN IN' }).click();
+  await form.getByLabel('Key').fill('wrong-key');
+  await form.getByLabel('Name').fill('Moss Back');
+  await form.getByRole('button', { name: 'Sign in' }).click();
   await expect(form.getByRole('alert')).toHaveText('That key doesn’t match.');
 
-  await form.getByLabel('KEY').fill('right-key');
-  await form.getByRole('button', { name: 'SIGN IN' }).click();
+  await form.getByLabel('Key').fill('right-key');
+  await form.getByRole('button', { name: 'Sign in' }).click();
 
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
   const profile = page.getByRole('form', { name: 'Profile' });
-  await expect(profile.getByLabel('DISPLAY NAME')).toHaveValue('Moss Back');
-  await profile.getByLabel('BIRTH YEAR').fill(String(new Date().getUTCFullYear() - 12));
-  await profile.getByRole('button', { name: 'SAVE' }).click();
+  await expect(profile.getByLabel('Display name')).toHaveValue('Moss Back');
+  await profile.getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 12));
+  await profile.getByRole('button', { name: 'Save' }).click();
   await expect(profile.getByText('VEKT is for climbers 13 and up.')).toBeVisible();
 
-  await profile.getByLabel('BIRTH YEAR').fill('1994');
-  await profile.getByRole('button', { name: 'SAVE' }).click();
+  await profile.getByLabel('Birth year').fill('1994');
+  await profile.getByRole('button', { name: 'Save' }).click();
   expect(s.birthYear).toBe(1994);
 
-  await expect(page.getByRole('heading', { name: 'KAYA' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'LINK KAYA' })).toHaveAttribute('href', '/link-kaya');
-  await page.getByRole('button', { name: 'SKIP' }).click();
+  await expect(page.getByRole('heading', { name: 'Kaya' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Link Kaya' })).toHaveAttribute('href', '/link-kaya');
+  await page.getByRole('button', { name: 'Skip' }).click();
 
-  for (const head of ['LOG', 'HELD']) {
+  for (const head of ['Log', 'Held']) {
     await expect(page.getByRole('heading', { name: head, exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'NEXT' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
   }
-  await expect(page.getByRole('heading', { name: 'NEW SET' })).toBeVisible();
-  await page.getByRole('button', { name: 'OPEN MAP' }).click();
+  await expect(page.getByRole('heading', { name: 'New set' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open the map' }).click();
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('[data-layer="base"] [data-wall-id]').first()).toBeVisible();
@@ -95,7 +95,7 @@ test('sign in → profile with 13+ gate → skip Kaya → 3 how-to panels → MA
 test('Google button shows only when the provider is on', async ({ page }) => {
   await mockApi(page, { google: true, magicLink: false, preview: false });
   await page.goto('/onboarding');
-  await expect(page.getByRole('button', { name: 'CONTINUE WITH GOOGLE' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Preview sign-in' })).toHaveCount(0);
 });
 
@@ -105,7 +105,7 @@ test('signed in with no profile: onboarding opens at the profile step with an em
   await page.goto('/profile');
   await page.getByRole('link', { name: 'Finish profile' }).click();
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
-  await expect(page.getByRole('form', { name: 'Profile' }).getByLabel('DISPLAY NAME')).toHaveValue('');
+  await expect(page.getByRole('form', { name: 'Profile' }).getByLabel('Display name')).toHaveValue('');
 });
 
 test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed in', async ({ page }) => {
@@ -150,14 +150,14 @@ test('shots', async ({ page }) => {
   await shot('signin');
   Object.assign(s, { signedIn: true, name: 'Moss Back' });
   await page.reload();
-  await page.getByRole('form', { name: 'Profile' }).getByLabel('BIRTH YEAR').fill(String(new Date().getUTCFullYear() - 12));
-  await page.getByRole('button', { name: 'SAVE' }).click();
+  await page.getByRole('form', { name: 'Profile' }).getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 12));
+  await page.getByRole('button', { name: 'Save' }).click();
   await page.getByText('VEKT is for climbers 13 and up.').waitFor();
   await shot('profile-gate');
-  await page.getByRole('form', { name: 'Profile' }).getByLabel('BIRTH YEAR').fill('1994');
-  await page.getByRole('button', { name: 'SAVE' }).click();
-  await page.getByRole('button', { name: 'SKIP' }).click();
-  await page.getByRole('heading', { name: 'LOG', exact: true }).waitFor();
+  await page.getByRole('form', { name: 'Profile' }).getByLabel('Birth year').fill('1994');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('heading', { name: 'Log', exact: true }).waitFor();
   await shot('howto');
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Sign out' }).waitFor();

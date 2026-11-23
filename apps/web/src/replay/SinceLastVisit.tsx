@@ -5,6 +5,7 @@
 import type { ReplayEvent } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { sentenceCase } from '../profile/copy';
 import { useMe } from '../session';
 import type { TierName } from '../map/model';
 
@@ -29,18 +30,20 @@ export function writeLastVisit(ms: number) {
   }
 }
 
+const tier = (t: string | null) => sentenceCase(t ?? '');
+
 export function caption(e: ReplayEvent): string {
   switch (e.type) {
     case 'held':
-      return `You took ${e.wall} at ${e.tier}${e.by ? ` from ${e.by}` : ''}`;
+      return `You took ${e.wall} at ${tier(e.tier)}${e.by ? ` from ${e.by}` : ''}`;
     case 'lost':
-      return e.by ? `${e.by} took ${e.wall} at ${e.tier} from you` : `You lost ${e.wall} at ${e.tier}`;
+      return e.by ? `${e.by} took ${e.wall} at ${tier(e.tier)} from you` : `You lost ${e.wall} at ${tier(e.tier)}`;
     case 'contested':
-      return `${e.wall} at ${e.tier} is contested`;
+      return `${e.wall} at ${tier(e.tier)} is contested`;
     case 'fa':
       return `You named the FA on ${e.wall}: ${e.name ?? ''}`;
     case 'banked':
-      return `Banked ${e.wall} at ${e.tier}`;
+      return `Banked ${e.wall} at ${tier(e.tier)}`;
   }
 }
 
@@ -126,7 +129,7 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
       <section aria-label="Since your last visit" data-replay="static" className="absolute inset-x-0 bottom-0 z-20 flex max-h-[60%] flex-col border-t border-fg bg-bg">
         <header className="flex items-center justify-between gap-3 px-3 pt-2 lg:px-8">
           <h2 className="text-[17px] font-semibold">
-            Since your last visit <span className="vekt-mono text-[14px] font-normal tabular-nums text-fg-muted">{events.length}</span>
+            Since your last visit <span className="text-[14px] font-normal tabular-nums text-fg-muted">{events.length}</span>
           </h2>
           <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-[16px] font-semibold underline underline-offset-4">
             Dismiss
@@ -149,8 +152,8 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
     <section aria-label="Since your last visit" data-replay="playing" data-replay-step={step} className="absolute inset-x-0 bottom-0 z-20 border-t border-fg bg-bg px-3 pt-2 pb-3 lg:px-8">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[14px] text-fg-muted">
-          Since your last visit, <span className="vekt-mono tabular-nums">{step + 1}</span> of <span className="vekt-mono tabular-nums">{seq.length}</span>
-          {events.length > seq.length && <>, and <span className="vekt-mono tabular-nums">{events.length - seq.length}</span> older</>}
+          Since your last visit, <span className="tabular-nums">{step + 1}</span> of <span className="tabular-nums">{seq.length}</span>
+          {events.length > seq.length && <>, and <span className="tabular-nums">{events.length - seq.length}</span> older</>}
         </p>
         <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-[16px] font-semibold underline underline-offset-4">
           Skip
@@ -160,11 +163,6 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
         <span aria-hidden="true" className={`inline-block size-2.5 shrink-0 ${mark[cur.type]}`} />
         {caption(cur)}
       </p>
-      <svg aria-hidden="true" viewBox={`0 0 ${seq.length * 8} 4`} preserveAspectRatio="none" className="mt-2 h-1 w-full">
-        {seq.map((_, i) => (
-          <rect key={i} x={i * 8} width="7" height="4" fill={i <= step ? 'var(--fg)' : 'var(--hair-strong)'} />
-        ))}
-      </svg>
     </section>
   );
 }

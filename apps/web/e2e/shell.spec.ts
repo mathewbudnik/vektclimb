@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './crew.fixture';
+import { ME as PROFILE_ME, ZERO_PROFILE, mockProfile } from './profile.fixture';
 
 const TABS = ['Map', 'Stack', 'Crew', 'Profile'] as const;
 
@@ -51,7 +53,6 @@ test('shell has no drafting chrome, and everything is set in Hanken', async ({ p
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const shell = await page.evaluate(() => {
-      const header = document.querySelector('section > header')!.textContent ?? '';
       const nav = document.querySelector('nav[aria-label="Main"]')!;
       const filled = [...nav.querySelectorAll('*')]
         .filter((el) => {
@@ -61,7 +62,7 @@ test('shell has no drafting chrome, and everything is set in Hanken', async ({ p
         .map((el) => el.tagName);
       return {
         crosshairs: document.querySelectorAll('svg[viewBox="0 0 17 17"]').length,
-        slashes: header.includes('//') || (nav.textContent ?? '').includes('//'),
+        slashes: document.body.innerText.includes('//'),
         filled,
         badFonts: [...document.querySelectorAll('*')]
           .map((el) => getComputedStyle(el).fontFamily)
@@ -69,15 +70,67 @@ test('shell has no drafting chrome, and everything is set in Hanken', async ({ p
       };
     });
     expect(shell.crosshairs, `crosshairs on ${path}`).toBe(0);
-    expect(shell.slashes, `// in the shell on ${path}`).toBe(false);
+    expect(shell.slashes, `// in the text on ${path}`).toBe(false);
     expect(shell.filled, `filled tab on ${path}`).toEqual([]);
     expect(shell.badFonts, `Archivo, Plex or Inter on ${path}`).toBe(0);
   }
-  // MAP alone is finished: no // anywhere in its text.
   await page.goto('/');
-  expect(await page.locator('body').innerText()).not.toContain('//');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
   expect(loaded).toContain('Hanken Grotesk');
   expect(loaded.filter((f) => /archivo|plex/i.test(f))).toEqual([]);
   expect(fontRequests).toEqual([]);
+});
+
+/** The drafting tells, read off the rendered page: slashes, a second family, meters, crop marks. */
+async function tells(page: Page) {
+  await page.evaluate(() => document.fonts.ready);
+  return page.evaluate(() => ({
+    slashes: document.body.innerText.includes('//'),
+    fonts: [...new Set([...document.body.querySelectorAll('*')].map((el) => getComputedStyle(el).fontFamily))].filter((f) => /archivo|plex|mono/i.test(f)),
+    meters: document.querySelectorAll('[role=progressbar], progress, meter').length,
+    crosshairs: document.querySelectorAll('svg[viewBox="0 0 17 17"]').length,
+  }));
+}
+
+test('no drafting tells on any screen', async ({ page }) => {
+  const layers = [layer('Arch', 'BASE', 'Bo'), layer('Zone 4', 'CORE', 'Mat'), layer('Portside', 'BASE', 'Mat', { contested: true })];
+  const crews = { crews: [{ id: 'c1', name: 'Low Tide', points: 7 }, { id: 'c2', name: 'Chalk Ghosts', points: 3 }] };
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const mapStack = async () => {
+    await mockMap(page, layers);
+    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(crews)));
+  };
+  const states: [string, string, () => Promise<void>, string?][] = [
+    ['map', '/', async () => { await mockCrew(page, ME); await mapStack(); }],
+    ['stack', '/stack', async () => { await mockCrew(page, ME); await mapStack(); }],
+    ['crew, none', '/crew', async () => { await mockCrew(page, ME); }, '[data-crew-form]'],
+    ['crew, joined', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-crew-score]'],
+    ['crew, feed', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-item]'],
+    ['crew, error', '/crew', async () => { await mockCrew(page, 503); }, '[data-retry]'],
+    ['profile', '/profile', async () => { await mockProfile(page, PROFILE_ME); }, '[data-level]'],
+    ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); }, '[data-level]'],
+    ['profile, error', '/profile', async () => { await mockProfile(page, 500); }, '[data-retry]'],
+    ['tv', '/tv/sst', async () => { await mapStack(); }, '[data-testid=tv-tier]'],
+    ['onboarding', '/onboarding', async () => {
+      await page.route('**/api/auth/providers', (r) => r.fulfill(json({ google: true, magicLink: false, preview: true })));
+      await mockCrew(page, null);
+    }, 'form[aria-label="Preview sign-in"]'],
+    ['replay', '/', async () => {
+      await mockCrew(page, ME);
+      await mapStack();
+      await page.addInitScript(() => localStorage.setItem('vekt.lastVisit', String(Date.now() - 6 * 3_600_000)));
+      await page.route('**/api/replay**', (r) => r.fulfill(json({ events: gymEvents().reverse() })));
+    }, '[data-replay]'],
+  ];
+  for (const [name, path, setup, ready] of states) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.route('**/api/**', (r) => r.abort());
+    await setup();
+    await page.goto(path);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    if (ready) await page.locator(ready).first().waitFor();
+    expect(await tells(page), name).toEqual({ slashes: false, fonts: [], meters: 0, crosshairs: 0 });
+  }
 });

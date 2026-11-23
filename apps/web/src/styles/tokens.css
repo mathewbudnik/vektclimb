@@ -132,18 +132,7 @@
   [data-loadin="pending"] [data-layer="base"] [data-walls] {
     visibility: hidden;
   }
-  /* TV: the 20 s tier-cycle rule and the LIVE marker. Both are loops, so reduced motion stills them. */
-  .tv-cycle {
-    animation: tv-cycle var(--cycle-ms, 20s) linear forwards;
-  }
-  @keyframes tv-cycle {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
+  /* TV: the LIVE marker is a loop, so reduced motion stills it. */
   .tv-live {
     animation: tv-blink 2s steps(1, end) infinite;
   }

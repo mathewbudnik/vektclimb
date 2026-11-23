@@ -2,19 +2,19 @@ import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { CREW_MAX_MEMBERS, REACTION_KINDS, type CrewFeedItem, type CrewMine, type ReactionKind } from '@vekt/shared';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { openSeatsLine, wallCount } from '../crew/copy';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
-import { ditherFill } from '../design/patterns';
+import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
 import { ApiError, createCrew, joinCrew, leaveCrew, postReaction, useMe, useRefreshMe } from '../session';
 import { Lede } from './Stage';
 
-const COLUMNS = ['Climber', 'Held', 'Banked'] as const;
 const EMPTY_ROWS = 5;
 
 /** Plain text actions: underlined, no border, 44 px tall. */
 const action = 'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-40';
 const quiet = 'text-[14px] text-fg-muted';
-const num = 'vekt-mono tabular-nums';
+const num = 'tabular-nums';
 
 const MESSAGES: Record<string, string> = {
   name_not_allowed: 'That name is not allowed. Try another.',
@@ -27,25 +27,12 @@ const MESSAGES: Record<string, string> = {
 const explain = (err: unknown) =>
   err instanceof ApiError ? (MESSAGES[err.code] ?? 'Could not save. Try again.') : 'No connection. Try again.';
 
-/** An unfilled roster sheet: ruled columns, hatched slots where names will go. */
+/** An unfilled roster: plain ruled rows where names will go. */
 function RosterSheet() {
   return (
-    <div role="img" aria-label="Empty crew roster" className="w-full max-w-[760px]">
-      <div className="grid grid-cols-[1fr_72px_72px] border-y border-fg text-[13px] text-fg-muted lg:grid-cols-[1fr_120px_120px] lg:text-[14px]">
-        {COLUMNS.map((c, i) => (
-          <span key={c} className={`py-2 ${i > 0 ? 'border-l border-hair pl-3' : ''}`}>
-            {c}
-          </span>
-        ))}
-      </div>
+    <div aria-hidden="true" className="w-full max-w-[760px]">
       {Array.from({ length: EMPTY_ROWS }, (_, row) => (
-        <div key={row} className="grid h-12 grid-cols-[1fr_72px_72px] border-b border-hair lg:h-16 lg:grid-cols-[1fr_120px_120px]">
-          <svg className="h-full w-full" aria-hidden="true" preserveAspectRatio="none">
-            <rect x="0" y="30%" width={`${78 - row * 11}%`} height="40%" fill={ditherFill('ink', 0.125)} />
-          </svg>
-          <span className="border-l border-hair" />
-          <span className="border-l border-hair" />
-        </div>
+        <div key={row} className="h-12 border-t border-hair last:border-b lg:h-16" />
       ))}
     </div>
   );
@@ -216,7 +203,7 @@ function ago(at: number, now = Date.now()) {
 
 function describe(i: CrewFeedItem): string {
   if (i.targetType === 'ascent') return `Sent ${i.label} on ${i.wall}`;
-  if (i.targetType === 'banner') return `Won the ${i.label} banner on ${i.wall}`;
+  if (i.targetType === 'banner') return `Won the ${sentenceCase(i.label)} banner on ${i.wall}`;
   return `Named the FA on ${i.wall}: ${i.label}`;
 }
 
@@ -300,28 +287,22 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 function Roster({ crew }: { crew: CrewMine }) {
-  const top = Math.max(1, ...crew.members.map((m) => m.held));
+  const open = openSeatsLine(Math.max(0, CREW_MAX_MEMBERS - crew.members.length));
   return (
-    <ul data-roster>
-      {crew.members.map((m) => (
-        <li key={m.userId} className="grid min-h-12 grid-cols-[1fr_auto] items-center gap-x-3 border-t border-hair py-1.5">
-          <span className="truncate text-[20px] font-semibold lg:text-[24px]">
-            {m.displayName}
-            {m.you && <span className="ml-2 align-middle text-[14px] font-normal text-fg-muted">you</span>}
-          </span>
-          <span className={`${num} text-[16px]`}>{m.held}</span>
-          <svg aria-hidden="true" className="col-span-2 mt-1 h-1.5 w-full" preserveAspectRatio="none">
-            <rect width="100%" height="100%" fill="var(--hair)" />
-            <rect width={`${(m.held / top) * 100}%`} height="100%" fill={m.held > 0 ? 'var(--vermilion)' : 'none'} />
-          </svg>
-        </li>
-      ))}
-      {Array.from({ length: Math.max(0, CREW_MAX_MEMBERS - crew.members.length) }, (_, i) => (
-        <li key={`open-${i}`} aria-hidden="true" className={`${quiet} flex h-9 items-center border-t border-hair`}>
-          Open seat
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul data-roster>
+        {crew.members.map((m) => (
+          <li key={m.userId} className="flex min-h-12 items-center justify-between gap-3 border-t border-hair py-1.5">
+            <span className="truncate text-[20px] font-semibold lg:text-[24px]">
+              {m.displayName}
+              {m.you && <span className="ml-2 align-middle text-[14px] font-normal text-fg-muted">you</span>}
+            </span>
+            <span className={`${num} shrink-0 text-[16px] ${m.held > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(m.held)}</span>
+          </li>
+        ))}
+      </ul>
+      {open && <p className={`${quiet} border-t border-hair pt-2`}>{open}</p>}
+    </>
   );
 }
 
@@ -329,22 +310,20 @@ function Joined({ crew }: { crew: CrewMine }) {
   return (
     <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-3 lg:col-span-4">
-        <p className={quiet}>
-          <span className={num}>{crew.members.length}</span> of <span className={num}>{CREW_MAX_MEMBERS}</span> members
+        <p className="text-[32px] leading-[1.1] font-bold tracking-[-0.01em] break-words lg:text-[52px]">
+          <span data-crew-name>{crew.name}</span>{' '}
+          {crew.score === 0 ? (
+            'holds no walls yet.'
+          ) : (
+            <>
+              holds{' '}
+              <span data-crew-score className={`${num} text-cobalt`}>
+                {crew.score}
+              </span>{' '}
+              {crew.score === 1 ? 'wall' : 'walls'} across the tiers.
+            </>
+          )}
         </p>
-        <p data-crew-name className="text-[40px] leading-[1] font-bold tracking-[-0.02em] break-words lg:text-[64px]">
-          {crew.name}
-        </p>
-        <div className="flex items-end gap-3">
-          <span data-crew-score className={`${num} text-[104px] leading-[0.85] font-semibold tracking-[-0.04em] lg:text-[184px]`}>
-            {crew.score}
-          </span>
-          <span className="pb-1 text-[15px] leading-[1.3] text-fg-muted">
-            layers held
-            <br />
-            by your crew
-          </span>
-        </div>
         <Code code={crew.inviteCode} />
         <div className="pt-2">
           <Leave />
@@ -357,13 +336,13 @@ function Joined({ crew }: { crew: CrewMine }) {
         </Section>
         <Section title="Walls your crew holds" count={crew.heldWalls.length}>
           {crew.heldWalls.length === 0 ? (
-            <p className="text-[15px] leading-[1.4]">No layers held yet. Log sends to take a wall.</p>
+            <p className="text-[15px] leading-[1.4]">No walls held yet. Log sends to take a wall.</p>
           ) : (
             <ul data-held-walls className="grid gap-x-6 lg:grid-cols-2">
               {crew.heldWalls.map((h) => (
                 <li key={`${h.wall}:${h.tier}`} className="flex min-h-11 items-center justify-between gap-3 border-t border-hair text-[16px]">
                   <span>
-                    {h.wall}, {h.tier}
+                    {h.wall}, {sentenceCase(h.tier)}
                   </span>
                   <span className="text-fg-muted">{h.by}</span>
                 </li>

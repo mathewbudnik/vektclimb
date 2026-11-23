@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextChipState } from './Chip';
+import { nextChipState } from './sendState';
 import { haptic, isClickEnabled, setClickEnabled } from './haptics';
 import { LogButton } from './LogButton';
 import { isTabActive, themeForPath } from './TabBar';

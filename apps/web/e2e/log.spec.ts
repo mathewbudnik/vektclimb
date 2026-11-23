@@ -117,7 +117,7 @@ test.describe('offline', () => {
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
     await expect(sheet.locator('[data-log-result]')).toContainText('queued');
     expect(posts).toHaveLength(0);
 
@@ -152,11 +152,11 @@ test.describe('the app closes while the position is still coming', () => {
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(page.locator('[data-payoff]')).toBeVisible();
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
     expect(posts).toHaveLength(0);
 
     await page.reload(); // the app "closes" mid-wait
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
     // After the ~5 s wait for a position, they post without one.
     await expect(page.locator('[data-queue-banner]')).toBeHidden({ timeout: 15_000 });
     expect(posts).toHaveLength(1);
@@ -173,17 +173,17 @@ test.describe('one device, two players', () => {
     const sheet = await tapTwo(page);
     net.offline = true; // /api/log unreachable, so u1's sends stay queued
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
 
     net.user = 'u2'; // someone else signs in on this phone
     await page.reload();
     net.offline = false;
     const others = page.locator('[data-queue-others]');
-    await expect(others).toContainText('2 SENDS FROM ANOTHER PLAYER ON THIS DEVICE');
+    await expect(others).toContainText('2 sends from another player on this device');
     await expect(page.locator('[data-queue-banner]')).toHaveCount(0);
     await page.waitForTimeout(1500);
     expect(posts).toHaveLength(0);
-    await others.getByRole('button', { name: 'DISCARD' }).click();
+    await others.getByRole('button', { name: 'Discard' }).click();
     await expect(others).toHaveCount(0);
     expect(posts).toHaveLength(0);
   });
@@ -199,8 +199,8 @@ test.describe('the session expired', () => {
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     const banner = page.locator('[data-queue-banner]');
-    await expect(banner).toContainText('2 SENDS WAITING TO SYNC');
-    await expect(banner.getByRole('link', { name: 'SIGN IN TO SYNC' })).toBeVisible();
+    await expect(banner).toContainText('2 sends waiting to sync');
+    await expect(banner.getByRole('link', { name: 'Sign in to sync' })).toBeVisible();
     await expect(sheet.locator('[data-log-result]')).toContainText('queued');
   });
 });

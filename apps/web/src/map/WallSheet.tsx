@@ -3,7 +3,7 @@ import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { TIERS } from '@vekt/shared/tiers';
-import { nextChipState, type ChipState } from '../design/Chip';
+import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
 import { predictPoints } from '../log/Payoff';
 import { predictLog, type Prediction } from './logReaction';
