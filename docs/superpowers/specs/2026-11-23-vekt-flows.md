@@ -112,6 +112,28 @@ The original reference (`design-refs/app-screens-topography-stack-ribbon.jpg`) w
    - earned inks show as locked, along with what unlocks them.
 7. Crews, the Kaya link and the how-to appear only when they're relevant.
 
+## Flow 6: Crews (agreed)
+
+**Feel:** this is my gang. We've got a flag, and we're taking ground together.
+
+1. **Discovery happens when it's relevant:**
+   - a friend's invite link or QR code;
+   - a prompt after a few sessions: "Low Tide runs Zones 6–12. Start a crew or ask to join one."
+2. **Create:** a name, a crew colour, a banner and an invite link. The creator is the leader.
+3. **Join:** through an invite link, or by asking to join, which the leader approves. Up to 6 members.
+4. **Crew screen:**
+   - the banner;
+   - the areas held;
+   - the overextension status;
+   - the month's record;
+   - a roster that shows what each member added, never a ranking.
+5. **Pings, preset only,** from the crew screen or any wall sheet: "Arch is under threat," "Need one tick on Zone 10," "At the gym tonight," "Clean send."
+6. **Leaving:** walls stay with the climber (walls are individual), but their share of the crew's areas leaves with them. The leader can hand over leadership.
+
+**Banner and colour:**
+- **Crew colour** is chosen separately. It is what prints on the map in the crew lens.
+- **Banner builder.** It starts from about 10 presets built from Swiss architecture and Bauhaus shapes. The leader customises one with a shape picker, a style picker and a colour picker. There's no image upload. This is where the abstract shape language lives. It is a later build, not part of the pilot's first slice.
+
 ## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
 
 - **Level from sends.** The level is calculated from your sends, never declared. The rough grade given at sign-up is provisional. Existing engine rules:
