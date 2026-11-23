@@ -68,6 +68,8 @@ export class GymRoom extends DurableObject<Env> {
   /** When `crews` was read: it is treated as cold after CREWS_TTL_MS, in case a crewChanged call was missed. */
   private crewsAt = 0;
   private territoryMonth: string | null = null;
+  /** The wall ids and region membership `territory` was built from: a reload that changes them forces a recount. */
+  private territoryShape: string | null = null;
   /** Who held each area and gym last (`area:<region>:<tier>`, `gym:<tier>:<yyyy-mm>`): a tie stays with them. */
   private prevHolders = new Map<string, string>();
   private ready: Promise<void> | null = null;
@@ -292,8 +294,12 @@ export class GymRoom extends DurableObject<Env> {
     const first = this.meta === null;
     // The summary only moves with the layers, the crews or the month: skip it when none of them did.
     if (this.territoryMonth !== monthOf(now, x.timeZone).key) this.crews = null; // a new month starts from a fresh read
-    const stale = !this.territory || !this.crews || diffs.length > 0 || removed.length > 0 || this.territoryMonth !== monthOf(now, x.timeZone).key;
+    // A wall added without ascents, or a region regrouped, moves the area counts without touching any layer.
+    const shape = JSON.stringify([x.walls.map((w) => w.id).sort(), x.regions.map((r) => [r.id, [...r.wallIds].sort()]).sort()]);
+    const stale =
+      !this.territory || !this.crews || diffs.length > 0 || removed.length > 0 || this.territoryMonth !== monthOf(now, x.timeZone).key || this.territoryShape !== shape;
     if (stale) {
+      this.territoryShape = shape;
       const t = await this.computeTerritory(scored, x, now);
       if (JSON.stringify(t.state) !== JSON.stringify(this.territory)) {
         await this.storage.put({ t: t.state, prev: Object.fromEntries(t.prev) });

@@ -55,7 +55,7 @@ async function takeAttempt(db: D1Database, userId: string, now: number): Promise
 const liveLayers = async (env: Env): Promise<LayerStateDTO[]> =>
   (await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(GYM_SLUG)).getState(GYM_SLUG)).layers;
 
-/** Tell the gym room its crews changed, so it recounts areas and the gym. Best effort: if it fails, the room's cached membership expires on its own within a minute. */
+/** Tell the gym room its crews changed, so it recounts areas and the gym. Best effort: if it fails, the cached membership expires after 60 s, but only the next recompute notices: that may be as late as the 15-minute alarm. */
 async function crewChanged(env: Env): Promise<void> {
   try {
     await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(GYM_SLUG)).crewChanged(GYM_SLUG);

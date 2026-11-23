@@ -396,6 +396,19 @@ describe('GymRoom territory', () => {
     expect(area(await base(r))).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
   });
 
+  it('a wall added with no ascents changes the area\'s wall count on the next reload', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3')]);
+    // The region is pooled, so the new wall is held by the region's holder and counts for it (it would be `open` otherwise).
+    const walls = async () => { const a = area(await base(r)); return a.open + Object.values(a.counts).reduce((n, c) => n + c, 0); };
+    const before = await walls();
+    db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, region_id) values ('w4', 'sst', 'Zone 4', '[]', '{}', 3, 'r1')`);
+    db.exec(`update regions set wall_ids_json = '["w1","w3","w4"]' where id = 'r1'`);
+    await r.onSetEvent({ type: 'started' } as never);
+    expect(await walls()).toBe(before + 1);
+  });
+
   it('a tie held by a player who then joins a crew stays with that crew', async () => {
     twoWallArea();
     const r = room();
