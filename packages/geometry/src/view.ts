@@ -94,6 +94,9 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number): Face[]
     for (let k = 0; k < n; k++) seg.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
   }
   seg.push(line[line.length - 1]!);
+  // a repeated point is a zero-length piece with no direction: drop it
+  for (let i = seg.length - 1; i > 0; i--) if (Math.hypot(seg[i]![0] - seg[i - 1]![0], seg[i]![1] - seg[i - 1]![1]) < 1e-9) seg.splice(i, 1);
+  if (seg.length < 2) return [];
 
   const cumulative = () => {
     const L = [0];

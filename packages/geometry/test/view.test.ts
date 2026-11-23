@@ -96,6 +96,95 @@ describe('view', () => {
   });
 });
 
+const ANGLES = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4, Math.PI, 0.3];
+const small = (x: number, y: number): Part => ({
+  kind: 'block',
+  poly: [
+    [x - 20, y - 20],
+    [x + 20, y - 20],
+    [x + 20, y + 20],
+    [x - 20, y + 20],
+  ],
+});
+
+describe('view at any angle', () => {
+  it('painter order: the nearer of a known pair draws after the farther, at every angle', () => {
+    // Screen y is (X+Y)*0.62 after turning. Along x the east block is nearer when cos+sin > 0;
+    // along y the south block is nearer when cos-sin > 0. A zero is a tie, so that pair is skipped.
+    const cases: { angle: number; xPair: 'E' | 'W' | null; yPair: 'S' | 'N' | null }[] = [
+      { angle: 0, xPair: 'E', yPair: 'S' },
+      { angle: Math.PI / 4, xPair: 'E', yPair: null },
+      { angle: Math.PI / 2, xPair: 'E', yPair: 'N' },
+      { angle: (3 * Math.PI) / 4, xPair: null, yPair: 'N' },
+      { angle: Math.PI, xPair: 'W', yPair: 'N' },
+      { angle: 0.3, xPair: 'E', yPair: 'S' },
+    ];
+    const order = (parts: Part[], angle: number) => buildFaces(parts, 40, { angle }).map((f) => Number(f.key.split('.')[0]));
+    for (const { angle, xPair, yPair } of cases) {
+      if (xPair) {
+        const o = order([small(300, 300), small(700, 300)], angle); // part 0 west, part 1 east
+        const [back, front] = xPair === 'E' ? [0, 1] : [1, 0];
+        expect(o.lastIndexOf(back)).toBeLessThan(o.indexOf(front));
+      }
+      if (yPair) {
+        const o = order([small(500, 100), small(500, 500)], angle); // part 0 north, part 1 south
+        const [back, front] = yPair === 'S' ? [0, 1] : [1, 0];
+        expect(o.lastIndexOf(back)).toBeLessThan(o.indexOf(front));
+      }
+    }
+  });
+
+  it('ribs are sorted, and peak at height+16 mid-run, at every angle', () => {
+    const rib: Part = { kind: 'rib', line: [[400, 300], [500, 300]] };
+    for (const angle of [...ANGLES, 1.1]) {
+      const faces = buildFaces([small(300, 380), rib], 40, { angle }).filter((f) => !f.buried);
+      for (let i = 1; i < faces.length; i++) expect(faces[i]!.depth).toBeGreaterThanOrEqual(faces[i - 1]!.depth);
+      const p = projector({ angle });
+      const caps = buildFaces([rib], 40, { angle }).filter((f) => f.cap);
+      const has = (pt: [number, number]) => caps.some((f) => f.pts.some((q) => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 1e-6));
+      expect(has(p(400, 302.4, 40))).toBe(true);
+      expect(has(p(440, 302.4, 56))).toBe(true);
+    }
+  });
+
+  it('only the first short piece is buried: the stub, by key, at every angle', () => {
+    const rib: Part = { kind: 'rib', line: [[400, 300], [405, 300], [500, 300]] };
+    for (const angle of ANGLES) {
+      const faces = buildFaces([rib], 40, { angle });
+      expect(faces.filter((f) => f.buried).map((f) => f.key).sort()).toEqual(['0.0c', '0.0l', '0.0r']);
+      expect(faces.slice(0, 3).map((f) => f.key).sort()).toEqual(['0.0c', '0.0l', '0.0r']);
+    }
+  });
+
+  it('a repeated point in a rib makes no NaN faces', () => {
+    const rib: Part = { kind: 'rib', line: [[400, 300], [400, 300], [500, 300]] };
+    for (const angle of ANGLES) {
+      const faces = buildFaces([rib], 40, { angle });
+      expect(faces.length).toBeGreaterThan(0);
+      expect(faces.every((f) => Number.isFinite(f.depth) || f.depth === -Infinity)).toBe(true);
+      expect(faces.every((f) => f.pts.every((q) => Number.isFinite(q[0]) && Number.isFinite(q[1])))).toBe(true);
+    }
+    expect(buildFaces([{ kind: 'rib', line: [[400, 300], [400, 300]] }], 40, { angle: 0 })).toEqual([]);
+  });
+
+  it('a counter-clockwise polygon shows the same sides as the clockwise one, and the L shape too', () => {
+    const rect: [number, number][] = [[450, 250], [550, 250], [550, 350], [450, 350]];
+    const ell: [number, number][] = [[400, 200], [600, 200], [600, 300], [500, 300], [500, 400], [400, 400]];
+    for (const poly of [rect, ell]) {
+      for (const angle of ANGLES) {
+        const cw = buildFaces([{ kind: 'block', poly }], 40, { angle });
+        const ccw = buildFaces([{ kind: 'block', poly: [...poly].reverse() }], 40, { angle });
+        expect(ccw.filter((f) => f.cap)).toHaveLength(1);
+        expect(ccw.filter((f) => !f.cap).length).toBe(cw.filter((f) => !f.cap).length);
+        expect(cw.filter((f) => !f.cap).length).toBeGreaterThanOrEqual(1);
+      }
+    }
+    // the L at angle 0: its +x and +y facing edges (four of them) show, the rest are turned away
+    const l0 = buildFaces([{ kind: 'block', poly: ell }], 40, { angle: 0 }).filter((f) => !f.cap);
+    expect(l0.map((f) => f.key).sort()).toEqual(['0.1', '0.2', '0.3', '0.4']);
+  });
+});
+
 describe('face keys', () => {
   it('a face keeps its key at every angle, and `all` adds the culled sides as hidden', () => {
     const keys = (a: number, all: boolean) => buildFaces([square], 40, { angle: a }, { all }).map((f) => f.key + (f.hidden ? '!' : ''));
