@@ -29,7 +29,7 @@ export function StackScreen() {
   const myTier = user?.tier.tier;
   const focus = picked ?? myTier ?? 'BASE';
   const all: LayerStateDTO[] = [...layers.values()];
-  const mine = user ? sectorOf(all, user.id, focus) : null;
+  const mine = user ? { ...sectorOf(all, user.id, focus, viewer.crewUserIds), crewed: Boolean(user.crewId) } : null;
   const signedOut = !me.isPending && !user;
 
   return (
@@ -46,18 +46,18 @@ export function StackScreen() {
         </figure>
 
         <div className="flex flex-col justify-end gap-3 border-t border-hair px-4 pt-4 pb-5 lg:order-1 lg:col-span-4 lg:border-t-0 lg:px-8 lg:pb-10">
-          {me.isPending ? (
-            <div className="min-h-[5em] lg:min-h-0" />
-          ) : (
-            <p data-tally className="min-h-[5em] text-[20px] leading-[1.25] font-medium tabular-nums lg:min-h-0 lg:max-w-[22ch] lg:text-[40px] lg:leading-[1.2]" aria-live="polite">
-              {focusSentence(focus, tierTally(all, focus), mine)}
-            </p>
-          )}
-          {signedOut && (
-            <Link to="/onboarding" className="vekt-press inline-flex min-h-11 items-center self-start text-[15px] font-medium underline underline-offset-4">
-              Sign in to hold a wall
-            </Link>
-          )}
+          <div className={`flex flex-col items-start gap-1 lg:min-h-0 ${signedOut ? 'min-h-[170px]' : 'min-h-[125px]'}`}>
+            {!me.isPending && !gym.isError && (
+              <p data-tally className="text-[20px] leading-[1.25] font-medium tabular-nums lg:max-w-[22ch] lg:text-[40px] lg:leading-[1.2]" aria-live="polite">
+                {focusSentence(focus, tierTally(all, focus), mine)}
+              </p>
+            )}
+            {signedOut && (
+              <Link to="/onboarding" className="vekt-press inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">
+                Sign in to hold a wall
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     </Frame>
