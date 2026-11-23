@@ -111,7 +111,7 @@ export function spatialOrder(polyline: Pt[], pins: Pt[]): number[] {
   return ranks;
 }
 
-function lit(v: string | number | boolean | null): string {
+export function lit(v: string | number | boolean | null): string {
   if (v === null) return 'NULL';
   if (typeof v === 'boolean') return v ? '1' : '0';
   if (typeof v === 'number') {

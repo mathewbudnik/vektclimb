@@ -1,9 +1,10 @@
 // Writes the e2e fixture apps/web/e2e/fixtures/sst-gym.json: the real GET /api/gyms/sst
 // payload, built from the committed seed (apps/worker/seed/sst.sql) in an in-memory SQLite.
 //   npx tsx tools/gym-fixture.ts
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { loadGymPayload } from '../apps/worker/src/routes/gym';
+import { buildZonesSql, type ZonesFile } from '../apps/worker/src/db/zones';
 
 const db = new DatabaseSync(':memory:');
 const migrations = 'apps/worker/migrations';
@@ -11,6 +12,8 @@ for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql')).sort()
   db.exec(readFileSync(`${migrations}/${f}`, 'utf8').replaceAll('--> statement-breakpoint', ''));
 }
 db.exec(readFileSync('apps/worker/seed/sst.sql', 'utf8'));
+const zonesFile = 'data/snapshots/sst-2026-11-22.zones.json';
+if (existsSync(zonesFile)) db.exec(buildZonesSql(JSON.parse(readFileSync(zonesFile, 'utf8')) as ZonesFile));
 
 const stmt = (sql: string, args: unknown[] = []) => ({
   bind: (...a: unknown[]) => stmt(sql, a),
