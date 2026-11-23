@@ -172,7 +172,7 @@ test.describe('TV crews', () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) < 1920, 'the TV page is built for 1920×1080');
   test('lists the top crews from the public endpoint', async ({ page }) => {
     await mockMap(page, [layer('Arch', 'BASE', 'Ada')]);
-    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7 }, { id: 'c2', name: 'Chalk Ghosts', points: 3 }, { id: 'c3', name: 'Dead Hang Society', points: 3 }, { id: 'c4', name: 'Sloper Sunday', points: 2 }, { id: 'c5', name: 'Beta Spray', points: 0 }] })));
+    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7, walls: 4 }, { id: 'c2', name: 'Chalk Ghosts', points: 3, walls: 2 }, { id: 'c3', name: 'Dead Hang Society', points: 3, walls: 2 }, { id: 'c4', name: 'Sloper Sunday', points: 2, walls: 1 }, { id: 'c5', name: 'Beta Spray', points: 0, walls: 0 }] })));
     await page.goto('/tv/sst');
     const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Crews' }) });
     await expect(panel).toContainText('Low Tide');

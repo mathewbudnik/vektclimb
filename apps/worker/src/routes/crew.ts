@@ -87,9 +87,15 @@ export async function topCrews(env: Env, gymId: string): Promise<TvCrews> {
   for (const l of layers) if (l.holder) held.set(l.holder.userId, (held.get(l.holder.userId) ?? 0) + 1);
   const score = new Map<string, number>();
   for (const m of members) score.set(m.crew_id, (score.get(m.crew_id) ?? 0) + (held.get(m.user_id) ?? 0));
+  const crewOf = new Map(members.map((m) => [m.user_id, m.crew_id]));
+  const walls = new Map<string, Set<string>>();
+  for (const l of layers) {
+    const crewId = l.holder && crewOf.get(l.holder.userId);
+    if (crewId) walls.set(crewId, (walls.get(crewId) ?? new Set()).add(l.unit));
+  }
   return {
     crews: crews
-      .map((c) => ({ id: c.id, name: c.name, points: score.get(c.id) ?? 0 }))
+      .map((c) => ({ id: c.id, name: c.name, points: score.get(c.id) ?? 0, walls: walls.get(c.id)?.size ?? 0 }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
       .slice(0, TOP_CREWS),
   };

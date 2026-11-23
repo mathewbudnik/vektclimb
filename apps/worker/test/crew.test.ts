@@ -176,9 +176,17 @@ describe('score and the public crews list', () => {
 
     const res = await call('GET', '/api/gyms/sst/crews');
     expect(res.status).toBe(200);
-    const body = await json<{ crews: { name: string; points: number }[] }>(res);
-    expect(body.crews.map((x) => [x.name, x.points])).toEqual([['Alpha', 2], ['Bravo', 1]]);
+    const body = await json<{ crews: { name: string; points: number; walls: number }[] }>(res);
+    expect(body.crews.map((x) => [x.name, x.points, x.walls])).toEqual([['Alpha', 2, 1], ['Bravo', 1, 1]]);
     expect(JSON.stringify(body)).not.toContain(a.id);
+  });
+
+  it('counts a wall held in three tiers as one wall and three points', async () => {
+    const a = await player('Ada');
+    await crewOf(a, 'Alpha');
+    layers = [layer('w1', 'BASE', a.id), layer('w1', 'CORE', a.id), layer('w1', 'PRIME', a.id)];
+    const body = await json<{ crews: { points: number; walls: number }[] }>(await call('GET', '/api/gyms/sst/crews'));
+    expect([body.crews[0]?.walls, body.crews[0]?.points]).toEqual([1, 3]);
   });
 
   it('returns at most 5 crews', async () => {

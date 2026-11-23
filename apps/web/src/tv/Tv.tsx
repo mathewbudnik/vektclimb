@@ -21,7 +21,7 @@ const GYM_REFRESH_MS = 600_000;
 const MAX_WALL_ROWS = 7;
 
 // Crews (Task 16), fresh sets and FA (Task 13) arrive later; until then these render empty states.
-export type TvCrew = { id: string; name: string; points: number };
+export type TvCrew = { id: string; name: string; points: number; walls: number };
 export type TvFresh = { id: string; wall: string; pct: number };
 export type TvFa = { id: string; name: string; climb: string };
 type Extras = { crews?: TvCrew[]; fresh?: TvFresh[]; fa?: TvFa[] };
@@ -224,7 +224,7 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
                 <li key={c.id} className="flex items-baseline gap-4 border-t border-hair py-1 first:border-t-0">
                   <span className="w-8 text-[20px] tabular-nums text-fg-muted">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-[24px]">{c.name}</span>
-                  <span className="text-[22px] tabular-nums">{wallCount(c.points)}</span>
+                  <span className="text-[22px] tabular-nums">{wallCount(c.walls)}</span>
                 </li>
               ))}
             </ol>

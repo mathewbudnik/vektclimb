@@ -101,7 +101,7 @@ async function tells(page: Page) {
 
 test('no drafting tells on any screen', async ({ page }) => {
   const layers = [layer('Arch', 'BASE', 'Bo'), layer('Zone 4', 'CORE', 'Mat'), layer('Portside', 'BASE', 'Mat', { contested: true })];
-  const crews = { crews: [{ id: 'c1', name: 'Low Tide', points: 7 }, { id: 'c2', name: 'Chalk Ghosts', points: 3 }] };
+  const crews = { crews: [{ id: 'c1', name: 'Low Tide', points: 7, walls: 4 }, { id: 'c2', name: 'Chalk Ghosts', points: 3, walls: 2 }] };
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
   const mapStack = async () => {
     await mockMap(page, layers);

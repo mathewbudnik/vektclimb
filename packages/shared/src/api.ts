@@ -344,7 +344,7 @@ export const CrewMineSchema = z.object({
 });
 
 /** GET /api/gyms/:slug/crews: public, names and scores only. */
-export const TvCrewsSchema = z.object({ crews: z.array(z.object({ id: z.string(), name: z.string(), points: z.number() })) });
+export const TvCrewsSchema = z.object({ crews: z.array(z.object({ id: z.string(), name: z.string(), points: z.number(), walls: z.number() })) });
 
 /** GET /api/replay?since=<ms> */
 export const ReplayEventSchema = z.object({

@@ -8,3 +8,4 @@ test-results/
 playwright-report/
 docs/checkpoints/SECRETS-LOCAL.md
 .claude/worktrees/
+*.tsbuildinfo
