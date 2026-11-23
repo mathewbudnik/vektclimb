@@ -1,0 +1,86 @@
+# VEKT flows (in progress)
+
+Status: working draft with the owner, 2026-11-23. It follows the brief (`2026-11-23-vekt-brief.md`). Each flow lists when it happens, what the player should feel, and the steps.
+
+## Flow 1: Walk in and check the map (agreed)
+
+**When:** the player arrives at the gym or opens VEKT anywhere.
+**Feel:** "I know what to climb today," within about 3 seconds.
+
+1. VEKT opens straight onto MAP, in your tier, on the individual lens. There is no splash screen and no feed.
+2. **Your standing on the map** comes first, in walls and named against a rival, never as a percentage: "4 walls in your ink. Ana's got 6." Your shape on the map grows and shrinks with it.
+3. **Rival card:** the person nearest you, and what they just took. For example, "Ana took Arch on Tuesday. She holds 2 more walls than you." Tapping it opens Arch.
+4. **The map:**
+   - your walls print in your ink and screen, and everyone else's in theirs;
+   - open walls stay paper;
+   - your threatened walls drift, slowly misregistered;
+   - a **live pulse** shows on walls where someone is climbing right now.
+5. **A losing beat.** A lost wall should feel like losing a piece of yourself (the endowment effect). Your ink is scraped off and the other climber's prints over it, but it always comes with the way back ("Take it back"), never with shaming copy.
+6. **Session missions:** one line with up to three missions, e.g. "This session: take a wall in Core, send 2 slabs." They pay XP toward levels, banners and inks. They never touch territory, and missing one costs nothing.
+7. **Me / Crew switch.** Crew shows areas in crew colours with banners, and overextension status.
+
+Later: "Your wall was taken" alerts, which need push notifications.
+
+## Flow 2: Log a send (agreed)
+
+**When:** the player taps a wall from the map, the rival card or a pulse.
+**Feel:** the send landed somewhere, instantly.
+
+1. The wall sheet shows:
+   - the wall and your tier;
+   - your position and gap in one sentence, e.g. "You're 2nd on Arch. Two more takes it." The player always knows what unlocks more territory.
+   - this wall's climbs in your tier.
+2. **Each climb has two actions, "Send" and "Flash."** A logged send is a **tick** (see `2026-11-23-vekt-voice.md`). Each is one tap.
+3. The row inks in your colour within one frame and a small stamp lands. It never waits on the network.
+4. The sentence updates to the new position and gap, then shows what else moved: XP, mission progress, and the crew line if your crew moved.
+5. Style is optional. "What was it mostly?" appears only on untagged climbs. It feeds your style mastery, which works like a skill tree.
+6. Undo stays available for a few seconds.
+
+## Flow 3: Take a wall (agreed)
+
+**When:** the server confirms your send took the wall.
+**Feel:** "That's mine now," and everyone who climbs there will see it.
+
+1. **Takeover on the map.** The previous holder's ink is overprinted by yours: your outline draws in, your ink floods the wall, and a wave runs to the walls around it.
+2. **Your standing updates:** "5 walls in your ink. Ana's got 6."
+3. **A card presses up over the map** and dismisses itself after about 3 seconds unless tapped. It says: "Arch went. Your ink's on it. Ana's one tick behind." It also shows any reward this builds toward and any mission completed.
+4. **Crew line,** if an area flipped.
+5. **Defend window:** "Arch is yours till Saturday. Lap it again to keep it."
+6. **The other side.** Ana's next open leads with the rival card: "Mat took Arch."
+
+**Celebration scales with rarity:**
+
+| Moment | Treatment |
+|---|---|
+| Counted tick | Stamp and the updated sentence |
+| Take a wall | Card that dismisses itself after about 3 seconds |
+| First wall ever, or first in a new tier | Bigger card that stays until dismissed, plus a title unlock |
+| Dethrone a holder of 30+ days | Dethroning moment: "Ana held Arch for 41 days. It didn't hold." |
+| Crew flips an area | Crew card that every member sees on next open |
+| Gym holder at month end | Full poster on the phone and the gym TV |
+
+Achievements and rewards go into their own catalogue (planning step 5).
+
+## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
+
+- **Level from sends.** The level is calculated from your sends, never declared. The rough grade given at sign-up is provisional. Existing engine rules:
+  - auto-promote on the 4th send above your band within 60 days;
+  - hold a jump of 2+ tiers for 24 hours;
+  - demotion is slow, with a 30-day lock.
+
+  A flash at or near your max weighs extra toward calibration.
+- **Points relative to your level** (starting shape):
+  - +2 above your level: 180, and the send flags calibration;
+  - +1: 140;
+  - at your level: 100;
+  - -1: 50;
+  - -2: 10;
+  - -3 or lower: 0 (XP only).
+
+  Flash multiplier: x1.5 at your level, x1.2 one below, none lower. Goals: no farming easy climbs, and a V10 climber can't stomp the gym on V8s.
+- **Diminishing returns replace the hard daily cap.** Per wall per day, sends count 100%, 100%, 70%, 50%, 35% and so on, with a floor of 10%. XP tapers more gently. High-volume sessions still pay.
+- **Tier bands** are set from SST's real grade distribution: 4 or 5 bands, and the V8+ split (e.g. V6–8 and V9+).
+- **Style mastery tree** (Duolingo-like):
+  - mastery levels per style;
+  - earned boosters, never bought, e.g. double XP in your weakest style.
+- **Small-crew bonus** is a pilot balancing lever, from the brief.
