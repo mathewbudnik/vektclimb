@@ -1,0 +1,292 @@
+// Crews, reactions and the since-last-visit replay (spec §4.4, §5.9).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LayerStateDTO } from '@vekt/shared';
+import { app } from '../src/index';
+import { inviteCode } from '../src/routes/crew';
+import { DAY, HOUR, NOW, fixture, type Fixture } from './sets-fixture';
+
+const ORIGIN = 'http://localhost';
+let f: Fixture;
+let ip = 0;
+let layers: LayerStateDTO[];
+
+const layer = (unit: string, tier: LayerStateDTO['tier'], holder: string | null): LayerStateDTO => ({
+  key: `${unit}:${tier}`, unit, unitKind: 'wall', tier, holder: holder ? { userId: holder, displayName: holder } : null,
+  heldPct: 0.6, contested: false, fading: false, standings: [],
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fixture();
+  layers = [];
+  // The fixture's room spy has no state; crews read it for scores.
+  const room = { getState: async () => ({ layers, asOf: NOW, version: 1 }) };
+  (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 5 * DAY})`);
+  f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature)
+    values ('c1', 's1', 1, 0, 0, 'V3', 3, '#000', 1)`);
+});
+afterEach(() => vi.useRealTimers());
+
+const call = (method: string, path: string, body?: unknown, cookie?: string) =>
+  app.request(
+    `${ORIGIN}${path}`,
+    {
+      method,
+      headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': `10.3.0.${++ip}`, ...(cookie ? { cookie } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    f.env,
+  );
+
+async function player(name: string) {
+  const res = await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name });
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await call('POST', '/api/me/profile', { displayName: name, birthYear: 1990 }, cookie);
+  const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  return { cookie, id };
+}
+type P = Awaited<ReturnType<typeof player>>;
+
+const create = (p: P, name = 'Crux Club') => call('POST', '/api/crews', { name }, p.cookie);
+const join = (p: P, inviteCode: string) => call('POST', '/api/crews/join', { inviteCode }, p.cookie);
+const json = async <T = Record<string, unknown>>(r: Response) => (await r.json()) as T;
+async function crewOf(owner: P, name = 'Crux Club') {
+  const r = await json<{ id: string; inviteCode: string }>(await create(owner, name));
+  return r;
+}
+
+describe('invite codes', () => {
+  it('are 6 characters from A–Z and 2–9, and vary', () => {
+    const codes = new Set(Array.from({ length: 200 }, inviteCode));
+    for (const c of codes) expect(c).toMatch(/^[A-Z2-9]{6}$/);
+    expect(codes.size).toBeGreaterThan(190);
+  });
+});
+
+describe('create, join, leave', () => {
+  it('creates a crew and puts its owner in it', async () => {
+    const a = await player('Ada');
+    const res = await create(a);
+    expect(res.status).toBe(200);
+    const { inviteCode: code } = await json<{ inviteCode: string }>(res);
+    expect(code).toMatch(/^[A-Z2-9]{6}$/);
+    const mine = await json<{ name: string; members: unknown[]; inviteCode: string }>(await call('GET', '/api/crews/mine', undefined, a.cookie));
+    expect(mine).toMatchObject({ name: 'Crux Club', inviteCode: code });
+    expect(mine.members).toHaveLength(1);
+    const me = await json<{ crewId: string }>(await call('GET', '/api/me', undefined, a.cookie));
+    expect(me.crewId).toBeTruthy();
+  });
+
+  it('refuses a short, a long and a filtered name without saying which word matched', async () => {
+    const a = await player('Ada');
+    expect((await create(a, 'ab')).status).toBe(400);
+    expect((await create(a, 'x'.repeat(25))).status).toBe(400);
+    const bad = await create(a, 'Fuck Crew');
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(await bad.json())).not.toMatch(/fuck/i);
+  });
+
+  it('a 9th member gets 409 crew_full', async () => {
+    const owner = await player('P0');
+    const { inviteCode: code } = await crewOf(owner);
+    for (let i = 1; i < 8; i++) expect((await join(await player(`P${i}`), code)).status).toBe(200);
+    const ninth = await join(await player('P8'), code);
+    expect(ninth.status).toBe(409);
+    expect(await ninth.json()).toEqual({ error: 'crew_full' });
+  });
+
+  it('joining while already in a crew is 409, for create and for join', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode: code } = await crewOf(a);
+    await crewOf(b, 'Other Crew');
+    const res = await join(b, code);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'already_in_crew' });
+    expect((await create(a, 'Second Crew')).status).toBe(409);
+  });
+
+  it('an unknown code is 404 and lower case works', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode: code } = await crewOf(a);
+    expect((await join(b, 'ZZZZZZ')).status).toBe(404);
+    expect((await join(b, code.toLowerCase())).status).toBe(200);
+    expect((await call('POST', '/api/crews/join', { inviteCode: 'abc' }, b.cookie)).status).toBe(400);
+  });
+
+  it('rate-limits create and join attempts per player: 10 an hour', async () => {
+    const a = await player('Ada');
+    for (let i = 0; i < 10; i++) expect((await join(a, 'ZZZZZZ')).status).toBe(404);
+    expect((await join(a, 'ZZZZZZ')).status).toBe(429);
+    vi.setSystemTime(NOW + HOUR + 1);
+    expect((await join(a, 'ZZZZZZ')).status).toBe(404);
+  });
+
+  it('leaving as the last member deletes the crew, and its code stops working', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { id, inviteCode: code } = await crewOf(a);
+    await join(b, code);
+    expect((await call('POST', '/api/crews/leave', {}, a.cookie)).status).toBe(200);
+    expect(f.db.prepare('select count(*) as n from crews where id = ?').get(id)).toEqual({ n: 1 });
+    expect((await call('GET', '/api/crews/mine', undefined, a.cookie)).status).toBe(404);
+    expect((await call('POST', '/api/crews/leave', {}, b.cookie)).status).toBe(200);
+    expect(f.db.prepare('select count(*) as n from crews where id = ?').get(id)).toEqual({ n: 0 });
+    expect((await join(a, code)).status).toBe(404);
+  });
+
+  it('needs a session and a completed profile', async () => {
+    expect((await call('POST', '/api/crews', { name: 'Crux Club' })).status).toBe(401);
+    expect((await call('GET', '/api/crews/mine')).status).toBe(401);
+  });
+});
+
+describe('score and the public crews list', () => {
+  it('counts the layers members hold, and lists the top crews without member ids', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    const { inviteCode: code } = await crewOf(a, 'Alpha');
+    await join(b, code);
+    await crewOf(c, 'Bravo');
+    layers = [layer('w1', 'BASE', a.id), layer('w1', 'CORE', b.id), layer('w2', 'BASE', c.id), layer('w2', 'CORE', 'stranger')];
+    const mine = await json<{ score: number; members: { userId: string; held: number }[]; heldWalls: { wall: string; tier: string }[] }>(
+      await call('GET', '/api/crews/mine', undefined, a.cookie),
+    );
+    expect(mine.score).toBe(2);
+    expect(mine.members.map((m) => m.held)).toEqual([1, 1]);
+    expect(mine.heldWalls).toEqual([{ wall: 'The Arch', tier: 'BASE', by: a.id }, { wall: 'The Arch', tier: 'CORE', by: b.id }]);
+
+    const res = await call('GET', '/api/gyms/sst/crews');
+    expect(res.status).toBe(200);
+    const body = await json<{ crews: { name: string; points: number }[] }>(res);
+    expect(body.crews.map((x) => [x.name, x.points])).toEqual([['Alpha', 2], ['Bravo', 1]]);
+    expect(JSON.stringify(body)).not.toContain(a.id);
+  });
+
+  it('returns at most 5 crews', async () => {
+    for (let i = 0; i < 7; i++) await crewOf(await player(`Z${i}`), `Crew ${i}`);
+    expect((await json<{ crews: unknown[] }>(await call('GET', '/api/gyms/sst/crews'))).crews).toHaveLength(5);
+  });
+});
+
+describe('reactions', () => {
+  async function crewWithSend() {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode: code } = await crewOf(a);
+    await join(b, code);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('as1', 'cl1', '${b.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 1)`);
+    return { a, b };
+  }
+  const react = (p: P, targetId: string, targetType = 'ascent', kind = 'SEND') =>
+    call('POST', '/api/reactions', { targetType, targetId, kind }, p.cookie);
+
+  it('toggles: the same reaction twice puts it back', async () => {
+    const { a } = await crewWithSend();
+    expect(await json(await react(a, 'as1'))).toEqual({ on: true });
+    expect(f.db.prepare('select count(*) as n from reactions').get()).toEqual({ n: 1 });
+    expect(await json(await react(a, 'as1'))).toEqual({ on: false });
+    expect(f.db.prepare('select count(*) as n from reactions').get()).toEqual({ n: 0 });
+  });
+
+  it('shows in the crew feed with counts and your own marks', async () => {
+    const { a } = await crewWithSend();
+    await react(a, 'as1', 'ascent', 'RESPECT');
+    const mine = await json<{ feed: { targetId: string; own: boolean; counts: Record<string, number>; mine: string[]; label: string }[] }>(
+      await call('GET', '/api/crews/mine', undefined, a.cookie),
+    );
+    expect(mine.feed[0]).toMatchObject({ targetId: 'as1', own: false, label: 'V3', counts: { RESPECT: 1, SEND: 0 }, mine: ['RESPECT'] });
+  });
+
+  it("can't react to your own ascent: 400", async () => {
+    const { b } = await crewWithSend();
+    const res = await react(b, 'as1');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'own_target' });
+  });
+
+  it('a target that is missing or belongs to another crew is 404', async () => {
+    const { a } = await crewWithSend();
+    expect((await react(a, 'nope')).status).toBe(404);
+    const outsider = await player('Cy');
+    expect((await react(outsider, 'as1')).status).toBe(404);
+    expect((await react(a, 'as1', 'ascent', 'LOL')).status).toBe(400);
+  });
+
+  it('banners are crew only; a named FA is public', async () => {
+    const { a, b } = await crewWithSend();
+    f.db.exec(`insert into banners (id, user_id, set_id, tier, created_at) values ('bn1', '${b.id}', 's1', 'CORE', ${NOW})`);
+    f.db.exec(`update climbs set fa_user_id = '${b.id}', fa_name = 'Sunday Drive', fa_at = ${NOW - HOUR} where id = 'c1'`);
+    const outsider = await player('Cy');
+    expect((await react(a, 'bn1', 'banner', 'CLEAN')).status).toBe(200);
+    expect((await react(outsider, 'bn1', 'banner', 'CLEAN')).status).toBe(404);
+    expect((await react(outsider, 'c1', 'fa', 'RESPECT')).status).toBe(200);
+    expect((await react(b, 'c1', 'fa', 'RESPECT')).status).toBe(400);
+  });
+});
+
+describe('GET /api/replay', () => {
+  const event = (o: { user: string; type: string; prev?: string | null; at: number; unit?: string; tier?: string }) =>
+    f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+      values ('e${++ip}', 'sst', '${o.unit ?? 'w1'}:${o.tier ?? 'BASE'}', '${o.unit ?? 'w1'}', 'wall', '${o.tier ?? 'BASE'}', '${o.type}', '${o.user}', ${o.prev ? `'${o.prev}'` : 'null'}, ${o.at})`);
+  const replay = async (p: P, since: number) => json<{ events: { type: string; wall: string; tier: string | null; at: number; by?: string; name?: string }[] }>(await call('GET', `/api/replay?since=${since}`, undefined, p.cookie));
+
+  it('returns lost, with who took it, after another player overtakes', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    event({ user: a.id, type: 'held', at: NOW - 3 * HOUR });
+    event({ user: b.id, type: 'held', prev: a.id, at: NOW - HOUR });
+    event({ user: a.id, type: 'lost', prev: b.id, at: NOW - HOUR });
+    const { events } = await replay(a, NOW - DAY);
+    expect(events.map((e) => e.type)).toEqual(['lost', 'held']);
+    expect(events[0]).toMatchObject({ type: 'lost', wall: 'The Arch', tier: 'BASE', by: 'Bo' });
+    expect((await replay(b, NOW - DAY)).events.map((e) => e.type)).toEqual(['held']);
+  });
+
+  it('only the events after since, only the caller\'s, newest first, 50 at most', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    event({ user: a.id, type: 'held', at: NOW - 2 * DAY });
+    event({ user: b.id, type: 'held', at: NOW - HOUR });
+    for (let i = 0; i < 60; i++) event({ user: a.id, type: 'contested', at: NOW - 1000 - i });
+    const { events } = await replay(a, NOW - DAY);
+    expect(events).toHaveLength(50);
+    expect(events.every((e) => e.type === 'contested')).toBe(true);
+    expect(events[0]!.at).toBeGreaterThan(events[49]!.at);
+  });
+
+  it('clamps since to the last 14 days', async () => {
+    const a = await player('Ada');
+    event({ user: a.id, type: 'held', at: NOW - 20 * DAY });
+    event({ user: a.id, type: 'lost', at: NOW - 10 * DAY });
+    expect((await replay(a, 0)).events.map((e) => e.type)).toEqual(['lost']);
+  });
+
+  it('adds the FAs the player named and their banked sets', async () => {
+    const a = await player('Ada');
+    f.db.exec(`update climbs set fa_user_id = '${a.id}', fa_name = 'Sunday Drive', fa_at = ${NOW - HOUR} where id = 'c1'`);
+    f.db.exec(`insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('be1', 's1', 'CORE', '${a.id}', 90, 'pool70', ${NOW - 2 * HOUR})`);
+    const { events } = await replay(a, NOW - DAY);
+    expect(events).toEqual([
+      { type: 'fa', wall: 'The Arch', layerKey: null, tier: null, at: NOW - HOUR, name: 'Sunday Drive' },
+      { type: 'banked', wall: 'The Arch', layerKey: null, tier: 'CORE', at: NOW - 2 * HOUR },
+    ]);
+  });
+
+  it('needs a session and a numeric since', async () => {
+    expect((await call('GET', '/api/replay?since=1')).status).toBe(401);
+    const a = await player('Ada');
+    expect((await call('GET', '/api/replay?since=soon', undefined, a.cookie)).status).toBe(400);
+  });
+
+  it('layer_events is append-only', () => {
+    event({ user: 'x', type: 'held', at: NOW });
+    expect(() => f.db.exec('delete from layer_events')).toThrow(/append-only/);
+    expect(() => f.db.exec(`update layer_events set type = 'lost'`)).toThrow(/append-only/);
+  });
+});

@@ -2,11 +2,14 @@ import { Hono } from 'hono';
 import pkg from '../package.json';
 import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
 import { GymRoom } from './gym-room';
+import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
+import { reactionRoutes } from './routes/reactions';
 import { recapRoutes } from './routes/recap';
+import { replayRoutes } from './routes/replay';
 
 export type Env = {
   DB: D1Database;
@@ -37,6 +40,9 @@ app.route('/api/me', meRoutes);
 app.route('/api/log', logRoutes);
 app.route('/api/fa-name', faRoutes);
 app.route('/api/recap', recapRoutes);
+app.route('/api/crews', crewRoutes);
+app.route('/api/reactions', reactionRoutes);
+app.route('/api/replay', replayRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));

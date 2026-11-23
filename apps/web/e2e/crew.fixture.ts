@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import type { CrewMine, GymPayload, LayerStateDTO, ReplayEvent } from '@vekt/shared';
+
+export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null as string | null };
+export const ME_IN_CREW = { ...ME, crewId: 'crew1' };
+
+const H = 3_600_000;
+const T = Date.now();
+const zero = { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 };
+
+export const CREW: CrewMine = {
+  id: 'crew1',
+  name: 'Low Tide',
+  inviteCode: 'K7M2QX',
+  score: 7,
+  members: [
+    { userId: 'me', displayName: 'Mat', held: 3, you: true },
+    { userId: 'u2', displayName: 'Ada', held: 2, you: false },
+    { userId: 'u3', displayName: 'Bo', held: 2, you: false },
+    { userId: 'u4', displayName: 'Cy', held: 0, you: false },
+  ],
+  heldWalls: [
+    { wall: 'Arch', tier: 'BASE', by: 'Mat' },
+    { wall: 'Zone 1', tier: 'BASE', by: 'Ada' },
+    { wall: 'Portside', tier: 'BASE', by: 'Bo' },
+    { wall: 'Arch', tier: 'CORE', by: 'Mat' },
+    { wall: 'Zone 4', tier: 'CORE', by: 'Ada' },
+    { wall: 'Zone 2', tier: 'PRIME', by: 'Bo' },
+    { wall: 'Starboard', tier: 'PRIME', by: 'Mat' },
+  ],
+  feed: [
+    { targetType: 'ascent', targetId: 'as1', who: 'Ada', own: false, wall: 'Zone 4', label: 'V4', at: T - 2 * H, counts: { ...zero, SEND: 2, RESPECT: 1 }, mine: ['SEND'] },
+    { targetType: 'fa', targetId: 'cl9', who: 'Bo', own: false, wall: 'Portside', label: 'Sunday Drive', at: T - 9 * H, counts: { ...zero, RESPECT: 1 }, mine: [] },
+    { targetType: 'ascent', targetId: 'as2', who: 'Mat', own: true, wall: 'Arch', label: 'V3', at: T - 20 * H, counts: { ...zero, CLEAN: 1 }, mine: [] },
+    { targetType: 'banner', targetId: 'bn1', who: 'Cy', own: false, wall: 'Starboard', label: 'BASE', at: T - 30 * H, counts: zero, mine: [] },
+  ],
+};
+
+export const EVENTS: ReplayEvent[] = [
+  { type: 'banked', wall: 'Starboard', layerKey: null, tier: 'BASE', at: T - 5 * H },
+  { type: 'contested', wall: 'Portside', layerKey: 'PORTSIDE:BASE', tier: 'BASE', at: T - 4 * H },
+  { type: 'held', wall: 'Zone 4', layerKey: 'Z4:CORE', tier: 'CORE', at: T - 3 * H, by: 'Ada' },
+  { type: 'lost', wall: 'Arch', layerKey: 'ARCH:BASE', tier: 'BASE', at: T - 2 * H, by: 'Bo' },
+  { type: 'fa', wall: 'Zone 1', layerKey: null, tier: null, at: T - 1 * H, name: 'Low Tide' },
+];
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+/** Mocks /api/me and GET /api/crews/mine. `me` null = signed out; a number = that HTTP error; crew null = 404. */
+export async function mockCrew(page: Page, me: typeof ME | null | number, crew: CrewMine | null = null) {
+  await page.route('**/api/me', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
+  await page.route('**/api/crews/mine', (r) => r.fulfill(crew ? json(crew) : json({ error: 'not_in_crew' }, 404)));
+}
+
+export const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
+export const gym = JSON.parse(gymFixture) as GymPayload;
+const id = (name: string) => gym.walls.find((w) => w.name === name)!.id;
+const who = (n: string) => ({ userId: n.toLowerCase(), displayName: n });
+export const layer = (name: string, tier: LayerStateDTO['tier'], n: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
+  key: `${id(name)}:${tier}`, unit: id(name), unitKind: 'wall', tier, holder: who(n), heldPct: 0.7, contested: false, fading: false,
+  standings: [{ ...who(n), live: 140 }, { ...who('Zed'), live: 90 }], ...o,
+});
+/** The replay events with real layer keys from the gym fixture. */
+export const gymEvents = (): ReplayEvent[] =>
+  EVENTS.map((e) => {
+    const w = gym.walls.find((x) => x.name.toLowerCase() === e.wall.toLowerCase());
+    return e.layerKey && w && e.tier ? { ...e, wall: w.name, layerKey: `${w.id}:${e.tier}` } : e;
+  });
+
+/** The map with its layers, for the replay. */
+export async function mockMap(page: Page, layers: LayerStateDTO[]) {
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers, asOf: Date.now() })));
+  await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+}

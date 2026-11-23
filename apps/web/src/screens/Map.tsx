@@ -10,6 +10,7 @@ import { GymMap } from '../map/GymMap';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
+import { SinceLastVisit } from '../replay/SinceLastVisit';
 
 const SLUG = 'sst';
 
@@ -77,6 +78,27 @@ export function MapScreen() {
   const endPayoff = useCallback(() => setPayoff(null), []);
   const wide = useWide();
 
+  // Since-last-visit replay: it borrows the tier switch and the flip wipe, then puts the tier back.
+  const [replayFlips, setReplayFlips] = useState<Map<string, number>>(() => new Map());
+  const tierNow = useRef(tier);
+  tierNow.current = tier;
+  const tierBefore = useRef<TierName | null>(null);
+  const replayTier = useCallback((t: TierName) => {
+    tierBefore.current ??= tierNow.current;
+    setTier(t);
+  }, []);
+  const replayFlip = useCallback((key: string) => setReplayFlips((m) => new Map(m).set(key, (m.get(key) ?? 0) + 1)), []);
+  const replayDone = useCallback(() => {
+    if (tierBefore.current) setTier(tierBefore.current);
+    tierBefore.current = null;
+  }, []);
+  const flips = useMemo(() => {
+    if (replayFlips.size === 0) return live.flips;
+    const all = new Map(live.flips);
+    for (const [k, v] of replayFlips) all.set(k, (all.get(k) ?? 0) + v);
+    return all;
+  }, [live.flips, replayFlips]);
+
   // When the sheet closes, focus goes back to the wall it was opened from.
   const lastWall = useRef<string | null>(null);
   useEffect(() => {
@@ -134,7 +156,7 @@ export function MapScreen() {
         <GymMap
           payload={payload}
           layers={layers}
-          flips={live.flips}
+          flips={flips}
           tier={tier}
           selectedWallId={selected}
           onSelectWall={setSelected}
@@ -147,6 +169,7 @@ export function MapScreen() {
           </div>
         </div>
         </div>
+        <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} />
         <AnimatePresence>
           {wall && (
             <WallSheet

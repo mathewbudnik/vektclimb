@@ -1,5 +1,5 @@
 // Client side of sign-in: who is signed in, which providers are on, and the auth calls.
-import type { Me, Providers } from '@vekt/shared';
+import type { Me, Providers, ReactionKind } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 const schemas = () => import('@vekt/shared');
@@ -75,3 +75,9 @@ export async function googleSignIn(): Promise<void> {
 
 /** Names a Feature the player holds FA rights to. Errors carry the API code (`name_not_allowed`, `not_fa_holder`, ...). */
 export const postFaName = (climbId: string, name: string) => post('/api/fa-name', { climbId, name });
+
+export const createCrew = (name: string) => post('/api/crews', { name }) as Promise<{ id: string; inviteCode: string }>;
+export const joinCrew = (inviteCode: string) => post('/api/crews/join', { inviteCode });
+export const leaveCrew = () => post('/api/crews/leave', {});
+export const postReaction = (targetType: 'ascent' | 'banner' | 'fa', targetId: string, kind: ReactionKind) =>
+  post('/api/reactions', { targetType, targetId, kind }) as Promise<{ on: boolean }>;

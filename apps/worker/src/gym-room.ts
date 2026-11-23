@@ -28,6 +28,28 @@ type Meta = { version: number; asOf: number; keys: string[]; lastTick: number };
 
 const dtoJson = (l: LayerStateDTO) => JSON.stringify(l);
 
+type EventRow = { type: 'held' | 'lost' | 'contested'; layer: LayerStateDTO; userId: string; prevUserId: string | null };
+
+/**
+ * What a recompute's diffs mean for the since-last-visit replay: a new holder (`held`) and the old one's
+ * loss (`lost`), and, per player in the standings, a layer that just turned CONTESTED.
+ */
+export function eventRows(diffs: LayerDiff[]): EventRow[] {
+  const rows: EventRow[] = [];
+  for (const { before, after, flipped } of diffs) {
+    const from = before?.holder?.userId ?? null;
+    const to = after.holder?.userId ?? null;
+    if (flipped) {
+      if (to) rows.push({ type: 'held', layer: after, userId: to, prevUserId: from });
+      if (from) rows.push({ type: 'lost', layer: after, userId: from, prevUserId: to });
+    }
+    if (after.contested && !before?.contested) {
+      for (const s of after.standings) rows.push({ type: 'contested', layer: after, userId: s.userId, prevUserId: to });
+    }
+  }
+  return rows;
+}
+
 export class GymRoom extends DurableObject<Env> {
   private layers = new Map<string, LayerStateDTO>();
   private meta: Meta | null = null;
@@ -205,6 +227,8 @@ export class GymRoom extends DurableObject<Env> {
     }
     const removed = [...this.layers.keys()].filter((k) => !next.has(k));
     const first = this.meta === null;
+    // The first build only establishes the baseline: nobody "took" a layer by the cache warming up.
+    if (!first) await this.recordEvents(diffs, x.gymId, now);
     if (diffs.length || removed.length || first) {
       const meta: Meta = { version: (this.meta?.version ?? 0) + 1, asOf: now, keys: [...next.keys()], lastTick: this.meta?.lastTick ?? now };
       await this.persist(next, removed, meta);
@@ -214,6 +238,25 @@ export class GymRoom extends DurableObject<Env> {
       this.meta = { ...this.meta, asOf: now };
     }
     return diffs;
+  }
+
+  /** Replay history, best effort: a failed write is logged and never fails the recompute (or /api/log). */
+  private async recordEvents(diffs: LayerDiff[], gymId: string, at: number) {
+    const rows = eventRows(diffs);
+    if (rows.length === 0) return;
+    try {
+      const insert = this.env.DB.prepare(
+        `INSERT INTO layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      await this.env.DB.batch(
+        rows.map((r) =>
+          insert.bind(crypto.randomUUID(), gymId, r.layer.key, r.layer.unit, r.layer.unitKind, r.layer.tier, r.type, r.userId, r.prevUserId, at),
+        ),
+      );
+    } catch (e) {
+      console.error('GymRoom layer_events write failed', e);
+    }
   }
 
   /** Storage first, memory second. Layers are separate keys: a value is capped at 128 KiB. */

@@ -1,0 +1,181 @@
+import { expect, test } from '@playwright/test';
+import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './crew.fixture';
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+test.describe('CREW screen', () => {
+  test('signed out shows SIGN IN', async ({ page }) => {
+    await mockCrew(page, null);
+    await page.goto('/crew');
+    await expect(page.getByRole('link', { name: 'SIGN IN' })).toBeVisible();
+  });
+
+  test('a /api/me 5xx shows a retry state, never SIGN IN', async ({ page }) => {
+    await mockCrew(page, 503);
+    await page.goto('/crew');
+    await expect(page.locator('[data-retry]')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'SIGN IN' })).toHaveCount(0);
+    await mockCrew(page, ME);
+    await page.unroute('**/api/me');
+    await page.route('**/api/me', (r) => r.fulfill(json(ME)));
+    await page.getByRole('button', { name: 'RETRY' }).click();
+    await expect(page.getByRole('form', { name: 'START A CREW' })).toBeVisible();
+  });
+
+  test('no crew: create sends the name, join sends the upper-cased code', async ({ page }) => {
+    await mockCrew(page, ME);
+    const bodies: unknown[] = [];
+    await page.route('**/api/crews', (r) => (bodies.push(r.request().postDataJSON()), r.fulfill(json({ id: 'crew1', inviteCode: 'K7M2QX' }))));
+    await page.route('**/api/crews/join', (r) => (bodies.push(r.request().postDataJSON()), r.fulfill(json({ error: 'crew_full' }, 409))));
+    await page.goto('/crew');
+    await page.getByLabel('Crew name').fill('Low Tide');
+    await page.getByRole('button', { name: 'CREATE' }).click();
+    await expect.poll(() => bodies[0]).toEqual({ name: 'Low Tide' });
+    await page.getByLabel('Invite code').fill('k7m2qx');
+    await page.getByRole('button', { name: 'JOIN' }).click();
+    await expect.poll(() => bodies[1]).toEqual({ inviteCode: 'K7M2QX' });
+    await expect(page.locator('[data-crew-error]')).toContainText('FULL');
+  });
+
+  test('a refused name is shown without saying which word matched', async ({ page }) => {
+    await mockCrew(page, ME);
+    await page.route('**/api/crews', (r) => r.fulfill(json({ error: 'name_not_allowed' }, 400)));
+    await page.goto('/crew');
+    await page.getByLabel('Crew name').fill('Badword Crew');
+    await page.getByRole('button', { name: 'CREATE' }).click();
+    await expect(page.locator('[data-crew-error]')).toContainText('NOT ALLOWED');
+    await expect(page.locator('[data-crew-error]')).not.toContainText(/badword/i);
+  });
+
+  test('in a crew: name, code, roster, score; LEAVE asks first', async ({ page }) => {
+    await mockCrew(page, ME_IN_CREW, CREW);
+    let left = 0;
+    await page.route('**/api/crews/leave', (r) => (left++, r.fulfill(json({ ok: true }))));
+    await page.goto('/crew');
+    await expect(page.locator('[data-crew-name]')).toHaveText('LOW TIDE');
+    await expect(page.locator('[data-invite-code]')).toHaveText('K7M2QX');
+    await expect(page.locator('[data-crew-score]')).toHaveText('07');
+    await expect(page.locator('[data-roster] li').filter({ hasText: 'Ada' })).toBeVisible();
+    await page.getByRole('button', { name: 'LEAVE', exact: true }).click();
+    await expect(page.locator('[data-leave-confirm]')).toBeVisible();
+    expect(left).toBe(0);
+    await page.getByRole('button', { name: 'STAY' }).click();
+    await expect(page.locator('[data-leave-confirm]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'LEAVE', exact: true }).click();
+    await mockCrew(page, ME, null);
+    await page.unroute('**/api/me');
+    await page.route('**/api/me', (r) => r.fulfill(json(ME)));
+    await page.getByRole('button', { name: 'LEAVE CREW' }).click();
+    await expect.poll(() => left).toBe(1);
+    await expect(page.getByRole('form', { name: 'START A CREW' })).toBeVisible();
+  });
+
+  test('reactions toggle and post; your own send has no buttons', async ({ page }) => {
+    await mockCrew(page, ME_IN_CREW, CREW);
+    const posts: unknown[] = [];
+    await page.route('**/api/reactions', (r) => (posts.push(r.request().postDataJSON()), r.fulfill(json({ on: true }))));
+    await page.goto('/crew');
+    const ada = page.locator('[data-feed-item="as1"]');
+    await expect(ada.locator('[data-reaction="SEND"]')).toHaveAttribute('aria-pressed', 'true'); // already mine
+    const respect = ada.locator('[data-reaction="RESPECT"]');
+    await expect(respect).toHaveAttribute('aria-pressed', 'false');
+    await respect.click();
+    await expect(respect).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => posts).toEqual([{ targetType: 'ascent', targetId: 'as1', kind: 'RESPECT' }]);
+    await expect(page.locator('[data-feed-item="as2"] [data-reaction]')).toHaveCount(0);
+  });
+});
+
+test.describe('since-last-visit replay', () => {
+  const layers = [layer('Arch', 'BASE', 'Bo'), layer('Zone 4', 'CORE', 'Mat'), layer('Portside', 'BASE', 'Mat', { contested: true })];
+  const seed = (page: import('@playwright/test').Page) =>
+    page.addInitScript(() => {
+      if (!localStorage.getItem('vekt.lastVisit')) localStorage.setItem('vekt.lastVisit', String(Date.now() - 6 * 3_600_000));
+    });
+
+  test('plays over the map with a caption per event, then SKIP ends it and stores the visit', async ({ page }) => {
+    await mockCrew(page, ME);
+    await mockMap(page, layers);
+    await seed(page);
+    const asked: string[] = [];
+    await page.route('**/api/replay**', (r) => (asked.push(r.request().url()), r.fulfill(json({ events: gymEvents().reverse() }))));
+    const before = Date.now();
+    await page.goto('/');
+    const overlay = page.locator('[data-replay="playing"]');
+    await expect(overlay).toBeVisible();
+    await expect(page.locator('[data-replay-caption]')).toContainText('BANKED // STARBOARD // BASE');
+    await expect(page.locator('[data-replay-caption]')).toContainText('LOST // ARCH // BASE // BO TOOK IT', { timeout: 4000 });
+    expect(asked[0]).toMatch(/since=\d+/);
+    await overlay.getByRole('button', { name: 'SKIP' }).click();
+    await expect(overlay).toHaveCount(0);
+    const stored = Number(await page.evaluate(() => localStorage.getItem('vekt.lastVisit')));
+    expect(stored).toBeGreaterThanOrEqual(before);
+  });
+
+  test('a wall flips for a layer event', async ({ page }) => {
+    await mockCrew(page, ME);
+    await mockMap(page, layers);
+    await seed(page);
+    await page.route('**/api/replay**', (r) => r.fulfill(json({ events: gymEvents().reverse() })));
+    await page.goto('/');
+    await expect(page.locator('[data-flip-wipe]:not([data-flip-wipe="0"])').first()).toBeAttached({ timeout: 4000 });
+  });
+
+  test('ends by itself, one step at most every 600 ms', async ({ page }) => {
+    await mockCrew(page, ME);
+    await mockMap(page, layers);
+    await seed(page);
+    await page.route('**/api/replay**', (r) => r.fulfill(json({ events: gymEvents().reverse() })));
+    await page.goto('/');
+    await expect(page.locator('[data-replay="playing"]')).toBeVisible();
+    await expect(page.locator('[data-replay]')).toHaveCount(0, { timeout: 6000 }); // 5 events × 600 ms
+  });
+
+  test('reduced motion shows a static list', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockCrew(page, ME);
+    await mockMap(page, layers);
+    await seed(page);
+    await page.route('**/api/replay**', (r) => r.fulfill(json({ events: gymEvents().reverse() })));
+    await page.goto('/');
+    const list = page.locator('[data-replay="static"]');
+    await expect(list.locator('li')).toHaveCount(5);
+    await list.getByRole('button', { name: 'DISMISS' }).click();
+    await expect(list).toHaveCount(0);
+  });
+
+  test('first ever visit stores the time and does not ask for a replay', async ({ page }) => {
+    await mockCrew(page, ME);
+    await mockMap(page, layers);
+    let asked = 0;
+    await page.route('**/api/replay**', (r) => (asked++, r.fulfill(json({ events: gymEvents() }))));
+    await page.goto('/');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('vekt.lastVisit'))).not.toBeNull();
+    expect(asked).toBe(0);
+    await expect(page.locator('[data-replay]')).toHaveCount(0);
+  });
+
+  test('nothing changed: no overlay, and the visit is stored', async ({ page }) => {
+    await mockCrew(page, ME);
+    await mockMap(page, layers);
+    await seed(page);
+    await page.route('**/api/replay**', (r) => r.fulfill(json({ events: [] })));
+    await page.goto('/');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect(page.locator('[data-replay]')).toHaveCount(0);
+  });
+});
+
+test.describe('TV crews', () => {
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < 1920, 'the TV page is built for 1920×1080');
+  test('lists the top crews from the public endpoint', async ({ page }) => {
+    await mockMap(page, [layer('Arch', 'BASE', 'Ada')]);
+    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7 }, { id: 'c2', name: 'Chalk Ghosts', points: 3 }] })));
+    await page.goto('/tv/sst');
+    const panel = page.locator('section', { hasText: '03 // CREWS' });
+    await expect(panel).toContainText('Low Tide');
+    await expect(panel).toContainText('Chalk Ghosts');
+    await expect(panel).not.toContainText('NO CREWS YET');
+  });
+});

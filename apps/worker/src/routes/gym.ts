@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { buildIsoPrism, type IsoWall, type Pt } from '@vekt/geometry';
 import { GymSlugSchema, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
 import type { Env } from '../index';
+import { topCrews } from './crew';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
@@ -133,6 +134,16 @@ gymRoutes.get('/:slug/state', async (c) => {
   const { layers, asOf } = await room(c.env, gym.slug).getState(gym.slug);
   const state: GymState = { layers, asOf };
   return c.json(state);
+});
+
+// Public: the top crews by layers held. Names and scores only, no member ids.
+gymRoutes.get('/:slug/crews', async (c) => {
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const gym = await gymBySlug(c.env.DB, slug.data);
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  c.header('Cache-Control', 'public, max-age=15');
+  return c.json(await topCrews(c.env, gym.id));
 });
 
 // Public live feed: a snapshot on connect, then diffs. The GymRoom holds the sockets (hibernation API).

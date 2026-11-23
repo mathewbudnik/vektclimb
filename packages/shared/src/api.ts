@@ -237,3 +237,84 @@ export const ProfileSchema = z.object({
   ),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
+
+// ---------- crews, reactions, replay (spec §4.4, §5.9) ----------
+
+export const CREW_MAX_MEMBERS = 8;
+export const REACTION_KINDS = ['SEND', 'BURL', 'CLEAN', 'RESPECT'] as const;
+export type ReactionKind = (typeof REACTION_KINDS)[number];
+
+/** POST /api/crews: 3–24 chars of letters, digits, spaces and . ' _ - (the word filter runs server-side). */
+export const CreateCrewSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(3)
+    .max(24)
+    .regex(/^[\p{L}\p{N} .'_-]+$/u),
+});
+/** Invite codes: 6 characters from A–Z and 2–9. Lower case is accepted and folded up. */
+export const JoinCrewSchema = z.object({
+  inviteCode: z
+    .string()
+    .trim()
+    .transform((s) => s.toUpperCase())
+    .pipe(z.string().regex(/^[A-Z2-9]{6}$/)),
+});
+export const ReactionSchema = z.object({
+  targetType: z.enum(['ascent', 'banner', 'fa']),
+  targetId: z.string().min(1).max(64),
+  kind: z.enum(REACTION_KINDS),
+});
+
+const ReactionCountsSchema = z.object({ SEND: z.number(), BURL: z.number(), CLEAN: z.number(), RESPECT: z.number() });
+
+/** One crewmate's recent send, Set Banner or named FA, with its reactions. */
+export const CrewFeedItemSchema = z.object({
+  targetType: z.enum(['ascent', 'banner', 'fa']),
+  targetId: z.string(),
+  who: z.string(),
+  /** The viewer's own item: no reactions allowed. */
+  own: z.boolean(),
+  wall: z.string(),
+  /** Grade for a send, tier for a banner, the name for an FA. */
+  label: z.string(),
+  at: z.number(),
+  counts: ReactionCountsSchema,
+  mine: z.array(z.enum(REACTION_KINDS)),
+});
+
+/** GET /api/crews/mine */
+export const CrewMineSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  inviteCode: z.string(),
+  /** Layers held by members, summed across tiers. */
+  score: z.number(),
+  members: z.array(z.object({ userId: z.string(), displayName: z.string(), held: z.number(), you: z.boolean() })),
+  heldWalls: z.array(z.object({ wall: z.string(), tier: TierSchema, by: z.string() })),
+  feed: z.array(CrewFeedItemSchema),
+});
+
+/** GET /api/gyms/:slug/crews: public, names and scores only. */
+export const TvCrewsSchema = z.object({ crews: z.array(z.object({ id: z.string(), name: z.string(), points: z.number() })) });
+
+/** GET /api/replay?since=<ms> */
+export const ReplayEventSchema = z.object({
+  type: z.enum(['held', 'lost', 'contested', 'fa', 'banked']),
+  wall: z.string(),
+  /** The map layer to flip, when the event is about one. */
+  layerKey: z.string().nullable(),
+  tier: TierSchema.nullable(),
+  at: z.number(),
+  /** held: who you took it from; lost: who took it. */
+  by: z.string().optional(),
+  /** fa: the name you gave the Feature. */
+  name: z.string().optional(),
+});
+export const ReplaySchema = z.object({ events: z.array(ReplayEventSchema) });
+
+export type CrewFeedItem = z.infer<typeof CrewFeedItemSchema>;
+export type CrewMine = z.infer<typeof CrewMineSchema>;
+export type TvCrews = z.infer<typeof TvCrewsSchema>;
+export type ReplayEvent = z.infer<typeof ReplayEventSchema>;

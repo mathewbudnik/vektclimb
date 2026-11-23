@@ -276,4 +276,15 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
   );
 }
 
-export const TvScreen = () => <TvView />;
+async function fetchCrews(): Promise<TvCrew[]> {
+  const res = await fetch(`/api/gyms/${SLUG}/crews`);
+  if (!res.ok) throw new Error(`crews → ${res.status}`);
+  const api = await import('@vekt/shared');
+  return api.TvCrewsSchema.parse(await res.json()).crews;
+}
+
+export function TvScreen() {
+  // A failed fetch leaves the panel on its empty state; the next poll tries again.
+  const crews = useQuery({ queryKey: ['tv-crews', SLUG], queryFn: fetchCrews, retry: false, refetchInterval: 60_000, refetchIntervalInBackground: true });
+  return <TvView crews={crews.data} />;
+}

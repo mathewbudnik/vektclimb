@@ -359,3 +359,35 @@ export const logRequests = sqliteTable(
   },
   (t) => [index('log_requests_user_idx').on(t.userId, t.at)],
 );
+
+// POST /api/crews and /api/crews/join attempts per player, so invite codes can't be brute-forced.
+export const crewAttempts = sqliteTable(
+  'crew_attempts',
+  {
+    userId: text('user_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('crew_attempts_user_idx').on(t.userId, t.at)],
+);
+
+// Holder changes, written by the GymRoom when a recompute moves a layer (append-only, trigger in
+// migrations/0007_crew_replay.sql). Feeds the since-last-visit replay.
+// - held: `userId` took the layer from `prevUserId` (null = it had no holder).
+// - lost: `userId` lost the layer to `prevUserId` (null = nobody holds it now).
+// - contested: the layer became CONTESTED; one row per player in its standings, `prevUserId` = the holder.
+export const layerEvents = sqliteTable(
+  'layer_events',
+  {
+    id: text('id').primaryKey(),
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    layerKey: text('layer_key').notNull(),
+    unit: text('unit').notNull(),
+    unitKind: text('unit_kind', { enum: ['wall', 'region'] }).notNull(),
+    tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    type: text('type', { enum: ['held', 'lost', 'contested'] }).notNull(),
+    userId: text('user_id').notNull(),
+    prevUserId: text('prev_user_id'),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('layer_events_user_idx').on(t.userId, t.at), index('layer_events_gym_idx').on(t.gymId, t.at)],
+);

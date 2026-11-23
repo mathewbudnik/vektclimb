@@ -1,0 +1,86 @@
+// GET /api/replay?since=<ms>: what changed for this player since their last visit (spec §4.4):
+// layers they gained or lost, layers that turned CONTESTED with them in the running, FAs they named
+// and sets banked for them. Newest first, 50 at most, looking back 14 days at the furthest.
+import { TierSchema, type ReplayEvent } from '@vekt/shared';
+import { Hono } from 'hono';
+import * as z from 'zod';
+import { requirePlayer } from '../auth';
+import type { Env } from '../index';
+import { unitNames } from './crew';
+
+const GYM_SLUG = 'sst'; // pilot: one gym
+const DAY_MS = 86_400_000;
+const MAX_DAYS = 14;
+const MAX_EVENTS = 50;
+
+const Since = z.coerce.number().int().min(0);
+
+type LayerRow = { type: 'held' | 'lost' | 'contested'; layer_key: string; unit: string; tier: ReplayEvent['tier']; at: number; user_id: string; prev_user_id: string | null };
+type SetRow = { wall: string; tier?: ReplayEvent['tier']; at: number; name?: string };
+
+export const replayRoutes = new Hono<{ Bindings: Env }>();
+
+replayRoutes.get('/', async (c) => {
+  const player = await requirePlayer(c);
+  const parsed = Since.safeParse(c.req.query('since'));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'since' }, 400);
+  const db = c.env.DB;
+  const now = Date.now();
+  const since = Math.max(parsed.data, now - MAX_DAYS * DAY_MS);
+  c.header('Cache-Control', 'no-store');
+
+  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
+  if (!gym) return c.json({ events: [] });
+  const [layers, fa, banked, units] = await Promise.all([
+    db
+      .prepare(
+        `SELECT type, layer_key, unit, tier, at, user_id, prev_user_id FROM layer_events
+         WHERE gym_id = ? AND user_id = ? AND at > ? ORDER BY at DESC LIMIT ?`,
+      )
+      .bind(gym.id, player.id, since, MAX_EVENTS)
+      .all<LayerRow>(),
+    db
+      .prepare(
+        `SELECT w.name AS wall, c.fa_name AS name, c.fa_at AS at
+         FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+         WHERE w.gym_id = ? AND c.fa_user_id = ? AND c.fa_name IS NOT NULL AND c.fa_at > ?
+         ORDER BY c.fa_at DESC LIMIT ?`,
+      )
+      .bind(gym.id, player.id, since, MAX_EVENTS)
+      .all<SetRow>(),
+    db
+      .prepare(
+        `SELECT w.name AS wall, e.tier, max(e.created_at) AS at
+         FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
+         WHERE w.gym_id = ? AND e.user_id = ? AND e.created_at > ?
+         GROUP BY e.set_id, e.tier ORDER BY at DESC LIMIT ?`,
+      )
+      .bind(gym.id, player.id, since, MAX_EVENTS)
+      .all<SetRow>(),
+    unitNames(db, gym.id),
+  ]);
+
+  // `by`: the other player a held/lost event names.
+  const others = [...new Set(layers.results.map((r) => r.prev_user_id).filter((x): x is string => x !== null))];
+  const names = new Map<string, string>();
+  if (others.length) {
+    const { results } = await db
+      .prepare(`SELECT id, display_name FROM players WHERE id IN (${others.map(() => '?').join(', ')})`)
+      .bind(...others)
+      .all<{ id: string; display_name: string }>();
+    for (const r of results) names.set(r.id, r.display_name);
+  }
+
+  const events: ReplayEvent[] = [
+    ...layers.results.map((r): ReplayEvent => {
+      const by = r.type === 'contested' ? undefined : r.prev_user_id ? names.get(r.prev_user_id) : undefined;
+      return { type: r.type, wall: units.get(r.unit) ?? '', layerKey: r.layer_key, tier: TierSchema.parse(r.tier), at: r.at, ...(by && { by }) };
+    }),
+    ...fa.results.map((r): ReplayEvent => ({ type: 'fa', wall: r.wall, layerKey: null, tier: null, at: r.at, name: r.name })),
+    ...banked.results.map((r): ReplayEvent => ({ type: 'banked', wall: r.wall, layerKey: null, tier: TierSchema.parse(r.tier), at: r.at })),
+  ]
+    .filter((e) => e.wall) // a layer whose wall or region is gone can't be shown
+    .sort((a, b) => b.at - a.at)
+    .slice(0, MAX_EVENTS);
+  return c.json({ events });
+});

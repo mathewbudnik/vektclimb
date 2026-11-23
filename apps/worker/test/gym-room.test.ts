@@ -92,6 +92,42 @@ const send = async (r: GymRoom, list: ReturnType<typeof asc>[]) => {
   return r.applyAscents(list);
 };
 
+describe('GymRoom layer_events (the replay history)', () => {
+  const events = () => db.prepare('select type, user_id, prev_user_id, layer_key, tier from layer_events order by rowid').all();
+
+  it('writes held when a layer gets its first holder, but nothing for the warm-up build', async () => {
+    await send(room(), [asc('1', 'ua', 'a')]);
+    expect(events()).toEqual([{ type: 'held', user_id: 'ua', prev_user_id: null, layer_key: 'w1:BASE', tier: 'BASE' }]);
+  });
+
+  it('an overtake writes held for the new holder and lost for the old one', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    await send(r, [asc('2', 'ub', 'a'), asc('3', 'ub', 'b'), asc('4', 'ub', 'c')]);
+    expect(events().slice(1)).toEqual([
+      { type: 'held', user_id: 'ub', prev_user_id: 'ua', layer_key: 'w1:BASE', tier: 'BASE' },
+      { type: 'lost', user_id: 'ua', prev_user_id: 'ub', layer_key: 'w1:BASE', tier: 'BASE' },
+    ]);
+  });
+
+  it('a send that keeps the holder writes nothing', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
+    const n = events().length;
+    await send(r, [asc('3', 'ua', 'c')]);
+    expect(events()).toHaveLength(n);
+  });
+
+  it('a failed write is logged and does not fail the recompute', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.exec('drop table layer_events');
+    const diffs = await send(room(), [asc('1', 'ua', 'a')]);
+    expect(diffs).toHaveLength(1);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+});
+
 describe('GymRoom.applyAscents', () => {
   it('two sends from A create the layer with holder A', async () => {
     const diffs = await send(room(), [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
