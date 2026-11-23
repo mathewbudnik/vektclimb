@@ -1,6 +1,6 @@
 import type { LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { pad2, sectorOf, tierTally } from './model';
+import { focusSentence, sectorOf, tierTally } from './model';
 
 const layer = (key: string, tier: LayerStateDTO['tier'], holder: string | null, heldPct: number, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
   key, unit: key.split(':')[0]!, unitKind: 'wall', tier,
@@ -33,8 +33,34 @@ describe('tierTally', () => {
   });
 });
 
-describe('pad2', () => {
-  it('zero-pads to two digits', () => {
-    expect([pad2(0), pad2(7), pad2(64), pad2(100)]).toEqual(['00', '07', '64', '100']);
+describe('focusSentence', () => {
+  const t = (held: number, contested = 0, fading = 0) => ({ held, contested, fading });
+  it('says what you hold, your strongest, and what is contested or fading', () => {
+    expect(focusSentence('CORE', t(6, 1, 1), { count: 3, best: 0.64 })).toBe('In Core you hold three of the six held walls, your strongest at 64%, with one contested and one fading.');
+  });
+  it('drops the clauses that are zero', () => {
+    expect(focusSentence('CORE', t(6), { count: 3, best: 0.64 })).toBe('In Core you hold three of the six held walls, your strongest at 64%.');
+    expect(focusSentence('CORE', t(6, 2), { count: 3, best: 0.64 })).toBe('In Core you hold three of the six held walls, your strongest at 64%, with two contested.');
+  });
+  it('one wall', () => {
+    expect(focusSentence('BASE', t(1), { count: 1, best: 0.6 })).toBe('In Base you hold the only held wall, at 60%.');
+    expect(focusSentence('BASE', t(4), { count: 1, best: 0.6 })).toBe('In Base you hold one of the four held walls, at 60%.');
+  });
+  it('all of them', () => {
+    expect(focusSentence('CORE', t(3), { count: 3, best: 0.88 })).toBe('In Core you hold all three held walls, your strongest at 88%.');
+  });
+  it('you hold none', () => {
+    expect(focusSentence('PRIME', t(3, 0, 1), { count: 0, best: 0 })).toBe('In Prime you hold none of the three held walls, with one fading.');
+  });
+  it('you hold none of one', () => {
+    expect(focusSentence('CORE', t(1), { count: 0, best: 0 })).toBe('In Core you do not hold the only held wall.');
+  });
+  it('zero held, signed in or out', () => {
+    expect(focusSentence('APEX', t(0), { count: 0, best: 0 })).toBe('In Apex no wall is held yet.');
+    expect(focusSentence('APEX', t(0), null)).toBe('In Apex no wall is held yet.');
+  });
+  it('signed out: no "you"', () => {
+    expect(focusSentence('CORE', t(6, 1, 1), null)).toBe('In Core, six walls are held, with one contested and one fading.');
+    expect(focusSentence('CORE', t(1), null)).toBe('In Core, one wall is held.');
   });
 });
