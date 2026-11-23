@@ -584,7 +584,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       busy: (id) => (byWall.get(id) ?? []).filter(inTier).length,
     });
     // layerFor reads layerOf, so listing layerOf covers it.
-  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv, turning]);
+  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv, turning, viewer]);
 
   // Area names, after the wall tags: they keep to the free air above each cluster and give way to a tag.
   const areaLabels = useMemo(() => {
@@ -595,6 +595,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       const boxes = members.map((w) => w.iso.bbox as Box);
       const [x0, y0] = toScreen(committed, [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))]);
       const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
+      viewer,
       return [{ id: a.regionId, text: areaName(a.name), cluster: [x0, y0, x1, y1] as Box }];
     });
     const cover = selectedWallId ? sheetRect(size) : gymSheetRect(size);
@@ -940,7 +941,7 @@ function Callouts({ labels, selected, tv, hover, bounds }: { labels: PlacedLabel
             />
             {l.leader && <polyline points={pts(l.leader)} fill="none" stroke="var(--fg)" strokeWidth={0.75} />}
             {l.leader && <circle cx={l.anchor[0]} cy={l.anchor[1]} r={1.5} fill="var(--fg)" />}
-            {l.glyph && <StateGlyph kind={l.glyph} x={r.gx} y={r.gy} size={m.glyph} />}
+            {l.glyph && <StateGlyph kind={l.glyph} ink={l.glyphInk} x={r.gx} y={r.gy} size={m.glyph} />}
             {/* Ink on a paper halo, so the text reads over halftone without a box behind it. */}
             <text
               x={r.tx}

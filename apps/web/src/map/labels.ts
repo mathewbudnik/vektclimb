@@ -6,6 +6,8 @@
 import type { Box, Pt } from './model';
 
 export type Glyph = 'held' | 'contested' | 'fading' | null;
+/** The ink a held glyph prints in: cobalt (you, your crew), vermilion (anyone else), ink (no holder). */
+export type GlyphInk = 'c' | 'v' | 'k';
 
 export type LabelInput = {
   /** The wall a tap on this tag selects. */
@@ -14,6 +16,8 @@ export type LabelInput = {
   /** Short tag: a zone number or a 2-letter code. */
   text: string;
   glyph: Glyph;
+  /** Ink of a held glyph; ink when left off. */
+  glyphInk?: GlyphInk;
   priority: number;
   /** Full readout; only set for the focused (selected) wall. */
   focusText?: string;
@@ -26,6 +30,7 @@ export type PlacedLabel = {
   mode: 'tag' | 'focus';
   text: string;
   glyph: Glyph;
+  glyphInk: GlyphInk;
   anchor: Pt;
   box: Box;
   /** Present only when the tag moved off its anchor: [anchor, nearest point of the box]. */
@@ -101,6 +106,7 @@ export function layoutLabels(items: LabelInput[], o: LayoutOpts): PlacedLabel[] 
             mode: v.mode,
             text: v.text,
             glyph,
+            glyphInk: it.glyphInk ?? 'k',
             anchor: it.anchor,
             box,
             leader: moved && Math.hypot(near[0] - it.anchor[0], near[1] - it.anchor[1]) > 3 ? [it.anchor, near] : null,

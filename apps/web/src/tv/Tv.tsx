@@ -10,6 +10,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { StateGlyph } from '../map/StateGlyph';
 import { bandLabel, layerMood, tierOf, type TierName } from '../map/model';
+import type { Viewer } from '../map/print';
 import { buildTags, type Tag } from '../map/tags';
 import { fetchGym } from '../screens/Map';
 
@@ -43,6 +44,9 @@ export function topHolders(layers: LayerStateDTO[]): Record<TierName, { name: st
   return out;
 }
 
+/** The wall TV has no viewer: every holder prints cobalt. */
+const TV_VIEWER: Viewer = { userId: null, crewUserIds: new Set(), tv: true };
+
 export type TvWallRow = { id: string; tag: string; name: string; state: string; glyph: NonNullable<Tag['glyph']> };
 
 /** The tier's wall readouts for the right column, replacing the long callouts on the map: contested first, then fading, then held, strongest first. */
@@ -50,7 +54,7 @@ export function wallRows(walls: GymWall[], layers: LayerStateDTO[], tier: TierNa
   const inTier = new Map(layers.filter((l) => l.tier === tier).map((l) => [l.unit, l]));
   const layerFor = (id: string, regionId: string | null) => inTier.get(id) ?? (regionId ? inTier.get(regionId) : undefined);
   const rank = { CONTESTED: 0, FADING: 1, HELD: 2 } as const;
-  return buildTags(walls, layerFor)
+  return buildTags(walls, layerFor, TV_VIEWER)
     .flatMap((t) => {
       const l = layerFor(t.id, walls.find((w) => w.id === t.id)?.regionId ?? null);
       if (!l || !t.glyph) return [];
@@ -212,7 +216,7 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
               {rows.slice(0, MAX_WALL_ROWS).map((r) => (
                 <li key={r.id} data-wall-row={r.id} className="flex items-center gap-3 border-t border-hair py-1 first:border-t-0">
                   <svg aria-hidden="true" width={16} height={16} className="shrink-0 overflow-visible">
-                    <StateGlyph kind={r.glyph} x={0} y={0} size={14} />
+                    <StateGlyph kind={r.glyph} ink="c" x={0} y={0} size={14} />
                   </svg>
                   <span className="vekt-mono w-14 shrink-0 text-[18px]">{r.tag}</span>
                   <span className="min-w-0 flex-1 truncate text-[20px]">{r.name}</span>

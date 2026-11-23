@@ -57,10 +57,12 @@ export const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import
 export const gym = JSON.parse(gymFixture) as GymPayload;
 const id = (name: string) => gym.walls.find((w) => w.name === name)!.id;
 const who = (n: string) => ({ userId: n.toLowerCase(), displayName: n });
-export const layer = (name: string, tier: LayerStateDTO['tier'], n: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
-  key: `${id(name)}:${tier}`, unit: id(name), unitKind: 'wall', tier, holder: who(n), heldPct: 0.7, contested: false, fading: false,
-  standings: [{ ...who(n), live: 140 }, { ...who('Zed'), live: 90 }], ...o,
-});
+export const layer = (name: string, tier: LayerStateDTO['tier'], n: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => {
+  const holder = o.holder === undefined ? who(n) : o.holder;
+  // The default standings follow the final holder, so an overridden holder (e.g. the signed-in player) still leads them.
+  const standings = o.standings ?? [{ ...(holder ?? who(n)), live: 140 }, { ...who('Zed'), live: 90 }];
+  return { key: `${id(name)}:${tier}`, unit: id(name), unitKind: 'wall', tier, heldPct: 0.7, contested: false, fading: false, ...o, holder, standings };
+};
 /** The replay events with real layer keys from the gym fixture. */
 export const gymEvents = (): ReplayEvent[] =>
   EVENTS.map((e) => {
