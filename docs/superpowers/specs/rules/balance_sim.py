@@ -108,6 +108,7 @@ def run(seed, sc):
     holders, changes, crew_hist = {}, 0, []
     late_changes, false_bumps = 0, []
     crew_laps = collections.defaultdict(lambda: collections.defaultdict(float))
+    lap_refresh = collections.defaultdict(dict)
     sb_units_before_fix = 0
     sandbag_fix = None
     alpha = sc.get('alpha', 0.0)
@@ -128,7 +129,10 @@ def run(seed, sc):
                     crew_laps[key][p.id] += pts   # laps feed the crew's area output, never the wall race
                 else:
                     score[key][p.id] += pts
-                last[key][p.id] = day
+                if not lap or not sc.get('weekly_refresh'):
+                    last[key][p.id] = day
+                elif day - lap_refresh[key].get(p.id, -99) >= 7:   # a lap refreshes fade at most once a week
+                    last[key][p.id] = day; lap_refresh[key][p.id] = day
             # placement: level = 4th-highest grade ticked (60-day window covers the month)
             top = sorted((g for _, g in p.ticks), reverse=True)
             if len(top) >= 4 and top[3] > p.level:
@@ -240,5 +244,7 @@ if __name__ == '__main__':
     summary('recommended: laps 30% areas only, cross, a=1, beta=0.1, machine', {'cross': 1, 'alpha': 1, 'lap': .3, 'lap_area_only': 1, 'beta': .1, 'machine': 1}, runs)
     summary('recommended: laps 30% areas only, cross, a=1, beta=0.1', {'cross': 1, 'alpha': 1, 'lap': .3, 'lap_area_only': 1, 'beta': .1}, runs)
     summary('recommended: laps 30% areas only, cross, a=1, beta=0.2, machine', {'cross': 1, 'alpha': 1, 'lap': .3, 'lap_area_only': 1, 'beta': .2, 'machine': 1}, runs)
+    summary('chosen: laps 30% areas only, weekly lap refresh, cross, a=1, machine', {'cross': 1, 'alpha': 1, 'lap': .3, 'lap_area_only': 1, 'weekly_refresh': 1, 'machine': 1}, runs)
+    summary('chosen: laps 30% areas only, weekly lap refresh, cross, a=1', {'cross': 1, 'alpha': 1, 'lap': .3, 'lap_area_only': 1, 'weekly_refresh': 1}, runs)
     summary('laps at 30%, machine', {'machine': 1, 'lap': .3}, runs)
     summary('laps at 30%, machine, no diminishing returns', {'machine': 1, 'lap': .3, 'dr': False}, runs)

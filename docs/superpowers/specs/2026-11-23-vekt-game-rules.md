@@ -1,6 +1,6 @@
 # VEKT game rules
 
-Status: draft 1, 2026-11-23. Built from the brief, the flows and the rules backlog, then tested in a balance simulation over Silver Street's real climbs. Sections marked **Open** need the owner's call.
+Status: draft 1, 2026-11-23. Built from the brief, the flows and the rules backlog, then tested in a balance simulation over Silver Street's real climbs. Laps, the gym title and the bounty were decided with the owner on 2026-11-23.
 
 - Simulation: `rules/balance_sim.py`. Its last run is in `rules/balance_sim_output.txt`.
 - Each scenario ran 100 simulated months.
@@ -76,25 +76,25 @@ Points depend on the climb's grade relative to your level, not on the grade itse
 - Per-wall daily diminishing returns (100/100/70/50/35%…) **barely change territory**: the machine held 2.7 walls with it and 3.0 without. One-climb-once already stops grinding.
 - **Recommendation:** keep diminishing returns for laps and XP only, not first ticks. A 50-boulder session of new climbs then shows in full, which is what the brief asks for.
 
-## 4. Laps (Open)
+## 4. Laps (decided 2026-11-23)
 
-Laps decide whether output beyond your climbs-at-level counts. It's the hardest balance question the simulation found.
+**The problem.** A keen duo putting out as much as a crew of six (about 130 sends a week each) runs out of new climbs at their level within one to two weeks. If laps don't count after that, headcount wins by the back door: six people have six sets of unticked climbs.
 
-**The problem.** A keen duo putting out as much as a crew of six (about 130 sends a week each) runs out of new climbs at their level within one to two weeks. After that, their output earns nothing, so headcount wins by the back door: six people have six sets of unticked climbs. In the best setup without laps, the duo won 5 of 60 months.
+**The rule:**
+- A lap scores **30%** of its tick value, with diminishing returns (100/100/70/50/35%… per wall per day).
+- Laps score **toward your crew's areas only, never the wall race.**
+- A lap refreshes your fade on that wall **at most once a week**, so "Lap it again to keep it" still holds.
+
+**What the simulation tested:**
 
 | Option tested | Duo's month wins | Side effect |
 |---|---|---|
-| Laps don't score (current engine) | 5 of 60 | Output stops counting once you've ticked the set |
-| Laps score 30% everywhere | 14 of 60 | **One grinder holds 15 walls**; the median player holds 0.2 |
-| Laps score 30% for crew areas only | 21 of 100 | The machine still holds 12 walls, because laps keep its walls from fading |
+| Laps don't score (old engine) | 5 of 60 | Output stops counting once you've ticked the set |
+| Laps 30% everywhere | 14 of 60 | One grinder holds 15 walls; the median player holds 0.2 |
+| Laps 30%, crew areas only | 21 of 100 | Grinder holds 12 walls |
+| **Laps 30%, crew areas only, weekly refresh (chosen)** | **17 of 100** | **Grinder holds 11 walls** |
 
-**What the third row shows.** "Lap it again to keep it" (a lap refreshes your fade) is what lets a daily grinder hold everything they've ticked all month.
-
-**Proposal to decide:**
-- Laps score 30% (with the diminishing returns) **toward your crew's areas only**, never the wall race.
-- **A lap refreshes your fade on that wall at most once a week.**
-- This keeps the defend window, and the voice line "Lap it again to keep it" still holds. A grinder can no longer freeze the board.
-- The once-a-week refresh **is not simulated yet**. It's the next test once the direction is agreed.
+**Accepted: the grinder.** The simulated grinder (45 sends a session, 3 times a week) holds about 11 Prime walls under any fade rule. They have genuinely ticked every Prime climb at the gym, so that's earned map control, not a loophole. It's the "most wanted" case the wall bounty (section 6) is for. Watch it in the pilot.
 
 ## 5. Areas (the Crew lens)
 
@@ -123,16 +123,49 @@ Across divisions, the map also reads as one poster, which matches the Crew lens 
 
 **Rejected: overextension for individual players** (the same divisor on walls). Holders flipped back and forth: 700–1,160 changes a month against about 320. That's noise, not a battle.
 
-## 6. The gym title (Open)
+## 6. The gym title and the bounty (decided 2026-11-23)
 
-- **Proposed rule:** a crew holding **4 of 6 areas** (60%+) at month end is the gym holder. Then the board resets clean.
-- **Simulation:** with α = 1.0 and crew-only laps, someone takes the gym about 70% of months. **The crew of 6 takes it about 40% of the time.** Back to back, that's roughly 1 month in 6, which misses the brief's metric "no single crew holds the gym two months running".
-- Requiring 5 of 6 areas barely changes who wins; it only lowers how often anyone does.
+**Title:** a crew holding **4 of 6 areas** at month end is the gym holder. Then the board resets clean.
 
-**Levers to choose from** (not simulated yet):
-1. **Holder's handicap.** Last month's gym holder starts the next month as if holding one extra area, so overextension bites from day one. This works like a reigning-champion handicap.
-2. **Title needs a margin.** 4 of 6 areas *and* the most total output.
-3. **Accept it.** Let the pilot show whether a dominant crew is a problem in practice. Real crews may not be as balanced as the simulated one.
+**Back-to-back wins are allowed.**
+- In the simulation, the crew of 6 takes the gym about 40% of months.
+- The owner's rule: **don't punish the winners; give everyone else a reason to go after them.**
+- Holders' scoring is never touched. Overextension is the only drag on them, and it applies to every crew equally.
+- The brief's success metric "no single crew holds the gym two months running" is replaced by: **in bounty months, other crews go after the holders.**
+
+**The bounty** borrows from proven patterns:
+- Apex Legends' Kill Leader: the leader is publicly marked, and taking them down pays the taker.
+- Boxing's lineal title: you become champion by beating the champion.
+- The FA Cup's giant-killing: the upset is the story.
+
+### Crew bounty
+
+1. **When it goes up.** A crew wins the gym two months running. From the start of the next month, there's a bounty on them. It's announced once, as that month's opening headline on Map and the TV.
+2. **It grows with the streak.** Bounty level = the holders' consecutive titles minus 1. Level 1 after two titles, level 2 after three, and so on.
+3. **Taking an area off the bounty crew** pays every member of the taking crew (a solo climber is a crew of one):
+   - bonus XP: 250 × bounty level;
+   - a mark on their record: "Took Zones 6–12 off Low Tide."
+   - It pays once per area per crew per month, so flipping back and forth can't farm it.
+4. **Ending the run.** If the bounty crew doesn't win the gym that month, the bounty is **claimed** by the crew holding the most of their former areas at month end. Ties go to whoever took them first. Every member of that crew earns:
+   - a dated title: "Ended Low Tide's run, March 2027";
+   - an exclusive **bounty screen**: an earned finish, kept forever like the other earned finishes.
+   - The claim shows on the month poster and as the next month's TV headline.
+5. **Winners get theirs too.** Each extra consecutive month adds to the holders' permanent dynasty title ("Held the gym 3 months running"). A longer run means a bigger bounty and a bigger title to defend, so both sides have something to play for.
+
+### Wall bounty (individual)
+
+This extends the existing "dethrone (30+ days)" moment:
+- A wall held by the same climber for **30+ days** carries a bounty mark in the Me lens.
+- Taking it pays 150 bonus XP and counts toward a "Bounties claimed" record line and achievements.
+- The holder loses nothing beyond the wall. The scar stays private as before.
+
+**Not simulated.** A bounty changes who wants to climb where, not the scoring, so the simulation can't measure it. To read it in the pilot, compare the share of area flips that come off the bounty crew in bounty months with normal months.
+
+**Touches other docs:**
+- Voice lines: added to the voice doc.
+- Map headline, TV and month poster: as described above.
+- A bounty mark on the crew in Divisions' Crews view, and on walls in the Me lens.
+- The bounty screen and titles: for the rewards catalogue.
 
 ## 7. Settled numbers
 
@@ -152,12 +185,15 @@ Across divisions, the map also reads as one poster, which matches the Crew lens 
 | Crew size | Up to 6 (`CREW_MAX_MEMBERS` in shared is 8 and must change) |
 | Areas | Across divisions; 6 at Silver Street |
 | Overextension | α = 1.0 |
-| Gym title | 4 of 6 areas at month end (Open: repeat-winner lever) |
+| Laps | 30%, crew areas only; a lap refreshes fade once a week per wall |
+| Gym title | 4 of 6 areas at month end; back-to-back allowed |
+| Crew bounty | Goes up after 2 straight titles; level = streak − 1; 250 XP × level per area taken (once per area per crew per month); claiming it earns a dated title and the bounty screen |
+| Wall bounty | Wall held 30+ days by one climber; 150 XP to take it |
 | Month | Clean slate; titles and record stay |
 
-## 8. Next tests (after the open calls)
+## 8. Next tests (with real players)
 
-1. Once-a-week lap refresh, against the machine scenario.
-2. The chosen repeat-winner lever, over 2-month runs: how often does the same crew win twice?
-3. Lopsided gyms: one crew of 6 strong climbers vs everyone else.
-4. A quiet gym: 15 players instead of 40.
+The owner's call: the simulation has done its job for now. Real pilot numbers come next. Simulation runs still worth doing later:
+1. Lopsided gyms: one crew of 6 strong climbers vs everyone else.
+2. A quiet gym: 15 players instead of 40.
+3. Re-running everything on real pilot tick data in place of synthetic players.

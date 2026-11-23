@@ -39,6 +39,10 @@ A regular who's been on the wall for years: dry, understated and precise. The la
 | Set change | "Zone 10 got stripped. New set, new race." |
 | Empty profile | "No ticks yet. Everyone's a punter on day one." |
 | Map standing | "4 walls in your ink. Ana's got 6." |
+| Bounty goes up | "Low Tide's had the gym since February. Bounty's up." |
+| Area taken off the bounty crew | "Zones 6–12 off Low Tide. Bounty paid." |
+| Bounty claimed | "Low Tide's run ended in March. Your crew ended it." |
+| Wall bounty | "Ana's held Arch for 34 days. Someone should do something about that." |
 
 ## Rejected
 
