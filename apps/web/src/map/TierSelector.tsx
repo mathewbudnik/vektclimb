@@ -1,5 +1,6 @@
 import { TIERS } from '@vekt/shared/tiers';
 import { motion } from 'motion/react';
+import { useRef } from 'react';
 import { pressFeedback } from '../design/haptics';
 import type { TierName } from './model';
 
@@ -14,18 +15,36 @@ const SPRING = { type: 'spring', stiffness: 1000, damping: 42 } as const;
 
 const title = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-/** The tier whose climbs and layers the map shows: four plain names, the active one underlined. */
+/**
+ * The tier whose climbs and layers the map shows: four plain names, the active one underlined.
+ * A radio group as the ARIA pattern has it: the checked radio is the one tab stop, and the arrow
+ * keys move to the next or previous tier, selecting it as they go.
+ */
 export function TierSelector({ tier, onChange, bands }: Props) {
+  const radios = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation(); // the arrows turn the map elsewhere: not from here
+    const next = (TIERS.indexOf(tier) + step + TIERS.length) % TIERS.length;
+    onChange(TIERS[next]!);
+    radios.current[next]?.focus();
+  };
   return (
-    <div role="radiogroup" aria-label="Tier" className="grid grid-cols-4">
-      {TIERS.map((t) => {
+    <div role="radiogroup" aria-label="Tier" className="grid grid-cols-4" onKeyDown={onKeyDown}>
+      {TIERS.map((t, i) => {
         const on = t === tier;
         return (
           <button
             key={t}
+            ref={(el) => {
+              radios.current[i] = el;
+            }}
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={on ? 0 : -1}
             onPointerDown={(e) => {
               e.stopPropagation();
               pressFeedback('tick');

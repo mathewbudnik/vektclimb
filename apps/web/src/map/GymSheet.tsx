@@ -3,7 +3,7 @@ import { TIERS } from '@vekt/shared/tiers';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { areaName } from './areaName';
-import { OfflineNotice } from './OfflineNotice';
+import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box, TierName } from './model';
 import type { Viewer } from './print';
 import { PANEL_W, useWide } from './WallSheet';
@@ -24,7 +24,7 @@ export function gymFreeRect([w, h]: [number, number]): Box {
   return isWide() ? [0, 64, w - PANEL_W, h - 40] : [0, 64, w, h * (1 - GYM_SHEET_FRAC)];
 }
 
-const INK = { c: 'text-[#2B59C3]', v: 'text-[#E84A27]', k: '' } as const;
+const INK = { c: 'text-[#2B59C3]', v: 'text-[var(--ink-vermilion-text)]', k: '' } as const;
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
 function Parts({ parts }: { parts: Part[] }) {
@@ -139,11 +139,14 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
             </p>
           )}
         </div>
-        {offline ? (
-          <Enter reduced={reduced}>
-            <OfflineNotice since={offline.since} onRetry={offline.onRetry} />
-          </Enter>
-        ) : (
+        <OfflineSlot>
+          {offline && (
+            <Enter reduced={reduced}>
+              <OfflineNotice since={offline.since} onRetry={offline.onRetry} />
+            </Enter>
+          )}
+        </OfflineSlot>
+        {offline ? null : (
           territory && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
@@ -200,7 +203,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
   return (
     <>
       <header className="shrink-0 px-4 pt-1 pb-2 lg:px-6 lg:pt-4">
-        {offline && <OfflineNotice short since={offline.since} onRetry={offline.onRetry} />}
+        <OfflineSlot>{offline && <OfflineNotice short since={offline.since} onRetry={offline.onRetry} />}</OfflineSlot>
         <button type="button" data-all-areas onClick={() => onArea(null)} className={`${TEXT_ACTION} -ml-2`}>
           All areas
         </button>

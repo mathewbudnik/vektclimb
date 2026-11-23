@@ -90,7 +90,7 @@ export function holdName(hex: string): string {
   return HOLD_NAMES.reduce((best, h) => (dist(h) < dist(best) ? h : best))[0];
 }
 
-const INK_CLASS = { c: 'text-[#2B59C3]', v: 'text-[#E84A27]' } as const;
+const INK_CLASS = { c: 'text-[#2B59C3]', v: 'text-[var(--ink-vermilion-text)]' } as const;
 
 /** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
 function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
@@ -164,7 +164,9 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, ban
         'h-[62%] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l',
       ].join(' ')}
     >
-      {notice && <div className="shrink-0 px-4 pt-2 lg:px-6 lg:pt-4">{notice}</div>}
+      <div role="status" data-offline-slot className={notice ? 'shrink-0 px-4 pt-2 lg:px-6 lg:pt-4' : undefined}>
+        {notice}
+      </div>
       {/* Keyed by wall: switching walls starts with fresh marks and refocuses the name. */}
       <SheetContent
         key={wall.id}

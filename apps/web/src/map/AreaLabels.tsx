@@ -1,6 +1,9 @@
 import { COLOR } from './print';
 import { AREA_FONT, type PlacedArea } from './areaPlacement';
 
+/** Words print in the text vermilion (darker, for contrast); fills and dots keep COLOR. */
+const TEXT = { ...COLOR, v: 'var(--ink-vermilion-text)' } as const;
+
 /**
  * Area names above their clusters: Hanken 600 in the holder's ink (cobalt for you and your crew,
  * vermilion for anyone else, plain ink when open) on a paper halo. No box. A tap selects the area.
@@ -39,7 +42,7 @@ export function AreaLabels({
               y={l.y}
               fontSize={AREA_FONT}
               fontWeight={600}
-              fill={COLOR[ink.get(l.id) ?? 'k']}
+              fill={TEXT[ink.get(l.id) ?? 'k']}
               stroke="var(--bg)"
               strokeWidth={3}
               strokeLinejoin="round"

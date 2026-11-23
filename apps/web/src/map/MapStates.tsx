@@ -85,7 +85,7 @@ export function StillLoading() {
     return () => clearTimeout(t);
   }, []);
   return (
-    <p data-still-loading aria-live="polite" className="mt-1 min-h-[21px] text-[15px] leading-[1.4] text-fg-muted">
+    <p data-still-loading className="mt-1 min-h-[21px] text-[15px] leading-[1.4] text-fg-muted">
       {late ? 'Still loading the map' : ''}
     </p>
   );

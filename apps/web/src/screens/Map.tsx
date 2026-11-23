@@ -18,7 +18,7 @@ import { areaName } from '../map/areaName';
 import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { BUNDLED_FLOOR, FloorOnly, StatePanel, StillLoading, floorFromLines } from '../map/MapStates';
-import { OfflineNotice } from '../map/OfflineNotice';
+import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
@@ -174,7 +174,9 @@ export function MapScreen() {
       <div className="relative h-full overflow-hidden">
         <FloorOnly floor={BUNDLED_FLOOR} />
         <StatePanel name={BUNDLED_FLOOR.name} busy>
-          <StillLoading />
+          <OfflineSlot>
+            <StillLoading />
+          </OfflineSlot>
         </StatePanel>
       </div>
     );
@@ -183,7 +185,9 @@ export function MapScreen() {
       <div className="relative h-full overflow-hidden">
         <FloorOnly floor={BUNDLED_FLOOR} />
         <StatePanel name={BUNDLED_FLOOR.name}>
-          <OfflineNotice since={null} onRetry={retry} />
+          <OfflineSlot>
+            <OfflineNotice since={null} onRetry={retry} />
+          </OfflineSlot>
         </StatePanel>
       </div>
     );

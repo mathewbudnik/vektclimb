@@ -29,6 +29,8 @@
   --hair-strong: oklch(19.13% 0 0 / 0.28);
   --grid: oklch(19.13% 0 0 / 0.07);
   --ink-ink: var(--ink);
+  /* Vermilion as text: the same hue, darkened to 4.79:1 on paper (the fill is 3.47:1, too thin for words). */
+  --ink-vermilion-text: #C73513; /* oklch(55% 0.187 33.84): the vermilion hue, darkened */
 }
 
 :root[data-theme="obsidian"] {
@@ -40,6 +42,7 @@
   --hair-strong: oklch(96.35% 0.0067 97.35 / 0.32);
   --grid: oklch(96.35% 0.0067 97.35 / 0.06);
   --ink-ink: var(--paper);
+  --ink-vermilion-text: var(--vermilion); /* on obsidian the fill is already light enough */
 }
 
 :root {
