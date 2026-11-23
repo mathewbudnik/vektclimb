@@ -95,6 +95,23 @@ The original reference (`design-refs/app-screens-topography-stack-ribbon.jpg`) w
 - **The split of jobs:** MAP answers *where* the battle is, and Divisions answers *where you stand and how high you can go*.
 - **Possible later:** swipe sideways through past months (the archive).
 
+## Flow 5: First open (agreed)
+
+**When:** a new climber opens VEKT, probably from a QR code at the gym or a friend's link.
+**Feel:** "This is my gym, and I want my colour on it," before being asked for anything. No menu fatigue: get them onto the map fast.
+
+1. The map opens straight away, signed out, showing the gym in everyone's inks, the top 3 and a headline.
+2. **Sign-in is asked for only at the first action** (a tick, or anything else that writes). Google or email.
+3. Age check (13+) and a display name.
+4. **"What do you usually send?"** The answer sets a provisional division: "We'll sort out where you really climb from your ticks."
+5. **First tick, guided by first-time tooltips.** The tooltips disappear once the player has been through the flow.
+6. **The ink is earned at the first wall** (the Pokémon GO pattern):
+   - until then, ticks print in plain house ink;
+   - from day one, a locked "Your ink unlocks with your first wall" slot is visible on the profile, so it's obvious early;
+   - the first wall opens the ink and screen picker, which previews the choice on that wall;
+   - earned inks show as locked, along with what unlocks them.
+7. Crews, the Kaya link and the how-to appear only when they're relevant.
+
 ## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
 
 - **Level from sends.** The level is calculated from your sends, never declared. The rough grade given at sign-up is provisional. Existing engine rules:
