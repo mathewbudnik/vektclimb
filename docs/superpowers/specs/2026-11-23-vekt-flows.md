@@ -134,6 +134,22 @@ The original reference (`design-refs/app-screens-topography-stack-ribbon.jpg`) w
 - **Crew colour** is chosen separately. It is what prints on the map in the crew lens.
 - **Banner builder.** It starts from about 10 presets built from Swiss architecture and Bauhaus shapes. The leader customises one with a shape picker, a style picker and a colour picker. There's no image upload. This is where the abstract shape language lives. It is a later build, not part of the pilot's first slice.
 
+## Flow 7: Unlock a reward (agreed)
+
+**Feel:** "I earned that, and not everyone has it."
+
+1. **Earn it.** What unlocks what is set in the rewards catalogue (planning step 5).
+2. **The moment follows the rarity ladder:**
+   - a common unlock is a line in the sentence;
+   - a rare ink or title card gets a card that stays until dismissed.
+3. **Equip it from the profile locker.** Everything earned is there. Everything not earned shows locked, with how to get it.
+4. **Others see it** on your walls (ink, screen, finish) and next to your name in the standings (title).
+
+**Permanence (the Overwatch model):**
+- Earned things are never taken away: inks, screens, banners, past-season rewards.
+- Titles are dated and permanent: "Gym holder, November 2026."
+- Only the live "top right now" finish (e.g. the animated gym-holder screen) shows while the spot is held.
+
 ## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
 
 - **Level from sends.** The level is calculated from your sends, never declared. The rough grade given at sign-up is provisional. Existing engine rules:
