@@ -66,7 +66,7 @@ test('sign in → profile with 13+ gate → skip Kaya → 3 how-to panels → MA
   await form.getByLabel('KEY').fill('right-key');
   await form.getByRole('button', { name: 'SIGN IN' }).click();
 
-  await expect(page.getByRole('heading', { name: 'PROFILE' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
   const profile = page.getByRole('form', { name: 'Profile' });
   await expect(profile.getByLabel('DISPLAY NAME')).toHaveValue('Moss Back');
   await profile.getByLabel('BIRTH YEAR').fill(String(new Date().getUTCFullYear() - 12));
@@ -104,7 +104,7 @@ test('signed in with no profile: onboarding opens at the profile step with an em
   Object.assign(s, { signedIn: true, name: '', birthYear: null });
   await page.goto('/profile');
   await page.getByRole('link', { name: 'FINISH PROFILE' }).click();
-  await expect(page.getByRole('heading', { name: 'PROFILE' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Profile' }).getByLabel('DISPLAY NAME')).toHaveValue('');
 });
 

@@ -5,6 +5,7 @@ type FrameProps = {
   children?: ReactNode;
 };
 
+/** Still used by the TV screen, which Task 4 clears. The shell itself draws no crosshairs. */
 export function Crosshair({ className }: { className: string }) {
   return (
     <svg
@@ -17,23 +18,13 @@ export function Crosshair({ className }: { className: string }) {
   );
 }
 
-/**
- * The drafting sheet every screen sits on: a hairline border with crosshair
- * registration marks centered on its four corners, the `VEKT // SST` slug,
- * and the screen title set large in condensed Archivo.
- */
+/** The sheet every screen sits on: a hairline border, the screen title, and the gym's short name. */
 export function Frame({ title, children }: FrameProps) {
   return (
     <section className="relative flex min-h-0 flex-1 flex-col border border-hair">
-      <Crosshair className="-top-[9px] -left-[9px]" />
-      <Crosshair className="-top-[9px] -right-[9px]" />
-      <Crosshair className="-bottom-[9px] -left-[9px]" />
-      <Crosshair className="-right-[9px] -bottom-[9px]" />
-      <header className="flex items-end justify-between gap-4 border-b border-hair px-4 pt-4 pb-3 lg:px-8 lg:pt-6 lg:pb-5">
-        <h1 className="vekt-display text-[64px] lg:text-[136px]">{title}</h1>
-        <p className="vekt-mono pb-1 text-[11px] tracking-[0.08em] text-fg-muted lg:pb-3 lg:text-[13px]">
-          VEKT // SST
-        </p>
+      <header className="flex items-baseline justify-between gap-4 border-b border-hair px-4 pt-4 pb-3 lg:px-8 lg:pt-6 lg:pb-5">
+        <h1 className="vekt-display text-[40px] leading-none lg:text-[72px]">{title}</h1>
+        <p className="text-sm text-fg-muted">SST</p>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
     </section>

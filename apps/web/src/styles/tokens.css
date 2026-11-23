@@ -62,9 +62,9 @@
   --color-hair: var(--hair);
   --color-hair-strong: var(--hair-strong);
 
-  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, sans-serif;
-  --font-display: "Archivo Variable", "Archivo", ui-sans-serif, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+  --font-display: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "Hanken Grotesk", system-ui, sans-serif;
 
   --radius-xs: 1px;
   --radius-sm: 2px;
@@ -115,31 +115,19 @@
 
   .vekt-display {
     font-family: var(--font-display);
-    font-stretch: 72%;
-    font-weight: 760;
+    font-stretch: normal;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 0.86;
   }
   .vekt-mono {
     font-family: var(--font-mono);
-    font-feature-settings: "zero" 1;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
   }
 }
 
 @layer components {
-  /* MAP is set in Hanken Grotesk alone: the display and mono classes give way inside it. */
-  .map-print,
-  .map-print .vekt-display,
-  .map-print .vekt-mono {
-    font-family: "Hanken Grotesk", system-ui, sans-serif;
-    font-stretch: 100%;
-    font-feature-settings: normal;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: normal;
-  }
-  .map-print .vekt-display {
-    font-weight: 600;
-  }
   /* MAP first draw: the walls wait, hidden, until the load-in starts them. */
   [data-loadin="pending"] [data-layer="base"] [data-walls] {
     visibility: hidden;

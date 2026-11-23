@@ -3,9 +3,6 @@ import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import '@fontsource/hanken-grotesk/400.css';
-import '@fontsource/hanken-grotesk/500.css';
-import '@fontsource/hanken-grotesk/600.css';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { useMe } from '../session';
@@ -289,8 +286,8 @@ export function MapScreen() {
   }
 
   return (
-    <div data-map-root className="map-print flex min-h-0 flex-1 flex-col">
-      <Frame title="MAP">{body}</Frame>
+    <div data-map-root className="flex min-h-0 flex-1 flex-col">
+      <Frame title="Map">{body}</Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}
       <div
         aria-hidden="true"

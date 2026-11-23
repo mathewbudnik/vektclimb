@@ -6,10 +6,10 @@ export type Theme = 'paper' | 'obsidian';
 
 /** Exactly four tabs (spec §4.2). Logging lives in the wall sheet, never here. */
 export const TABS = [
-  { to: '/', label: 'MAP', theme: 'paper' },
-  { to: '/stack', label: 'STACK', theme: 'obsidian' },
-  { to: '/crew', label: 'CREW', theme: 'paper' },
-  { to: '/profile', label: 'PROFILE', theme: 'paper' },
+  { to: '/', label: 'Map', theme: 'paper' },
+  { to: '/stack', label: 'Stack', theme: 'obsidian' },
+  { to: '/crew', label: 'Crew', theme: 'paper' },
+  { to: '/profile', label: 'Profile', theme: 'paper' },
 ] as const satisfies readonly { to: string; label: string; theme: Theme }[];
 
 /** `/crew/` and `/crew` are the same route. */
@@ -27,8 +27,8 @@ export function themeForPath(pathname: string): Theme {
 const SPRING = { type: 'spring', stiffness: 1000, damping: 42 } as const;
 
 /**
- * Bottom bar on phones, left rail from `lg`. The active tab is a solid block of
- * the surface's ink that springs between cells, like a selector switch.
+ * Bottom bar on phones, left rail from `lg`. The active tab is set in ink with a
+ * 2 px underline that springs between tabs, the same slide as the tier selector.
  */
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -41,26 +41,26 @@ export function TabBar() {
         {TABS.map((tab) => {
           const active = isTabActive(pathname, tab.to);
           return (
-            <li key={tab.to} className="border-l border-hair first:border-l-0 lg:border-b lg:border-l-0 lg:first:border-t">
+            <li key={tab.to}>
               <Link
                 to={tab.to}
                 aria-current={active ? 'page' : undefined}
                 onPointerDown={() => pressFeedback('tick')}
                 className={[
-                  'vekt-press relative flex h-16 items-center justify-center lg:h-20 lg:justify-start lg:px-8',
-                  active ? 'text-bg' : 'text-fg-muted hover:text-fg',
+                  'vekt-press flex h-14 items-center justify-center lg:h-14 lg:justify-start lg:px-8',
+                  active ? 'text-fg' : 'text-fg-muted hover:text-fg',
                 ].join(' ')}
               >
-                {active && (
-                  <motion.span
-                    layoutId="tab-active"
-                    transition={SPRING}
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-fg"
-                  />
-                )}
-                <span className="vekt-display relative text-[17px] tracking-[0.04em] lg:text-[22px]">
+                <span className="relative py-2 text-[15px] font-semibold">
                   {tab.label}
+                  {active && (
+                    <motion.span
+                      layoutId="tab-active"
+                      transition={SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-fg"
+                    />
+                  )}
                 </span>
               </Link>
             </li>

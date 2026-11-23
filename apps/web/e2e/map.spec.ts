@@ -196,7 +196,7 @@ test('reduced motion turns off the press compression', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await serveGym(page);
   await page.goto('/');
-  const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'STACK' });
+  const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Stack' });
   const box = (await tab.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
