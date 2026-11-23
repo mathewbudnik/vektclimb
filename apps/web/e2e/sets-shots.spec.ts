@@ -2,6 +2,7 @@ import { test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LayerStateDTO } from '@vekt/shared';
 import { renderRecapCard } from '../../worker/src/recap/card';
+import { waitForMapReady } from './ready';
 
 // Checkpoint 07 screenshots (fresh, stripped, Feature/FA, recap). Opt-in: SHOTS=1 npx playwright test sets-shots
 test.skip(!process.env.SHOTS, 'set SHOTS=1 to write checkpoint screenshots');
@@ -54,6 +55,7 @@ async function setup(page: Page, path = '/') {
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
   await page.goto(path);
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+  await waitForMapReady(page);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(700);
 }

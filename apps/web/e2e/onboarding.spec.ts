@@ -1,6 +1,7 @@
 import { ZERO_PROFILE } from './profile.fixture';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { waitForMapReady } from './ready';
 
 // Onboarding against mocked API responses: a tiny in-test session that the auth calls mutate.
 const gym = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -124,6 +125,7 @@ test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed 
 test('wall sheet: signed out, LOG stays off and SIGN IN TO LOG goes to onboarding', async ({ page }) => {
   await mockApi(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = page.locator('[data-layer="base"] [data-wall-id]').first();
   await wall.focus();
   await page.keyboard.press('Enter');

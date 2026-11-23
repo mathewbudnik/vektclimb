@@ -1,6 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LayerStateDTO, LiveMessage } from '@vekt/shared';
+import { waitForMapReady } from './ready';
 
 // The live map: layer states from a mocked /state, then a mocked GymRoom socket that flips a holder.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -83,6 +84,7 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   await serve(page);
   const ws = await socket(page, LAYERS);
   await page.goto('/');
+  await waitForMapReady(page);
   const arch = page.locator(`[data-layer="base"] [data-wall-id="${wallId('Arch')}"]`);
   await expect(arch).toHaveAttribute('data-mood', 'held');
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '0');
@@ -98,19 +100,20 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, base 55% contested');
   // The wipe is over inside 600 ms.
-  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
+  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900, intervals: [50, 100] }).toBe('0'); // poll often: the default backs off to 500 ms and gives up before the next try
 });
 
 test('switching tier does not replay an old flip', async ({ page }) => {
   await serve(page);
   const ws = await socket(page, LAYERS);
   await page.goto('/');
+  await waitForMapReady(page);
   const arch = page.locator(`[data-layer="base"] [data-wall-id="${wallId('Arch')}"]`);
   await expect(arch).toHaveAttribute('data-mood', 'held');
   const before = LAYERS[0]!;
   ws().send(JSON.stringify({ type: 'diff', diffs: [{ key: before.key, before, after: layer(wallId('Arch'), 'Bo'), flipped: true }] } satisfies LiveMessage));
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
-  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
+  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900, intervals: [50, 100] }).toBe('0'); // poll often: the default backs off to 500 ms and gives up before the next try
 
   await page.getByRole('radio', { name: /^Core/ }).click();
   await page.getByRole('radio', { name: /^Base/ }).click();

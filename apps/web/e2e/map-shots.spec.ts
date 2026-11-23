@@ -2,6 +2,7 @@ import { test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { CREW, ME_IN_CREW, layer, mockCrew, mockMap } from './crew.fixture';
+import { waitForMapReady } from './ready';
 
 // MAP checkpoint screenshots. Opt-in: SHOTS=1 npx playwright test map-shots
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -62,6 +63,7 @@ test('shot hover', async ({ page }) => {
 test('shot sheet', async ({ page }) => {
   await serve(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = gym.walls.find((w) => w.name === 'Arch')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -116,6 +118,7 @@ test('shot turned', async ({ page }) => {
     layer('Portside', 'BASE', 'Rival', { contested: true }),
   ]);
   await page.goto('/');
+  await waitForMapReady(page);
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
   await page.locator('[data-map-viewport]').focus();
   await page.keyboard.press('ArrowRight');
@@ -140,6 +143,7 @@ test('shot wall', async ({ page }) => {
     layer('Arch', 'CORE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
   ]);
   await page.goto('/');
+  await waitForMapReady(page);
   await page.getByRole('radio', { name: /Core/ }).click();
   const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
@@ -163,6 +167,7 @@ test('shot chrome', async ({ page }) => {
     layer('Portside', 'BASE', 'Rival', { contested: true }),
   ]);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');

@@ -2,6 +2,7 @@ import { test, type Page, type TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { mockAreas, territoryState, wallsIn } from './areas.fixture';
+import { waitForMapReady } from './ready';
 
 // MAP states checkpoint screenshots. Opt-in: SHOTS=1 npx playwright test map-states-shots
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -47,6 +48,7 @@ test('shot offline with a cached map', async ({ page }, info) => {
 test('shot offline with a wall sheet open', async ({ page }) => {
   await mockAreas(page);
   await page.goto('/');
+  await waitForMapReady(page);
   await page.locator(walls).first().waitFor();
   await page.waitForTimeout(2500);
   const arch = gym.walls.find((w) => w.name === 'Arch')!;

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { CREW, ME_IN_CREW, layer, mockCrew, mockMap } from './crew.fixture';
 import { mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
+import { waitForMapReady } from './ready';
 
 // The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -147,6 +148,7 @@ test('tapping a wall glides the camera to it and drops the other walls back to 3
 test('tapping a climb row lights its tick on the wall', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = bigWall();
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -313,6 +315,7 @@ test('offline with no cache shows the floor and Try again', async ({ page }) => 
 test('a wall sheet says why the walls dimmed, and Try again restores', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = bigWall();
   await expect(page.locator(`${WALLS} > [data-wall-id="${wall.id}"]`)).toBeAttached();
   await expect(page.locator(WALLS)).not.toHaveAttribute('style', /visibility/, { timeout: 6000 });
@@ -509,6 +512,7 @@ test('a drag that starts on a wall pans and does not select', async ({ page }) =
 test('turning the map keeps every wall drawn', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const walls = page.locator('[data-layer="base"] [data-wall-id]');
   await expect(walls).toHaveCount(gym.walls.length);
   const vp = page.locator('[data-map-viewport]');
@@ -536,6 +540,7 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
   const page = await ctx.newPage();
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   const vp = page.locator('[data-map-viewport]');
   const cdp = await ctx.newCDPSession(page);
@@ -553,6 +558,7 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
   const twisted = await drawing(page);
 
   await page.reload();
+  await waitForMapReady(page);
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await vp.focus();
   await page.keyboard.press('ArrowRight');
@@ -566,6 +572,7 @@ test('a selected wall turns with the map: its lifted copy stays on the wall', as
   test.skip(info.project.name === 'mobile', 'the phone sheet holds the map inert');
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = bigWall();
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -592,6 +599,7 @@ test('reduced motion: interrupting the snap cross-fade never leaves the map dim'
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const walls = page.locator('[data-layer="base"] [data-wall-id]');
   await expect(walls).toHaveCount(gym.walls.length);
   const vp = page.locator('[data-map-viewport]');
@@ -611,6 +619,7 @@ test('reduced motion: interrupting the snap cross-fade never leaves the map dim'
 test('a turned map still hovers, selects and lifts its walls', async ({ page }, info) => {
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   const vp = page.locator('[data-map-viewport]');
   await vp.focus();
@@ -675,6 +684,7 @@ test('a re-render in the middle of a wheel zoom still commits it', async ({ page
 test('the sheet takes focus, gives it back to the wall, and holds the map inert on phones', async ({ page }, info) => {
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = bigWall();
   const el = page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`);
   await el.focus();
@@ -696,6 +706,7 @@ test('the sheet takes focus, gives it back to the wall, and holds the map inert 
 test('switching walls resets the chip marks', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
+  await waitForMapReady(page);
   const [a, b] = gym.walls;
   await page.locator(`[data-layer="base"] [data-wall-id="${a!.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -724,10 +735,13 @@ test('draws a floor zone for every wall that has one', async ({ page }) => {
 
 test('a wall without a zone renders and opens', async ({ page }) => {
   await serveGym(page);
-  await page.goto('/');
   const bare = gym.walls.filter((w) => w.zone === null);
   expect(bare.length).toBeGreaterThan(0);
   for (const wall of bare) {
+    // A fresh map for each: opening a wall frames the camera on it, and where that glide has got to when the sheet
+    // closes decides whether the next wall is still in view.
+    await page.goto('/');
+    await waitForMapReady(page);
     await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
     const p = await wallHitPoint(page, wall.id);
     expect(p, `a point where ${wall.name} is hit`).not.toBeNull();
@@ -858,6 +872,7 @@ test('holder ink survives a turn, by keys and by twist', async ({ page }, info) 
     layer('Portside', 'BASE', 'Rival', { contested: true }),
   ]);
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = (name: string) => page.locator(`[data-layer="base"] [data-wall-id="${gym.walls.find((w) => w.name === name)!.id}"]`);
   const dense = (name: string, ink: string) => wall(name).locator(`[data-dense][fill="url(#ht-d-${ink})"]`);
   await expect(dense('Arch', 'c').first()).toBeAttached();
@@ -1048,7 +1063,7 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(43, 89, 195)');
   const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!;
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveText('Ana');
-  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(232, 74, 39)');
+  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(199, 53, 19)'); // the text vermilion
   const zone2 = gym.walls.find((w) => w.name === 'Zone 2')!;
   await expect(page.locator(`[data-area-wall="${zone2.id}"] [data-contested]`)).toHaveText('Contested: Ada 5, you 3');
   const zone3 = gym.walls.find((w) => w.name === 'Zone 3')!;
@@ -1110,7 +1125,7 @@ test('area names print above their clusters in the holder ink, as plain Hanken t
     expect(l.size).toBe('11');
     expect(l.halo).toBe('stroke');
     expect(l.text).not.toContain('/');
-    if (l.id === BIG) expect(l.fill).toBe('rgb(232, 74, 39)'); // Ana: vermilion
+    if (l.id === BIG) expect(l.fill).toBe('rgb(199, 53, 19)'); // Ana: vermilion, the text token
     if (l.id === 'sst-r4488') expect(l.fill).toBe('rgb(43, 89, 195)'); // your crew: cobalt
     if (l.id === 'sst-r4490') expect(l.fill).toBe('rgb(20, 20, 20)'); // open: ink
   }
@@ -1189,4 +1204,177 @@ test('a territory message on the live socket updates the gym sheet and the area 
   // A phone has room for fewer names; where this one is printed it is now your ink.
   const big = page.locator(`[data-area-labels] [data-area-id="${BIG}"]`);
   if (await big.count()) await expect(big).toHaveAttribute('data-ink', 'c');
+});
+
+// ----- final review fixes -----
+
+/** The mean opacity of a spread of the walls' halftone ink, every frame from when the load-in starts printing it. */
+async function sampleInk(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<{ loadinGone: number; mean: number[] }>((resolve) => {
+        const mean: number[] = [];
+        let loadinGone = -1;
+        const tick = () => {
+          const all = [...document.querySelectorAll('[data-layer="base"] [data-walls] [data-p]')];
+          const step = Math.max(1, Math.floor(all.length / 240));
+          const some = all.filter((_, i) => i % step === 0);
+          if (some.length) mean.push(some.reduce((n, e) => n + Number(getComputedStyle(e).opacity), 0) / some.length);
+          if (loadinGone < 0 && some.length && !document.querySelector('[data-loadin]')) loadinGone = mean.length - 1;
+          if (loadinGone >= 0 && mean.length - loadinGone > 45) return resolve({ loadinGone, mean });
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+}
+
+test('the load-in ink is not cut short when the sheet follows it', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const { loadinGone, mean } = await sampleInk(page);
+  // The sheet follows as the ink starts (`data-loadin` clears). The first frames after that are still faint, and
+  // the fade then passes through the values in between: it is not jumped to full on the render that reveals the sheet.
+  const after = mean.slice(loadinGone);
+  expect(after[0]!).toBeLessThan(0.5);
+  expect(after.some((m) => m > 0.1 && m < 0.9)).toBe(true);
+  expect(after[after.length - 1]!).toBeGreaterThan(0.99);
+});
+
+test('reduced motion: the whole drawing fades in over 150 ms, and a stale toggle during it is kept', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveGym(page);
+  await page.goto('/');
+  const seen = await page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const out: number[] = [];
+        const t0 = performance.now();
+        const tick = () => {
+          const g = document.querySelector('[data-layer="base"] [data-walls]');
+          if (g && !document.querySelector('[data-loadin]')) out.push(Number(getComputedStyle(g).opacity));
+          if (performance.now() - t0 > 4000 || out.length > 20) return resolve(out);
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  expect(seen.some((o) => o > 0 && o < 1)).toBe(true);
+  expect(seen[seen.length - 1]).toBe(1);
+  await expect(page.locator(WALLS)).toHaveCSS('opacity', '1');
+  await expect(page.locator(WALLS)).not.toHaveAttribute('style', /--load\s*:/);
+});
+
+test('the held glyph prints in the wall\'s own ink: cobalt for yours, vermilion for anyone else\'s', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  const fill: Record<string, string> = { c: 'var(--ink-cobalt)', v: 'var(--ink-vermilion)' };
+  let checked = 0;
+  for (const name of ['Arch', 'Zone 1']) {
+    const id = gym.walls.find((w) => w.name === name)!.id;
+    const glyph = page.locator(`[data-label="tag"][data-wall-id="${id}"] [data-state-glyph="held"] rect`).first();
+    if (!(await glyph.count())) continue; // a phone has no room for every tag
+    const ink = await page.locator(`${WALLS} > [data-wall-id="${id}"] [data-fk]`).first().getAttribute('data-ink');
+    expect(['c', 'v']).toContain(ink);
+    await expect(glyph).toHaveAttribute('fill', fill[ink!]!);
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(0);
+  // Someone else's wall is vermilion, so the glyph is not the old always-cobalt square.
+  const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!.id;
+  const g1 = page.locator(`[data-label="tag"][data-wall-id="${zone1}"] [data-state-glyph="held"] rect`).first();
+  if (await g1.count()) await expect(g1).toHaveAttribute('fill', fill.v!);
+});
+
+test('the offline notice lives in a status region that was there before it', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  const slot = page.locator('[data-offline-slot]').first();
+  await expect(slot).toHaveAttribute('role', 'status');
+  await expect(slot).toBeEmpty();
+  const before = await slot.elementHandle();
+  await page.unroute('**/api/gyms/sst');
+  await dropGym(page);
+  await comeBack(page);
+  await expect(page.getByText(/Can.t reach VEKT/)).toBeVisible({ timeout: 10_000 });
+  // The same region, now holding the text: a screen reader announces what lands in a region it already has.
+  expect(await before!.evaluate((el) => el.isConnected && /Can.t reach VEKT/.test(el.textContent ?? ''))).toBe(true);
+});
+
+test('the tier selector is one tab stop, and the arrow keys move and select', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  const radios = page.getByRole('radio');
+  const name = (t: string) => page.getByRole('radio', { name: new RegExp(`^${t}`) });
+  await expect(radios).toHaveCount(4);
+  await expect(name('Base')).toHaveAttribute('tabindex', '0');
+  for (const t of ['Core', 'Prime', 'Apex']) await expect(name(t)).toHaveAttribute('tabindex', '-1');
+  await name('Base').focus();
+  const angle = await page.locator('[data-map-viewport]').getAttribute('data-angle');
+  await page.keyboard.press('ArrowRight');
+  await expect(name('Core')).toHaveAttribute('aria-checked', 'true');
+  await expect(name('Core')).toBeFocused();
+  await expect(name('Core')).toHaveAttribute('tabindex', '0');
+  await expect(name('Base')).toHaveAttribute('tabindex', '-1');
+  await page.keyboard.press('ArrowDown');
+  await expect(name('Prime')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  await expect(name('Base')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowLeft'); // wraps to the last
+  await expect(name('Apex')).toBeFocused();
+  await expect(name('Apex')).toHaveAttribute('aria-checked', 'true');
+  // The arrows were the selector's: the map did not turn.
+  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', angle!);
+  // And Tab leaves the group in one step.
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe('radio');
+});
+
+test('wide: tapping an area name with a wall sheet open glides to the area, and closing the wall re-frames that area', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1024, 'the map stays live beside the sheet on wide screens only');
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.waitForTimeout(500);
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Arch' })).toBeVisible();
+  await page.waitForTimeout(900);
+  // Zoom back out (the player's own move) so area names are on the map beside the sheet, then tap one.
+  await page.mouse.move(600, 500);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(500);
+  const onWallOut = await stageView(page);
+  const labels = page.locator('[data-area-labels] [data-area-id]');
+  await expect(labels.first()).toBeAttached();
+  const id = (await labels.first().getAttribute('data-area-id'))!;
+  const b = (await labels.first().locator('text').boundingBox())!;
+  await startRecording(page);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(900);
+  const rec = await stopRecording(page);
+  expect(new Set(rec.map((r) => r.cam)).size).toBeGreaterThan(6); // a glide, not a jump
+  const inArea = await stageView(page);
+  expect(inArea).not.toBe(onWallOut);
+  await expect(page.getByRole('dialog', { name: 'Arch' })).toBeVisible(); // the wall sheet stays
+
+  // Close the wall: the camera goes back to the area that is still selected, not to wherever the wall left it.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-sheet-view="area"]')).toBeVisible();
+  await page.waitForTimeout(1000);
+  const afterClose = await stageView(page);
+  // The area's own framing (the gym sheet's free rect), reached again.
+  await page.locator('[data-all-areas]').click();
+  await page.waitForTimeout(900);
+  await page.locator(`[data-area-row="${id}"]`).click();
+  await page.waitForTimeout(900);
+  expect(afterClose).toBe(await stageView(page));
 });

@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LogRequest } from '@vekt/shared';
+import { waitForMapReady } from './ready';
 
 // LOG checkpoint screenshots. Opt-in: SHOTS=1 npx playwright test log-shots
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -46,6 +47,7 @@ async function setup(page: Page, opts: { offline?: () => boolean } = {}) {
     });
   });
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = gym.walls.find((w) => w.name === 'Arch')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
