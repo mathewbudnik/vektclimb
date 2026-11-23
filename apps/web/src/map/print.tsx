@@ -14,7 +14,7 @@ export function inkFor(layer: LayerStateDTO | undefined, viewer: Viewer): Inks {
   return mine ? { faces: 'c', top: 'c' } : { faces: 'v', top: 'v' };
 }
 
-const COLOR = { c: '#2B59C3', v: '#E84A27', k: '#141414' } as const;
+export const COLOR = { c: '#2B59C3', v: '#E84A27', k: '#141414' } as const;
 const ANGLE = { c: 15, v: 75, k: 45 } as const;
 const DENSE_R = { c: 1.25, v: 1.25, k: 0.85 } as const;
 
@@ -87,6 +87,17 @@ export function faceStyle(ink: Inks['faces'], right: boolean) {
     other: `url(#ht-d-${other})`,
     otherMask: `url(#${right ? 'mDn' : 'mR'})`,
   };
+}
+
+/**
+ * A face's screens as flat fills of their mean tone, for the frames of a turn. Thin plus the mask-faded
+ * dense screen cover about 77 % of the face in cobalt and vermilion and 45 % in ink; a contested face
+ * overprints the other ink at half that. Masks are dropped: they are what costs.
+ */
+export function flatStyle(ink: Inks['faces'], right: boolean) {
+  const main: Ink = ink === 'both' ? (right ? 'v' : 'c') : ink;
+  const other: Ink = main === 'c' ? 'v' : 'c';
+  return { main: COLOR[main], mainOpacity: main === 'k' ? 0.45 : 0.77, other: COLOR[other], otherOpacity: 0.4 };
 }
 
 /** One side face: thin screen, dense screen fading across it, the other ink overprinted when contested, a 1 px edge. */

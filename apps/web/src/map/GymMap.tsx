@@ -298,6 +298,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     cancelAnimationFrame(t.raf);
     turnDom.current = null;
     if (!t.ix) return;
+    // The print screens come back with the final frame, so React's settle starts from them.
+    t.ix.flat = false;
     if (final) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: final.angle }, { all: true })), false);
     restoreOrder(t.ix);
   };

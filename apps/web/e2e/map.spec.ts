@@ -539,3 +539,46 @@ test('walls print in their holder\'s ink: you and crew cobalt, others vermilion,
   await expect(dense('Portside', 'c').first()).toBeAttached();
   await expect(dense('Portside', 'v').first()).toBeAttached();
 });
+
+test('holder ink survives a turn, by keys and by twist', async ({ page }, info) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockMap(page, [
+    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 2', 'BASE', 'Rival'),
+    layer('Portside', 'BASE', 'Rival', { contested: true }),
+  ]);
+  await page.goto('/');
+  const wall = (name: string) => page.locator(`[data-layer="base"] [data-wall-id="${gym.walls.find((w) => w.name === name)!.id}"]`);
+  const dense = (name: string, ink: string) => wall(name).locator(`[data-dense][fill="url(#ht-d-${ink})"]`);
+  await expect(dense('Arch', 'c').first()).toBeAttached();
+  const vp = page.locator('[data-map-viewport]');
+  await vp.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(vp).toHaveAttribute('data-angle', '135');
+  await expect(dense('Arch', 'c').first()).toBeAttached();
+  await expect(dense('Arch', 'v')).toHaveCount(0);
+  await expect(dense('Zone 2', 'v').first()).toBeAttached();
+  await expect(dense('Portside', 'c').first()).toBeAttached();
+  await expect(dense('Portside', 'v').first()).toBeAttached();
+
+  if (info.project.name !== 'mobile') return;
+  // Mid-twist the screens are flat tones in the holder's ink; on release the print screens return.
+  const ctx = page.context();
+  const cdp = await ctx.newCDPSession(page);
+  const [cx, cy, r] = [195, 420, 90];
+  const at = (a: number) => [
+    { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), id: 1 },
+    { x: cx - r * Math.cos(a), y: cy - r * Math.sin(a), id: 2 },
+  ];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i * 0.05) });
+  await page.waitForTimeout(100);
+  const flat = (name: string) => wall(name).locator('[data-p="thin"]:visible').first().getAttribute('fill');
+  expect(await flat('Arch')).toBe('#2B59C3');
+  expect(await flat('Zone 2')).toBe('#E84A27');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(dense('Arch', 'c').first()).toBeAttached();
+  await expect(dense('Zone 2', 'v').first()).toBeAttached();
+  expect(await wall('Arch').locator('[data-p="thin"]').first().getAttribute('fill')).toBe('url(#ht-t-c)');
+});

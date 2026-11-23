@@ -3,7 +3,7 @@
 // every side of every wall (the turned-away ones `display: none`) when a turn starts and again when it
 // settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
 import type { Face } from '@vekt/geometry';
-import { facesRight, faceStyle, type Inks } from './print';
+import { facesRight, faceStyle, flatStyle, type Inks } from './print';
 import type { PlacedWall } from './viewWalls';
 
 type FaceDom = {
@@ -15,6 +15,8 @@ type FaceDom = {
   ink: Inks['faces'] | null;
   right: boolean | null;
   hidden: boolean;
+  /** Drawn as flat tones, not print screens. */
+  flat: boolean;
 };
 type WallDom = {
   faces: Element;
@@ -25,7 +27,14 @@ type WallDom = {
   /** The faces' DOM order when the turn began, which is the order React believes they are in. */
   first: Element[];
 };
-export type TurnIndex = { walls: Element; byId: Map<string, { g: Element; dom: WallDom }>; order: string; first: Element[] };
+export type TurnIndex = {
+  walls: Element;
+  byId: Map<string, { g: Element; dom: WallDom }>;
+  order: string;
+  first: Element[];
+  /** While true, faces print as flat tones (the turn's level of detail); false puts the print screens back. */
+  flat: boolean;
+};
 
 /** Find the elements of every wall under `root` (the `data-walls` group). */
 export function indexWalls(root: ParentNode): TurnIndex | null {
@@ -46,6 +55,7 @@ export function indexWalls(root: ParentNode): TurnIndex | null {
         ink: fg.getAttribute('data-ink') as Inks['faces'] | null,
         right: null,
         hidden: fg.getAttribute('display') === 'none',
+        flat: false,
       });
     }
     const pins = new Map<number, Element>();
@@ -55,7 +65,7 @@ export function indexWalls(root: ParentNode): TurnIndex | null {
       dom: { faces, hit: g.querySelector(':scope > [data-hit]'), pins, list, order: '', first: [...faces.querySelectorAll(':scope > [data-fk]')] },
     });
   }
-  return { walls, byId, order: '', first: [...walls.querySelectorAll(':scope > [data-wall-id]')] };
+  return { walls, byId, order: '', flat: true, first: [...walls.querySelectorAll(':scope > [data-wall-id]')] };
 }
 
 const pointsOf = (f: Face) => f.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
@@ -86,14 +96,28 @@ export function writeTurn(ix: TurnIndex, placed: PlacedWall[], reorder = true): 
       for (const el of fd.polys) el.setAttribute('points', p);
       if (!f.cap && fd.ink) {
         const right = facesRight(f);
-        if (right !== fd.right) {
+        if (right !== fd.right || fd.flat !== ix.flat) {
           fd.right = right;
-          const st = faceStyle(fd.ink, right);
-          fd.thin?.setAttribute('fill', st.thin);
-          fd.dense?.setAttribute('fill', st.dense);
-          fd.dense?.setAttribute('mask', st.denseMask);
-          fd.other?.setAttribute('fill', st.other);
-          fd.other?.setAttribute('mask', st.otherMask);
+          fd.flat = ix.flat;
+          if (ix.flat) {
+            const st = flatStyle(fd.ink, right);
+            fd.thin?.setAttribute('fill', st.main);
+            fd.thin?.setAttribute('fill-opacity', String(st.mainOpacity));
+            fd.dense?.setAttribute('display', 'none');
+            fd.other?.setAttribute('fill', st.other);
+            fd.other?.setAttribute('fill-opacity', String(st.otherOpacity));
+            fd.other?.removeAttribute('mask');
+          } else {
+            const st = faceStyle(fd.ink, right);
+            fd.thin?.setAttribute('fill', st.thin);
+            fd.thin?.removeAttribute('fill-opacity');
+            fd.dense?.removeAttribute('display');
+            fd.dense?.setAttribute('fill', st.dense);
+            fd.dense?.setAttribute('mask', st.denseMask);
+            fd.other?.setAttribute('fill', st.other);
+            fd.other?.removeAttribute('fill-opacity');
+            fd.other?.setAttribute('mask', st.otherMask);
+          }
         }
       }
     }
