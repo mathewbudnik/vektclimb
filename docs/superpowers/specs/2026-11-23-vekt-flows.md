@@ -192,11 +192,48 @@ The original reference (`design-refs/app-screens-topography-stack-ribbon.jpg`) w
   - display names pass a word filter;
   - for under-18s, showing the real name to friends is off by default, and they can turn it on.
 
-## Flows still to design
+## Flow 10: Set change (agreed)
 
-- Set change on a wall (strip, new set, fresh race).
-- Friends (add, accept, what friends see).
-- Profile and the style-mastery tree.
+**When:** the setters strip a wall and the gym's climb data shows a new set.
+**Feel:** set day is an event, with a fresh race and a shot at a first ascent.
+
+1. The wall goes to paper on the map, marked as a new set. Headline and TV: "Zone 10 got stripped. New set, new race."
+2. **The old set is banked.** The last holder gets permanent credit (XP and a Set Banner in their ink): "Zone 10's old set is banked. You held it 18 days: +240 XP and a Set Banner."
+3. **First ascents.** The first person to tick each new climb gets the FA, and their name stays on that climb for the life of the set: "FA: Mat."
+4. **The race starts from the first tick.** There is no co-op fresh-set phase. The relative-points rules stop strong climbers farming easy new problems.
+
+## Flow 11: Friends (agreed)
+
+**Feel:** the people you climb with are in the game with you.
+
+1. **In person only.** Friends add each other by scanning a QR code at the gym, the Pokémon GO pattern. Both players must be members of the same gym, so nobody can be added from a gym they don't climb at.
+2. Friendship is mutual.
+3. **Friends get:**
+   - your real name, under the name rules;
+   - your full profile;
+   - a "Friends" view in Divisions, to race your mates;
+   - "Saw it" witnessing;
+   - the same preset pings as crews.
+4. Friends' big moments appear in your since-last-visit line.
+5. Removing a friend is quiet, with no notification.
+
+## Flow 12: Profile and style mastery (agreed)
+
+**Feel:** "This is who I am as a climber, and I can see myself getting better."
+
+1. **Top of the profile:**
+   - your display name;
+   - your equipped dated title;
+   - your ink shown on a wall;
+   - your level as a sentence ("Level 7. 480 XP to 8.").
+2. **Record:** walls held this month, months held, FAs, dated titles, Set Banners.
+3. **Style mastery, a branching skill tree:**
+   - **Trunk:** five style levels ("Crimp 7, Slab 3"), grown by ticking climbs tagged with a style. Harder climbs relative to your level grow it faster.
+   - **Branches:** technique nodes per style (heel hooks, toe hooks, mantles, deadpoints, and so on), unlocked by ticking climbs tagged with that move.
+   - **Tags** come from setters, plus an optional "What was the crux?" after a tick. A climb takes the majority answer once enough people have voted. The tree fills in as tagging grows.
+   - **Antistyle:** your weakest style is called out ("Slab's your antistyle. Trust your feet."). Earned boosters double the mastery gained in it for a session.
+4. **Edge per style,** as plain rows: "Overhang V4, your best. Slab V2, two behind."
+5. **Locker:** inks, screens, titles and banners. Earned ones can be equipped, and locked ones show how to get them.
 
 ## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
 
