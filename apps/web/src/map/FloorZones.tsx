@@ -21,7 +21,9 @@ export function FloorZones({ walls, emphasis }: { walls: GymWall[]; emphasis: Ma
             data-emphasis={e}
             points={points}
             fill={e === 'hover' ? 'url(#map-ink-3)' : 'url(#map-ink-1)'}
-            stroke="var(--hair-strong)"
+            fillOpacity={0.55}
+            stroke="var(--fg)"
+            strokeOpacity={0.2}
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
             style={{ opacity: e === 'muted' ? 0.45 : 1, transition: reduced ? 'none' : 'opacity 150ms' }}

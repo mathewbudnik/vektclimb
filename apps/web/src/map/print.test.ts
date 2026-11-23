@@ -41,4 +41,9 @@ describe('inkFor', () => {
   it('signed out and someone holds: vermilion', () => {
     expect(inkFor(layer({ holder: holder('rival') }), { userId: null, crewUserIds: new Set() })).toEqual({ faces: 'v', top: 'v' });
   });
+  it('the TV has no viewer: held walls print cobalt, contested both', () => {
+    const tv = { userId: null, crewUserIds: new Set<string>(), tv: true };
+    expect(inkFor(layer({ holder: holder('rival') }), tv)).toEqual({ faces: 'c', top: 'c' });
+    expect(inkFor(layer({ holder: holder('rival'), contested: true }), tv)).toEqual({ faces: 'both', top: 'both' });
+  });
 });

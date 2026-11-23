@@ -2,7 +2,7 @@
 // and the view the map opens at for a given screen size.
 import { projector, type View3 } from '@vekt/geometry';
 import type { GymPayload } from '@vekt/shared';
-import { fitView, zoomAt, type Box, type Pt, type View } from './model';
+import { fitView, type Box, type Pt, type View } from './model';
 
 /** Screen space kept clear for the tier selector (top) and the readout (bottom). */
 export const RESERVE_TOP = 64;
@@ -10,7 +10,6 @@ export const RESERVE_BOTTOM = 40;
 export const GRID = 40; // floor grid pitch, plan units
 export const SLAB = 10;
 export const NARROW = 640;
-export const PHONE_ZOOM = 1.5;
 
 /** The map's fixed view for now; turning arrives later. */
 export const MAP_VIEW: View3 = { angle: Math.PI / 4 };
@@ -31,20 +30,25 @@ export function floorOf(payload: GymPayload) {
 }
 export type FloorBox = ReturnType<typeof floorOf>;
 
-/** World box: the floor plate plus wall height above and slab below. */
-export function worldOf(floor: FloorBox): Box {
-  const c = [iso(floor.x0, floor.y0), iso(floor.x1, floor.y0), iso(floor.x1, floor.y1), iso(floor.x0, floor.y1)];
-  const xs = c.map((p) => p[0]);
-  const ys = c.map((p) => p[1]);
-  return [Math.min(...xs), Math.min(...ys) - 60, Math.max(...xs), Math.max(...ys) + SLAB];
+/** World box: the placed walls' projected boxes, with a margin and room for the selection lift. */
+export function worldOf(walls: { iso: { bbox: Box } }[]): Box {
+  const MARGIN = 16;
+  const LIFT = 8;
+  const b = walls.map((w) => w.iso.bbox);
+  return [
+    Math.min(...b.map((x) => x[0])) - MARGIN,
+    Math.min(...b.map((x) => x[1])) - MARGIN - LIFT,
+    Math.max(...b.map((x) => x[2])) + MARGIN,
+    Math.max(...b.map((x) => x[3])) + MARGIN,
+  ];
 }
 
-/** The fit view for a screen size, and the view the map opens at (phones open a little closer). */
+/** The fit view for a screen size, and the view the map opens at (the same: the whole gym). */
 export function viewsFor(world: Box, size: [number, number], tv: boolean): { fit: View; open: View } {
   const rect: Box = tv ? [12, 12, size[0] - 12, size[1] - 12] : [12, RESERVE_TOP, size[0] - 12, size[1] - RESERVE_BOTTOM];
   const fit = fitView(world, rect, 0.04);
-  const open = size[0] < NARROW ? zoomAt(fit, [(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2], PHONE_ZOOM, 0, 99) : fit;
-  return { fit, open };
+  // Every wall is on screen at the opening view, phones included.
+  return { fit, open: fit };
 }
 
 /** Label bounds in screen px: the map's drawing area minus the controls it keeps clear. */

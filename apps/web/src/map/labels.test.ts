@@ -39,7 +39,7 @@ const SIZES: { name: string; size: [number, number]; tv: boolean }[] = [
 ];
 
 function place(size: [number, number], tv: boolean, selectedId: string | null, view?: (open: View) => View) {
-  const { open } = viewsFor(worldOf(floorOf(gym)), size, tv);
+  const { open } = viewsFor(worldOf(gym.walls), size, tv);
   const v = view ? view(open) : open;
   return placeTags({ walls: gym.walls, layerFor, tier: 'BASE', view: v, bounds: labelBounds(size, tv), tv, selectedId });
 }
@@ -58,7 +58,7 @@ describe('layoutLabels on the real SST geometry', () => {
       const sel = wallId('Zone 3');
       const out = place(s.size, s.tv, sel);
       noOverlaps(out);
-      const { open } = viewsFor(worldOf(floorOf(gym)), s.size, s.tv);
+      const { open } = viewsFor(worldOf(gym.walls), s.size, s.tv);
       const w = gym.walls.find((x) => x.id === sel)!;
       const body: Box = [...toScreen(open, [w.iso.bbox[0], w.iso.bbox[1]]), ...toScreen(open, [w.iso.bbox[2], w.iso.bbox[3]])] as Box;
       for (const l of out) expect(overlap(l.box, body), `${l.text} covers the selected wall`).toBe(false);
@@ -72,7 +72,7 @@ describe('layoutLabels on the real SST geometry', () => {
 
   it('stays clear of the reserved sheet when zoomed in', () => {
     const size: [number, number] = [1920, 1080];
-    const { open } = viewsFor(worldOf(floorOf(gym)), size, false);
+    const { open } = viewsFor(worldOf(gym.walls), size, false);
     const zoomed = { ...open, k: open.k * 2, x: open.x - 400, y: open.y - 300 };
     const sheet: Box = [1480, 0, 1920, 1080];
     const out = placeTags({ walls: gym.walls, layerFor, tier: 'BASE', view: zoomed, bounds: labelBounds(size, false), tv: false, selectedId: wallId('Arch'), avoid: [sheet] });

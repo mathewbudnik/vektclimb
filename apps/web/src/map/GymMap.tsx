@@ -46,6 +46,7 @@ type Props = {
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
+const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
 
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
@@ -148,7 +149,8 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * selected wall lifted 6 px, and the callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false, viewer = SIGNED_OUT }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false, viewer: viewerProp }: Props) {
+  const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageA = useRef<HTMLDivElement>(null);
@@ -182,7 +184,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const layerFor = (wallId: string, regionId: string | null) =>
     layerOf.get(wallId) ?? (regionId ? layerOf.get(regionId) : undefined);
 
-  const world = useMemo<Box>(() => worldOf(floor), [floor]);
+  const world = useMemo<Box>(() => worldOf(allWalls), [allWalls]);
 
   // ----- view plumbing -----
 
@@ -509,7 +511,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           <div ref={stageA} data-stage className="absolute inset-0 origin-top-left will-change-transform">
             <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
               <MapPatterns k={k} />
-              <PrintPatterns />
+              <PrintPatterns k={k} />
               <g transform={transformOf(committed)}>
                 <Floor f={floor} />
                 <FloorLines lines={payload.gym.floorLines} />

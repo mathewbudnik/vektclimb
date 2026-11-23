@@ -117,11 +117,11 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       )}
       {faces.map((f, i) =>
         f.cap ? (
-          <PrintTop key={i} face={f} top={inks.top} />
+          <PrintTop key={i} face={f} top={inks.top} edge={mode === 'lift' ? 1.25 : 1} />
         ) : (
           <g key={i}>
             <polygon points={pts(f)} fill="var(--bg)" />
-            <PrintFace face={f} ink={inks.faces} hover={emphasis === 'hover'} dash={dash} />
+            <PrintFace face={f} ink={inks.faces} dash={dash} edge={mode === 'lift' ? 1.25 : 1} />
             {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
             {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
             {showFading(wall, layer) && <polygon data-hatch points={pts(f)} fill={HATCH} pointerEvents="none" />}
@@ -130,7 +130,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       )}
       <g ref={wipe} data-flip-wipe={flipSeq} opacity={0} pointerEvents="none">
         {faces.filter((f) => !f.cap).map((f, i) => (
-          <polygon key={i} points={pts(f)} fill={mapPattern('vermilion', 0.75)} />
+          <polygon key={i} points={pts(f)} fill="url(#ht-d-v)" />
         ))}
       </g>
       {climbs.map((c, i) => {

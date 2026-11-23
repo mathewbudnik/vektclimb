@@ -2,14 +2,15 @@ import type { LayerStateDTO } from '@vekt/shared';
 import type { Face } from '@vekt/geometry';
 
 export type Ink = 'c' | 'v' | 'k';
-export type Viewer = { userId: string | null; crewUserIds: Set<string> };
+/** `tv`: the wall TV has no viewer, so every holder prints cobalt. */
+export type Viewer = { userId: string | null; crewUserIds: Set<string>; tv?: boolean };
 export type Inks = { faces: Ink | 'both'; top: 'c' | 'v' | 'both' | null };
 
 /** Ink by holder, relative to the viewer: you or your crew cobalt, anyone else vermilion, contested both, open ink. */
 export function inkFor(layer: LayerStateDTO | undefined, viewer: Viewer): Inks {
   if (!layer || (!layer.holder && !layer.contested)) return { faces: 'k', top: null };
   if (layer.contested) return { faces: 'both', top: 'both' };
-  const mine = layer.holder !== null && (layer.holder.userId === viewer.userId || viewer.crewUserIds.has(layer.holder.userId));
+  const mine = viewer.tv || layer.holder !== null && (layer.holder.userId === viewer.userId || viewer.crewUserIds.has(layer.holder.userId));
   return mine ? { faces: 'c', top: 'c' } : { faces: 'v', top: 'v' };
 }
 
@@ -18,11 +19,11 @@ const ANGLE = { c: 15, v: 75, k: 45 } as const;
 const DENSE_R = { c: 1.25, v: 1.25, k: 0.85 } as const;
 
 /** A halftone cell: one dot at the centre and four quarter dots at the corners, so the tile repeats seamlessly. */
-function Halftone({ id, ink, r, grid }: { id: string; ink: Ink; r: number; grid: number }) {
+function Halftone({ id, ink, r, grid, k }: { id: string; ink: Ink; r: number; grid: number; k: number }) {
   const q = r * 0.6;
   const fill = COLOR[ink];
   return (
-    <pattern id={id} width={grid} height={grid} patternUnits="userSpaceOnUse" patternTransform={`rotate(${ANGLE[ink]})`}>
+    <pattern id={id} width={grid} height={grid} patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k}) rotate(${ANGLE[ink]})`}>
       <circle cx={grid / 2} cy={grid / 2} r={r} fill={fill} />
       {[0, grid].flatMap((x) => [0, grid].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r={q} fill={fill} />))}
     </pattern>
@@ -37,17 +38,18 @@ const MASKS = [
 ];
 
 /** Halftone screens and the four gradient masks that fade them across a face. Mount once per map. */
-export function PrintPatterns() {
+/** `k` is the camera zoom: the screens counter-scale so dots stay the same size on screen. */
+export function PrintPatterns({ k }: { k: number }) {
   return (
     <defs>
-      {(['c', 'v', 'k'] as const).map((k) => (
-        <g key={k}>
-          <Halftone id={`ht-d-${k}`} ink={k} r={DENSE_R[k]} grid={2.4} />
-          <Halftone id={`ht-t-${k}`} ink={k} r={0.55} grid={2.4} />
+      {(['c', 'v', 'k'] as const).map((ink) => (
+        <g key={ink}>
+          <Halftone id={`ht-d-${ink}`} ink={ink} r={DENSE_R[ink]} grid={2.4} k={k} />
+          <Halftone id={`ht-t-${ink}`} ink={ink} r={0.55} grid={2.4} k={k} />
         </g>
       ))}
-      {(['c', 'v'] as const).map((k) => (
-        <Halftone key={k} id={`ht-top-${k}`} ink={k} r={0.6} grid={2.2} />
+      {(['c', 'v'] as const).map((ink) => (
+        <Halftone key={ink} id={`ht-top-${ink}`} ink={ink} r={0.6} grid={2.2} k={k} />
       ))}
       {MASKS.map((m) => (
         <g key={m.id}>
@@ -72,29 +74,28 @@ export const facesRight = (f: Face) => (f.pts[1]![0] - f.pts[0]![0]) * (f.pts[1]
 const EDGE = { stroke: '#141414', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const };
 const multiply = { mixBlendMode: 'multiply' as const };
 
-type FaceProps = { face: Face; ink: Inks['faces']; hover?: boolean; dash?: string };
+type FaceProps = { face: Face; ink: Inks['faces']; dash?: string; edge?: number };
 
 /** One side face: thin screen, dense screen fading across it, the other ink overprinted when contested, a 1 px edge. */
-export function PrintFace({ face, ink, hover = false, dash }: FaceProps) {
+export function PrintFace({ face, ink, dash, edge = 1 }: FaceProps) {
   const right = facesRight(face);
   const p = pointsOf(face);
   const main: Ink = ink === 'both' ? (right ? 'v' : 'c') : ink;
   const other: Ink = main === 'c' ? 'v' : 'c';
-  const dense = Math.min(1, 0.85 + (hover ? 0.25 : 0));
   return (
     <>
       <polygon points={p} fill={`url(#ht-t-${main})`} />
-      <polygon points={p} fill={`url(#ht-d-${main})`} mask={`url(#${right ? 'mUp' : 'mL'})`} opacity={dense} data-dense />
+      <polygon points={p} fill={`url(#ht-d-${main})`} mask={`url(#${right ? 'mUp' : 'mL'})`} data-dense />
       {ink === 'both' && (
         <polygon points={p} fill={`url(#ht-d-${other})`} mask={`url(#${right ? 'mDn' : 'mR'})`} style={multiply} />
       )}
-      <polygon data-face points={p} fill="none" strokeDasharray={dash} {...EDGE} />
+      <polygon data-face points={p} fill="none" strokeDasharray={dash} {...EDGE} strokeWidth={edge} />
     </>
   );
 }
 
 /** A top: paper underlay, the tint of the wall's own ink (contested splits both), then the edge. */
-export function PrintTop({ face, top }: { face: Face; top: Inks['top'] }) {
+export function PrintTop({ face, top, edge = 1 }: { face: Face; top: Inks['top']; edge?: number }) {
   const p = pointsOf(face);
   return (
     <>
@@ -107,7 +108,7 @@ export function PrintTop({ face, top }: { face: Face; top: Inks['top'] }) {
       ) : (
         top && <polygon points={p} fill={`url(#ht-top-${top})`} />
       )}
-      <polygon points={p} fill="none" {...EDGE} />
+      <polygon points={p} fill="none" {...EDGE} strokeWidth={edge} />
     </>
   );
 }
