@@ -582,6 +582,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   /** A reaction is playing; a flood to retire waits for its end. */
   const running = useRef(false);
   const retireAfter = useRef(new Set<string>());
+  const lastRun = useRef(0);
   const floodTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => () => {
     endLog();
@@ -633,6 +634,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const trail = root.querySelector<SVGElement>('[data-wave-trail]');
     const c0 = centreOf(wall.wall);
     const here = project({ angle })(c0[0], c0[1]);
+    lastRun.current = run.id;
     playLog({
       wallEl,
       follow: all<SVGGElement>('[data-react="shadow"]'),
@@ -655,10 +657,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       rings: lead && trail ? { lead, trail, origin: here } : undefined,
       reduced,
       onDone: () => {
-        running.current = false;
-        setRx((r) => ({ ...r, wave: null, flood: run.flip ? r.flood : r.flood.filter((x) => x !== run.wallId) }));
-        for (const id of retireAfter.current) retireFlood(id);
-        retireAfter.current.clear();
+        // A newer reaction took over (this one was jumped to its end): its wave and its flood retires are still to come.
+        const latest = lastRun.current === run.id;
+        if (latest) running.current = false;
+        setRx((r) => ({ ...r, wave: latest ? null : r.wave, flood: run.flip ? r.flood : r.flood.filter((x) => x !== run.wallId) }));
+        if (latest) {
+          for (const id of retireAfter.current) retireFlood(id);
+          retireAfter.current.clear();
+        }
       },
     });
     running.current = true;

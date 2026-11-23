@@ -221,6 +221,12 @@ const mapMarkup = (page: Page) =>
   page.evaluate(() => {
     const walls = document.querySelector('[data-layer="base"] [data-walls]')!.cloneNode(true) as Element;
     walls.querySelectorAll('[data-band]').forEach((b) => b.remove());
+    // Attribute order depends on when the layers arrived, not on what is drawn.
+    for (const e of walls.querySelectorAll('*')) {
+      const attrs = [...e.attributes].map((x) => [x.name, x.value] as const).sort(([m], [n]) => m.localeCompare(n));
+      for (const [n] of attrs) e.removeAttribute(n);
+      for (const [n, v] of attrs) e.setAttribute(n, v);
+    }
     return walls.outerHTML;
   });
 
@@ -233,15 +239,15 @@ test.describe('the log reaction', () => {
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
-    await page.waitForTimeout(2000);
+    await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 }); // the reaction has ended
     await sheet.getByRole('button', { name: 'Close wall' }).click(); // the sheet's wash is selection, not the reaction
-    await page.waitForTimeout(600);
+    await expect(page.locator('[data-layer="base"] [data-emphasis]')).toHaveCount(0); // selection wash gone
     const after = await mapMarkup(page);
     // the wall's own copy carries a band, the layers it moved are back at rest
     expect(await page.locator('[data-react] [data-flood], [data-react] [data-wall-id] [data-flood]').count()).toBe(0);
     await page.reload();
     await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
-    await page.waitForTimeout(500);
+    await expect(page.locator('[data-band]')).toHaveCount(0);
     const fresh = await mapMarkup(page);
     const at = [...after].findIndex((c, i) => c !== fresh[i]);
     expect(at < 0 && after.length === fresh.length ? 'same' : `differs at ${at}: ${after.slice(Math.max(0, at - 120), at + 120)} <> ${fresh.slice(Math.max(0, at - 120), at + 120)}`).toBe('same');
@@ -258,7 +264,8 @@ test.describe('the log reaction', () => {
     await rows.first().click();
     await page.waitForTimeout(150);
     await log.click();
-    await page.waitForTimeout(2500);
+    await expect(page.locator('[data-layer="base"] [data-band]')).toHaveCount(2); // the second reaction has started
+    await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
     const offsets = await page.evaluate(() => {
       const moved = (e: Element) => e.getAttribute('transform') || e.getAttribute('data-svg-origin') || '';
       const react = [...document.querySelectorAll('[data-react]')].map(moved);
@@ -282,8 +289,7 @@ test.describe('the log reaction', () => {
     logged = true;
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(sheet.locator('[data-race]')).toContainText('You hold it with 2 sends');
-    await page.waitForTimeout(2200);
-    await expect(page.locator('[data-flood]')).toHaveCount(0);
+    await expect(page.locator('[data-flood]')).toHaveCount(0, { timeout: 6000 }); // settled by the answer, before the 8 s fallback
   });
 
   test('a send the rival still outranks leaves no flood, and reduced motion prints the band without a wave', async ({ page }) => {
@@ -294,7 +300,6 @@ test.describe('the log reaction', () => {
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
     await expect(page.locator('[data-wave]')).toHaveCount(0);
-    await page.waitForTimeout(600);
     await expect(page.locator('[data-flood]')).toHaveCount(0);
   });
 });
