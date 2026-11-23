@@ -1,5 +1,6 @@
 // Pure map geometry shared by GymMap and the label tests: the floor plate, the world box
 // and the view the map opens at for a given screen size.
+import { projector, type View3 } from '@vekt/geometry';
 import type { GymPayload } from '@vekt/shared';
 import { fitView, zoomAt, type Box, type Pt, type View } from './model';
 
@@ -11,8 +12,12 @@ export const SLAB = 10;
 export const NARROW = 640;
 export const PHONE_ZOOM = 1.5;
 
-const COS30 = Math.cos(Math.PI / 6);
-export const iso = (x: number, y: number, z = 0): Pt => [(x - y) * COS30, (x + y) / 2 - z];
+/** The map's fixed view for now; turning arrives later. */
+export const MAP_VIEW: View3 = { angle: Math.PI / 4 };
+export const project = projector;
+const toView = projector(MAP_VIEW);
+/** Plan point to screen through the same projector the walls use, so floor, zones and walls line up. */
+export const iso = (x: number, y: number, z = 0): Pt => toView(x, y, z);
 
 /** Plan-space floor plate around every wall, snapped to the grid. */
 export function floorOf(payload: GymPayload) {
@@ -31,7 +36,7 @@ export function worldOf(floor: FloorBox): Box {
   const c = [iso(floor.x0, floor.y0), iso(floor.x1, floor.y0), iso(floor.x1, floor.y1), iso(floor.x0, floor.y1)];
   const xs = c.map((p) => p[0]);
   const ys = c.map((p) => p[1]);
-  return [Math.min(...xs), Math.min(...ys) - 48, Math.max(...xs), Math.max(...ys) + SLAB];
+  return [Math.min(...xs), Math.min(...ys) - 60, Math.max(...xs), Math.max(...ys) + SLAB];
 }
 
 /** The fit view for a screen size, and the view the map opens at (phones open a little closer). */

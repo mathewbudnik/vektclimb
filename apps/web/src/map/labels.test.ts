@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GymPayload, LayerStateDTO } from '@vekt/shared';
-import { floorOf, labelBounds, viewsFor, worldOf } from './geometry';
+import { MAP_VIEW, floorOf, labelBounds, viewsFor, worldOf } from './geometry';
+import { placeWall } from './viewWalls';
 import { layoutLabels, metricsFor, type LabelInput, type PlacedLabel } from './labels';
 import { toScreen, type Box, type View } from './model';
 import { buildTags, placeTags, regionKey } from './tags';
 
-const gym = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
+const raw = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
+// The walls as the map draws them: pins, anchors and boxes in the map's view.
+const gym: GymPayload = { ...raw, walls: raw.walls.map((w) => placeWall(w, MAP_VIEW).wall) };
 const wallId = (name: string) => gym.walls.find((w) => w.name === name)!.id;
 const who = { userId: 'u', displayName: 'Ada Climber' };
 const layer = (unit: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({

@@ -3,7 +3,12 @@ import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import '@fontsource/hanken-grotesk/400.css';
+import '@fontsource/hanken-grotesk/500.css';
+import '@fontsource/hanken-grotesk/600.css';
+import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { useMe } from '../session';
 import type { PayoffRun } from '../log/Payoff';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
@@ -66,6 +71,12 @@ function Plotting() {
 export function MapScreen() {
   const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
   const live = useGymLive(SLUG);
+  const me = useMe();
+  const crew = useCrew(Boolean(me.data?.crewId));
+  const viewer = useMemo(
+    () => ({ userId: me.data?.id ?? null, crewUserIds: new Set([...(me.data ? [me.data.id] : []), ...(crew.data?.members.map((m) => m.userId) ?? [])]) }),
+    [me.data, crew.data],
+  );
   const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
@@ -162,6 +173,7 @@ export function MapScreen() {
           onSelectWall={setSelected}
           payoff={payoff}
           onPayoffDone={endPayoff}
+          viewer={viewer}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
@@ -189,5 +201,15 @@ export function MapScreen() {
     );
   }
 
-  return <Frame title="MAP">{body}</Frame>;
+  return (
+    <div data-map-root className="map-print flex min-h-0 flex-1 flex-col">
+      <Frame title="MAP">{body}</Frame>
+      {/* Paper grain over the whole MAP screen, multiplied in. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-10"
+        style={{ backgroundImage: 'url(/print/paper-grain.png)', backgroundSize: '256px', mixBlendMode: 'multiply', opacity: 0.4 }}
+      />
+    </div>
+  );
 }

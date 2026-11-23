@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
+import { CREW, ME_IN_CREW, layer, mockCrew, mockMap } from './crew.fixture';
 
 // The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -15,6 +16,9 @@ async function serveGym(page: Page, body = fixture) {
 
 /** Center of the wall's largest visible face: a parallelogram, so its center is on the wall. */
 async function wallPoint(page: Page, wallId: string) {
+  // The phone opens zoomed in and a wall can sit off-screen: fit the whole floor first.
+  await page.getByRole('button', { name: 'FIT' }).click();
+  await page.waitForTimeout(800);
   const boxes = await page.locator(`[data-wall-id="${wallId}"] [data-face]`).evaluateAll((els) =>
     els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
   );
@@ -402,4 +406,38 @@ test('a drag that starts on a zone pans and does not select', async ({ page }) =
   await page.mouse.up();
   await expect(readout).not.toHaveText(before!);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('floor outlines render, and MAP sets no Archivo or Plex type', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  expect(await page.locator('[data-floor-lines] polyline').count()).toBeGreaterThan(0);
+  const bad = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-map-root], [data-map-root] *')]
+      .filter((el) => /archivo|plex/i.test(getComputedStyle(el).fontFamily))
+      .map((el) => `${el.tagName}.${el.getAttribute('class')}`),
+  );
+  expect(bad).toEqual([]);
+});
+
+test('walls print in their holder\'s ink: you and crew cobalt, others vermilion, contested both', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockMap(page, [
+    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
+    layer('Zone 2', 'BASE', 'Rival'),
+    layer('Portside', 'BASE', 'Rival', { contested: true }),
+  ]);
+  await page.goto('/');
+  const dense = (name: string, ink: string) =>
+    page.locator(`[data-layer="base"] [data-wall-id="${gym.walls.find((w) => w.name === name)!.id}"] [data-dense][fill="url(#ht-d-${ink})"]`);
+  await page.waitForTimeout(1500);
+  console.log(await page.locator('[data-layer="base"] [data-dense]').evaluateAll((e) => [...new Set(e.map((x) => x.getAttribute('fill')))]));
+  await expect(dense('Arch', 'c').first()).toBeAttached();
+  await expect(dense('Arch', 'v')).toHaveCount(0);
+  await expect(dense('Zone 1', 'c').first()).toBeAttached(); // a crewmate
+  await expect(dense('Zone 2', 'v').first()).toBeAttached();
+  await expect(dense('Portside', 'c').first()).toBeAttached();
+  await expect(dense('Portside', 'v').first()).toBeAttached();
 });

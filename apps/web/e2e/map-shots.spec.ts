@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
+import { CREW, ME_IN_CREW, layer, mockCrew, mockMap } from './crew.fixture';
 
 // MAP checkpoint screenshots. Opt-in: SHOTS=1 npx playwright test map-shots
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -82,4 +83,21 @@ test('shot error', async ({ page }) => {
   await page.goto('/');
   await page.getByText('SIGNAL LOST').waitFor({ timeout: 10_000 });
   await shot(page, 'error');
+});
+
+test('shot print', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockMap(page, [
+    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
+    layer('Zone 2', 'BASE', 'Rival'),
+    layer('Zone 4', 'BASE', 'Rival'),
+    layer('Zone 10', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 6', 'BASE', 'Rival'),
+    layer('Zone 14', 'BASE', 'Rival', { contested: true }),
+    layer('Portside', 'BASE', 'Rival', { contested: true }),
+  ]);
+  await page.goto('/');
+  await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+  await shot(page, 'print', '12-map');
 });

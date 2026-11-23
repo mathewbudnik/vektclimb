@@ -124,6 +124,19 @@
 }
 
 @layer components {
+  /* MAP is set in Hanken Grotesk alone: the display and mono classes give way inside it. */
+  .map-print,
+  .map-print .vekt-display,
+  .map-print .vekt-mono {
+    font-family: "Hanken Grotesk", system-ui, sans-serif;
+    font-stretch: 100%;
+    font-feature-settings: normal;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+  }
+  .map-print .vekt-display {
+    font-weight: 600;
+  }
   /* MAP loading: the floor grid with a plotter rule sweeping down it. */
   .map-plotting-grid {
     background-image:

@@ -69,11 +69,15 @@ export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO 
   return `${name} // ${tier} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer)}${pooled}`;
 }
 
-/** Plan point (z = 0) under an iso point: inverse of isoProject. */
-export function planAt([sx, sy]: Pt): Pt {
-  const a = sx / COS30; // x − y
-  const b = 2 * sy; // x + y
-  return [(a + b) / 2, (b - a) / 2];
+/** Plan point (z = 0) under a map point: inverse of `projector` at the map's fixed angle. */
+export function planAt([sx, sy]: Pt, angle = Math.PI / 4): Pt {
+  const diff = sx / COS30; // X − Y
+  const sum = sy / 0.62; // X + Y
+  const X = (sum + diff) / 2;
+  const Y = (sum - diff) / 2;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return [X * c + Y * s + 500, -X * s + Y * c + 300];
 }
 
 export type Box = [x0: number, y0: number, x1: number, y1: number];

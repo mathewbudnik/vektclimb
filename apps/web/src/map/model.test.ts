@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GymWall, LayerStateDTO } from '@vekt/shared';
+import { projector } from '@vekt/geometry';
 import { emphasisFor, fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
 
 const bands = [
@@ -56,11 +57,10 @@ describe('model', () => {
     expect(initials(undefined)).toBe('—');
   });
 
-  it('inverts the iso projection at z = 0', () => {
-    const c = Math.cos(Math.PI / 6);
-    const [x, y] = planAt([(30 - 10) * c, (30 + 10) / 2]);
-    expect(x).toBeCloseTo(30);
-    expect(y).toBeCloseTo(10);
+  it('inverts the map projector at z = 0', () => {
+    const [x, y] = planAt(projector({ angle: Math.PI / 4 })(530, 310));
+    expect(x).toBeCloseTo(530);
+    expect(y).toBeCloseTo(310);
   });
 
   it('fits and zooms around a fixed point', () => {

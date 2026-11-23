@@ -5,9 +5,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
 import { SPRING_S, springEase } from '../design/spring';
+import { FloorLines } from './FloorLines';
 import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
-import { GRID, NARROW, SLAB, floorOf, iso, labelBounds, viewsFor, worldOf, type FloorBox } from './geometry';
+import { GRID, MAP_VIEW, NARROW, SLAB, floorOf, iso, labelBounds, viewsFor, worldOf, type FloorBox } from './geometry';
+import { PrintPatterns, type Viewer } from './print';
+import { placeWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
 import { placeTags } from './tags';
@@ -17,7 +20,6 @@ import {
   planAt,
   tierOf,
   toScreen,
-  wallReadout,
   zoomAt,
   type Box,
   type Pt,
@@ -39,7 +41,11 @@ type Props = {
   onPayoffDone?: () => void;
   /** Read-only TV mode: no gestures, no FIT control, fitted to its whole box. */
   tv?: boolean;
+  /** Who is looking: decides cobalt (you, your crew) or vermilion (anyone else). */
+  viewer?: Viewer;
 };
+
+const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
 
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
@@ -82,17 +88,6 @@ function Floor({ f }: { f: FloorBox }) {
       <polygon points={pts([T, R, B, L])} stroke="var(--hair-strong)" strokeWidth={1} {...hair} />
       <polyline points={pts([L, down(L), down(B), down(R), R])} stroke="var(--fg)" strokeWidth={1} {...hair} />
       <line x1={B[0]} y1={B[1]} x2={B[0]} y2={B[1] + SLAB} stroke="var(--fg)" strokeWidth={1} {...hair} />
-      {/* Registration crosshairs at the plate corners, fixed size on screen. */}
-      {[T, R, B, L].map(([x, y], i) => (
-        <path
-          key={i}
-          d="M-8 0H8M0 -8V8"
-          stroke="var(--fg)"
-          strokeWidth={1}
-          {...hair}
-          style={{ transform: `translate(${x}px, ${y}px) scale(var(--ik, 1))` }}
-        />
-      ))}
     </g>
   );
 }
@@ -153,7 +148,7 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * selected wall lifted 6 px, and the callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, tv = false, viewer = SIGNED_OUT }: Props) {
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageA = useRef<HTMLDivElement>(null);
@@ -173,7 +168,11 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const bands = payload.gym.config.tierBands;
   const floor = useMemo(() => floorOf(payload), [payload]);
   const byWall = useMemo(() => climbsByWall(payload.climbs), [payload]);
-  const walls = useMemo(() => [...payload.walls].sort((a, b) => a.prism.depth - b.prism.depth), [payload]);
+  // The walls at the map's view: faces from buildFaces, pins, anchors and boxes re-projected to match.
+  const placed = useMemo(() => payload.walls.map((w) => placeWall(w, MAP_VIEW)), [payload]);
+  const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
+  const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
+  const walls = useMemo(() => [...allWalls].sort((a, b) => a.prism.depth - b.prism.depth), [allWalls]);
   const layerOf = useMemo(() => {
     const m = new Map<string, LayerStateDTO>();
     for (const l of layers) if (l.tier === tier) m.set(l.unit, l);
@@ -428,7 +427,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // Bring the selected wall into the part of the map the sheet leaves visible.
   useEffect(() => {
     if (!selectedWallId || !size || !live.current) return;
-    const wall = payload.walls.find((w) => w.id === selectedWallId);
+    const wall = allWalls.find((w) => w.id === selectedWallId);
     if (!wall) return;
     const v = live.current;
     const free = freeRect(size);
@@ -470,19 +469,19 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
   const emphasis = useMemo(
-    () => emphasisFor(tv ? null : hoverId, selectedWallId, payload.walls.map((w) => w.id)),
-    [tv, hoverId, selectedWallId, payload],
+    () => emphasisFor(tv ? null : hoverId, selectedWallId, allWalls.map((w) => w.id)),
+    [tv, hoverId, selectedWallId, allWalls],
   );
   const hover = useMemo(() => {
     if (!hoverId || hoverId === selectedWallId || tv || !committed) return null;
-    const w = payload.walls.find((x) => x.id === hoverId);
+    const w = allWalls.find((x) => x.id === hoverId);
     if (!w) return null;
     const tag = labels.find((l) => l.id === hoverId);
-    return { text: wallReadout(w, tier, layerFor(w.id, w.regionId)), at: tag ? tag.box : null, anchor: toScreen(committed, w.iso.labelAnchor) };
-  }, [hoverId, selectedWallId, tv, payload, labels, committed, tier, layerOf]);
+    return { text: w.name, at: tag ? tag.box : null, anchor: toScreen(committed, w.iso.labelAnchor) };
+  }, [hoverId, selectedWallId, tv, allWalls, labels, committed, tier, layerOf]);
 
-  const liftWall = liftId ? payload.walls.find((w) => w.id === liftId) : undefined;
-  const payoffWall = payoff ? payload.walls.find((w) => w.id === payoff.wallId) : undefined;
+  const liftWall = liftId ? allWalls.find((w) => w.id === liftId) : undefined;
+  const payoffWall = payoff ? allWalls.find((w) => w.id === payoff.wallId) : undefined;
   const k = committed?.k ?? 1;
   const worldStyle = { ['--ik' as string]: String(1 / k) };
 
@@ -510,13 +509,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           <div ref={stageA} data-stage className="absolute inset-0 origin-top-left will-change-transform">
             <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
               <MapPatterns k={k} />
+              <PrintPatterns />
               <g transform={transformOf(committed)}>
                 <Floor f={floor} />
+                <FloorLines lines={payload.gym.floorLines} />
                 <FloorZones walls={walls} emphasis={emphasis} />
                 {walls.map((w) => (
                   <IsoWall
                     key={w.id}
                     wall={w}
+                    faces={facesOf.get(w.id) ?? []}
+                    viewer={viewer}
                     climbs={byWall.get(w.id) ?? []}
                     inTier={inTier}
                     tier={tier}
@@ -534,7 +537,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             <svg ref={shadowRef} aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
               <g transform={transformOf(committed)}>
                 {liftWall && (
-                  <IsoWall wall={liftWall} climbs={[]} inTier={inTier} tier={tier} layer={undefined} mode="shadow" />
+                  <IsoWall wall={liftWall} faces={facesOf.get(liftWall.id) ?? []} viewer={viewer} climbs={[]} inTier={inTier} tier={tier} layer={undefined} mode="shadow" />
                 )}
               </g>
             </svg>
@@ -550,6 +553,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                 {liftWall && (
                   <IsoWall
                     wall={liftWall}
+                    faces={facesOf.get(liftWall.id) ?? []}
+                    viewer={viewer}
                     climbs={byWall.get(liftWall.id) ?? []}
                     inTier={inTier}
                     tier={tier}
@@ -649,18 +654,25 @@ function Callouts({ labels, selected, tv, hover, bounds }: { labels: PlacedLabel
 }
 
 function HoverReadout({ hover, bounds, m }: { hover: NonNullable<Hover>; bounds: Box; m: ReturnType<typeof metricsFor> }) {
-  const w = hover.text.length * m.charW + m.pad * 2;
-  const h = m.rowH;
+  const w = hover.text.length * 7.5;
   const cx = hover.at ? (hover.at[0] + hover.at[2]) / 2 : hover.anchor[0];
   const top = hover.at ? hover.at[1] : hover.anchor[1];
   const x = Math.min(bounds[2] - w, Math.max(bounds[0], cx - w / 2));
-  const y = Math.max(bounds[1], top - h - 4);
+  const y = Math.max(bounds[1] + 14, top - 8);
   return (
-    <g data-label="hover" pointerEvents="none">
-      <rect x={x} y={y} width={w} height={h} fill="var(--fg)" />
-      <text x={x + m.pad} y={y + h / 2 + m.fontSize * 0.36} className="vekt-mono" fontSize={m.fontSize} letterSpacing="0.02em" fill="var(--bg)">
-        {hover.text}
-      </text>
-    </g>
+    <text
+      data-label="hover"
+      x={x}
+      y={y}
+      pointerEvents="none"
+      fontSize={m.fontSize + 2}
+      fontWeight={500}
+      fill="var(--fg)"
+      stroke="var(--bg)"
+      strokeWidth={3}
+      paintOrder="stroke"
+    >
+      {hover.text}
+    </text>
   );
 }

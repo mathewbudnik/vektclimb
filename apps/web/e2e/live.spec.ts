@@ -64,6 +64,9 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(tag('Zone 20')).toHaveAttribute('data-glyph', 'none');
   await expect(page.locator('[data-label]', { hasText: /HELD|CONTESTED|FADING|\/\//u })).toHaveCount(0);
 
+  // The phone opens zoomed in, with the Arch off-screen: fit the whole floor first.
+  await page.getByRole('button', { name: 'FIT' }).click();
+  await page.waitForTimeout(800);
   const box = await base('Arch').locator('[data-face]').first().boundingBox();
   await page.keyboard.press('Tab'); // keep focus off the sheet trigger; the click below opens it
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -93,9 +96,12 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   await expect(arch).toHaveAttribute('data-mood', 'contested');
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
   await expect(page.locator(`[data-label="tag"][data-wall-id="${wallId('Arch')}"]`)).toHaveAttribute('data-glyph', 'contested');
-  await arch.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 55% CONTESTED');
+  await page.getByRole('button', { name: 'FIT' }).click(); // the phone opens with the Arch off-screen
+  await page.waitForTimeout(800);
+  const box = await arch.locator('[data-face]').first().boundingBox();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  // The sheet carries the new state (the focus label has no room beside the Arch on a phone).
+  await expect(page.getByRole('dialog', { name: 'Arch' })).toContainText('55% CONTESTED');
   // The wipe is over inside 600 ms.
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
 });
