@@ -6,14 +6,14 @@ import { ME, PROGRESS, WITH_RIGHTS, ZERO_PROFILE, mockProfile } from './profile.
 test('signed in: level, XP, titles, 5 ribbon bands, history with recap links', async ({ page }) => {
   await mockProfile(page, ME);
   await page.goto('/profile');
-  await expect(page.locator('[data-level]')).toHaveText('07');
-  await expect(page.locator('[data-xp]')).toContainText('3,120 XP');
-  await expect(page.locator('[data-titles]')).toContainText('SLAB II');
+  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
+  await expect(page.locator('[data-xp]')).toHaveText('480 XP');
+  await expect(page.locator('[data-titles]')).toHaveText('Slab II, Crimp I, Overhang II.');
   await expect(page.locator('[data-band]')).toHaveCount(5);
   await expect(page.locator('[data-ribbon]')).toHaveAttribute('data-ribbon', 'drawn');
   await expect(page.locator('[data-recap-link]')).toHaveCount(2);
   await expect(page.locator('[data-recap-link]').first()).toHaveAttribute('href', '/api/recap/s3');
-  await expect(page.getByText('SUNDAY DRIVE')).toBeVisible();
+  await expect(page.getByText('Sunday Drive')).toBeVisible();
 });
 
 test('band widths follow style share', async ({ page }) => {
@@ -31,7 +31,7 @@ test('tapping a style expands it with its title progress', async ({ page }) => {
   await page.goto('/profile');
   await expect(page.locator('[data-style-detail]')).toHaveCount(0);
   await page.locator('[data-style-row="CRIMP"]').click();
-  await expect(page.locator('[data-style-detail]')).toContainText('13 TO CRIMP II');
+  await expect(page.locator('[data-style-detail]')).toContainText('Crimp I earned. 13 more sends to Crimp II.');
   await page.locator('[data-band="SLAB"]').dispatchEvent('click');
   await expect(page.locator('[data-style-row="SLAB"]')).toHaveAttribute('aria-expanded', 'true');
 });
@@ -55,23 +55,24 @@ test('the ribbon breathes when motion is allowed', async ({ page }) => {
   expect(await page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
 });
 
-test('zero style points: five equal hairline bands, not an empty box', async ({ page }) => {
+test('zero style points: five equal hairline bands, not an empty box, and a title sentence', async ({ page }) => {
   await mockProfile(page, ME, ZERO_PROFILE);
   await page.goto('/profile');
   await expect(page.locator('[data-ribbon]')).toHaveAttribute('data-ribbon', 'empty');
   await expect(page.locator('[data-band]')).toHaveCount(5);
-  await expect(page.locator('[data-level]')).toHaveText('01');
-  await expect(page.locator('[data-ribbon-note]')).toHaveText('STYLES // AWAITING WALL MAP');
+  await expect(page.locator('[data-level]')).toHaveText('Level 1 in Core. 100 XP to level 2.');
+  await expect(page.locator('[data-titles]')).toHaveText('No titles yet. Slab I comes at 10 sends.');
+  await expect(page.locator('[data-ribbon-note]')).toHaveText('Styles appear once the gym has a wall map.');
 });
 
 test('signed out: sign in, with the zero ribbon', async ({ page }) => {
   await mockProfile(page, null);
   await page.goto('/profile');
-  await expect(page.getByRole('link', { name: 'SIGN IN' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   await expect(page.locator('[data-band]')).toHaveCount(5);
 });
 
-test('a server error shows retry, never SIGN IN, and retry recovers', async ({ page }) => {
+test('a server error shows retry, never Sign in, and retry recovers', async ({ page }) => {
   let fail = true;
   await page.route('**/api/me', (r) =>
     fail ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }),
@@ -79,20 +80,20 @@ test('a server error shows retry, never SIGN IN, and retry recovers', async ({ p
   await page.route('**/api/me/profile', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(PROGRESS) }));
   await page.goto('/profile');
   await expect(page.locator('[data-retry]')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'SIGN IN' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
   fail = false;
-  await page.getByRole('button', { name: 'RETRY' }).click();
-  await expect(page.locator('[data-level]')).toHaveText('07');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
 });
 
-test('profile 500 while signed in: retry, not SIGN IN', async ({ page }) => {
+test('profile 500 while signed in: retry, not Sign in', async ({ page }) => {
   await mockProfile(page, ME, 500);
   await page.goto('/profile');
   await expect(page.locator('[data-retry]')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'SIGN IN' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
 });
 
-test('NAME IT: lists FA rights, shows the filter rejection without naming a word, then saves', async ({ page }) => {
+test('Name it: lists FA rights, shows the filter rejection without naming a word, then saves', async ({ page }) => {
   await mockProfile(page, ME, WITH_RIGHTS);
   const posted: unknown[] = [];
   await page.route('**/api/fa-name', async (r) => {
@@ -105,12 +106,12 @@ test('NAME IT: lists FA rights, shows the filter rejection without naming a word
   await expect(page.locator('[data-fa-right]')).toHaveCount(2);
   const form = page.getByRole('form', { name: 'Name Zone 7 V4' });
   await form.getByLabel('Name for Zone 7 V4').fill('bad name');
-  await form.getByRole('button', { name: 'NAME IT' }).click();
+  await form.getByRole('button', { name: 'Name it' }).click();
   const err = form.locator('[data-name-error]');
-  await expect(err).toContainText('NOT ALLOWED');
+  await expect(err).toContainText('not allowed');
   await expect(err).not.toContainText(/bad/i);
   await form.getByLabel('Name for Zone 7 V4').fill('Low Tide');
-  await form.getByRole('button', { name: 'NAME IT' }).click();
+  await form.getByRole('button', { name: 'Name it' }).click();
   await expect.poll(() => posted.length).toBe(2);
   expect(posted[1]).toEqual({ climbId: 'f1', name: 'Low Tide' });
 });

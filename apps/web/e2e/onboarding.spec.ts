@@ -103,7 +103,7 @@ test('signed in with no profile: onboarding opens at the profile step with an em
   const s = await mockApi(page);
   Object.assign(s, { signedIn: true, name: '', birthYear: null });
   await page.goto('/profile');
-  await page.getByRole('link', { name: 'FINISH PROFILE' }).click();
+  await page.getByRole('link', { name: 'Finish profile' }).click();
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Profile' }).getByLabel('DISPLAY NAME')).toHaveValue('');
 });
@@ -111,15 +111,15 @@ test('signed in with no profile: onboarding opens at the profile step with an em
 test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed in', async ({ page }) => {
   const s = await mockApi(page);
   await page.goto('/profile');
-  await page.getByRole('link', { name: 'SIGN IN' }).click();
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
 
   Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994 });
   await page.goto('/profile');
   await expect(page.getByText('Moss Back')).toBeVisible();
-  await expect(page.getByText('BASE // PROVISIONAL')).toBeVisible();
-  await page.getByRole('button', { name: 'SIGN OUT' }).click();
-  await expect(page.getByRole('link', { name: 'SIGN IN' })).toBeVisible();
+  await expect(page.getByText('Level 1 in Base, provisional.')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
 
 test('wall sheet: signed out, LOG stays off and SIGN IN TO LOG goes to onboarding', async ({ page }) => {
@@ -160,6 +160,6 @@ test('shots', async ({ page }) => {
   await page.getByRole('heading', { name: 'LOG', exact: true }).waitFor();
   await shot('howto');
   await page.goto('/profile');
-  await page.getByRole('button', { name: 'SIGN OUT' }).waitFor();
+  await page.getByRole('button', { name: 'Sign out' }).waitFor();
   await shot('profile-tab');
 });
