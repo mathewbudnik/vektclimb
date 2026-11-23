@@ -57,6 +57,8 @@ export interface Standing {
   live: number;
   multiplier: number;
   lastActivityAt: number;
+  /** effective time of the user's last point-earning send on this layer (first activity if none earned points) */
+  reachedAt: number;
 }
 
 export interface LayerState {
