@@ -100,3 +100,16 @@ These are all the calls I made on your behalf while building the floor zones and
 - `log-shots.spec.ts` (opt-in `SHOTS=1`, the 04-log screenshots) has been stale since the wall sheet changed to tier-only batch logging. Not in the default suite.
 - MAP is clean of the drafting look now, but the shared frame (crosshairs, "VEKT // SST", the big Archivo titles) and the `//` labels on STACK, PROFILE, CREW and the TV are still there. They're next, in an app-wide identity pass.
 - Minor, deferred: "1 yours" copy, Firefox/WebKit text-halo check, StrictMode double load-in (dev only), the offline time has no day.
+
+## Identity pass (after the MAP plan)
+
+I checked every screen in the browser after the MAP push. MAP is clean. STACK, PROFILE and CREW still carry the drafting tells you named: `//` labels, spaced mono capitals, Archivo, crosshairs, boxed chips, the boxed tab bar, big-number stat rows, and progress bars. The plan is `docs/superpowers/plans/2026-11-23-identity-pass.md`, in four tasks: shell, STACK, PROFILE, then CREW and TV.
+
+- **Check: screen titles become sentence-case Hanken** ("Map", "Stack"…), and Archivo and IBM Plex Mono leave the app. You named both as tells. If you miss the big condensed titles, that's the place to push back.
+- **Check: STACK becomes one sentence instead of a dashboard** ("In Core you hold 64% of the gym: 6 walls, one contested and one fading."). Its planes print held walls in cobalt or vermilion, since you asked for more colour there. The animation stays.
+- **The CREW roster bars were vermilion for your own crew.** That breaks the ink rule (your crew is cobalt). The bars go, and the counts turn cobalt.
+
+### Screenshots after the identity pass
+
+- Every screen's checkpoint shots were retaken with the new header and tabs. The exceptions are `04-log-*` and `14-map-log-*`, which still show the old chrome: `log-shots.spec` is stale (8/8 fail), and the `14-*` pair was a one-off shot from MAP Task 7 that no spec writes. Follow-up: rewrite `log-shots.spec` against the current wall sheet and fold the 14 shots into it.
+- `docs/overnight/built-map.png` and `built-screens.png` are contact sheets of the current build at 390x844.
