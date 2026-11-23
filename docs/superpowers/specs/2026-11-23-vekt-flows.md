@@ -172,6 +172,32 @@ The original reference (`design-refs/app-screens-topography-stack-ribbon.jpg`) w
    - the record of months and walls held;
    - the division, which carries over and keeps calibrating.
 
+## Flow 9: The gym TV (agreed)
+
+**For:** making the battle public in the room, and turning watchers into players.
+
+1. The live map cycles through divisions, about 20 seconds each. When a wall is taken, the cycle jumps to that division and plays the takeover live.
+2. Standings: the top 3 per division, crew rankings, and what moved today.
+3. Headlines, one at a time and only big shifts.
+4. The month race, e.g. "Low Tide's on 58% of the areas. Four days left. 60 takes the gym."
+5. New sets: "Zone 10 got stripped. New set, new race."
+6. **A join QR code, always in a corner:** "Scan to put your ink on Silver Street."
+7. After a crowning, the gym holder's banner hangs for the month.
+
+## Names (agreed, the Battle.net model)
+
+- **Display name:** chosen by the player and shown everywhere public (map, standings, headlines, TV).
+- **Real name:** on the account, visible only to friends. This needs a friends list (mutual, by invite or request), which is a flow still to design.
+- **Check:**
+  - display names pass a word filter;
+  - for under-18s, showing the real name to friends is off by default, and they can turn it on.
+
+## Flows still to design
+
+- Set change on a wall (strip, new set, fresh race).
+- Friends (add, accept, what friends see).
+- Profile and the style-mastery tree.
+
 ## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
 
 - **Level from sends.** The level is calculated from your sends, never declared. The rough grade given at sign-up is provisional. Existing engine rules:
