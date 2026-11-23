@@ -10,6 +10,7 @@ import { currentPlacement, nextPlacement, placementSends } from './placement';
 const ALARM_MS = 15 * 60_000;
 const MAX_SOCKETS = 500;
 const STANDINGS_SHOWN = 5;
+const CREWS_TTL_MS = 60_000;
 const NAME_CHUNK = 80; // D1 allows 100 bound parameters per statement
 
 /** What POST /api/log hands over: the engine's ascent plus its hold. */
@@ -64,6 +65,8 @@ export class GymRoom extends DurableObject<Env> {
   private territoryChanged = false;
   /** Crew membership (user -> crew), read from D1 once and kept until the crew routes say it changed. */
   private crews: Map<string, { id: string; name: string }> | null = null;
+  /** When `crews` was read: it is treated as cold after CREWS_TTL_MS, in case a crewChanged call was missed. */
+  private crewsAt = 0;
   private territoryMonth: string | null = null;
   /** Who held each area and gym last (`area:<region>:<tier>`, `gym:<tier>:<yyyy-mm>`): a tie stays with them. */
   private prevHolders = new Map<string, string>();
@@ -231,7 +234,9 @@ export class GymRoom extends DurableObject<Env> {
 
   /** Areas and the gym for every tier, from the layers just scored. Crewless players are sides of one. */
   private async computeTerritory(scored: Map<string, LayerState>, x: Ctx, now: number): Promise<{ state: TerritoryState; prev: Map<string, string> }> {
+    if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null;
     if (!this.crews) {
+      this.crewsAt = now;
       const { results } = await this.env.DB
         .prepare('SELECT m.user_id, c.id AS crew_id, c.name FROM crew_members m JOIN crews c ON c.id = m.crew_id WHERE c.gym_id = ?')
         .bind(x.gymId)
@@ -271,6 +276,7 @@ export class GymRoom extends DurableObject<Env> {
     if (reload || !this.context) this.context = await this.loadContext(exclude);
     const x = this.context;
     const now = Date.now();
+    if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null; // expired: cold, so the recount below isn't skipped
     const scored = scoreLayers({ ascents: [...x.ascents.values()], climbs: x.climbs, walls: x.walls, cfg: x.cfg, now, turfStartAt: x.turfStartAt });
     await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, STANDINGS_SHOWN).map((s) => s.userId)));
     const wallIds = new Set(x.walls.map((w) => w.id));
@@ -285,6 +291,7 @@ export class GymRoom extends DurableObject<Env> {
     const removed = [...this.layers.keys()].filter((k) => !next.has(k));
     const first = this.meta === null;
     // The summary only moves with the layers, the crews or the month: skip it when none of them did.
+    if (this.territoryMonth !== monthOf(now, x.timeZone).key) this.crews = null; // a new month starts from a fresh read
     const stale = !this.territory || !this.crews || diffs.length > 0 || removed.length > 0 || this.territoryMonth !== monthOf(now, x.timeZone).key;
     if (stale) {
       const t = await this.computeTerritory(scored, x, now);
@@ -408,6 +415,7 @@ export class GymRoom extends DurableObject<Env> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
+      this.crews = null;
       const diffs = await this.recompute(true);
       this.announce(diffs);
       return diffs;

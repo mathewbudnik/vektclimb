@@ -376,9 +376,23 @@ describe('GymRoom territory', () => {
     // A membership change nobody announced is not read: the cache holds.
     db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
     db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
-    await r.rebuild();
+    await send(r, [asc('9', 'ua', 'b')]);
     expect(area(await base(r)).counts).toEqual({ ua: 1, ub: 1 });
     await r.crewChanged();
+    expect(area(await base(r))).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
+  });
+
+  it('a missed crewChanged is picked up once the cache is a minute old', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    vi.setSystemTime(T0 + 59_000);
+    await send(r, [asc('3', 'ua', 'b')]);
+    expect(area(await base(r)).counts).toEqual({ ua: 1, ub: 1 }); // still cached
+    vi.setSystemTime(T0 + 61_000);
+    await send(r, [asc('4', 'ua', 'c')]);
     expect(area(await base(r))).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
   });
 
