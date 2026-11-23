@@ -8,11 +8,11 @@ const gym = JSON.parse(fixture) as GymPayload;
 
 test.skip(!process.env.SHOTS, 'set SHOTS=1 to write checkpoint screenshots');
 
-const shot = async (page: Page, name: string) => {
+const shot = async (page: Page, name: string, prefix = '02-map') => {
   const { width, height } = page.viewportSize()!;
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `docs/checkpoints/shots/02-map-${name}-${width}x${height}.png` });
+  await page.screenshot({ path: `docs/checkpoints/shots/${prefix}-${name}-${width}x${height}.png` });
 };
 
 async function serve(page: Page, opts: { status?: number; hang?: boolean } = {}) {
@@ -31,6 +31,31 @@ test('shot default', async ({ page }) => {
   await page.goto('/');
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
   await shot(page, 'default');
+  await shot(page, 'default', '12-map-zones');
+});
+
+test('shot hover', async ({ page }) => {
+  await serve(page);
+  await page.goto('/');
+  await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  const p = await page.evaluate((id) => {
+    for (const face of document.querySelectorAll(`[data-layer="base"] [data-wall-id="${id}"] [data-face]`)) {
+      const r = face.getBoundingClientRect();
+      for (let i = 1; i < 8; i++) {
+        for (let j = 1; j < 8; j++) {
+          const x = r.x + (r.width * i) / 8;
+          const y = r.y + (r.height * j) / 8;
+          if (document.elementFromPoint(x, y)?.closest('[data-wall-id]')?.getAttribute('data-wall-id') === id) return { x, y };
+        }
+      }
+    }
+    return null;
+  }, wall.id);
+  if (!p) throw new Error(`no hit point on ${wall.name}`);
+  await page.mouse.move(p.x, p.y);
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"][data-emphasis="hover"]`).waitFor();
+  await shot(page, 'hover', '12-map-zones');
 });
 
 test('shot sheet', async ({ page }) => {
