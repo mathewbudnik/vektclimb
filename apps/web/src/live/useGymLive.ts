@@ -1,22 +1,28 @@
 // Live gym state: a WebSocket to the GymRoom (snapshot, then diffs) with reconnect backoff.
 // While the socket is down it polls /state every 30 s, so the map is never more than that stale.
-import type { GymState, LayerStateDTO, LiveMessage } from '@vekt/shared';
+import type { GymState, LayerStateDTO, LiveMessage, TerritoryState } from '@vekt/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type LiveState = {
   layers: Map<string, LayerStateDTO>;
   /** Bumped per layer key each time its holder flips, so the map can play the flip on that wall. */
   flips: Map<string, number>;
+  /** Areas and the gym per tier, with the names of the sides; null until the server sends one. */
+  territory: TerritoryState | null;
 };
 
 export const POLL_MS = 30_000;
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 
-export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map() });
+export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map(), territory: null });
 
 /** Fold one server message into the state. Pure; a 'set' event is handled by the caller (refetch). */
 export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
-  if (msg.type === 'snapshot') return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips };
+  if (msg.type === 'snapshot') {
+    const { territory, sides, timeZone } = msg;
+    return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips, territory: territory && sides && timeZone ? { territory, sides, timeZone } : s.territory };
+  }
+  if (msg.type === 'territory') return { ...s, territory: { territory: msg.territory, sides: msg.sides, timeZone: msg.timeZone } };
   if (msg.type === 'diff') {
     const layers = new Map(s.layers);
     const flips = new Map(s.flips);
@@ -24,7 +30,7 @@ export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
       layers.set(d.key, d.after);
       if (d.flipped) flips.set(d.key, (flips.get(d.key) ?? 0) + 1);
     }
-    return { layers, flips };
+    return { layers, flips, territory: s.territory };
   }
   return s;
 }
@@ -38,7 +44,7 @@ const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
 export function useGymLive(
   slug: string,
   opts: { keepPolling?: boolean } = {},
-): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; connected: boolean; lastUpdate: number; refetch: () => Promise<void> } {
+): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; territory: TerritoryState | null; connected: boolean; lastUpdate: number; refetch: () => Promise<void> } {
   const keepPolling = opts.keepPolling ?? false;
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connected, setConnected] = useState(false);
@@ -60,7 +66,7 @@ export function useGymLive(
         if (!res.ok) return;
         const body = (await res.json()) as GymState;
         if (!closed && Array.isArray(body.layers)) {
-          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf }));
+          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, territory: body.territory, sides: body.sides, timeZone: body.timeZone }));
           setLastUpdate(Date.now());
         }
       } catch {
@@ -137,5 +143,5 @@ export function useGymLive(
     };
   }, [slug, keepPolling]);
 
-  return { layers: live.layers, flips: live.flips, connected, lastUpdate, refetch };
+  return { layers: live.layers, flips: live.flips, territory: live.territory, connected, lastUpdate, refetch };
 }

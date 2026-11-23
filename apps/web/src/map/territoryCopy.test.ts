@@ -1,0 +1,118 @@
+import type { LayerStateDTO, Territory } from '@vekt/shared';
+import { describe, expect, it } from 'vitest';
+import { areaLine, areaRow, areaSentence, contestedLine, countsText, daysLeft, daysLeftText, gymSentence, isTied, monthName, type Who } from './territoryCopy';
+
+const DAY = 86_400_000;
+const END = Date.UTC(2026, 11, 1);
+const sides = { cA: { name: 'Ana', crew: true }, cB: { name: 'Low Tide', crew: true }, me: { name: 'Mat', crew: false } };
+const MY_CREW: Who = { sides: { ...sides, cMine: { name: 'Mine', crew: true } }, mine: 'cMine' };
+const SOLO: Who = { sides, mine: 'me' };
+const OUT: Who = { sides, mine: null };
+const text = (p: { t: string }[]) => p.map((x) => x.t).join('');
+const gym = (counts: Record<string, number>, holder: string | null): Territory['gym'] => ({ holder, counts, endsAt: END });
+const area = (counts: Record<string, number>, holder: string | null, open: number): Territory['areas'][number] => ({ regionId: 'r', name: 'Middle island', holder, counts, open });
+const NOW = Date.UTC(2026, 10, 22, 5); // Nov 22: 8 calendar days to the end
+
+describe('month copy', () => {
+  it('counts calendar days to the month end, and says Last day on the last one', () => {
+    expect(daysLeft(END, NOW)).toBe(8);
+    expect(daysLeftText(END, NOW)).toBe('8 days left.');
+    expect(daysLeftText(END, END - 1 * DAY - 1000)).toBe('1 day left.');
+    expect(daysLeftText(END, END - 3_600_000)).toBe('Last day.');
+    expect(daysLeftText(END, END - DAY + 1000)).toBe('Last day.');
+  });
+  it('names the month in the gym zone', () => {
+    expect(monthName(END, 'Europe/London')).toBe('November');
+    expect(monthName(Date.UTC(2026, 10, 30, 15), 'Asia/Tokyo')).toBe('November');
+  });
+});
+
+describe('gymSentence', () => {
+  it('matches the brief: another crew holds it, with your count and what takes it', () => {
+    expect(text(gymSentence(gym({ cA: 11, cMine: 8 }, 'cA'), MY_CREW, NOW))).toBe("Ana holds the gym with 11 walls to your crew's 8. Four more walls takes it. 8 days left.");
+  });
+  it('says you hold it, naming the runner-up', () => {
+    expect(text(gymSentence(gym({ cMine: 11, cA: 8 }, 'cMine'), MY_CREW, NOW))).toBe("Your crew holds the gym with 11 walls to Ana's 8. 8 days left.");
+  });
+  it('a crewless player is "you"', () => {
+    expect(text(gymSentence(gym({ cA: 5, me: 4 }, 'cA'), SOLO, NOW))).toBe("Ana holds the gym with 5 walls to your 4. Two more walls takes it. 8 days left.");
+    expect(text(gymSentence(gym({ me: 5, cA: 4 }, 'me'), SOLO, NOW))).toBe("You hold the gym with 5 walls to Ana's 4. 8 days left.");
+  });
+  it('a tie stays with the holder, so one more takes it', () => {
+    expect(text(gymSentence(gym({ cA: 6, cMine: 6 }, 'cA'), MY_CREW, NOW))).toContain("to your crew's 6. One more wall takes it.");
+  });
+  it('signed out is names only', () => {
+    const s = text(gymSentence(gym({ cA: 11, cB: 8 }, 'cA'), OUT, NOW));
+    expect(s).toBe("Ana holds the gym with 11 walls to Low Tide's 8. 8 days left.");
+    expect(s).not.toMatch(/you/i);
+  });
+  it('nobody holds it', () => {
+    expect(text(gymSentence(gym({}, null), OUT, END - 1000))).toBe('Nobody holds the gym yet. One wall takes it. Last day.');
+  });
+  it('a missing name is Someone, and the holder carries its ink', () => {
+    const p = gymSentence(gym({ ghost: 2 }, 'ghost'), MY_CREW, NOW);
+    expect(text(p)).toMatch(/^Someone holds the gym with 2 walls\./);
+    expect(p[0]).toEqual({ t: 'Someone', ink: 'v' });
+  });
+  it('uses words for twelve and digits after', () => {
+    expect(text(gymSentence(gym({ cA: 15, cMine: 3 }, 'cA'), MY_CREW, NOW))).toContain('13 more walls takes it.');
+    expect(text(gymSentence(gym({ cA: 14, cMine: 3 }, 'cA'), MY_CREW, NOW))).toContain('Twelve more walls takes it.');
+  });
+});
+
+describe('area rows and sentences', () => {
+  it('a row: holder and counts', () => {
+    const a = area({ cMine: 3, cA: 2 }, 'cMine', 2);
+    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: false });
+    expect(areaRow(area({ cA: 2 }, 'cA', 1), MY_CREW)).toMatchObject({ holder: 'Ana', ink: 'v', counts: '2 theirs, 1 open' });
+  });
+  it('an open area', () => {
+    expect(areaRow(area({}, null, 4), MY_CREW)).toMatchObject({ holder: 'Open', ink: 'k', counts: '4 open', tied: false });
+  });
+  it('flags a tie', () => {
+    expect(isTied(area({ cA: 2, cB: 2 }, 'cA', 0))).toBe(true);
+    expect(areaRow(area({ cA: 2, cB: 2 }, 'cA', 0), OUT).tied).toBe(true);
+  });
+  it('signed out has no "yours"', () => {
+    expect(countsText(area({ cA: 3, cB: 2 }, 'cA', 2), OUT)).toBe('5 held, 2 open');
+  });
+  it('the area sentence, as in the brief', () => {
+    expect(text(areaSentence(area({ cMine: 3, cA: 2 }, 'cMine', 2), MY_CREW))).toBe('Your crew holds it with 3 of 7 walls. Ana has 2, and two are open.');
+  });
+  it('lists a second rival and the open count only when there is one', () => {
+    expect(text(areaSentence(area({ cA: 3, cB: 2, cMine: 1 }, 'cA', 0), MY_CREW))).toBe('Ana holds it with 3 of 6 walls. Low Tide has 2, your crew has 1.');
+    expect(text(areaSentence(area({ cMine: 3 }, 'cMine', 4), MY_CREW))).toBe('Your crew holds it with 3 of 7 walls. Four are open.');
+  });
+  it('nobody holds it', () => {
+    expect(text(areaSentence(area({}, null, 7), OUT))).toBe('Nobody holds it yet. All seven walls are open.');
+  });
+});
+
+describe('areaLine on the wall sheet', () => {
+  it('says what this wall would make it', () => {
+    expect(areaLine(area({ cMine: 2, cA: 1 }, 'cMine', 2), MY_CREW, false)).toBe('Middle island: your crew holds 2 of 5 walls. This one would make 3.');
+  });
+  it('a wall you already hold', () => {
+    expect(areaLine(area({ cMine: 2 }, 'cMine', 3), MY_CREW, true)).toBe('Middle island: your crew holds 2 of 5 walls. This one is one of them.');
+  });
+  it('crewless', () => {
+    expect(areaLine(area({ me: 1 }, 'me', 4), SOLO, false)).toBe('Middle island: you hold 1 of 5 walls. This one would make 2.');
+  });
+  it('signed out names the holder, never "you"', () => {
+    expect(areaLine(area({ cA: 2 }, 'cA', 3), OUT, false)).toBe('Middle island: Ana holds 2 of 5 walls.');
+    expect(areaLine(area({}, null, 5), OUT, false)).toBe('Middle island: nobody holds any of its 5 walls.');
+  });
+  it('uses the readable area name', () => {
+    expect(areaLine({ ...area({}, null, 3), name: 'Zone 6 / Zone 7 / Zone 8' }, OUT, false)).toContain('Zones 6–8:');
+  });
+});
+
+describe('contestedLine', () => {
+  const l = (standings: [string, string, number][]) =>
+    ({ standings: standings.map(([userId, displayName, live]) => ({ userId, displayName, live })) }) as LayerStateDTO;
+  it('names the top two in sends', () => {
+    expect(contestedLine(l([['a', 'Ana', 500], ['me', 'Mat', 300]]), 'me', 100)).toBe('Contested: Ana 5, you 3');
+    expect(contestedLine(l([['me', 'Mat', 500], ['a', 'Ana', 400]]), 'me', 100)).toBe('Contested: You 5, Ana 4');
+    expect(contestedLine(l([['a', 'Ana', 500], ['b', '', 300]]), null, 100)).toBe('Contested: Ana 5, Someone 3');
+  });
+});

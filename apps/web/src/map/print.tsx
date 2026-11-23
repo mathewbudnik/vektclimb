@@ -3,7 +3,8 @@ import type { Face } from '@vekt/geometry';
 
 export type Ink = 'c' | 'v' | 'k';
 /** `tv`: the wall TV has no viewer, so every holder prints cobalt. */
-export type Viewer = { userId: string | null; crewUserIds: Set<string>; tv?: boolean };
+/** `sideId`: the viewer's side in area and gym counts, their crew or themselves when crewless; null signed out. */
+export type Viewer = { userId: string | null; crewUserIds: Set<string>; tv?: boolean; sideId?: string | null };
 export type Inks = { faces: Ink | 'both'; top: 'c' | 'v' | 'both' | null };
 
 /** Ink by holder, relative to the viewer: you or your crew cobalt, anyone else vermilion, contested both, open ink. */

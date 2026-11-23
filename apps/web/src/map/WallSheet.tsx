@@ -48,6 +48,8 @@ type Props = {
   tier: TierName;
   inTier: (c: GymClimb) => boolean;
   layer: LayerStateDTO | undefined;
+  /** The wall's area: its readable name, and the line on what this wall does for it. */
+  area?: { name: string; line: string };
   bands: GymPayload['gym']['config']['tierBands'];
   /** Points one at-tier send is worth: sends shown are live points over this. */
   perSend: number;
@@ -89,7 +91,7 @@ export function holdName(hex: string): string {
 const INK_CLASS = { c: 'text-[#2B59C3]', v: 'text-[#E84A27]' } as const;
 
 /** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
-function Sentence({ wall, layer, tier, viewer, perSend }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend'>) {
+function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
   if (wall.setStatus === 'stripped') return <p data-race className="text-[15px] leading-[1.4]">Stripped for a new set.</p>;
   if (wall.setStatus === 'fresh') {
     return (
@@ -98,7 +100,7 @@ function Sentence({ wall, layer, tier, viewer, perSend }: Pick<Props, 'wall' | '
       </p>
     );
   }
-  const { parts } = raceSentence(layer, viewer, perSend, tier);
+  const { parts } = raceSentence(layer, viewer, perSend, tier, area?.name);
   return (
     <p data-race className="text-[15px] leading-[1.4] tabular-nums">
       {parts.map((p, i) => (
@@ -115,7 +117,7 @@ function Sentence({ wall, layer, tier, viewer, perSend }: Pick<Props, 'wall' | '
  * A row's action cycles Log, Sent, Flash; the footer's Log saves the marked sends, plays the payoff
  * and syncs. Tapping a row lights that climb's tick on the wall. Signed-out players get a way in.
  */
-export function WallSheet({ wall, climbs, tier, inTier, layer, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled }: Props) {
+export function WallSheet({ wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -168,6 +170,7 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, perSend, v
         tier={tier}
         inTier={inTier}
         layer={layer}
+        area={area}
         bands={bands}
         perSend={perSend}
         viewer={viewer}
@@ -243,6 +246,7 @@ function SheetContent({
   tier,
   inTier,
   layer,
+  area,
   bands,
   perSend,
   viewer,
@@ -330,9 +334,10 @@ function SheetContent({
           </div>
         </div>
         <div className="mt-1 max-w-[46ch]">
-          <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} />
-          {/* The area line: Task 8 fills this. */}
-          <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted empty:hidden" />
+          <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} area={area} />
+          <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
+            {area?.line}
+          </div>
         </div>
       </header>
 

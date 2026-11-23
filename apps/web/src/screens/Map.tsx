@@ -13,6 +13,9 @@ import type { PayoffRun } from '../log/Payoff';
 import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
+import { GymSheet } from '../map/GymSheet';
+import { areaName } from '../map/areaName';
+import { areaLine } from '../map/territoryCopy';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
@@ -75,11 +78,18 @@ export function MapScreen() {
   const me = useMe();
   const crew = useCrew(Boolean(me.data?.crewId));
   const viewer = useMemo(
-    () => ({ userId: me.data?.id ?? null, crewUserIds: new Set([...(me.data ? [me.data.id] : []), ...(crew.data?.members.map((m) => m.userId) ?? [])]) }),
+    () => ({
+      userId: me.data?.id ?? null,
+      crewUserIds: new Set([...(me.data ? [me.data.id] : []), ...(crew.data?.members.map((m) => m.userId) ?? [])]),
+      // Area and gym counts are per side: your crew, or you when you have none. Signed out, no side.
+      sideId: me.data ? (me.data.crewId ?? me.data.id) : null,
+    }),
     [me.data, crew.data],
   );
   const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
   const [selected, setSelected] = useState<string | null>(null);
+  /** The area the map is framing and the sheet is listing; null shows the gym. */
+  const [area, setArea] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
   /** The climb picked in the sheet; its tick lights on the wall. */
   const [picked, setPicked] = useState<string | null>(null);
@@ -138,6 +148,7 @@ export function MapScreen() {
   }, [selected]);
 
   const payload = gym.data;
+  const tierTerritory = live.territory?.territory.find((t) => t.tier === tier) ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
   const derived = useMemo(() => {
     if (!payload) return null;
@@ -170,6 +181,12 @@ export function MapScreen() {
   else {
     const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
+    const wallLayer = wall ? layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId)) : undefined;
+    const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
+    const heldByMine = Boolean(wallLayer?.holder && (wallLayer.holder.userId === viewer.userId || viewer.crewUserIds.has(wallLayer.holder.userId)));
+    const wallArea = wallAreaData
+      ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: live.territory?.sides ?? {}, mine: viewer.sideId }, heldByMine) }
+      : undefined;
     body = (
       <div className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
@@ -186,6 +203,9 @@ export function MapScreen() {
           settled={settled}
           viewer={viewer}
           pickedClimbId={picked}
+          territory={tierTerritory ?? undefined}
+          selectedAreaId={area}
+          onSelectArea={setArea}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
@@ -195,6 +215,23 @@ export function MapScreen() {
         </div>
         <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} />
         <AnimatePresence>
+          {!wall && live.territory && (
+            <GymSheet
+              key="gym-sheet"
+              gymName={payload.gym.name}
+              tier={tier}
+              territory={tierTerritory}
+              sides={live.territory.sides}
+              timeZone={live.territory.timeZone}
+              viewer={viewer}
+              walls={payload.walls}
+              layerFor={(w) => layers.find((l) => l.tier === tier && (l.unit === w.id || l.unit === w.regionId))}
+              perSend={payload.gym.config.atTierPoints}
+              areaId={area}
+              onArea={setArea}
+              onWall={setSelected}
+            />
+          )}
           {wall && (
             <WallSheet
               key="sheet"
@@ -202,7 +239,8 @@ export function MapScreen() {
               climbs={derived.byWall.get(wall.id) ?? []}
               tier={tier}
               inTier={inTier}
-              layer={layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId))}
+              layer={wallLayer}
+              area={wallArea}
               bands={derived.bands}
               perSend={payload.gym.config.atTierPoints}
               viewer={viewer}

@@ -17,4 +17,16 @@ describe('applyLive', () => {
     s = applyLive(s, { type: 'diff', diffs: [{ key: 'w:BASE', before: L('b'), after: L('b'), flipped: false }] });
     expect(s.flips.get('w:BASE')).toBe(1);
   });
+
+  it('keeps the area and gym summary from a snapshot, replaces it on a territory message, and keeps it when a snapshot has none', () => {
+    const t = { territory: [{ tier: 'BASE' as const, areas: [], gym: { holder: 'a', counts: { a: 1 }, endsAt: 9 } }], sides: { a: { name: 'Ana', crew: false } }, timeZone: 'Europe/London' };
+    let s = applyLive(emptyLive(), { type: 'snapshot', layers: [], asOf: 1, ...t });
+    expect(s.territory).toEqual(t);
+    s = applyLive(s, { type: 'snapshot', layers: [L('a')], asOf: 2 });
+    expect(s.territory).toEqual(t);
+    const next = { ...t, territory: [{ ...t.territory[0]!, gym: { holder: 'b', counts: { b: 2 }, endsAt: 9 } }] };
+    s = applyLive(s, { type: 'territory', ...next });
+    expect(s.territory?.territory[0]!.gym.holder).toBe('b');
+    expect(applyLive(emptyLive(), { type: 'diff', diffs: [] }).territory).toBeNull();
+  });
 });

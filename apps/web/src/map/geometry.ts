@@ -73,8 +73,9 @@ export function worldAt(walls: GymWall[], view: View3): Box {
 }
 
 /** The fit view for a screen size, and the view the map opens at (the same: the whole gym). */
-export function viewsFor(world: Box, size: [number, number], tv: boolean): { fit: View; open: View } {
-  const rect: Box = tv ? [12, 12, size[0] - 12, size[1] - 12] : [12, RESERVE_TOP, size[0] - 12, size[1] - RESERVE_BOTTOM];
+/** `reserve`: extra px kept clear at the bottom, for a sheet that stays up over the map. */
+export function viewsFor(world: Box, size: [number, number], tv: boolean, reserve = 0): { fit: View; open: View } {
+  const rect: Box = tv ? [12, 12, size[0] - 12, size[1] - 12] : [12, RESERVE_TOP, size[0] - 12, size[1] - RESERVE_BOTTOM - reserve];
   const fit = fitView(world, rect, 0.04);
   // Every wall is on screen at the opening view, phones included.
   return { fit, open: fit };

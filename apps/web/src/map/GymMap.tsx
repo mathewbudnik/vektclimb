@@ -1,4 +1,4 @@
-import type { GymClimb, GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
+import type { GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +12,7 @@ import { FloorLines } from './FloorLines';
 import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
 import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
-import { GRID, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
+import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { BandScreens, PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
@@ -32,6 +32,10 @@ import {
   type View,
 } from './model';
 import { freeRect, sheetRect } from './WallSheet';
+import { AreaLabels } from './AreaLabels';
+import { areaName } from './areaName';
+import { placeAreaLabels, type AreaLabelInput } from './areaPlacement';
+import { GYM_SHEET_FRAC, gymFreeRect, gymSheetRect } from './GymSheet';
 
 type Props = {
   payload: GymPayload;
@@ -52,6 +56,11 @@ type Props = {
   tv?: boolean;
   /** Who is looking: decides cobalt (you, your crew) or vermilion (anyone else). */
   viewer?: Viewer;
+  /** This tier's areas: their names print above each cluster, in the holder's ink. */
+  territory?: Territory;
+  /** The area the camera is framing: the walls outside it drop back. */
+  selectedAreaId?: string | null;
+  onSelectArea?: (id: string | null) => void;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -66,6 +75,12 @@ const PAD = 24;
 /** The wall an element belongs to: a wall itself, or the floor zone under it. */
 const wallIdOf = (el: Element | null): string | null =>
   el?.closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? el?.closest('[data-zone-of]')?.getAttribute('data-zone-of') ?? null;
+
+/** What a tap landed on: an area's name (`area:<id>`), or the wall or zone under it. */
+const tapTarget = (el: Element | null): string | null => {
+  const area = el?.closest('[data-area-id]')?.getAttribute('data-area-id');
+  return area ? `area:${area}` : wallIdOf(el);
+};
 
 const pts = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
@@ -120,6 +135,7 @@ const FloorLayer = memo(function FloorLayer({
   walls,
   emphasis,
   dimmed,
+  areaDim,
   angle,
   liveRef,
 }: {
@@ -129,6 +145,7 @@ const FloorLayer = memo(function FloorLayer({
   emphasis: Map<string, 'hover' | 'muted'>;
   /** A wall is selected: the muted walls recede to 32 %. */
   dimmed: boolean;
+  areaDim: boolean;
   angle: number;
   /** Receives a setter for the angle drawn mid-turn; `null` goes back to the settled one. */
   liveRef: React.MutableRefObject<((a: number | null) => void) | null>;
@@ -146,7 +163,7 @@ const FloorLayer = memo(function FloorLayer({
     <>
       <Floor f={floor} at={at} />
       <FloorLines lines={lines} at={at} />
-      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} at={at} />
+      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} at={at} />
     </>
   );
 });
@@ -231,7 +248,7 @@ const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, selectedAreaId = null, onSelectArea }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -257,6 +274,13 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const walls = useMemo(() => [...allWalls].sort((a, b) => a.prism.depth - b.prism.depth), [allWalls]);
+  /** The walls of each area, by region id, placed at the camera's angle (a wall belongs to one area in every tier). */
+  const areaWalls = useMemo(() => {
+    const m = new Map<string, GymWall[]>();
+    for (const w of allWalls) if (w.regionId) m.set(w.regionId, [...(m.get(w.regionId) ?? []), w]);
+    return m;
+  }, [allWalls]);
+  const areaIds = useMemo(() => (selectedAreaId ? (areaWalls.get(selectedAreaId) ?? []).map((w) => w.id) : null), [selectedAreaId, areaWalls]);
   const layerOf = useMemo(() => {
     const m = new Map<string, LayerStateDTO>();
     for (const l of layers) if (l.tier === tier) m.set(l.unit, l);
@@ -366,17 +390,22 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
   }, [committed]);
 
+  // The gym sheet stays up over the bottom of a phone's map, so the whole gym is fitted above it.
+  const reserve = !tv && territory && size && size[0] < 1024 ? Math.max(0, size[1] * GYM_SHEET_FRAC - RESERVE_BOTTOM) : 0;
+
   // The smallest zoom keeps the whole gym on screen at every 45° turn, so turning never needs a zoom.
   const minK = useMemo(() => {
     if (!size) return 0;
-    return Math.min(...Array.from({ length: 8 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: i * SNAP }), size, tv).fit.k));
-  }, [payload, size, tv]);
+    return Math.min(...Array.from({ length: 8 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: i * SNAP }), size, tv, reserve).fit.k));
+  }, [payload, size, tv, reserve]);
 
   // The world box per angle: a twist asks for it on every pointer move.
   // While a wall is selected the sheet covers part of the screen, so the middle of the screen may
   // sit that far past the gym's edge: otherwise a wall on the south or east edge couldn't be framed.
   const selectedNow = useRef(selectedWallId);
-  selectedNow.current = selectedWallId;
+  selectedNow.current = selectedWallId ?? selectedAreaId;
+  const wallNow = useRef(selectedWallId);
+  wallNow.current = selectedWallId;
   const limitsAt = useMemo(() => {
     const worlds = new Map<number, Box>();
     return (a: number) => {
@@ -386,7 +415,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         worlds.set(a, (world = worldAt(payload.walls, { angle: a })));
       }
       if (selectedNow.current && size && minK > 0) {
-        const [fx0, fy0, fx1, fy1] = freeRect(size);
+        const [fx0, fy0, fx1, fy1] = wallNow.current ? freeRect(size) : gymFreeRect(size);
         const cover: Pt = [size[0] / 2 - (fx0 + fx1) / 2, size[1] / 2 - (fy0 + fy1) / 2];
         world = [world[0] + Math.min(0, cover[0]) / minK, world[1] + Math.min(0, cover[1]) / minK, world[2] + Math.max(0, cover[0]) / minK, world[3] + Math.max(0, cover[1]) / minK];
       }
@@ -399,8 +428,13 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     screen: size,
     limitsAt,
     paint,
-    wallOf: wallIdOf,
-    onTap: onSelectWall,
+    wallOf: tapTarget,
+    onTap: (id) => {
+      if (id?.startsWith('area:')) return onSelectArea?.(id.slice(5));
+      // A tap on the bare map lets go of the framed area.
+      if (id === null && selectedAreaId && !selectedWallId) return onSelectArea?.(null);
+      onSelectWall(id);
+    },
     enabled: !tv,
     reduced,
   });
@@ -420,14 +454,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   useLayoutEffect(() => {
     if (!size) return;
     const a = drawn.current?.angle ?? DEFAULT_ANGLE;
-    handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv).open, a, size));
-  }, [size, payload, tv, handle]);
+    handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, a, size));
+  }, [size, payload, tv, handle, reserve > 0]);
 
   /** Glide to a view at the current angle. */
   const glideTo = (v: View) => {
     if (size) handle.tween(cameraOf(v, handle.get().angle, size), { duration: SPRING_S, ease: springEase });
   };
-  const fit = () => size && glideTo(viewsFor(worldAt(payload.walls, { angle: handle.get().angle }), size, tv).fit);
+  const fit = () => size && glideTo(viewsFor(worldAt(payload.walls, { angle: handle.get().angle }), size, tv, reserve).fit);
 
   // ----- selection: lift, shadow, wash -----
 
@@ -478,6 +512,28 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     };
   }, [selectedWallId, reduced]);
 
+  /** The camera that frames these walls in the part of the map the sheet leaves free, at the current angle. */
+  const frame = (list: GymWall[], rect: Box): Camera | null => {
+    if (!size) return null;
+    const plan = list.flatMap((w) => wallParts(w).flatMap((p): Pt[] => (p.kind === 'block' ? p.poly : p.line)));
+    if (plan.length === 0) return null;
+    const [x0, y0, x1, y1] = rect;
+    const [fw, fh] = [x1 - x0, y1 - y0];
+    const angle = handle.get().angle;
+    const view = { angle };
+    // fitTo frames the floor outline and gives the centre; the walls also rise by their height, so the zoom leaves room for that.
+    const proj = project(view);
+    const xs = plan.map(([x, y]) => proj(x, y)[0]);
+    const ys = plan.map(([x, y]) => proj(x, y)[1]);
+    const [pw, ph] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+    const height = Math.max(...list.map((w) => w.prism.height));
+    const fit = { ...fitTo(plan, view, [fw, fh], PAD), k: Math.min((fw - 2 * PAD) / Math.max(pw, 1e-6), (fh - 2 * PAD) / Math.max(ph + height, 1e-6)) };
+    const rise = height * fit.k;
+    const mid: Pt = [(x0 + x1) / 2, (y0 + y1) / 2 + rise / 2];
+    const { world, min } = limitsAt(angle);
+    return clampCamera(hold(size, [fit.cx, fit.cy], mid, fit.k, angle), world, size, { min });
+  };
+
   // The camera glides to the tapped wall, fitted into the part of the map the sheet leaves free.
   useEffect(() => {
     if (!size) return;
@@ -490,26 +546,25 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       return;
     }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
-    if (!wall) return;
-    const plan = wallParts(wall).flatMap((p): Pt[] => (p.kind === 'block' ? p.poly : p.line));
-    if (plan.length === 0) return;
-    const [x0, y0, x1, y1] = freeRect(size);
-    const [fw, fh] = [x1 - x0, y1 - y0];
-    const angle = handle.get().angle;
-    const view = { angle };
-    // fitTo frames the floor outline and gives the centre; the wall also rises by its height, so the zoom leaves room for that.
-    const proj = project(view);
-    const xs = plan.map(([x, y]) => proj(x, y)[0]);
-    const ys = plan.map(([x, y]) => proj(x, y)[1]);
-    const [pw, ph] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-    const fit = { ...fitTo(plan, view, [fw, fh], PAD), k: Math.min((fw - 2 * PAD) / Math.max(pw, 1e-6), (fh - 2 * PAD) / Math.max(ph + wall.prism.height, 1e-6)) };
-    const rise = wall.prism.height * fit.k;
-    const mid: Pt = [(x0 + x1) / 2, (y0 + y1) / 2 + rise / 2];
-    const { world, min } = limitsAt(angle);
-    const target = clampCamera(hold(size, [fit.cx, fit.cy], mid, fit.k, angle), world, size, { min });
-    handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
+    const target = wall && size ? frame([wall], freeRect(size)) : null;
+    if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
     // Only on selection change; later pans are the player's.
   }, [selectedWallId]);
+
+  // The camera glides to a tapped area (600 ms, ease-in-out), and back out to the whole gym when it is let go.
+  const areaWas = useRef<string | null>(null);
+  useEffect(() => {
+    const was = areaWas.current;
+    areaWas.current = selectedAreaId;
+    if (!size || selectedWallId) return; // a wall's glide wins
+    if (selectedAreaId) {
+      const target = frame(areaWalls.get(selectedAreaId) ?? [], gymFreeRect(size));
+      if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
+    } else if (was) {
+      const angle = handle.get().angle;
+      handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle }), size, tv, reserve).open, angle, size), { duration: 0.6, ease: 'power2.inOut' });
+    }
+  }, [selectedAreaId]);
 
   // ----- labels (screen space, laid out at the committed view) -----
 
@@ -529,11 +584,31 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     // layerFor reads layerOf, so listing layerOf covers it.
   }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv, turning]);
 
+  // Area names, after the wall tags: they keep to the free air above each cluster and give way to a tag.
+  const areaLabels = useMemo(() => {
+    if (tv || !committed || !size || turning || !territory) return [];
+    const items: AreaLabelInput[] = territory.areas.flatMap((a) => {
+      const members = areaWalls.get(a.regionId) ?? [];
+      if (members.length === 0) return [];
+      const boxes = members.map((w) => w.iso.bbox as Box);
+      const [x0, y0] = toScreen(committed, [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))]);
+      const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
+      return [{ id: a.regionId, text: areaName(a.name), cluster: [x0, y0, x1, y1] as Box }];
+    });
+    const cover = selectedWallId ? sheetRect(size) : gymSheetRect(size);
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), cover] });
+  }, [tv, committed, size, turning, territory, areaWalls, labels, selectedWallId]);
+  const areaInk = useMemo(() => {
+    const m = new Map<string, 'c' | 'v' | 'k'>();
+    for (const a of territory?.areas ?? []) m.set(a.regionId, a.holder === null ? 'k' : viewer.sideId && a.holder === viewer.sideId ? 'c' : 'v');
+    return m;
+  }, [territory, viewer.sideId]);
+
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
   const emphasis = useMemo(
-    () => emphasisFor(tv ? null : hoverId, selectedWallId, allWalls.map((w) => w.id)),
-    [tv, hoverId, selectedWallId, allWalls],
+    () => emphasisFor(tv ? null : hoverId, selectedWallId, allWalls.map((w) => w.id), tv ? null : areaIds),
+    [tv, hoverId, selectedWallId, allWalls, areaIds],
   );
   const hover = useMemo(() => {
     if (!hoverId || hoverId === selectedWallId || tv || !committed) return null;
@@ -728,7 +803,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <PrintPatterns k={k} />
               <BandScreens colors={bandColors} k={k} />
               <g transform={transformOf(committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null} angle={angle} liveRef={floorLive} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls>
                 {walls.map((w) => (
@@ -743,7 +818,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     layer={layerFor(w.id, w.regionId)}
                     mode="base"
                     emphasis={emphasis.get(w.id)}
-                    dimmed={selectedWallId !== null}
+                    dimmed={selectedWallId !== null || areaIds !== null}
+                    areaDim={selectedWallId === null && areaIds !== null}
                     pickedClimbId={w.id === selectedWallId ? pickedClimbId : null}
                     flipSeq={flipSeqOf(layerFor(w.id, w.regionId)?.key ?? '')}
                     quietFlip={Date.now() - (reactedAt.current.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0) < 10_000}
@@ -794,6 +870,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               </g>
             </svg>
             <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
+            {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
+            <AreaLabels labels={areaLabels} ink={areaInk} selected={selectedAreaId} dimAll={selectedWallId !== null} />
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}

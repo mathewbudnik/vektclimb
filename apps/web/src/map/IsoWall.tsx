@@ -39,6 +39,8 @@ type Props = {
   emphasis?: 'hover' | 'muted';
   /** A wall is selected: a muted wall drops to 32 %, not the hover 45 %. */
   dimmed?: boolean;
+  /** The dim comes from framing an area, not from a wall: it fades over 350 ms. */
+  areaDim?: boolean;
   /** The climb picked in the sheet: its tick prints larger. */
   pickedClimbId?: string | null;
   /** Bands the log reaction printed on this wall, each on one face. */
@@ -83,7 +85,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, pickedClimbId = null, bands, flood = false, quietFlip = false }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, bands, flood = false, quietFlip = false }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -134,7 +136,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       data-emphasis={base ? emphasis : undefined}
       style={{
         opacity: (live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? mutedOpacity(dimmed) : 1),
-        transition: reduced ? 'none' : 'opacity 150ms',
+        transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms`,
       }}
       {...(base && {
         role: 'button',

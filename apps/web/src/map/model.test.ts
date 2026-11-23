@@ -78,6 +78,10 @@ describe('emphasisFor', () => {
     expect(emphasisFor(null, null, ['a', 'b']).size).toBe(0);
     expect([...emphasisFor('a', 'b', ['a', 'b', 'c'])]).toEqual([['a', 'muted'], ['c', 'muted']]);
   });
+  it('mutes everything outside the framed area, and hover does nothing', () => {
+    expect([...emphasisFor('c', null, ['a', 'b', 'c'], ['a', 'b'])]).toEqual([['c', 'muted']]);
+    expect([...emphasisFor(null, 'a', ['a', 'b', 'c'], ['a', 'b'])]).toEqual([['b', 'muted'], ['c', 'muted']]); // a selected wall wins
+  });
   it('highlights the hovered wall and mutes the rest', () => {
     expect([...emphasisFor('a', null, ['a', 'b'])]).toEqual([['a', 'hover'], ['b', 'muted']]);
   });

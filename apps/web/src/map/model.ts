@@ -113,10 +113,21 @@ export const mutedOpacity = (selected: boolean): number => (selected ? 0.32 : 0.
  * Mouse hover on a wall or its zone lights it up and mutes the rest. With a wall selected the
  * selection wins: every other wall is muted and hover does nothing.
  */
-export function emphasisFor(hoverId: string | null, selectedWallId: string | null, wallIds: string[]): Map<string, 'hover' | 'muted'> {
+export function emphasisFor(
+  hoverId: string | null,
+  selectedWallId: string | null,
+  wallIds: string[],
+  /** The walls of the area the camera is framing: with no wall selected, everything outside it is muted. */
+  areaWallIds: string[] | null = null,
+): Map<string, 'hover' | 'muted'> {
   const out = new Map<string, 'hover' | 'muted'>();
   if (selectedWallId !== null) {
     for (const id of wallIds) if (id !== selectedWallId) out.set(id, 'muted');
+    return out;
+  }
+  if (areaWallIds) {
+    const inside = new Set(areaWallIds);
+    for (const id of wallIds) if (!inside.has(id)) out.set(id, 'muted');
     return out;
   }
   if (!hoverId) return out;

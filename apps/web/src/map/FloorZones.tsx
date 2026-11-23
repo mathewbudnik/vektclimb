@@ -7,11 +7,13 @@ export function FloorZones({
   walls,
   emphasis,
   dimmed = false,
+  areaDim = false,
   at,
 }: {
   walls: GymWall[];
   emphasis: Map<string, 'hover' | 'muted'>;
   dimmed?: boolean;
+  areaDim?: boolean;
   at: (x: number, y: number) => Pt;
 }) {
   const reduced = useReducedMotion() ?? false;
@@ -36,7 +38,7 @@ export function FloorZones({
             strokeOpacity={0.2}
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
-            style={{ opacity: e === 'muted' ? mutedOpacity(dimmed) : 1, transition: reduced ? 'none' : 'opacity 150ms' }}
+            style={{ opacity: e === 'muted' ? mutedOpacity(dimmed) : 1, transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms` }}
           />
         );
       })}
