@@ -150,6 +150,28 @@ The original reference (`design-refs/app-screens-topography-stack-ribbon.jpg`) w
 - Titles are dated and permanent: "Gym holder, November 2026."
 - Only the live "top right now" finish (e.g. the animated gym-holder screen) shows while the spot is held.
 
+## Flow 8: Month end and the reset (agreed)
+
+**Feel:** the month meant something, and the new one is wide open.
+
+1. **Tension in the final days.** On the final weekend, a quiet line shows on the map: "Two days left. Low Tide's on 58% of the areas; 60 takes the gym." The TV shows the same race.
+2. **The month closes at midnight, gym time,** on the last day.
+3. **The month's poster (recap card)** is waiting on the next open. It's the monthly Wrapped beat. Printed in your ink and shareable as an image, it shows:
+   - your walls at their peak;
+   - your best tick;
+   - titles and inks earned;
+   - where you finished in your division;
+   - who held the gym.
+4. **The gym holder is crowned:**
+   - their banner goes up on the TV for the new month;
+   - members get the dated title;
+   - the crew starts the new month under the heaviest upkeep.
+5. **Clean slate.** Every wall resets to open, with no head start for last month's holders: "New month. Every wall's open."
+6. **What stays:**
+   - level, XP, mastery and the locker;
+   - the record of months and walls held;
+   - the division, which carries over and keeps calibrating.
+
 ## Rules backlog, raised during the flows (for the game-rules document and the balance simulation)
 
 - **Level from sends.** The level is calculated from your sends, never declared. The rough grade given at sign-up is provisional. Existing engine rules:
