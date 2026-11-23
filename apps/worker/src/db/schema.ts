@@ -23,6 +23,7 @@ export const gyms = sqliteTable('gyms', {
   lng: real('lng').notNull(),
   openHoursJson: text('open_hours_json').notNull(),
   configJson: text('config_json').notNull(),
+  floorLinesJson: text('floor_lines_json'),
 });
 
 export const regions = sqliteTable(
@@ -48,6 +49,7 @@ export const walls = sqliteTable(
     polylineJson: text('polyline_json').notNull(),
     labelAtJson: text('label_at_json'),
     zoneJson: text('zone_json'),
+    partsJson: text('parts_json'),
     isoGeometryJson: text('iso_geometry_json').notNull(),
     regionId: text('region_id').references(() => regions.id),
     displayOrder: integer('display_order').notNull(),

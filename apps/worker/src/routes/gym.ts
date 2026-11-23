@@ -4,12 +4,12 @@ import { buildIsoPrism, type IsoWall, type Pt } from '@vekt/geometry';
 import { GymSlugSchema, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
 import type { Env } from '../index';
 import { topCrews } from './crew';
-import { validZone } from '../db/snapshot';
+import { validFloorLines, validParts, validZone } from '../db/snapshot';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
 
-type GymRow = { id: string; slug: string; name: string; config_json: string };
+type GymRow = { id: string; slug: string; name: string; config_json: string; floor_lines_json?: string | null };
 type WallRow = {
   id: string;
   name: string;
@@ -17,6 +17,7 @@ type WallRow = {
   polyline_json: string;
   label_at_json: string | null;
   zone_json: string | null;
+  parts_json: string | null;
   iso_geometry_json: string;
   set_id: string | null;
   status: 'fresh' | 'turf' | null;
@@ -38,11 +39,11 @@ type ClimbRow = {
 };
 
 const gymBySlug = (db: D1Database, slug: string) =>
-  db.prepare('SELECT id, slug, name, config_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
+  db.prepare('SELECT id, slug, name, config_json, floor_lines_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
 
 // The wall's current set is its newest non-archived one; none means the wall is stripped.
 const WALLS_SQL = `
-  SELECT w.id, w.name, w.region_id, w.polyline_json, w.label_at_json, w.zone_json, w.iso_geometry_json,
+  SELECT w.id, w.name, w.region_id, w.polyline_json, w.label_at_json, w.zone_json, w.parts_json, w.iso_geometry_json,
          s.id AS set_id, s.status, s.started_at, s.fresh_progress, s.fresh_target
   FROM walls w
   LEFT JOIN sets s ON s.id = (
@@ -59,8 +60,8 @@ const CLIMBS_SQL = `
 
 /** The slice of the gym config the client uses. Anti-abuse thresholds stay server-side. */
 function publicConfig(configJson: string): GymPayload['gym']['config'] {
-  const cfg = JSON.parse(configJson) as GymPayload['gym']['config'];
-  return { tierBands: cfg.tierBands };
+  const cfg = JSON.parse(configJson) as { tierBands: GymPayload['gym']['config']['tierBands']; points: { atTier: number } };
+  return { tierBands: cfg.tierBands, atTierPoints: cfg.points.atTier };
 }
 
 function parseZone(w: WallRow, slug: string): Pt[] | null {
@@ -70,6 +71,26 @@ function parseZone(w: WallRow, slug: string): Pt[] | null {
   } catch {
     console.warn(`gym ${slug}: wall ${w.id} has unreadable zone_json, ignoring`);
     return null;
+  }
+}
+
+function parseParts(w: WallRow, slug: string): GymWall['parts'] {
+  if (!w.parts_json) return null;
+  try {
+    return validParts(JSON.parse(w.parts_json));
+  } catch {
+    console.warn(`gym ${slug}: wall ${w.id} has unreadable parts_json, ignoring`);
+    return null;
+  }
+}
+
+function parseFloorLines(gym: GymRow): Pt[][] {
+  if (!gym.floor_lines_json) return [];
+  try {
+    return validFloorLines(JSON.parse(gym.floor_lines_json)) ?? [];
+  } catch {
+    console.warn(`gym ${gym.slug}: unreadable floor_lines_json, ignoring`);
+    return [];
   }
 }
 
@@ -93,6 +114,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPa
       polyline,
       labelAt: w.label_at_json ? (JSON.parse(w.label_at_json) as Pt) : null,
       zone: parseZone(w, gym.slug),
+      parts: parseParts(w, gym.slug),
       iso: JSON.parse(w.iso_geometry_json) as IsoWall,
       prism: buildIsoPrism(polyline, WALL_HEIGHT),
       setId: w.set_id,
@@ -104,7 +126,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPa
   }
   const kept = new Set(walls.map((w) => w.id));
   return {
-    gym: { slug: gym.slug, name: gym.name, config: publicConfig(gym.config_json) },
+    gym: { slug: gym.slug, name: gym.name, config: publicConfig(gym.config_json), floorLines: parseFloorLines(gym) },
     walls,
     climbs: climbRows.results
       .filter((c) => kept.has(c.wall_id))

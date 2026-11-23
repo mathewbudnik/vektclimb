@@ -12,6 +12,12 @@ export const GymSlugSchema = z.string().regex(/^[a-z0-9-]{1,40}$/);
 
 const Pt = z.tuple([z.number(), z.number()]);
 
+/** A wall's geometry piece: a solid block (polygon) or a rib (open line). Same shape as `Part` in @vekt/geometry. */
+export const PartSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('block'), poly: z.array(Pt) }),
+  z.object({ kind: z.literal('rib'), line: z.array(Pt) }),
+]);
+
 export const IsoWallSchema = z.object({
   footprint: z.string(),
   face: z.string(),
@@ -44,6 +50,8 @@ export const GymWallSchema = z.object({
   prism: IsoPrismSchema,
   /** The wall's floor area from the gym map, plan coordinates; null until one is mapped. */
   zone: z.array(Pt).nullable().default(null),
+  /** Generic geometry (blocks and ribs) for walls that are not a simple outline; null = derive from the polyline. */
+  parts: z.array(PartSchema).nullable().default(null),
   setId: z.string().nullable(),
   setStatus: SetStatusSchema,
   setStartedAt: z.number().nullable(),
@@ -72,7 +80,9 @@ export const GymPayloadSchema = z.object({
     slug: z.string(),
     name: z.string(),
     /** Only what the client needs; the rest of the gym config stays server-side. Unknown keys are stripped. */
-    config: z.object({ tierBands: z.array(TierBandSchema) }),
+    config: z.object({ tierBands: z.array(TierBandSchema), atTierPoints: z.number() }),
+    /** Traced floor outlines (pad edges, building edges, stairs), plan coordinates. */
+    floorLines: z.array(z.array(Pt)).default([]),
   }),
   walls: z.array(GymWallSchema),
   climbs: z.array(GymClimbSchema),
@@ -95,6 +105,7 @@ export const LayerStateSchema = z.object({
 
 export const GymStateSchema = z.object({ layers: z.array(LayerStateSchema), asOf: z.number() });
 
+export type Part = z.infer<typeof PartSchema>;
 export type IsoPrism = z.infer<typeof IsoPrismSchema>;
 export type GymWall = z.infer<typeof GymWallSchema>;
 export type GymClimb = z.infer<typeof GymClimbSchema>;

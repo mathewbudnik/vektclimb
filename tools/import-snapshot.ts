@@ -4,7 +4,7 @@
 // once any ascent exists for the gym (checked here first, and again by the seed_guard CHECK
 // inside the SQL). After play starts, gym data changes go through the live sync.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildSeedSql, type Snapshot } from '../apps/worker/src/db/snapshot';
 
@@ -15,6 +15,9 @@ if (!file) {
 }
 
 const snap = JSON.parse(readFileSync(file, 'utf8')) as Snapshot;
+// A sibling <name>.floor.json holds Plastic's traced floor outlines; seed them with the gym row.
+const floorFile = file.replace(/\.json$/, '.floor.json');
+if (existsSync(floorFile)) snap.floorLines = (JSON.parse(readFileSync(floorFile, 'utf8')) as { lines: Snapshot['floorLines'] }).lines;
 const workerDir = fileURLToPath(new URL('../apps/worker/', import.meta.url));
 const seedFile = `seed/${snap.gym.slug}.sql`;
 mkdirSync(`${workerDir}seed`, { recursive: true });

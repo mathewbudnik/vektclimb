@@ -59,7 +59,8 @@ describe('GET /api/gyms/:slug', () => {
 
   it('sends only the config the client needs (no anti-abuse thresholds)', async () => {
     const body = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
-    expect(Object.keys(body.gym.config)).toEqual(['tierBands']);
+    expect(Object.keys(body.gym.config)).toEqual(['tierBands', 'atTierPoints']);
+    expect(body.gym.config.atTierPoints).toBe(100);
   });
 
   it('skips a wall with a degenerate polyline instead of failing the whole gym', async () => {
@@ -87,6 +88,44 @@ describe('GET /api/gyms/:slug', () => {
       expect(body.walls.find((w) => w.id === 'sst-w4501')!.zone).toBeNull();
     } finally {
       db.exec(`update walls set zone_json = null`);
+    }
+  });
+
+  it('gym payload serves floorLines and parts', async () => {
+    const parts = [
+      { kind: 'block', poly: [[0, 0], [10, 0], [10, 10]] },
+      { kind: 'rib', line: [[0, 0], [5, 5]] },
+    ];
+    const lines = [[[0, 0], [5, 5], [9, 1]]];
+    db.exec(`update gyms set floor_lines_json = '${JSON.stringify(lines)}'`);
+    db.exec(`update walls set parts_json = '${JSON.stringify(parts)}' where id = 'sst-w4500'`);
+    try {
+      const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      expect(body.gym.floorLines).toEqual(lines);
+      expect(body.walls.find((w) => w.id === 'sst-w4500')!.parts).toEqual(parts);
+      expect(body.walls.find((w) => w.id === 'sst-w4501')!.parts).toBeNull();
+    } finally {
+      db.exec(`update gyms set floor_lines_json = null`);
+      db.exec(`update walls set parts_json = null`);
+    }
+  });
+
+  it('route serves null parts when parts_json is malformed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    db.exec(`update gyms set floor_lines_json = '{nope'`);
+    db.exec(`update walls set parts_json = '{nope' where id = 'sst-w4500'`);
+    db.exec(`update walls set parts_json = '[{"kind":"block","poly":[[0,0]]}]' where id = 'sst-w4501'`);
+    try {
+      const res = await app.request('/api/gyms/sst', {}, env);
+      expect(res.status).toBe(200);
+      const body = GymPayloadSchema.parse(await res.json());
+      expect(body.walls.find((w) => w.id === 'sst-w4500')!.parts).toBeNull();
+      expect(body.walls.find((w) => w.id === 'sst-w4501')!.parts).toBeNull();
+      expect(body.gym.floorLines).toEqual([]);
+    } finally {
+      warn.mockRestore();
+      db.exec(`update gyms set floor_lines_json = null`);
+      db.exec(`update walls set parts_json = null`);
     }
   });
 
