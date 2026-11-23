@@ -47,6 +47,7 @@ export const walls = sqliteTable(
     kind: text('kind', { enum: ['boulder'] }).notNull().default('boulder'),
     polylineJson: text('polyline_json').notNull(),
     labelAtJson: text('label_at_json'),
+    zoneJson: text('zone_json'),
     isoGeometryJson: text('iso_geometry_json').notNull(),
     regionId: text('region_id').references(() => regions.id),
     displayOrder: integer('display_order').notNull(),

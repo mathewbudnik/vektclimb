@@ -4,6 +4,7 @@ import { buildIsoPrism, type IsoWall, type Pt } from '@vekt/geometry';
 import { GymSlugSchema, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
 import type { Env } from '../index';
 import { topCrews } from './crew';
+import { validZone } from '../db/snapshot';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
@@ -15,6 +16,7 @@ type WallRow = {
   region_id: string | null;
   polyline_json: string;
   label_at_json: string | null;
+  zone_json: string | null;
   iso_geometry_json: string;
   set_id: string | null;
   status: 'fresh' | 'turf' | null;
@@ -40,7 +42,7 @@ const gymBySlug = (db: D1Database, slug: string) =>
 
 // The wall's current set is its newest non-archived one; none means the wall is stripped.
 const WALLS_SQL = `
-  SELECT w.id, w.name, w.region_id, w.polyline_json, w.label_at_json, w.iso_geometry_json,
+  SELECT w.id, w.name, w.region_id, w.polyline_json, w.label_at_json, w.zone_json, w.iso_geometry_json,
          s.id AS set_id, s.status, s.started_at, s.fresh_progress, s.fresh_target
   FROM walls w
   LEFT JOIN sets s ON s.id = (
@@ -59,6 +61,16 @@ const CLIMBS_SQL = `
 function publicConfig(configJson: string): GymPayload['gym']['config'] {
   const cfg = JSON.parse(configJson) as GymPayload['gym']['config'];
   return { tierBands: cfg.tierBands };
+}
+
+function parseZone(w: WallRow, slug: string): Pt[] | null {
+  if (!w.zone_json) return null;
+  try {
+    return validZone(JSON.parse(w.zone_json));
+  } catch {
+    console.warn(`gym ${slug}: wall ${w.id} has unreadable zone_json, ignoring`);
+    return null;
+  }
 }
 
 export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPayload> {
@@ -80,6 +92,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPa
       regionId: w.region_id,
       polyline,
       labelAt: w.label_at_json ? (JSON.parse(w.label_at_json) as Pt) : null,
+      zone: parseZone(w, gym.slug),
       iso: JSON.parse(w.iso_geometry_json) as IsoWall,
       prism: buildIsoPrism(polyline, WALL_HEIGHT),
       setId: w.set_id,

@@ -78,6 +78,18 @@ describe('GET /api/gyms/:slug', () => {
     }
   });
 
+  it('serves zone per wall, null when absent or invalid', async () => {
+    db.exec(`update walls set zone_json = '[[0,0],[10,0],[10,10]]' where id = 'sst-w4500'`);
+    db.exec(`update walls set zone_json = '[[0,0]]' where id = 'sst-w4501'`);
+    try {
+      const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      expect(body.walls.find((w) => w.id === 'sst-w4500')!.zone).toEqual([[0, 0], [10, 0], [10, 10]]);
+      expect(body.walls.find((w) => w.id === 'sst-w4501')!.zone).toBeNull();
+    } finally {
+      db.exec(`update walls set zone_json = null`);
+    }
+  });
+
   it('returns 404 JSON for an unknown slug', async () => {
     const res = await app.request('/api/gyms/nope', {}, env);
     expect(res.status).toBe(404);

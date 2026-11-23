@@ -8,7 +8,7 @@ import { buildIsoWall, distToSeg, isoProject, regionsFromGeometry, simplifyPolyl
 
 export interface Snapshot {
   gym: { slug: 'sst'; sourceSlug: string; name: string; capturedAt: string; frame: [number, number] };
-  walls: { sourceId: string; name: string; setDate: string; labelAt: Pt; polyline: Pt[] }[];
+  walls: { sourceId: string; name: string; setDate: string; labelAt: Pt; polyline: Pt[]; zone?: Pt[] | null }[];
   climbs: {
     sourceId: string;
     wallSourceId: string;
@@ -136,6 +136,15 @@ function mostCommon(values: string[]): string {
  * Seed-only: deletes and re-inserts this gym's entity rows (never players or ledgers).
  * Re-runnable until the first ascent; then the guard aborts it before anything changes.
  */
+/** A wall's floor-zone polygon: at least 3 finite [x, y] pairs, else null. */
+export function validZone(z: unknown): Pt[] | null {
+  if (!Array.isArray(z) || z.length < 3) return null;
+  const ok = z.every(
+    (p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]),
+  );
+  return ok ? (z as Pt[]) : null;
+}
+
 export function buildSeedSql(snap: Snapshot): string {
   const slug = snap.gym.slug;
   const meta = GYM_META[slug];
@@ -185,6 +194,13 @@ export function buildSeedSql(snap: Snapshot): string {
     out.push(insert('regions', { id, gym_id: gymId, name: names.join(' / '), wall_ids_json: JSON.stringify(ids), override: false }));
   }
 
+  const zoneJson = (w: Snapshot['walls'][number]) => {
+    if (!w.zone) return null;
+    const z = validZone(w.zone);
+    if (!z) throw new Error(`wall ${w.name} (${w.sourceId}): invalid zone polygon`);
+    return JSON.stringify(z);
+  };
+
   for (const w of walls) {
     const id = wallId(w.sourceId);
     const climbs = snap.climbs.filter((c) => c.wallSourceId === w.sourceId);
@@ -204,6 +220,7 @@ export function buildSeedSql(snap: Snapshot): string {
         kind: 'boulder',
         polyline_json: JSON.stringify(w.polyline),
         label_at_json: JSON.stringify(w.labelAt),
+        zone_json: zoneJson(w),
         iso_geometry_json: JSON.stringify(iso),
         region_id: regionOf.get(id)!,
         display_order: orderOf.get(id)!,

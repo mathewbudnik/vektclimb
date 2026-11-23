@@ -42,6 +42,8 @@ export const GymWallSchema = z.object({
   labelAt: Pt.nullable(),
   iso: IsoWallSchema,
   prism: IsoPrismSchema,
+  /** The wall's floor area from the gym map, plan coordinates; null until one is mapped. */
+  zone: z.array(Pt).nullable().default(null),
   setId: z.string().nullable(),
   setStatus: SetStatusSchema,
   setStartedAt: z.number().nullable(),

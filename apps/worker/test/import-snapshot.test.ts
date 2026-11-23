@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
 import { buildIsoWall, regionsFromGeometry } from '@vekt/geometry';
-import { buildSeedSql, spatialOrder, type Snapshot } from '../src/db/snapshot';
+import { buildSeedSql, spatialOrder, validZone, type Snapshot } from '../src/db/snapshot';
 import mini from './fixtures/mini-snapshot.json';
 
 const snap = mini as unknown as Snapshot;
@@ -212,5 +212,32 @@ describe('spatialOrder', () => {
 
   it('works on an open polyline', () => {
     expect(spatialOrder([[100, 0], [0, 0]], pins)).toEqual([2, 0, 1]);
+  });
+});
+
+describe('wall zones', () => {
+  it('stores zone_json when the snapshot wall has a zone', () => {
+    const withZone = structuredClone(snap);
+    withZone.walls[0]!.zone = [[1, 1], [5, 1], [5, 5]];
+    const db = freshDb();
+    seed(db, buildSeedSql(withZone));
+    const rows = all(db, 'select source_id, zone_json from walls');
+    const z = rows.find((r) => r.source_id === withZone.walls[0]!.sourceId);
+    expect(z!.zone_json).toBe('[[1,1],[5,1],[5,5]]');
+    expect(rows.filter((r) => r !== z).every((r) => r.zone_json === null)).toBe(true);
+  });
+
+  it('throws naming the wall when a snapshot zone is invalid', () => {
+    const bad = structuredClone(snap);
+    bad.walls[0]!.zone = [[0, 0], [1, 0]];
+    expect(() => buildSeedSql(bad)).toThrow(bad.walls[0]!.name);
+  });
+
+  it('validZone accepts only 3+ finite pairs', () => {
+    expect(validZone([[0, 0], [1, 0]])).toBeNull();
+    expect(validZone([[0, 0], [1, 0], [Number.NaN, 1]])).toBeNull();
+    expect(validZone('x')).toBeNull();
+    const tri = [[0, 0], [1, 0], [1, 1]];
+    expect(validZone(tri)).toEqual(tri);
   });
 });
