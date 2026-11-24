@@ -21,6 +21,13 @@ A regular who's been on the wall for years: dry, understated and precise. The la
 - **Ink:** a player's colour and screen on the walls they hold.
 - **Antistyle:** your weakest style.
 - **Overprint:** a contested wall, two inks on one wall (owner, 2026-11-23).
+- **Snag:** take a wall. "Snagged from Ana" (owner's word, 2026-11-23).
+- **Overprinted:** you lost a wall. "Zone 10, overprinted by Ana".
+- **Proof:** a crewmate who saw the tick. Optional; a proofed tick earns a bonus, an unproofed tick counts in full. "Get proof, +10", "Proofed by Sam".
+- **Press:** a crew. Crews are named like print studios: "Low Tide Press".
+- **Run:** a weekly streak. "3-week run".
+- **Grain:** your style profile. "Your grain: compression".
+- **XP name:** open. The owner wants a VEKT-branded name for points, the way big games name their currencies.
 - **This set:** the current season. The race resets when the setters reset the walls (owner, 2026-11-23).
 
 ## Show the score, don't narrate it
