@@ -69,7 +69,7 @@ From the Berlin layout: one typeface, fixed placement, nothing centred.
 
 | Rule | Value |
 |---|---|
-| Typeface | One sans-serif family in two weights, regular and bold. It's open; three candidates get tested side by side later. |
+| Typeface | **Chivo** (Omnibus-Type, free), one family only. Regular 400 for text, ExtraBold 800 for headings and big numbers. Chosen 2026-11-23; see the note below the table. |
 | Sizes | 13, 15, 17, 24, 40, 64 px. Nothing in between. |
 | Numbers | Tabular figures so columns line up. Big numbers are 40 or 64. |
 | Case | Sentence case. No all caps, no monospace, no slash-separated labels. |
@@ -78,6 +78,14 @@ From the Berlin layout: one typeface, fixed placement, nothing centred.
 | Zones | Top: where you are (gym, division). Middle: the picture (map or composition). Bottom: the data (rows). The order is the same on every screen. |
 | Separation | Hairline rules between rows. No cards, no boxes, no shadows. The wall sheet is the only raised surface. |
 | Copy | Follows the voice doc: show the score, don't narrate it. |
+
+**Why Chivo.** These are Claude's reasons; the owner can veto.
+- **Its weight matches the shapes.** VEKT's art is solid slabs and bars. Type sitting next to heavy solid shapes needs a dense, dark bold or it looks thin and weak. Chivo's heavy weights are some of the densest among the free grotesks.
+- **Numbers are VEKT's loudest type.** Chivo's figures are sturdy and easy to tell apart at 64 px, and it stays plain at 13 px.
+- **It's a gym face, not a startup face.** Chivo is slightly old-school and industrial, closer to hardware, plywood and bolts than to a SaaS dashboard. Hanken and Public Sans are cleaner, but more anonymous.
+- **It isn't an AI default.** Inter, Space Grotesk, Geist, IBM Plex and Archivo are what generated designs reach for. Chivo isn't one of them.
+- **One family does everything** (the Berlin rule). No second typeface. Chivo Mono is excluded too.
+- **To check when building:** tabular figures in the shipped font files, and how the 800 weight looks at 24 px.
 
 ## 4. Icons
 
@@ -138,4 +146,4 @@ Game moments:
 2. ~~Ribbon or bars.~~ **Decided 2026-11-23:** the DNA is crossed bars that straighten into the mastery tree on tap. The curved ribbon is dropped; the owner said it looks bad. The ribbon already built on `pilot` gets replaced at build time.
 3. ~~One or two angles.~~ **Decided 2026-11-23:** two angles per composition, for the Proun tension and so the DNA bars actually cross. App chrome stays at 0°; angles only appear inside compositions.
 4. ~~Where metal appears.~~ **Decided 2026-11-23:** podiums only. Long holds keep the Bleed screen; Dynasty shows in plain type.
-5. **Typeface candidates** to test side by side: the owner names any they already like.
+5. ~~Typeface.~~ **Decided 2026-11-23:** Chivo. The owner's pick from an eight-way test, confirmed as Claude's call on design grounds.
