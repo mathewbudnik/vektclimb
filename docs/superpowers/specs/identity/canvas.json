@@ -303,7 +303,7 @@
       "w": 420,
       "x": 470,
       "y": 9900,
-      "text": "Tap \"Log a send\" three times.\n\nEvery send, in order: the seal spins in, in the colour of the holds (green here). The ink settles. The gap line rolls in: how many more sends take the wall (research: people speed up when the next target is visible). Then the XP. Witness is optional and only adds a bonus.\n\nThird send takes the wall: the flag replaces the seal, the map turns Zone 10 indigo, and the line says it is yours. Bigger moment because it is rarer. Same send, same result every time: no random rewards."
+      "text": "Tap \"Log a send\" three times.\n\nEach send hits in order: the seal spins in, in the hold colour, and lands with a small screen shake and an ink echo. The number of sends left rolls over (people speed up when the next target is visible). Your count goes up against Ana's. Then +20 XP floats off the counter. A crew witness is optional and only adds a bonus.\n\nThe third send takes the wall: an indigo slab sweeps across the map and leaves Zone 10 indigo, the flag drops in with a bigger shake, \"Yours\" replaces the number, +90 XP. It is the biggest hit because it is the rarest. The same send always gives the same result.\n\nOne big seal now, no seal on the button and no row of small seals: the hold colour shows up once, where it means something."
     }
   },
   "order": [
