@@ -13,7 +13,6 @@
 body{margin:0}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible{outline:2px solid #6F00FF;outline-offset:4px}
-svg{transform-box:fill-box;transform-origin:center}
 @keyframes pressA{0%{transform:scale(.8)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes pressB{0%{transform:scale(.8)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes regA{0%{transform:translate(18%,-18%);opacity:0}40%{opacity:1}100%{transform:translate(0,0);opacity:1}}
@@ -28,6 +27,11 @@ svg{transform-box:fill-box;transform-origin:center}
 @keyframes plantB{0%{transform:translateY(-70%) rotate(-8deg);opacity:0}55%{transform:translateY(6%) scale(1.06,.9);opacity:1}78%{transform:translateY(-3%) scale(.98,1.03)}100%{transform:none}}
 @keyframes rollA{0%{transform:translateY(-60%);opacity:0}100%{transform:none;opacity:1}}
 @keyframes rollB{0%{transform:translateY(-60%);opacity:0}100%{transform:none;opacity:1}}
+@keyframes podA{0%{transform:scale(.2) rotate(-30deg);opacity:0}50%{transform:scale(1.25) rotate(8deg);opacity:1}72%{transform:scale(.95) rotate(-3deg)}100%{transform:none}}
+@keyframes podB{0%{transform:scale(.2) rotate(-30deg);opacity:0}50%{transform:scale(1.25) rotate(8deg);opacity:1}72%{transform:scale(.95) rotate(-3deg)}100%{transform:none}}
+@keyframes sheenA{0%{filter:brightness(1)}40%{filter:brightness(1.9)}100%{filter:brightness(1)}}
+@keyframes sheenB{0%{filter:brightness(1)}40%{filter:brightness(1.9)}100%{filter:brightness(1)}}
+.ani{display:inline-block;transform-origin:50% 50%;will-change:transform}
 @media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
 </style>
 </helmet>
@@ -42,7 +46,7 @@ svg{transform-box:fill-box;transform-origin:center}
       <span aria-hidden="true" style="position: absolute; top: -1px; left: 0; width: 97.5px; height: 4px; background: #6F00FF; transform: translateX({{barX}}px); transition: transform 240ms cubic-bezier(.34,1.56,.64,1)"></span>
       <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
         <button type="button" onClick="{{t.go}}" aria-current="{{t.current}}" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px">
-          <svg viewBox="0 0 256 256" width="28" height="28" aria-hidden="true" style="overflow: visible; transform-origin: center; animation: {{t.outer}}"><path d="{{t.a}}" style="fill: {{t.color}}; transform-box: fill-box; transform-origin: center; animation: {{t.fill}}"></path><path d="{{t.b}}" style="fill: #000000"></path></svg>
+          <span class="ani" style="animation: {{t.outer}}"><svg viewBox="0 0 256 256" width="28" height="28" aria-hidden="true" style="display: block; overflow: visible"><path d="{{t.a}}" style="fill: {{t.color}}; transform-box: fill-box; transform-origin: center; animation: {{t.fill}}"></path><path d="{{t.b}}" style="fill: #000000"></path></svg></span>
           <span style="font-size: 13px; font-weight: {{t.weight}}">{{t.label}}</span>
         </button>
       </sc-for>
@@ -54,7 +58,7 @@ svg{transform-box:fill-box;transform-origin:center}
     <div style="display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 32px; padding-top: 8px">
       <sc-for list="{{ticks}}" as="k" hint-placeholder-count="3">
         <button type="button" onClick="{{k.go}}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 12px; text-align: left">
-          <span style="display: block; height: 104px"><svg viewBox="0 0 256 256" width="96" height="96" aria-hidden="true" style="overflow: visible; transform-origin: center; animation: {{k.outer}}"><path d="{{k.a}}" style="fill: {{k.color}}; transform-box: fill-box; transform-origin: center; animation: {{k.fill}}"></path><path d="{{k.b}}" style="fill: #000000"></path></svg></span>
+          <span style="display: block; height: 104px"><span class="ani" style="animation: {{k.outer}}"><svg viewBox="0 0 256 256" width="96" height="96" aria-hidden="true" style="display: block; overflow: visible"><path d="{{k.a}}" style="fill: {{k.color}}; transform-box: fill-box; transform-origin: center; animation: {{k.fill}}"></path><path d="{{k.b}}" style="fill: #000000"></path></svg></span></span>
           <span style="font-size: 17px; font-weight: 800">{{k.name}}</span>
           <span style="font-size: 13px; color: #6B6B6B">{{k.how}}</span>
           <span style="display: flex; align-items: baseline; gap: 6px; font-size: 15px"><span style="display: inline-block; font-weight: 800; color: #6F00FF; animation: {{k.rollAnim}}">{{k.left}}</span><span>{{k.leftLabel}}</span></span>
@@ -63,7 +67,7 @@ svg{transform-box:fill-box;transform-origin:center}
     </div>
     <h2 style="margin: 24px 0 0; font-size: 24px; font-weight: 800">Taking a wall</h2>
     <button type="button" onClick="{{takeGo}}" style="display: flex; align-items: flex-end; gap: 24px; text-align: left">
-      <span style="display: block"><svg viewBox="0 0 256 256" width="120" height="120" aria-hidden="true" style="overflow: visible; transform-origin: center; animation: {{flag.outer}}"><path d="{{flag.a}}" style="fill: {{flag.color}}; transform-box: fill-box; transform-origin: center; animation: {{flag.fill}}"></path><path d="{{flag.b}}" style="fill: #000000"></path></svg></span>
+      <span style="display: block"><span class="ani" style="animation: {{flag.outer}}"><svg viewBox="0 0 256 256" width="120" height="120" aria-hidden="true" style="display: block; overflow: visible"><path d="{{flag.a}}" style="fill: {{flag.color}}; transform-box: fill-box; transform-origin: center; animation: {{flag.fill}}"></path><path d="{{flag.b}}" style="fill: #000000"></path></svg></span></span>
       <span style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px">
         <span style="font-size: 40px; font-weight: 800; line-height: 1">Zone 10</span>
         <span style="font-size: 15px">Yours. <span style="display: inline-block; font-weight: 800; color: #6F00FF; animation: {{wallsAnim}}">{{walls}}</span> walls in Core</span>
