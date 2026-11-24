@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moment, wall lost</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#000000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 17px; font-weight: 800">VEKT</span>
+      <span style="font-size: 13px; color: #6B6B6B">Silver Street</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; padding-top: 6px">
+      <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 64px; font-weight: 800; line-height: 0.9; color: #6F00FF">4</span><span style="font-size: 13px; color: #6B6B6B">walls</span></span>
+      <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 64px; font-weight: 800; line-height: 0.9; color: #6F00FF">3rd</span><span style="font-size: 13px; color: #6B6B6B">in Core</span></span>
+      <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 64px; font-weight: 400; line-height: 0.9; color: #F15060">6</span><span style="font-size: 13px; color: #6B6B6B">Ana, 1st</span></span>
+    </div>
+  </div>
+  <div style="margin-top: 12px">
+    <dc-import name="MapV" state="lost" hint-size="390px,282px"></dc-import>
+  </div>
+  <section aria-label="Wall lost" style="display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; align-items: end; border-top: 1px solid #000000; margin: 0 16px; padding: 16px 0 0">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 15px; color: #6B6B6B">Lost</span>
+      <span style="font-size: 40px; font-weight: 800; line-height: 1">Zone 10</span>
+      <span style="font-size: 15px">To Ana. Yours for 12 days.</span>
+      <a href="#" style="font-size: 15px; font-weight: 800; color: #6F00FF; padding: 6px 0">Take it back</a>
+    </div>
+    <svg viewBox="0 0 150 150" width="150" height="150" role="img" aria-label="Ana's red slab lands, your indigo bar tips away">
+      <rect x="24" y="96" width="120" height="30" style="fill: #F15060"></rect>
+      <rect x="10" y="30" width="80" height="8" transform="rotate(30 10 30)" style="fill: #6F00FF"></rect>
+      <circle cx="40" cy="78" r="9" style="fill: #000000"></circle>
+      <rect x="104" y="134" width="40" height="3" style="fill: #000000"></rect>
+    </svg>
+  </section>
+  <div style="margin-top: auto">
+    <dc-import name="TabBarV" active="map" hint-size="390px,84px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

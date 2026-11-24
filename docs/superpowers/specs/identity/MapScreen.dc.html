@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Map, final system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#000000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 17px; font-weight: 800">VEKT</span>
+      <span style="font-size: 13px; color: #6B6B6B">Silver Street</span>
+    </div>
+    <nav aria-label="Division" style="display: flex; gap: 24px; font-size: 17px">
+      <a href="#" style="text-decoration: none; padding: 6px 0">Base</a>
+      <a href="#" aria-current="page" style="text-decoration: none; padding: 6px 0; font-weight: 800; color: #6F00FF; border-bottom: 3px solid #6F00FF">Core</a>
+      <a href="#" style="text-decoration: none; padding: 6px 0">Prime</a>
+      <a href="#" style="text-decoration: none; padding: 6px 0">Apex</a>
+    </nav>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end">
+      <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 64px; font-weight: 800; line-height: 0.9; color: #6F00FF">4</span><span style="font-size: 13px; color: #6B6B6B">walls</span></span>
+      <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 64px; font-weight: 800; line-height: 0.9; color: #6F00FF">3rd</span><span style="font-size: 13px; color: #6B6B6B">in Core</span></span>
+      <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 64px; font-weight: 400; line-height: 0.9; color: #F15060">6</span><span style="font-size: 13px; color: #6B6B6B">Ana, 1st</span></span>
+    </div>
+  </div>
+  <div style="margin-top: 12px">
+    <dc-import name="MapV" state="now" hint-size="390px,282px"></dc-import>
+  </div>
+  <div style="padding: 0 16px; display: flex; flex-direction: column">
+    <a href="#" style="display: flex; justify-content: space-between; align-items: center; text-decoration: none; padding: 12px 0; border-top: 1px solid #000000">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 24px; font-weight: 800">Zone 10</span><span style="font-size: 15px">Ana took it Tuesday</span></span>
+      <span style="font-size: 15px; font-weight: 800; color: #6F00FF">2 ticks back</span>
+    </a>
+    <div style="display: flex; justify-content: space-between; font-size: 15px; padding: 10px 0; border-top: 1px solid #E0E0E0">
+      <span><strong style="font-weight: 800">Arch</strong>  Mat, from Ana</span><span style="color: #6B6B6B">41 days</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 15px; padding: 10px 0; border-top: 1px solid #E0E0E0">
+      <span>Live on Zones 6–12</span><span style="color: #6B6B6B">3</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 15px; padding: 10px 0; border-top: 1px solid #E0E0E0">
+      <span>Take a wall in Core</span><span style="color: #6B6B6B">0/1</span>
+    </div>
+  </div>
+  <div style="margin-top: auto">
+    <dc-import name="TabBarV" active="map" hint-size="390px,84px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
