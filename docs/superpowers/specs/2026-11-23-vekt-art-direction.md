@@ -27,7 +27,7 @@ From Proun 1D: true black on white. From Proun 99: metal, but only where somethi
 | Quiet ink | `#6B6B6B` | Secondary text only (5.3:1 on white) | Shapes or large areas |
 | Primary: electric indigo | `#6F00FF` (6.7:1 on white) | VEKT's own colour. Your walls, your numbers, your crew, the active tab | Gradients, glows, or blends into other colours |
 | Rival | Riso Bright Red `#F15060` | Walls other people hold | Errors or warnings |
-| Overprint | Indigo and red layered, not mixed | Contested walls on the map only | Anywhere else |
+| Overprint | Indigo and red layered, not mixed | Contested walls on the map only (in the map's own print style) | Anywhere else |
 | Player ink | From the rewards catalogue | That player's walls and banner only | App chrome |
 | Gold, Silver, Bronze | Metallic inks | Podium rewards and titles only | Anything not earned at a podium |
 
@@ -52,7 +52,7 @@ The four pieces:
 | Wedge | Right triangle, a slab with a diagonal cut | Direction, a take, momentum |
 
 Composition rules:
-- Solid fills only. No outlines. The gym floor plan on the map is the one exception, because it's a drawing of a real building.
+- Solid fills only. No outlines. The map is outside the shape kit (see the note under the table in section 6).
 - Square corners. No rounding.
 - At most five pieces in one composition.
 - At most two angles in one composition, picked from 0°, 15°, 30° and 45°. Two angles together give the Proun tension; one angle is calm.
@@ -128,7 +128,9 @@ Game moments:
 
 | Part | Colour | Shapes | Type and layout | Motion |
 |---|---|---|---|---|
-| Map | Floor plan in ink; walls in you, rival or overprint | Walls drawn as slabs along their real lines | Top zone above it, data rows below | Take, lose, new set |
+| Map | Only the inks change: indigo for yours, red for rivals, white paper | Not used. The map keeps its own look | Top zone above it, data rows below | Take, lose, new set |
+
+**The map is its own world (owner, 2026-11-23).** These rules are for the UI around the map, not the map itself. The map stays the 3D interactive gym built from Plastic's data: iso walls with halftone faces, grey pads in front of each wall, pan, zoom and turn. It takes the new inks (indigo, red, white paper) and loses the floor-plan outlines (stairs, balcony, buildings). It may get more design later, beyond plain wall panels, but the shape kit and the slab drawing don't apply to it.
 | Wall sheet | Ink; your rank in indigo | None in the climb list | Rows with hairlines, big numbers at 40 | Slides up from the bottom |
 | Take and lose moments | You or rival | One composition, at most five pieces | One big number and one name | The long take move |
 | Standings rows | Your row in indigo | None | Tabular numbers, flush left | None |
