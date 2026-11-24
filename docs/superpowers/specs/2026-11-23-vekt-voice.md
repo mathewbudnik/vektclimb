@@ -27,7 +27,7 @@ A regular who's been on the wall for years: dry, understated and precise. The la
 - **Press:** a crew. Crews are named like print studios: "Low Tide Press".
 - **Run:** a weekly streak. "3-week run".
 - **Grain:** your style profile. "Your grain: compression".
-- **XP name:** open. The owner wants a VEKT-branded name for points, the way big games name their currencies.
+- **Volts:** what VEKT calls XP (owner, 2026-11-23). "+20 volts". Shown with a lightning bolt icon. A spendable currency, if one ever exists, gets its own name.
 - **This set:** the current season. The race resets when the setters reset the walls (owner, 2026-11-23).
 
 ## Show the score, don't narrate it
