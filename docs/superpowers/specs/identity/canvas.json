@@ -207,6 +207,14 @@
       "w": 1200,
       "x": 0,
       "y": 8700
+    },
+    "SendMoment.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Send moment (tap Log a send)",
+      "w": 390,
+      "x": 0,
+      "y": 9900
     }
   },
   "createdOnFiles": {
@@ -224,7 +232,9 @@
     "ui",
     "uinote",
     "print",
-    "motion"
+    "motion",
+    "send",
+    "sendbeats"
   ],
   "notes": {
     "dirs": {
@@ -280,6 +290,20 @@
       "w": 360,
       "x": 1410,
       "y": 5650
+    },
+    "send": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "The send moment",
+      "x": 0,
+      "y": 9700
+    },
+    "sendbeats": {
+      "fill": "teal",
+      "w": 420,
+      "x": 470,
+      "y": 9900,
+      "text": "Tap \"Log a send\" three times.\n\nEvery send, in order: the seal spins in, in the colour of the holds (green here). The ink settles. The gap line rolls in: how many more sends take the wall (research: people speed up when the next target is visible). Then the XP. Witness is optional and only adds a bonus.\n\nThird send takes the wall: the flag replaces the seal, the map turns Zone 10 indigo, and the line says it is yours. Bigger moment because it is rarer. Same send, same result every time: no random rewards."
     }
   },
   "order": [
@@ -311,7 +335,8 @@
     "PrintKit.dc.html",
     "UiPhosphor.dc.html",
     "MotionStudy.dc.html",
-    "SealStudy.dc.html"
+    "SealStudy.dc.html",
+    "SendMoment.dc.html"
   ],
   "pages": [],
   "title": "VEKT identity"
