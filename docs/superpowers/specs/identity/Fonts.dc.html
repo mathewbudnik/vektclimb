@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Typeface test</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;700&amp;family=Schibsted+Grotesk:wght@400;700&amp;family=Host+Grotesk:wght@400;700&amp;family=Familjen+Grotesk:wght@400;700&amp;family=Chivo:wght@400;700&amp;family=Albert+Sans:wght@400;700&amp;family=Public+Sans:wght@400;700&amp;family=Libre+Franklin:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1800px; box-sizing: border-box; padding: 48px; background: #F4F4F4; color: #000000; font-family: system-ui, sans-serif; display: flex; flex-direction: column; gap: 32px">
+  <div style="display: flex; flex-direction: column; gap: 8px; max-width: 900px">
+    <h1 style="margin: 0; font-size: 40px; font-weight: 800">Same screen, eight typefaces</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5">Only the typeface changes. Look at the big numbers first, then the rows. Paid options at the bottom can't be shown here.</p>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px">
+    <sc-for list="{{fonts}}" as="f" hint-placeholder-count="8">
+      <dc-import name="Specimen" font="{{f}}" hint-size="390px,720px"></dc-import>
+    </sc-for>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5">
+    <h2 style="margin: 0; font-size: 20px">Paid, for later if a free one comes close</h2>
+    <span><strong>Akzidenz-Grotesk Next</strong>, Berthold. The modern cut of the typeface Swiss designers used in the 1950s and 60s.</span>
+    <span><strong>Neue Haas Unica</strong>, Monotype. A late-1970s refinement of Helvetica and Univers.</span>
+    <span><strong>Suisse Int'l</strong>, Swiss Typefaces. A current Swiss grotesk.</span>
+    <span><strong>ABC Diatype</strong>, Dinamo. A grotesk with slightly odd details.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":1900}}'>
+class Component extends DCLogic {
+renderVals() {
+  return { fonts: ['Hanken Grotesk','Schibsted Grotesk','Host Grotesk','Familjen Grotesk','Chivo','Albert Sans','Public Sans','Libre Franklin'] };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reference board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1a1a1a}a:hover{color:#000}
+button{font:inherit;background:none;border:0;cursor:pointer;color:#1a1a1a;padding:0}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 56px; background: #ffffff; color: #1a1a1a; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 36px">
+  <div style="display: flex; flex-direction: column; gap: 10px; max-width: 760px">
+    <h1 style="margin: 0; font-size: 40px; font-weight: 800">Real works to pick from</h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.5">Open each link, then mark it Keep, Maybe or Cut. Your picks show in the line below. Paste it back to me with a few words on what grabbed you.</p>
+    <p style="margin: 0; font-size: 15px; line-height: 1.5; background: #f2f2f2; padding: 12px 14px">{{summary}}</p>
+  </div>
+  <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+    <section style="display: flex; flex-direction: column; gap: 16px">
+      <h2 style="margin: 0; font-size: 24px">{{g.name}}</h2>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px">
+        <sc-for list="{{g.items}}" as="it" hint-placeholder-count="6">
+          <article style="display: flex; flex-direction: column; gap: 6px; border-top: 2px solid {{it.rule}}; padding-top: 12px">
+            <span style="font-size: 13px; color: #5c5c5c">{{it.n}}. {{it.year}}</span>
+            <a href="{{it.url}}" style="font-size: 18px; font-weight: 700">{{it.title}}</a>
+            <span style="font-size: 14px; color: #5c5c5c">{{it.where}}</span>
+            <span style="font-size: 14px; line-height: 1.45">{{it.look}}</span>
+            <span style="display: flex; gap: 20px; font-size: 15px; padding-top: 4px">
+              <button type="button" aria-pressed="{{it.k}}" onClick="{{it.keep}}" style="min-height: 44px; font-weight: {{it.kw}}; text-decoration: {{it.kd}}">Keep</button>
+              <button type="button" aria-pressed="{{it.m}}" onClick="{{it.maybe}}" style="min-height: 44px; font-weight: {{it.mw}}; text-decoration: {{it.md}}">Maybe</button>
+              <button type="button" aria-pressed="{{it.c}}" onClick="{{it.cut}}" style="min-height: 44px; font-weight: {{it.cw}}; text-decoration: {{it.cd}}">Cut</button>
+            </span>
+          </article>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+  <p style="margin: 0; font-size: 13px; color: #5c5c5c">Links only. The images belong to the museums, archives and estates, so they aren't copied here.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() {
+  const picks = (this.state && this.state.picks) || {};
+  const data = [
+    { name: 'El Lissitzky, Prouns', items: [
+      ['1920–21', 'Proun 19D', 'MoMA, New York', 'https://www.moma.org/collection/works/79040', 'Collage, metal foil and sandpaper on plywood. Look at how the surfaces differ.'],
+      ['c. 1922', 'Proun GK', 'MoMA, New York', 'https://www.moma.org/collection/works/36937', 'Look at how few shapes it takes to feel balanced.'],
+      ['c. 1922', 'Proun Composition', 'MoMA, New York', 'https://www.moma.org/collection/works/36682', 'Look at where the empty space sits.'],
+      ['1920', 'Proun 1D', 'MoMA, New York (lithograph, Proun portfolio)', 'https://www.moma.org/collection/works/165514', 'Black and white only. Compare it with the 1-bit poster you liked.'],
+      ['1923', 'Proun 12E', 'Harvard Art Museums', 'https://hvrd.art/o/225571', 'Look at which way each slab seems to tip.'],
+      ['c. 1923–25', 'Proun 99', 'Yale University Art Gallery', 'https://artgallery.yale.edu/collections/objects/51116', 'Metallic paint. Look at how the light catches.'],
+      ['1923, rebuilt 1971', 'Proun Room', 'Van Abbemuseum, Eindhoven', 'https://vanabbemuseum.nl/en/collection/prounenraum', 'A Proun you walk into: forms on walls and corners. The closest thing to a gym.'],
+      ['interpretation', 'Proun 1E, The City, in 3D', 'Van Abbemuseum, Eindhoven', 'https://vanabbemuseum.nl/en/collection/3d-interpretatie-naar-proun-1e-die-stadt-van-el-lissitzky', 'A flat Proun built as an object.'],
+      ['c. 1920', 'Proun design for street decorations', 'Van Abbemuseum, Eindhoven', 'https://vanabbemuseum.nl/en/collection/proun-ontwerp-straatversieringen', 'Prouns used on real public places.']
+    ] },
+    { name: 'Anton Stankowski', items: [
+      ['c. 1969', 'Berlin layout', 'AGI', 'https://a-g-i.org/design/berlin-layout', 'A whole city identity. Look at what repeats from piece to piece.'],
+      ['1974', 'Deutsche Bank, slash in a square', 'Deutsche Bank brand history', 'https://gcp.prd.brandportal.db.com/our-brand/brand-and-logo-history', 'One square, one diagonal, 50 years in use.'],
+      ['1950s–70s', 'Trademarks: Viessmann, REWE, SEL and others', 'Stankowski Foundation', 'https://stankowski-stiftung.de/stankowski06/basis/englishhtml/kategorien/marken_grafikdesign/marken.html', 'Look at the marks that are pure shape, no letters.'],
+      ['1930s–90s', 'Applied graphics', 'Stankowski Foundation', 'https://www.stankowski-stiftung.de/english/anton/werk/werk_gebrauchsgrafik/anton_werk_gebrauchsgrafik.html', 'Posters and ads. Look at how he places type next to shapes.'],
+      ['painting', 'Painting donated by the Stankowski Foundation', 'Kunsthaus Zürich', 'https://collection.kunsthaus.ch/en/collection/item/3338', 'His paintings use the same shapes as his logos.'],
+      ['overview', 'Artist page', 'Haus Konstruktiv, Zürich', 'https://hauskonstruktiv.ch/en/artists/anton-stankowski', 'Context on his constructive art.']
+    ] },
+    { name: 'Karl Gerstner', items: [
+      ['1964', 'Designing Programmes', 'Lars Müller Publishers', 'https://lars-mueller-publishers.com/designing-programmes', 'Look at the morphological box: one mark, many valid versions.'],
+      ['1959', 'Boîte à Musique logo', 'Grafik', 'https://www.grafik.net/musical-response/', 'An early flexible identity. One idea, many arrangements.'],
+      ['1960s', 'Christian Holzäpfel KG', 'eMuseum, Museum für Gestaltung Zürich', 'https://www.emuseum.ch/objects/153312/christian-holzapfel-kg', 'Furniture advertising from Gerstner + Kutter.'],
+      ['1972', 'Color Sounds: Lavender on Orange', 'High Museum of Art, Atlanta', 'https://high.org/collection/lavender-on-orange/', 'Colour as a system. Look at the pairings.'],
+      ['1964', 'Lens Picture', 'ZKM, Karlsruhe', 'https://www.zkm.de/en/artwork/lens-picture', 'An object that changes as you look at it.'],
+      ['archive', 'Karl Gerstner archive', 'Swiss National Library', 'https://www.nb.admin.ch/en/karl-gerstner-archive', 'Drafts and process, from first sketch to finished work.']
+    ] }
+  ];
+  const set = (n, v) => this.setState({ picks: Object.assign({}, picks, { [n]: picks[n] === v ? undefined : v }) });
+  let n = 0;
+  const groups = data.map((g) => ({ name: g.name, items: g.items.map(([year, title, where, url, look]) => {
+    n += 1; const id = n; const p = picks[id];
+    const on = (v) => p === v;
+    return {
+      n: id, year, title, where, url, look,
+      rule: p === 'keep' ? '#1a1a1a' : '#e0e0e0',
+      k: on('keep') ? 'true' : 'false', m: on('maybe') ? 'true' : 'false', c: on('cut') ? 'true' : 'false',
+      kw: on('keep') ? 700 : 400, mw: on('maybe') ? 700 : 400, cw: on('cut') ? 700 : 400,
+      kd: on('keep') ? 'underline' : 'none', md: on('maybe') ? 'underline' : 'none', cd: on('cut') ? 'underline' : 'none',
+      keep: () => set(id, 'keep'), maybe: () => set(id, 'maybe'), cut: () => set(id, 'cut')
+    };
+  }) }));
+  const list = (v) => Object.keys(picks).filter((k) => picks[k] === v).join(', ') || 'none';
+  const summary = 'Keep: ' + list('keep') + '. Maybe: ' + list('maybe') + '. Cut: ' + list('cut') + '.';
+  return { groups, summary };
+}
+}
+</script>
+</body>
+</html>
