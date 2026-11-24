@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Top crown trapezoid -->
+  <polygon points="140,68 372,68 464,196 48,196" fill="#FFE800"/>
+  <!-- Right pavilion facet in yellow -->
+  <polygon points="256,196 464,196 256,456" fill="#FFE800"/>
+  <!-- Left pavilion facet in black (architectural shadow/anchor facet) -->
+  <polygon points="48,196 256,196 256,456" fill="#F4F3EE"/>
+  <!-- Girdle accent line -->
+  <polygon points="120,188 392,188 392,204 120,204" fill="#F4F3EE"/>
+</svg>

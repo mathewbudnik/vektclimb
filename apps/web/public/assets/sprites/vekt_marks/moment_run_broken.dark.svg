@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Left falling shard -->
+  <polygon points="160,180 220,180 170,390 110,390" fill="#FF6C2F"/>
+  <!-- Right falling shard (displaced down) -->
+  <polygon points="290,240 350,240 310,410 250,410" fill="#FF6C2F"/>
+  <!-- Extinguished cold hearth base -->
+  <polygon points="56,420 456,420 456,464 56,464" fill="#F4F3EE"/>
+  <!-- Diagonal fracture cleft -->
+  <polygon points="230,120 270,120 230,380 190,380" fill="#F4F3EE"/>
+</svg>

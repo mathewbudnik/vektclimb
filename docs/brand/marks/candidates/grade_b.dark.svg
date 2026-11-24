@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Tier 1 wedge -->
+  <polygon points="56,424 236,320 236,424" fill="#6F00FF"/>
+  <polygon points="236,320 256,320 256,424 236,424" fill="#F4F3EE"/>
+  <!-- Tier 2 wedge -->
+  <polygon points="256,320 436,120 436,424 256,424" fill="#6F00FF"/>
+  <!-- Base wall slab -->
+  <polygon points="44,424 456,424 456,468 44,468" fill="#F4F3EE"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Indigo pennant flag -->
+  <polygon points="264,52 444,136 264,220" fill="#6F00FF"/>
+  <!-- Vertical black flagpole -->
+  <polygon points="236,48 264,48 264,244 236,244" fill="#000000"/>
+  <!-- Black mountain pyramid peak -->
+  <polygon points="250,210 468,464 44,464" fill="#000000"/>
+</svg>

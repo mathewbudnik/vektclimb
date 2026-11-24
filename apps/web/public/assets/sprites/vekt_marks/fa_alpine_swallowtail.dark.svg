@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Mountain crag peak -->
+  <polygon points="56,456 200,188 456,456" fill="#F4F3EE"/>
+  <!-- Mountain shadow facet -->
+  <polygon points="56,456 200,188 200,456" fill="#F4F3EE"/>
+  <!-- Vertical flagpole -->
+  <polygon points="184,40 208,40 208,200 184,200" fill="#F4F3EE"/>
+  <!-- Indigo swallowtail pennant -->
+  <polygon points="208,40 432,108 360,144 432,180 208,180" fill="#6F00FF"/>
+</svg>

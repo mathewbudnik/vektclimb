@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Offset foundation seal in black -->
+  <polygon points="288,75 352,139 438,139 438,225 502,289 438,353 438,439 352,439 288,503 224,439 138,439 138,353 74,289 138,225 138,139 224,139" fill="#F4F3EE"/>
+  <!-- Foreground seal in green -->
+  <polygon points="228,35 292,99 378,99 378,185 442,249 378,313 378,399 292,399 228,463 164,399 78,399 78,313 14,249 78,185 78,99 164,99" fill="#00A95C"/>
+  <!-- Black check on foreground seal -->
+  <polygon points="392,152 430,190 256,364 186,294 224,256 256,288" fill="#F4F3EE"/>
+</svg>

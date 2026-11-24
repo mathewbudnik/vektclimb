@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Left hand (Black, tilted 30°) -->
+  <polygon points="80,380 210,140 270,170 140,410" fill="#F4F3EE"/>
+  <polygon points="130,130 190,160 160,220 100,190" fill="#F4F3EE"/>
+  <!-- Right hand (Indigo, tilted -30°) -->
+  <polygon points="432,380 302,140 242,170 372,410" fill="#6F00FF"/>
+  <polygon points="382,130 322,160 352,220 412,190" fill="#6F00FF"/>
+  <!-- Impact spark chevron -->
+  <polygon points="256,80 276,120 236,120" fill="#FFE800"/>
+</svg>

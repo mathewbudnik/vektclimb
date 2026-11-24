@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Top bar -->
+  <polygon points="64,56 448,56 448,104 64,104" fill="#000000"/>
+  <!-- Pennant body -->
+  <polygon points="96,104 416,104 416,420 256,340 96,420" fill="#6F00FF"/>
+  <!-- Inner calm frame -->
+  <polygon points="128,136 384,136 384,370 256,306 128,370" fill="#F4F3EE"/>
+</svg>

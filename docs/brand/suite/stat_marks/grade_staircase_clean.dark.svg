@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Tread 1 -->
+  <polygon points="56,420 176,336 176,420" fill="#6F00FF"/>
+  <!-- Riser 1 (exact height matching tread 1 vertex) -->
+  <polygon points="176,336 196,336 196,420 176,420" fill="#F4F3EE"/>
+  <!-- Tread 2 -->
+  <polygon points="196,336 316,236 316,420 196,420" fill="#6F00FF"/>
+  <!-- Riser 2 (exact height matching tread 2 vertex) -->
+  <polygon points="316,236 336,236 336,420 316,420" fill="#F4F3EE"/>
+  <!-- Tread 3 -->
+  <polygon points="336,236 448,124 448,420 336,420" fill="#6F00FF"/>
+  <!-- Base wall anchor slab -->
+  <polygon points="40,420 464,420 464,464 40,464" fill="#F4F3EE"/>
+</svg>

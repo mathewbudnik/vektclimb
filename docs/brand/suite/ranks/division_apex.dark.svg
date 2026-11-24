@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Pinnacle diamond in gold -->
+  <polygon points="256,48 336,140 256,232 176,140" fill="#C9A227"/>
+  <!-- Central pillar -->
+  <polygon points="216,232 296,232 296,400 216,400" fill="#6F00FF"/>
+  <!-- Flanking wings -->
+  <polygon points="120,280 196,280 196,400 120,400" fill="#6F00FF"/>
+  <polygon points="316,280 392,280 392,400 316,400" fill="#6F00FF"/>
+  <!-- Foundation plinth -->
+  <polygon points="64,400 448,400 448,456 64,456" fill="#F4F3EE"/>
+</svg>

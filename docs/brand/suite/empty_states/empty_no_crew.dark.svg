@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+  <rect width="600" height="400" fill="#FAF9F5"/>
+  <!-- Imposing crew monoliths in background -->
+  <polygon points="240,60 360,60 360,320 240,320" fill="#6F00FF"/>
+  <polygon points="380,100 460,100 460,320 380,320" fill="#F4F3EE"/>
+  <!-- Lone climber in foreground -->
+  <circle cx="160" cy="220" r="24" fill="#F4F3EE"/>
+  <polygon points="144,250 176,250 176,320 144,320" fill="#F4F3EE"/>
+  <!-- Foundation floor -->
+  <polygon points="60,320 540,320 540,360 60,360" fill="#F4F3EE"/>
+</svg>

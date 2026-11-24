@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+  <rect width="600" height="400" fill="#FAF9F5"/>
+  <!-- Wall panel slab -->
+  <polygon points="100,60 500,60 480,340 120,340" fill="#F4F3EE"/>
+  <polygon points="120,340 480,340 460,370 140,370" fill="#000000"/>
+  <!-- Empty hold polygons waiting for ticks -->
+  <polygon points="200,120 260,120 250,180 190,180" fill="#E4E2D8"/>
+  <polygon points="340,160 420,160 410,210 330,210" fill="#E4E2D8"/>
+  <polygon points="240,220 310,220 300,280 230,280" fill="#E4E2D8"/>
+  <!-- Starting foothold bar -->
+  <polygon points="220,310 280,310 280,324 220,324" fill="#000000"/>
+  <!-- Target plus mark -->
+  <polygon points="220,146 230,146 230,136 220,136" fill="#6F00FF"/>
+</svg>

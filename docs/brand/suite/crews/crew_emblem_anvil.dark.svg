@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Anvil top face & horn -->
+  <polygon points="60,140 440,140 440,210 320,210 140,210 60,180" fill="#6F00FF"/>
+  <!-- Center waist pillar -->
+  <polygon points="180,210 300,210 320,340 160,340" fill="#F4F3EE"/>
+  <!-- Stepped foundation plinth -->
+  <polygon points="110,340 370,340 410,430 70,430" fill="#6F00FF"/>
+  <polygon points="50,430 430,430 430,464 50,464" fill="#F4F3EE"/>
+</svg>

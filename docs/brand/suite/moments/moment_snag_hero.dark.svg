@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Black base wall monolith -->
+  <polygon points="64,360 448,360 448,460 64,460" fill="#F4F3EE"/>
+  <polygon points="120,180 392,180 392,360 120,360" fill="#F4F3EE"/>
+  <!-- Indigo territory slab sweeping down at 15° -->
+  <polygon points="64,80 400,170 340,360 40,270" fill="#6F00FF"/>
+  <!-- Rival red sliver being ejected / pushed off -->
+  <polygon points="380,140 464,162 444,240 360,218" fill="#F15060"/>
+  <!-- Speed lines -->
+  <polygon points="40,140 100,156 80,180 20,164" fill="#6F00FF"/>
+</svg>

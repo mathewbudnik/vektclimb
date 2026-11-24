@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Base shattered foundation -->
+  <polygon points="64,380 448,380 448,456 64,456" fill="#F4F3EE"/>
+  <!-- Retiring indigo shard displaced -->
+  <polygon points="60,260 200,260 170,380 30,380" fill="#6F00FF"/>
+  <!-- Crushing rival red monolith -->
+  <polygon points="180,60 448,132 390,380 122,308" fill="#F15060"/>
+  <!-- Hazard sliver -->
+  <polygon points="260,340 310,340 290,380 240,380" fill="#F4F3EE"/>
+</svg>

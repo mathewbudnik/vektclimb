@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+  <rect width="600" height="400" fill="#FAF9F5"/>
+  <!-- Stripped wall panel -->
+  <polygon points="120,60 480,60 480,320 120,320" fill="#F4F3EE"/>
+  <!-- Diagonal hazard tape cross in Run Orange #FF6C2F & Black -->
+  <polygon points="180,90 220,70 420,290 380,310" fill="#FF6C2F"/>
+  <polygon points="380,70 420,90 220,310 180,290" fill="#000000"/>
+  <!-- Base foundation -->
+  <polygon points="80,320 520,320 520,360 80,360" fill="#000000"/>
+</svg>

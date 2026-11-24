@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Finger segments (stacked horizontal slabs) -->
+  <polygon points="200,100 370,100 370,160 200,160" fill="#6F00FF"/>
+  <polygon points="200,170 390,170 390,230 200,230" fill="#6F00FF"/>
+  <polygon points="200,240 380,240 380,300 200,300" fill="#6F00FF"/>
+  <polygon points="200,310 360,310 360,370 200,370" fill="#6F00FF"/>
+  <!-- Thumb lock block -->
+  <polygon points="140,140 200,140 200,330 140,330" fill="#F4F3EE"/>
+  <!-- Forearm base bar -->
+  <polygon points="60,200 140,200 140,370 60,370" fill="#F4F3EE"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Upper eyelid chevron -->
+  <polygon points="44,256 256,104 468,256 396,256 256,156 116,256" fill="#00A95C"/>
+  <!-- Lower eyelid chevron -->
+  <polygon points="44,256 256,408 468,256 396,256 256,356 116,256" fill="#00A95C"/>
+  <!-- Center pupil disc -->
+  <circle cx="256" cy="256" r="80" fill="#F4F3EE"/>
+</svg>

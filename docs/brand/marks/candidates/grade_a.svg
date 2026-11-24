@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Stepped volume body -->
+  <polygon points="64,420 200,340 260,340 260,240 400,160 400,420" fill="#6F00FF"/>
+  <!-- Vertical step shadow slab -->
+  <polygon points="244,240 260,240 260,340 244,340" fill="#000000"/>
+  <!-- Foundation base plinth -->
+  <polygon points="48,420 448,420 448,464 48,464" fill="#000000"/>
+</svg>

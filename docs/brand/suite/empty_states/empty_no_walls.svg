@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+  <rect width="600" height="400" fill="#FAF9F5"/>
+  <!-- Empty pole with bare bracket -->
+  <polygon points="288,60 312,60 312,320 288,320" fill="#000000"/>
+  <polygon points="312,80 340,80 340,100 312,100" fill="#6F00FF"/>
+  <!-- Unclaimed sloped territory base -->
+  <polygon points="180,300 420,260 420,320 180,320" fill="#000000"/>
+  <!-- Gym terrain contour lines -->
+  <polygon points="80,320 520,320 520,360 80,360" fill="#E4E2D8"/>
+</svg>

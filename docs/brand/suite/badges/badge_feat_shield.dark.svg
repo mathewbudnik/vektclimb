@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Outer shield body -->
+  <polygon points="80,64 432,64 432,320 256,456 80,320" fill="#F4F3EE"/>
+  <!-- Gold inner band -->
+  <polygon points="108,92 404,92 404,304 256,420 108,304" fill="#C9A227"/>
+  <!-- Inner calm canvas -->
+  <polygon points="132,116 380,116 380,290 256,388 132,290" fill="#F4F3EE"/>
+</svg>

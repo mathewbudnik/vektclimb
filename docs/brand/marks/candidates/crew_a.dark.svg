@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Center figure (Indigo) -->
+  <circle cx="256" cy="96" r="54" fill="#6F00FF"/>
+  <polygon points="212,170 300,170 300,432 212,432" fill="#6F00FF"/>
+  <!-- Left companion (Black) -->
+  <circle cx="124" cy="144" r="44" fill="#F4F3EE"/>
+  <polygon points="90,208 158,208 158,432 90,432" fill="#F4F3EE"/>
+  <!-- Right companion (Black) -->
+  <circle cx="388" cy="144" r="44" fill="#F4F3EE"/>
+  <polygon points="354,208 422,208 422,432 354,432" fill="#F4F3EE"/>
+  <!-- Base foundation plinth -->
+  <polygon points="68,432 444,432 444,476 68,476" fill="#F4F3EE"/>
+</svg>

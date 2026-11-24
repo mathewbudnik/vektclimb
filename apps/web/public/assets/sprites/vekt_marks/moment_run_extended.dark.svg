@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Central flame monolith -->
+  <polygon points="256,40 340,160 256,380 172,160" fill="#FF6C2F"/>
+  <polygon points="172,160 256,380 88,380" fill="#FF6C2F"/>
+  <polygon points="340,160 424,380 256,380" fill="#FF6C2F"/>
+  <!-- Radiant wings -->
+  <polygon points="120,100 160,100 130,220 90,220" fill="#FF6C2F"/>
+  <polygon points="392,100 352,100 382,220 422,220" fill="#FF6C2F"/>
+  <!-- Hearth pedestal -->
+  <polygon points="180,380 332,380 332,420 180,420" fill="#F4F3EE"/>
+  <polygon points="56,420 456,420 456,464 56,464" fill="#F4F3EE"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <polygon points="120,120 220,50 360,120 360,392 220,462 120,392" fill="#6F00FF"/>
+  <polygon points="180,160 220,132 300,172 300,340 220,380 180,352" fill="#F4F3EE"/>
+  <!-- Gate bar in black -->
+  <polygon points="330,150 370,150 370,362 330,362" fill="#F4F3EE"/>
+</svg>
