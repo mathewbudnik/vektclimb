@@ -87,16 +87,16 @@ From the Berlin layout: one typeface, fixed placement, nothing centred.
 - **One family does everything** (the Berlin rule). No second typeface. Chivo Mono is excluded too.
 - **To check when building:** tabular figures in the shipped font files, and how the 800 weight looks at 24 px.
 
-## 4. Icons
+## 4. Icons and images
 
-Built from the shape kit, so the icons and the art are one family.
+**Decided 2026-11-23 (owner): no code-drawn images.** Icons, illustrations and pictures come from real assets, not shapes typed out as SVG coordinates. Every hand-coded attempt (shape-kit icons, printed blocks, race bars) read as flat or unclear.
 
-- Solid fills from the four pieces, on a 24 px grid, with at least 2 px between pieces.
-- One idea per icon, at most three pieces.
-- Black, or indigo when the thing is yours. Nothing else.
+- **Icons: Phosphor, duotone style** (MIT licence, phosphoricons.com). The line layer is black; the second tone is indigo when the thing is yours or the tab is active, white otherwise. Current picks: map-trifold (Map), ranking (Divisions), users-three (Crew), user-circle (Profile), check-fat (ticks).
+- **Unique images: generated, then picked by the owner.** Gemini or Nano Banana (or Figma AI) for one-off pictures and custom marks, exported as SVG or PNG. Every generated asset is checked before use: no fake text, no stray artefacts, fits the inks.
+- **Motion on icons is wanted** (owner, 2026-11-23): icons should react, e.g. the duotone fill sliding in when a tab turns active or a tick landing. Timing follows section 5.
 - Every icon has a text label in the tab bar. No icon stands alone without one.
-
-The tab bar has four icons: Map, Divisions, Crew and Profile. These get drawn after the type test.
+- The shape kit (section 2) stays for layout compositions only if the owner keeps it; it is no longer the source for icons.
+- **The race bars are dropped** as drawn: the owner couldn't tell what they were. The gym race needs a clearer form.
 
 ## 5. Motion
 
