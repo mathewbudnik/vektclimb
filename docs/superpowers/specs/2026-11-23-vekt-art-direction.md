@@ -25,14 +25,16 @@ From Proun 1D: true black on white. From Proun 99: metal, but only where somethi
 | Paper | `#FFFFFF` | Every background | Cream or off-white, a named AI tell |
 | Ink | `#000000` | Text, rules, solid shapes | Tinted near-black such as `#111` |
 | Quiet ink | `#6B6B6B` | Secondary text only (5.3:1 on white) | Shapes or large areas |
-| You | Riso Medium Blue `#3255A4` | Your walls, your numbers, your crew | Buttons, links or decoration |
+| Primary: electric indigo | `#6F00FF` (6.7:1 on white) | VEKT's own colour. Your walls, your numbers, your crew, the active tab | Gradients, glows, or blends into other colours |
 | Rival | Riso Bright Red `#F15060` | Walls other people hold | Errors or warnings |
-| Overprint | Blue and red layered, not mixed | Contested walls on the map only | Anywhere else |
+| Overprint | Indigo and red layered, not mixed | Contested walls on the map only | Anywhere else |
 | Player ink | From the rewards catalogue | That player's walls and banner only | App chrome |
 | Gold, Silver, Bronze | Metallic inks | Podium rewards and titles only | Anything not earned at a podium |
 
 Rules:
 - Colour means ownership. If something isn't owned, it's black or white.
+- Indigo is always a flat, solid ink. Purple-to-blue gradients are the most common AI-generated tell, so indigo never fades, glows or blends.
+- The Purple starter ink (`#765BA7`) sits too close to indigo and needs replacing in the rewards catalogue.
 - Tones come from halftone dots or dithering, never from grey fills (the 1-bit rule). Quiet ink is the one exception, and it's for text only.
 - Metal is the only place light appears. A slow sheen in motion, nowhere else, carries Proun 99.
 
@@ -83,7 +85,7 @@ Built from the shape kit, so the icons and the art are one family.
 
 - Solid fills from the four pieces, on a 24 px grid, with at least 2 px between pieces.
 - One idea per icon, at most three pieces.
-- Black, or blue when the thing is yours. Nothing else.
+- Black, or indigo when the thing is yours. Nothing else.
 - Every icon has a text label in the tab bar. No icon stands alone without one.
 
 The tab bar has four icons: Map, Divisions, Crew and Profile. These get drawn after the type test.
@@ -109,7 +111,7 @@ Game moments:
 | Moment | Motion |
 |---|---|
 | Log a send | A bar extends along its axis and settles |
-| Take a wall | Your blue slab slides onto the wall along the wall's direction and settles. 480 ms, the one long move. |
+| Take a wall | Your indigo slab slides onto the wall along the wall's direction and settles. 480 ms, the one long move. |
 | Lose a wall | Your slab slides off and the rival's red slab slides in |
 | New set | The wall's slab is cut away and the wall shows open |
 | Podium earned | The only sheen: light passes once across the metal |
@@ -119,12 +121,12 @@ Game moments:
 | Part | Colour | Shapes | Type and layout | Motion |
 |---|---|---|---|---|
 | Map | Floor plan in ink; walls in you, rival or overprint | Walls drawn as slabs along their real lines | Top zone above it, data rows below | Take, lose, new set |
-| Wall sheet | Ink; your rank in blue | None in the climb list | Rows with hairlines, big numbers at 40 | Slides up from the bottom |
+| Wall sheet | Ink; your rank in indigo | None in the climb list | Rows with hairlines, big numbers at 40 | Slides up from the bottom |
 | Take and lose moments | You or rival | One composition, at most five pieces | One big number and one name | The long take move |
-| Standings rows | Your row in blue | None | Tabular numbers, flush left | None |
+| Standings rows | Your row in indigo | None | Tabular numbers, flush left | None |
 | Crew banner | Crew ink | One composition from the kit, made with the banner editor | Name beside it, not on it | Pieces settle when the banner is saved |
 | Profile and style ribbon | Player ink | Open: the ribbon becomes bars, one per style? | Stats on the grid | Bars extend when a level goes up |
-| Tab bar | Ink; the active tab in blue | Four kit icons | Labels at 13 | None |
+| Tab bar | Ink; the active tab in indigo | Four kit icons | Labels at 13 | None |
 | Buttons and actions | Ink | None | Bold words, underlined when they're links | None |
 | Onboarding | Ink | One composition per screen, at most | Large question at 40 | Slides between steps |
 | Month poster | Player ink plus metal if earned | Composition from the month's data | Big numbers at 64 | Built one piece at a time when opened |
@@ -132,7 +134,7 @@ Game moments:
 
 ## Open rows for the owner
 
-1. **Black or blue as the main ink?** Proun 1D is black. The riso blue is a favourite colour. This doc makes black the base and blue mean "yours".
+1. ~~Main ink.~~ **Decided 2026-11-23:** electric indigo `#6F00FF` is the primary colour. Black stays for text and rules.
 2. **Should the style ribbon stay a ribbon,** or become bars from the shape kit so it matches everything else?
 3. **Two angles per composition** (Proun tension) **or one** (calmer, closer to Stankowski)?
 4. **Is metal only for podiums,** or also for long holds and the Dynasty title?
