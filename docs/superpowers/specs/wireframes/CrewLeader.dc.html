@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crew, leader tools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;padding:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <h1 style="margin: 0; font-size: 22px">Second Go, leader tools</h1>
+    <h2 style="margin: 4px 0 0; font-size: 15px">Asking to join</h2>
+    <div style="display: flex; align-items: center; border-top: 1px solid #e3e3e3; min-height: 52px; gap: 16px; font-size: 15px">
+      <span style="flex-grow: 1">Leo, Core</span>
+      <button type="button" style="min-height: 44px; font-weight: 700; text-decoration: underline">Let in</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">Not now</button>
+    </div>
+    <h2 style="margin: 8px 0 0; font-size: 15px">Banner</h2>
+    <div style="display: flex; gap: 14px; align-items: center">
+      <span aria-hidden="true" style="width: 96px; height: 96px; background: #222222; clip-path: inset(0 0 50% 0)"></span>
+      <span style="font-size: 13px; color: #5c5c5c">Starts from about 10 Swiss and Bauhaus presets. No image upload.</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{presets}}" as="p" hint-placeholder-count="10">
+        <button type="button" aria-label="{{p.label}}" style="height: 56px; display: flex; align-items: center; justify-content: center; outline: {{p.ring}}">
+          <span aria-hidden="true" style="width: 40px; height: 40px; background: #5c5c5c; clip-path: {{p.shape}}"></span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display: flex; gap: 22px; font-size: 15px">
+      <button type="button" style="min-height: 44px; text-decoration: underline">Shape</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">Style</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">Colour</button>
+    </div>
+    <p style="margin: 0; font-size: 14px">Crew colour: what prints on the Crew lens. Separate from everyone's personal ink.</p>
+    <h2 style="margin: 8px 0 0; font-size: 15px">Members</h2>
+    <div style="display: flex; flex-direction: column; font-size: 15px">
+      <a href="#" style="padding: 10px 0">Invite link and QR</a>
+      <a href="#" style="padding: 10px 0">Remove a member</a>
+      <a href="#" style="padding: 10px 0">Hand over leadership</a>
+    </div>
+  </div>
+  <div style="margin-top: auto">
+    <dc-import name="TabBar" active="crew" hint-size="390px,84px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+  const shapes = ['inset(0 0 50% 0)','circle(50%)','polygon(50% 0, 100% 100%, 0 100%)','polygon(0 0, 100% 0, 100% 100%)','inset(0 50% 0 0)','polygon(50% 0, 100% 50%, 50% 100%, 0 50%)','inset(25% 0)','polygon(0 0, 100% 0, 0 100%)','circle(50% at 0 50%)','inset(0 25%)'];
+  const presets = shapes.map((shape, i) => ({ shape, label: 'Preset ' + (i + 1), ring: i === 0 ? '2px solid #222222' : '1px solid #d9d9d9' }));
+  return { presets };
+}
+}
+</script>
+</body>
+</html>

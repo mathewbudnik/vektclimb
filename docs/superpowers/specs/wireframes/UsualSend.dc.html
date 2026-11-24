@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What do you usually send?</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;padding:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; padding: 40px 16px 24px; gap: 16px">
+  <p style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700">What do you usually send?</p>
+  <p style="margin: 0; font-size: 15px">A first guess. Your ticks decide where you really sit.</p>
+  <div role="radiogroup" aria-label="Usual grade" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px">
+    <sc-for list="{{grades}}" as="g" hint-placeholder-count="12">
+      <button type="button" role="radio" aria-checked="{{g.on}}" style="min-height: 52px; font-size: 18px; font-weight: {{g.weight}}; border-bottom: {{g.rule}}">{{g.label}}</button>
+    </sc-for>
+  </div>
+  <p style="margin: 0; font-size: 15px">V4. That puts you in Core, for now.</p>
+  <p style="margin: 0; font-size: 13px; color: #5c5c5c">Placing you. Three more ticks. Flash a lot at your level and you'll move up quicker.</p>
+  <a href="WallSheet.dc.html" style="margin-top: auto; font-size: 17px; font-weight: 700; padding: 12px 0">Back to Zone 21. Your tick's saved.</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+  const grades = ['V0','V1','V2','V3','V4','V5','V6','V7','V8','V9','V10','V11+'].map((label) => ({
+    label, on: label === 'V4' ? 'true' : 'false', weight: label === 'V4' ? 700 : 400, rule: label === 'V4' ? '2px solid #222222' : '1px solid #e3e3e3'
+  }));
+  return { grades };
+}
+}
+</script>
+</body>
+</html>

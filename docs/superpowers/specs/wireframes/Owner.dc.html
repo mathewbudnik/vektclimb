@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner and setter tools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;padding:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 820px; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px">
+  <nav aria-label="Owner" style="flex: 1 1 200px; max-width: 260px; display: flex; flex-direction: column; font-size: 16px">
+    <span style="font-weight: 700; font-size: 18px; padding-bottom: 12px">VEKT, Silver Street</span>
+    <a href="#" style="padding: 10px 0; font-weight: 700">Tag the new set</a>
+    <a href="#" style="padding: 10px 0">Gym data sync</a>
+    <a href="#" style="padding: 10px 0">Wall corrections</a>
+    <a href="#" style="padding: 10px 0">Display names</a>
+    <a href="#" style="padding: 10px 0">Demo data</a>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; max-width: 900px">
+    <p style="margin: 0; padding: 12px 0; border-top: 2px solid #222222; border-bottom: 2px solid #222222; font-size: 16px">Sync ran 2 hours ago. 25 walls, 315 climbs. If it stops for a day, this line says so first.</p>
+    <h1 style="margin: 0; font-size: 26px">Zone 9, set today. Tag 4 climbs.</h1>
+    <p style="margin: 0; font-size: 15px; color: #5c5c5c">Up to two styles each, and a crux move if you like. Under a minute per set. Players' "What was the crux?" answers fill in where you don't.</p>
+    <div style="overflow-x: auto">
+      <table style="width: 100%; border-collapse: collapse; font-size: 15px; min-width: 620px">
+        <thead>
+          <tr style="text-align: left; color: #5c5c5c">
+            <th style="padding: 10px 8px 10px 0; font-weight: 600">Climb</th>
+            <th style="padding: 10px 8px; font-weight: 600">Style</th>
+            <th style="padding: 10px 8px; font-weight: 600">Crux move</th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+            <tr style="border-top: 1px solid #e3e3e3">
+              <td style="padding: 12px 8px 12px 0; font-weight: 600">{{r.climb}}</td>
+              <td style="padding: 12px 8px">
+                <span style="display: flex; flex-wrap: wrap; gap: 4px 14px">
+                  <sc-for list="{{r.styles}}" as="s" hint-placeholder-count="5">
+                    <button type="button" aria-pressed="{{s.on}}" style="min-height: 36px; font-weight: {{s.weight}}; text-decoration: {{s.deco}}">{{s.label}}</button>
+                  </sc-for>
+                </span>
+              </td>
+              <td style="padding: 12px 8px; color: #5c5c5c">{{r.crux}}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+    <a href="#" style="font-size: 17px; font-weight: 700; padding: 10px 0; align-self: flex-start">Save tags</a>
+    <p style="margin: 0; font-size: 14px; color: #5c5c5c">Display names: 1 flagged by the word filter, waiting for you.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+  const all = ['Slab','Crimp','Steep','Compression','Dyno'];
+  const mk = (climb, on, crux) => ({ climb, crux, styles: all.map((label) => ({ label, on: on.includes(label) ? 'true' : 'false', weight: on.includes(label) ? 700 : 400, deco: on.includes(label) ? 'underline' : 'none' })) });
+  const rows = [
+    mk('V3 Orange', ['Slab'], 'Smear'),
+    mk('V3 White', ['Crimp', 'Steep'], 'Heel hook'),
+    mk('V4 Pink', ['Dyno'], 'Run and jump'),
+    mk('V4 Black', [], 'Not set')
+  ];
+  return { rows };
+}
+}
+</script>
+</body>
+</html>

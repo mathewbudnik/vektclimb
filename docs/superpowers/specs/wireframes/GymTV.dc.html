@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gym TV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; padding: 40px; gap: 48px">
+  <div style="width: 780px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 40px; font-weight: 700">Core</span>
+      <span style="font-size: 20px; color: #5c5c5c">Base, Core, Prime, Apex. Cycling. Jumps to live takeovers.</span>
+    </div>
+    <div style="width: 780px; height: 564px; overflow: hidden">
+      <div style="transform: scale(2); transform-origin: 0 0; width: 390px; height: 282px">
+        <dc-import name="MapGrey" lens="public" hint-size="390px,282px"></dc-import>
+      </div>
+    </div>
+  </div>
+  <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 22px">
+    <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 26px">
+      <li style="display: flex; justify-content: space-between; font-weight: 700"><span>1  Ana</span><span>6</span></li>
+      <li style="display: flex; justify-content: space-between"><span>2  Mat</span><span>5</span></li>
+      <li style="display: flex; justify-content: space-between"><span>3  Mia K</span><span>4</span></li>
+    </ol>
+    <p style="margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700">Ana held Arch for 41 days. Mat took it.</p>
+    <p style="margin: 0; font-size: 20px; line-height: 1.3">Low Tide's on 2 of 6. Four takes the gym. Nine days left.</p>
+    <p style="margin: 0; font-size: 18px; color: #5c5c5c">New set on Zone 9 today. New set, new race.</p>
+    <div style="display: flex; gap: 14px; align-items: center">
+      <span aria-hidden="true" style="width: 56px; height: 56px; background: #7a7a7a; clip-path: polygon(50% 0, 100% 100%, 0 100%)"></span>
+      <span style="font-size: 16px">Gym holder, October: Low Tide. Bounty's up.</span>
+    </div>
+    <div style="margin-top: auto; display: flex; gap: 16px; align-items: center">
+      <div role="img" aria-label="Join QR code" style="width: 120px; height: 120px; background: repeating-conic-gradient(#222222 0 25%, #ffffff 0 50%) 0 0 / 20px 20px; border: 8px solid #ffffff; outline: 1px solid #d9d9d9"></div>
+      <span style="font-size: 20px; font-weight: 700; line-height: 1.25">Scan to put your ink on Silver Street.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

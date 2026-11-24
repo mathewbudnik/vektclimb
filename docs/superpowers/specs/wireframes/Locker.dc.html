@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Locker</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; padding: 20px 16px; gap: 12px">
+  <a href="Profile.dc.html" style="font-size: 15px; padding: 6px 0; align-self: flex-start">Back to profile</a>
+  <h1 style="margin: 0; font-size: 22px">Locker</h1>
+  <nav aria-label="Locker sections" style="display: flex; gap: 20px; font-size: 15px">
+    <a href="#" style="text-decoration: none; color: #222222; font-weight: 700; padding: 10px 0; border-bottom: 2px solid #222222">Inks</a>
+    <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 10px 0">Screens</a>
+    <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 10px 0">Titles</a>
+    <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 10px 0">Banners</a>
+  </nav>
+  <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+    <sc-for list="{{items}}" as="it" hint-placeholder-count="9">
+      <li style="display: flex; align-items: center; gap: 12px; border-top: 1px solid #e3e3e3; min-height: 54px">
+        <span aria-hidden="true" style="width: 28px; height: 28px; background: {{it.grey}}; border: {{it.border}}"></span>
+        <span style="display: flex; flex-direction: column; flex-grow: 1">
+          <span style="font-size: 15px; font-weight: 600; color: {{it.color}}">{{it.name}}</span>
+          <span style="font-size: 12px; color: #5c5c5c">{{it.note}}</span>
+        </span>
+        <span style="font-size: 14px; font-weight: {{it.weight}}">{{it.state}}</span>
+      </li>
+    </sc-for>
+  </ul>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+  const earned = (name, grey, note, state) => ({ name, grey, note, state, border: '1px solid #222222', color: '#222222', weight: state === 'On' ? 700 : 400 });
+  const locked = (name, note) => ({ name, grey: '#ffffff', note, state: 'Locked', border: '1px dashed #5c5c5c', color: '#5c5c5c', weight: 400 });
+  const items = [
+    earned('Federal Blue', '#3d3d3d', 'Starter. 11 climbers here use it.', 'On'),
+    earned('Bright Red', '#6a6a6a', 'Starter. 6 climbers.', 'Equip'),
+    earned('Teal', '#5a5a5a', 'Starter. 5 climbers.', 'Equip'),
+    earned('Metallic Gold', '#8a8a8a', '1st in Core, October 2026. 4 climbers have it.', 'Equip'),
+    locked('Metallic Silver', '2nd in your division at month end. 4 climbers.'),
+    locked('Metallic Bronze', '3rd in your division at month end. 5 climbers.'),
+    locked('Fluorescent Pink', 'Reach Apex. 2 climbers.'),
+    locked('Fluorescent Green', 'Hold an Apex wall at month end. 1 climber.'),
+    earned('Yellow, Green, Purple, Orange, Burgundy', '#bdbdbd', 'The rest of the starter set.', 'Equip')
+  ];
+  return { items };
+}
+}
+</script>
+</body>
+</html>

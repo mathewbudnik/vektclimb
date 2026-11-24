@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mastery tree</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; padding: 20px 16px 20px; gap: 14px">
+  <a href="Profile.dc.html" style="font-size: 15px; padding: 6px 0; align-self: flex-start">Back to profile</a>
+  <h1 style="margin: 0; font-size: 22px">Mastery</h1>
+  <p style="margin: 0; font-size: 13px; color: #5c5c5c">The ribbon opened up. Five styles make the trunk; technique branches open as you tick climbs tagged with that move.</p>
+  <sc-for list="{{styles}}" as="s" hint-placeholder-count="5">
+    <section style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #e3e3e3; padding-top: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <h2 style="margin: 0; font-size: 17px">{{s.name}}</h2>
+        <span style="font-size: 14px; font-weight: {{s.weight}}">{{s.level}}</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 14px">
+        <sc-for list="{{s.nodes}}" as="n" hint-placeholder-count="3">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: {{n.color}}">
+            <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; border: 2px solid #222222; background: {{n.fill}}"></span>{{n.label}}
+          </span>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+  <p style="margin: 0; font-size: 14px">Antistyle booster earned. Next session, slab mastery counts double.</p>
+  <p style="margin: 0; font-size: 13px; color: #5c5c5c">Branches with too few tagged climbs show "Opens as climbs here get tagged."</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+  const node = (label, open) => ({ label, fill: open ? '#222222' : '#ffffff', color: open ? '#222222' : '#5c5c5c' });
+  const styles = [
+    { name: 'Steep', level: 'Gold', weight: 700, nodes: [node('Heel hooks', true), node('Toe hooks', true), node('Kneebars', false)] },
+    { name: 'Crimp', level: 'Silver', weight: 400, nodes: [node('Half crimp', true), node('Pinches', false), node('Gastons', false)] },
+    { name: 'Compression', level: 'Bronze', weight: 400, nodes: [node('Squeeze', true), node('Toe-hook pull', false)] },
+    { name: 'Dyno', level: 'Bronze', weight: 400, nodes: [node('Deadpoints', true), node('Run and jump', false), node('Double dyno', false)] },
+    { name: 'Slab', level: 'Antistyle. Trust your feet.', weight: 700, nodes: [node('Smearing', false), node('Mantles', false), node('Rock-overs', false)] }
+  ];
+  return { styles };
+}
+}
+</script>
+</body>
+</html>

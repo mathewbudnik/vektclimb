@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moment, lost a wall</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 15px; font-weight: 700; letter-spacing: 0.02em">VEKT</span>
+      <span style="font-size: 13px; color: #5c5c5c">Momentum Silver Street</span>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #5c5c5c">First open after the loss. Top of the queue: a loss beats a take, a promotion, an unlock or a headline.</p>
+    <p style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700">4 walls in your ink. Ana's got 6.</p>
+  </div>
+  <div style="margin-top: 14px">
+    <dc-import name="MapGrey" lens="me" hint-size="390px,282px"></dc-import>
+  </div>
+  <p style="margin: 6px 16px 0; font-size: 13px; color: #5c5c5c">Zone 10: Ana's ink over yours, your old edges still showing. Only you see that scar.</p>
+  <section aria-label="Lost a wall" style="margin: auto 12px 12px; border: 2px solid #222222; background: #ffffff; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px">
+    <p style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">Ana took Zone 10. Two ticks and it's back.</p>
+    <p style="margin: 0; font-size: 15px; color: #5c5c5c">You held it for 12 days.</p>
+    <a href="WallSheet.dc.html" style="font-size: 16px; font-weight: 700; padding: 10px 0">Take it back</a>
+  </section>
+  <dc-import name="TabBar" active="map" hint-size="390px,84px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

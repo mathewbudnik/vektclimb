@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crew, member view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;padding:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 14px; align-items: center">
+      <span aria-hidden="true" style="width: 72px; height: 72px; background: #222222; clip-path: inset(0 0 50% 0)"></span>
+      <span style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-size: 22px">Second Go</h1>
+        <span style="font-size: 13px; color: #5c5c5c">4 of 6. Leader: Mat.</span>
+      </span>
+    </div>
+    <p style="margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700">You hold Arch to Zone 3. Low Tide's 30 points off taking it.</p>
+    <p style="margin: 0; font-size: 14px; color: #5c5c5c">One area, so no stretch. A second area would start weakening both.</p>
+    <p style="margin: 0; font-size: 14px">This month: 1 area held, 1 taken off Low Tide. Bounty paid: 250 XP each.</p>
+    <h2 style="margin: 6px 0 0; font-size: 15px">Who put it there</h2>
+    <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; font-size: 14px">
+      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0">Mat ticked Arch and Zone 2 into the crew.</li>
+      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0; font-weight: 700">You ticked Arch and Zone 6 into the crew.</li>
+      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0">Sam lapped Zone 1 four times. That counts for the area.</li>
+      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0; color: #5c5c5c">Jo hasn't climbed this week.</li>
+    </ul>
+    <h2 style="margin: 6px 0 0; font-size: 15px">Ping the crew</h2>
+    <div style="display: flex; flex-wrap: wrap; column-gap: 18px; font-size: 15px">
+      <button type="button" style="min-height: 44px; text-decoration: underline">On my way in</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">Arch is fading</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">Low Tide's on Zone 3</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">Nice one</button>
+    </div>
+  </div>
+  <div style="margin-top: auto">
+    <dc-import name="TabBar" active="crew" hint-size="390px,84px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
