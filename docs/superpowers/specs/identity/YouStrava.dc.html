@@ -58,7 +58,7 @@ button:focus-visible{outline:2px solid #6F00FF;outline-offset:4px}
       </sc-for>
     </div>
   </div>
-  <div style="display: flex; flex-direction: column; gap: 12px; padding: 12px 16px">
+  <div style="position: absolute; top: 174px; left: 0; right: 0; bottom: 84px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 24px">
     <div class="card" style="display: flex; flex-direction: column; gap: 10px">
       <div style="display: flex; justify-content: space-between; align-items: center">
         <span style="display: flex; align-items: center; gap: 6px; font-size: 15px"><svg class="ico" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path d="{{I.flag.a}}" style="fill: #6F00FF"></path><path d="{{I.flag.b}}" style="fill: #000000"></path></svg>This set</span>
@@ -108,7 +108,7 @@ button:focus-visible{outline:2px solid #6F00FF;outline-offset:4px}
   <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #E0E0E0; display: flex; padding-top: 8px">
     <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
       <button type="button" onClick="{{n.go}}" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 800; color: {{n.color}}">
-        <span class="ani" style="animation: {{n.anim}}"><svg class="ico" viewBox="0 0 256 256" width="{{n.size}}" height="{{n.size}}" aria-hidden="true"><path d="{{n.a}}" style="fill: {{n.fill}}"></path><path d="{{n.b}}" style="fill: #000000"></path></svg></span>
+        <span style="display: flex; align-items: flex-end; height: 34px"><span class="ani" style="animation: {{n.anim}}"><svg class="ico" viewBox="0 0 256 256" width="{{n.size}}" height="{{n.size}}" aria-hidden="true"><path d="{{n.a}}" style="fill: {{n.fill}}"></path><path d="{{n.b}}" style="fill: #000000"></path></svg></span></span>
         {{n.label}}
       </button>
     </sc-for>
