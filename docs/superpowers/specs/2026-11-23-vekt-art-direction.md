@@ -136,6 +136,6 @@ Game moments:
 
 1. ~~Main ink.~~ **Decided 2026-11-23:** electric indigo `#6F00FF` is the primary colour. Black stays for text and rules.
 2. ~~Ribbon or bars.~~ **Decided 2026-11-23:** the DNA is crossed bars that straighten into the mastery tree on tap. The curved ribbon is dropped; the owner said it looks bad. The ribbon already built on `pilot` gets replaced at build time.
-3. **Two angles per composition** (Proun tension) **or one** (calmer, closer to Stankowski)?
+3. ~~One or two angles.~~ **Decided 2026-11-23:** two angles per composition, for the Proun tension and so the DNA bars actually cross. App chrome stays at 0°; angles only appear inside compositions.
 4. **Is metal only for podiums,** or also for long holds and the Dynasty title?
 5. **Typeface candidates** to test side by side: the owner names any they already like.
