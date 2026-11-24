@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Block numerals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<svg width="{{w}}" height="{{h}}" viewBox="0 0 {{w}} {{h}}" role="img" aria-label="{{value}}" style="display: block">
+  <sc-for list="{{polys}}" as="p" hint-placeholder-count="30">
+    <polygon points="{{p.pts}}" style="fill: {{p.fill}}"></polygon>
+  </sc-for>
+</svg>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"value":{"editor":"text","default":"V4"},"cell":{"editor":"int","min":4,"max":40,"default":20},"top":{"editor":"color","default":"#3255A4"},"side":{"editor":"color","default":"#F15060"},"$preview":{"width":360,"height":140}}'>
+class Component extends DCLogic {
+renderVals() {
+  const value = String(this.props.value ?? 'V4');
+  const s = this.props.cell ?? 20;
+  const d = Math.round(s * 0.6);
+  const top = this.props.top ?? '#3255A4';
+  const side = this.props.side ?? '#F15060';
+  const front = '#151515';
+  const G = {
+    '0':['111','101','101','101','111'], '1':['010','110','010','010','111'], '2':['111','001','111','100','111'],
+    '3':['111','001','011','001','111'], '4':['101','101','111','001','001'], '5':['111','100','111','001','111'],
+    '6':['111','100','111','101','111'], '7':['111','001','010','010','010'], '8':['111','101','111','101','111'],
+    '9':['111','101','111','001','111'], 'V':['101','101','101','101','010'], '+':['000','010','111','010','000'],
+    '-':['000','000','111','000','000']
+  };
+  const cells = [];
+  [...value.toUpperCase()].forEach((ch, i) => {
+    const g = G[ch]; if (!g) return;
+    g.forEach((row, r) => [...row].forEach((on, c) => { if (on === '1') cells.push([i * 4 + c, r]); }));
+  });
+  const has = (c, r) => cells.some(([a, b]) => a === c && b === r);
+  const P = (pts) => pts.map(([x, y]) => x + ',' + y).join(' ');
+  const sides = [], fronts = [];
+  cells.slice().sort((a, b) => (b[1] - a[1]) || (a[0] - b[0])).forEach(([c, r]) => {
+    const x = c * s, y = r * s + d;
+    if (!has(c, r - 1)) sides.push({ pts: P([[x, y], [x + d, y - d], [x + s + d, y - d], [x + s, y]]), fill: top });
+    if (!has(c + 1, r)) sides.push({ pts: P([[x + s, y], [x + s + d, y - d], [x + s + d, y + s - d], [x + s, y + s]]), fill: side });
+    fronts.push({ pts: P([[x, y], [x + s, y], [x + s, y + s], [x, y + s]]), fill: front });
+  });
+  const n = [...value].length;
+  return { polys: sides.concat(fronts), w: Math.max(1, n * 4 * s - s + d), h: 5 * s + d, value };
+}
+}
+</script>
+</body>
+</html>
