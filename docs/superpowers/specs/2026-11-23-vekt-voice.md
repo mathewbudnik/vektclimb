@@ -20,6 +20,8 @@ A regular who's been on the wall for years: dry, understated and precise. The la
 - **Lap:** another send on the same wall.
 - **Ink:** a player's colour and screen on the walls they hold.
 - **Antistyle:** your weakest style.
+- **Overprint:** a contested wall, two inks on one wall (owner, 2026-11-23).
+- **This set:** the current season. The race resets when the setters reset the walls (owner, 2026-11-23).
 
 ## Show the score, don't narrate it
 
