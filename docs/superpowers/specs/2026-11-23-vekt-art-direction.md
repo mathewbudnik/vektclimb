@@ -125,7 +125,7 @@ Game moments:
 | Take and lose moments | You or rival | One composition, at most five pieces | One big number and one name | The long take move |
 | Standings rows | Your row in indigo | None | Tabular numbers, flush left | None |
 | Crew banner | Crew ink | One composition from the kit, made with the banner editor | Name beside it, not on it | Pieces settle when the banner is saved |
-| Profile and style ribbon | Player ink | Open: the ribbon becomes bars, one per style? | Stats on the grid | Bars extend when a level goes up |
+| Profile DNA | Player ink | One bar per style (Steep, Crimp, Slab, Compression, Dyno). Stronger style: longer, thicker bar; the antistyle is the thinnest. Bars cross at the composition's angles. | Edge per style as plain rows below it | Tap: bars turn and slide into a straight row, which becomes the mastery tree. Level up: that bar extends and the composition settles. |
 | Tab bar | Ink; the active tab in indigo | Four kit icons | Labels at 13 | None |
 | Buttons and actions | Ink | None | Bold words, underlined when they're links | None |
 | Onboarding | Ink | One composition per screen, at most | Large question at 40 | Slides between steps |
@@ -135,7 +135,7 @@ Game moments:
 ## Open rows for the owner
 
 1. ~~Main ink.~~ **Decided 2026-11-23:** electric indigo `#6F00FF` is the primary colour. Black stays for text and rules.
-2. **Should the style ribbon stay a ribbon,** or become bars from the shape kit so it matches everything else?
+2. ~~Ribbon or bars.~~ **Decided 2026-11-23:** the DNA is crossed bars that straighten into the mastery tree on tap. The curved ribbon is dropped; the owner said it looks bad. The ribbon already built on `pilot` gets replaced at build time.
 3. **Two angles per composition** (Proun tension) **or one** (calmer, closer to Stankowski)?
 4. **Is metal only for podiums,** or also for long holds and the Dynasty title?
 5. **Typeface candidates** to test side by side: the owner names any they already like.

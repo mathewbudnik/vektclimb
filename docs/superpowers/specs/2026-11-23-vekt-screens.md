@@ -189,7 +189,7 @@ Everything else becomes a line.
 **On screen:**
 1. Display name, equipped dated title, your ink shown on a wall.
 2. Level sentence: "Level 7. 480 XP to 8."
-3. **DNA ribbon.** Your styles woven as strands. Tap to open and zoom into the mastery tree.
+3. **DNA.** One bar per style, crossing like strands (decided 2026-11-23, replaces the curved ribbon). Tap and the bars straighten into the mastery tree.
 4. Edge per style, as plain rows.
 5. Record:
    - walls held this month;
