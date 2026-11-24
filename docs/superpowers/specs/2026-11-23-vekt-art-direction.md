@@ -53,7 +53,7 @@ The four pieces:
 
 Composition rules:
 - Solid fills only. No outlines. The map is outside the shape kit (see the note under the table in section 6).
-- Square corners. No rounding.
+- Square corners inside compositions. (App chrome follows the proven-app skeleton, which rounds cards and chips.)
 - At most five pieces in one composition.
 - At most two angles in one composition, picked from 0°, 15°, 30° and 45°. Two angles together give the Proun tension; one angle is calm.
 - At least 40% of the frame stays empty.
@@ -65,7 +65,7 @@ Where they never appear: lists, forms, settings, the wall sheet's climb list.
 
 ## 3. Type and layout
 
-From the Berlin layout: one typeface, fixed placement, nothing centred.
+From the Berlin layout: one typeface, fixed placement. **Layout anatomy comes from proven apps (decided 2026-11-23, owner):** each screen copies the skeleton of its closest Strava or Duolingo screen (where the header sits, what's bold, what's centred, cards, chips, tabs). VEKT's identity sits on top of that skeleton: indigo, Chivo, Phosphor duotone, the seal, volts, motion, and generated illustrations.
 
 | Rule | Value |
 |---|---|
@@ -73,10 +73,10 @@ From the Berlin layout: one typeface, fixed placement, nothing centred.
 | Sizes | 13, 15, 17, 24, 40, 64 px. Nothing in between. |
 | Numbers | Tabular figures so columns line up. Big numbers are 40 or 64. |
 | Case | Sentence case. No all caps, no monospace, no slash-separated labels. |
-| Alignment | Flush left, ragged right. Never centred. |
+| Alignment | As the proven app does it. Screen titles centred in the header (Strava). Body text and card content flush left. Celebration moments may centre. |
 | Grid | 4 columns on a phone, 16 px side margins, 8 px base unit. |
 | Zones | Top: where you are (gym, division). Middle: the picture (map or composition). Bottom: the data (rows). The order is the same on every screen. |
-| Separation | Hairline rules between rows. No cards, no boxes, no shadows. The wall sheet is the only raised surface. |
+| Separation | White rounded cards (16 px radius) on a light grey page, as Strava's You tab. Hairline rules between rows inside a list. No drop shadows. Pill chips for filters (Strava's sport chips), active chip outlined in indigo. Tabs are underlined, never boxed. |
 | Copy | Follows the voice doc: show the score, don't narrate it. |
 
 **Why Chivo.** These are Claude's reasons; the owner can veto.
