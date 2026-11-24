@@ -116,6 +116,22 @@
       "x": 1999,
       "y": 68
     },
+    "SealStudy.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "title": "Seal colours and the podium (tap to play)",
+      "w": 1200,
+      "x": 0,
+      "y": 8700
+    },
+    "SendMoment.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Send moment (tap Log a send)",
+      "w": 390,
+      "x": 0,
+      "y": 9900
+    },
     "Specimen.dc.html": {
       "h": 720,
       "title": "Component: type specimen",
@@ -200,28 +216,20 @@
       "x": 1410,
       "y": 6290
     },
-    "SealStudy.dc.html": {
-      "h": 1000,
-      "is_interactive": true,
-      "title": "Seal colours and the podium (tap to play)",
-      "w": 1200,
-      "x": 0,
-      "y": 8700
-    },
-    "SendMoment.dc.html": {
-      "h": 844,
-      "is_interactive": true,
-      "title": "Send moment (tap Log a send)",
-      "w": 390,
-      "x": 0,
-      "y": 9900
-    },
     "YouStrava.dc.html": {
       "h": 844,
       "is_interactive": true,
       "title": "You, on Strava's skeleton (tap chips and tabs)",
       "w": 390,
       "x": 0,
+      "y": 11100
+    },
+    "YouColor.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "You, with accent inks (tap chips)",
+      "w": 390,
+      "x": 960,
       "y": 11100
     }
   },
@@ -244,7 +252,8 @@
     "send",
     "sendbeats",
     "strava",
-    "stravanote"
+    "stravanote",
+    "colornote"
   ],
   "notes": {
     "dirs": {
@@ -278,6 +287,36 @@
       "x": 0,
       "y": 6550
     },
+    "send": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "The send moment",
+      "w": 240,
+      "x": 0,
+      "y": 9700
+    },
+    "sendbeats": {
+      "fill": "teal",
+      "text": "Tap \"Tick it\" three times. Tap \"Get proof\" after a tick to add a crewmate's proof.\n\nEach tick hits in order: the seal spins in, in the hold colour. Zone 10's wall jumps on the map as it lands, with a small screen shake and an ink echo. The number left drops in letter by letter. Your count goes up against Ana's. The bolt stamps and +20 veks floats off. Proof adds +10 with its own pop.\n\nThe third tick snags the wall: an indigo slab with halftone edges sweeps across the map like a print pass and leaves Zone 10 indigo, the wall jumps, the flag drops in, \"Snagged\" lands letter by letter, then \"from Ana\". +90 veks. Same tick, same result every time.",
+      "w": 420,
+      "x": 470,
+      "y": 9900
+    },
+    "strava": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Modelled on Strava: the You screen",
+      "w": 240,
+      "x": 0,
+      "y": 10900
+    },
+    "stravanote": {
+      "fill": "teal",
+      "text": "Built on the skeleton of Strava's real You tab, block for block: centred title with + and settings, underline tabs, a goal card with a segmented bar, a card with sport chips, label-over-value stats, a past-weeks chart and an outline button, then two half cards (Strava's streak flame with the number inside). The stat row under the header is Duolingo's.\n\nVEKT on top: indigo where Strava uses orange, Chivo, Phosphor duotone, veks, run, grain, this set. Tick sits in the middle of the tab bar where Strava has Record.\n\nTap the style chips, the tabs and the tab bar.\n\nThis breaks old rules on purpose: rounded cards on grey, pill chips, a centred title. The owner decides whether those rules go.",
+      "w": 440,
+      "x": 470,
+      "y": 11100
+    },
     "system": {
       "kind": "title1",
       "maxW": 1800,
@@ -301,33 +340,12 @@
       "x": 1410,
       "y": 5650
     },
-    "send": {
-      "kind": "title1",
-      "maxW": 1800,
-      "text": "The send moment",
-      "x": 0,
-      "y": 9700
-    },
-    "sendbeats": {
+    "colornote": {
       "fill": "teal",
       "w": 420,
-      "x": 470,
-      "y": 9900,
-      "text": "Tap \"Tick it\" three times. Tap \"Get proof\" after a tick to add a crewmate's proof.\n\nEach tick hits in order: the seal spins in, in the hold colour. Zone 10's wall jumps on the map as it lands, with a small screen shake and an ink echo. The number left drops in letter by letter. Your count goes up against Ana's. The bolt stamps and +20 volts floats off. Proof adds +10 with its own pop.\n\nThe third tick snags the wall: an indigo slab with halftone edges sweeps across the map like a print pass and leaves Zone 10 indigo, the wall jumps, the flag drops in, \"Snagged\" lands letter by letter, then \"from Ana\". +90 volts. Same tick, same result every time."
-    },
-    "strava": {
-      "kind": "title1",
-      "maxW": 1800,
-      "text": "Modelled on Strava: the You screen",
-      "x": 0,
-      "y": 10900
-    },
-    "stravanote": {
-      "fill": "teal",
-      "w": 440,
-      "x": 470,
+      "x": 1400,
       "y": 11100,
-      "text": "Built on the skeleton of Strava's real You tab, block for block: centred title with + and settings, underline tabs, a goal card with a segmented bar, a card with sport chips, label-over-value stats, a past-weeks chart and an outline button, then two half cards (Strava's streak flame with the number inside). The stat row under the header is Duolingo's.\n\nVEKT on top: indigo where Strava uses orange, Chivo, Phosphor duotone, volts, run, grain, this set. Tick sits in the middle of the tab bar where Strava has Record.\n\nTap the style chips, the tabs and the tab bar.\n\nThis breaks old rules on purpose: rounded cards on grey, pill chips, a centred title. The owner decides whether those rules go."
+      "text": "Same screen, with an ink for each meaning, taken from real risograph inks so the colours belong together (VEKT's red is already Riso Bright Red).\n\nIndigo: you. Your walls, active tab, goal bar, the Tick button.\nRed: rivals only.\nOrange: your run (the flame).\nYellow: veks (the bolt).\nGreen: seals.\nOne ink per climbing style: Steep pink, Crimp blue, Slab teal, Compression burgundy, Dyno hunter green. The chip, chart and grain bar take the style's ink.\n\nThe flag stays indigo, not red: red means someone else holds it."
     }
   },
   "order": [
@@ -361,7 +379,8 @@
     "MotionStudy.dc.html",
     "SealStudy.dc.html",
     "SendMoment.dc.html",
-    "YouStrava.dc.html"
+    "YouStrava.dc.html",
+    "YouColor.dc.html"
   ],
   "pages": [],
   "title": "VEKT identity"

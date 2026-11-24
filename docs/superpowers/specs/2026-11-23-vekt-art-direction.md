@@ -29,10 +29,14 @@ From Proun 1D: true black on white. From Proun 99: metal, but only where somethi
 | Rival | Riso Bright Red `#F15060` | Walls other people hold | Errors or warnings |
 | Overprint | Indigo and red layered, not mixed | Contested walls on the map only (in the map's own print style) | Anywhere else |
 | Player ink | From the rewards catalogue | That player's walls and banner only | App chrome |
+| Run | Riso Orange `#FF6C2F` | The run (weekly streak) flame and its number | Anything else |
+| Veks | Riso Yellow `#FFE800` | The veks bolt icon only (never yellow text on white) | Text |
+| Seals | Riso Green `#00A95C` | The seal count icon | Hold-coloured seal ticks keep their hold colour |
+| Style inks | Steep `#FF48B0` pink, Crimp `#0078BF` blue, Slab `#00838A` teal, Compression `#914E72` burgundy, Dyno `#407060` hunter green | The style's chip when active, its chart, its share of the grain bar | Ownership, chrome |
 | Gold, Silver, Bronze | Metallic inks | Podium rewards and titles only | Anything not earned at a podium |
 
 Rules:
-- Colour means ownership. If something isn't owned, it's black or white.
+- Colour means meaning (decided 2026-11-23, owner): every stat and style has one ink, taken from real risograph inks so they sit together, and keeps it everywhere (icon, chart, celebration). Indigo is still you and red is still rivals; ownership colours never go to stats.
 - Indigo is always a flat, solid ink. Purple-to-blue gradients are the most common AI-generated tell, so indigo never fades, glows or blends.
 - The Purple starter ink (`#765BA7`) sits too close to indigo and needs replacing in the rewards catalogue.
 - Tones come from halftone dots or dithering, never from grey fills (the 1-bit rule). Quiet ink is the one exception, and it's for text only.
