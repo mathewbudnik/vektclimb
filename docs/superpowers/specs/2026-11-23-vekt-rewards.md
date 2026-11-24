@@ -6,7 +6,7 @@ Status: draft 1, 2026-11-23. Built from:
 - the game rules (XP, bounty);
 - the progression spec (mastery tiers, Set Banners, wall banners).
 
-Items marked **Check** are my calls for the owner to confirm.
+Owner review 2026-11-23: podium metallics, Fluorescent Green, month-as-season and plain style titles are decided.
 
 ## 1. Rules every reward follows
 
@@ -77,17 +77,31 @@ The square-root curve gives everyone a level-up about every session at first, th
 | Burgundy | |
 
 - Names follow real riso drum colours, so the set sounds like a print shop, not a paint app.
-- **Cobalt and vermilion stay house inks** (interface only), so the UI never gets confused with a player. **Check**
-- **Readability.** 8 inks × 4 starter screens = 32 combinations, enough for a 40-player pilot. Two players sharing both ink and screen in one division is still possible; the standings name them. **Check after pilot**
+- **Cobalt and vermilion stay house inks** (interface only), so the UI never gets confused with a player. No player ink may sit close to them.
+- **Readability.** 8 inks × 4 starter screens = 32 combinations. Agreed for now; test it in the wireframes and the pilot, and change it if walls get hard to tell apart.
 
 **Earned inks.** These are finishes: the ink itself is the rarity.
 
+**The podium metallics.** Finish a month in your division's top 3 and you earn that metallic for good (decided 2026-11-23):
+
 | Ink | Rarity | How to earn it |
 |---|---|---|
-| **Metallic Gold** | Exclusive | Hold any wall at month end three months in a row (brief) |
+| **Metallic Gold** | Exclusive | 1st in your division at month end |
+| **Metallic Silver** | Rare | 2nd in your division at month end |
+| **Metallic Bronze** | Rare | 3rd in your division at month end |
+
+**Fluorescents:**
+
+| Ink | Rarity | How to earn it |
+|---|---|---|
 | **Fluorescent Pink** | Rare | Reach Apex (brief) |
-| **Fluorescent Orange** | Rare | Hold an Apex wall at month end. **Check** |
-| **Metallic Silver** | Rare | Finish top 3 in your division three times. **Check** |
+| **Fluorescent Green** | Rare | Hold an Apex wall at month end. It replaces Fluorescent Orange, which sat too close to vermilion. |
+
+- Once you've earned a metallic, it stays even if you never place again.
+- Each division has its own podium, so a Base climber can earn gold.
+- Rarity counts show how many climbers hold each one.
+
+**My call:** the brief's "metallic for holding a wall three months" moves to the **Bleed** screen (4.2). Gold now means 1st place, and a 3-month hold deserves its own exclusive item.
 
 ### 4.2 Screens (the pattern your ink prints in)
 
@@ -98,7 +112,7 @@ The square-root curve gives everyone a level-up about every session at first, th
 | Stipple | Uncommon | Level 10 |
 | Wave | Rare | Level 15 |
 | **Misprint** (a riso registration offset) | Rare | Level 20 |
-| **Drift** (animated; the screen slowly moves) | Exclusive | First top-3 finish in your division (brief: animated screens for top results) |
+| **Bleed** (animated; ink slowly soaks into the paper) | Exclusive | Hold any wall at month end three months in a row (the brief's 3-month reward) |
 | **Bounty** (animated) | Exclusive | Claim a crew bounty (game rules §6) |
 
 ### 4.3 Live finishes (shown only while held)
@@ -119,16 +133,23 @@ The moment the spot is lost, the live finish goes. The permanent title from earn
 | "Gym holder, November 2026" | Exclusive | Your crew wins the gym |
 | "Held the gym 3 months running" | Exclusive | The dynasty title grows with the streak |
 | "Ended Low Tide's run, March 2027" | Exclusive | Your crew claims a bounty |
-| "Ran Core, November 2026" | Rare | #1 in your division at month end |
-| "First into Prime, 2026" | Rare | First climber at the gym to place into a division in its first month of play. **Check** |
+| "Held Arch 3 months" | Exclusive | Comes with the Bleed screen |
+| "1st in Prime, February 2027" (also 2nd and 3rd) | Rare | Top 3 in your division at month end. Comes with that podium metallic. |
+
+**Seasons: the month is the season.**
+- The owner wasn't sure whether VEKT needs seasons. It already has them: the board resets clean every month, and titles carry the month.
+- Clash Royale runs monthly seasons in the same way.
+- A separate season layer on top (quarters, say) would add a second clock to explain, for no new behaviour. So: no extra seasons in the pilot.
+- Revisit if monthly titles start to feel too common.
+- "First into Prime" is dropped.
 
 **Standing titles** have no date:
 
 | Title | Rarity | Earned by |
 |---|---|---|
-| Style titles: **Slab**, **Crimp**, **Steep**, **Compression**, **Dyno** | Rare | Gold mastery in that style (progression spec: 5/20/50 sends for bronze/silver/gold). Plain words. **Check** |
+| Style titles: **Slab**, **Crimp**, **Steep**, **Compression**, **Dyno** | Rare | Gold mastery in that style (progression spec: 5/20/50 sends for bronze/silver/gold). Plain words any climber reads straight away (decided). |
 | "All-round V5" | Rare | Your all-round grade: the highest grade you've sent in every style |
-| "Punter" | Starter | Everyone starts with it. It's a VEKT joke, in the voice doc ("Everyone's a punter on day one"). Never forced: you can equip nothing. **Check** |
+| "Punter" | Starter | Everyone starts with it. It's a VEKT joke, in the voice doc ("Everyone's a punter on day one"). Never forced: you can equip nothing. (Decided.) |
 
 ### 4.5 Banners
 

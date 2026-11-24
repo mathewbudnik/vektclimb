@@ -31,7 +31,8 @@ Regular boulderers at one gym, aged 13 and up, from V0 to V8+. The main player c
   - Inks and screens print on the walls you hold.
   - The set stays curated so the map reads as one poster, never chaos.
 - **Exclusive finishes are earned, never bought.**
-  - Holding a wall three months running unlocks a metallic ink.
+  - Finishing top 3 in your division earns metallic bronze, silver or gold.
+  - Holding a wall three months running unlocks an animated screen.
   - Apex tier unlocks a fluorescent ink.
   - Top results unlock animated screens and title cards.
   - These reward being competitive, territorial and unique.
