@@ -12,15 +12,16 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="width: 390px; height: 402px; background: #FFFFFF">
-  <img src="{{src}}" width="390" height="402" alt="{{label}}" style="display: block; width: 390px; height: 402px">
+<div style="width: 390px; height: {{h}}px; overflow: hidden; background: #FFFFFF">
+  <img src="{{src}}" width="390" height="402" alt="{{label}}" style="display: block; width: 390px; height: {{h}}px; object-fit: cover">
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["now","taken"],"default":"now"},"$preview":{"width":390,"height":402}}'>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["now","taken"],"default":"now"},"h":{"editor":"number","default":402},"$preview":{"width":390,"height":402}}'>
 class Component extends DCLogic {
 renderVals() {
   const taken = (this.props.state ?? 'now') === 'taken';
   return {
+    h: this.props.h ?? 402,
     src: taken ? 'gym-map-taken.svg' : 'gym-map.svg',
     label: taken
       ? 'Silver Street. Zone 10 has turned indigo: it is yours now.'
