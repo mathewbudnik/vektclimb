@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Printed detail, flat against printed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 900px; height: 560px; box-sizing: border-box; padding: 32px; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; display: grid; grid-template-columns: 140px 1fr 1fr; grid-template-rows: auto 1fr 1fr 1fr; gap: 16px 32px">
+  <span></span><span style="font-size: 17px; font-weight: 800">Flat, as drawn now</span><span style="font-size: 17px; font-weight: 800">Printed, like the map</span>
+  <span style="font-size: 15px">Gym race</span>
+  <svg viewBox="0 0 330 80" width="330" height="80" aria-hidden="true"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{fr}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+  <svg viewBox="0 0 330 80" width="330" height="80" role="img" aria-label="Printed race bars"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{pr}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+  <span style="font-size: 15px">Ticks to take a wall</span>
+  <svg viewBox="0 0 330 80" width="330" height="80" aria-hidden="true"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{ft}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+  <svg viewBox="0 0 330 80" width="330" height="80" role="img" aria-label="Printed tick blocks"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{pt}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+  <span style="font-size: 15px">Tab icons</span>
+  <svg viewBox="0 0 330 80" width="330" height="80" aria-hidden="true"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{fi}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+  <svg viewBox="0 0 330 80" width="330" height="80" role="img" aria-label="Printed tab icons: map, divisions, crew, profile"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{pi}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":560}}'>
+class Component extends DCLogic {
+renderVals() {
+  const SIDE = { I: '#6F00FF', R: '#F15060', K: '#000000' };
+  const block = (x, y, w, h, d, k, sw) => {
+    const dx = +(d * 0.866).toFixed(2), dy = +(d * 0.5).toFixed(2);
+    const P = (a) => a.map((q) => q.join(',')).join(' ');
+    const s = sw ?? 0.8;
+    return [
+      { pts: P([[x, y], [x + dx, y - dy], [x + w + dx, y - dy], [x + w, y]]), fill: `url(#t${k})`, sw: s },
+      { pts: P([[x + w, y], [x + w + dx, y - dy], [x + w + dx, y + h - dy], [x + w, y + h]]), fill: SIDE[k], sw: s },
+      { pts: P([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]), fill: `url(#f${k})`, sw: s }
+    ];
+  };
+  const flat = (x, y, w, h, k) => [{ pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((q) => q.join(',')).join(' '), fill: SIDE[k], sw: 0 }];
+ 
+  const icon = (id, k) => {
+    if (id === 'map') return [...block(3, 10, 7, 14, 6, k, 0.6), ...block(13, 16, 8, 8, 6, k, 0.6)];
+    if (id === 'divisions') return [...block(2, 18, 7, 7, 5, k, 0.6), ...block(9, 8, 7, 17, 5, k, 0.6), ...block(16, 13, 7, 12, 5, k, 0.6)];
+    if (id === 'crew') return [...block(10, 7, 6, 13, 5, k, 0.6), ...block(3, 13, 6, 12, 5, k, 0.6), ...block(15, 14, 6, 11, 5, k, 0.6)];
+    return [...block(8, 15, 10, 10, 5, k, 0.6), ...block(10, 4, 6, 7, 5, k, 0.6)];
+  };
+
+  const shift = (ps, ox, oy, sc) => ps.map((p) => ({ ...p, pts: p.pts.split(' ').map((q) => { const [a, b] = q.split(',').map(Number); return `${+(a * sc + ox).toFixed(2)},${+(b * sc + oy).toFixed(2)}`; }).join(' ') }));
+  const fr = [...flat(0, 20, 280, 12, 'R'), ...flat(0, 46, 204, 12, 'I')];
+  const pr = [...block(0, 24, 280, 12, 10, 'R'), ...block(0, 54, 204, 12, 10, 'I')];
+  const ft = [0, 1, 2].flatMap((i) => flat(i * 28, 30, 18, 18, 'I'));
+  const pt = [0, 1, 2].flatMap((i) => block(i * 34, 34, 18, 18, 10, 'I'));
+  const ids = ['map', 'divisions', 'crew', 'profile'];
+  const flatIcon = { map: [[2,4,9,16],[13,4,9,10]], divisions: [[2,3,20,5],[2,10,14,5],[2,17,8,5]], crew: [[2,17,20,5],[3,5,8,8],[14,7,7,7]], profile: [[5,14,14,8],[8,2,8,8]] };
+  const fi = ids.flatMap((id, i) => shift(flatIcon[id].flatMap(([x, y, w, h]) => flat(x, y, w, h, i === 0 ? 'I' : 'K')), i * 80, 10, 2.2));
+  const pi = ids.flatMap((id, i) => shift(icon(id, i === 0 ? 'I' : 'K'), i * 80, 6, 2.2));
+  return { fr, pr, ft, pt, fi, pi };
+}
+}
+</script>
+</body>
+</html>
