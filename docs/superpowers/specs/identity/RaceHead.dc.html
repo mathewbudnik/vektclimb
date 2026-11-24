@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Header: the gym race</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="width: 390px; box-sizing: border-box; padding: 20px 16px 12px; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 12px">
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <h1 style="margin: 0; font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -0.02em">Silver Street</h1>
+    <span style="font-size: 15px; color: #6B6B6B">Tier 2, V3 to V4</span>
+  </div>
+  <div role="img" aria-label="{{aria}}" style="display: flex; flex-direction: column; gap: 6px">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+      <div style="display: grid; grid-template-columns: 252px 28px minmax(0, 1fr); align-items: center; column-gap: 8px">
+        <span style="display: block; height: 12px; width: {{r.w}}px; background: {{r.c}}"></span>
+        <span style="font-size: 17px; font-weight: 800; color: {{r.c}}; text-align: right">{{r.n}}</span>
+        <span style="font-size: 13px">{{r.who}}</span>
+      </div>
+    </sc-for>
+  </div>
+  <span style="font-size: 15px; font-weight: 800; color: #6F00FF">{{line}}</span>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mine":{"editor":"number","default":8},"theirs":{"editor":"number","default":11},"$preview":{"width":390,"height":170}}'>
+class Component extends DCLogic {
+renderVals() {
+  const mine = this.props.mine ?? 8;
+  const theirs = this.props.theirs ?? 11;
+  const top = Math.max(mine, theirs, 1);
+  const w = (n) => Math.round((n / top) * 252);
+  const need = theirs + 1 - mine;
+  const rows = [
+    { n: theirs, w: w(theirs), c: '#F15060', who: 'Ana\'s crew' },
+    { n: mine, w: w(mine), c: '#6F00FF', who: 'Your crew' }
+  ];
+  const line = need > 0 ? `${need} more ${need === 1 ? 'wall takes' : 'walls take'} the gym` : 'Your crew holds the gym';
+  const aria = `Ana's crew holds ${theirs} walls, your crew ${mine}. ${line}.`;
+  return { rows, line, aria };
+}
+}
+</script>
+</body>
+</html>
