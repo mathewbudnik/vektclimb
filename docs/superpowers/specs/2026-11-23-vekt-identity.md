@@ -1,6 +1,6 @@
 # VEKT identity: directions
 
-Status: three directions for the owner to choose from, 2026-11-23. Canvas: https://claude.ai/artifact/1AXAPqDPrPBUk6Va2MZER3 (sources in `identity/`).
+Status: superseded, 2026-11-23. The owner rejected all three; see `2026-11-23-vekt-art-direction.md`. Canvas: https://claude.ai/artifact/1AXAPqDPrPBUk6Va2MZER3 (sources in `identity/`).
 
 ## Why this step exists
 

@@ -1,0 +1,139 @@
+# VEKT art direction: the rules
+
+Status: draft for the owner to correct row by row, 2026-11-23. Replaces the three generated directions in `2026-11-23-vekt-identity.md`.
+
+## Where this comes from
+
+The owner picked three real works:
+
+- **El Lissitzky, Proun 1D (1920).** A black-and-white lithograph with a few solid forms held in tense, off-centre balance and a lot of white space.
+- **El Lissitzky, Proun 99 (c. 1923–25).** Metallic paint that catches the light.
+- **Anton Stankowski, Berlin layout (c. 1969).** A city identity made from fixed rules: the same pieces placed the same way on every sign, poster and form.
+
+They also set one rule for the icon: one or two colours, simple, recognisable from across a room. The icon is parked for now.
+
+The method follows Stankowski. We don't put the art in the app. We pull a few rules out of it, and each layer of the app follows its rules. When a new screen comes along, it gets built from the rules, not invented.
+
+The structure below follows the design-system layers: tokens (colour, type, spacing, edges, motion), then shapes and icons, then where everything is used.
+
+## 1. Colour
+
+From Proun 1D: true black on white. From Proun 99: metal, but only where something was earned.
+
+| Token | Value | Use | Never |
+|---|---|---|---|
+| Paper | `#FFFFFF` | Every background | Cream or off-white, a named AI tell |
+| Ink | `#000000` | Text, rules, solid shapes | Tinted near-black such as `#111` |
+| Quiet ink | `#6B6B6B` | Secondary text only (5.3:1 on white) | Shapes or large areas |
+| You | Riso Medium Blue `#3255A4` | Your walls, your numbers, your crew | Buttons, links or decoration |
+| Rival | Riso Bright Red `#F15060` | Walls other people hold | Errors or warnings |
+| Overprint | Blue and red layered, not mixed | Contested walls on the map only | Anywhere else |
+| Player ink | From the rewards catalogue | That player's walls and banner only | App chrome |
+| Gold, Silver, Bronze | Metallic inks | Podium rewards and titles only | Anything not earned at a podium |
+
+Rules:
+- Colour means ownership. If something isn't owned, it's black or white.
+- Tones come from halftone dots or dithering, never from grey fills (the 1-bit rule). Quiet ink is the one exception, and it's for text only.
+- Metal is the only place light appears. A slow sheen in motion, nowhere else, carries Proun 99.
+
+## 2. Shape kit
+
+From Proun 1D: a few solid forms, off balance, with white space doing half the work.
+
+The four pieces:
+
+| Piece | Form | Reads as |
+|---|---|---|
+| Slab | Rectangle, any proportion | A wall, a hold, territory |
+| Bar | Long, thin rectangle | Progress, time, a line of climbs |
+| Disc | Circle | A person, a live session, a point |
+| Wedge | Right triangle, a slab with a diagonal cut | Direction, a take, momentum |
+
+Composition rules:
+- Solid fills only. No outlines. The gym floor plan on the map is the one exception, because it's a drawing of a real building.
+- Square corners. No rounding.
+- At most five pieces in one composition.
+- At most two angles in one composition, picked from 0°, 15°, 30° and 45°. Two angles together give the Proun tension; one angle is calm.
+- At least 40% of the frame stays empty.
+- Off-centre. The weight sits towards one corner, never in the middle.
+- Shapes never carry text. Text sits beside a shape, not on it (from the Berlin layout).
+
+Where compositions appear: crew banners, take and lose moments, empty screens, the month poster, and the gym TV idle screen.
+Where they never appear: lists, forms, settings, the wall sheet's climb list.
+
+## 3. Type and layout
+
+From the Berlin layout: one typeface, fixed placement, nothing centred.
+
+| Rule | Value |
+|---|---|
+| Typeface | One sans-serif family in two weights, regular and bold. It's open; three candidates get tested side by side later. |
+| Sizes | 13, 15, 17, 24, 40, 64 px. Nothing in between. |
+| Numbers | Tabular figures so columns line up. Big numbers are 40 or 64. |
+| Case | Sentence case. No all caps, no monospace, no slash-separated labels. |
+| Alignment | Flush left, ragged right. Never centred. |
+| Grid | 4 columns on a phone, 16 px side margins, 8 px base unit. |
+| Zones | Top: where you are (gym, division). Middle: the picture (map or composition). Bottom: the data (rows). The order is the same on every screen. |
+| Separation | Hairline rules between rows. No cards, no boxes, no shadows. The wall sheet is the only raised surface. |
+| Copy | Follows the voice doc: show the score, don't narrate it. |
+
+## 4. Icons
+
+Built from the shape kit, so the icons and the art are one family.
+
+- Solid fills from the four pieces, on a 24 px grid, with at least 2 px between pieces.
+- One idea per icon, at most three pieces.
+- Black, or blue when the thing is yours. Nothing else.
+- Every icon has a text label in the tab bar. No icon stands alone without one.
+
+The tab bar has four icons: Map, Divisions, Crew and Profile. These get drawn after the type test.
+
+## 5. Motion
+
+From the Prouns: forms that look mid-assembly. Every movement is a piece finding its place.
+
+| Move | What it does | Time |
+|---|---|---|
+| Slide | A piece moves along one straight axis | 240 ms |
+| Turn | A piece rotates to one of the set angles | 240 ms |
+| Settle | A small overshoot, then rest | Added to the end of a slide or turn, 120 ms |
+| Cut | Instant swap, used for reduced motion | 0 ms |
+
+Rules:
+- One thing moves at a time. Nothing loops, pulses or drifts.
+- Motion answers something the player did or something that happened in the game. Nothing moves on its own to get attention.
+- With reduced motion on, every slide and turn becomes a cut.
+
+Game moments:
+
+| Moment | Motion |
+|---|---|
+| Log a send | A bar extends along its axis and settles |
+| Take a wall | Your blue slab slides onto the wall along the wall's direction and settles. 480 ms, the one long move. |
+| Lose a wall | Your slab slides off and the rival's red slab slides in |
+| New set | The wall's slab is cut away and the wall shows open |
+| Podium earned | The only sheen: light passes once across the metal |
+
+## 6. Where each part gets its rules
+
+| Part | Colour | Shapes | Type and layout | Motion |
+|---|---|---|---|---|
+| Map | Floor plan in ink; walls in you, rival or overprint | Walls drawn as slabs along their real lines | Top zone above it, data rows below | Take, lose, new set |
+| Wall sheet | Ink; your rank in blue | None in the climb list | Rows with hairlines, big numbers at 40 | Slides up from the bottom |
+| Take and lose moments | You or rival | One composition, at most five pieces | One big number and one name | The long take move |
+| Standings rows | Your row in blue | None | Tabular numbers, flush left | None |
+| Crew banner | Crew ink | One composition from the kit, made with the banner editor | Name beside it, not on it | Pieces settle when the banner is saved |
+| Profile and style ribbon | Player ink | Open: the ribbon becomes bars, one per style? | Stats on the grid | Bars extend when a level goes up |
+| Tab bar | Ink; the active tab in blue | Four kit icons | Labels at 13 | None |
+| Buttons and actions | Ink | None | Bold words, underlined when they're links | None |
+| Onboarding | Ink | One composition per screen, at most | Large question at 40 | Slides between steps |
+| Month poster | Player ink plus metal if earned | Composition from the month's data | Big numbers at 64 | Built one piece at a time when opened |
+| Gym TV | You or rival per climber; crew inks | Idle composition | Big type, readable from 5 m | Take and lose, shown large |
+
+## Open rows for the owner
+
+1. **Black or blue as the main ink?** Proun 1D is black. The riso blue is a favourite colour. This doc makes black the base and blue mean "yours".
+2. **Should the style ribbon stay a ribbon,** or become bars from the shape kit so it matches everything else?
+3. **Two angles per composition** (Proun tension) **or one** (calmer, closer to Stankowski)?
+4. **Is metal only for podiums,** or also for long holds and the Dynasty title?
+5. **Typeface candidates** to test side by side: the owner names any they already like.
