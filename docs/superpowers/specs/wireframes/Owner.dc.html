@@ -16,24 +16,28 @@ button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;paddin
 </helmet>
 <div style="box-sizing: border-box; min-height: 820px; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px">
   <nav aria-label="Owner" style="flex: 1 1 200px; max-width: 260px; display: flex; flex-direction: column; font-size: 16px">
-    <span style="font-weight: 700; font-size: 18px; padding-bottom: 12px">VEKT, Silver Street</span>
-    <a href="#" style="padding: 10px 0; font-weight: 700">Tag the new set</a>
-    <a href="#" style="padding: 10px 0">Gym data sync</a>
-    <a href="#" style="padding: 10px 0">Wall corrections</a>
-    <a href="#" style="padding: 10px 0">Display names</a>
+    <span style="font-weight: 800; font-size: 18px; padding-bottom: 12px">Silver Street</span>
+    <a href="#" style="padding: 10px 0; font-weight: 700">Tagging</a>
+    <a href="#" style="padding: 10px 0">Sync</a>
+    <a href="#" style="padding: 10px 0">Walls</a>
+    <a href="#" style="padding: 10px 0">Names</a>
     <a href="#" style="padding: 10px 0">Demo data</a>
   </nav>
   <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; max-width: 900px">
-    <p style="margin: 0; padding: 12px 0; border-top: 2px solid #222222; border-bottom: 2px solid #222222; font-size: 16px">Sync ran 2 hours ago. 25 walls, 315 climbs. If it stops for a day, this line says so first.</p>
-    <h1 style="margin: 0; font-size: 26px">Zone 9, set today. Tag 4 climbs.</h1>
-    <p style="margin: 0; font-size: 15px; color: #5c5c5c">Up to two styles each, and a crux move if you like. Under a minute per set. Players' "What was the crux?" answers fill in where you don't.</p>
+    <div style="display: flex; gap: 40px; font-size: 15px; border-bottom: 1px solid #e3e3e3; padding-bottom: 14px">
+      <span><strong>Sync</strong>  2 h ago</span><span>25 walls</span><span>315 climbs</span><span>1 name flagged</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <h1 style="margin: 0; font-size: 30px">Zone 9</h1>
+      <span style="font-size: 15px; color: #5c5c5c">Set today. 4 to tag.</span>
+    </div>
     <div style="overflow-x: auto">
       <table style="width: 100%; border-collapse: collapse; font-size: 15px; min-width: 620px">
         <thead>
           <tr style="text-align: left; color: #5c5c5c">
             <th style="padding: 10px 8px 10px 0; font-weight: 600">Climb</th>
             <th style="padding: 10px 8px; font-weight: 600">Style</th>
-            <th style="padding: 10px 8px; font-weight: 600">Crux move</th>
+            <th style="padding: 10px 8px; font-weight: 600">Crux</th>
           </tr>
         </thead>
         <tbody>
@@ -53,8 +57,7 @@ button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;paddin
         </tbody>
       </table>
     </div>
-    <a href="#" style="font-size: 17px; font-weight: 700; padding: 10px 0; align-self: flex-start">Save tags</a>
-    <p style="margin: 0; font-size: 14px; color: #5c5c5c">Display names: 1 flagged by the word filter, waiting for you.</p>
+    <a href="#" style="font-size: 17px; font-weight: 700; padding: 10px 0; align-self: flex-start">Save</a>
   </main>
 </div>
 </x-dc>
@@ -67,7 +70,7 @@ renderVals() {
     mk('V3 Orange', ['Slab'], 'Smear'),
     mk('V3 White', ['Crimp', 'Steep'], 'Heel hook'),
     mk('V4 Pink', ['Dyno'], 'Run and jump'),
-    mk('V4 Black', [], 'Not set')
+    mk('V4 Black', [], '–')
   ];
   return { rows };
 }

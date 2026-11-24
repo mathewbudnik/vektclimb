@@ -19,25 +19,36 @@ button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;paddin
     <div style="display: flex; gap: 14px; align-items: center">
       <span aria-hidden="true" style="width: 72px; height: 72px; background: #222222; clip-path: inset(0 0 50% 0)"></span>
       <span style="display: flex; flex-direction: column; gap: 2px">
-        <h1 style="margin: 0; font-size: 22px">Second Go</h1>
-        <span style="font-size: 13px; color: #5c5c5c">4 of 6. Leader: Mat.</span>
+        <h1 style="margin: 0; font-size: 26px">Second Go</h1>
+        <span style="font-size: 13px; color: #5c5c5c">4/6. Leader Mat.</span>
       </span>
     </div>
-    <p style="margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700">You hold Arch to Zone 3. Low Tide's 30 points off taking it.</p>
-    <p style="margin: 0; font-size: 14px; color: #5c5c5c">One area, so no stretch. A second area would start weakening both.</p>
-    <p style="margin: 0; font-size: 14px">This month: 1 area held, 1 taken off Low Tide. Bounty paid: 250 XP each.</p>
-    <h2 style="margin: 6px 0 0; font-size: 15px">Who put it there</h2>
-    <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; font-size: 14px">
-      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0">Mat ticked Arch and Zone 2 into the crew.</li>
-      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0; font-weight: 700">You ticked Arch and Zone 6 into the crew.</li>
-      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0">Sam lapped Zone 1 four times. That counts for the area.</li>
-      <li style="border-top: 1px solid #e3e3e3; padding: 9px 0; color: #5c5c5c">Jo hasn't climbed this week.</li>
-    </ul>
-    <h2 style="margin: 6px 0 0; font-size: 15px">Ping the crew</h2>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 800; line-height: 1">1</span><span style="font-size: 13px; color: #5c5c5c">area</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 800; line-height: 1">+30</span><span style="font-size: 13px; color: #5c5c5c">over Low Tide</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 800; line-height: 1">250</span><span style="font-size: 13px; color: #5c5c5c">bounty XP</span></span>
+    </div>
+    <p style="margin: 0; font-size: 14px">Arch to Zone 3</p>
+    <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+      <thead>
+        <tr style="text-align: left; color: #5c5c5c">
+          <th style="padding: 8px 0; font-weight: 600">This month</th>
+          <th style="padding: 8px 0; font-weight: 600; text-align: right">Ticks</th>
+          <th style="padding: 8px 0; font-weight: 600; text-align: right">Laps</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-top: 1px solid #e3e3e3"><td style="padding: 9px 0">Mat</td><td style="text-align: right">31</td><td style="text-align: right">12</td></tr>
+        <tr style="border-top: 1px solid #e3e3e3; font-weight: 700"><td style="padding: 9px 0">Mia K</td><td style="text-align: right">24</td><td style="text-align: right">6</td></tr>
+        <tr style="border-top: 1px solid #e3e3e3"><td style="padding: 9px 0">Sam</td><td style="text-align: right">18</td><td style="text-align: right">20</td></tr>
+        <tr style="border-top: 1px solid #e3e3e3; color: #5c5c5c"><td style="padding: 9px 0">Jo</td><td style="text-align: right">0</td><td style="text-align: right">0</td></tr>
+      </tbody>
+    </table>
+    <h2 style="margin: 6px 0 0; font-size: 15px">Ping</h2>
     <div style="display: flex; flex-wrap: wrap; column-gap: 18px; font-size: 15px">
       <button type="button" style="min-height: 44px; text-decoration: underline">On my way in</button>
       <button type="button" style="min-height: 44px; text-decoration: underline">Arch is fading</button>
-      <button type="button" style="min-height: 44px; text-decoration: underline">Low Tide's on Zone 3</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">Low Tide on Zone 3</button>
       <button type="button" style="min-height: 44px; text-decoration: underline">Nice one</button>
     </div>
   </div>

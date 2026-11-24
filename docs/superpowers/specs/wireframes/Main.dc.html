@@ -14,33 +14,40 @@ a{color:#222}a:hover{color:#000}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
-  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 14px">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; justify-content: space-between; align-items: baseline">
       <span style="font-size: 15px; font-weight: 700; letter-spacing: 0.02em">VEKT</span>
-      <span style="font-size: 13px; color: #5c5c5c">Momentum Silver Street</span>
+      <span style="font-size: 13px; color: #5c5c5c">Silver Street</span>
     </div>
     <nav aria-label="Division" style="display: flex; gap: 22px; font-size: 15px">
-      <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 10px 0">Base</a>
-      <a href="#" style="text-decoration: none; color: #222222; font-weight: 700; padding: 10px 0; border-bottom: 2px solid #222222">Core</a>
-      <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 10px 0">Prime</a>
-      <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 10px 0">Apex</a>
+      <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 8px 0">Base</a>
+      <a href="#" style="text-decoration: none; color: #222222; font-weight: 700; padding: 8px 0; border-bottom: 2px solid #222222">Core</a>
+      <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 8px 0">Prime</a>
+      <a href="#" style="text-decoration: none; color: #5c5c5c; padding: 8px 0">Apex</a>
     </nav>
-    <p style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700">4 walls in your ink. Ana's got 6.</p>
-    <a href="WallSheet.dc.html" style="display: block; text-decoration: none; background: #f0f0f0; padding: 14px; color: #222222">
-      <span style="display: block; font-size: 15px; font-weight: 600">Ana took Zone 10 on Tuesday.</span>
-      <span style="display: block; font-size: 14px; color: #5c5c5c; margin-top: 4px">Two ticks and it's back. Open Zone 10</span>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 800; line-height: 1">4</span><span style="font-size: 13px; color: #5c5c5c">walls</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 800; line-height: 1">3rd</span><span style="font-size: 13px; color: #5c5c5c">in Core</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 300; line-height: 1">6</span><span style="font-size: 13px; color: #5c5c5c">Ana, 1st</span></span>
+    </div>
+    <a href="WallSheet.dc.html" style="display: flex; justify-content: space-between; align-items: center; text-decoration: none; background: #f0f0f0; padding: 12px 14px; color: #222222">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">Zone 10</span><span style="font-size: 13px; color: #5c5c5c">Ana took it Tuesday</span></span>
+      <span style="font-size: 14px; font-weight: 600">2 ticks back</span>
     </a>
-    <p style="margin: 0; font-size: 13px; color: #5c5c5c">Ana held Arch for 41 days. Mat took it.</p>
+    <p style="margin: 0; font-size: 13px; color: #5c5c5c"><strong style="color: #222222">Arch</strong>  Mat, from Ana. Held 41 days.</p>
   </div>
-  <div style="margin-top: 10px">
+  <div style="margin-top: 8px">
     <dc-import name="MapGrey" lens="me" hint-size="390px,282px"></dc-import>
   </div>
-  <div style="padding: 6px 16px 0; display: flex; flex-direction: column; gap: 10px">
-    <p style="margin: 0; font-size: 13px; color: #5c5c5c">Three on Zones 6–12. Busy session.</p>
-    <p style="margin: 0; font-size: 15px">This session: take a wall in Core, send 2 slabs.</p>
+  <div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 8px">
+    <p style="margin: 0; font-size: 13px; color: #5c5c5c">Live  3 on Zones 6–12</p>
+    <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px">
+      <span style="display: flex; justify-content: space-between"><span>Take a wall in Core</span><span style="color: #5c5c5c">0/1</span></span>
+      <span style="display: flex; justify-content: space-between"><span>Send 2 slabs</span><span style="color: #5c5c5c">1/2</span></span>
+    </div>
     <div role="group" aria-label="Lens" style="display: flex; gap: 22px; font-size: 15px">
-      <a href="#" style="text-decoration: none; color: #222222; font-weight: 700; padding: 10px 0; border-bottom: 2px solid #222222">Me</a>
-      <a href="MapCrew.dc.html" style="text-decoration: none; color: #5c5c5c; padding: 10px 0">Crew</a>
+      <a href="#" style="text-decoration: none; color: #222222; font-weight: 700; padding: 8px 0; border-bottom: 2px solid #222222">Me</a>
+      <a href="MapCrew.dc.html" style="text-decoration: none; color: #5c5c5c; padding: 8px 0">Crew</a>
     </div>
   </div>
   <div style="margin-top: auto">

@@ -14,21 +14,25 @@ a{color:#222}a:hover{color:#000}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
-  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 14px">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; justify-content: space-between; align-items: baseline">
       <span style="font-size: 15px; font-weight: 700; letter-spacing: 0.02em">VEKT</span>
-      <span style="font-size: 13px; color: #5c5c5c">Momentum Silver Street</span>
+      <span style="font-size: 13px; color: #5c5c5c">Silver Street</span>
     </div>
-    <p style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700">5 walls in your ink. Ana's got 6.</p>
-    <p style="margin: 0; font-size: 13px; color: #5c5c5c">The wall overprints in your ink. A wave runs to the walls around it.</p>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; padding-top: 8px">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 800; line-height: 1">5</span><span style="font-size: 13px; color: #5c5c5c">walls</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 800; line-height: 1">2nd</span><span style="font-size: 13px; color: #5c5c5c">in Core</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 40px; font-weight: 300; line-height: 1">6</span><span style="font-size: 13px; color: #5c5c5c">Ana, 1st</span></span>
+    </div>
   </div>
   <div style="margin-top: 14px">
     <dc-import name="MapGrey" lens="me" hint-size="390px,282px"></dc-import>
   </div>
-  <section aria-label="Took a wall" style="margin: auto 12px 12px; background: #222222; color: #ffffff; padding: 22px 20px; display: flex; flex-direction: column; gap: 10px">
-    <p style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">Zone 10 went. Your ink's on it. Ana's one tick behind.</p>
-    <p style="margin: 0; font-size: 15px; color: #d6d6d6">+50 XP. Mission done: take a wall in Core.</p>
-    <p style="margin: 0; font-size: 13px; color: #bdbdbd">Goes by itself after about 3 seconds. Tap to keep it.</p>
+  <section aria-label="Wall taken" style="margin: auto 12px 12px; background: #222222; color: #ffffff; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+    <span style="font-size: 13px; color: #d6d6d6">Taken</span>
+    <span style="font-size: 40px; font-weight: 800; line-height: 1">Zone 10</span>
+    <span style="font-size: 15px">Ana 1 tick behind</span>
+    <span style="display: flex; justify-content: space-between; font-size: 14px; color: #d6d6d6; padding-top: 6px; border-top: 1px solid #5c5c5c"><span>+50 XP</span><span>Take a wall in Core 1/1</span></span>
   </section>
   <dc-import name="TabBar" active="map" hint-size="390px,84px"></dc-import>
 </div>

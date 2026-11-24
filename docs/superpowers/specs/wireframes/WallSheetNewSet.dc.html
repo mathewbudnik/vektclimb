@@ -18,22 +18,23 @@ button{font:inherit;background:none;border:0;cursor:pointer;color:#222222}
   <div style="opacity: 0.35; height: 120px; overflow: hidden">
     <dc-import name="MapGrey" lens="me" hint-size="390px,282px"></dc-import>
   </div>
-  <div style="flex-grow: 1; background: #ffffff; padding: 10px 16px 0; display: flex; flex-direction: column; gap: 14px">
+  <div style="flex-grow: 1; background: #ffffff; padding: 10px 16px 0; display: flex; flex-direction: column; gap: 12px">
     <div style="width: 40px; height: 4px; background: #cfcfcf; align-self: center"></div>
     <div style="display: flex; justify-content: space-between; align-items: baseline">
-      <h1 style="margin: 0; font-size: 22px">Zone 9</h1>
-      <span style="font-size: 13px; color: #5c5c5c">Core. Set today.</span>
+      <h1 style="margin: 0; font-size: 24px">Zone 9</h1>
+      <span style="font-size: 13px; color: #5c5c5c">Core. New set today.</span>
     </div>
-    <p style="margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700">Zone 9 got stripped. New set, new race.</p>
-    <p style="margin: 0; font-size: 14px; color: #5c5c5c">Your old Zone 9 set is banked. You held it 18 days: +240 XP and a Set Banner.</p>
-    <p style="margin: 0; font-size: 14px">Nobody's ticked it yet. Every FA is up for grabs.</p>
+    <p style="margin: 0; font-size: 20px; font-weight: 700">New set, new race.</p>
+    <div style="display: flex; justify-content: space-between; font-size: 14px; background: #f0f0f0; padding: 12px 14px">
+      <span>Old set banked</span><span>18 days, +240 XP, Set Banner</span>
+    </div>
     <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
       <sc-for list="{{climbs}}" as="c" hint-placeholder-count="4">
         <li style="display: flex; align-items: center; gap: 12px; border-top: 1px solid #e3e3e3; min-height: 56px">
           <span aria-hidden="true" style="width: 14px; height: 14px; background: {{c.swatch}}; border: 1px solid #222222"></span>
           <span style="display: flex; flex-direction: column; flex-grow: 1">
             <span style="font-size: 15px; font-weight: 600">{{c.grade}} {{c.hold}}</span>
-            <span style="font-size: 13px; color: #5c5c5c">No FA yet</span>
+            <span style="font-size: 13px; color: #5c5c5c">FA open</span>
           </span>
           <span style="display: flex; gap: 4px">
             <button type="button" style="min-width: 56px; min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: underline">Send</button>
@@ -42,7 +43,6 @@ button{font:inherit;background:none;border:0;cursor:pointer;color:#222222}
         </li>
       </sc-for>
     </ul>
-    <p style="margin: 0; font-size: 13px; color: #5c5c5c">After a tick: "What was the crux?" One optional tap. It feeds the mastery tree.</p>
   </div>
 </div>
 </x-dc>

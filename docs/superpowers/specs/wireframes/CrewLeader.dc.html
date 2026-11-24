@@ -16,18 +16,15 @@ button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;paddin
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
   <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
-    <h1 style="margin: 0; font-size: 22px">Second Go, leader tools</h1>
-    <h2 style="margin: 4px 0 0; font-size: 15px">Asking to join</h2>
+    <h1 style="margin: 0; font-size: 26px">Second Go</h1>
+    <h2 style="margin: 4px 0 0; font-size: 15px">Requests</h2>
     <div style="display: flex; align-items: center; border-top: 1px solid #e3e3e3; min-height: 52px; gap: 16px; font-size: 15px">
-      <span style="flex-grow: 1">Leo, Core</span>
+      <span style="flex-grow: 1">Leo  <span style="color: #5c5c5c">Core</span></span>
       <button type="button" style="min-height: 44px; font-weight: 700; text-decoration: underline">Let in</button>
-      <button type="button" style="min-height: 44px; text-decoration: underline">Not now</button>
+      <button type="button" style="min-height: 44px; text-decoration: underline">No</button>
     </div>
     <h2 style="margin: 8px 0 0; font-size: 15px">Banner</h2>
-    <div style="display: flex; gap: 14px; align-items: center">
-      <span aria-hidden="true" style="width: 96px; height: 96px; background: #222222; clip-path: inset(0 0 50% 0)"></span>
-      <span style="font-size: 13px; color: #5c5c5c">Starts from about 10 Swiss and Bauhaus presets. No image upload.</span>
-    </div>
+    <span aria-hidden="true" style="width: 96px; height: 96px; background: #222222; clip-path: inset(0 0 50% 0)"></span>
     <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px">
       <sc-for list="{{presets}}" as="p" hint-placeholder-count="10">
         <button type="button" aria-label="{{p.label}}" style="height: 56px; display: flex; align-items: center; justify-content: center; outline: {{p.ring}}">
@@ -40,12 +37,13 @@ button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;paddin
       <button type="button" style="min-height: 44px; text-decoration: underline">Style</button>
       <button type="button" style="min-height: 44px; text-decoration: underline">Colour</button>
     </div>
-    <p style="margin: 0; font-size: 14px">Crew colour: what prints on the Crew lens. Separate from everyone's personal ink.</p>
-    <h2 style="margin: 8px 0 0; font-size: 15px">Members</h2>
+    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 15px; border-top: 1px solid #e3e3e3; padding-top: 10px">
+      <span>Crew colour</span><span aria-hidden="true" style="width: 28px; height: 28px; background: #222222"></span>
+    </div>
     <div style="display: flex; flex-direction: column; font-size: 15px">
-      <a href="#" style="padding: 10px 0">Invite link and QR</a>
-      <a href="#" style="padding: 10px 0">Remove a member</a>
-      <a href="#" style="padding: 10px 0">Hand over leadership</a>
+      <a href="#" style="padding: 9px 0">Invite</a>
+      <a href="#" style="padding: 9px 0">Remove a member</a>
+      <a href="#" style="padding: 9px 0">Hand over</a>
     </div>
   </div>
   <div style="margin-top: auto">
