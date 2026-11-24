@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seal, coloured by what happened</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #6F00FF;outline-offset:4px}
+svg{transform-box:fill-box;transform-origin:center}
+@keyframes pressA{0%{transform:scale(.8)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes pressB{0%{transform:scale(.8)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes regA{0%{transform:translate(18%,-18%);opacity:0}40%{opacity:1}100%{transform:translate(0,0);opacity:1}}
+@keyframes regB{0%{transform:translate(18%,-18%);opacity:0}40%{opacity:1}100%{transform:translate(0,0);opacity:1}}
+@keyframes stampA{0%{transform:scale(1.9) rotate(-16deg);opacity:0}45%{transform:scale(.9) rotate(3deg);opacity:1}70%{transform:scale(1.05) rotate(-1deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes stampB{0%{transform:scale(1.9) rotate(-16deg);opacity:0}45%{transform:scale(.9) rotate(3deg);opacity:1}70%{transform:scale(1.05) rotate(-1deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes spinA{0%{transform:rotate(-120deg) scale(.5);opacity:0}65%{transform:rotate(8deg) scale(1.08);opacity:1}100%{transform:rotate(0) scale(1)}}
+@keyframes spinB{0%{transform:rotate(-120deg) scale(.5);opacity:0}65%{transform:rotate(8deg) scale(1.08);opacity:1}100%{transform:rotate(0) scale(1)}}
+@keyframes wipeA{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
+@keyframes wipeB{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
+@keyframes plantA{0%{transform:translateY(-70%) rotate(-8deg);opacity:0}55%{transform:translateY(6%) scale(1.06,.9);opacity:1}78%{transform:translateY(-3%) scale(.98,1.03)}100%{transform:none}}
+@keyframes plantB{0%{transform:translateY(-70%) rotate(-8deg);opacity:0}55%{transform:translateY(6%) scale(1.06,.9);opacity:1}78%{transform:translateY(-3%) scale(.98,1.03)}100%{transform:none}}
+@keyframes rollA{0%{transform:translateY(-60%);opacity:0}100%{transform:none;opacity:1}}
+@keyframes rollB{0%{transform:translateY(-60%);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 1200px; height: 640px; box-sizing: border-box; padding: 40px; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; display: flex; flex-direction: column; gap: 20px">
+  <h2 style="margin: 0; font-size: 24px; font-weight: 800">The seal takes the colour of what happened</h2>
+  <p style="margin: 0; font-size: 15px; max-width: 70ch">Your sends print in the colour of the holds you climbed, so each tick is unique without inventing colours. A rival's tick prints red. A podium finish prints gold. Tap any seal to replay.</p>
+  <div style="display: grid; grid-template-columns: repeat(6, 1fr); column-gap: 24px; padding-top: 8px">
+    <sc-for list="{{seals}}" as="k" hint-placeholder-count="6">
+      <button type="button" onClick="{{k.go}}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left">
+        <svg viewBox="0 0 256 256" width="96" height="96" aria-hidden="true" style="overflow: visible; transform-origin: center; animation: {{k.outer}}"><path d="{{k.a}}" style="fill: {{k.color}}; transform-box: fill-box; transform-origin: center; animation: {{k.fill}}"></path><path d="{{k.b}}" style="fill: #000000"></path></svg>
+        <span style="font-size: 17px; font-weight: 800">{{k.name}}</span>
+        <span style="font-size: 13px; color: #6B6B6B">{{k.why}}</span>
+      </button>
+    </sc-for>
+  </div>
+  <h2 style="margin: 24px 0 0; font-size: 24px; font-weight: 800">Tab icons: one ink, or one colour each</h2>
+  <div style="display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px">
+    <sc-for list="{{bars}}" as="r" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #000000; padding-top: 12px">
+          <sc-for list="{{r.tabs}}" as="t" hint-placeholder-count="4">
+            <span style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+              <svg viewBox="0 0 256 256" width="28" height="28" aria-hidden="true"><path d="{{t.a}}" style="fill: {{t.color}}"></path><path d="{{t.b}}" style="fill: #000000"></path></svg>
+              <span style="font-size: 13px; font-weight: {{t.weight}}">{{t.label}}</span>
+            </span>
+          </sc-for>
+        </div>
+        <span style="font-size: 15px; font-weight: 800">{{r.name}}</span>
+        <span style="font-size: 13px; color: #6B6B6B">{{r.why}}</span>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+  const st = this.state || {};
+  const P = {"map": ["M160,72V216L96,184V40Z", "M228.92,49.69a8,8,0,0,0-6.86-1.45L160.93,63.52,99.58,32.84a8,8,0,0,0-5.52-.6l-64,16A8,8,0,0,0,24,56V200a8,8,0,0,0,9.94,7.76l61.13-15.28,61.35,30.68A8.15,8.15,0,0,0,160,224a8,8,0,0,0,1.94-.24l64-16A8,8,0,0,0,232,200V56A8,8,0,0,0,228.92,49.69ZM104,52.94l48,24V203.06l-48-24ZM40,62.25l48-12v127.5l-48,12Zm176,131.5-48,12V78.25l48-12Z"], "divisions": ["M40,96H88V208H32V104A8,8,0,0,1,40,96Zm176,40H168v72h56V144A8,8,0,0,0,216,136Z", "M112.41,102.53a8,8,0,0,1,5.06-10.12l12-4A8,8,0,0,1,140,96v40a8,8,0,0,1-16,0V107.1l-1.47.49A8,8,0,0,1,112.41,102.53ZM248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16h8V104A16,16,0,0,1,40,88H80V56A16,16,0,0,1,96,40h64a16,16,0,0,1,16,16v72h40a16,16,0,0,1,16,16v56h8A8,8,0,0,1,248,208Zm-72-64v56h40V144ZM96,200h64V56H96Zm-56,0H80V104H40Z"], "crew": ["M168,144a40,40,0,1,1-40-40A40,40,0,0,1,168,144ZM64,56A32,32,0,1,0,96,88,32,32,0,0,0,64,56Zm128,0a32,32,0,1,0,32,32A32,32,0,0,0,192,56Z", "M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1,0-16,24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.85,8,57,57,0,0,0-98.15,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"], "profile": ["M224,128a95.76,95.76,0,0,1-31.8,71.37A72,72,0,0,0,128,160a40,40,0,1,0-40-40,40,40,0,0,0,40,40,72,72,0,0,0-64.2,39.37h0A96,96,0,1,1,224,128Z", "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM74.08,197.5a64,64,0,0,1,107.84,0,87.83,87.83,0,0,1-107.84,0ZM96,120a32,32,0,1,1,32,32A32,32,0,0,1,96,120Zm97.76,66.41a79.66,79.66,0,0,0-36.06-28.75,48,48,0,1,0-59.4,0,79.66,79.66,0,0,0-36.06,28.75,88,88,0,1,1,131.52,0Z"], "fat": ["M237.66,85.26l-128.4,128.4a8,8,0,0,1-11.32,0l-71.6-72a8,8,0,0,1,0-11.31l24-24a8,8,0,0,1,11.32,0L104,147.43l98.34-97.09a8,8,0,0,1,11.32,0l24,23.6A8,8,0,0,1,237.66,85.26Z", "M243.28,68.24l-24-23.56a16,16,0,0,0-22.59,0L104,136.23l-36.69-35.6a16,16,0,0,0-22.58.05l-24,24a16,16,0,0,0,0,22.61l71.62,72a16,16,0,0,0,22.63,0L243.33,90.91A16,16,0,0,0,243.28,68.24ZM103.62,208,32,136l24-24a.6.6,0,0,1,.08.08l42.35,41.09a8,8,0,0,0,11.19,0L208.06,56,232,79.6Z"], "seal": ["M232,128c0,12.51-17.82,21.95-22.68,33.69-4.68,11.32,1.42,30.65-7.78,39.85s-28.53,3.1-39.85,7.78C150,214.18,140.5,232,128,232s-22-17.82-33.69-22.68c-11.32-4.68-30.65,1.42-39.85-7.78s-3.1-28.530-7.78-39.85C41.82,150,24,140.5,24,128s17.82-22,22.68-33.69C51.36,83,45.26,63.66,54.46,54.46S83,51.36,94.31,46.68C106.05,41.82,115.5,24,128,24S150,41.82,161.69,46.68c11.32,4.68,30.65-1.42,39.85,7.78s3.1,28.53,7.78,39.85C214.18,106.05,232,115.5,232,128Z", "M225.86,102.82c-3.77-3.94-7.67-8-9.14-11.57-1.36-3.27-1.44-8.69-1.52-13.94-.15-9.76-.31-20.82-8-28.51s-18.75-7.85-28.51-8c-5.25-.08-10.67-.16-13.94-1.52-3.56-1.47-7.63-5.37-11.57-9.14C146.28,23.51,138.44,16,128,16s-18.27,7.51-25.18,14.14c-3.94,3.77-8,7.67-11.57,9.14C88,40.64,82.56,40.72,77.31,40.8c-9.760.15-20.82.31-28.51,8S41,67.55,40.8,77.31c-.08,5.25-.16,10.67-1.52,13.94-1.47,3.56-5.37,7.63-9.14,11.57C23.51,109.72,16,117.56,16,128s7.51,18.27,14.14,25.18c3.77,3.94,7.67,8,9.14,11.57,1.36,3.27,1.44,8.69,1.52,13.94.15,9.76.31,20.82,8,28.51s18.75,7.85,28.51,8c5.25.08,10.67.16,13.94,1.52,3.56,1.47,7.63,5.37,11.57,9.14C109.72,232.49,117.56,240,128,240s18.27-7.51,25.18-14.14c3.94-3.77,8-7.67,11.57-9.14,3.27-1.36,8.69-1.44,13.94-1.52,9.76-.15,20.82-.31,28.51-8s7.85-18.75,8-28.51c.08-5.25.16-10.67,1.52-13.940,1.47-3.56,5.37-7.63,9.14-11.57C232.49,146.28,240,138.44,240,128S232.49,109.73,225.86,102.82Zm-11.55,39.29c-4.79,5-9.75,10.17-12.38,16.52-2.52,6.1-2.63,13.07-2.73,19.82-.1,7-.21,14.33-3.32,17.43s-10.39,3.22-17.43,3.32c-6.75.1-13.72.21-19.82,2.73-6.35,2.63-11.52,7.59-16.52,12.38S132,224,128,224s-9.15-4.92-14.11-9.69-10.17-9.75-16.52-12.38c-6.1-2.52-13.07-2.63-19.82-2.73-7-.1-14.33-.21-17.43-3.32s-3.22-10.39-3.32-17.43c-.1-6.75-.21-13.72-2.73-19.82-2.63-6.35-7.59-11.52-12.38-16.52S32,132,32,128s4.92-9.15,9.69-14.11,9.75-10.17,12.38-16.52c2.52-6.1,2.63-13.07,2.73-19.82.1-7,.21-14.33,3.32-17.43S70.51,56.9,77.55,56.8c6.75-.1,13.72-.21,19.82-2.73,6.35-2.63,11.52-7.59,16.52-12.38S124,32,128,32s9.15,4.92,14.11,9.69,10.17,9.75,16.52,12.38c6.1,2.52,13.07,2.63,19.82,2.73,7,.1,14.33.21,17.43,3.32s3.22,10.39,3.32,17.43c.1,6.75.21,13.72,2.73,19.82,2.63,6.35,7.59,11.52,12.38,16.52S224,124,224,128,219.08,137.15,214.31,142.11ZM173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34Z"], "circle": ["M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z", "M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"], "flag": ["M232,56l-45.71,96H40l48-48L40,56Z", "M238.76,51.73A8,8,0,0,0,232,48H40a8,8,0,0,0-5.66,13.66L76.69,104,34.34,146.34A8,8,0,0,0,40,160H173.62l-28.84,60.56a8,8,0,1,0,14.44,6.88l80-168A8,8,0,0,0,238.76,51.73ZM181.23,144H59.31l34.35-34.34a8,8,0,0,0,0-11.32L59.31,64h160Z"]};
+  const ab = (n) => (n % 2 ? 'A' : 'B');
+  const n = st.n || [0, 0, 0, 0, 0, 0];
+  const defs = [
+    ['Yellow V3', '#FFE600', 'Your send, yellow holds'],
+    ['Green V4', '#389867', 'Your send, green holds'],
+    ['Purple V4', '#7F0F7E', 'Your send, purple holds'],
+    ['Orange V3', '#FD9827', 'Your send, orange holds'],
+    ['Ana ticked it', '#F15060', 'A rival on your wall'],
+    ['1st in Core', '#C9A227', 'Podium, month end']
+  ];
+  const seals = defs.map(([name, color, why], i) => ({
+    name, why, color, a: P.seal[0], b: P.seal[1],
+    outer: n[i] ? `spin${ab(n[i])} 420ms cubic-bezier(.34,1.56,.64,1)` : 'none',
+    fill: n[i] ? `reg${ab(n[i])} 240ms ease-out 240ms both` : 'none',
+    go: () => { const c = n.slice(); c[i] = c[i] + 1; this.setState({ n: c }); }
+  }));
+  const ids = [['map', 'Map'], ['divisions', 'Divisions'], ['crew', 'Crew'], ['profile', 'Profile']];
+  const one = ids.map(([id, label], i) => ({ label, a: P[id][0], b: P[id][1], color: i === 0 ? '#6F00FF' : '#FFFFFF', weight: i === 0 ? 800 : 400 }));
+  const many = ids.map(([id, label], i) => ({ label, a: P[id][0], b: P[id][1], color: ['#6F00FF', '#C9A227', '#F15060', '#389867'][i], weight: i === 0 ? 800 : 400 }));
+  const bars = [
+    { name: 'One ink (recommended)', why: 'Indigo means yours or here. You always know where you are, and colour stays free to mean something elsewhere.', tabs: one },
+    { name: 'One colour each', why: 'Livelier, but every tab is always lit, so nothing says which one is active, and red and gold lose their meaning.', tabs: many }
+  ];
+  return { seals, bars };
+}
+}
+</script>
+</body>
+</html>
