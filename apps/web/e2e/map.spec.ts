@@ -51,10 +51,10 @@ test('tapping a wall opens its sheet with chips in spatial order', async ({ page
   await expect(sheet.locator('[data-chip-grade]')).toHaveText(expected);
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
 
-  // Chips toggle locally; LOG stays disabled until sign-in exists.
+  // Rows toggle locally; signed out there's no log button, only the way in.
   await sheet.locator('button[data-state]').first().click();
   await expect(sheet.locator('button[data-state]').first()).toHaveAttribute('data-state', 'sent');
-  await expect(sheet.getByRole('button', { name: /^LOG/ })).toBeDisabled();
+  await expect(sheet.locator('[data-log]')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
@@ -94,7 +94,7 @@ test('reduced motion turns off the press compression', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await serveGym(page);
   await page.goto('/');
-  const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'STACK' });
+  const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Divisions' });
   const box = (await tab.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -199,9 +199,9 @@ test('the tier selector re-weights which climbs the map emphasizes', async ({ pa
       const b = gym.gym.config.tierBands.find((x) => c.gradeNumeric! >= x.min && (x.max === null || c.gradeNumeric! <= x.max));
       return b?.tier === t;
     }).length;
-  await expect(page.getByRole('radio', { name: /BASE/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: /Base/ })).toHaveAttribute('aria-checked', 'true');
   await expect(wall).toHaveAttribute('data-tier-climbs', String(count('BASE')));
-  await page.getByRole('radio', { name: /PRIME/ }).click();
+  await page.getByRole('radio', { name: /Prime/ }).click();
   await expect(wall).toHaveAttribute('data-tier-climbs', String(count('PRIME')));
 });
 

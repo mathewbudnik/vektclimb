@@ -1,0 +1,146 @@
+// The tick moment, modelled on Duolingo's lesson-complete screen: a badge, a headline, three
+// stat tiles that pop in and count up, the level bar filling, and one Continue button. The
+// badge is the green tick seal from the mark suite (vekt_marks/ticks_offset_twin).
+import { animate, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { haptic } from '../design/haptics';
+
+export type TickRun = {
+  id: number;
+  wallId: string;
+  wallName: string;
+  tierLabel: string;
+  sends: number;
+  flashes: number;
+  /** Predicted at LOG from the local engine; the server's number shows on the sheet after sync. */
+  points: number;
+  xp: number;
+  /** Level and XP before this log, when the profile is loaded. */
+  level?: { level: number; xp: number; xpToNext: number };
+};
+
+function CountUp({ to, prefix = '', run }: { to: number; prefix?: string; run: boolean }) {
+  const [n, setN] = useState(run ? 0 : to);
+  useEffect(() => {
+    if (!run) return setN(to);
+    const c = animate(0, to, { duration: 0.8, delay: 0.35, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setN(Math.round(v)) });
+    return () => c.stop();
+  }, [to, run]);
+  return (
+    <>
+      {prefix}
+      {n}
+    </>
+  );
+}
+
+function Tile({ label, color, children, index, still }: { label: string; color: string; children: React.ReactNode; index: number; still: boolean }) {
+  return (
+    <motion.div
+      data-tick-tile={label}
+      initial={still ? false : { scale: 0.6, opacity: 0, y: 12 }}
+      animate={{ scale: 1, opacity: 1, y: 0 }}
+      transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.4, delay: 0.25 + index * 0.12 }}
+      className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border-2"
+      style={{ borderColor: color }}
+    >
+      <p className="px-2 py-1 text-center text-[12px] font-bold text-white" style={{ background: color }}>
+        {label}
+      </p>
+      <p className="flex h-14 items-center justify-center text-[24px] font-extrabold tabular-nums" style={{ color }}>
+        {children}
+      </p>
+    </motion.div>
+  );
+}
+
+export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () => void }) {
+  const reduced = useReducedMotion() ?? false;
+  const titleId = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    button.current?.focus({ preventScroll: true });
+    if (!reduced) haptic('commit');
+  }, [reduced]);
+
+  const headline = run.flashes === run.sends ? (run.sends === 1 ? 'Flashed it!' : 'All flashed!') : run.sends === 1 ? 'Climb logged!' : 'Climbs logged!';
+  const lvl = run.level;
+  const before = lvl ? Math.min(1, lvl.xp / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
+  const after = lvl ? Math.min(1, (lvl.xp + run.xp) / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
+  const levelUp = lvl ? run.xp >= lvl.xpToNext : false;
+
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      data-tick-moment={run.id}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      transition={{ duration: reduced ? 0.12 : 0.2 }}
+      className="fixed inset-0 z-50 flex flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
+    >
+      <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col items-center justify-center gap-6">
+        <motion.div
+          aria-hidden="true"
+          initial={reduced ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={{ type: 'spring', visualDuration: 0.45, bounce: 0.5 }}
+          className="size-36"
+          data-tick-badge
+        >
+          <img src="/assets/sprites/vekt_marks/ticks_offset_twin.svg" alt="" className="size-full" draggable={false} />
+        </motion.div>
+
+        <div className="flex flex-col items-center gap-1 text-center">
+          <h2 id={titleId} className="text-[30px] leading-tight font-extrabold text-indigo">
+            {headline}
+          </h2>
+          <p className="text-[16px] text-fg-muted">
+            {run.wallName} · {run.tierLabel}
+            {run.flashes > 0 && run.flashes < run.sends ? ` · ${run.flashes} flash${run.flashes > 1 ? 'es' : ''}` : ''}
+          </p>
+        </div>
+
+        <div className="flex w-full gap-3">
+          <Tile label="Points" color="var(--indigo)" index={0} still={reduced}>
+            <CountUp to={run.points} prefix="+" run={!reduced} />
+          </Tile>
+          <Tile label="XP" color="#E0A800" index={1} still={reduced}>
+            <CountUp to={run.xp} prefix="+" run={!reduced} />
+          </Tile>
+          <Tile label="Climbs" color="var(--fg)" index={2} still={reduced}>
+            <CountUp to={run.sends} run={!reduced} />
+          </Tile>
+        </div>
+
+        {lvl && (
+          <div className="flex w-full flex-col gap-2" data-tick-level>
+            <div className="flex justify-between text-[14px] font-bold">
+              <span>Level {levelUp ? lvl.level + 1 : lvl.level}</span>
+              <span className="text-fg-muted">{levelUp ? 'Level up!' : `${Math.max(0, lvl.xpToNext - run.xp)} XP to next`}</span>
+            </div>
+            <div className="h-3 w-full overflow-hidden rounded-full bg-hair">
+              <motion.div
+                className="h-full rounded-full bg-indigo"
+                initial={{ width: `${(reduced ? after : before) * 100}%` }}
+                animate={{ width: `${after * 100}%` }}
+                transition={{ duration: 0.7, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      <button
+        ref={button}
+        type="button"
+        onClick={onContinue}
+        className="vekt-press mx-auto h-14 w-full max-w-[420px] rounded-2xl bg-indigo text-[17px] font-bold text-white shadow-[0_4px_0_0_#4B00AD] active:translate-y-1 active:shadow-none"
+      >
+        Continue
+      </button>
+    </motion.div>
+  );
+}

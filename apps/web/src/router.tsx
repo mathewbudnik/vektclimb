@@ -35,7 +35,7 @@ function Shell() {
       <LogQueueProvider>
         <DitherDefs />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
-          <main className="flex min-h-0 flex-col p-3 lg:order-2 lg:p-6">
+          <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
           </main>
           <div className="relative lg:order-1">
@@ -50,7 +50,7 @@ function Shell() {
 
 function NotFound() {
   return (
-    <Frame title="NO ROUTE">
+    <Frame title="Not found">
       <div className="flex flex-col gap-3 px-4 py-6 lg:px-8 lg:py-10">
         <p className="max-w-[34ch] text-[17px] leading-[1.4]">This address isn’t part of VEKT.</p>
         <Link to="/" className="vekt-mono inline-flex h-11 items-center self-start border border-fg px-4 text-[13px]">

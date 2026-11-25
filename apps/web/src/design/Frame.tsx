@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 type FrameProps = {
   title: string;
+  /** Right-hand app-bar action (icon button). */
+  action?: ReactNode;
   children?: ReactNode;
 };
 
@@ -18,22 +20,16 @@ export function Crosshair({ className }: { className: string }) {
 }
 
 /**
- * The drafting sheet every screen sits on: a hairline border with crosshair
- * registration marks centered on its four corners, the `VEKT // SST` slug,
- * and the screen title set large in condensed Archivo.
+ * The screen frame, modelled on Strava's app bar: a short title centred over a hairline,
+ * an optional action on the right, then the screen edge to edge.
  */
-export function Frame({ title, children }: FrameProps) {
+export function Frame({ title, action, children }: FrameProps) {
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col border border-hair">
-      <Crosshair className="-top-[9px] -left-[9px]" />
-      <Crosshair className="-top-[9px] -right-[9px]" />
-      <Crosshair className="-bottom-[9px] -left-[9px]" />
-      <Crosshair className="-right-[9px] -bottom-[9px]" />
-      <header className="flex items-end justify-between gap-4 border-b border-hair px-4 pt-4 pb-3 lg:px-8 lg:pt-6 lg:pb-5">
-        <h1 className="vekt-display text-[64px] lg:text-[136px]">{title}</h1>
-        <p className="vekt-mono pb-1 text-[11px] tracking-[0.08em] text-fg-muted lg:pb-3 lg:text-[13px]">
-          VEKT // SST
-        </p>
+    <section className="relative flex min-h-0 flex-1 flex-col">
+      <header className="relative grid h-12 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 lg:h-14 lg:px-6">
+        <span aria-hidden="true" />
+        <h1 className="truncate text-center text-[17px] font-bold">{title}</h1>
+        <div className="flex justify-end">{action}</div>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
     </section>

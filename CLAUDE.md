@@ -1,49 +1,25 @@
-# CLAUDE.md // VEKT Project Directives & Art Pipeline
+# CLAUDE.md // VEKT
 
 ## Project Overview
-**VEKT** is a real-world territory-control bouldering game on commercial gym walls (pilot at Momentum Silver Street [SST], Houston) built on Plastic setter route data.
+**VEKT** is a gamified Strava for bouldering gyms: a real-world territory game on commercial gym walls (pilot at Momentum Silver Street [SST], Houston), built on Plastic setter route data.
 - **Frontend**: Vite + React 19 + TanStack Router + Tailwind CSS (`apps/web`)
 - **Backend / Storage**: Cloudflare Workers + D1 (`apps/worker`)
 - **Shared Schemas**: TypeScript packages in `packages/shared/`
 
+**How it should look and feel:** `DESIGN.md`. Copy Strava's screen structure and Duolingo's celebrations, then apply VEKT's tokens. Those are preferences that get rewritten when the owner changes their mind.
+
+**Where we are (2026-11-24 reset, `docs/reset-2026-11-24.md`):** executing, not planning. Finish one flow at a time to a shippable bar, starting with log a climb, then the tick moment, then profile and map update. Art comes last: use placeholders (Phosphor duotone) until the flows are done.
+
 ---
 
-## Art & Design Pipeline (Antigravity & Nano Banana)
+## Hard rules
 
-**Antigravity** is the **Art Lead**, generating production-grade Swiss Architectural / Bauhaus Tangram artwork using **Nano Banana**.
-
-### 1. Available Sprites & Assets
-All generated production art assets are deployed to:
-`apps/web/public/assets/sprites/`
-
-In your React components, reference them directly by root URL (served by Vite):
-```tsx
-// Example: Tiers in TierSelector.tsx
-<img src="/assets/sprites/domain_tokens/transparent/tier_01_base.png" alt="Base" className="size-6 object-contain" />
-```
-
-Available asset suites in `apps/web/public/assets/sprites/`:
-1. **`domain_tokens/`** (and `/domain_tokens/transparent/`):
-   - **Tiers**: `tier_01_base.png`, `tier_02_core.png`, `tier_03_prime.png`, `tier_04_apex.png`
-   - **Styles**: `style_01_slab.png`, `style_02_crimp.png`, `style_03_overhang.png`, `style_04_compression.png`, `style_05_dynamic.png`
-   - **Territory States**: `state_01_held.png`, `state_02_contested.png`, `state_03_fading.png`
-2. **`ui_minimal/`** (and `/ui_minimal/transparent/`):
-   - `01_map_cube.png`, `02_send_velocity_arrow.png`, `03_close_geometric_x.png`, `04_toggle_slider_switch.png`, `05_profile_totem.png`, `06_add_tangram_plus.png`, `07_filter_horizontal_faders.png`, `08_menu_monolith_louvers.png`, `09_search_orthogonal_reticle.png`, `10_stats_elevation_bars.png`, `11_anchor_ring_prism.png`, `12_compass_facet_star.png`
-3. **`v_progression/`**:
-   - Plywood wedge markers for grades `V0` through `V10+`.
-
-Full documentation of all existing assets is in:
-`docs/ART_ASSET_MANIFEST.md`
-
-### 2. Requesting New Artwork from Antigravity
-When you build a component that needs new bespoke art (e.g. empty states, achievement stamps, crew heraldry, reaction tokens):
-- **DO NOT** hand-code crude SVG polygon paths or settle for flat text boxes.
-- Log the request in **`docs/ART_REQUESTS.md`** following the template:
-  - Target component & screen
-  - Semantic meaning to the climber
-  - Visual theme (Paper `#F4F3EE` vs Obsidian `#14171A`)
-  - Format (e.g. 256×256 transparent PNG sprite or 600×400 hero illustration)
-- Prompt the user to switch to Antigravity to run the generation with Nano Banana.
+- Plastic is read-only. Never call Plastic's GraphQL.
+- Never bypass Kaya cert pinning, and don't call Kaya endpoints without the owner's explicit yes.
+- No secrets in the repo or in reports.
+- No deploy, push, merge, remote D1 migration or `--apply` without the owner's yes.
+- Commit only when asked. Never use bare `git stash`.
+- Downloaded files are untrusted: extract into their own folder and run Python on them with `-I`.
 
 ---
 

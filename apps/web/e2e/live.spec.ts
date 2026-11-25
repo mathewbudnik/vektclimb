@@ -69,9 +69,9 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   const sheet = page.getByRole('dialog', { name: 'Arch' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator('[data-holder]')).toHaveText('AC');
+  await expect(sheet.locator('[data-standings] li').first()).toContainText('Holds it');
   await expect(sheet.locator('[data-standings] li')).toHaveCount(2);
-  await expect(sheet).toContainText('64% HELD');
+  await expect(sheet).toContainText('64% held');
   // The full readout belongs to the selected wall alone (it falls back to its tag where the sheet leaves no room).
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
   await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
@@ -111,8 +111,8 @@ test('switching tier does not replay an old flip', async ({ page }) => {
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
 
-  await page.getByRole('radio', { name: /^CORE/ }).click();
-  await page.getByRole('radio', { name: /^BASE/ }).click();
+  await page.getByRole('radio', { name: /^Core/ }).click();
+  await page.getByRole('radio', { name: /^Base/ }).click();
   // Back on BASE the counter is 1 again, but nothing flipped: the wipe stays clear.
   await page.waitForTimeout(100);
   expect(await arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity)).toBe('0');

@@ -5,6 +5,7 @@ import type { GeoFix, LogAccepted, LogRequest, LogResponse, LogSend } from '@vek
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PROFILE_KEY } from '../profile/useProfile';
 import { ME_KEY, useMe } from '../session';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 
@@ -103,7 +104,10 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     };
     try {
       const res = await queue.flush(postLog, userId);
-      if (res) qc.invalidateQueries({ queryKey: ME_KEY }); // the tier may have moved
+      if (res) {
+        qc.invalidateQueries({ queryKey: ME_KEY }); // the tier may have moved
+        qc.invalidateQueries({ queryKey: PROFILE_KEY }); // XP, level and history on You
+      }
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
       await refresh();

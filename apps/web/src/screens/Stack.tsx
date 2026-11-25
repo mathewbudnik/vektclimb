@@ -59,7 +59,7 @@ export function StackScreen() {
   const bands = gym.data?.gym.config.tierBands ?? [];
 
   return (
-    <Frame title="STACK">
+    <Frame title="Divisions">
       <div className="absolute inset-0 grid grid-rows-[minmax(0,1fr)_auto] overflow-y-auto lg:grid-cols-12 lg:grid-rows-1 lg:overflow-hidden">
         <figure className="relative min-h-[300px] lg:order-2 lg:col-span-8 lg:col-start-5">
           {gym.data ? (

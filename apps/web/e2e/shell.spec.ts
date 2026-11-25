@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const TABS = ['MAP', 'STACK', 'CREW', 'PROFILE'] as const;
+const TABS = ['Map', 'Divisions', 'Crew', 'You'] as const;
 
 // The shell doesn't need gym data; keep MAP's fetch off the (absent) API server.
 test.beforeEach(async ({ page }) => {
@@ -17,19 +17,19 @@ test('tab bar has exactly 4 tabs with the exact labels', async ({ page }) => {
 test('navigation moves between tabs and sets the route theme', async ({ page }) => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('MAP');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Silver Street');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 
-  const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
-    STACK: { path: '/stack', theme: 'obsidian' },
-    CREW: { path: '/crew', theme: 'paper' },
-    PROFILE: { path: '/profile', theme: 'paper' },
-    MAP: { path: '/', theme: 'paper' },
+  const expected: Record<(typeof TABS)[number], { path: string; theme: string; title: string }> = {
+    Divisions: { path: '/stack', theme: 'obsidian', title: 'Divisions' },
+    Crew: { path: '/crew', theme: 'paper', title: 'Crew' },
+    You: { path: '/profile', theme: 'paper', title: 'You' },
+    Map: { path: '/', theme: 'paper', title: 'Silver Street' },
   };
-  for (const label of ['STACK', 'CREW', 'PROFILE', 'MAP'] as const) {
+  for (const label of ['Divisions', 'Crew', 'You', 'Map'] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${expected[label].path}$`));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(label);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(expected[label].title);
     await expect(page.locator('html')).toHaveAttribute('data-theme', expected[label].theme);
     await expect(nav.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
   }
@@ -37,11 +37,11 @@ test('navigation moves between tabs and sets the route theme', async ({ page }) 
 
 test('deep links render the right tab', async ({ page }) => {
   await page.goto('/stack');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('STACK');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Divisions');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'obsidian');
 });
 
-test('no element uses Inter, and Archivo + Plex Mono are loaded', async ({ page }) => {
+test('no element uses Inter, and Chivo + Plex Mono are loaded', async ({ page }) => {
   for (const path of ['/', '/stack', '/crew', '/profile']) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
@@ -54,7 +54,7 @@ test('no element uses Inter, and Archivo + Plex Mono are loaded', async ({ page 
   }
   const loaded = await page.evaluate(() => {
     const faces = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, ''));
-    return { archivo: faces.includes('Archivo Variable'), plex: faces.includes('IBM Plex Mono') };
+    return { chivo: faces.includes('Chivo'), plex: faces.includes('IBM Plex Mono') };
   });
-  expect(loaded).toEqual({ archivo: true, plex: true });
+  expect(loaded).toEqual({ chivo: true, plex: true });
 });

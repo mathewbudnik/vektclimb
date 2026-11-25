@@ -320,7 +320,7 @@ export function ProfileScreen() {
   else body = <Signed name={user.displayName} tier={`${user.tier.tier}${user.tier.provisional ? ' // PROVISIONAL' : ''}`} profile={profile.data} />;
 
   return (
-    <Frame title="PROFILE">
+    <Frame title="You">
       <div className="absolute inset-0 overflow-y-auto">{body}</div>
     </Frame>
   );

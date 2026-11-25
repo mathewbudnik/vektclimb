@@ -5,12 +5,14 @@ import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
 import type { PayoffRun } from '../log/Payoff';
+import { TickMoment, type TickRun } from '../log/TickMoment';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
+import { useMe } from '../session';
 
 const SLUG = 'sst';
 
@@ -66,7 +68,16 @@ function Plotting() {
 export function MapScreen() {
   const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
   const live = useGymLive(SLUG);
-  const [tier, setTier] = useState<TierName>('BASE'); // provisional until sign-in places the player
+  const me = useMe();
+  const [tier, setTier] = useState<TierName>('BASE'); // until sign-in places the player
+  // Open on the player's own tier once we know it; after that the pills are theirs to change.
+  const placed = useRef(false);
+  const myTier = me.data?.tier.tier;
+  useEffect(() => {
+    if (placed.current || !myTier) return;
+    placed.current = true;
+    setTier(myTier);
+  }, [myTier]);
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
@@ -76,6 +87,14 @@ export function MapScreen() {
     [],
   );
   const endPayoff = useCallback(() => setPayoff(null), []);
+  // LOG → the tick moment first; Continue → the wall floods in your ink on the map.
+  const [tick, setTick] = useState<TickRun | null>(null);
+  const tickSeq = useRef(0);
+  const onLogged = useCallback((run: Omit<TickRun, 'id'>) => setTick({ ...run, id: ++tickSeq.current }), []);
+  const onContinue = useCallback(() => {
+    if (tick) startPayoff(tick.wallId, tick.points);
+    setTick(null);
+  }, [tick, startPayoff]);
   const wide = useWide();
 
   // Since-last-visit replay: it borrows the tier switch and the flip wipe, then puts the tier back.
@@ -181,13 +200,14 @@ export function MapScreen() {
               layer={layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId))}
               bands={derived.bands}
               onClose={close}
-              onPayoff={startPayoff}
+              onLogged={onLogged}
             />
           )}
         </AnimatePresence>
+        <AnimatePresence>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} />}</AnimatePresence>
       </div>
     );
   }
 
-  return <Frame title="MAP">{body}</Frame>;
+  return <Frame title="Silver Street">{body}</Frame>;
 }

@@ -413,7 +413,7 @@ export function CrewScreen() {
   else body = <Joined crew={crew.data} />;
 
   return (
-    <Frame title="CREW">
+    <Frame title="Crew">
       <div className="absolute inset-0 overflow-y-auto">{body}</div>
     </Frame>
   );

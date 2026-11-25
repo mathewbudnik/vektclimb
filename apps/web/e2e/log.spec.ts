@@ -60,22 +60,31 @@ async function tapTwo(page: Page) {
   const chips = sheet.locator('button[data-state]:not([aria-label*="ungraded"])');
   await chips.nth(0).click();
   await chips.nth(1).click();
-  await expect(sheet.getByRole('button', { name: 'LOG 2' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: 'Log 2 climbs' })).toBeEnabled();
   return sheet;
+}
+
+/** LOG → the tick moment → Continue, which starts the map payoff. */
+async function logAndContinue(page: Page, sheet: ReturnType<Page['getByRole']>) {
+  await sheet.getByRole('button', { name: 'Log 2 climbs' }).click();
+  const moment = page.locator('[data-tick-moment]');
+  await expect(moment).toBeVisible();
+  await moment.getByRole('button', { name: 'Continue' }).click();
+  await expect(moment).toHaveCount(0);
 }
 
 test.describe('geolocation granted at the gym', () => {
   test.use({ geolocation: SST, permissions: ['geolocation'] });
 
-  test('tap 2 chips, LOG → payoff plays, the sends sync and the banner clears', async ({ page }) => {
+  test('tap 2 climbs, LOG → tick moment → payoff plays, the sends sync and the banner clears', async ({ page }) => {
     const { posts } = await mockApi(page);
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await logAndContinue(page, sheet);
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
     await expect(sheet.locator('[data-log-result]')).toContainText('+200');
-    await expect(sheet.locator('[data-log-result]')).toContainText('02 SENT // SAVED');
+    await expect(sheet.locator('[data-log-result]')).toContainText('Saved');
     await expect(page.locator('[data-queue-banner]')).toBeHidden();
     await expect(page.locator('[data-payoff]')).toHaveCount(0); // ≤ 900 ms, then gone
     expect(posts).toHaveLength(1);
@@ -91,10 +100,10 @@ test('geolocation denied: an unverified notice, and no crash', async ({ page }) 
   const { posts } = await mockApi(page);
   await page.goto('/');
   const sheet = await tapTwo(page);
-  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  await logAndContinue(page, sheet);
 
   await expect(page.locator('[data-payoff]')).toBeVisible();
-  await expect(sheet.locator('[data-log-notice]')).toContainText('UNVERIFIED');
+  await expect(sheet.locator('[data-log-notice]')).toContainText('No territory: location');
   await expect(sheet.locator('[data-log-notice]')).toContainText('no territory');
   await expect(sheet.locator('[data-log-result]')).toContainText('+0');
   expect(posts[0]!.sends.every((s) => s.geo === null)).toBe(true);
@@ -110,11 +119,11 @@ test.describe('offline', () => {
     const sheet = await tapTwo(page);
     await context.setOffline(true);
     net.offline = true;
-    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await logAndContinue(page, sheet);
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
     await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
-    await expect(sheet.locator('[data-log-result]')).toContainText('QUEUED');
+    await expect(sheet.locator('[data-log-result]')).toContainText('Saved on this phone');
     expect(posts).toHaveLength(0);
 
     net.offline = false;
@@ -130,7 +139,7 @@ test('reduced motion: the payoff is a fade of the tally, the wall does not move'
   await mockApi(page);
   await page.goto('/');
   const sheet = await tapTwo(page);
-  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  await logAndContinue(page, sheet);
   const payoff = page.locator('[data-payoff]');
   await expect(payoff).toBeVisible();
   await expect(payoff.locator('svg')).toHaveCount(0);
@@ -146,7 +155,7 @@ test.describe('the app closes while the position is still coming', () => {
     const { posts } = await mockApi(page);
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await logAndContinue(page, sheet);
     await expect(page.locator('[data-payoff]')).toBeVisible();
     await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
     expect(posts).toHaveLength(0);
@@ -168,7 +177,7 @@ test.describe('one device, two players', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     net.offline = true; // /api/log unreachable, so u1's sends stay queued
-    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await logAndContinue(page, sheet);
     await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
 
     net.user = 'u2'; // someone else signs in on this phone
@@ -193,10 +202,10 @@ test.describe('the session expired', () => {
     net.status = 401;
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await logAndContinue(page, sheet);
     const banner = page.locator('[data-queue-banner]');
     await expect(banner).toContainText('2 SENDS WAITING TO SYNC');
     await expect(banner.getByRole('link', { name: 'SIGN IN TO SYNC' })).toBeVisible();
-    await expect(sheet.locator('[data-log-result]')).toContainText('QUEUED');
+    await expect(sheet.locator('[data-log-result]')).toContainText('Saved on this phone');
   });
 });

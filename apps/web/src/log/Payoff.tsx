@@ -43,7 +43,7 @@ type Props = {
 };
 
 /** Map-local dither tile for the flood (defined by GymMap; cells stay 2 px at any zoom). */
-const flood = (level: number) => `url(#map-vermilion-${Math.round(level)})`;
+const flood = (level: number) => `url(#map-cobalt-${Math.round(level)})`;
 
 export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
   const pull = useRef<SVGGElement>(null);

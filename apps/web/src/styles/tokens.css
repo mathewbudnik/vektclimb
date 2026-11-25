@@ -9,8 +9,11 @@
   --paper: oklch(96.35% 0.0067 97.35); /* #F4F3EE */
   --ink: oklch(19.13% 0 0); /* #141414 */
   --obsidian: oklch(18.31% 0.004 286); /* #121214 */
-  --vermilion: oklch(62.82% 0.2003 33.84); /* #E84A27 */
-  --cobalt: oklch(49.57% 0.1738 263.61); /* #2B59C3 */
+  /* 2026-11-24 reset: the old names now carry the new inks (DESIGN.md). cobalt = yours (indigo), vermilion = rivals (red). */
+  --vermilion: #F15060; /* red */
+  --cobalt: #6F00FF; /* indigo */
+  --indigo: #6F00FF;
+  --red: #F15060;
 
   /* Underdamped spring (k 1000, c 42) sampled to linear(): settles in ~290 ms with ~6 % overshoot. */
   --spring: linear(0, 0.126, 0.381, 0.638, 0.839, 0.969, 1.037, 1.06, 1.058, 1.044, 1.027, 1.013, 1.004, 0.999, 0.997, 0.996, 1);
@@ -53,14 +56,16 @@
   --color-obsidian: var(--obsidian);
   --color-vermilion: var(--vermilion);
   --color-cobalt: var(--cobalt);
+  --color-indigo: var(--indigo);
+  --color-red: var(--red);
   --color-bg: var(--bg);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-hair: var(--hair);
   --color-hair-strong: var(--hair-strong);
 
-  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, sans-serif;
-  --font-display: "Archivo Variable", "Archivo", ui-sans-serif, sans-serif;
+  --font-sans: "Chivo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Chivo", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   --radius-xs: 1px;

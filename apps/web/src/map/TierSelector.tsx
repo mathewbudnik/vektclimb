@@ -1,5 +1,4 @@
 import { TIERS } from '@vekt/shared/tiers';
-import { motion } from 'motion/react';
 import { pressFeedback } from '../design/haptics';
 import type { TierName } from './model';
 
@@ -11,12 +10,12 @@ type Props = {
   counts: Record<TierName, number>;
 };
 
-const SPRING = { type: 'spring', stiffness: 1000, damping: 42 } as const;
+const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-/** Four-position selector switch: the tier whose climbs and layers the map shows. */
+/** Strava's filter pills: which tier's climbs and territory the map shows. */
 export function TierSelector({ tier, onChange, bands, counts }: Props) {
   return (
-    <div role="radiogroup" aria-label="Tier" className="grid grid-cols-4 border border-hair-strong bg-bg">
+    <div role="radiogroup" aria-label="Tier" className="flex gap-2 overflow-x-auto">
       {TIERS.map((t) => {
         const on = t === tier;
         return (
@@ -25,22 +24,19 @@ export function TierSelector({ tier, onChange, bands, counts }: Props) {
             type="button"
             role="radio"
             aria-checked={on}
+            title={`${counts[t]} climbs`}
             onPointerDown={(e) => {
               e.stopPropagation();
               pressFeedback('tick');
             }}
             onClick={() => onChange(t)}
             className={[
-              'vekt-press relative flex h-12 flex-col items-center justify-center gap-0.5 border-l border-hair-strong px-1 first:border-l-0 lg:flex-row lg:gap-2 lg:px-3',
-              on ? 'text-bg' : 'text-fg',
+              'vekt-press flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] shadow-sm',
+              on ? 'border-fg bg-fg text-bg' : 'border-hair-strong bg-bg text-fg',
             ].join(' ')}
           >
-            {on && <motion.span layoutId="tier-on" transition={SPRING} aria-hidden="true" className="absolute inset-0 bg-fg" />}
-            <span className="vekt-display relative text-[17px] tracking-[0.02em] lg:text-[20px]">{t}</span>
-            <span className="vekt-mono relative text-[10px] leading-none whitespace-nowrap opacity-75 lg:text-[11px]">
-              {bands[t]}
-              <span className="hidden lg:inline"> // {String(counts[t]).padStart(3, '0')}</span>
-            </span>
+            <span className="font-bold">{label(t)}</span>
+            <span className={on ? 'opacity-80' : 'text-fg-muted'}>{bands[t]}</span>
           </button>
         );
       })}

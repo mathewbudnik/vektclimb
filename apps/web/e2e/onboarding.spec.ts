@@ -121,15 +121,15 @@ test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed 
   await expect(page.getByRole('link', { name: 'SIGN IN' })).toBeVisible();
 });
 
-test('wall sheet: signed out, LOG stays off and SIGN IN TO LOG goes to onboarding', async ({ page }) => {
+test('wall sheet: signed out, there is no log button and Sign in to log goes to onboarding', async ({ page }) => {
   await mockApi(page);
   await page.goto('/');
   const wall = page.locator('[data-layer="base"] [data-wall-id]').first();
   await wall.focus();
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('button', { name: /^LOG/ })).toBeDisabled();
-  await sheet.getByRole('link', { name: 'SIGN IN TO LOG' }).click();
+  await expect(sheet.locator('[data-log]')).toHaveCount(0);
+  await sheet.getByRole('link', { name: 'Sign in to log' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
 });
 
