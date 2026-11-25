@@ -1,7 +1,7 @@
 import type { GymPayload } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
-import { AnimatePresence, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
@@ -65,7 +65,13 @@ export function MapScreen() {
   }, [myTier]);
   const [selected, setSelected] = useState<string | null>(null);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
-  const [area, setArea] = useState<string | null>(null);
+  const [area, setAreaState] = useState<string | null>(null);
+  // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
+  const [zonesOpen, setZonesOpen] = useState(false);
+  const setArea = useCallback((id: string | null) => {
+    setAreaState(id);
+    if (id) setZonesOpen(true);
+  }, []);
   const close = useCallback(() => setSelected(null), []);
   /** The climb picked in the sheet; its tick lights on the wall. */
   const [picked, setPicked] = useState<string | null>(null);
@@ -147,6 +153,10 @@ export function MapScreen() {
 
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const offline = gym.isError || live.failed;
+  // Losing the connection puts the sheet up: the offline notice and its retry live there.
+  useEffect(() => {
+    if (offline) setZonesOpen(true);
+  }, [offline]);
   const retry = useCallback(() => void Promise.all([gym.refetch(), refetch()]), [gym.refetch, refetch]);
   const since = live.lastUpdate > 0 && gym.dataUpdatedAt > 0 ? Math.min(gym.dataUpdatedAt, live.lastUpdate) : gym.dataUpdatedAt || live.lastUpdate || null;
   const ready = Boolean(payload && derived && payload.walls.length > 0);
@@ -252,6 +262,7 @@ export function MapScreen() {
           selectedAreaId={area}
           onSelectArea={setArea}
           stale={offline}
+          sheetUp={zonesOpen && !wall}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
@@ -261,8 +272,23 @@ export function MapScreen() {
         </div>
         <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} />
         <AnimatePresence>
-          {!wall && (live.territory || offline) && (
+          {!wall && !zonesOpen && (live.territory || offline) && (
+            <motion.button
+              key="zones-open"
+              type="button"
+              data-open-zones
+              onClick={() => setZonesOpen(true)}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
+              className="vekt-press absolute left-3 bottom-3 z-10 min-h-11 rounded-full border border-hair-strong bg-bg px-5 text-[15px] font-semibold lg:left-8 lg:bottom-6"
+            >
+              Zones
+            </motion.button>
+          )}
+          {!wall && zonesOpen && (live.territory || offline) && (
             <GymSheet
+              onClose={() => setZonesOpen(false)}
               key="gym-sheet"
               gymName={payload.gym.name}
               tier={tier}

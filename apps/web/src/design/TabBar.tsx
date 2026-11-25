@@ -7,7 +7,7 @@ export type Theme = 'paper' | 'obsidian';
 /** Exactly four tabs (spec §4.2). Logging lives in the wall sheet, never here. */
 export const TABS = [
   { to: '/', label: 'Map', icon: 'map', theme: 'paper' },
-  { to: '/stack', label: 'Divisions', icon: 'ranking', theme: 'obsidian' },
+  { to: '/stack', label: 'Divisions', icon: 'ranking', theme: 'paper' },
   { to: '/crew', label: 'Crew', icon: 'crew', theme: 'paper' },
   { to: '/profile', label: 'You', icon: 'you', theme: 'paper' },
 ] as const satisfies readonly { to: string; label: string; icon: IconName; theme: Theme }[];

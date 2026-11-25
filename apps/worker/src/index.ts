@@ -5,6 +5,8 @@ import { GymRoom } from './gym-room';
 import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
+import { leagueRoutes } from './routes/league';
+import { ensureWeek } from './league';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
 import { reactionRoutes } from './routes/reactions';
@@ -36,6 +38,7 @@ app.use('/api/*', originCheck);
 
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);
+app.route('/api/gyms', leagueRoutes);
 app.route('/api/me', meRoutes);
 app.route('/api/log', logRoutes);
 app.route('/api/fa-name', faRoutes);
@@ -51,6 +54,10 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? getAuth(c).handler(c.req.raw) : c.json({ error: 'not_found' }, 404),
 );
 
-const scheduled: ExportedHandlerScheduledHandler<Env> = async () => {};
+// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily).
+const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
+  const { results } = await env.DB.prepare('SELECT id FROM gyms').all<{ id: string }>();
+  for (const g of results) await ensureWeek(env.DB, g.id, controller.scheduledTime);
+};
 
 export default { fetch: app.fetch, scheduled };

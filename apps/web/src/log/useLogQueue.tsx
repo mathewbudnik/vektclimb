@@ -6,6 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PROFILE_KEY } from '../profile/useProfile';
+import { LEAGUE_KEY } from '../stack/useLeague';
 import { ME_KEY, useMe } from '../session';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 
@@ -107,6 +108,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       if (res) {
         qc.invalidateQueries({ queryKey: ME_KEY }); // the tier may have moved
         qc.invalidateQueries({ queryKey: PROFILE_KEY }); // XP, level and history on You
+        qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
       }
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;

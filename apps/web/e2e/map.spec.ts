@@ -68,6 +68,10 @@ function bigWall() {
   return gym.walls.find((w) => w.name === 'Arch') ?? gym.walls[0]!;
 }
 
+
+/** The map opens with the whole gym in view; the zones sheet comes up from its button. */
+const openZones = (page: Page) => page.locator('[data-open-zones]').click();
+
 test('the map renders the SST walls from the API', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
@@ -383,6 +387,7 @@ test('first of the month shows every wall open', async ({ page }) => {
   })());
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: withSets(sets) }));
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await page.getByRole('radio', { name: /Core/ }).click();
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet.getByText('December starts today, so every wall in Tier 2 is open. Send any V3 or V4 to take its wall.')).toBeVisible({ timeout: 10_000 });
@@ -927,10 +932,27 @@ test('the map screen carries no drafting chrome: plain tier names, no // and no 
 const BIG = 'sst-r4487'; // Zones 6–12: Ana holds 4 of 7, your crew 1
 const stageView = (page: Page) => page.locator('[data-layer="base"] > g').getAttribute('transform');
 
-test('the gym sheet opens with the map: the sentence, one row per area, in plain type', async ({ page }) => {
+test('the map opens whole; the Zones button brings up the sheet and its X closes it again', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-gym-sheet]')).toHaveCount(0); // the whole map first
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
+  const sheet = page.locator('[data-gym-sheet]');
+  await expect(sheet).toBeVisible();
+  await page.getByRole('button', { name: 'Close zones' }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.locator('[data-open-zones]').click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('[data-area-row]')).toHaveCount(regionIds.length);
+});
+
+test('the Zones button opens the gym sheet: the sentence, one row per area, in plain type', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading')).toHaveText(gym.gym.name);
@@ -989,6 +1011,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await page.waitForTimeout(400);
   const before = await stageView(page);
@@ -1054,6 +1077,7 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   await page.locator('[data-area-row="sst-r4488"]').click();
   const rows = page.locator('[data-area-wall]');
@@ -1083,6 +1107,7 @@ test('the wall sheet names the area in its area line, and a pooled wall in its r
   const pooled = layer('Zone 7', 'BASE', 'Ana', { unitKind: 'region', unit: BIG, key: `${BIG}:BASE` });
   await mockAreas(page, [pooled]);
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await page.locator(`[data-area-row="${BIG}"]`).click();
   await page.locator(`[data-area-wall="${wallsIn(BIG)[0]!.id}"]`).click();
   const wall = page.getByRole('dialog');
@@ -1094,6 +1119,7 @@ test('signed out, the gym and area sheets use names only', async ({ page }) => {
   await mockCrew(page, null);
   await mockAreas(page);
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet.locator('[data-gym-line]')).toHaveText(/^Ana holds the gym with 6 walls to Low Tide's 5\./);
   await expect(sheet).not.toContainText(/\byou(r)?\b/i);
@@ -1157,6 +1183,7 @@ test('reduced motion: the area glide is instant and the sheet swap is a 150 ms o
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await page.waitForTimeout(400);
   const before = await stageView(page);
@@ -1191,6 +1218,7 @@ test('a territory message on the live socket updates the gym sheet and the area 
   await page.unroute('**/api/gyms/sst/live');
   await page.routeWebSocket('**/api/gyms/sst/live', (r) => (ws = r));
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const line = page.locator('[data-gym-line]');
   await expect(line).toContainText("Ana holds the gym with 6 walls to your crew's 5.");
   const { territoryState } = await import('./areas.fixture');
@@ -1292,6 +1320,7 @@ test('the offline notice lives in a status region that was there before it', asy
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await waitForMapReady(page);
   const slot = page.locator('[data-offline-slot]').first();
   await expect(slot).toHaveAttribute('role', 'status');

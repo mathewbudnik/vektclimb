@@ -3,7 +3,10 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
@@ -16,7 +19,8 @@
     "db:migrate:remote": "npm run db:migrate:remote -w apps/worker",
     "snapshot:import": "tsx tools/import-snapshot.ts",
     "zones:import": "tsx tools/import-zones.ts",
-    "mapflow:import": "tsx tools/import-mapflow.ts"
+    "mapflow:import": "tsx tools/import-mapflow.ts",
+    "demo:league": "tsx tools/demo-league.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

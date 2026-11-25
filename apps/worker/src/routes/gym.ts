@@ -40,7 +40,7 @@ type ClimbRow = {
   pin_y: number;
 };
 
-const gymBySlug = (db: D1Database, slug: string) =>
+export const gymBySlug = (db: D1Database, slug: string) =>
   db.prepare('SELECT id, slug, name, config_json, floor_lines_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
 
 // The wall's current set is its newest non-archived one; none means the wall is stripped.

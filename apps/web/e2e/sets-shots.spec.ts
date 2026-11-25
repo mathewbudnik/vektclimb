@@ -49,7 +49,7 @@ async function setup(page: Page, path = '/') {
   await page.route('**/api/gyms/sst', (r) => json(r, gym));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: LAYERS, asOf: Date.now() }));
   await page.route('**/api/me', (r) =>
-    json(r, { id: 'u1', displayName: 'Moss Back', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null }),
+    json(r, { id: 'u1', displayName: 'Moss Back', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } }),
   );
   await page.route('**/api/recap', (r) => json(r, { recaps: [{ setId: 'set-z3', wallId: z3, endedAt: Date.now() - 5 * 86_400_000 }] }));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());

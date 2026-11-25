@@ -60,7 +60,21 @@ type Props = {
   firstDay?: { month: string; band: string; fresh: { wall: GymWall; n: number }[] };
   /** The map's load-in is still running: the sheet's text waits, then follows with a slower stagger. */
   hold?: boolean;
+  /** Closes the sheet so the whole map shows; the screen offers a button to bring it back. */
+  onClose?: () => void;
 };
+
+/** The sheet's X, the same mark as the wall sheet's. */
+function CloseSheet({ onClose }: { onClose?: () => void }) {
+  if (!onClose) return null;
+  return (
+    <button type="button" aria-label="Close zones" data-close-zones onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">
+      <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+        <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </button>
+  );
+}
 
 /** The first reveal after the load-in uses the load-in's timing (250 ms, 60 ms apart). */
 const Slow = createContext(false);
@@ -124,7 +138,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, onWall, offline, firstDay, reduced }: Props & { reduced: boolean }) {
+function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, onWall, offline, firstDay, reduced, onClose }: Props & { reduced: boolean }) {
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
   const tierNo = TIERS.indexOf(tier) + 1;
@@ -133,11 +147,14 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
-          {territory && (
-            <p data-month className="shrink-0 pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
-              Tier {tierNo}, {monthName(territory.gym.endsAt, timeZone)}
-            </p>
-          )}
+          <div className="flex shrink-0 items-start">
+            {territory && (
+              <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
+                Tier {tierNo}, {monthName(territory.gym.endsAt, timeZone)}
+              </p>
+            )}
+            <CloseSheet onClose={onClose} />
+          </div>
         </div>
         <OfflineSlot>
           {offline && (
@@ -194,7 +211,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
   );
 }
 
-function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced }: Props & { areaId: string; reduced: boolean }) {
+function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose }: Props & { areaId: string; reduced: boolean }) {
   const area = territory?.areas.find((a) => a.regionId === areaId);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
@@ -204,9 +221,12 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
     <>
       <header className="shrink-0 px-4 pt-1 pb-2 lg:px-6 lg:pt-4">
         <OfflineSlot>{offline && <OfflineNotice short since={offline.since} onRetry={offline.onRetry} />}</OfflineSlot>
-        <button type="button" data-all-areas onClick={() => onArea(null)} className={`${TEXT_ACTION} -ml-2`}>
-          All areas
-        </button>
+        <div className="flex items-center justify-between">
+          <button type="button" data-all-areas onClick={() => onArea(null)} className={`${TEXT_ACTION} -ml-2`}>
+            All areas
+          </button>
+          <CloseSheet onClose={onClose} />
+        </div>
         <h2 ref={heading} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
           {area ? areaName(area.name) : 'Area'}
         </h2>

@@ -3,6 +3,8 @@ import { StyleConfigSchema, STYLE_NAMES, type Me, type Profile, type StyleName }
 import { Hono } from 'hono';
 import * as z from 'zod';
 import { DisplayName, requirePlayer, requireUser } from '../auth';
+import { gradeBadges } from '../grade';
+import { gymLeague } from '../league';
 import type { Env } from '../index';
 
 const GYM_SLUG = 'sst'; // pilot: one gym
@@ -26,6 +28,9 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
   ]);
+  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
+  const g = gym ? await gymLeague(db, gym.id) : null;
+  const grade = gym && g ? (await gradeBadges(db, gym.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
   const me: Me = {
     id: u.id,
     displayName: u.displayName,
@@ -34,6 +39,7 @@ meRoutes.get('/', async (c) => {
     tier: tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE', provisional: true },
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
+    grade,
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);

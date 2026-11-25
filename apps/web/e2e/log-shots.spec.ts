@@ -28,6 +28,7 @@ async function setup(page: Page, opts: { offline?: () => boolean } = {}) {
       tier: { tier: 'CORE', provisional: false },
       kaya: { linked: false },
       crewId: null,
+      grade: { consistent: null, hardest: null },
     }),
   );
   await page.route('**/api/log', (r) => {
@@ -109,6 +110,7 @@ test("shot another player's sends", async ({ page }) => {
       tier: { tier: 'BASE', provisional: true },
       kaya: { linked: false },
       crewId: null,
+      grade: { consistent: null, hardest: null },
     }),
   );
   await page.reload();

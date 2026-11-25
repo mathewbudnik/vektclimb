@@ -71,6 +71,13 @@
       "when": 1795718573723,
       "tag": "0009_map_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795804973723,
+      "tag": "0010_league",
+      "breakpoints": true
     }
   ]
 }

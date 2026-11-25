@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { STYLE_NAMES, type Profile, type StyleName } from '@vekt/shared';
+import { STYLE_NAMES, type GradeBadge, type Profile, type StyleName } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { NameIt } from '../profile/NameIt';
@@ -123,7 +123,7 @@ function Retry({ what, onRetry }: { what: string; onRetry: () => void }) {
   );
 }
 
-function Signed({ name, tier, provisional, profile }: { name: string; tier: string; provisional: boolean; profile: Profile }) {
+function Signed({ name, tier, provisional, profile, grade }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge }) {
   const [selected, setSelected] = useState<StyleName | null>(null);
   const { level, xpToNext, styles, titles, banners, faNames, faRights, history } = profile;
   const lvl = levelSentence(tier, provisional, level, xpToNext);
@@ -131,6 +131,17 @@ function Signed({ name, tier, provisional, profile }: { name: string; tier: stri
     <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-3 lg:col-span-4">
         <p className="text-[28px] leading-[1.1] font-semibold">{name}</p>
+        {/* Grade badge, as Kaya's Climbing Level: the grade you send consistently, then your hardest. */}
+        <p className="flex items-baseline gap-3 text-[17px]">
+          <span data-grade-badge className="rounded-sm border border-hair-strong px-2 font-semibold tabular-nums">
+            {grade.consistent == null ? 'New' : `V${grade.consistent}`}
+          </span>
+          {grade.hardest != null && (
+            <span data-grade-hardest className="text-fg-muted">
+              Hardest V{grade.hardest}
+            </span>
+          )}
+        </p>
         <p data-level className="text-[17px] leading-[1.4] tabular-nums">
           {lvl.lead}
           {lvl.next && (
@@ -277,7 +288,7 @@ export function ProfileScreen() {
     );
   } else if (profile.isError) body = <Retry what="your profile" onRetry={() => void profile.refetch()} />;
   else if (!profile.data) body = <p className={`${note} p-4`} aria-busy="true">Reading your profile.</p>;
-  else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} />;
+  else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} />;
 
   return (
     <Frame title="You">

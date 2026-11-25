@@ -42,20 +42,26 @@ export function d1(db: DatabaseSync): D1Database {
     };
     return s;
   };
+  let queue: Promise<unknown> = Promise.resolve();
   return {
     prepare: (sql: string) => stmt(sql),
     // Like D1, a batch is one transaction: any failing statement rolls the whole batch back.
-    batch: async (stmts: { run: () => Promise<unknown>; all: () => Promise<unknown> }[]) => {
-      const out = [];
-      db.exec('BEGIN');
-      try {
-        for (const s of stmts) out.push(await s.all());
-        db.exec('COMMIT');
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
-      return out;
+    // Batches run one at a time, as D1 does, so two in flight never nest a transaction.
+    batch: (stmts: { run: () => Promise<unknown>; all: () => Promise<unknown> }[]) => {
+      const run = queue.then(async () => {
+        const out = [];
+        db.exec('BEGIN');
+        try {
+          for (const s of stmts) out.push(await s.all());
+          db.exec('COMMIT');
+        } catch (e) {
+          db.exec('ROLLBACK');
+          throw e;
+        }
+        return out;
+      });
+      queue = run.catch(() => undefined);
+      return run;
     },
   } as unknown as D1Database;
 }

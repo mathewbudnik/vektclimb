@@ -57,8 +57,8 @@ describe('LogButton', () => {
 
 describe('tab paths', () => {
   it('treats trailing slashes as the same route', () => {
-    expect(themeForPath('/stack/')).toBe('obsidian');
-    expect(themeForPath('/stack')).toBe('obsidian');
+    expect(themeForPath('/stack/')).toBe('paper');
+    expect(themeForPath('/stack')).toBe('paper');
     expect(isTabActive('/crew/', '/crew')).toBe(true);
     expect(isTabActive('/', '/')).toBe(true);
     expect(isTabActive('/crew', '/')).toBe(false);

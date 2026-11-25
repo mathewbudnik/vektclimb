@@ -74,21 +74,26 @@ export function territorySummary(args: {
 }
 
 /** Wall-clock parts of an instant in a zone. */
-function partsIn(ms: number, timeZone: string) {
+export function partsIn(ms: number, timeZone: string) {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
   const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, Number(x.value)]));
   return { y: p.year!, m: p.month!, d: p.day!, h: p.hour!, mi: p.minute!, s: p.second! };
 }
 
-/** The instant at which a zone's wall clock reads midnight on y-m-1 (m is 1-based). */
-function midnightOfFirst(y: number, m: number, timeZone: string): number {
-  const wall = Date.UTC(y, m - 1, 1);
+/** The instant at which a zone's wall clock reads midnight on y-m-d (m is 1-based; d may overflow the month). */
+export function localMidnight(y: number, m: number, d: number, timeZone: string): number {
+  const wall = Date.UTC(y, m - 1, d);
   let guess = wall;
   for (let i = 0; i < 3; i++) {
     const p = partsIn(guess, timeZone);
     guess += wall - Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s);
   }
   return guess;
+}
+
+/** The instant at which a zone's wall clock reads midnight on y-m-1 (m is 1-based). */
+function midnightOfFirst(y: number, m: number, timeZone: string): number {
+  return localMidnight(y, m, 1, timeZone);
 }
 
 /**

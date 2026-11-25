@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { board } from './fixtures/league';
 import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './crew.fixture';
 import { ME as PROFILE_ME, ZERO_PROFILE, mockProfile } from './profile.fixture';
 
@@ -25,7 +26,7 @@ test('navigation moves between tabs and sets the route theme', async ({ page }) 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 
   const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
-    Divisions: { path: '/stack', theme: 'obsidian' },
+    Divisions: { path: '/stack', theme: 'paper' },
     Crew: { path: '/crew', theme: 'paper' },
     You: { path: '/profile', theme: 'paper' },
     Map: { path: '/', theme: 'paper' },
@@ -42,7 +43,7 @@ test('navigation moves between tabs and sets the route theme', async ({ page }) 
 test('deep links render the right tab', async ({ page }) => {
   await page.goto('/stack');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Divisions');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'obsidian');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 });
 
 test('shell has no drafting chrome, and everything is set in Chivo', async ({ page }) => {
@@ -111,7 +112,11 @@ test('no drafting tells on any screen', async ({ page }) => {
   };
   const states: [string, string, () => Promise<void>, string, (() => Promise<void>)?][] = [
     ['map', '/', async () => { await mockCrew(page, ME); await mapStack(); }, '[data-layer="base"] [data-wall-id]'],
-    ['stack', '/stack', async () => { await mockCrew(page, ME); await mapStack(); }, '[data-tally]'],
+    ['stack', '/stack', async () => {
+      await mockCrew(page, ME);
+      await mapStack();
+      await page.route('**/api/gyms/sst/league?*', (r) => r.fulfill(json(board())));
+    }, '[data-board]'],
     ['crew, none', '/crew', async () => { await mockCrew(page, ME); }, '[data-crew-form]'],
     ['crew, joined', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-crew-score]'],
     ['crew, feed', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-item]'],

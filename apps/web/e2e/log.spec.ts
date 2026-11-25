@@ -26,6 +26,7 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
       tier: { tier: 'BASE', provisional: true },
       kaya: { linked: false },
       crewId: null,
+      grade: { consistent: null, hardest: null },
     }),
   );
   await page.route('**/api/log', (r) => {

@@ -182,7 +182,7 @@ export const xpLedger = sqliteTable(
     refId: text('ref_id').notNull(), // ascent id or bank_event id
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('xp_ledger_user_idx').on(t.userId)],
+  (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt)],
 );
 
 // ---------- social / progression ----------
@@ -393,4 +393,26 @@ export const layerEvents = sqliteTable(
     at: integer('at').notNull(),
   },
   (t) => [index('layer_events_user_idx').on(t.userId, t.at), index('layer_events_gym_idx').on(t.gymId, t.at)],
+);
+
+// Divisions league (spec 2026-11-25): one row per player per gym week. Floors are stored; scores are
+// summed live from xp_ledger. `result`, `final_rank` and `final_veks` are written once, when the week closes.
+export const leagueMembers = sqliteTable(
+  'league_members',
+  {
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    weekStart: integer('week_start').notNull(),
+    userId: text('user_id').notNull().references(() => players.id),
+    floor: integer('floor').notNull(),
+    groupNo: integer('group_no').notNull(),
+    result: text('result', { enum: ['up', 'stay', 'down'] }),
+    finalRank: integer('final_rank'),
+    finalVeks: integer('final_veks'),
+    seenAt: integer('seen_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gymId, t.weekStart, t.userId] }),
+    index('league_members_group_idx').on(t.gymId, t.weekStart, t.floor, t.groupNo),
+    index('league_members_user_idx').on(t.userId, t.weekStart),
+  ],
 );

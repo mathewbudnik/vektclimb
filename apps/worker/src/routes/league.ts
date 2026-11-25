@@ -1,0 +1,134 @@
+// Divisions league: GET /api/gyms/:slug/league and POST /api/gyms/:slug/league/seen (spec 2026-11-25).
+import { moves, rank, weekOf } from '@vekt/engine';
+import { GymSlugSchema, type LeagueBoard, type LeagueRow } from '@vekt/shared';
+import { Hono, type Context } from 'hono';
+import { requirePlayer } from '../auth';
+import { gradeBadges } from '../grade';
+import type { Env } from '../index';
+import { ensureWeek, gymLeague, standings } from '../league';
+import { gymBySlug } from './gym';
+
+export const leagueRoutes = new Hono<{ Bindings: Env }>();
+
+type MemberRow = { user_id: string; floor: number; group_no: number; result: 'up' | 'stay' | 'down' | null; final_rank: number | null; final_veks: number | null; seen_at: number | null };
+const after = (r: Pick<MemberRow, 'floor' | 'result'>) => r.floor + (r.result === 'up' ? 1 : r.result === 'down' ? -1 : 0);
+
+/** The signed-in player, or null when signed out or before the profile gate. */
+async function viewer(c: Context<{ Bindings: Env }>) {
+  try {
+    return await requirePlayer(c);
+  } catch {
+    return null;
+  }
+}
+
+leagueRoutes.get('/:slug/league', async (c) => {
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const gym = await gymBySlug(c.env.DB, slug.data);
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  const db = c.env.DB;
+  const now = Date.now();
+  await ensureWeek(db, gym.id, now);
+  const g = (await gymLeague(db, gym.id))!;
+  const cur = weekOf(now, g.tz);
+  const prev = weekOf(cur.start - 1, g.tz);
+  const last = c.req.query('week') === 'last';
+  const week = last ? prev : cur;
+  const user = await viewer(c);
+
+  const mine = user
+    ? await db
+        .prepare('SELECT week_start, floor, group_no, result, final_rank, final_veks, seen_at FROM league_members WHERE gym_id = ? AND user_id = ? AND week_start IN (?, ?)')
+        .bind(gym.id, user.id, cur.start, prev.start)
+        .all<MemberRow & { week_start: number }>()
+    : null;
+  const mineNow = mine?.results.find((r) => r.week_start === cur.start);
+  const minePrev = mine?.results.find((r) => r.week_start === prev.start);
+  const mineIn = last ? minePrev : mineNow;
+  const top = g.L.floors.length - 1;
+  const stats = user
+    ? await db
+        .prepare(`SELECT MAX(floor + COALESCE(result = 'up', 0)) AS max_floor,
+                  (SELECT floor + (result = 'up') - (result = 'down') FROM league_members WHERE gym_id = ?1 AND user_id = ?2 AND week_start < ?3 ORDER BY week_start DESC LIMIT 1) AS back
+                  FROM league_members WHERE gym_id = ?1 AND user_id = ?2`)
+        .bind(gym.id, user.id, cur.start)
+        .first<{ max_floor: number | null; back: number | null }>()
+    : null;
+  const myFloor = mineNow?.floor ?? (stats?.back != null ? Math.min(top, Math.max(0, stats.back)) : null);
+
+  const asked = Number(c.req.query('floor'));
+  const floor = Number.isInteger(asked) && asked >= 0 && asked <= top ? asked : (mineIn?.floor ?? myFloor ?? 0);
+  const groupNo =
+    mineIn && mineIn.floor === floor
+      ? mineIn.group_no
+      : ((
+          await db
+            .prepare('SELECT MIN(group_no) AS g FROM league_members WHERE gym_id = ? AND week_start = ? AND floor = ?')
+            .bind(gym.id, week.start, floor)
+            .first<{ g: number | null }>()
+        )?.g ?? null);
+
+  const { results: members } =
+    groupNo == null
+      ? { results: [] as (MemberRow & { display_name: string })[] }
+      : await db
+          .prepare(`SELECT m.user_id, m.floor, m.group_no, m.result, m.final_rank, m.final_veks, m.seen_at, p.display_name
+                    FROM league_members m JOIN players p ON p.id = m.user_id
+                    WHERE m.gym_id = ? AND m.week_start = ? AND m.floor = ? AND m.group_no = ?`)
+          .bind(gym.id, week.start, floor, groupNo)
+          .all<MemberRow & { display_name: string }>();
+  const ids = members.map((m) => m.user_id);
+  const [scores, grades] = await Promise.all([standings(db, gym.id, week.start, week.endsAt, ids), gradeBadges(db, gym.id, ids, now, g.cfg)]);
+  const byId = new Map(members.map((m) => [m.user_id, m]));
+  const order = last
+    ? [...members].sort((a, b) => (a.final_rank ?? 1e9) - (b.final_rank ?? 1e9)).map((m) => m.user_id)
+    : rank(ids.map((id) => ({ userId: id, veks: scores.get(id)?.veks ?? 0, reachedAt: scores.get(id)?.reachedAt ?? Infinity }))).map((s) => s.userId);
+  const rows: LeagueRow[] = order.map((id, i) => {
+    const m = byId.get(id)!;
+    return {
+      rank: last ? (m.final_rank ?? i + 1) : i + 1,
+      userId: id,
+      displayName: m.display_name,
+      grade: grades.get(id)!,
+      sends: scores.get(id)?.sends ?? 0,
+      veks: last ? (m.final_veks ?? 0) : (scores.get(id)?.veks ?? 0),
+      result: last ? m.result : null,
+    };
+  });
+  const { up, down } = moves(rows.length, floor, g.L);
+  const myRank = user ? (rows.find((r) => r.userId === user.id)?.rank ?? null) : null;
+
+  const out: LeagueBoard = {
+    gym: gym.slug,
+    week: last ? 'last' : 'this',
+    floor,
+    floors: g.L.floors,
+    up,
+    down,
+    endsAt: cur.endsAt,
+    rows,
+    me: user && myFloor != null ? { floor: myFloor, maxFloor: Math.max(myFloor, Math.min(top, stats?.max_floor ?? 0)), rank: myRank } : null,
+    lastResult:
+      minePrev?.result && minePrev.seen_at == null
+        ? { fromFloor: minePrev.floor, toFloor: after(minePrev), rank: minePrev.final_rank ?? 0, veks: minePrev.final_veks ?? 0, result: minePrev.result }
+        : null,
+  };
+  c.header('Cache-Control', 'no-store');
+  return c.json(out);
+});
+
+leagueRoutes.post('/:slug/league/seen', async (c) => {
+  const user = await requirePlayer(c);
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const gym = await gymBySlug(c.env.DB, slug.data);
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  const g = (await gymLeague(c.env.DB, gym.id))!;
+  const now = Date.now();
+  const prev = weekOf(weekOf(now, g.tz).start - 1, g.tz);
+  await c.env.DB.prepare('UPDATE league_members SET seen_at = ? WHERE gym_id = ? AND user_id = ? AND week_start = ? AND seen_at IS NULL')
+    .bind(now, gym.id, user.id, prev.start)
+    .run();
+  return c.json({ ok: true });
+});

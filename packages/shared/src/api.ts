@@ -160,6 +160,9 @@ export type LiveMessage =
  * GET /api/me: the signed-in user. `profileComplete` false means onboarding hasn't saved a
  * display name and birth year (13+) yet; `displayName` is then '' or the preview name.
  */
+/** A climber's grade badge (Kaya's Climbing Level): 4th-hardest send in 60 days, and hardest ever. */
+export const GradeBadgeSchema = z.object({ consistent: z.number().int().nullable(), hardest: z.number().int().nullable() });
+
 export const MeSchema = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -168,12 +171,47 @@ export const MeSchema = z.object({
   tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
   kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
   crewId: z.string().nullable(),
+  grade: GradeBadgeSchema,
 });
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */
 export const ProvidersSchema = z.object({ google: z.boolean(), magicLink: z.boolean(), preview: z.boolean() });
 
 export type Me = z.infer<typeof MeSchema>;
+export type GradeBadge = z.infer<typeof GradeBadgeSchema>;
+
+// ---------- GET /api/gyms/:slug/league (Divisions league, spec 2026-11-25) ----------
+
+const LeagueResultSchema = z.enum(['up', 'stay', 'down']);
+
+export const LeagueRowSchema = z.object({
+  rank: z.number().int(),
+  userId: z.string(),
+  displayName: z.string(),
+  grade: GradeBadgeSchema,
+  sends: z.number().int(),
+  veks: z.number().int(),
+  /** Last week only: where the row went. Null this week. */
+  result: LeagueResultSchema.nullable(),
+});
+
+export const LeagueBoardSchema = z.object({
+  gym: z.string(),
+  week: z.enum(['this', 'last']),
+  floor: z.number().int(),
+  floors: z.array(z.string()),
+  up: z.number().int(),
+  down: z.number().int(),
+  endsAt: z.number(),
+  rows: z.array(LeagueRowSchema),
+  /** Null when signed out or not in the league yet. */
+  me: z.object({ floor: z.number().int(), maxFloor: z.number().int(), rank: z.number().int().nullable() }).nullable(),
+  /** Last week's outcome, until the result screen is seen. */
+  lastResult: z.object({ fromFloor: z.number().int(), toFloor: z.number().int(), rank: z.number().int(), veks: z.number().int(), result: LeagueResultSchema }).nullable(),
+});
+
+export type LeagueRow = z.infer<typeof LeagueRowSchema>;
+export type LeagueBoard = z.infer<typeof LeagueBoardSchema>;
 export type Providers = z.infer<typeof ProvidersSchema>;
 
 // ---------- POST /api/log (spec §4.3, §5.10, §7.2) ----------

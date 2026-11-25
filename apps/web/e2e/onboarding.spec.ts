@@ -25,6 +25,7 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
           tier: { tier: 'BASE', provisional: true },
           kaya: { linked: false },
           crewId: null,
+          grade: { consistent: null, hardest: null },
         })
       : json(r, { error: 'unauthorized' }, 401),
   );

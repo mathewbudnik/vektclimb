@@ -1,47 +1,43 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { GymPayload, LayerStateDTO, LiveMessage } from '@vekt/shared';
+import type { LeagueBoard } from '@vekt/shared';
+import { board, rows } from './fixtures/league';
 
-// STACK: four tier planes from the gym footprint, one sentence for the focused tier, live updates. All data is mocked.
+// DIVISIONS: five league floors as 3D slabs of the gym, and the weekly league board. All data is mocked.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
-const gym = JSON.parse(fixture) as GymPayload;
-const wallId = (name: string) => gym.walls.find((w) => w.name === name)!.id;
 
-const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null };
-const layer = (name: string, tier: LayerStateDTO['tier'], holder: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
-  key: `${wallId(name)}:${tier}`, unit: wallId(name), unitKind: 'wall', tier,
-  holder: { userId: holder, displayName: `${holder} Climber` }, heldPct: 0.5, contested: false, fading: false, standings: [], ...o,
-});
-const LAYERS = [
-  layer('Arch', 'CORE', 'me', { heldPct: 0.64 }),
-  layer('Portside', 'CORE', 'me', { heldPct: 0.41, contested: true }),
-  layer('Zone 1', 'CORE', 'bo', { heldPct: 0.9, fading: true }),
-  layer('Zone 2', 'BASE', 'me', { heldPct: 0.99 }),
-];
+const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } };
 
-async function serve(page: Page, signedIn = true, layers = LAYERS) {
+type Q = { floor: string | null; week: string | null };
+/** Serve the gym, /api/me and the league; `league` answers each board request from its query. */
+async function serve(page: Page, signedIn = true, league: (q: Q) => LeagueBoard = () => board()) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
-  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers, asOf: Date.now() }) }));
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
+  await page.route('**/api/gyms/sst/league?*', (r) => {
+    const u = new URL(r.request().url());
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify(league({ floor: u.searchParams.get('floor'), week: u.searchParams.get('week') })) });
+  });
+  await page.route('**/api/gyms/sst/league', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(league({ floor: null, week: null })) }));
   await page.route('**/api/me', (r) =>
     signedIn ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }) : r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }),
   );
 }
 
-test('four planes; your tier is focused; tapping CORE focuses it', async ({ page }) => {
-  await serve(page, true);
+test('five floors render and yours is current', async ({ page }) => {
+  await serve(page);
   await page.goto('/stack');
-  await expect(page.locator('[data-plane]')).toHaveCount(4);
-  await expect(page.locator('[data-plane="CORE"]')).toHaveAttribute('aria-current', 'true');
-  await page.locator('[data-plane="BASE"] [data-hit]').click();
-  await expect(page.locator('[data-plane="BASE"]')).toHaveAttribute('aria-current', 'true');
-  await expect(page.locator('[data-plane="CORE"]')).not.toHaveAttribute('aria-current');
-  await page.locator('[data-plane="CORE"] [data-hit]').click();
-  await expect(page.locator('[data-plane="CORE"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-plane]')).toHaveCount(5);
+  await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-label', 'Gold');
+  // Floors above your highest print grey.
+  await expect(page.locator('[data-plane="3"] [data-reached]')).toHaveCount(0);
+  await expect(page.locator('[data-plane="1"] [data-reached]')).toHaveCount(1);
 });
 
 test('planes carry no blur or glow', async ({ page }) => {
-  await serve(page, true);
+  await serve(page);
   await page.goto('/stack');
+  await expect(page.locator('[data-plane]')).toHaveCount(5);
   const styles = await page.locator('[data-plane]').evaluateAll((els) =>
     els.flatMap((el) => [el, ...el.querySelectorAll('*')]).map((e) => { const s = getComputedStyle(e); return [s.filter, s.boxShadow]; }),
   );
@@ -51,58 +47,102 @@ test('planes carry no blur or glow', async ({ page }) => {
   }
 });
 
-test('signed in: one sentence for the focused tier; a live diff updates it', async ({ page }) => {
-  await serve(page, true);
-  let ws: WebSocketRoute | undefined;
-  await page.routeWebSocket('**/api/gyms/sst/live', (s) => {
-    ws = s;
-    s.send(JSON.stringify({ type: 'snapshot', layers: LAYERS, asOf: Date.now() } satisfies LiveMessage));
-  });
+test('the board shows the rule line, the zone lines and your pass line', async ({ page }) => {
+  await serve(page);
   await page.goto('/stack');
-  await expect(page.locator('[data-tally]')).toHaveText('In Core you hold two of the three held walls, your strongest at 64%, with one contested and one fading.');
-  const before = LAYERS[2]!;
-  const after = { ...before, holder: { userId: 'me', displayName: 'Mat' }, heldPct: 0.88, fading: false };
-  ws!.send(JSON.stringify({ type: 'diff', diffs: [{ key: before.key, before, after, flipped: true }] } satisfies LiveMessage));
-  await expect(page.locator('[data-tally]')).toHaveText('In Core you hold all three held walls, your strongest at 88%, with one contested.');
+  await expect(page.getByRole('heading', { name: 'Gold league' })).toBeVisible();
+  await expect(page.locator('[data-countdown]')).toHaveText('3 days left');
+  await expect(page.locator('[data-rule]')).toHaveText('Top 4 go up to Sapphire');
+  await expect(page.locator('[data-row]')).toHaveCount(12);
+  await expect(page.locator('[data-zone="up"]')).toHaveText('Top 4 go up to Sapphire');
+  await expect(page.locator('[data-zone="down"]')).toHaveText('Bottom 3 drop to Silver');
+  // Zone lines sit after rank 4 and before rank 10.
+  const order = await page.locator('[data-row], [data-zone]').evaluateAll((els) => els.map((e) => e.getAttribute('data-zone') ?? e.getAttribute('data-rank')));
+  expect(order.slice(3, 6)).toEqual(['4', 'up', '5']);
+  expect(order.slice(9, 12)).toEqual(['9', 'down', '10']);
+  const mine = page.locator('[data-me-row]');
+  await expect(mine).toContainText('Mat');
+  await expect(mine).toContainText('175 veks');
+  await expect(page.locator('[data-pass]')).toHaveText('26 veks to pass Bo');
+  await expect(page.locator('[data-row="p1"]')).toContainText('V6');
+  await expect(page.locator('[data-row="p1"]')).toContainText('Hardest V7');
+  await expect(page.locator('[data-row="p4"]')).toContainText('New');
 });
 
-test('tapping another plane changes the sentence', async ({ page }) => {
-  await serve(page, true);
+test("tapping a floor loads that floor's board", async ({ page }) => {
+  await serve(page, true, (q) => (q.floor === '3' ? board({ floor: 3, rows: rows(8, null), up: 2, down: 2 }) : board()));
   await page.goto('/stack');
-  await page.locator('[data-plane="BASE"] [data-hit]').click();
-  await expect(page.locator('[data-tally]')).toHaveText('In Base you hold the only held wall, at 99%.');
+  await expect(page.getByRole('heading', { name: 'Gold league' })).toBeVisible();
+  await page.locator('[data-plane="3"] [data-hit]').click();
+  await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { name: 'Sapphire league' })).toBeVisible();
+  await expect(page.locator('[data-rule]')).toHaveText('Top 2 go up to Ruby');
+  await expect(page.locator('[data-me-row]')).toHaveCount(0);
 });
 
-test('signed in holding nothing: you hold none', async ({ page }) => {
-  await serve(page, true, [layer('Arch', 'CORE', 'bo')]);
+test('Last week shows frozen outcomes', async ({ page }) => {
+  const last = rows(12, 6, 'stay').map((r) => ({ ...r, result: r.rank <= 4 ? ('up' as const) : r.rank >= 10 ? ('down' as const) : ('stay' as const) }));
+  await serve(page, true, (q) => (q.week === 'last' ? board({ week: 'last', rows: last }) : board()));
   await page.goto('/stack');
-  await expect(page.locator('[data-tally]')).toHaveText('In Core you do not hold the only held wall.');
+  await page.getByRole('button', { name: 'Last week' }).click();
+  await expect(page.getByRole('button', { name: 'Last week' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-row="p1"] [data-outcome]')).toHaveText('Up');
+  await expect(page.locator('[data-me-row] [data-outcome]')).toHaveText('Stayed');
+  await expect(page.locator('[data-row="p12"] [data-outcome]')).toHaveText('Down');
+  await expect(page.locator('[data-countdown]')).toHaveCount(0);
 });
 
-test('signed out: a sentence without you, and a sign-in link to /onboarding', async ({ page }) => {
-  await serve(page, false);
+test('signed out shows Bronze with the join line and no you-row', async ({ page }) => {
+  await serve(page, false, () => board({ floor: 0, up: 8, down: 0, rows: rows(12, null), me: null }));
   await page.goto('/stack');
-  await expect(page.locator('[data-plane]')).toHaveCount(4);
-  await expect(page.locator('[data-tally]')).toHaveText('In Base, one wall is held.');
-  await expect(page.getByRole('link', { name: 'Sign in to hold a wall' })).toHaveAttribute('href', '/onboarding');
+  await expect(page.locator('[data-plane="0"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { name: 'Bronze league' })).toBeVisible();
+  await expect(page.locator('[data-me-row]')).toHaveCount(0);
+  await expect(page.locator('[data-zone="down"]')).toHaveCount(0);
+  await expect(page.getByText('Log a climb to join the league')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/onboarding');
 });
 
-test('no progress bar, no slashes, no mono labels; your tier is underlined in cobalt', async ({ page }) => {
-  await serve(page, true);
+test('alone on a floor, and joined with no veks', async ({ page }) => {
+  await serve(page, true, (q) =>
+    q.floor === '1'
+      ? board({ floor: 1, rows: [{ ...rows(1, 1)[0]!, veks: 0, sends: 0 }], up: 0, down: 0, me: { floor: 1, maxFloor: 2, rank: 1 } })
+      : board({ floor: 2, rows: rows(1, 1), up: 0, down: 0, me: { floor: 2, maxFloor: 2, rank: 1 } }),
+  );
   await page.goto('/stack');
-  await expect(page.locator('[data-plane]')).toHaveCount(4);
+  await expect(page.getByText('Just you on Gold this week')).toBeVisible();
+  await expect(page.locator('[data-zone]')).toHaveCount(0);
+  await page.locator('[data-plane="1"] [data-hit]').click();
+  await expect(page.getByText('Log a climb to get on the board')).toBeVisible();
+});
+
+test('your row pins when scrolled out of view', async ({ page }) => {
+  await serve(page, true, () => board({ rows: rows(30, 26), up: 10, down: 7, me: { floor: 2, maxFloor: 2, rank: 26 } }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-row]')).toHaveCount(30);
+  await expect(page.locator('[data-me-row]')).toBeInViewport();
+  await expect(page.locator('[data-row="p30"]')).not.toBeInViewport();
+});
+
+test('the countdown reads Ends tonight in the last 6 hours', async ({ page }) => {
+  await serve(page, true, () => board({ endsAt: Date.now() + 3 * 3_600_000 }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-countdown]')).toHaveText('Ends tonight');
+});
+
+test('your floor is underlined in cobalt; no slashes or mono labels', async ({ page }) => {
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.locator('[data-plane]')).toHaveCount(5);
   const text = await page.locator('main, #root').first().innerText();
   expect(text).not.toContain('//');
-  expect(text).not.toMatch(/\bYOU\b|EXPLODED/);
   await expect(page.locator('.vekt-mono')).toHaveCount(0);
-  await expect(page.locator('[role="progressbar"], progress, meter')).toHaveCount(0);
-  await expect(page.locator('[data-plane="CORE"] rect[fill="#2B59C3"]')).toHaveCount(1);
-  await expect(page.locator('[data-plane]:not([data-plane="CORE"]) rect[fill="#2B59C3"]')).toHaveCount(0);
-  await expect(page.locator('[data-plane="CORE"] [data-wall]:has(polygon[fill^="url(#ht-"])').first()).toBeAttached();
+  await expect(page.locator('[data-plane="2"] rect[fill="#2B59C3"]')).toHaveCount(1);
+  await expect(page.locator('[data-plane]:not([data-plane="2"]) rect[fill="#2B59C3"]')).toHaveCount(0);
 });
 
 const transforms = (page: Page) =>
-  page.locator('[data-plane]').evaluateAll((els) => els.map((e) => e.getAttribute('transform')));
+  page.locator('[data-slot]').evaluateAll((els) => els.map((e) => (e as SVGSVGElement).style.transform));
 
 test('intro: planes fan open from a collapsed stack on first paint', async ({ page }) => {
   await serve(page, true);
@@ -115,18 +155,47 @@ test('intro: planes fan open from a collapsed stack on first paint', async ({ pa
   expect(early).not.toEqual(end);
 });
 
-test('reduced motion: a tier change jumps to the end state and only crossfades', async ({ page }) => {
+test('reduced motion: a floor change jumps to the end state and only crossfades', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await serve(page, true);
   await page.goto('/stack');
-  await expect(page.locator('[data-plane="CORE"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-current', 'true');
   await page.waitForTimeout(300);
   const before = await transforms(page);
-  await page.locator('[data-plane="BASE"] [data-hit]').click();
-  await expect(page.locator('[data-plane="BASE"]')).toHaveAttribute('aria-current', 'true');
+  await page.locator('[data-plane="0"] [data-hit]').click();
+  await expect(page.locator('[data-plane="0"]')).toHaveAttribute('aria-current', 'true');
   const now = await transforms(page);
   await page.waitForTimeout(60);
   expect(now).not.toEqual(before); // the fan moved...
   expect(await transforms(page)).toEqual(now); // ...but instantly: nothing tweens afterwards
-  await expect.poll(() => page.locator('[data-plane="BASE"]').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+  await expect.poll(() => page.locator('[data-slot="0"]').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+});
+
+test('the week result shows once, Continue posts seen and reveals the board', async ({ page }) => {
+  let seen = false;
+  await serve(page, true, () =>
+    board({ floor: 3, me: { floor: 3, maxFloor: 3, rank: 6 }, lastResult: seen ? null : { fromFloor: 2, toFloor: 3, rank: 2, veks: 340, result: 'up' } }),
+  );
+  await page.route('**/api/gyms/sst/league/seen', (r) => {
+    seen = true;
+    return r.fulfill({ contentType: 'application/json', body: '{"ok":true}' });
+  });
+  await page.goto('/stack');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText("You're up to Sapphire");
+  await expect(dialog).toContainText('Rank 2');
+  await expect(dialog).toContainText('340 veks');
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(seen).toBe(true);
+  await expect(page.getByRole('heading', { name: 'Sapphire league' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sapphire league' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the week result says stayed and dropped', async ({ page }) => {
+  await serve(page, true, () => board({ lastResult: { fromFloor: 3, toFloor: 2, rank: 28, veks: 40, result: 'down' } }));
+  await page.goto('/stack');
+  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('You dropped to Gold');
 });

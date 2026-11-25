@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { Profile } from '@vekt/shared';
 
-export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null };
+export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null as number | null, hardest: null as number | null } };
 const T = Date.UTC(2026, 10, 12);
 
 export const PROGRESS: Profile = {

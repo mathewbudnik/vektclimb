@@ -116,3 +116,17 @@ test('Name it: lists FA rights, shows the filter rejection without naming a word
   await expect.poll(() => posted.length).toBe(2);
   expect(posted[1]).toEqual({ climbId: 'f1', name: 'Low Tide' });
 });
+
+test('You tab shows the grade badge and hardest send', async ({ page }) => {
+  await mockProfile(page, { ...ME, grade: { consistent: 6, hardest: 7 } });
+  await page.goto('/profile');
+  await expect(page.locator('[data-grade-badge]')).toHaveText('V6');
+  await expect(page.locator('[data-grade-hardest]')).toHaveText('Hardest V7');
+});
+
+test('You tab shows New before four sends', async ({ page }) => {
+  await mockProfile(page, { ...ME, grade: { consistent: null, hardest: 4 } });
+  await page.goto('/profile');
+  await expect(page.locator('[data-grade-badge]')).toHaveText('New');
+  await expect(page.locator('[data-grade-hardest]')).toHaveText('Hardest V4');
+});

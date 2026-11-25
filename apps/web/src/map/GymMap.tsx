@@ -63,6 +63,8 @@ type Props = {
   onSelectArea?: (id: string | null) => void;
   /** No connection: the walls are the last map loaded, shown at 45 %. */
   stale?: boolean;
+  /** The gym sheet is up over the map: the gym is fitted above it and area names keep clear of it. */
+  sheetUp?: boolean;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -250,7 +252,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, selectedAreaId = null, onSelectArea, stale = false }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -393,7 +395,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   }, [committed]);
 
   // The gym sheet stays up over the bottom of a phone's map, so the whole gym is fitted above it.
-  const reserve = !tv && territory && size && size[0] < 1024 ? Math.max(0, size[1] * GYM_SHEET_FRAC - RESERVE_BOTTOM) : 0;
+  const reserve = !tv && territory && sheetUp && size && size[0] < 1024 ? Math.max(0, size[1] * GYM_SHEET_FRAC - RESERVE_BOTTOM) : 0;
 
   // The smallest zoom keeps the whole gym on screen at every 45° turn, so turning never needs a zoom.
   const minK = useMemo(() => {
@@ -614,9 +616,9 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
       return [{ id: a.regionId, text: areaName(a.name), cluster: [x0, y0, x1, y1] as Box }];
     });
-    const cover = selectedWallId ? sheetRect(size) : gymSheetRect(size);
-    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), cover] });
-  }, [tv, committed, size, turning, territory, areaWalls, labels, selectedWallId]);
+    const cover = selectedWallId ? [sheetRect(size)] : sheetUp ? [gymSheetRect(size)] : [];
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...cover] });
+  }, [tv, committed, size, turning, territory, areaWalls, labels, selectedWallId, sheetUp]);
   const areaInk = useMemo(() => {
     const m = new Map<string, 'c' | 'v' | 'k'>();
     for (const a of territory?.areas ?? []) m.set(a.regionId, a.holder === null ? 'k' : viewer.sideId && a.holder === viewer.sideId ? 'c' : 'v');

@@ -7,7 +7,7 @@ const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url)
 const gym = JSON.parse(fixture) as GymPayload;
 test.skip(!process.env.SHOTS, 'set SHOTS=1 to write checkpoint screenshots');
 
-const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null };
+const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } };
 const L = (name: string, tier: LayerStateDTO['tier'], holder: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
   key: `${gym.walls.find((w) => w.name === name)!.id}:${tier}`, unit: gym.walls.find((w) => w.name === name)!.id, unitKind: 'wall', tier,
   holder: { userId: holder, displayName: holder }, heldPct: 0.5, contested: false, fading: false, standings: [], ...o,

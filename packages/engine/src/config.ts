@@ -1,4 +1,15 @@
-import type { GymConfig } from './types';
+import type { GymConfig, LeagueConfig } from './types';
+
+export const DEFAULT_LEAGUE: LeagueConfig = {
+  floors: ['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby'],
+  groupSize: 30,
+  upShare: [2 / 3, 1 / 2, 1 / 3, 1 / 4],
+  downShare: 0.25,
+  smallGroup: 5,
+  inactiveWeeks: 2,
+};
+
+export const leagueOf = (cfg: GymConfig): LeagueConfig => cfg.league ?? DEFAULT_LEAGUE;
 
 export const DEFAULT_CONFIG: GymConfig = {
   tierBands: [
@@ -21,6 +32,7 @@ export const DEFAULT_CONFIG: GymConfig = {
   resetRemovedPct: 0.5,
   xpPerSend: 10,
   regionThresholdPx: 40,
+  league: DEFAULT_LEAGUE,
   styles: {
     byTag: {
       slab: 'SLAB', crimp: 'CRIMP', crimps: 'CRIMP', overhang: 'OVERHANG',

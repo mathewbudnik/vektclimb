@@ -1,0 +1,19 @@
+import { execFileSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { buildDemoLeagueSql } from './demo-league-sql';
+
+describe('demo league seed', () => {
+  const sql = buildDemoLeagueSql({ me: "Mat O'Neil", now: Date.UTC(2026, 10, 25, 18), timeZone: 'America/Chicago' });
+  it('has 40 demo players, all marked is_demo', () => {
+    const players = sql.match(/INSERT OR IGNORE INTO players \(id, display_name, birth_year, is_demo\) VALUES \('demo-[^)]*\)/g) ?? [];
+    expect(players).toHaveLength(40);
+    expect(players.every((p) => p.endsWith(', 1)'))).toBe(true);
+  });
+  it('quotes the real player name and seeds last week open, so the app closes it', () => {
+    expect(sql).toContain("display_name = 'Mat O''Neil'");
+    expect(sql).not.toMatch(/INSERT[^;]*league_members[^;]*'(up|stay|down)'/);
+  });
+  it('refuses --remote', () => {
+    expect(() => execFileSync('npx', ['tsx', 'tools/demo-league.ts', '--me', 'Mat', '--remote'], { stdio: 'pipe' })).toThrow();
+  });
+});

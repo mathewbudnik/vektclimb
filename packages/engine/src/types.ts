@@ -1,5 +1,15 @@
 export type Tier = 'BASE' | 'CORE' | 'PRIME' | 'APEX';
 
+export interface LeagueConfig {
+  floors: string[];
+  groupSize: number;
+  /** Share of a group that goes up, per floor from the bottom; the top floor has none. */
+  upShare: number[];
+  downShare: number;
+  smallGroup: number;
+  inactiveWeeks: number;
+}
+
 export interface GymConfig {
   tierBands: { tier: Tier; min: number; max: number | null }[];
   points: { atTier: number; flash: number; stretch: number; warmup: number; warmupCapPerWall: number };
@@ -17,6 +27,8 @@ export interface GymConfig {
   xpPerSend: number;
   regionThresholdPx: number;
   /** PROFILE style classification. Tag first, then wall. byWall stays empty until the owner confirms a map. */
+  /** Weekly league (Divisions). Absent means DEFAULT_LEAGUE. */
+  league?: LeagueConfig;
   styles?: { byTag: Record<string, string>; byWall: Record<string, string> };
 }
 
