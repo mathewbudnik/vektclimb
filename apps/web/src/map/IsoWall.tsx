@@ -6,7 +6,7 @@ import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
 import { layerMood, mutedOpacity, type TierName } from './model';
 import { bandQuad, type Band } from './logReaction';
-import { PrintFace, PrintTop, bandScreenId, inkFor, type Viewer } from './print';
+import { PrintFace, PrintTop, bandScreenId, faceStyle, inkFor, type Viewer } from './print';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -161,7 +161,15 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       {flood && <FloodClip id={clipId} faces={faces} />}
       <g data-faces>
         {faces.map((f) =>
-          f.cap ? (
+          f.floor ? (
+            // The platform between two ribs: paper under the wall's own light screen, so it reads as part
+            // of the arch (and takes the holder's ink), not as the floor below.
+            <g key={f.key} data-fk={f.key} data-floor>
+              <polygon points={pts(f)} fill="#F4F3EE" />
+              <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />
+              <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            </g>
+          ) : f.cap ? (
             <g key={f.key} data-fk={f.key} display={f.hidden ? 'none' : undefined}>
               <PrintTop face={f} top={inks.top} edge={edge} />
             </g>

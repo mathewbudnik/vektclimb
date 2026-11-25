@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFaces, depthAt, projector, wallParts, type Part } from '../src/view';
+import { buildFaces, depthAt, pinOnParts, projector, snapToParts, wallParts, type Part } from '../src/view';
 
 const square: Part = {
   kind: 'block',
@@ -198,5 +198,64 @@ describe('face keys', () => {
       expect(all.filter((f) => f.hidden).length).toBe(4 - (shown.length - 1));
     }
     expect(keys(0.1, true).length).toBe(5);
+  });
+});
+
+describe('snapToParts', () => {
+  // Two ribs with a block at the west end, like the Arch.
+  const parts: Part[] = [
+    { kind: 'block', poly: [[0, 0], [10, 0], [10, 40], [0, 40]] },
+    { kind: 'rib', line: [[10, 5], [100, 5]] },
+    { kind: 'rib', line: [[10, 35], [100, 35]] },
+  ];
+
+  it('puts a pin north of the north rib on the north rib', () => {
+    expect(snapToParts([50, -12], parts)).toEqual([50, 5]);
+  });
+
+  it('puts a pin south of the south rib on the south rib, even when far out', () => {
+    expect(snapToParts([60, 60], parts)).toEqual([60, 35]);
+  });
+
+  it('puts a pin by the end block on the block edge', () => {
+    expect(snapToParts([-3, 20], parts)).toEqual([0, 20]);
+  });
+
+  it('raises a mark with the rib: mid-face of the beam in the middle, half the wall at a block', () => {
+    // the middle of a rib is a beam from height + 2 up to height + 16
+    expect(pinOnParts([55, -12], parts, 40)[2]).toBeCloseTo((42 + 56) / 2, 5);
+    expect(pinOnParts([-3, 20], parts, 40)[2]).toBe(20);
+  });
+});
+
+describe('arch deck', () => {
+  const view = { angle: Math.PI / 4 };
+  const ribs: Part[] = [
+    { kind: 'rib', line: [[0, 0], [100, 0]] },
+    { kind: 'rib', line: [[100, 30], [0, 30]] }, // runs the other way
+  ];
+
+  it('joins the bottoms of two ribs with a floor, drawn before the ribs', () => {
+    const faces = buildFaces(ribs, 40, view);
+    const deck = faces.filter((f) => f.floor);
+    expect(deck).toHaveLength(1);
+    expect(deck[0]!.cap).toBe(true);
+    expect(deck[0]!.pts.length).toBeGreaterThan(8);
+    const lastDeck = Math.max(...deck.map((f) => faces.indexOf(f)));
+    const firstRib = Math.min(...faces.filter((f) => !f.floor && !f.buried).map((f) => faces.indexOf(f)));
+    expect(lastDeck).toBeLessThan(firstRib);
+  });
+
+  it('spans rib to rib, not crossed, when the ribs run opposite ways', () => {
+    const p = projector(view);
+    const [deck] = buildFaces(ribs, 40, view).filter((f) => f.floor);
+    // the outline's first point is rib A's start; its last is rib B's point nearest it (0, 30), not (100, 30)
+    const last = deck!.pts[deck!.pts.length - 1]!;
+    expect(last[0]).toBeCloseTo(p(0, 30)[0], 5);
+    expect(last[1]).toBeCloseTo(p(0, 30)[1], 5);
+  });
+
+  it('adds no deck to a wall with one rib', () => {
+    expect(buildFaces([ribs[0]!], 40, view).some((f) => f.floor)).toBe(false);
   });
 });

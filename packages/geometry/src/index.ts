@@ -3,5 +3,5 @@ export type { Pt, IsoWall } from './iso';
 export { regionsFromGeometry } from './regions';
 export { buildIsoPrism } from './prism';
 export type { IsoPrism } from './prism';
-export { projector, depthAt, buildFaces, wallParts } from './view';
+export { projector, depthAt, buildFaces, wallParts, snapToParts, pinOnParts } from './view';
 export type { View3, Part, Face } from './view';

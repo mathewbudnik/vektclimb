@@ -1,4 +1,4 @@
-import type { Pt } from './iso';
+import { distToSeg, type Pt } from './iso';
 
 /** Plan rotation in radians. The map default is π/4. */
 export type View3 = { angle: number };
@@ -16,6 +16,8 @@ export type Face = {
   key: string;
   /** Turned away from the viewer. Only present when asked for with `all`. */
   hidden?: boolean;
+  /** The floor of the channel between two ribs (a cap, drawn like a floor zone). */
+  floor?: boolean;
 };
 
 const C30 = Math.cos(Math.PI / 6);
@@ -46,6 +48,44 @@ export function depthAt(view: View3, x: number, y: number): number {
 
 export function wallParts(wall: { polyline: Pt[]; parts?: Part[] | null }): Part[] {
   return wall.parts ?? [{ kind: 'block', poly: wall.polyline }];
+}
+
+/**
+ * The point on a wall's parts nearest a climb's pin: a rib's line or a block's outline. Pins on
+ * walls with parts go here instead of the outer outline, so each climb sits on the rib it is on.
+ */
+export function snapToParts(pin: Pt, parts: Part[]): Pt {
+  const [x, y] = pinOnParts(pin, parts, 0);
+  return [x, y];
+}
+
+/**
+ * Where a climb's mark goes on a wall with parts, in plan units: the nearest point on a rib or block,
+ * at the middle of the face there. A block's face runs from the floor to `height`; a rib's rises off
+ * the floor toward its middle, so its mark rises with it.
+ */
+export function pinOnParts(pin: Pt, parts: Part[], height: number): [number, number, number] {
+  let best = { d: Infinity, q: pin, z: height / 2 };
+  for (const part of parts) {
+    const pts = part.kind === 'block' ? [...part.poly, part.poly[0]!] : part.line;
+    const lens = pts.slice(1).map((b, i) => Math.hypot(b[0] - pts[i]![0], b[1] - pts[i]![1]));
+    const total = lens.reduce((a, b) => a + b, 0) || 1;
+    let run = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const s = distToSeg(pin, pts[i]!, pts[i + 1]!);
+      if (s.d < best.d) {
+        let z = height / 2;
+        if (part.kind === 'rib') {
+          const f = (run + Math.hypot(s.q[0] - pts[i]![0], s.q[1] - pts[i]![1])) / total;
+          const k = Math.min(1, f / RIB_KNEE, (1 - f) / RIB_KNEE);
+          z = ((height + 2) * k + height + RIB_RISE * k) / 2;
+        }
+        best = { d: s.d, q: s.q, z };
+      }
+      run += lens[i]!;
+    }
+  }
+  return [best.q[0], best.q[1], best.z];
 }
 
 function blockFaces(poly: Pt[], height: number, view: View3, part: number, all: boolean): Face[] {
@@ -167,6 +207,51 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number): Face[]
   return out;
 }
 
+const DECK_PIECES = 24;
+
+/** A point `s` (0..1) of the way along a line, by length. */
+function along(line: Pt[], s: number): Pt {
+  const lens = line.slice(1).map((b, i) => Math.hypot(b[0] - line[i]![0], b[1] - line[i]![1]));
+  let t = s * lens.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lens.length; i++) {
+    if (t <= lens[i]! || i === lens.length - 1) {
+      const f = lens[i]! ? Math.min(1, t / lens[i]!) : 0;
+      const a = line[i]!;
+      const b = line[i + 1]!;
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    }
+    t -= lens[i]!;
+  }
+  return line[line.length - 1]!;
+}
+
+/**
+ * Two ribs make a channel: a floor joins their bottoms along the whole span, rising and falling with
+ * them, so the arch reads as a box with an open top. It draws before everything else in the wall.
+ */
+function deckFaces(a: Pt[], b: Pt[], height: number, view: View3): Face[] {
+  const p = projector(view);
+  const d = (u: Pt, v: Pt) => Math.hypot(u[0] - v[0], u[1] - v[1]);
+  const B = d(a[0]!, b[0]!) + d(a[a.length - 1]!, b[b.length - 1]!) <= d(a[0]!, b[b.length - 1]!) + d(a[a.length - 1]!, b[0]!) ? b : [...b].reverse();
+  // one outline: along one rib's bottom, back along the other's, so the platform has no seams
+  const ss = Array.from({ length: DECK_PIECES + 1 }, (_, k) => k / DECK_PIECES);
+  const z = (s: number) => (height + 2) * Math.min(1, s / RIB_KNEE, (1 - s) / RIB_KNEE);
+  const side = (line: Pt[]) => ss.map((s) => {
+    const q = along(line, s);
+    return p(q[0], q[1], z(s));
+  });
+  const c = along(a, 0.5);
+  const c2 = along(B, 0.5);
+  return [{
+    pts: [...side(a), ...side(B).reverse()],
+    shade: 1,
+    depth: -1e6 + depthAt(view, (c[0] + c2[0]) / 2, (c[1] + c2[1]) / 2),
+    cap: true,
+    floor: true,
+    key: 'd',
+  }];
+}
+
 /**
  * Faces for every part of a wall at this view, sorted back to front. `all` keeps the sides turned
  * away from the viewer, flagged `hidden`, so a caller can keep an element for each while turning.
@@ -176,5 +261,7 @@ export function buildFaces(parts: Part[], height: number, view: View3, opts: { a
   const faces = parts.flatMap((part, i) =>
     part.kind === 'block' ? blockFaces(part.poly, height, view, i, all) : ribFaces(part.line, height, view, i),
   );
+  const ribs = parts.flatMap((part) => (part.kind === 'rib' ? [part.line] : []));
+  if (ribs.length === 2) faces.push(...deckFaces(ribs[0]!, ribs[1]!, height, view));
   return faces.sort((a, b) => (a.depth < b.depth ? -1 : a.depth > b.depth ? 1 : 0));
 }
