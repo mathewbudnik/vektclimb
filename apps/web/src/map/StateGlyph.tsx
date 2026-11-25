@@ -1,14 +1,16 @@
-import type { Glyph } from './labels';
+import type { Glyph, GlyphInk } from './labels';
+
+const FILL: Record<GlyphInk, string> = { c: 'var(--ink-cobalt)', v: 'var(--ink-vermilion)', k: 'var(--ink-ink)' };
 
 /**
  * The state marker beside a tag, readable without colour: a filled square is held, a square cut
  * by its diagonal (two inks, one rule through it) is contested, a hatched square is fading.
  * Neutral walls get none.
  */
-export function StateGlyph({ kind, x, y, size, inverse = false }: { kind: NonNullable<Glyph>; x: number; y: number; size: number; inverse?: boolean }) {
+export function StateGlyph({ kind, x, y, size, ink = 'k' }: { kind: NonNullable<Glyph>; x: number; y: number; size: number; ink?: GlyphInk }) {
   const s = size;
-  const line = inverse ? 'var(--bg)' : 'var(--fg)';
-  const id = `glyph-hatch-${inverse ? 'i' : 'n'}`;
+  const line = 'var(--fg)';
+  const id = 'glyph-hatch-n';
   return (
     <g data-state-glyph={kind} transform={`translate(${x} ${y})`} pointerEvents="none" shapeRendering="crispEdges">
       {kind === 'fading' && (
@@ -18,7 +20,7 @@ export function StateGlyph({ kind, x, y, size, inverse = false }: { kind: NonNul
           </pattern>
         </defs>
       )}
-      {kind === 'held' && <rect width={s} height={s} fill="var(--ink-cobalt)" stroke={line} strokeWidth={1} />}
+      {kind === 'held' && <rect width={s} height={s} fill={FILL[ink]} stroke={line} strokeWidth={1} />}
       {kind === 'contested' && (
         <>
           <rect width={s} height={s} fill="none" stroke={line} strokeWidth={1} />

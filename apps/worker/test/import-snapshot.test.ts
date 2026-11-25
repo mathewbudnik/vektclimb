@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
 import { buildIsoWall, regionsFromGeometry } from '@vekt/geometry';
-import { buildSeedSql, spatialOrder, type Snapshot } from '../src/db/snapshot';
+import { buildSeedSql, spatialOrder, validFloorLines, validParts, validZone, type Snapshot } from '../src/db/snapshot';
 import mini from './fixtures/mini-snapshot.json';
 
 const snap = mini as unknown as Snapshot;
@@ -212,5 +212,71 @@ describe('spatialOrder', () => {
 
   it('works on an open polyline', () => {
     expect(spatialOrder([[100, 0], [0, 0]], pins)).toEqual([2, 0, 1]);
+  });
+});
+
+describe('wall zones', () => {
+  it('stores zone_json when the snapshot wall has a zone', () => {
+    const withZone = structuredClone(snap);
+    withZone.walls[0]!.zone = [[1, 1], [5, 1], [5, 5]];
+    const db = freshDb();
+    seed(db, buildSeedSql(withZone));
+    const rows = all(db, 'select source_id, zone_json from walls');
+    const z = rows.find((r) => r.source_id === withZone.walls[0]!.sourceId);
+    expect(z!.zone_json).toBe('[[1,1],[5,1],[5,5]]');
+    expect(rows.filter((r) => r !== z).every((r) => r.zone_json === null)).toBe(true);
+  });
+
+  it('throws naming the wall when a snapshot zone is invalid', () => {
+    const bad = structuredClone(snap);
+    bad.walls[0]!.zone = [[0, 0], [1, 0]];
+    expect(() => buildSeedSql(bad)).toThrow(bad.walls[0]!.name);
+  });
+
+  it('validZone accepts only 3+ finite pairs', () => {
+    expect(validZone([[0, 0], [1, 0]])).toBeNull();
+    expect(validZone([[0, 0], [1, 0], [Number.NaN, 1]])).toBeNull();
+    expect(validZone('x')).toBeNull();
+    const tri = [[0, 0], [1, 0], [1, 1]];
+    expect(validZone(tri)).toEqual(tri);
+  });
+});
+
+describe('floor lines and wall parts', () => {
+  const lines: [number, number][][] = [[[0, 0], [5, 5]], [[1, 1], [2, 2], [3, 1]]];
+  it('import writes floor_lines_json when the snapshot has a floor file', () => {
+    const withFloor = structuredClone(snap);
+    withFloor.floorLines = lines;
+    const db = freshDb();
+    seed(db, buildSeedSql(withFloor));
+    expect(all(db, 'select floor_lines_json from gyms')[0]!.floor_lines_json).toBe(JSON.stringify(lines));
+    const none = freshDb();
+    seed(none, buildSeedSql(snap));
+    expect(all(none, 'select floor_lines_json from gyms')[0]!.floor_lines_json).toBeNull();
+  });
+
+  it('stores parts_json for a wall and throws naming it when parts are invalid', () => {
+    const w = structuredClone(snap);
+    w.walls[0]!.parts = [{ kind: 'block', poly: [[0, 0], [1, 0], [1, 1]] }, { kind: 'rib', line: [[0, 0], [3, 3]] }];
+    const db = freshDb();
+    seed(db, buildSeedSql(w));
+    const rows = all(db, 'select source_id, parts_json from walls');
+    expect(rows.find((r) => r.source_id === w.walls[0]!.sourceId)!.parts_json).toBe(JSON.stringify(w.walls[0]!.parts));
+    const bad = structuredClone(snap);
+    bad.walls[0]!.parts = [{ kind: 'block', poly: [[0, 0], [1, 0]] }];
+    expect(() => buildSeedSql(bad)).toThrow(bad.walls[0]!.name);
+    const badFloor = structuredClone(snap);
+    badFloor.floorLines = [[[0, 0]]];
+    expect(() => buildSeedSql(badFloor)).toThrow(/floor/);
+  });
+
+  it('validParts and validFloorLines reject malformed shapes', () => {
+    expect(validParts([{ kind: 'rib', line: [[0, 0], [1, 1]] }])).not.toBeNull();
+    expect(validParts([{ kind: 'rib', line: [[0, 0]] }])).toBeNull();
+    expect(validParts([{ kind: 'wat', line: [[0, 0], [1, 1]] }])).toBeNull();
+    expect(validParts('x')).toBeNull();
+    expect(validFloorLines([[[0, 0], [1, 1]]])).not.toBeNull();
+    expect(validFloorLines([[[0, 0]]])).toBeNull();
+    expect(validFloorLines({})).toBeNull();
   });
 });

@@ -1,0 +1,313 @@
+climbs 315 | units per division: [19, 21, 25, 14]
+
+## baseline  {}
+units contested/month 78.56 | holder changes/month 323.51 | changes days 10-30 226.73 | layers tied at top 5.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.6
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.64
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.3
+  Duo mean share of area slots: 0.07
+  Trio0 mean share of area slots: 0.1
+gym title (>=60% of slots) rate 0 | title (>=60% of held slots) rate 0 | held slots 23.33
+  title winners (held-slot rule): {}
+
+## overextension a=0.25  {'alpha': 0.25}
+units contested/month 78.56 | holder changes/month 323.51 | changes days 10-30 226.73 | layers tied at top 5.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.6
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.64
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.19
+  Duo mean share of area slots: 0.08
+  Trio0 mean share of area slots: 0.11
+gym title (>=60% of slots) rate 0 | title (>=60% of held slots) rate 0 | held slots 23.33
+  title winners (held-slot rule): {}
+
+## overextension a=0.5  {'alpha': 0.5}
+units contested/month 78.56 | holder changes/month 323.51 | changes days 10-30 226.73 | layers tied at top 5.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.6
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.64
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.2
+  Duo mean share of area slots: 0.07
+  Trio0 mean share of area slots: 0.11
+gym title (>=60% of slots) rate 0.02 | title (>=60% of held slots) rate 0.02 | held slots 23.33
+  title winners (held-slot rule): {'Big6': 2}
+
+## machine, with diminishing returns  {'machine': 1}
+units contested/month 78.26 | holder changes/month 321.87 | changes days 10-30 223.89 | layers tied at top 4.43 | honest players bumped past true level 0.27
+share of players holding >=1 unit 0.57
+  1x/week players holding >=1: 0.35
+  2x/week players holding >=1: 0.6
+  3x/week players holding >=1: 0.77
+  Big6 mean share of area slots: 0.28
+  Duo mean share of area slots: 0.08
+  Trio0 mean share of area slots: 0.09
+gym title (>=60% of slots) rate 0.02 | title (>=60% of held slots) rate 0.02 | held slots 23.39
+  title winners (held-slot rule): {'Big6': 2}
+  machine units held: 3.15 | median other player: 0.9
+
+## machine, no diminishing returns  {'machine': 1, 'dr': False}
+units contested/month 78.26 | holder changes/month 318.3 | changes days 10-30 222.06 | layers tied at top 4.96 | honest players bumped past true level 0.27
+share of players holding >=1 unit 0.57
+  1x/week players holding >=1: 0.35
+  2x/week players holding >=1: 0.6
+  3x/week players holding >=1: 0.77
+  Big6 mean share of area slots: 0.28
+  Duo mean share of area slots: 0.08
+  Trio0 mean share of area slots: 0.09
+gym title (>=60% of slots) rate 0.02 | title (>=60% of held slots) rate 0.02 | held slots 23.39
+  title winners (held-slot rule): {'Big6': 2}
+  machine units held: 3.4 | median other player: 0.88
+
+## sandbagger (climbs at true level)  {'sandbag': 1}
+units contested/month 78.54 | holder changes/month 328.39 | changes days 10-30 230.91 | layers tied at top 5.65 | honest players bumped past true level 0.42
+share of players holding >=1 unit 0.58
+  1x/week players holding >=1: 0.35
+  2x/week players holding >=1: 0.62
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.26
+  Duo mean share of area slots: 0.09
+  Trio0 mean share of area slots: 0.08
+gym title (>=60% of slots) rate 0 | title (>=60% of held slots) rate 0 | held slots 23.4
+  title winners (held-slot rule): {}
+  sandbagger corrected by day: 2.6 | never corrected: 0 | most units held before correction: 0
+
+## sandbagger (strategic: only logs <= V4)  {'sandbag': 'strategic'}
+units contested/month 78.52 | holder changes/month 329.65 | changes days 10-30 230.84 | layers tied at top 5.14 | honest players bumped past true level 0.26
+share of players holding >=1 unit 0.57
+  1x/week players holding >=1: 0.39
+  2x/week players holding >=1: 0.58
+  3x/week players holding >=1: 0.8
+  Big6 mean share of area slots: 0.28
+  Duo mean share of area slots: 0.08
+  Trio0 mean share of area slots: 0.1
+gym title (>=60% of slots) rate 0.02 | title (>=60% of held slots) rate 0.02 | held slots 23.37
+  title winners (held-slot rule): {'Big6': 2}
+  sandbagger corrected by day: 2.9 | never corrected: 0 | most units held before correction: 0.41
+
+## areas across divisions  {'cross': 1}
+units contested/month 78.56 | holder changes/month 323.51 | changes days 10-30 226.73 | layers tied at top 5.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.6
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.64
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.77
+  Duo mean share of area slots: 0.07
+  Trio0 mean share of area slots: 0.07
+gym title (>=60% of slots) rate 0.81 | title (>=60% of held slots) rate 0.81 | held slots 6
+  winners at 4 of 6: {'Big6': 77, 'Trio0': 1, 'Duo': 2, 'Trio1': 1}
+  winners at 5 of 6: {'Big6': 64, 'Trio0': 1, 'Duo': 1}
+  title winners (held-slot rule): {'Big6': 77, 'Trio0': 1, 'Duo': 2, 'Trio1': 1}
+
+## areas across divisions, overextension a=0.25  {'cross': 1, 'alpha': 0.25}
+units contested/month 78.56 | holder changes/month 323.51 | changes days 10-30 226.73 | layers tied at top 5.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.6
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.64
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.48
+  Duo mean share of area slots: 0.13
+  Trio0 mean share of area slots: 0.16
+gym title (>=60% of slots) rate 0.62 | title (>=60% of held slots) rate 0.62 | held slots 6
+  winners at 4 of 6: {'Big6': 43, 'Trio0': 6, 'Trio1': 3, 'Duo': 6, 'Trio2': 3, 'solo39': 1}
+  winners at 5 of 6: {'Big6': 35, 'Trio1': 2, 'Duo': 3, 'Trio0': 3, 'Trio2': 2}
+  title winners (held-slot rule): {'Big6': 43, 'Trio0': 6, 'Trio1': 3, 'Duo': 6, 'Trio2': 3, 'solo39': 1}
+
+## areas across divisions, overextension a=0.5  {'cross': 1, 'alpha': 0.5}
+units contested/month 78.56 | holder changes/month 323.51 | changes days 10-30 226.73 | layers tied at top 5.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.6
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.64
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.48
+  Duo mean share of area slots: 0.15
+  Trio0 mean share of area slots: 0.14
+gym title (>=60% of slots) rate 0.74 | title (>=60% of held slots) rate 0.74 | held slots 6
+  winners at 4 of 6: {'Big6': 48, 'Trio1': 6, 'Trio0': 8, 'Duo': 8, 'Trio2': 3, 'solo39': 1}
+  winners at 5 of 6: {'Big6': 44, 'Trio1': 2, 'Duo': 4, 'Trio0': 5, 'Trio2': 1}
+  title winners (held-slot rule): {'Big6': 48, 'Trio1': 6, 'Trio0': 8, 'Duo': 8, 'Trio2': 3, 'solo39': 1}
+
+## areas across divisions, overextension a=1  {'cross': 1, 'alpha': 1}
+units contested/month 78.56 | holder changes/month 323.51 | changes days 10-30 226.73 | layers tied at top 5.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.6
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.64
+  3x/week players holding >=1: 0.76
+  Big6 mean share of area slots: 0.44
+  Duo mean share of area slots: 0.16
+  Trio0 mean share of area slots: 0.15
+gym title (>=60% of slots) rate 0.71 | title (>=60% of held slots) rate 0.71 | held slots 6
+  winners at 4 of 6: {'Trio1': 6, 'Big6': 44, 'Trio2': 4, 'Trio0': 8, 'Duo': 8, 'solo39': 1}
+  winners at 5 of 6: {'Trio1': 3, 'Big6': 40, 'Duo': 5, 'Trio0': 6, 'Trio2': 2}
+  title winners (held-slot rule): {'Trio1': 6, 'Big6': 44, 'Trio2': 4, 'Trio0': 8, 'Duo': 8, 'solo39': 1}
+
+## laps at 30%, areas across divisions, a=0.5  {'cross': 1, 'alpha': 0.5, 'lap': 0.3}
+units contested/month 78.48 | holder changes/month 320.34 | changes days 10-30 222.96 | layers tied at top 4.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.57
+  1x/week players holding >=1: 0.36
+  2x/week players holding >=1: 0.61
+  3x/week players holding >=1: 0.74
+  Big6 mean share of area slots: 0.4
+  Duo mean share of area slots: 0.21
+  Trio0 mean share of area slots: 0.1
+gym title (>=60% of slots) rate 0.73 | title (>=60% of held slots) rate 0.73 | held slots 6
+  winners at 4 of 6: {'Big6': 40, 'Trio1': 5, 'Trio0': 4, 'Duo': 17, 'Trio2': 7}
+  winners at 5 of 6: {'Big6': 38, 'Trio1': 3, 'Trio0': 2, 'Duo': 12, 'Trio2': 4}
+  title winners (held-slot rule): {'Big6': 40, 'Trio1': 5, 'Trio0': 4, 'Duo': 17, 'Trio2': 7}
+
+## laps at 30%, areas across divisions, a=1  {'cross': 1, 'alpha': 1, 'lap': 0.3}
+units contested/month 78.48 | holder changes/month 320.34 | changes days 10-30 222.96 | layers tied at top 4.45 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.57
+  1x/week players holding >=1: 0.36
+  2x/week players holding >=1: 0.61
+  3x/week players holding >=1: 0.74
+  Big6 mean share of area slots: 0.35
+  Duo mean share of area slots: 0.26
+  Trio0 mean share of area slots: 0.1
+gym title (>=60% of slots) rate 0.73 | title (>=60% of held slots) rate 0.73 | held slots 6
+  winners at 4 of 6: {'Big6': 37, 'Trio1': 5, 'Trio0': 4, 'Duo': 21, 'Trio2': 6}
+  winners at 5 of 6: {'Big6': 34, 'Trio1': 3, 'Trio0': 3, 'Duo': 13, 'Trio2': 3}
+  title winners (held-slot rule): {'Big6': 37, 'Trio1': 5, 'Trio0': 4, 'Duo': 21, 'Trio2': 6}
+
+## laps at 30% for areas only, across divisions, a=0.5  {'cross': 1, 'alpha': 0.5, 'lap': 0.3, 'lap_area_only': 1}
+units contested/month 78.46 | holder changes/month 320.36 | changes days 10-30 223.02 | layers tied at top 4.77 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.57
+  1x/week players holding >=1: 0.36
+  2x/week players holding >=1: 0.61
+  3x/week players holding >=1: 0.74
+  Big6 mean share of area slots: 0.4
+  Duo mean share of area slots: 0.21
+  Trio0 mean share of area slots: 0.1
+gym title (>=60% of slots) rate 0.73 | title (>=60% of held slots) rate 0.73 | held slots 6
+  winners at 4 of 6: {'Big6': 40, 'Trio1': 5, 'Trio0': 4, 'Duo': 17, 'Trio2': 7}
+  winners at 5 of 6: {'Big6': 38, 'Trio1': 3, 'Trio0': 2, 'Duo': 12, 'Trio2': 4}
+  title winners (held-slot rule): {'Big6': 40, 'Trio1': 5, 'Trio0': 4, 'Duo': 17, 'Trio2': 7}
+
+## laps at 30% for areas only, across divisions, a=1  {'cross': 1, 'alpha': 1, 'lap': 0.3, 'lap_area_only': 1}
+units contested/month 78.46 | holder changes/month 320.36 | changes days 10-30 223.02 | layers tied at top 4.77 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.57
+  1x/week players holding >=1: 0.36
+  2x/week players holding >=1: 0.61
+  3x/week players holding >=1: 0.74
+  Big6 mean share of area slots: 0.35
+  Duo mean share of area slots: 0.26
+  Trio0 mean share of area slots: 0.1
+gym title (>=60% of slots) rate 0.73 | title (>=60% of held slots) rate 0.73 | held slots 6
+  winners at 4 of 6: {'Big6': 37, 'Trio1': 5, 'Trio0': 4, 'Duo': 21, 'Trio2': 6}
+  winners at 5 of 6: {'Big6': 34, 'Trio1': 3, 'Trio0': 3, 'Duo': 13, 'Trio2': 3}
+  title winners (held-slot rule): {'Big6': 37, 'Trio1': 5, 'Trio0': 4, 'Duo': 21, 'Trio2': 6}
+
+## laps at 30% for areas only, machine  {'machine': 1, 'lap': 0.3, 'lap_area_only': 1}
+units contested/month 78.43 | holder changes/month 293.68 | changes days 10-30 198.87 | layers tied at top 4.34 | honest players bumped past true level 0.2
+share of players holding >=1 unit 0.49
+  1x/week players holding >=1: 0.31
+  2x/week players holding >=1: 0.5
+  3x/week players holding >=1: 0.71
+  Big6 mean share of area slots: 0.2
+  Duo mean share of area slots: 0.13
+  Trio0 mean share of area slots: 0.08
+gym title (>=60% of slots) rate 0 | title (>=60% of held slots) rate 0 | held slots 23.34
+  title winners (held-slot rule): {}
+  machine units held: 12.32 | median other player: 0.4
+
+## recommended: laps 30% areas only, cross, a=1, beta=0.1, machine  {'cross': 1, 'alpha': 1, 'lap': 0.3, 'lap_area_only': 1, 'beta': 0.1, 'machine': 1}
+units contested/month 78.43 | holder changes/month 837.73 | changes days 10-30 646.08 | layers tied at top 4.34 | honest players bumped past true level 0.2
+share of players holding >=1 unit 0.54
+  1x/week players holding >=1: 0.37
+  2x/week players holding >=1: 0.55
+  3x/week players holding >=1: 0.69
+  Big6 mean share of area slots: 0.37
+  Duo mean share of area slots: 0.12
+  Trio0 mean share of area slots: 0.06
+gym title (>=60% of slots) rate 0.71 | title (>=60% of held slots) rate 0.71 | held slots 6
+  winners at 4 of 6: {'Big6': 31, 'solo40': 28, 'Duo': 9, 'Trio2': 1, 'Trio0': 2}
+  winners at 5 of 6: {'Big6': 23, 'solo40': 19, 'Duo': 5}
+  title winners (held-slot rule): {'Big6': 31, 'solo40': 28, 'Duo': 9, 'Trio2': 1, 'Trio0': 2}
+  machine units held: 9.06 | median other player: 0.64
+
+## recommended: laps 30% areas only, cross, a=1, beta=0.1  {'cross': 1, 'alpha': 1, 'lap': 0.3, 'lap_area_only': 1, 'beta': 0.1}
+units contested/month 78.46 | holder changes/month 702.28 | changes days 10-30 525.41 | layers tied at top 4.77 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.63
+  1x/week players holding >=1: 0.43
+  2x/week players holding >=1: 0.67
+  3x/week players holding >=1: 0.74
+  Big6 mean share of area slots: 0.42
+  Duo mean share of area slots: 0.17
+  Trio0 mean share of area slots: 0.1
+gym title (>=60% of slots) rate 0.69 | title (>=60% of held slots) rate 0.69 | held slots 6
+  winners at 4 of 6: {'Big6': 41, 'Trio0': 3, 'Duo': 9, 'Trio2': 9, 'Trio1': 7}
+  winners at 5 of 6: {'Big6': 38, 'Duo': 8, 'Trio2': 4, 'Trio1': 3, 'Trio0': 1}
+  title winners (held-slot rule): {'Big6': 41, 'Trio0': 3, 'Duo': 9, 'Trio2': 9, 'Trio1': 7}
+
+## recommended: laps 30% areas only, cross, a=1, beta=0.2, machine  {'cross': 1, 'alpha': 1, 'lap': 0.3, 'lap_area_only': 1, 'beta': 0.2, 'machine': 1}
+units contested/month 78.43 | holder changes/month 1161.52 | changes days 10-30 904.09 | layers tied at top 4.34 | honest players bumped past true level 0.2
+share of players holding >=1 unit 0.52
+  1x/week players holding >=1: 0.38
+  2x/week players holding >=1: 0.54
+  3x/week players holding >=1: 0.62
+  Big6 mean share of area slots: 0.3
+  Duo mean share of area slots: 0.16
+  Trio0 mean share of area slots: 0.07
+gym title (>=60% of slots) rate 0.79 | title (>=60% of held slots) rate 0.79 | held slots 6
+  winners at 4 of 6: {'Big6': 27, 'solo40': 36, 'Duo': 12, 'Trio2': 1, 'Trio0': 2, 'Trio1': 1}
+  winners at 5 of 6: {'Big6': 21, 'solo40': 24, 'Duo': 7, 'Trio0': 1}
+  title winners (held-slot rule): {'Big6': 27, 'solo40': 36, 'Duo': 12, 'Trio2': 1, 'Trio0': 2, 'Trio1': 1}
+  machine units held: 9.44 | median other player: 0.56
+
+## chosen: laps 30% areas only, weekly lap refresh, cross, a=1, machine  {'cross': 1, 'alpha': 1, 'lap': 0.3, 'lap_area_only': 1, 'weekly_refresh': 1, 'machine': 1}
+units contested/month 78.43 | holder changes/month 309.38 | changes days 10-30 214.55 | layers tied at top 4.34 | honest players bumped past true level 0.2
+share of players holding >=1 unit 0.51
+  1x/week players holding >=1: 0.32
+  2x/week players holding >=1: 0.52
+  3x/week players holding >=1: 0.72
+  Big6 mean share of area slots: 0.41
+  Duo mean share of area slots: 0.2
+  Trio0 mean share of area slots: 0.06
+gym title (>=60% of slots) rate 0.71 | title (>=60% of held slots) rate 0.71 | held slots 6
+  winners at 4 of 6: {'Big6': 40, 'solo40': 14, 'Duo': 13, 'Trio2': 2, 'Trio0': 1, 'Trio1': 1}
+  winners at 5 of 6: {'solo40': 3, 'Big6': 29, 'Duo': 5, 'Trio2': 1, 'Trio0': 1}
+  title winners (held-slot rule): {'Big6': 40, 'solo40': 14, 'Duo': 13, 'Trio2': 2, 'Trio0': 1, 'Trio1': 1}
+  machine units held: 10.71 | median other player: 0.49
+
+## chosen: laps 30% areas only, weekly lap refresh, cross, a=1  {'cross': 1, 'alpha': 1, 'lap': 0.3, 'lap_area_only': 1, 'weekly_refresh': 1}
+units contested/month 78.46 | holder changes/month 322.09 | changes days 10-30 224.75 | layers tied at top 4.77 | honest players bumped past true level 0.21
+share of players holding >=1 unit 0.58
+  1x/week players holding >=1: 0.36
+  2x/week players holding >=1: 0.62
+  3x/week players holding >=1: 0.75
+  Big6 mean share of area slots: 0.35
+  Duo mean share of area slots: 0.23
+  Trio0 mean share of area slots: 0.11
+gym title (>=60% of slots) rate 0.72 | title (>=60% of held slots) rate 0.72 | held slots 6
+  winners at 4 of 6: {'Big6': 37, 'Trio1': 7, 'Trio0': 4, 'Duo': 17, 'Trio2': 7}
+  winners at 5 of 6: {'Big6': 36, 'Trio1': 3, 'Trio0': 3, 'Duo': 11, 'Trio2': 4}
+  title winners (held-slot rule): {'Big6': 37, 'Trio1': 7, 'Trio0': 4, 'Duo': 17, 'Trio2': 7}
+
+## laps at 30%, machine  {'machine': 1, 'lap': 0.3}
+units contested/month 78.43 | holder changes/month 287.23 | changes days 10-30 192.46 | layers tied at top 3.38 | honest players bumped past true level 0.2
+share of players holding >=1 unit 0.46
+  1x/week players holding >=1: 0.3
+  2x/week players holding >=1: 0.45
+  3x/week players holding >=1: 0.69
+  Big6 mean share of area slots: 0.2
+  Duo mean share of area slots: 0.13
+  Trio0 mean share of area slots: 0.08
+gym title (>=60% of slots) rate 0 | title (>=60% of held slots) rate 0 | held slots 23.34
+  title winners (held-slot rule): {}
+  machine units held: 15.71 | median other player: 0.24
+
+## laps at 30%, machine, no diminishing returns  {'machine': 1, 'lap': 0.3, 'dr': False}
+units contested/month 78.43 | holder changes/month 280.81 | changes days 10-30 187.41 | layers tied at top 3.67 | honest players bumped past true level 0.2
+share of players holding >=1 unit 0.45
+  1x/week players holding >=1: 0.29
+  2x/week players holding >=1: 0.44
+  3x/week players holding >=1: 0.67
+  Big6 mean share of area slots: 0.2
+  Duo mean share of area slots: 0.12
+  Trio0 mean share of area slots: 0.08
+gym title (>=60% of slots) rate 0 | title (>=60% of held slots) rate 0 | held slots 23.34
+  title winners (held-slot rule): {}
+  machine units held: 16.68 | median other player: 0.21

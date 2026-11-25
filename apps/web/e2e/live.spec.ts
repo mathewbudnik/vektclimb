@@ -1,6 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LayerStateDTO, LiveMessage } from '@vekt/shared';
+import { waitForMapReady } from './ready';
 
 // The live map: layer states from a mocked /state, then a mocked GymRoom socket that flips a holder.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -62,26 +63,28 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(tag('Zone 1')).toHaveText('01');
   await expect(tag('Zone 1')).toHaveAttribute('data-glyph', 'fading');
   await expect(tag('Zone 20')).toHaveAttribute('data-glyph', 'none');
-  await expect(page.locator('[data-label]', { hasText: /HELD|CONTESTED|FADING|\/\//u })).toHaveCount(0);
+  await expect(page.locator('[data-label]', { hasText: /held|contested|fading|\/\//iu })).toHaveCount(0);
 
-  const box = await base('Arch').locator('[data-face]').first().boundingBox();
+  const box = await base('Portside').locator('[data-face]').first().boundingBox();
   await page.keyboard.press('Tab'); // keep focus off the sheet trigger; the click below opens it
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-  const sheet = page.getByRole('dialog', { name: 'Arch' });
+  const sheet = page.getByRole('dialog', { name: 'Portside' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator('[data-standings] li').first()).toContainText('Holds it');
-  await expect(sheet.locator('[data-standings] li')).toHaveCount(2);
-  await expect(sheet).toContainText('64% held');
-  // The full readout belongs to the selected wall alone (it falls back to its tag where the sheet leaves no room).
+  // One quiet sentence, signed out: names only, never "you".
+  await expect(sheet.locator('[data-race]')).toHaveText('Bo Climber holds it with 1 send. Zed Second has 1.');
+  // The full readout belongs to the selected wall alone (Portside is small enough on screen for the full label to fit; larger walls fall back to the tag).
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
   await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
-  await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 64% HELD');
+  await expect(page.locator('[data-label="focus"]')).toHaveText('Portside, base 52% contested');
 });
 
 test('a flip over the socket updates the wall and plays the wipe', async ({ page }) => {
+  // The long focus label ("CONTESTED") has no room beside the Arch at phone width, so this case runs at desktop width.
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await serve(page);
   const ws = await socket(page, LAYERS);
   await page.goto('/');
+  await waitForMapReady(page);
   const arch = page.locator(`[data-layer="base"] [data-wall-id="${wallId('Arch')}"]`);
   await expect(arch).toHaveAttribute('data-mood', 'held');
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '0');
@@ -95,21 +98,22 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   await expect(page.locator(`[data-label="tag"][data-wall-id="${wallId('Arch')}"]`)).toHaveAttribute('data-glyph', 'contested');
   await arch.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-label="focus"]')).toHaveText('ARCH // BASE 55% CONTESTED');
+  await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, base 55% contested');
   // The wipe is over inside 600 ms.
-  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
+  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900, intervals: [50, 100] }).toBe('0'); // poll often: the default backs off to 500 ms and gives up before the next try
 });
 
 test('switching tier does not replay an old flip', async ({ page }) => {
   await serve(page);
   const ws = await socket(page, LAYERS);
   await page.goto('/');
+  await waitForMapReady(page);
   const arch = page.locator(`[data-layer="base"] [data-wall-id="${wallId('Arch')}"]`);
   await expect(arch).toHaveAttribute('data-mood', 'held');
   const before = LAYERS[0]!;
   ws().send(JSON.stringify({ type: 'diff', diffs: [{ key: before.key, before, after: layer(wallId('Arch'), 'Bo'), flipped: true }] } satisfies LiveMessage));
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
-  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900 }).toBe('0');
+  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900, intervals: [50, 100] }).toBe('0'); // poll often: the default backs off to 500 ms and gives up before the next try
 
   await page.getByRole('radio', { name: /^Core/ }).click();
   await page.getByRole('radio', { name: /^Base/ }).click();

@@ -1,6 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './crew.fixture';
+import { ME as PROFILE_ME, ZERO_PROFILE, mockProfile } from './profile.fixture';
 
 const TABS = ['Map', 'Divisions', 'Crew', 'You'] as const;
+/** Each tab's app-bar title (Strava: the screen's name, the map's is the gym). */
+const TITLE: Record<(typeof TABS)[number], string> = { Map: 'Silver Street', Divisions: 'Divisions', Crew: 'Crew', You: 'You' };
 
 // The shell doesn't need gym data; keep MAP's fetch off the (absent) API server.
 test.beforeEach(async ({ page }) => {
@@ -17,19 +21,19 @@ test('tab bar has exactly 4 tabs with the exact labels', async ({ page }) => {
 test('navigation moves between tabs and sets the route theme', async ({ page }) => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Silver Street');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE.Map);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 
-  const expected: Record<(typeof TABS)[number], { path: string; theme: string; title: string }> = {
-    Divisions: { path: '/stack', theme: 'obsidian', title: 'Divisions' },
-    Crew: { path: '/crew', theme: 'paper', title: 'Crew' },
-    You: { path: '/profile', theme: 'paper', title: 'You' },
-    Map: { path: '/', theme: 'paper', title: 'Silver Street' },
+  const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
+    Divisions: { path: '/stack', theme: 'obsidian' },
+    Crew: { path: '/crew', theme: 'paper' },
+    You: { path: '/profile', theme: 'paper' },
+    Map: { path: '/', theme: 'paper' },
   };
   for (const label of ['Divisions', 'Crew', 'You', 'Map'] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${expected[label].path}$`));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(expected[label].title);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE[label]);
     await expect(page.locator('html')).toHaveAttribute('data-theme', expected[label].theme);
     await expect(nav.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
   }
@@ -41,20 +45,110 @@ test('deep links render the right tab', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'obsidian');
 });
 
-test('no element uses Inter, and Chivo + Plex Mono are loaded', async ({ page }) => {
+test('shell has no drafting chrome, and everything is set in Chivo', async ({ page }) => {
+  const fontRequests: string[] = [];
+  page.on('request', (r) => {
+    if (/archivo|plex/i.test(r.url())) fontRequests.push(r.url());
+  });
   for (const path of ['/', '/stack', '/crew', '/profile']) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
-    const offenders = await page.evaluate(() =>
-      [...document.querySelectorAll('*')]
-        .map((el) => getComputedStyle(el).fontFamily)
-        .filter((f) => /\binter\b/i.test(f)),
-    );
-    expect(offenders, `Inter found on ${path}`).toEqual([]);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const shell = await page.evaluate(() => {
+      const nav = document.querySelector('nav[aria-label="Main"]')!;
+      const filled = [...nav.querySelectorAll('*')]
+        .filter((el) => {
+          const bg = getComputedStyle(el).backgroundColor;
+          return bg !== 'rgba(0, 0, 0, 0)' && !el.hasAttribute('aria-hidden');
+        })
+        .map((el) => el.tagName);
+      return {
+        crosshairs: document.querySelectorAll('svg[viewBox="0 0 17 17"]').length,
+        slashes: document.body.innerText.includes('//'),
+        filled,
+        badFonts: [...document.querySelectorAll('*')]
+          .map((el) => getComputedStyle(el).fontFamily)
+          .filter((f) => /archivo|plex|\binter\b/i.test(f)).length,
+      };
+    });
+    expect(shell.crosshairs, `crosshairs on ${path}`).toBe(0);
+    expect(shell.slashes, `// in the text on ${path}`).toBe(false);
+    expect(shell.filled, `filled tab on ${path}`).toEqual([]);
+    expect(shell.badFonts, `Archivo, Plex or Inter on ${path}`).toBe(0);
   }
-  const loaded = await page.evaluate(() => {
-    const faces = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, ''));
-    return { chivo: faces.includes('Chivo'), plex: faces.includes('IBM Plex Mono') };
-  });
-  expect(loaded).toEqual({ chivo: true, plex: true });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
+  expect(loaded).toContain('Chivo');
+  expect(loaded.filter((f) => /archivo|plex/i.test(f))).toEqual([]);
+  expect(fontRequests).toEqual([]);
+});
+
+/** The drafting tells, read off the rendered page: slashes, a second family, meters, crop marks. */
+async function tells(page: Page) {
+  await page.evaluate(() => document.fonts.ready);
+  return page.evaluate(() => ({
+    slashes:
+      document.body.innerText.includes('//') ||
+      document.title.includes('//') ||
+      [...document.querySelectorAll('[aria-label], [placeholder], [title], [alt], svg title')].some((el) =>
+        ['aria-label', 'placeholder', 'title', 'alt'].some((a) => el.getAttribute(a)?.includes('//')) || (el.tagName === 'title' && el.textContent?.includes('//')),
+      ),
+    fonts: [...new Set([...document.body.querySelectorAll('*')].map((el) => getComputedStyle(el).fontFamily))].filter((f) => /archivo|plex|mono/i.test(f)),
+    meters: document.querySelectorAll('[role=progressbar], progress, meter').length,
+    crosshairs: document.querySelectorAll('svg[viewBox="0 0 17 17"]').length,
+  }));
+}
+
+test('no drafting tells on any screen', async ({ page }) => {
+  const layers = [layer('Arch', 'BASE', 'Bo'), layer('Zone 4', 'CORE', 'Mat'), layer('Portside', 'BASE', 'Mat', { contested: true })];
+  const crews = { crews: [{ id: 'c1', name: 'Low Tide', points: 7, walls: 4 }, { id: 'c2', name: 'Chalk Ghosts', points: 3, walls: 2 }] };
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const mapStack = async () => {
+    await mockMap(page, layers);
+    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(crews)));
+  };
+  const states: [string, string, () => Promise<void>, string, (() => Promise<void>)?][] = [
+    ['map', '/', async () => { await mockCrew(page, ME); await mapStack(); }, '[data-layer="base"] [data-wall-id]'],
+    ['stack', '/stack', async () => { await mockCrew(page, ME); await mapStack(); }, '[data-tally]'],
+    ['crew, none', '/crew', async () => { await mockCrew(page, ME); }, '[data-crew-form]'],
+    ['crew, joined', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-crew-score]'],
+    ['crew, feed', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-item]'],
+    ['crew, error', '/crew', async () => { await mockCrew(page, 503); }, '[data-retry]'],
+    ['profile', '/profile', async () => { await mockProfile(page, PROFILE_ME); }, '[data-level]'],
+    ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); }, '[data-level]'],
+    ['profile, error', '/profile', async () => { await mockProfile(page, 500); }, '[data-retry]'],
+    ['tv', '/tv/sst', async () => { await mapStack(); }, '[data-testid=tv-tier]'],
+    ['onboarding how-to', '/onboarding', async () => { await mockCrew(page, ME); }, 'role=heading[name="Log"]', async () => { await page.getByRole('button', { name: 'Skip' }).click(); }],
+    ['onboarding', '/onboarding', async () => {
+      await page.route('**/api/auth/providers', (r) => r.fulfill(json({ google: true, magicLink: false, preview: true })));
+      await mockCrew(page, null);
+    }, 'form[aria-label="Preview sign-in"]'],
+    ['replay', '/', async () => {
+      await mockCrew(page, ME);
+      await mapStack();
+      await page.addInitScript(() => localStorage.setItem('vekt.lastVisit', String(Date.now() - 6 * 3_600_000)));
+      await page.route('**/api/replay**', (r) => r.fulfill(json({ events: gymEvents().reverse() })));
+    }, '[data-replay]'],
+    ['tv, signal lost', '/tv/sst', async () => {
+      await page.clock.install();
+      await mapStack();
+      await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ status: 503, body: 'no' }));
+      await page.routeWebSocket('**/api/gyms/sst/live', () => {});
+    }, '[data-testid=tv-tier]', async () => {
+      await page.clock.runFor(130_000);
+      await expect(page.getByRole('status')).toContainText('Signal lost');
+    }],
+  ];
+  for (const [name, path, setup, ready, after] of states) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.route('**/api/**', (r) => r.abort());
+    await setup();
+    await page.goto(path);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await after?.();
+    await expect(page.locator(ready).first(), `${name} is drawn`).toBeVisible();
+    expect(await tells(page), name).toEqual({ slashes: false, fonts: [], meters: 0, crosshairs: 0 });
+  }
 });

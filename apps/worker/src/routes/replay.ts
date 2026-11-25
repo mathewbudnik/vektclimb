@@ -71,13 +71,23 @@ replayRoutes.get('/', async (c) => {
     for (const r of results) names.set(r.id, r.display_name);
   }
 
+  // A row with a tier the schema doesn't know is skipped, not a 500 for the whole replay.
+  const tierOf = (t: unknown) => {
+    const p = TierSchema.safeParse(t);
+    return p.success ? p.data : null;
+  };
   const events: ReplayEvent[] = [
-    ...layers.results.map((r): ReplayEvent => {
+    ...layers.results.flatMap((r): ReplayEvent[] => {
+      const tier = tierOf(r.tier);
+      if (!tier) return [];
       const by = r.type === 'contested' ? undefined : r.prev_user_id ? names.get(r.prev_user_id) : undefined;
-      return { type: r.type, wall: units.get(r.unit) ?? '', layerKey: r.layer_key, tier: TierSchema.parse(r.tier), at: r.at, ...(by && { by }) };
+      return [{ type: r.type, wall: units.get(r.unit) ?? '', layerKey: r.layer_key, tier, at: r.at, ...(by && { by }) }];
     }),
     ...fa.results.map((r): ReplayEvent => ({ type: 'fa', wall: r.wall, layerKey: null, tier: null, at: r.at, name: r.name })),
-    ...banked.results.map((r): ReplayEvent => ({ type: 'banked', wall: r.wall, layerKey: null, tier: TierSchema.parse(r.tier), at: r.at })),
+    ...banked.results.flatMap((r): ReplayEvent[] => {
+      const tier = tierOf(r.tier);
+      return tier ? [{ type: 'banked', wall: r.wall, layerKey: null, tier, at: r.at }] : [];
+    }),
   ]
     .filter((e) => e.wall) // a layer whose wall or region is gone can't be shown
     .sort((a, b) => b.at - a.at)

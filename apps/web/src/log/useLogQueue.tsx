@@ -193,9 +193,9 @@ export function useLogQueue(): Ctx {
   return ctx;
 }
 
-const plural = (n: number) => `${n} ${n === 1 ? 'SEND' : 'SENDS'}`;
+const plural = (n: number) => `${n} ${n === 1 ? 'send' : 'sends'}`;
 
-const action = 'vekt-press shrink-0 underline underline-offset-2 hover:no-underline';
+const action = 'vekt-press inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-4 hover:no-underline';
 
 /**
  * Queue status lines: a strip on top of the tab bar on phones, at the foot of the rail on
@@ -208,11 +208,10 @@ export function QueueBanner() {
   if (waiting > 0) {
     rows.push(
       <p key="waiting" data-queue-banner className="flex items-center gap-2">
-        <span aria-hidden="true" className="size-1.5 shrink-0 bg-vermilion" />
-        <span>{plural(waiting)} WAITING TO SYNC</span>
+        <span>{plural(waiting)} waiting to sync</span>
         {blocked && (
           <Link to="/onboarding" className={`${action} ml-auto`}>
-            {blocked === 'signin' ? 'SIGN IN TO SYNC' : 'FINISH PROFILE TO SYNC'}
+            {blocked === 'signin' ? 'Sign in to sync' : 'Finish profile to sync'}
           </Link>
         )}
       </p>,
@@ -221,9 +220,9 @@ export function QueueBanner() {
   if (others > 0) {
     rows.push(
       <p key="others" data-queue-others className="flex items-center gap-2">
-        <span className="whitespace-normal">{plural(others)} FROM ANOTHER PLAYER ON THIS DEVICE</span>
+        <span className="whitespace-normal">{plural(others)} from another player on this device</span>
         <button type="button" onClick={() => void discardOthers()} className={`${action} ml-auto`}>
-          DISCARD
+          Discard
         </button>
       </p>,
     );
@@ -231,9 +230,9 @@ export function QueueBanner() {
   if (dropped > 0) {
     rows.push(
       <p key="dropped" data-queue-dropped className="flex items-center gap-2">
-        <span className="whitespace-normal">{plural(dropped)} REFUSED // NOT SAVED</span>
+        <span className="whitespace-normal">{plural(dropped)} refused, not saved</span>
         <button type="button" onClick={dismissDropped} className={`${action} ml-auto`}>
-          DISMISS
+          Dismiss
         </button>
       </p>,
     );
@@ -244,8 +243,8 @@ export function QueueBanner() {
     <div
       role="status"
       className={[
-        'vekt-mono absolute inset-x-0 bottom-full z-20 flex flex-col border-t border-hair bg-bg px-4',
-        'text-[11px] tracking-[0.08em] whitespace-nowrap lg:inset-x-4 lg:bottom-6 lg:border lg:px-3 lg:tracking-[0.04em]',
+        'absolute inset-x-0 bottom-full z-20 flex flex-col border-t border-hair bg-bg px-4',
+        'text-[14px] lg:inset-x-4 lg:bottom-6 lg:border lg:px-3',
         tall ? '[&>p]:min-h-11 [&>p+p]:border-t [&>p+p]:border-hair' : '[&>p]:h-6 lg:[&>p]:h-9',
       ].join(' ')}
     >

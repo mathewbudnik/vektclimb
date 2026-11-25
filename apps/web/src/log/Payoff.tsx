@@ -1,17 +1,23 @@
-// The LOG payoff (spec §4.3, §8.4): the one big motion in the core loop. Anticipation (the
-// wall pulls back 2 px) → your ink floods its faces by dither density → the points tally in
-// mono. 900 ms in all. Reduced motion: one 150 ms fade of the tally, nothing moves.
+// The LOG payoff (spec §4.3, §8.4): the points tally that rises over the wall for 900 ms. The wall's
+// own reaction (spring, band, flood, wave) is the log timeline in map/logReaction.ts, which GymMap
+// plays from the same run. Reduced motion: one 150 ms fade of the tally, nothing moves.
 import { DEFAULT_CONFIG, sendPoints, tierForGrade, type GymConfig } from '@vekt/engine';
 import type { GymClimb, GymWall } from '@vekt/shared';
 import gsap from 'gsap';
 import { useLayoutEffect, useRef } from 'react';
 import { haptic } from '../design/haptics';
 import { springEase } from '../design/spring';
+import type { Prediction } from '../map/logReaction';
+import { RESERVE_TOP } from '../map/geometry';
 import { toScreen, type TierName, type View } from '../map/model';
 
 export const PAYOFF_MS = 900;
 
-export type PayoffRun = { id: number; wallId: string; points: number };
+/** The tally's bottom edge never rises above this: it stays under the tier tabs (the map reserves RESERVE_TOP for them). */
+const MIN_TOP = RESERVE_TOP + 34;
+
+/** One LOG on a wall: the points, and what the reaction on the map needs (the band's climb and colour, and what the log does to the wall). */
+export type PayoffRun = Prediction & { id: number; wallId: string; points: number };
 
 /**
  * The local engine pass: nominal points for this LOG at the player's tier, so the payoff plays
@@ -42,13 +48,7 @@ type Props = {
   onDone: () => void;
 };
 
-/** Map-local dither tile for the flood (defined by GymMap; cells stay 2 px at any zoom). */
-const flood = (level: number) => `url(#map-cobalt-${Math.round(level)})`;
-
 export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
-  const pull = useRef<SVGGElement>(null);
-  const faces = useRef<SVGGElement>(null);
-  const svg = useRef<SVGSVGElement>(null);
   const tally = useRef<HTMLDivElement>(null);
   const num = useRef<HTMLSpanElement>(null);
   const done = useRef(onDone);
@@ -69,27 +69,19 @@ export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
       };
     }
 
-    const g = pull.current!;
-    const paths = [...faces.current!.querySelectorAll<SVGPathElement>('[data-flood]')];
-    const level = { v: 0 };
     const count = { v: 0 };
-    const paint = () => paths.forEach((p) => p.setAttribute('fill', flood(level.v)));
     const write = () => (n.textContent = `+${Math.round(count.v)}`);
-    paint();
     write();
 
-    // 0–80 ms pull back · 80–440 spring home + flood · 120–720 tally · 720–900 fade out.
+    // 80 ms in, the haptic · 120–720 tally · 720–900 fade out.
     const tl = gsap.timeline({ onComplete: finish });
-    tl.fromTo(g, { y: lift }, { y: lift + 2, duration: 0.08, ease: 'power1.out' }, 0)
-      .call(() => haptic('commit'), [], 0.08)
-      .to(g, { y: lift, duration: 0.29, ease: springEase }, 0.08)
-      .to(level, { v: 8, duration: 0.36, ease: 'power2.out', onUpdate: paint }, 0.08)
+    tl.call(() => haptic('commit'), [], 0.08)
       .fromTo(t, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.18, ease: springEase }, 0.12)
       .to(count, { v: run.points, duration: 0.6, ease: 'power3.out', onUpdate: write }, 0.12)
-      .to([svg.current, t], { opacity: 0, duration: 0.18, ease: 'power1.in' }, 0.72);
+      .to(t, { opacity: 0, duration: 0.18, ease: 'power1.in' }, 0.72);
     return () => {
       tl.kill();
-      gsap.killTweensOf([g, t, svg.current, level, count]);
+      gsap.killTweensOf([t, count]);
     };
   }, [run.id]);
 
@@ -98,34 +90,16 @@ export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
 
   return (
     <div data-payoff={run.id} aria-hidden="true" className="pointer-events-none absolute inset-0">
-      {!reduced && (
-        <svg ref={svg} className="absolute inset-0 size-full overflow-visible">
-          <g ref={pull}>
-            <g ref={faces} transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-              {wall.prism.faces.map((f, i) => (
-                <g key={i}>
-                  <path d={f.d} fill="var(--bg)" />
-                  <path data-flood d={f.d} fill="none" stroke="var(--fg)" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
-                </g>
-              ))}
-              <path
-                d={wall.prism.cap}
-                fill="var(--bg)"
-                stroke="var(--fg)"
-                strokeWidth={1.25}
-                vectorEffect="non-scaling-stroke"
-                strokeLinejoin="round"
-              />
-            </g>
-          </g>
-        </svg>
-      )}
       <div
         ref={tally}
         className="absolute -translate-x-1/2 -translate-y-full"
-        style={{ left: tx, top: ty + (reduced ? 0 : lift) - 10, opacity: 0 }}
+        style={{ left: tx, top: Math.max(MIN_TOP, ty + (reduced ? 0 : lift) - 10), opacity: 0 }}
       >
-        <span ref={num} className="vekt-mono block bg-fg px-2 py-1 text-[28px] leading-none font-medium tabular-nums text-bg">
+        <span
+          ref={num}
+          className="block text-[28px] leading-none font-semibold tabular-nums text-fg"
+          style={{ WebkitTextStroke: '5px var(--bg)', paintOrder: 'stroke fill' }}
+        >
           +0
         </span>
       </div>

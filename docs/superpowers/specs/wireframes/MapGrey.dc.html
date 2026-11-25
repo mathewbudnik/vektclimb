@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Silver Street map, grey</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 282px; background: #ffffff; font-family: system-ui, -apple-system, sans-serif">
+  <svg viewBox="90 0 830 600" width="390" height="282" role="img" aria-label="{{label}}">
+    <path d="M760 466 L762 466 L781 458 L790 432 L790 387 L776 367 L733 350 L670 340 L592 299 L542 283 L531 255 L542 222 L528 198 L464 180 L460 182 L428 202 L351 311 L348 316 L336 368 L396 438 L542 402 L594 415 L674 459 L730 477 L735 478 L761 467 M322 216 L320 218 L324 222 L328 258 L320 289 L316 336 L308 354 L267 374 L207 350 L206 348 L206 270 L193 260 L177 268 L171 270 L142 256 L139 254 L120 228 L116 194 L120 147 L154 126 L218 126 L261 146 L288 174 L320 217 M564 124 L566 124 L565 128 L548 179 L548 184 L576 236 L628 261 L658 249 L672 231 L674 231 L685 268 L749 292 L814 262 L830 198 L852 170 L874 167 L912 167 M324 475 L326 473 L304 466 L293 470 L283 474 L246 510 L186 466 L186 403 L152 359 L167 322 L132 273 M566 120 L566 124 M612 95 L609 94 L570 110 L567 120 M813 424 L814 426 L809 432 L800 485 L830 524 L860 547 L876 578 L912 578 M444 476 L440 478 L416 474 L359 484 L326 474 M696 56 L700 56 L750 38 L780 42 L869 42 L912 33 M830 348 L826 368 L840 392 L840 394 L814 425 M456 482 L462 485 M648 96 L672 110 L674 110 L676 108 L695 91 L692 59 L696 58 M860 286 L877 273 L912 273 M628 86 L610 94 M833 335 L840 300 L859 286 M451 480 L444 478 M642 93 L628 86 M644 94 L642 93 M830 346 L832 336 M455 482 L452 480" style="fill: none; stroke: #d9d9d9; stroke-width: 2"></path>
+    <sc-for list="{{walls}}" as="w" hint-placeholder-count="25">
+      <path d="{{w.d}}" style="fill: {{w.fill}}; stroke: {{w.stroke}}; stroke-width: {{w.sw}}; stroke-dasharray: {{w.dash}}; stroke-linejoin: round"></path>
+    </sc-for>
+    <sc-for list="{{rings}}" as="r" hint-placeholder-count="3">
+      <circle cx="{{r.x}}" cy="{{r.y}}" r="16" style="fill: none; stroke: #222222; stroke-width: 3"></circle>
+    </sc-for>
+    <sc-for list="{{labels}}" as="t" hint-placeholder-count="2">
+      <text x="{{t.x}}" y="{{t.y}}" style="font-size: 26px; font-weight: {{t.weight}}; fill: #222222; paint-order: stroke; stroke: #ffffff; stroke-width: 6">{{t.text}}</text>
+    </sc-for>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"lens":{"editor":"enum","options":["me","crew","public","blank"],"default":"me"},"$preview":{"width":390,"height":282}}'>
+class Component extends DCLogic {
+renderVals() {
+  const lens = this.props.lens ?? 'me';
+  const W = [
+    ['Arch',0,'M770 93 L778 101 L779 112 L832 144 L873 132 L910 131 L902 124 L890 120 L888 92 L894 83 L911 73 L911 77 L897 86 L892 93 L895 117 L904 121 L911 126 L911 132 L873 132 L832 144 L783 115 L783 98 L772 89 L770 93 Z'],
+    ['Zone 3',0,'M760 204 L747 163 L752 127 L783 115 L778 112 L747 125 L741 164 L754 201 L760 204 Z'],
+    ['Zone 2',0,'M722 192 L724 203 L741 210 L760 204 L754 201 L741 205 L729 200 L727 192 L722 192 Z'],
+    ['Zone 1',0,'M773 90 L746 89 L720 116 L721 187 L722 192 L727 192 L726 187 L725 118 L749 94 L770 94 L773 90 Z'],
+    ['Starboard',1,'M605 165 L607 187 L606 194 L606 209 L619 228 L632 228 L648 216 L656 206 L655 191 L605 165 Z'],
+    ['Portside',1,'M655 192 L655 166 L664 151 L657 131 L640 126 L619 132 L604 144 L606 166 L655 192 Z'],
+    ['Zone 12',2,'M596 369 L612 375 L704 433 L704 429 L613 371 L597 366 L596 369 Z'],
+    ['Zone 6',2,'M702 432 L709 437 L733 426 L745 403 L745 390 L741 392 L741 402 L730 422 L710 432 L702 428 L702 432 Z'],
+    ['Zone 7',2,'M745 390 L729 382 L671 373 L642 366 L620 347 L608 345 L607 349 L620 353 L642 371 L670 377 L728 386 L742 393 L745 390 Z'],
+    ['Zone 8',2,'M608 344 L491 319 L482 307 L484 273 L491 255 L487 255 L480 273 L478 309 L488 323 L607 349 L608 344 Z'],
+    ['Zone 9',2,'M490 254 L500 228 L479 222 L463 274 L467 274 L482 227 L494 231 L486 254 L490 254 Z'],
+    ['Zone 10',2,'M464 274 L458 292 L420 344 L432 359 L433 354 L425 345 L462 293 L467 274 L464 274 Z'],
+    ['Zone 11',2,'M432 360 L449 348 L479 340 L542 352 L596 369 L597 366 L542 349 L479 336 L447 344 L433 355 L432 360 Z'],
+    ['Zone 4',5,'M913 302 L892 301 L878 324 L866 363 L886 393 L878 421 L883 423 L890 392 L871 362 L882 325 L894 305 L913 306 L913 302 Z'],
+    ['Zone 5',5,'M879 421 L876 434 L859 468 L859 481 L903 548 L912 548 L912 544 L905 544 L863 480 L864 468 L880 434 L883 423 L879 421 Z'],
+    ['Zone 19',4,'M204 236 L219 243 L237 266 L242 321 L272 340 L276 336 L273 332 L271 334 L247 318 L242 264 L221 238 L206 232 L204 236 Z'],
+    ['Zone 20',4,'M276 336 L282 329 L282 317 L271 283 L274 252 L262 229 L254 222 L252 225 L258 232 L268 253 L267 284 L277 316 L278 327 L274 333 L276 336 Z'],
+    ['Zone 21',4,'M254 222 L230 200 L204 173 L161 163 L153 177 L153 190 L157 190 L158 177 L163 168 L202 177 L227 204 L252 225 L254 222 Z'],
+    ['Zone 22',4,'M152 189 L153 199 L180 245 L192 232 L205 237 L206 232 L191 225 L180 237 L158 198 L157 188 L152 189 Z'],
+    ['Zone 13',3,'M664 538 L662 525 L643 509 L582 498 L567 507 L570 510 L584 502 L642 512 L659 527 L660 538 L664 538 Z'],
+    ['Zone 14',3,'M568 507 L535 527 L502 527 L489 547 L428 546 L428 550 L492 551 L505 530 L538 531 L570 510 L568 507 Z'],
+    ['Zone 15',3,'M428 546 L323 545 L319 553 L322 556 L326 548 L428 550 L428 546 Z'],
+    ['Zone 16',3,'M320 552 L312 568 L260 581 L197 579 L196 583 L262 584 L314 571 L323 555 L320 552 Z'],
+    ['Zone 17',3,'M196 580 L156 578 L140 565 L129 508 L131 458 L144 427 L140 427 L128 459 L126 509 L136 566 L154 582 L196 583 L196 580 Z'],
+    ['Zone 18',3,'M144 426 L145 424 L118 381 L134 348 L114 323 L114 308 L110 308 L110 326 L129 348 L113 382 L141 424 L140 427 L144 426 Z']
+  ];
+  const mine = ['Arch','Zone 6','Zone 9','Zone 21'];
+  const rivals = ['Zone 10','Zone 1','Zone 12','Zone 14','Zone 19','Starboard','Zone 3','Zone 7','Zone 13','Zone 17'];
+  const crewFill = { 0: '#1f1f1f', 2: '#7a7a7a', 3: '#7a7a7a', 4: '#b0b0b0' };
+  const walls = W.map(([name, area, d]) => {
+    let fill = '#ffffff', stroke = '#9a9a9a', sw = 2, dash = 'none';
+    if (lens === 'crew') {
+      if (crewFill[area]) { fill = crewFill[area]; stroke = crewFill[area]; sw = 3; }
+    } else if (lens === 'me') {
+      if (mine.includes(name)) { fill = '#1f1f1f'; stroke = '#1f1f1f'; sw = 3; }
+      else if (rivals.includes(name)) { fill = '#8c8c8c'; stroke = '#8c8c8c'; sw = 3; }
+      if (name === 'Zone 9') { fill = '#1f1f1f'; stroke = '#1f1f1f'; sw = 5; dash = '6 5'; }
+      if (name === 'Zone 10') { stroke = '#1f1f1f'; sw = 4; dash = '3 4'; }
+    } else if (lens === 'public') {
+      if (mine.includes(name) || rivals.includes(name)) { fill = '#8c8c8c'; stroke = '#8c8c8c'; sw = 3; }
+      if (name === 'Arch' || name === 'Zone 7') { fill = '#4a4a4a'; stroke = '#4a4a4a'; }
+    }
+    return { d, fill, stroke, sw, dash };
+  });
+  const rings = lens === 'me' || lens === 'public' ? [{ x: 686, y: 362 }, { x: 560, y: 330 }, { x: 515, y: 345 }] : [];
+  const labels = lens === 'crew'
+    ? [{ x: 700, y: 60, text: 'Your crew', weight: 700 }, { x: 600, y: 120, text: 'Open', weight: 400 }, { x: 500, y: 400, text: 'Low Tide', weight: 700 }, { x: 380, y: 520, text: 'Low Tide', weight: 700 }, { x: 150, y: 140, text: 'Chalk Line', weight: 700 }, { x: 800, y: 300, text: 'Open', weight: 400 }]
+    : lens === 'me'
+      ? [{ x: 800, y: 70, text: 'Arch', weight: 700 }, { x: 330, y: 300, text: 'Zone 10', weight: 700 }]
+      : [];
+  const label = lens === 'crew' ? 'Silver Street areas by crew' : 'Silver Street walls by holder';
+  return { walls, rings, labels, label };
+}
+}
+</script>
+</body>
+</html>

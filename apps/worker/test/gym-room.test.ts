@@ -118,6 +118,23 @@ describe('GymRoom layer_events (the replay history)', () => {
     expect(events()).toHaveLength(n);
   });
 
+  it('a failed persist does not leave events behind: the retry records each one once', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const n = events().length;
+    const persist = vi.spyOn(r as unknown as { persist: () => Promise<void> }, 'persist').mockRejectedValueOnce(new Error('storage down'));
+    const overtake = [asc('2', 'ub', 'a'), asc('3', 'ub', 'b'), asc('4', 'ub', 'c')];
+    for (const a of overtake) insertAscent(a);
+    await expect(r.applyAscents(overtake)).rejects.toThrow('storage down');
+    vi.setSystemTime(T0 + 60_000); // the retry happens later, so its events carry a later time
+    await r.rebuild();
+    persist.mockRestore();
+    expect(events().slice(n)).toEqual([
+      { type: 'held', user_id: 'ub', prev_user_id: 'ua', layer_key: 'w1:BASE', tier: 'BASE' },
+      { type: 'lost', user_id: 'ua', prev_user_id: 'ub', layer_key: 'w1:BASE', tier: 'BASE' },
+    ]);
+  });
+
   it('a failed write is logged and does not fail the recompute', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     db.exec('drop table layer_events');
@@ -173,7 +190,8 @@ describe('GymRoom.applyAscents', () => {
     const ws = new FakeSocket();
     sockets = [ws];
     await send(room(), [asc('1', 'ua', 'a')]);
-    expect(ws.sent).toHaveLength(1);
+    // The diff, then the area and gym summary it moved.
+    expect(ws.sent.map((m) => m.type)).toEqual(['diff', 'territory']);
     expect(ws.sent[0]).toMatchObject({ type: 'diff', diffs: [{ key: 'w1:BASE', flipped: true }] });
   });
 
@@ -270,5 +288,136 @@ describe('GymRoom alarm', () => {
     expect(db.prepare('select tier from player_tiers where user_id = ?').get('ub')).toMatchObject({ tier: 'BASE' });
     expect(ws.sent[0]).toMatchObject({ type: 'diff' });
     expect(storage.alarm).toBe(T0 + 2 * HOUR + 15 * 60_000);
+  });
+});
+
+describe('GymRoom territory', () => {
+  /** Two walls in one area, each on its own turf set, so each can be held by a different player. */
+  function twoWallArea() {
+    db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Middle island', '["w1","w3"]', 0)`);
+    db.exec(`update walls set region_id = 'r1' where id = 'w1'`);
+    db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, region_id) values ('w3', 'sst', 'Zone 3', '[]', '{}', 2, 'r1')`);
+    db.exec(`insert into sets (id, wall_id, status, started_at) values ('s3', 'w3', 'turf', ${T0 - 20 * 24 * HOUR})`);
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ('x', 's3', 0, 0, 0, 'V1', 1, '#000'), ('y', 's3', 1, 0, 0, 'V1', 1, '#000')`);
+  }
+  const at = (n: number) => T0 - n * HOUR;
+  const area = (t: { areas: { regionId: string }[] }) => t.areas.find((a) => a.regionId === 'r1')! as never as { holder: string | null; counts: Record<string, number>; open: number; name: string };
+  const base = async (r: GymRoom) => (await r.getState()).territory!.find((t) => t.tier === 'BASE')!;
+
+  it('live snapshot carries territory and keeps a tied area with its previous holder across recomputes', async () => {
+    twoWallArea();
+    const r = room();
+    // Bo reaches his wall first, Ada hers an hour later: one wall each, so the area and the gym tie.
+    await send(r, [{ ...asc('1', 'ub', 'x', 's3', 'w3'), effectiveAt: at(3) }]);
+    await send(r, [{ ...asc('2', 'ua', 'a'), effectiveAt: at(2) }]);
+    let t = await base(r);
+    expect(area(t)).toMatchObject({ name: 'Middle island', holder: 'ub', counts: { ua: 1, ub: 1 }, open: 0 });
+    expect(t.gym.holder).toBe('ub');
+
+    // Bo adds a send on his wall. His wall is now "reached" later than Ada's, so a fresh tie-break would
+    // hand the area to Ada. The tie stays with the previous holder instead.
+    await send(r, [{ ...asc('3', 'ub', 'y', 's3', 'w3'), effectiveAt: at(1) }]);
+    t = await base(r);
+    expect(area(t).holder).toBe('ub');
+    expect(t.gym.holder).toBe('ub');
+
+    // A rebuild from D1 (no cached context) still keeps it: the previous holders are in storage.
+    await r.rebuild();
+    expect(area(await base(r)).holder).toBe('ub');
+
+    const state = await r.getState();
+    expect(state.sides).toMatchObject({ ua: { name: 'Ada', crew: false }, ub: { name: 'Bo', crew: false } });
+    expect(state.timeZone).toBe('America/Chicago');
+    expect(state.territory).toHaveLength(4);
+  });
+
+  it('a new room reads the same territory back from storage without D1', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    const before = await r.getState();
+    const noDb = new GymRoom({ id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState, { DB: null } as unknown as Env);
+    expect(await noDb.getState()).toEqual(before);
+  });
+
+  it('counts a crew as one side, named by the crew', async () => {
+    twoWallArea();
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    const t = await base(r);
+    expect(area(t)).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
+    expect((await r.getState()).sides!.c1).toEqual({ name: 'Low Tide', crew: true });
+  });
+
+  it('broadcasts the new summary when a send changes it', async () => {
+    twoWallArea();
+    const ws = new FakeSocket();
+    sockets = [ws];
+    await send(room(), [asc('1', 'ub', 'x', 's3', 'w3')]);
+    expect(ws.sent.map((m) => m.type)).toEqual(['diff', 'territory']);
+  });
+
+  it('reads the month zone from gyms.timezone, and says nothing of a config zone', async () => {
+    const r = room();
+    expect((await r.getState()).timeZone).toBe('America/Chicago');
+    db.exec(`update gyms set timezone = 'Asia/Tokyo', config_json = '${JSON.stringify({ ...DEFAULT_CONFIG, timeZone: 'Europe/London' })}'`);
+    await room().rebuild();
+    expect((await room().getState()).timeZone).toBe('Asia/Tokyo');
+  });
+
+  it('keeps crew membership cached until crewChanged, then recounts', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    expect(area(await base(r)).counts).toEqual({ ua: 1, ub: 1 });
+    // A membership change nobody announced is not read: the cache holds.
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    await send(r, [asc('9', 'ua', 'b')]);
+    expect(area(await base(r)).counts).toEqual({ ua: 1, ub: 1 });
+    await r.crewChanged();
+    expect(area(await base(r))).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
+  });
+
+  it('a missed crewChanged is picked up once the cache is a minute old', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    vi.setSystemTime(T0 + 59_000);
+    await send(r, [asc('3', 'ua', 'b')]);
+    expect(area(await base(r)).counts).toEqual({ ua: 1, ub: 1 }); // still cached
+    vi.setSystemTime(T0 + 61_000);
+    await send(r, [asc('4', 'ua', 'c')]);
+    expect(area(await base(r))).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
+  });
+
+  it('a wall added with no ascents changes the area\'s wall count on the next reload', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3')]);
+    // The region is pooled, so the new wall is held by the region's holder and counts for it (it would be `open` otherwise).
+    const walls = async () => { const a = area(await base(r)); return a.open + Object.values(a.counts).reduce((n, c) => n + c, 0); };
+    const before = await walls();
+    db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, region_id) values ('w4', 'sst', 'Zone 4', '[]', '{}', 3, 'r1')`);
+    db.exec(`update regions set wall_ids_json = '["w1","w3","w4"]' where id = 'r1'`);
+    await r.onSetEvent({ type: 'started' } as never);
+    expect(await walls()).toBe(before + 1);
+  });
+
+  it('a tie held by a player who then joins a crew stays with that crew', async () => {
+    twoWallArea();
+    const r = room();
+    // Bo reaches first and holds the tie. He then joins a crew: the crew keeps it.
+    await send(r, [{ ...asc('1', 'ub', 'x', 's3', 'w3'), effectiveAt: at(3) }, { ...asc('2', 'ua', 'a'), effectiveAt: at(2) }]);
+    expect(area(await base(r)).holder).toBe('ub');
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ub', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ub', ${T0})`);
+    await r.crewChanged();
+    expect(area(await base(r)).holder).toBe('c1');
   });
 });

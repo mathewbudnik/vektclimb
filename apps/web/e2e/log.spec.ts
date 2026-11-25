@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import { waitForMapReady } from './ready';
 
 // LOG end to end against a mocked API: geolocation granted, denied, and offline.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -10,12 +11,12 @@ const json = (r: Route, body: unknown, status = 200) =>
   r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 /** Signed-in, profile done, and a /api/log that marks sends without a position unverified. */
-async function mockApi(page: Page) {
+async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
   const posts: LogRequest[] = [];
   /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
   const net = { offline: false, user: 'u1', status: 200 };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
-  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1 }));
   await page.route('**/api/me', (r) =>
     json(r, {
       id: net.user,
@@ -51,7 +52,10 @@ async function mockApi(page: Page) {
 }
 
 /** Opens the Arch sheet and marks its first two graded climbs. */
+const loadedIn = waitForMapReady;
+
 async function tapTwo(page: Page) {
+  await loadedIn(page);
   const wall = gym.walls.find((w) => w.name === 'Arch')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -60,31 +64,22 @@ async function tapTwo(page: Page) {
   const chips = sheet.locator('button[data-state]:not([aria-label*="ungraded"])');
   await chips.nth(0).click();
   await chips.nth(1).click();
-  await expect(sheet.getByRole('button', { name: 'Log 2 climbs' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: 'LOG 2' })).toBeEnabled();
   return sheet;
-}
-
-/** LOG → the tick moment → Continue, which starts the map payoff. */
-async function logAndContinue(page: Page, sheet: ReturnType<Page['getByRole']>) {
-  await sheet.getByRole('button', { name: 'Log 2 climbs' }).click();
-  const moment = page.locator('[data-tick-moment]');
-  await expect(moment).toBeVisible();
-  await moment.getByRole('button', { name: 'Continue' }).click();
-  await expect(moment).toHaveCount(0);
 }
 
 test.describe('geolocation granted at the gym', () => {
   test.use({ geolocation: SST, permissions: ['geolocation'] });
 
-  test('tap 2 climbs, LOG → tick moment → payoff plays, the sends sync and the banner clears', async ({ page }) => {
+  test('tap 2 chips, LOG → payoff plays, the sends sync and the banner clears', async ({ page }) => {
     const { posts } = await mockApi(page);
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await logAndContinue(page, sheet);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
     await expect(sheet.locator('[data-log-result]')).toContainText('+200');
-    await expect(sheet.locator('[data-log-result]')).toContainText('Saved');
+    await expect(sheet.locator('[data-log-result]')).toContainText('2 sent, saved');
     await expect(page.locator('[data-queue-banner]')).toBeHidden();
     await expect(page.locator('[data-payoff]')).toHaveCount(0); // ≤ 900 ms, then gone
     expect(posts).toHaveLength(1);
@@ -100,10 +95,10 @@ test('geolocation denied: an unverified notice, and no crash', async ({ page }) 
   const { posts } = await mockApi(page);
   await page.goto('/');
   const sheet = await tapTwo(page);
-  await logAndContinue(page, sheet);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
 
   await expect(page.locator('[data-payoff]')).toBeVisible();
-  await expect(sheet.locator('[data-log-notice]')).toContainText('No territory: location');
+  await expect(sheet.locator('[data-log-notice]')).toContainText('Unverified location');
   await expect(sheet.locator('[data-log-notice]')).toContainText('no territory');
   await expect(sheet.locator('[data-log-result]')).toContainText('+0');
   expect(posts[0]!.sends.every((s) => s.geo === null)).toBe(true);
@@ -119,11 +114,11 @@ test.describe('offline', () => {
     const sheet = await tapTwo(page);
     await context.setOffline(true);
     net.offline = true;
-    await logAndContinue(page, sheet);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
-    await expect(sheet.locator('[data-log-result]')).toContainText('Saved on this phone');
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
+    await expect(sheet.locator('[data-log-result]')).toContainText('queued');
     expect(posts).toHaveLength(0);
 
     net.offline = false;
@@ -139,11 +134,11 @@ test('reduced motion: the payoff is a fade of the tally, the wall does not move'
   await mockApi(page);
   await page.goto('/');
   const sheet = await tapTwo(page);
-  await logAndContinue(page, sheet);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
   const payoff = page.locator('[data-payoff]');
   await expect(payoff).toBeVisible();
   await expect(payoff.locator('svg')).toHaveCount(0);
-  await expect(payoff).toContainText('+260'); // V6 + V4 for a BASE player: two stretch sends
+  await expect(payoff).toContainText('+200'); // the first two BASE climbs, both at tier
 });
 
 test.describe('the app closes while the position is still coming', () => {
@@ -155,13 +150,13 @@ test.describe('the app closes while the position is still coming', () => {
     const { posts } = await mockApi(page);
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await logAndContinue(page, sheet);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(page.locator('[data-payoff]')).toBeVisible();
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
     expect(posts).toHaveLength(0);
 
     await page.reload(); // the app "closes" mid-wait
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
     // After the ~5 s wait for a position, they post without one.
     await expect(page.locator('[data-queue-banner]')).toBeHidden({ timeout: 15_000 });
     expect(posts).toHaveLength(1);
@@ -177,18 +172,18 @@ test.describe('one device, two players', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     net.offline = true; // /api/log unreachable, so u1's sends stay queued
-    await logAndContinue(page, sheet);
-    await expect(page.locator('[data-queue-banner]')).toHaveText('2 SENDS WAITING TO SYNC');
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-queue-banner]')).toHaveText('2 sends waiting to sync');
 
     net.user = 'u2'; // someone else signs in on this phone
     await page.reload();
     net.offline = false;
     const others = page.locator('[data-queue-others]');
-    await expect(others).toContainText('2 SENDS FROM ANOTHER PLAYER ON THIS DEVICE');
+    await expect(others).toContainText('2 sends from another player on this device');
     await expect(page.locator('[data-queue-banner]')).toHaveCount(0);
     await page.waitForTimeout(1500);
     expect(posts).toHaveLength(0);
-    await others.getByRole('button', { name: 'DISCARD' }).click();
+    await others.getByRole('button', { name: 'Discard' }).click();
     await expect(others).toHaveCount(0);
     expect(posts).toHaveLength(0);
   });
@@ -202,10 +197,223 @@ test.describe('the session expired', () => {
     net.status = 401;
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await logAndContinue(page, sheet);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
     const banner = page.locator('[data-queue-banner]');
-    await expect(banner).toContainText('2 SENDS WAITING TO SYNC');
-    await expect(banner.getByRole('link', { name: 'SIGN IN TO SYNC' })).toBeVisible();
-    await expect(sheet.locator('[data-log-result]')).toContainText('Saved on this phone');
+    await expect(banner).toContainText('2 sends waiting to sync');
+    await expect(banner.getByRole('link', { name: 'Sign in to sync' })).toBeVisible();
+    await expect(sheet.locator('[data-log-result]')).toContainText('queued');
   });
+});
+
+// The log reaction: a rival holds the Arch with far more than two sends, so nothing flips and nothing stays on the wall.
+const arch = gym.walls.find((w) => w.name === 'Arch')!;
+const heldByRival = [
+  {
+    key: `${arch.id}:BASE`,
+    unit: arch.id,
+    unitKind: 'wall',
+    tier: 'BASE',
+    holder: { userId: 'rival', displayName: 'Ana' },
+    heldPct: 0.9,
+    contested: false,
+    fading: false,
+    standings: [{ userId: 'rival', displayName: 'Ana', live: 100_000 }],
+  },
+];
+/** The map's walls without the persistent bands (the one thing a log adds that a reload doesn't show). */
+const mapMarkup = (page: Page) =>
+  page.evaluate(() => {
+    const walls = document.querySelector('[data-layer="base"] [data-walls]')!.cloneNode(true) as Element;
+    walls.querySelectorAll('[data-band]').forEach((b) => b.remove());
+    // Attribute order depends on when the layers arrived, not on what is drawn.
+    for (const e of walls.querySelectorAll('*')) {
+      const attrs = [...e.attributes].map((x) => [x.name, x.value] as const).sort(([m], [n]) => m.localeCompare(n));
+      for (const [n] of attrs) e.removeAttribute(n);
+      for (const [n, v] of attrs) e.setAttribute(n, v);
+    }
+    return walls.outerHTML;
+  });
+
+test.describe('the log reaction', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+
+  test('log reaction ends in the same render as a fresh load', async ({ page }) => {
+    await mockApi(page, heldByRival);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+    await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 }); // the reaction has ended
+    await page.locator('[data-tick-moment]').getByRole('button', { name: 'Continue' }).click(); // then the celebration
+    await sheet.getByRole('button', { name: 'Close wall' }).click(); // the sheet's wash is selection, not the reaction
+    await expect(page.locator('[data-layer="base"] [data-emphasis]')).toHaveCount(0); // selection wash gone
+    await settledView(page); // the camera's ease back inside has landed: a frame in flight draws at a rounded angle
+    const after = await mapMarkup(page);
+    // the wall's own copy carries a band, the layers it moved are back at rest
+    expect(await page.locator('[data-react] [data-flood], [data-react] [data-wall-id] [data-flood]').count()).toBe(0);
+    await page.reload();
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await loadedIn(page);
+    await expect(page.locator('[data-band]')).toHaveCount(0);
+    const fresh = await mapMarkup(page);
+    const at = [...after].findIndex((c, i) => c !== fresh[i]);
+    expect(at < 0 && after.length === fresh.length ? 'same' : `differs at ${at}: ${after.slice(Math.max(0, at - 120), at + 120)} <> ${fresh.slice(Math.max(0, at - 120), at + 120)}`).toBe('same');
+  });
+
+  test('two quick logs do not leave a wall offset', async ({ page }) => {
+    await mockApi(page, heldByRival);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    const log = sheet.getByRole('button', { name: /^log/i });
+    await log.click();
+    // a second send marked and logged while the first reaction is still playing
+    const rows = sheet.locator('button[data-state="idle"]');
+    await rows.first().click();
+    await page.waitForTimeout(150);
+    await log.click();
+    await expect(page.locator('[data-layer="base"] [data-band]')).toHaveCount(2); // the second reaction has started
+    await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
+    const offsets = await page.evaluate(() => {
+      const moved = (e: Element) => e.getAttribute('transform') || e.getAttribute('data-svg-origin') || '';
+      const react = [...document.querySelectorAll('[data-react]')].map(moved);
+      const walls = [...document.querySelectorAll('[data-layer="base"] [data-walls] > [data-wall-id]')].map(moved);
+      const waves = document.querySelectorAll('[data-wave]').length;
+      return { react, walls, waves };
+    });
+    expect(offsets.react.every((t) => t === '')).toBe(true);
+    expect(offsets.walls.every((t) => t === '')).toBe(true);
+    expect(offsets.waves).toBe(0);
+    expect(await page.locator('[data-layer="base"] [data-band]').count()).toBe(2);
+  });
+
+  test('the server answers: the sheet sentence shows the new truth and the predicted flood is gone', async ({ page }) => {
+    let logged = false;
+    const youHold = [{ ...heldByRival[0]!, holder: { userId: 'u1', displayName: 'Moss Back' }, standings: [{ userId: 'u1', displayName: 'Moss Back', live: 200 }] }];
+    await mockApi(page, () => (logged ? youHold : [{ ...heldByRival[0]!, standings: [{ userId: 'rival', displayName: 'Ana', live: 150 }] }]));
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await expect(sheet.locator('[data-race]')).toContainText('Ana holds it');
+    logged = true;
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(sheet.locator('[data-race]')).toContainText('You hold it with 2 sends');
+    await expect(page.locator('[data-flood]')).toHaveCount(0, { timeout: 6000 }); // settled by the answer, before the 8 s fallback
+  });
+
+  test('a send the rival still outranks leaves no flood, and reduced motion prints the band without a wave', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockApi(page, heldByRival);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+    // The band and the wave mount together; the wave leaving marks the end of the reaction.
+    await expect(page.locator('[data-wave]')).toHaveCount(0);
+    // Only then: no flood, and none arrives late.
+    for (let i = 0; i < 5; i++) {
+      await expect(page.locator('[data-flood]')).toHaveCount(0);
+      await page.waitForTimeout(100);
+    }
+  });
+});
+
+// ----- final review fixes -----
+
+const drawn = (page: Page) => page.locator('[data-layer="base"] > g').getAttribute('transform');
+/** The drawn view once it has stopped moving. */
+async function settledView(page: Page) {
+  let last = '';
+  for (let i = 0; i < 40; i++) {
+    const now = (await drawn(page)) ?? '';
+    if (now === last && !(await page.locator('[data-stage]').first().evaluate((el) => (el as HTMLElement).style.transform))) return now;
+    last = now;
+    await page.waitForTimeout(150);
+  }
+  return last;
+}
+const scaleOf = (t: string) => Number(/scale\(([\d.]+)\)/.exec(t)![1]);
+const translateOf = (t: string) => /translate\(([-\d.]+) ([-\d.]+)\)/.exec(t)!.slice(1).map(Number) as [number, number];
+
+test('two logs in quick succession leave the camera at its rest zoom', async ({ page }) => {
+  await mockApi(page, heldByRival);
+  await page.goto('/');
+  const sheet = await tapTwo(page);
+  const rest = await settledView(page);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  const chips = sheet.locator('button[data-state]:not([aria-label*="ungraded"])');
+  await chips.nth(0).click(); // the two logged climbs have left the list
+  await chips.nth(1).click();
+  await sheet.getByRole('button', { name: 'LOG 2' }).click(); // inside the first reaction's camera ride
+  await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
+  const after = await settledView(page);
+  expect(scaleOf(after)).toBeCloseTo(scaleOf(rest), 3);
+  const [x0, y0] = translateOf(rest);
+  const [x1, y1] = translateOf(after);
+  expect(Math.hypot(x1 - x0, y1 - y0)).toBeLessThan(1);
+});
+
+test('a log during the wall glide still ends framed on the wall', async ({ page }) => {
+  await mockApi(page, heldByRival);
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  const open = async () => {
+    await page.goto('/');
+    await loadedIn(page);
+    await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
+    await page.keyboard.press('Enter');
+  };
+  // The framing the glide ends at when nothing interrupts it.
+  await open();
+  await expect(page.getByRole('dialog', { name: arch.name })).toBeVisible();
+  await page.waitForTimeout(800);
+  const framed = await settledView(page);
+
+  // The same, but marking two sends and logging in the same task the sheet appears in, 0.5 s glide barely begun.
+  await open();
+  await page.evaluate(async () => {
+    while (!document.querySelector('[role="dialog"] footer button')) await new Promise((r) => requestAnimationFrame(r));
+    const sheet = document.querySelector('[role="dialog"]')!;
+    const chips = sheet.querySelectorAll<HTMLButtonElement>('button[data-state]:not([aria-label*="ungraded"])');
+    chips[0]!.click();
+    chips[1]!.click();
+    const log = sheet.querySelector<HTMLButtonElement>('footer button')!;
+    for (let i = 0; i < 20 && log.disabled; i++) await new Promise((r) => requestAnimationFrame(r));
+    log.click();
+  });
+  await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+  await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
+  const after = await settledView(page);
+  expect(scaleOf(after)).toBeCloseTo(scaleOf(framed), 3);
+  const [x0, y0] = translateOf(framed);
+  const [x1, y1] = translateOf(after);
+  expect(Math.hypot(x1 - x0, y1 - y0)).toBeLessThan(1);
+});
+
+test('marks made in one tier are not logged from another', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 1920, 'the sheet beside a live map, to switch tier with it open, is wide only');
+  const { posts } = await mockApi(page);
+  await page.goto('/');
+  await loadedIn(page);
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  const tierOfClimb = (id: string) => {
+    const g = gym.climbs.find((c) => c.id === id)!.gradeNumeric!;
+    return gym.gym.config.tierBands.find((b) => g >= b.min && (b.max === null || g <= b.max))!.tier;
+  };
+  await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: arch.name });
+  await expect(sheet).toBeVisible();
+  const chips = sheet.locator('button[data-state]:not([aria-label*="ungraded"])');
+  const footer = sheet.locator('footer button').first();
+  await chips.nth(0).click();
+  await chips.nth(1).click();
+  await expect(footer).toHaveText('Log 2');
+
+  await page.getByRole('radio', { name: /^Core/ }).click();
+  await expect(footer).toHaveText('Log'); // the Base marks are gone with their rows
+  await expect(footer).toBeDisabled();
+  await chips.nth(0).click();
+  await expect(footer).toHaveText('Log 1');
+  await footer.click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]!.sends).toHaveLength(1);
+  expect(tierOfClimb(posts[0]!.sends[0]!.climbId)).toBe('CORE');
 });

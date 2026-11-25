@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GymWall, LayerStateDTO } from '@vekt/shared';
-import { fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
+import { projector } from '@vekt/geometry';
+import { emphasisFor, fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
 
 const bands = [
   { tier: 'BASE' as const, min: 0, max: 2 },
@@ -28,18 +29,18 @@ describe('model', () => {
 
   it('reads out set state when no layer exists', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
-    expect(wallReadout(w, 'CORE', undefined)).toBe('ZONE 12 // —');
-    expect(wallReadout({ ...w, setStatus: 'fresh' }, 'CORE', undefined)).toBe('ZONE 12 // FRESH SET');
-    expect(wallReadout({ ...w, setStatus: 'fresh', freshProgress: 4, freshTarget: 10 }, 'CORE', undefined)).toBe('ZONE 12 // FRESH SET 4/10');
-    expect(wallReadout({ ...w, setStatus: 'stripped' }, 'CORE', undefined)).toBe('ZONE 12 // STRIPPED');
-    expect(wallReadout(w, 'CORE', layer())).toBe('ZONE 12 // CORE 64% HELD');
+    expect(wallReadout(w, 'CORE', undefined)).toBe('Zone 12');
+    expect(wallReadout({ ...w, setStatus: 'fresh' }, 'CORE', undefined)).toBe('Zone 12, fresh set');
+    expect(wallReadout({ ...w, setStatus: 'fresh', freshProgress: 4, freshTarget: 10 }, 'CORE', undefined)).toBe('Zone 12, fresh set, 4 of 10');
+    expect(wallReadout({ ...w, setStatus: 'stripped' }, 'CORE', undefined)).toBe('Zone 12, stripped');
+    expect(wallReadout(w, 'CORE', layer())).toBe('Zone 12, core 64% held');
   });
 
   it('reads CONTESTED over FADING, and marks pooled layers', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
-    expect(wallReadout(w, 'CORE', layer({ fading: true }))).toBe('ZONE 12 // CORE 64% FADING');
-    expect(wallReadout(w, 'CORE', layer({ fading: true, contested: true }))).toBe('ZONE 12 // CORE 64% CONTESTED');
-    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('ZONE 12 // CORE 64% HELD // POOLED');
+    expect(wallReadout(w, 'CORE', layer({ fading: true }))).toBe('Zone 12, core 64% fading');
+    expect(wallReadout(w, 'CORE', layer({ fading: true, contested: true }))).toBe('Zone 12, core 64% contested');
+    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('Zone 12, core 64% held with its area');
   });
 
   it('encodes HELD % as ink density, thinner when fading', () => {
@@ -56,11 +57,10 @@ describe('model', () => {
     expect(initials(undefined)).toBe('—');
   });
 
-  it('inverts the iso projection at z = 0', () => {
-    const c = Math.cos(Math.PI / 6);
-    const [x, y] = planAt([(30 - 10) * c, (30 + 10) / 2]);
-    expect(x).toBeCloseTo(30);
-    expect(y).toBeCloseTo(10);
+  it('inverts the map projector at z = 0', () => {
+    const [x, y] = planAt(projector({ angle: Math.PI / 4 })(530, 310));
+    expect(x).toBeCloseTo(530);
+    expect(y).toBeCloseTo(310);
   });
 
   it('fits and zooms around a fixed point', () => {
@@ -70,5 +70,19 @@ describe('model', () => {
     const z = zoomAt(v, [50, 60], 2, 0.5, 3);
     expect(z.k).toBe(3); // clamped
     expect(50 - z.x).toBeCloseTo(((50 - v.x) / v.k) * z.k);
+  });
+});
+
+describe('emphasisFor', () => {
+  it('is empty with no hover or while a wall is selected', () => {
+    expect(emphasisFor(null, null, ['a', 'b']).size).toBe(0);
+    expect([...emphasisFor('a', 'b', ['a', 'b', 'c'])]).toEqual([['a', 'muted'], ['c', 'muted']]);
+  });
+  it('mutes everything outside the framed area, and hover does nothing', () => {
+    expect([...emphasisFor('c', null, ['a', 'b', 'c'], ['a', 'b'])]).toEqual([['c', 'muted']]);
+    expect([...emphasisFor(null, 'a', ['a', 'b', 'c'], ['a', 'b'])]).toEqual([['b', 'muted'], ['c', 'muted']]); // a selected wall wins
+  });
+  it('highlights the hovered wall and mutes the rest', () => {
+    expect([...emphasisFor('a', null, ['a', 'b'])]).toEqual([['a', 'hover'], ['b', 'muted']]);
   });
 });

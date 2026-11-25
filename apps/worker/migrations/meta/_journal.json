@@ -57,6 +57,20 @@
       "when": 1795545773723,
       "tag": "0007_crew_replay",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795632173723,
+      "tag": "0008_wall_zones",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795718573723,
+      "tag": "0009_map_flow",
+      "breakpoints": true
     }
   ]
 }

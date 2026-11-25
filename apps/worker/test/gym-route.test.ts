@@ -59,7 +59,8 @@ describe('GET /api/gyms/:slug', () => {
 
   it('sends only the config the client needs (no anti-abuse thresholds)', async () => {
     const body = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
-    expect(Object.keys(body.gym.config)).toEqual(['tierBands']);
+    expect(Object.keys(body.gym.config)).toEqual(['tierBands', 'atTierPoints']);
+    expect(body.gym.config.atTierPoints).toBe(100);
   });
 
   it('skips a wall with a degenerate polyline instead of failing the whole gym', async () => {
@@ -75,6 +76,86 @@ describe('GET /api/gyms/:slug', () => {
     } finally {
       warn.mockRestore();
       db.exec(`delete from walls where id = 'sst-wbad'`);
+    }
+  });
+
+  it('serves zone per wall, null when absent or invalid', async () => {
+    db.exec(`update walls set zone_json = '[[0,0],[10,0],[10,10]]' where id = 'sst-w4500'`);
+    db.exec(`update walls set zone_json = '[[0,0]]' where id = 'sst-w4501'`);
+    try {
+      const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      expect(body.walls.find((w) => w.id === 'sst-w4500')!.zone).toEqual([[0, 0], [10, 0], [10, 10]]);
+      expect(body.walls.find((w) => w.id === 'sst-w4501')!.zone).toBeNull();
+    } finally {
+      db.exec(`update walls set zone_json = null`);
+    }
+  });
+
+  it('gym payload serves floorLines and parts', async () => {
+    const parts = [
+      { kind: 'block', poly: [[0, 0], [10, 0], [10, 10]] },
+      { kind: 'rib', line: [[0, 0], [5, 5]] },
+    ];
+    const lines = [[[0, 0], [5, 5], [9, 1]]];
+    db.exec(`update gyms set floor_lines_json = '${JSON.stringify(lines)}'`);
+    db.exec(`update walls set parts_json = '${JSON.stringify(parts)}' where id = 'sst-w4500'`);
+    try {
+      const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      expect(body.gym.floorLines).toEqual(lines);
+      expect(body.walls.find((w) => w.id === 'sst-w4500')!.parts).toEqual(parts);
+      expect(body.walls.find((w) => w.id === 'sst-w4501')!.parts).toBeNull();
+    } finally {
+      db.exec(`update gyms set floor_lines_json = null`);
+      db.exec(`update walls set parts_json = null`);
+    }
+  });
+
+  it('puts pins on the nearest part when a wall has parts', async () => {
+    // Two ribs far from the outline: each climb's pin lands on the rib nearest its raw pin.
+    const row = db.prepare(`select c.spatial_index i, c.pin_x x, c.pin_y y from climbs c join sets s on s.id = c.set_id
+      where s.wall_id = 'sst-w4500' order by c.spatial_index`).all() as { i: number; x: number; y: number }[];
+    const ys = row.map((r) => r.y);
+    const mid = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const xs = row.map((r) => r.x);
+    const [x0, x1] = [Math.min(...xs) - 50, Math.max(...xs) + 50];
+    const parts = [
+      { kind: 'rib', line: [[x0, mid - 1000], [x1, mid - 1000]] },
+      { kind: 'rib', line: [[x0, mid + 1000], [x1, mid + 1000]] },
+    ];
+    db.exec(`update walls set parts_json = '${JSON.stringify(parts)}' where id = 'sst-w4500'`);
+    try {
+      const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      const pins = body.walls.find((w) => w.id === 'sst-w4500')!.iso.pins;
+      const c30 = Math.cos(Math.PI / 6);
+      for (const r of row) {
+        const y = r.y < mid ? mid - 1000 : mid + 1000;
+        const [sx, sy] = [(r.x - y) * c30, (r.x + y) * 0.5 - 20];
+        expect(pins[r.i]![0]).toBeCloseTo(sx, 0);
+        expect(pins[r.i]![1]).toBeCloseTo(sy, 0);
+      }
+      const other = body.walls.find((w) => w.id === 'sst-w4501')!;
+      expect(other.iso.pins.every(([, y]) => Math.abs(y) < 1000)).toBe(true);
+    } finally {
+      db.exec(`update walls set parts_json = null`);
+    }
+  });
+
+  it('route serves null parts when parts_json is malformed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    db.exec(`update gyms set floor_lines_json = '{nope'`);
+    db.exec(`update walls set parts_json = '{nope' where id = 'sst-w4500'`);
+    db.exec(`update walls set parts_json = '[{"kind":"block","poly":[[0,0]]}]' where id = 'sst-w4501'`);
+    try {
+      const res = await app.request('/api/gyms/sst', {}, env);
+      expect(res.status).toBe(200);
+      const body = GymPayloadSchema.parse(await res.json());
+      expect(body.walls.find((w) => w.id === 'sst-w4500')!.parts).toBeNull();
+      expect(body.walls.find((w) => w.id === 'sst-w4501')!.parts).toBeNull();
+      expect(body.gym.floorLines).toEqual([]);
+    } finally {
+      warn.mockRestore();
+      db.exec(`update gyms set floor_lines_json = null`);
+      db.exec(`update walls set parts_json = null`);
     }
   });
 

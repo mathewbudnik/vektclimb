@@ -1,7 +1,8 @@
 // What the map labels say. One short tag per wall, except pooled walls: a pooled region
 // (one layer standing in for several thin walls) is labelled once, on its largest member.
 import type { GymWall, LayerStateDTO } from '@vekt/shared';
-import { layoutLabels, metricsFor, type Glyph, type LabelInput, type PlacedLabel, type WallBox } from './labels';
+import { layoutLabels, metricsFor, type Glyph, type GlyphInk, type LabelInput, type PlacedLabel, type WallBox } from './labels';
+import { inkFor, type Viewer } from './print';
 import { layerMood, toScreen, wallKey, wallReadout, type Box, type TierName, type View } from './model';
 
 export type Tag = {
@@ -10,6 +11,8 @@ export type Tag = {
   wallIds: string[];
   text: string;
   glyph: Glyph;
+  /** Ink of a held glyph, relative to the viewer. */
+  glyphInk: GlyphInk;
 };
 
 export type LayerFor = (wallId: string, regionId: string | null) => LayerStateDTO | undefined;
@@ -19,6 +22,12 @@ export function glyphOf(wall: GymWall, layer: LayerStateDTO | undefined): Glyph 
   if (!layer || wall.setStatus !== 'turf') return null;
   const mood = layerMood(layer);
   return mood === 'CONTESTED' ? 'contested' : mood === 'FADING' ? 'fading' : 'held';
+}
+
+/** The ink of a wall's held glyph: you or your crew cobalt, anyone else vermilion, no holder ink. The wall TV prints every holder cobalt. */
+export function glyphInkOf(layer: LayerStateDTO | undefined, viewer: Viewer): GlyphInk {
+  const f = inkFor(layer, viewer).faces;
+  return f === 'both' ? 'k' : f;
 }
 
 const area = (w: GymWall) => (w.iso.bbox[2] - w.iso.bbox[0]) * (w.iso.bbox[3] - w.iso.bbox[1]);
@@ -35,7 +44,7 @@ export function regionKey(walls: GymWall[]): string {
   return keys.slice(0, 2).join('+') + (keys.length > 2 ? '+' : '');
 }
 
-export function buildTags(walls: GymWall[], layerFor: LayerFor): Tag[] {
+export function buildTags(walls: GymWall[], layerFor: LayerFor, viewer: Viewer): Tag[] {
   const tags: Tag[] = [];
   const pools = new Map<string, GymWall[]>();
   for (const w of walls) {
@@ -43,13 +52,13 @@ export function buildTags(walls: GymWall[], layerFor: LayerFor): Tag[] {
     if (layer?.unitKind === 'region' && w.setStatus === 'turf') {
       pools.set(layer.unit, [...(pools.get(layer.unit) ?? []), w]);
     } else {
-      tags.push({ id: w.id, wallIds: [w.id], text: wallKey(w.name), glyph: glyphOf(w, layer) });
+      tags.push({ id: w.id, wallIds: [w.id], text: wallKey(w.name), glyph: glyphOf(w, layer), glyphInk: glyphInkOf(layer, viewer) });
     }
   }
   for (const members of pools.values()) {
     const big = [...members].sort((a, b) => area(b) - area(a) || (a.id < b.id ? -1 : 1))[0]!;
     const layer = layerFor(big.id, big.regionId);
-    tags.push({ id: big.id, wallIds: members.map((w) => w.id), text: regionKey(members), glyph: glyphOf(big, layer) });
+    tags.push({ id: big.id, wallIds: members.map((w) => w.id), text: regionKey(members), glyph: glyphOf(big, layer), glyphInk: glyphInkOf(layer, viewer) });
   }
   return tags;
 }
@@ -61,6 +70,8 @@ export type PlaceArgs = {
   view: View;
   bounds: Box;
   tv: boolean;
+  /** Who is looking: decides the held glyph's ink. */
+  viewer: Viewer;
   selectedId: string | null;
   /** Wall-sheet box while a wall is selected. */
   avoid?: Box[];
@@ -91,10 +102,10 @@ export function placeTags(a: PlaceArgs): PlacedLabel[] {
   const wallBoxes: WallBox[] = a.walls.map((w) => ({ id: w.id, box: toBox(w.iso.bbox as Box), parts: partsOf(w).map(toBox) }));
   const byId = new Map(a.walls.map((w) => [w.id, w]));
   const items: LabelInput[] = [];
-  for (const t of buildTags(a.walls, a.layerFor)) {
+  for (const t of buildTags(a.walls, a.layerFor, a.viewer)) {
     const w = byId.get(t.id)!;
     if (t.id === a.selectedId) continue; // the focus label replaces it
-    items.push({ id: t.id, anchor: toScreen(a.view, w.iso.labelAnchor), text: t.text, glyph: t.glyph, priority: a.busy?.(t.id) ?? 0, owns: t.wallIds });
+    items.push({ id: t.id, anchor: toScreen(a.view, w.iso.labelAnchor), text: t.text, glyph: t.glyph, glyphInk: t.glyphInk, priority: a.busy?.(t.id) ?? 0, owns: t.wallIds });
   }
   const sel = a.selectedId ? byId.get(a.selectedId) : undefined;
   if (sel) {
@@ -104,6 +115,7 @@ export function placeTags(a: PlaceArgs): PlacedLabel[] {
       anchor: toScreen(a.view, sel.iso.labelAnchor),
       text: wallKey(sel.name),
       glyph: glyphOf(sel, layer),
+      glyphInk: glyphInkOf(layer, a.viewer),
       priority: 1000,
       focusText: wallReadout(sel, a.tier, layer),
       owns: [sel.id],

@@ -1,30 +1,47 @@
 import { TIERS } from '@vekt/shared/tiers';
+import { useRef } from 'react';
 import { pressFeedback } from '../design/haptics';
 import type { TierName } from './model';
 
 type Props = {
   tier: TierName;
   onChange: (t: TierName) => void;
-  /** Band per tier, e.g. `V3–4`, and how many climbs on the floor sit in it. */
+  /** Band per tier, e.g. `V3–4`. */
   bands: Record<TierName, string>;
-  counts: Record<TierName, number>;
 };
 
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-/** Strava's filter pills: which tier's climbs and territory the map shows. */
-export function TierSelector({ tier, onChange, bands, counts }: Props) {
+/**
+ * Strava's filter pills: which tier's climbs and territory the map shows. A radio group as the
+ * ARIA pattern has it: the checked pill is the one tab stop, and the arrow keys move to the next
+ * or previous tier, selecting it as they go.
+ */
+export function TierSelector({ tier, onChange, bands }: Props) {
+  const radios = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation(); // the arrows turn the map elsewhere: not from here
+    const next = (TIERS.indexOf(tier) + step + TIERS.length) % TIERS.length;
+    onChange(TIERS[next]!);
+    radios.current[next]?.focus();
+  };
   return (
-    <div role="radiogroup" aria-label="Tier" className="flex gap-2 overflow-x-auto">
-      {TIERS.map((t) => {
+    <div role="radiogroup" aria-label="Tier" className="flex gap-2 overflow-x-auto" onKeyDown={onKeyDown}>
+      {TIERS.map((t, i) => {
         const on = t === tier;
         return (
           <button
             key={t}
+            ref={(el) => {
+              radios.current[i] = el;
+            }}
             type="button"
             role="radio"
             aria-checked={on}
-            title={`${counts[t]} climbs`}
+            tabIndex={on ? 0 : -1}
             onPointerDown={(e) => {
               e.stopPropagation();
               pressFeedback('tick');

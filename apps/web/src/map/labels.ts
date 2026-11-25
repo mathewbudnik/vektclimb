@@ -1,4 +1,4 @@
-// Label placement in screen space. Every wall (or pooled region) gets one short mono tag with a
+// Label placement in screen space. Every wall (or pooled region) gets one short tag with a
 // state glyph; only the focused wall carries its full readout. Placement is greedy, highest
 // priority first: each tag tries its own anchor, then a few spots around it, and is rejected
 // where it would touch another tag, a reserved box, the selected wall, or (first pass) the
@@ -6,6 +6,8 @@
 import type { Box, Pt } from './model';
 
 export type Glyph = 'held' | 'contested' | 'fading' | null;
+/** The ink a held glyph prints in: cobalt (you, your crew), vermilion (anyone else), ink (no holder). */
+export type GlyphInk = 'c' | 'v' | 'k';
 
 export type LabelInput = {
   /** The wall a tap on this tag selects. */
@@ -14,6 +16,8 @@ export type LabelInput = {
   /** Short tag: a zone number or a 2-letter code. */
   text: string;
   glyph: Glyph;
+  /** Ink of a held glyph; ink when left off. */
+  glyphInk?: GlyphInk;
   priority: number;
   /** Full readout; only set for the focused (selected) wall. */
   focusText?: string;
@@ -26,6 +30,7 @@ export type PlacedLabel = {
   mode: 'tag' | 'focus';
   text: string;
   glyph: Glyph;
+  glyphInk: GlyphInk;
   anchor: Pt;
   box: Box;
   /** Present only when the tag moved off its anchor: [anchor, nearest point of the box]. */
@@ -34,10 +39,10 @@ export type PlacedLabel = {
 
 export type Metrics = { fontSize: number; charW: number; rowH: number; glyph: number; pad: number };
 
-/** IBM Plex Mono at 11 px is the floor; the TV runs larger. */
+/** Hanken Grotesk is proportional: charW is a slightly generous average. The TV runs larger. */
 export const metricsFor = (tv: boolean): Metrics => {
   const fontSize = tv ? 16 : 12;
-  return { fontSize, charW: fontSize * 0.6 + 0.3, rowH: Math.round(fontSize * 1.5), glyph: Math.round(fontSize * 0.75), pad: tv ? 6 : 4 };
+  return { fontSize, charW: fontSize * 0.56, rowH: Math.round(fontSize * 1.5), glyph: Math.round(fontSize * 0.75), pad: tv ? 6 : 4 };
 };
 
 /** A wall's screen footprint: its whole bounding box, and tighter boxes around each face. */
@@ -101,6 +106,7 @@ export function layoutLabels(items: LabelInput[], o: LayoutOpts): PlacedLabel[] 
             mode: v.mode,
             text: v.text,
             glyph,
+            glyphInk: it.glyphInk ?? 'k',
             anchor: it.anchor,
             box,
             leader: moved && Math.hypot(near[0] - it.anchor[0], near[1] - it.anchor[1]) > 3 ? [it.anchor, near] : null,

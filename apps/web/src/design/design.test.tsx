@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextChipState } from './Chip';
+import { nextChipState } from './sendState';
 import { haptic, isClickEnabled, setClickEnabled } from './haptics';
 import { LogButton } from './LogButton';
 import { isTabActive, themeForPath } from './TabBar';
@@ -51,7 +51,7 @@ describe('LogButton', () => {
   it('is disabled at 0 and enabled with a count', () => {
     expect(renderToStaticMarkup(<LogButton count={0} />)).toMatch(/disabled=""/);
     expect(renderToStaticMarkup(<LogButton count={3} />)).not.toMatch(/disabled=""/);
-    expect(renderToStaticMarkup(<LogButton count={3} />)).toContain('03');
+    expect(renderToStaticMarkup(<LogButton count={3} />)).toContain('Log 3');
   });
 });
 

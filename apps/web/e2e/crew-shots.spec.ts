@@ -53,7 +53,7 @@ test('shot TV crews', async ({ page }) => {
   await page.clock.install();
   await mockMap(page, [layer('Arch', 'BASE', 'Ada'), layer('Portside', 'BASE', 'Bo', { contested: true }), layer('Zone 1', 'CORE', 'Cy')]);
   await page.route('**/api/gyms/sst/crews', (r) =>
-    r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7 }, { id: 'c2', name: 'Chalk Ghosts', points: 5 }, { id: 'c3', name: 'Dead Hang Society', points: 4 }, { id: 'c4', name: 'Sloper Sunday', points: 2 }, { id: 'c5', name: 'Beta Spray', points: 0 }] })),
+    r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7, walls: 4 }, { id: 'c2', name: 'Chalk Ghosts', points: 5, walls: 3 }, { id: 'c3', name: 'Dead Hang Society', points: 4, walls: 2 }, { id: 'c4', name: 'Sloper Sunday', points: 2, walls: 1 }, { id: 'c5', name: 'Beta Spray', points: 0, walls: 0 }] })),
   );
   await page.goto('/tv/sst');
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();

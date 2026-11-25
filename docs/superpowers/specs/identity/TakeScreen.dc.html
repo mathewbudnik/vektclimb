@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moment, wall taken</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column">
+  <dc-import name="RaceHead" mine="9" theirs="10" hint-size="390px,170px"></dc-import>
+  <dc-import name="MapV" state="taken" hint-size="390px,402px"></dc-import>
+  <section aria-label="Wall taken" style="display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; align-items: end; border-top: 1px solid #000000; margin: 0 16px; padding: 12px 0 0">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 40px; font-weight: 800; line-height: 1">Zone 10</span>
+      <span style="font-size: 15px">Taken from Ana</span>
+      <span style="font-size: 15px; font-weight: 800; color: #6F00FF">+50 XP</span>
+    </div>
+    <svg viewBox="0 0 150 150" width="120" height="120" role="img" aria-label="Your indigo slab lands, Ana's red bar tips away">
+      <rect x="6" y="96" width="120" height="30" style="fill: #6F00FF"></rect>
+      <polygon points="6,96 66,96 6,60" style="fill: #6F00FF"></polygon>
+      <rect x="70" y="30" width="70" height="8" transform="rotate(-30 70 30)" style="fill: #F15060"></rect>
+      <circle cx="112" cy="78" r="9" style="fill: #000000"></circle>
+      <rect x="6" y="134" width="40" height="3" style="fill: #000000"></rect>
+    </svg>
+  </section>
+  <div style="margin-top: auto">
+    <dc-import name="TabBarV" active="map" hint-size="390px,84px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

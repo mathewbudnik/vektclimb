@@ -1,0 +1,193 @@
+// While the map turns, the walls are re-projected once per animation frame and written straight to
+// the SVG elements React drew, instead of rendering a few thousand nodes 60 times a second. React draws
+// every side of every wall (the turned-away ones `display: none`) when a turn starts and again when it
+// settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
+import type { Face } from '@vekt/geometry';
+import { bandQuad } from './logReaction';
+import { facesRight, faceStyle, flatStyle, type Inks } from './print';
+import type { PlacedWall } from './viewWalls';
+
+type FaceDom = {
+  g: Element;
+  polys: Element[];
+  /** Log-reaction bands on this face: their polygons and the span along the face. */
+  bands: Array<{ polys: Element[]; t0: number; t1: number }>;
+  thin: Element | null;
+  dense: Element | null;
+  other: Element | null;
+  ink: Inks['faces'] | null;
+  right: boolean | null;
+  hidden: boolean;
+  /** Drawn as flat tones, not print screens. */
+  flat: boolean;
+};
+type WallDom = {
+  /** Null for the shadow copy, which has no print faces. */
+  faces: Element | null;
+  hit: Element | null;
+  pins: Map<number, Element>;
+  list: Map<string, FaceDom>;
+  /** Flip-wipe and shadow polygons, one per side. */
+  wipe: Map<string, { el: Element; hidden: boolean }>;
+  order: string;
+  /** The faces' DOM order when the turn began, which is the order React believes they are in. */
+  first: Element[];
+};
+type Entry = { g: Element; dom: WallDom };
+export type TurnIndex = {
+  walls: Element;
+  byId: Map<string, Entry>;
+  /** The selected wall's lifted copy and its shadow, which turn with the map. */
+  lift: Entry | null;
+  shadow: Entry | null;
+  order: string;
+  first: Element[];
+  /** While true, faces print as flat tones (the turn's level of detail); false puts the print screens back. */
+  flat: boolean;
+};
+
+function indexWall(g: Element): Entry {
+  const faces = g.querySelector(':scope > [data-faces]');
+  const list = new Map<string, FaceDom>();
+  for (const fg of faces?.querySelectorAll(':scope > [data-fk]') ?? []) {
+    list.set(fg.getAttribute('data-fk')!, {
+      g: fg,
+      polys: [...fg.querySelectorAll('polygon:not([data-band-poly])')],
+      bands: [...fg.querySelectorAll('[data-band]')].map((b) => {
+        const [t0, t1] = b.getAttribute('data-band-t')!.split(' ').map(Number);
+        return { polys: [...b.querySelectorAll('polygon')], t0: t0!, t1: t1! };
+      }),
+      thin: fg.querySelector('[data-p="thin"]'),
+      dense: fg.querySelector('[data-p="dense"]'),
+      other: fg.querySelector('[data-p="other"]'),
+      ink: fg.getAttribute('data-ink') as Inks['faces'] | null,
+      right: null,
+      hidden: fg.getAttribute('display') === 'none',
+      flat: false,
+    });
+  }
+  const pins = new Map<number, Element>();
+  for (const p of g.querySelectorAll(':scope > [data-pin-i]')) pins.set(Number(p.getAttribute('data-pin-i')), p);
+  const wipe = new Map<string, { el: Element; hidden: boolean }>();
+  for (const el of g.querySelectorAll('[data-wk]')) wipe.set(el.getAttribute('data-wk')!, { el, hidden: el.getAttribute('display') === 'none' });
+  return {
+    g,
+    dom: { faces, hit: g.querySelector(':scope > [data-hit]'), pins, list, wipe, order: '', first: [...(faces?.querySelectorAll(':scope > [data-fk]') ?? [])] },
+  };
+}
+
+/** Find the elements of every wall under `root`: the `data-walls` group, and the lifted wall and its shadow when there are any. */
+export function indexWalls(root: ParentNode): TurnIndex | null {
+  const walls = root.querySelector('[data-walls]');
+  if (!walls) return null;
+  const byId = new Map<string, Entry>();
+  for (const g of walls.querySelectorAll(':scope > [data-wall-id]')) byId.set(g.getAttribute('data-wall-id')!, indexWall(g));
+  const one = (sel: string) => {
+    const g = root.querySelector(sel);
+    return g ? indexWall(g) : null;
+  };
+  return {
+    walls,
+    byId,
+    lift: one('[data-layer="lift"] [data-wall-id]'),
+    shadow: one('[data-shadow] [data-wall-id]'),
+    order: '',
+    flat: true,
+    first: [...walls.querySelectorAll(':scope > [data-wall-id]')],
+  };
+}
+
+const pointsOf = (f: Face) => f.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+
+function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, reorder: boolean): void {
+  let order = '';
+  for (const f of faces) {
+    const w = dom.wipe.get(f.key);
+    if (w) {
+      if (f.hidden !== w.hidden) {
+        if (f.hidden) w.el.setAttribute('display', 'none');
+        else w.el.removeAttribute('display');
+        w.hidden = f.hidden ?? false;
+      }
+      if (!f.hidden) w.el.setAttribute('points', pointsOf(f));
+    }
+    const fd = dom.list.get(f.key);
+    if (!fd) continue;
+    if (f.hidden) {
+      if (!fd.hidden) {
+        fd.g.setAttribute('display', 'none');
+        fd.hidden = true;
+      }
+      continue;
+    }
+    if (fd.hidden) {
+      fd.g.removeAttribute('display');
+      fd.hidden = false;
+    }
+    order += `${f.key} `;
+    const p = pointsOf(f);
+    for (const el of fd.polys) el.setAttribute('points', p);
+    for (const b of fd.bands) {
+      const q = pointsOf({ ...f, pts: bandQuad(f.pts, b.t0, b.t1) });
+      for (const el of b.polys) el.setAttribute('points', q);
+    }
+    if (!f.cap && fd.ink) {
+      const right = facesRight(f);
+      if (right !== fd.right || fd.flat !== flat) {
+        fd.right = right;
+        fd.flat = flat;
+        if (flat) {
+          const st = flatStyle(fd.ink, right);
+          fd.thin?.setAttribute('fill', st.main);
+          fd.thin?.setAttribute('fill-opacity', String(st.mainOpacity));
+          fd.dense?.setAttribute('display', 'none');
+          fd.other?.setAttribute('fill', st.other);
+          fd.other?.setAttribute('fill-opacity', String(st.otherOpacity));
+          fd.other?.removeAttribute('mask');
+        } else {
+          const st = faceStyle(fd.ink, right);
+          fd.thin?.setAttribute('fill', st.thin);
+          fd.thin?.removeAttribute('fill-opacity');
+          fd.dense?.removeAttribute('display');
+          fd.dense?.setAttribute('fill', st.dense);
+          fd.dense?.setAttribute('mask', st.denseMask);
+          fd.other?.setAttribute('fill', st.other);
+          fd.other?.removeAttribute('fill-opacity');
+          fd.other?.setAttribute('mask', st.otherMask);
+        }
+      }
+    }
+  }
+  // Back to front: faces are sorted by depth already.
+  if (reorder && dom.faces && order !== dom.order) {
+    dom.order = order;
+    for (const f of faces) if (!f.hidden) dom.list.get(f.key)?.g && dom.faces.appendChild(dom.list.get(f.key)!.g);
+  }
+  dom.hit?.setAttribute('d', wall.prism.cap);
+  wall.iso.pins.forEach((p, i) => dom.pins.get(i)?.setAttribute('transform', `translate(${p[0]} ${p[1]})`));
+}
+
+/** Write a frame: `placed` must come from `placeWall(w, view, { all: true })`. `reorder: false` leaves the DOM order alone. */
+export function writeTurn(ix: TurnIndex, placed: PlacedWall[], reorder = true): void {
+  for (const pw of placed) {
+    const entry = ix.byId.get(pw.wall.id);
+    if (entry) writeWall(entry, pw, ix.flat, reorder);
+    if (ix.lift && ix.lift.g.getAttribute('data-wall-id') === pw.wall.id) writeWall(ix.lift, pw, ix.flat, reorder);
+    if (ix.shadow && ix.shadow.g.getAttribute('data-wall-id') === pw.wall.id) writeWall(ix.shadow, pw, ix.flat, reorder);
+  }
+  const sorted = [...placed].sort((a, b) => a.wall.prism.depth - b.wall.prism.depth);
+  const order = sorted.map((p) => p.wall.id).join(' ');
+  if (reorder && order !== ix.order) {
+    ix.order = order;
+    for (const { wall } of sorted) {
+      const e = ix.byId.get(wall.id);
+      if (e) ix.walls.appendChild(e.g);
+    }
+  }
+}
+
+/** Put the DOM back in the order React last drew it, so React's own moves at the settle start from a known place. */
+export function restoreOrder(ix: TurnIndex): void {
+  for (const e of [...ix.byId.values(), ix.lift]) if (e?.dom.order && e.dom.faces) for (const el of e.dom.first) e.dom.faces.appendChild(el);
+  if (ix.order) for (const el of ix.first) ix.walls.appendChild(el);
+}

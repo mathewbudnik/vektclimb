@@ -1,13 +1,21 @@
 import type { GymPayload } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import type { PayoffRun } from '../log/Payoff';
 import { TickMoment, type TickRun } from '../log/TickMoment';
+import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
+import { GymSheet } from '../map/GymSheet';
+import { areaName } from '../map/areaName';
+import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
+import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
+import { BUNDLED_FLOOR, FloorOnly, StatePanel, StillLoading, floorFromLines } from '../map/MapStates';
+import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
@@ -31,44 +39,21 @@ export async function fetchGym(): Promise<GymPayload> {
   return api.GymPayloadSchema.parse(body);
 }
 
-/** Status panel for loading, error and empty: a mono readout over plain copy, on the drafting grid. */
-function Status({
-  code,
-  children,
-  action,
-  scan = false,
-}: {
-  code: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-  scan?: boolean;
-}) {
-  return (
-    <div className="relative h-full" aria-busy={scan || undefined}>
-      <div aria-hidden="true" className={`map-plotting-grid absolute inset-0 ${scan ? 'map-plotting-scan' : ''}`} />
-      <div className="relative flex h-full flex-col items-start justify-end px-4 py-6 lg:justify-center lg:px-8">
-        <div className="flex flex-col gap-3 bg-bg py-3 pr-4">
-          <p className="vekt-mono text-[13px] tracking-[0.06em] lg:text-[15px]">{code}</p>
-          <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">{children}</p>
-          {action}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Plotting() {
-  return (
-    <Status code="PLOTTING SST // ISO 30°" scan>
-      Drawing the walls from the latest set data.
-    </Status>
-  );
-}
-
 export function MapScreen() {
   const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
   const live = useGymLive(SLUG);
   const me = useMe();
+  const crew = useCrew(Boolean(me.data?.crewId));
+  const viewer = useMemo(
+    () => ({
+      userId: me.data?.id ?? null,
+      crewUserIds: new Set([...(me.data ? [me.data.id] : []), ...(crew.data?.members.map((m) => m.userId) ?? [])]),
+      // Area and gym counts are per side: your crew, or you when you have none. Signed out, no side.
+      sideId: me.data ? (me.data.crewId ?? me.data.id) : null,
+      crewed: Boolean(me.data?.crewId),
+    }),
+    [me.data, crew.data],
+  );
   const [tier, setTier] = useState<TierName>('BASE'); // until sign-in places the player
   // Open on the player's own tier once we know it; after that the pills are theirs to change.
   const placed = useRef(false);
@@ -79,22 +64,42 @@ export function MapScreen() {
     setTier(myTier);
   }, [myTier]);
   const [selected, setSelected] = useState<string | null>(null);
+  /** The area the map is framing and the sheet is listing; null shows the gym. */
+  const [area, setArea] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
+  /** The climb picked in the sheet; its tick lights on the wall. */
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [selected, tier]);
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
   const payoffSeq = useRef(0);
+  // LOG → the map's reaction plays first, then the tick moment celebrates it; Continue closes it.
+  const [tick, setTick] = useState<TickRun | null>(null);
+  const pendingTick = useRef<TickRun | null>(null);
+  const tickSeq = useRef(0);
+  const onLogged = useCallback((run: Omit<TickRun, 'id'>) => {
+    pendingTick.current = { ...run, id: ++tickSeq.current };
+  }, []);
+  const onContinue = useCallback(() => setTick(null), []);
   const startPayoff = useCallback(
-    (wallId: string, points: number) => setPayoff({ id: ++payoffSeq.current, wallId, points }),
+    (wallId: string, points: number, prediction: Prediction) => setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points }),
     [],
   );
-  const endPayoff = useCallback(() => setPayoff(null), []);
-  // LOG → the tick moment first; Continue → the wall floods in your ink on the map.
-  const [tick, setTick] = useState<TickRun | null>(null);
-  const tickSeq = useRef(0);
-  const onLogged = useCallback((run: Omit<TickRun, 'id'>) => setTick({ ...run, id: ++tickSeq.current }), []);
-  const onContinue = useCallback(() => {
-    if (tick) startPayoff(tick.wallId, tick.points);
-    setTick(null);
-  }, [tick, startPayoff]);
+  const endPayoff = useCallback(() => {
+    setPayoff(null);
+    if (pendingTick.current) setTick(pendingTick.current);
+    pendingTick.current = null;
+  }, []);
+  /** A log's POST settled. Synced: take the server's layers first. Queued or failed: there is no news, so the prediction retires at once. */
+  const [settled, setSettled] = useState<{ seq: number; wallId: string } | null>(null);
+  const settleSeq = useRef(0);
+  const { refetch } = live;
+  const onSettled = useCallback(
+    async (wallId: string, status: string) => {
+      if (status === 'synced') await refetch();
+      setSettled({ seq: ++settleSeq.current, wallId });
+    },
+    [refetch],
+  );
   const wide = useWide();
 
   // Since-last-visit replay: it borrows the tier switch and the flip wipe, then puts the tier back.
@@ -131,45 +136,104 @@ export function MapScreen() {
   }, [selected]);
 
   const payload = gym.data;
+  const tierTerritory = live.territory?.territory.find((t) => t.tier === tier) ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
   const derived = useMemo(() => {
     if (!payload) return null;
     const bands = payload.gym.config.tierBands;
-    const counts = Object.fromEntries(TIERS.map((t) => [t, 0])) as Record<TierName, number>;
-    for (const c of payload.climbs) {
-      const t = tierOf(c.gradeNumeric, bands);
-      if (t) counts[t]++;
-    }
     const labels = Object.fromEntries(TIERS.map((t) => [t, bandLabel(t, bands)])) as Record<TierName, string>;
-    return { bands, counts, labels, byWall: climbsByWall(payload.climbs) };
+    return { bands, labels, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
 
+  // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
+  const offline = gym.isError || live.failed;
+  const retry = useCallback(() => void Promise.all([gym.refetch(), refetch()]), [gym.refetch, refetch]);
+  const since = live.lastUpdate > 0 && gym.dataUpdatedAt > 0 ? Math.min(gym.dataUpdatedAt, live.lastUpdate) : gym.dataUpdatedAt || live.lastUpdate || null;
+  const ready = Boolean(payload && derived && payload.walls.length > 0);
+
+  // The load-in: the first time the walls are drawn on this page load, they rise onto the floor, then
+  // the ink prints and the sheet follows. The CSS holds the walls hidden until this starts.
+  const reduced = useReducedMotion() ?? false;
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [intro, setIntro] = useState<'wait' | 'done'>(() => (loadInPlayed() ? 'done' : 'wait'));
+  const reveal = useCallback(() => setIntro('done'), []);
+  // `reveal` flips `intro` while the ink is still fading in: the effect must not list it, or its cleanup
+  // would jump the fade to the end. It runs again only for a real change (ready, a replaced payload, motion).
+  const introRef = useRef(intro);
+  introRef.current = intro;
+  useEffect(() => {
+    if (introRef.current === 'done' || !ready) return;
+    const root = mapRef.current;
+    let frame = 0;
+    let stop = () => {};
+    let tries = 0;
+    const start = () => {
+      if (root && wallsDrawn(root)) stop = playLoadIn(root, reduced, reveal);
+      else if (++tries < 120) frame = requestAnimationFrame(start);
+      else reveal();
+    };
+    start();
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+    };
+  }, [ready, payload, reduced, reveal]);
+
+  const firstDay = useMemo(() => {
+    const t = tierTerritory;
+    const now = Date.now();
+    const zone = live.territory?.timeZone;
+    if (!t || !derived || !payload || !everythingOpen(t) || dayOfMonth(now, zone) !== 1) return undefined;
+    const band = derived.bands.find((b) => b.tier === tier);
+    if (!band) return undefined;
+    const inBand = payload.climbs.filter((c) => tierOf(c.gradeNumeric, derived.bands) === tier);
+    return { month: monthName(t.gym.endsAt, zone), band: bandPhrase(band), fresh: newThisWeek(payload.walls, inBand, now) };
+  }, [tierTerritory, derived, payload, tier, live.territory?.timeZone]);
+
   let body: React.ReactNode;
-  if (gym.isPending) body = <Plotting />;
-  else if (gym.isError)
-    body = (
-      <Status
-        code="SIGNAL LOST // RETRY"
-        action={
-          <button
-            type="button"
-            onClick={() => gym.refetch()}
-            className="vekt-display vekt-press mt-2 inline-flex h-12 items-center self-start border border-fg px-5 text-[22px]"
-          >
-            RETRY
-          </button>
-        }
-      >
-        The gym map didn’t load. Check your connection, then retry.
-      </Status>
-    );
-  else if (!payload || !derived || payload.walls.length === 0)
-    body = <Status code="NO WALLS YET // SST">Walls appear here after the next sync from the gym’s set data.</Status>;
-  else {
-    const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
-    const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
+  if (gym.isPending)
     body = (
       <div className="relative h-full overflow-hidden">
+        <FloorOnly floor={BUNDLED_FLOOR} />
+        <StatePanel name={BUNDLED_FLOOR.name} busy>
+          <OfflineSlot>
+            <StillLoading />
+          </OfflineSlot>
+        </StatePanel>
+      </div>
+    );
+  else if (!payload || !derived)
+    body = (
+      <div className="relative h-full overflow-hidden">
+        <FloorOnly floor={BUNDLED_FLOOR} />
+        <StatePanel name={BUNDLED_FLOOR.name}>
+          <OfflineSlot>
+            <OfflineNotice since={null} onRetry={retry} />
+          </OfflineSlot>
+        </StatePanel>
+      </div>
+    );
+  else if (payload.walls.length === 0) {
+    const floor = floorFromLines(payload.gym.name, payload.gym.floorLines);
+    body = (
+      <div className="relative h-full overflow-hidden">
+        {floor && <FloorOnly floor={floor} />}
+        <StatePanel name={payload.gym.name}>
+          <p className="mt-1 max-w-[34ch] text-[15px] leading-[1.4]">Walls appear here after the next sync from the gym’s set data.</p>
+        </StatePanel>
+      </div>
+    );
+  } else {
+    const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
+    const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
+    const wallLayer = wall ? layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId)) : undefined;
+    const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
+    const heldByMine = Boolean(wallLayer?.holder && (wallLayer.holder.userId === viewer.userId || viewer.crewUserIds.has(wallLayer.holder.userId)));
+    const wallArea = wallAreaData
+      ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: live.territory?.sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
+      : undefined;
+    body = (
+      <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
         <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide}>
         <GymMap
@@ -181,25 +245,60 @@ export function MapScreen() {
           onSelectWall={setSelected}
           payoff={payoff}
           onPayoffDone={endPayoff}
+          settled={settled}
+          viewer={viewer}
+          pickedClimbId={picked}
+          territory={tierTerritory ?? undefined}
+          selectedAreaId={area}
+          onSelectArea={setArea}
+          stale={offline}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
-            <TierSelector tier={tier} onChange={setTier} bands={derived.labels} counts={derived.counts} />
+            <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
           </div>
         </div>
         </div>
         <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} />
         <AnimatePresence>
+          {!wall && (live.territory || offline) && (
+            <GymSheet
+              key="gym-sheet"
+              gymName={payload.gym.name}
+              tier={tier}
+              territory={tierTerritory}
+              sides={live.territory?.sides ?? {}}
+              timeZone={live.territory?.timeZone}
+              viewer={viewer}
+              walls={payload.walls}
+              layerFor={(w) => layers.find((l) => l.tier === tier && (l.unit === w.id || l.unit === w.regionId))}
+              perSend={payload.gym.config.atTierPoints}
+              areaId={area}
+              onArea={setArea}
+              onWall={setSelected}
+              offline={offline ? { since, onRetry: retry } : undefined}
+              firstDay={firstDay}
+              hold={intro === 'wait'}
+            />
+          )}
           {wall && (
             <WallSheet
               key="sheet"
+              notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
               wall={wall}
               climbs={derived.byWall.get(wall.id) ?? []}
               tier={tier}
               inTier={inTier}
-              layer={layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId))}
+              layer={wallLayer}
+              area={wallArea}
               bands={derived.bands}
+              perSend={payload.gym.config.atTierPoints}
+              viewer={viewer}
+              picked={picked}
+              onPick={setPicked}
               onClose={close}
+              onPayoff={startPayoff}
+              onSettled={onSettled}
               onLogged={onLogged}
             />
           )}
@@ -209,5 +308,15 @@ export function MapScreen() {
     );
   }
 
-  return <Frame title="Silver Street">{body}</Frame>;
+  return (
+    <div data-map-root className="flex min-h-0 flex-1 flex-col">
+      <Frame title="Silver Street">{body}</Frame>
+      {/* Paper grain over the whole MAP screen, multiplied in. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-10"
+        style={{ backgroundImage: 'url(/print/paper-grain.png)', backgroundSize: '256px', mixBlendMode: 'multiply', opacity: 0.4 }}
+      />
+    </div>
+  );
 }

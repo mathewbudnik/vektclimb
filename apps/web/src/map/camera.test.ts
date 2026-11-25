@@ -1,0 +1,104 @@
+import { projector } from '@vekt/geometry';
+import { describe, expect, it } from 'vitest';
+import { clampCamera, fitTo, hold, nearestTurn, snapAngle, viewOf, type Camera } from './camera';
+import type { Box, Pt } from './model';
+
+const SCREEN: [number, number] = [390, 760];
+const WORLD: Box = [-400, -200, 400, 300];
+const cam = (o: Partial<Camera> = {}): Camera => ({ cx: 500, cy: 300, k: 1, angle: Math.PI / 4, ...o });
+
+/** The world box on screen under a camera. */
+const onScreen = (c: Camera, w: Box): Box => {
+  const v = viewOf(c, SCREEN);
+  return [w[0] * v.k + v.x, w[1] * v.k + v.y, w[2] * v.k + v.x, w[3] * v.k + v.y];
+};
+
+describe('snapAngle', () => {
+  it('rounds to the nearest 45°', () => {
+    expect(snapAngle(0.4)).toBe(Math.PI / 4);
+    expect(snapAngle(-0.1)).toBe(0);
+    expect(snapAngle(Math.PI / 4 + 0.3)).toBe(Math.PI / 4);
+    expect(snapAngle(Math.PI / 4 + 0.5)).toBe(Math.PI / 2);
+  });
+});
+
+describe('wrap-around', () => {
+  const TAU = 2 * Math.PI;
+  it('snapAngle holds across the seam', () => {
+    expect(snapAngle(-TAU + 0.1)).toBeCloseTo(-TAU);
+    expect(snapAngle(TAU - 0.1)).toBeCloseTo(TAU);
+    expect(snapAngle(TAU + 0.1)).toBeCloseTo(TAU);
+  });
+  it('nearestTurn picks the short way round', () => {
+    expect(nearestTurn(TAU - 0.1, 0.1)).toBeCloseTo(-0.1);
+    expect(nearestTurn(-TAU + 0.1, 0)).toBeCloseTo(0.1);
+    expect(nearestTurn(Math.PI / 4, Math.PI / 4)).toBeCloseTo(Math.PI / 4);
+  });
+  it('a tween across the seam travels less than half a turn', () => {
+    const from = (7 * Math.PI) / 4; // 315 degrees
+    const to = nearestTurn(Math.PI / 4, from); // the compass target
+    expect(Math.abs(to - from)).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe('clampCamera', () => {
+  it('never lets k exceed the max or fall under the min', () => {
+    expect(clampCamera(cam({ k: 99 }), WORLD, SCREEN).k).toBeCloseTo(Math.min(...SCREEN) / 60);
+    expect(clampCamera(cam({ k: 0.0001 }), WORLD, SCREEN).k).toBeCloseTo(Math.min(SCREEN[0] / 800, SCREEN[1] / 500));
+    expect(clampCamera(cam({ k: 0.0001 }), WORLD, SCREEN, { min: 0.2 }).k).toBe(0.2);
+  });
+
+  it('never lets the gym leave the screen', () => {
+    for (const [cx, cy] of [[1e5, 0], [-1e5, 1e5], [0, -1e5], [500, 300]]) {
+      const c = clampCamera(cam({ cx: cx!, cy: cy!, k: 1.2 }), WORLD, SCREEN);
+      const b = onScreen(c, WORLD);
+      expect(b[0], 'left edge before screen right').toBeLessThan(SCREEN[0]);
+      expect(b[2], 'right edge after screen left').toBeGreaterThan(0);
+      expect(b[1]).toBeLessThan(SCREEN[1]);
+      expect(b[3]).toBeGreaterThan(0);
+    }
+  });
+
+  it('leaves a camera that is already fine alone', () => {
+    const c = cam({ k: 0.9 });
+    expect(clampCamera(c, WORLD, SCREEN)).toEqual(c);
+  });
+});
+
+describe('hold', () => {
+  it('keeps the plan point under the pointer through a zoom and a turn', () => {
+    const c = cam();
+    const at: Pt = [120, 300];
+    const v0 = viewOf(c, SCREEN);
+    const plan: Pt = [610, 340];
+    const [px, py] = projector({ angle: c.angle })(plan[0], plan[1]);
+    const held = hold(SCREEN, plan, at, 1.7, c.angle + 0.5);
+    const v1 = viewOf(held, SCREEN);
+    const [qx, qy] = projector({ angle: held.angle })(plan[0], plan[1]);
+    expect(qx * v1.k + v1.x).toBeCloseTo(at[0], 6);
+    expect(qy * v1.k + v1.y).toBeCloseTo(at[1], 6);
+    expect(v0.k).toBe(1);
+    expect(px).toBeTypeOf('number');
+    expect(py).toBeTypeOf('number');
+  });
+});
+
+describe('fitTo', () => {
+  it('puts a wall\'s projected box inside the screen with padding', () => {
+    const wall: Pt[] = [[300, 200], [380, 200], [380, 232], [300, 232]];
+    const pad = 24;
+    for (const angle of [0, Math.PI / 4, Math.PI / 2, (5 * Math.PI) / 4]) {
+      const c = fitTo(wall, { angle }, SCREEN, pad);
+      expect(c.angle).toBe(angle);
+      const v = viewOf(c, SCREEN);
+      const proj = projector({ angle });
+      for (const [x, y] of wall) {
+        const [sx, sy] = proj(x, y);
+        expect(sx * v.k + v.x).toBeGreaterThanOrEqual(pad - 1e-6);
+        expect(sx * v.k + v.x).toBeLessThanOrEqual(SCREEN[0] - pad + 1e-6);
+        expect(sy * v.k + v.y).toBeGreaterThanOrEqual(pad - 1e-6);
+        expect(sy * v.k + v.y).toBeLessThanOrEqual(SCREEN[1] - pad + 1e-6);
+      }
+    }
+  });
+});

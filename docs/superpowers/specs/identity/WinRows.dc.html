@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rows: walls you can win</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<ul aria-label="Walls you can win" style="width: 390px; box-sizing: border-box; margin: 0; padding: 0 16px; list-style: none; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; font-variant-numeric: tabular-nums">
+  <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+    <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 10px 0; border-top: 1px solid {{r.rule}}">
+      <span style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 17px; font-weight: 800">{{r.name}}</span>
+        <span style="font-size: 13px; color: #6B6B6B">{{r.who}}</span>
+      </span>
+      <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+        <span aria-hidden="true" style="display: flex; gap: 4px">
+          <sc-for list="{{r.ticks}}" as="t" hint-placeholder-count="3">
+            <span style="display: block; width: 10px; height: 10px; background: {{t}}"></span>
+          </sc-for>
+        </span>
+        <span style="font-size: 13px">{{r.need}}</span>
+      </span>
+    </li>
+  </sc-for>
+</ul>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"from":{"editor":"number","default":0},"$preview":{"width":390,"height":180}}'>
+class Component extends DCLogic {
+renderVals() {
+  const from = this.props.from ?? 0;
+  const all = [
+    { name: 'Zone 10', who: 'Ana holds it with 5, you have 3', need: 3, mine: 0 },
+    { name: 'Zone 7', who: 'Contested, you and Ana on 4', need: 1, mine: 0 },
+    { name: 'Zone 3', who: 'New set Thursday, nobody yet', need: 1, mine: 0 }
+  ];
+  const rows = all.slice(from).map((r, i) => ({
+    name: r.name,
+    who: r.who,
+    need: r.need === 1 ? '1 tick takes it' : `${r.need} ticks take it`,
+    ticks: Array.from({ length: r.need }, () => '#6F00FF'),
+    rule: i === 0 ? '#000000' : '#E0E0E0'
+  }));
+  return { rows };
+}
+}
+</script>
+</body>
+</html>

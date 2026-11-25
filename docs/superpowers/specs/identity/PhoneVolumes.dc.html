@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Map in Volumes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#151515}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #151515; font-family: 'Familjen Grotesk', system-ui, sans-serif; display: flex; flex-direction: column">
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <span style="font-size: 15px; font-weight: 700">Silver Street</span>
+    <nav aria-label="Division" style="display: flex; gap: 22px; font-size: 16px">
+      <a href="#" style="text-decoration: none; padding: 8px 0">Base</a>
+      <a href="#" style="text-decoration: none; padding: 8px 0; font-weight: 700; border-bottom: 3px solid #151515">Core</a>
+      <a href="#" style="text-decoration: none; padding: 8px 0">Prime</a>
+      <a href="#" style="text-decoration: none; padding: 8px 0">Apex</a>
+    </nav>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; padding-top: 6px">
+      <span style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="BlockNum" value="4" cell="11" hint-size="40px,62px"></dc-import>
+        <span style="font-size: 14px">walls</span>
+      </span>
+      <span style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="BlockNum" value="3" cell="11" hint-size="40px,62px"></dc-import>
+        <span style="font-size: 14px">3rd in Core</span>
+      </span>
+      <span style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="BlockNum" value="6" cell="11" top="#F15060" side="#151515" hint-size="40px,62px"></dc-import>
+        <span style="font-size: 14px">Ana, 1st</span>
+      </span>
+    </div>
+  </div>
+  <div style="margin-top: 14px">
+    <dc-import name="InkMap" look="volumes" hint-size="390px,282px"></dc-import>
+  </div>
+  <a href="#" style="margin: 10px 20px 0; display: flex; justify-content: space-between; align-items: center; text-decoration: none; padding: 14px 0; border-top: 1px solid #151515">
+    <span style="display: flex; flex-direction: column"><span style="font-size: 20px; font-weight: 700">Zone 10</span><span style="font-size: 14px">Ana took it Tuesday</span></span>
+    <span style="font-size: 16px; font-weight: 700">2 ticks back</span>
+  </a>
+  <p style="margin: 8px 20px 0; font-size: 14px"><strong>Arch</strong>  Mat, from Ana. Held 41 days.</p>
+  <nav aria-label="Main" style="margin-top: auto; display: flex; justify-content: space-between; padding: 16px 28px 30px; font-size: 15px">
+    <a href="#" style="text-decoration: none; font-weight: 700; border-bottom: 3px solid #3255A4">Map</a>
+    <a href="#" style="text-decoration: none">Divisions</a>
+    <a href="#" style="text-decoration: none">Crew</a>
+    <a href="#" style="text-decoration: none">Profile</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

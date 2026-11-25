@@ -53,8 +53,8 @@ function NotFound() {
     <Frame title="Not found">
       <div className="flex flex-col gap-3 px-4 py-6 lg:px-8 lg:py-10">
         <p className="max-w-[34ch] text-[17px] leading-[1.4]">This address isn’t part of VEKT.</p>
-        <Link to="/" className="vekt-mono inline-flex h-11 items-center self-start border border-fg px-4 text-[13px]">
-          Open MAP
+        <Link to="/" className="vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4">
+          Open the map
         </Link>
       </div>
     </Frame>

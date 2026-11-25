@@ -67,32 +67,34 @@ test('log two climbs, celebrate, then the wall and You update', async ({ page })
   await page.waitForTimeout(400);
   await shot(page, '2-sheet');
 
-  const rows = sheet.locator('button[data-state]');
+  const rows = sheet.locator('button[data-state]:not([aria-label*="ungraded"])');
   await rows.nth(0).click(); // sent
   await rows.nth(1).click();
   await rows.nth(1).click(); // flash
-  await expect(sheet.getByRole('button', { name: 'Log 2 climbs' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: 'LOG 2' })).toBeEnabled();
   await shot(page, '3-picked');
 
-  await sheet.getByRole('button', { name: 'Log 2 climbs' }).click();
+  // LOG: the map reacts first (band, flood, wave), then the tick moment celebrates it.
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+  await page.waitForTimeout(400);
+  await shot(page, '4-reaction');
   const moment = page.locator('[data-tick-moment]');
-  await expect(moment).toBeVisible();
+  await expect(moment).toBeVisible({ timeout: 6000 });
   await expect(moment.getByRole('heading')).toHaveText('Climbs logged!');
-  await expect(moment.locator('[data-tick-tile="Climbs"], [data-tick-tile="1 flash"]')).toHaveCount(1);
   await page.waitForTimeout(1600);
-  await shot(page, '4-moment');
+  await shot(page, '5-moment');
 
   await moment.getByRole('button', { name: 'Continue' }).click();
   await expect(moment).toHaveCount(0);
+  await expect(sheet.locator('[data-log-result]')).toContainText('saved');
   await page.waitForTimeout(300);
-  await shot(page, '5-payoff');
-  await expect(page.locator('[data-payoff]')).toHaveCount(0);
-  await expect(sheet.locator('[data-log-result]')).toContainText('Saved');
   await shot(page, '6-saved');
   expect(logged).toBe(2);
 
   await page.getByRole('link', { name: 'You' }).click();
-  await expect(page.locator('[data-xp]')).toHaveText(`${(PROGRESS.xp + 20).toLocaleString('en-US')} XP`);
+  // the level bar counts down to the next level: 20 XP fewer to go
+  await expect(page.locator('[data-xp]')).toHaveText(`${(PROGRESS.xpToNext - 20).toLocaleString('en-US')} XP`);
   await page.waitForTimeout(300);
   await shot(page, '7-you');
   expect(errors).toEqual([]);

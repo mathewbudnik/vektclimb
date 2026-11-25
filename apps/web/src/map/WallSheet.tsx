@@ -1,18 +1,21 @@
 import type { GymClimb, GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
-import { DEFAULT_CONFIG } from '@vekt/engine';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
+import { DEFAULT_CONFIG } from '@vekt/engine';
 import { useEffect, useId, useRef, useState } from 'react';
-import { nextChipState, type ChipState } from '../design/Chip';
+import { TIERS } from '@vekt/shared/tiers';
+import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
-import { Icon } from '../design/icons';
 import { predictPoints } from '../log/Payoff';
 import type { TickRun } from '../log/TickMoment';
+import { predictLog, type Prediction } from './logReaction';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
 import { useMe } from '../session';
-import { layerMood, type Box, type TierName } from './model';
+import type { Box, TierName } from './model';
+import type { Viewer } from './print';
+import { raceSentence } from './race';
 import { useRecaps } from './useRecaps';
 
 export const PANEL_W = 440;
@@ -42,37 +45,85 @@ export function useWide() {
 }
 
 type Props = {
+  /** No connection: the one-line notice that sits above the sheet's content. */
+  notice?: React.ReactNode;
   wall: GymWall;
   climbs: GymClimb[];
   tier: TierName;
   inTier: (c: GymClimb) => boolean;
   layer: LayerStateDTO | undefined;
+  /** The wall's area: its readable name, and the line on what this wall does for it. */
+  area?: { name: string; line: string };
   bands: GymPayload['gym']['config']['tierBands'];
+  /** Points one at-tier send is worth: sends shown are live points over this. */
+  perSend: number;
+  viewer: Viewer;
+  /** The climb picked on this sheet: its tick lights on the wall. */
+  picked: string | null;
+  onPick: (climbId: string | null) => void;
   onClose: () => void;
-  /** LOG pressed: show the tick moment for this log (the map payoff plays after Continue). */
-  onLogged: (run: Omit<TickRun, 'id'>) => void;
+  /** LOG pressed: play the payoff and the map's reaction on this wall, from the locally predicted points and outcome. */
+  onPayoff: (wallId: string, points: number, prediction: Prediction) => void;
+  /** The log's POST settled (any outcome): the map refetches the layers and retires a flood that was only a prediction. */
+  onSettled?: (wallId: string, status: LogOutcome['status']) => void;
+  /** LOG pressed: what the tick moment celebrates once the map's reaction has played. */
+  onLogged?: (run: Omit<TickRun, 'id'>) => void;
 };
 
 const fmtDate = (ms: number) =>
-  new Date(ms).toLocaleDateString('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-const tierLabel = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
+/** Plastic's hold colours in words: the nearest of a small named set. */
+const HOLD_NAMES: [string, [number, number, number]][] = [
+  ['Red', [252, 13, 27]],
+  ['Orange', [253, 152, 39]],
+  ['Yellow', [255, 253, 56]],
+  ['Green', [56, 152, 103]],
+  ['Blue', [55, 107, 251]],
+  ['Purple', [127, 15, 126]],
+  ['Pink', [252, 40, 252]],
+  ['Black', [0, 0, 0]],
+  ['White', [255, 255, 255]],
+  ['Grey', [128, 128, 128]],
+];
+export function holdName(hex: string): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return '';
+  const rgb = [1, 2, 3].map((i) => parseInt(m[i]!, 16));
+  const dist = ([, c]: (typeof HOLD_NAMES)[number]) => c.reduce((n, v, i) => n + (v - rgb[i]!) ** 2, 0);
+  return HOLD_NAMES.reduce((best, h) => (dist(h) < dist(best) ? h : best))[0];
+}
 
-/** One-line state of this tier's territory on the wall. */
-function controlText(wall: GymWall, layer: LayerStateDTO | undefined): string {
-  if (wall.setStatus === 'stripped') return 'Stripped for a new set';
-  if (wall.setStatus === 'fresh') return `Fresh set: ${wall.freshProgress} of ${wall.freshTarget ?? '?'} sends to open it`;
-  if (!layer) return 'No one holds it yet';
-  const mood = layerMood(layer).toLowerCase();
-  return `${Math.round(layer.heldPct * 100)}% held · ${mood}${layer.unitKind === 'region' ? ' · pooled with its area' : ''}`;
+const INK_CLASS = { c: 'text-[#2B59C3]', v: 'text-[var(--ink-vermilion-text)]' } as const;
+
+/** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
+function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
+  if (wall.setStatus === 'stripped') return <p data-race className="text-[15px] leading-[1.4]">Stripped for a new set.</p>;
+  if (wall.setStatus === 'fresh') {
+    return (
+      <p data-race className="text-[15px] leading-[1.4]">
+        Fresh set, broken in {wall.freshProgress} of {wall.freshTarget ?? '?'}.
+      </p>
+    );
+  }
+  const { parts } = raceSentence(layer, viewer, perSend, tier, area?.name);
+  return (
+    <p data-race className="text-[15px] leading-[1.4] tabular-nums">
+      {parts.map((p, i) => (
+        <span key={i} className={p.ink ? `${INK_CLASS[p.ink]} font-semibold` : undefined}>
+          {p.t}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 /**
- * The wall sheet: name, set date, this tier's control as dither density, the holder,
- * the climbs left to right as chips, and the action dock. Chips cycle idle → sent → flash;
- * LOG queues the marked sends, plays the payoff and syncs. Signed-out players get a way in.
+ * The wall sheet: the wall's name, the race in one sentence, and this tier's climbs as plain rows.
+ * A row's action cycles Log, Sent, Flash; the footer's Log saves the marked sends, plays the payoff
+ * and syncs. Tapping a row lights that climb's tick on the wall. Signed-out players get a way in.
  */
-export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, onLogged }: Props) {
+export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled, onLogged }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -113,11 +164,14 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, o
       dragElastic={{ top: 0, bottom: 0.7 }}
       onDragEnd={(_, info) => (info.offset.y > 90 || info.velocity.y > 600) && onClose()}
       className={[
-        'absolute inset-x-0 bottom-0 z-10 flex flex-col border-t border-fg bg-bg',
+        'absolute inset-x-0 bottom-0 z-10 flex flex-col border-t border-hair-strong bg-bg',
         'h-[62%] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l',
       ].join(' ')}
     >
-      {/* Keyed by wall: switching walls starts with fresh chip marks and refocuses the name. */}
+      <div role="status" data-offline-slot className={notice ? 'shrink-0 px-4 pt-2 lg:px-6 lg:pt-4' : undefined}>
+        {notice}
+      </div>
+      {/* Keyed by wall: switching walls starts with fresh marks and refocuses the name. */}
       <SheetContent
         key={wall.id}
         wall={wall}
@@ -125,8 +179,15 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, o
         tier={tier}
         inTier={inTier}
         layer={layer}
+        area={area}
         bands={bands}
+        perSend={perSend}
+        viewer={viewer}
+        picked={picked}
+        onPick={onPick}
         onClose={onClose}
+        onPayoff={onPayoff}
+        onSettled={onSettled}
         onLogged={onLogged}
         titleId={titleId}
         onDragStart={(e) => !wide && drag.start(e)}
@@ -135,35 +196,37 @@ export function WallSheet({ wall, climbs, tier, inTier, layer, bands, onClose, o
   );
 }
 
-/** Signed out or profile not done: the way in, in place of the log button. */
+const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
+
+/** Signed out or profile not done: the way in. */
 function SignInNote({ signedIn }: { signedIn: boolean }) {
   return (
-    <Link
-      to="/onboarding"
-      className="vekt-press flex h-14 w-full items-center justify-center rounded-2xl border-2 border-indigo text-[17px] font-bold text-indigo"
-    >
-      {signedIn ? 'Finish your profile to log' : 'Sign in to log'}
-    </Link>
+    <div className="flex flex-col items-start">
+      <Link to="/onboarding" className={`${TEXT_ACTION} -ml-2`}>
+        {signedIn ? 'Finish your profile to log' : 'Sign in to log'}
+      </Link>
+      <p className="text-[13px] leading-[1.35] text-fg-muted">Marks here aren’t saved yet.</p>
+    </div>
   );
 }
 
-/** The last LOG from this sheet: points (predicted, then the server's), and how it stands. */
+/** The last log from this sheet: points (predicted, then the server's), and how it stands. */
 type LogResult = { sends: number; points: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
 
 const STATE_TEXT: Record<LogResult['state'], string> = {
-  syncing: 'Saving…',
-  queued: 'Saved on this phone, syncs when you’re online',
-  saved: 'Saved',
-  failed: 'Not saved',
+  syncing: 'syncing',
+  queued: 'queued',
+  saved: 'saved',
+  failed: 'not saved',
 };
 
-/** Why some of this LOG earned no territory, in the system's voice. */
+/** Why some of this log earned no territory, in plain words. */
 function notices(r: LogResult): { code: string; text: string }[] {
   if (r.state === 'failed') {
     return [
       {
-        code: 'Not saved',
-        text: 'This browser can’t keep sends offline and the server didn’t answer. Tap them again and retry.',
+        code: 'no-storage',
+        text: 'Not saved. This browser can’t keep sends offline and the server didn’t answer. Tap them again and retry.',
       },
     ];
   }
@@ -171,19 +234,21 @@ function notices(r: LogResult): { code: string; text: string }[] {
   const { accepted, rejected } = r.outcome;
   const out: { code: string; text: string }[] = [];
   if (accepted.some((a) => a.reason === 'unverified')) {
-    out.push({ code: 'No territory: location', text: 'Saved to your history, but no territory: your phone didn’t confirm you’re at the gym.' });
+    out.push({ code: 'unverified', text: 'Unverified location. Saved to your history, but no territory: your phone didn’t confirm you’re at the gym.' });
   }
   if (accepted.some((a) => a.reason === 'outside_hours')) {
-    out.push({ code: 'No territory: outside hours', text: 'Saved to your history, but no territory: it only counts while the gym is open.' });
+    out.push({ code: 'outside-hours', text: 'Outside hours. Saved to your history, but no territory: it only counts while the gym is open.' });
   }
   if (accepted.some((a) => a.reason === 'held')) {
-    out.push({ code: 'Counts in 24 hours', text: 'Saved. A send this far above your tier waits a day before it takes territory.' });
+    out.push({ code: 'held', text: 'Held for a day. Saved. A send this far above your tier waits 24 hours before it takes territory.' });
   }
   if (rejected.some((x) => x.reason === 'set_ended_before_tap')) {
-    out.push({ code: 'New set', text: 'This wall was reset before these sends were tapped, so they weren’t saved.' });
+    out.push({ code: 'new-set', text: 'New set. This wall was reset before these sends were tapped, so they weren’t saved.' });
   }
   return out;
 }
+
+const ACTION_TEXT: Record<ChipState, string> = { idle: 'Log', sent: 'Sent', flash: 'Flash' };
 
 function SheetContent({
   wall,
@@ -191,21 +256,38 @@ function SheetContent({
   tier,
   inTier,
   layer,
+  area,
   bands,
+  perSend,
+  viewer,
+  picked,
+  onPick,
   onClose,
+  onPayoff,
+  onSettled,
   onLogged,
   titleId,
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
+  // Marks belong to the tier they were made in: the rows of another tier aren't on screen, so they'd be logged unseen.
+  const [markTier, setMarkTier] = useState(tier);
+  if (markTier !== tier) {
+    setMarkTier(tier);
+    setMarks({});
+  }
+  /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
+  const [done, setDone] = useState<Set<string>>(() => new Set());
   const [result, setResult] = useState<LogResult | null>(null);
   const me = useMe();
   const { log } = useLogQueue();
   const canLog = me.data?.profileComplete === true;
   const recap = useRecaps(canLog).data?.recaps.find((r) => r.wallId === wall.id);
   const features = climbs.filter((c) => c.isFeature);
-  const profile = useProfile(canLog);
-  const faRights = new Set(profile.data?.faRights.map((r) => r.climbId));
+  const profile = useProfile(canLog).data;
+  const faRights = new Set(profile?.faRights.map((r) => r.climbId));
+  const mine = climbs.filter(inTier);
+  const others = climbs.length - mine.length;
 
   async function onLog() {
     const picks = climbs
@@ -215,24 +297,36 @@ function SheetContent({
     const tappedAt = Date.now();
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands);
-    const p = profile.data;
-    onLogged({
+    const prediction = predictLog({
+      picks: picks.map(({ climb, isFlash }) => ({
+        climbId: climb.id,
+        holdColor: climb.holdColor,
+        isFlash,
+        points: predictPoints([{ climb, isFlash }], me.data!.tier.tier, bands),
+      })),
+      layer,
+      viewer,
+    });
+    onPayoff(wall.id, points, prediction);
+    onLogged?.({
       wallId: wall.id,
       wallName: wall.name,
-      tierLabel: tierLabel(tier),
+      tierLabel: tier.charAt(0) + tier.slice(1).toLowerCase(),
       sends: picks.length,
       flashes: picks.filter((x) => x.isFlash).length,
       points,
       xp: picks.length * DEFAULT_CONFIG.xpPerSend,
-      level: p ? { level: p.level, xp: p.xp, xpToNext: p.xpToNext } : undefined,
+      level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
     });
     setMarks({});
+    setDone((d) => new Set([...d, ...picks.map((p) => p.climb.id)]));
     setResult({ sends: picks.length, points, state: 'syncing' });
 
     // Saved to the queue at once; the position is asked for after and patched in.
     const outcome: LogOutcome = await log(
       picks.map(({ climb, isFlash }) => ({ clientId: crypto.randomUUID(), climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
     ).catch(() => ({ status: 'failed' }) as const);
+    onSettled?.(wall.id, outcome.status);
     setResult(
       outcome.status === 'synced'
         ? // The server's number replaces the prediction, quietly.
@@ -242,110 +336,108 @@ function SheetContent({
   }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  const picked = Object.values(marks).filter((s) => s !== 'idle').length;
-  const tierCount = climbs.filter(inTier).length;
+  const count = Object.values(marks).filter((s) => s !== 'idle').length;
+  const tierNo = TIERS.indexOf(tier) + 1;
 
   return (
     <>
-      <header className="shrink-0 touch-none px-4 pt-2 pb-3 lg:touch-auto lg:px-6 lg:pt-5" onPointerDown={onDragStart}>
-        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-hair-strong lg:hidden" />
+      <header className="shrink-0 touch-none px-4 pt-3 pb-2 lg:touch-auto lg:px-6 lg:pt-6" onPointerDown={onDragStart}>
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 ref={heading} id={titleId} tabIndex={-1} className="truncate text-[24px] leading-tight font-extrabold outline-none">
-              {wall.name}
-            </h2>
-            <p className="mt-0.5 text-[14px] text-fg-muted">
-              {wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set'} · {climbs.length} climbs · {tierCount} in{' '}
-              {tierLabel(tier)}
-            </p>
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
+            {wall.name}
+          </h2>
+          <div className="flex shrink-0 items-start">
+            <p className="pt-2.5 text-right text-[13px] text-fg-muted">Tier {tierNo}, this month</p>
+            <button
+              type="button"
+              aria-label="Close wall"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onClose}
+              className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg"
+            >
+              <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+                <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label="Close wall"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onClose}
-            className="vekt-press -mt-1 -mr-1 grid size-10 shrink-0 place-items-center rounded-full bg-hair text-fg"
-          >
-            <Icon name="close" className="size-5" fillOpacity={0} />
-          </button>
+        </div>
+        <div className="mt-1 max-w-[46ch]">
+          <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} area={area} />
+          <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
+            {area?.line}
+          </div>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 lg:px-6">
-        <section aria-label="Leaderboard" className="border-t border-hair pt-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-[15px] font-bold">{tierLabel(tier)} leaderboard</h3>
-            <p data-control className="text-right text-[13px] text-fg-muted">
-              {controlText(wall, layer)}
-            </p>
-          </div>
-          {layer && layer.standings.length > 0 ? (
-            <ol aria-label="Standings" data-standings className="mt-2 flex flex-col">
-              {layer.standings.slice(0, 5).map((s, i) => {
-                const mine = s.userId === me.data?.id;
-                return (
-                  <li key={s.userId} className={`flex items-center gap-3 rounded-lg px-1 py-2 ${mine ? 'bg-indigo/8' : ''}`}>
-                    <span className="w-5 text-center text-[14px] font-bold tabular-nums text-fg-muted">{i + 1}</span>
-                    <span className={`min-w-0 flex-1 truncate text-[15px] ${mine ? 'font-bold text-indigo' : ''}`}>
-                      {s.displayName || 'Climber'}
-                      {i === 0 && <span className="ml-2 text-[12px] font-bold text-indigo">Holds it</span>}
-                    </span>
-                    <span className="text-[15px] font-bold tabular-nums">{Math.round(s.live)}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className="mt-1 text-[14px] text-fg-muted">Log a climb here to get on the board.</p>
-          )}
-        </section>
-
-        <section aria-label="Climbs" className="mt-4 border-t border-hair pt-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-[15px] font-bold">Climbs</h3>
-            <p className="text-[13px] text-fg-muted">Tap once to send, twice to flash</p>
-          </div>
-          <ol aria-label="Climbs, left to right on the wall" className="mt-1 flex flex-col">
-            {climbs.map((c) => (
-              <li key={c.id} data-chip-grade>
-                <ClimbRow
-                  climb={c}
-                  dim={!inTier(c)}
-                  state={marks[c.id] ?? 'idle'}
-                  onToggle={(next) => setMarks((m) => ({ ...m, [c.id]: next }))}
-                />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+        <ul aria-label={`${tier} climbs, left to right on the wall`} data-climbs className="mt-1">
+          {mine.map((c) => {
+            const state = marks[c.id] ?? 'idle';
+            const saved = done.has(c.id);
+            const name = `${c.grade} ${holdName(c.holdColor)}`.trim();
+            return (
+              <li key={c.id} data-climb={c.id} className="grid grid-cols-[1fr_auto] items-center border-t border-hair">
+                <button
+                  type="button"
+                  data-climb-row
+                  aria-pressed={picked === c.id}
+                  onClick={() => onPick(picked === c.id ? null : c.id)}
+                  className="vekt-press flex min-h-[52px] flex-col justify-center text-left"
+                >
+                  <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
+                    {name}
+                  </span>
+                  <span className="text-[13px] text-fg-muted">{wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date'}</span>
+                </button>
+                {saved && state === 'idle' ? (
+                  <span data-climb-sent className="px-2 text-[13px] text-fg-muted">
+                    Sent
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-state={state}
+                    aria-label={`${name}, ${state === 'idle' ? 'not sent' : state}`}
+                    onPointerDown={() => pressFeedback('tick')}
+                    onClick={() => setMarks((m) => ({ ...m, [c.id]: nextChipState(state) }))}
+                    className={`${TEXT_ACTION} -mr-2 ${state === 'idle' ? '' : 'font-semibold'}`}
+                  >
+                    {ACTION_TEXT[state]}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {mine.length === 0 && <p className="mt-2 text-[15px] leading-[1.4]">No {tier} climbs on this wall right now.</p>}
+        {others > 0 && (
+          <p data-other-tiers className="mt-2 border-t border-hair pt-3 text-[13px] text-fg-muted tabular-nums">
+            {others} more in other tiers
+          </p>
+        )}
+        {features.length > 0 && (
+          <ul aria-label="Features" data-features className="mt-4 grid gap-1 border-t border-hair pt-3 text-[13px]">
+            {features.map((c) => (
+              <li key={c.id} data-feature className="flex flex-col gap-2">
+                <div className="flex justify-between gap-3">
+                  <span>Feature, {c.grade}</span>
+                  <span className={c.faName ? '' : 'text-fg-muted'}>
+                    {c.faName ? `First ascent ${c.faName}` : faRights.has(c.id) ? 'First ascent is yours' : 'First ascent open'}
+                  </span>
+                </div>
+                {!c.faName && faRights.has(c.id) && <NameIt climbId={c.id} label={`${wall.name} ${c.grade}`} />}
               </li>
             ))}
-          </ol>
-          {climbs.length === 0 && <p className="mt-2 text-[14px] text-fg-muted">No climbs on this wall right now.</p>}
-        </section>
-
-        {features.length > 0 && (
-          <section aria-label="Features" data-features className="mt-4 border-t border-hair pt-3">
-            <h3 className="text-[15px] font-bold">First ascents</h3>
-            <ul className="mt-1 flex flex-col gap-2">
-              {features.map((c) => (
-                <li key={c.id} data-feature className="flex flex-col gap-2">
-                  <div className="flex justify-between gap-3 text-[15px]">
-                    <span className="font-bold">{c.grade}</span>
-                    <span className={c.faName ? '' : 'text-fg-muted'}>
-                      {c.faName ? c.faName : faRights.has(c.id) ? 'Yours to name' : 'Open'}
-                    </span>
-                  </div>
-                  {!c.faName && faRights.has(c.id) && <NameIt climbId={c.id} label={`${wall.name} ${c.grade}`} />}
-                </li>
-              ))}
-            </ul>
-          </section>
+          </ul>
         )}
         {recap && (
           <a
             href={`/api/recap/${encodeURIComponent(recap.setId)}`}
             download={`vekt-recap-${recap.setId}.svg`}
             data-recap-link
-            className="vekt-press mt-4 flex min-h-11 items-center justify-between rounded-xl border border-hair-strong px-4 text-[15px] font-bold"
+            className={`${TEXT_ACTION} mt-3 -ml-2`}
           >
-            Last set’s recap <span className="font-normal text-fg-muted">{fmtDate(recap.endedAt)}</span>
+            New set recap, {fmtDate(recap.endedAt)}
           </a>
         )}
       </div>
@@ -353,68 +445,34 @@ function SheetContent({
       {result && notices(result).length > 0 && (
         <div role="status" data-log-notice className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
           {notices(result).map((n) => (
-            <p key={n.code} className="max-w-[48ch] text-[13px] leading-[1.4] [&+&]:mt-1.5">
-              <span className="font-bold">{n.code}.</span> {n.text}
+            <p key={n.code} className="max-w-[44ch] text-[13px] leading-[1.35] [&+&]:mt-2">
+              {n.text}
             </p>
           ))}
         </div>
       )}
-      <footer className="flex shrink-0 flex-col gap-2 border-t border-hair px-4 py-3 lg:px-6 lg:py-4">
-        {result && (
-          <p data-log-result aria-live="polite" className="text-center text-[13px] text-fg-muted">
-            <span className="font-bold text-fg tabular-nums">+{result.points} points</span> · {STATE_TEXT[result.state]}
-          </p>
-        )}
+      <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-2 lg:px-6 lg:py-3">
+        <button
+          type="button"
+          disabled={!canLog || count === 0}
+          onClick={onLog}
+          className={`${TEXT_ACTION} -ml-2 disabled:no-underline disabled:opacity-40`}
+        >
+          Log{count > 0 ? ` ${count}` : ''}
+        </button>
         {me.isPending ? null : !canLog ? (
           <SignInNote signedIn={Boolean(me.data)} />
+        ) : result ? (
+          <p data-log-result aria-live="polite" className="flex items-baseline gap-2 text-[13px] text-fg-muted tabular-nums">
+            <span className="text-[22px] leading-none font-medium text-fg">+{result.points}</span>
+            <span>
+              {result.sends} sent, {STATE_TEXT[result.state]}
+            </span>
+          </p>
         ) : (
-          <button
-            type="button"
-            data-log
-            disabled={picked === 0}
-            onPointerDown={() => picked > 0 && pressFeedback('commit')}
-            onClick={() => picked > 0 && void onLog()}
-            className={[
-              'vekt-press h-14 w-full rounded-2xl text-[17px] font-bold',
-              picked > 0
-                ? 'bg-indigo text-white shadow-[0_4px_0_0_#4B00AD] active:translate-y-1 active:shadow-none'
-                : 'cursor-not-allowed bg-hair text-fg-muted',
-            ].join(' ')}
-          >
-            {picked === 0 ? 'Select what you sent' : `Log ${picked} climb${picked > 1 ? 's' : ''}`}
-          </button>
+          <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">Tap what you sent. Twice is a flash.</p>
         )}
       </footer>
     </>
-  );
-}
-
-const SPOKEN: Record<ChipState, string> = { idle: 'not sent', sent: 'sent', flash: 'flash' };
-
-/** One climb as a row: hold colour, grade, and a tick that cycles not sent → sent → flash. */
-function ClimbRow({ climb, dim, state, onToggle }: { climb: GymClimb; dim: boolean; state: ChipState; onToggle: (next: ChipState) => void }) {
-  const ungraded = climb.gradeNumeric === null;
-  return (
-    <button
-      type="button"
-      data-state={state}
-      aria-label={`${climb.grade}${ungraded ? ', ungraded' : ''}, ${SPOKEN[state]}`}
-      onPointerDown={() => pressFeedback('tick')}
-      onClick={() => onToggle(nextChipState(state))}
-      className={`vekt-press flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-left ${dim ? 'opacity-50' : ''}`}
-    >
-      <span aria-hidden="true" className="size-7 shrink-0 rounded-md border border-hair-strong" style={{ background: climb.holdColor }} />
-      <span className="flex-1 text-[17px] font-bold">{climb.grade}</span>
-      {state === 'idle' ? (
-        <span aria-hidden="true" className="size-7 rounded-full border-2 border-hair-strong" />
-      ) : (
-        <span aria-hidden="true" className="flex items-center gap-1.5 text-[14px] font-bold text-indigo">
-          {state === 'flash' ? 'Flash' : 'Sent'}
-          <span className="grid size-7 place-items-center rounded-full bg-indigo text-white">
-            <Icon name={state === 'flash' ? 'flash' : 'check'} className="size-4" fillOpacity={0} />
-          </span>
-        </span>
-      )}
-    </button>
   );
 }

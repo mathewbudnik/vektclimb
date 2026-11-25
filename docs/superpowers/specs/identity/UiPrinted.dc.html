@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Map UI, printed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#000000;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #000000; font-family: Chivo, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column">
+  <header style="padding: 20px 16px 8px; display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 13px; color: #6B6B6B">Silver Street, Tier 2</span>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end">
+      <h1 style="margin: 0; font-size: 64px; font-weight: 800; line-height: 0.9; letter-spacing: -0.03em">Zone 10</h1>
+      <svg viewBox="0 0 96 36" width="96" height="36" aria-hidden="true"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{ht}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+    </div>
+    <span style="font-size: 17px">3 ticks take it back from Ana</span>
+    <svg viewBox="0 0 358 52" width="358" height="52" role="img" aria-label="Gym race: Ana's crew 11 walls, your crew 8"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs> <sc-for list="{{race}}" as="p" hint-placeholder-count="12"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for>
+      <text x="296" y="22" style="font-family: Chivo, sans-serif; font-size: 13px; font-weight: 800; fill: #F15060">11</text>
+      <text x="316" y="22" style="font-family: Chivo, sans-serif; font-size: 13px; fill: #000000">Ana</text>
+      <text x="222" y="47" style="font-family: Chivo, sans-serif; font-size: 13px; font-weight: 800; fill: #6F00FF">8</text>
+      <text x="234" y="47" style="font-family: Chivo, sans-serif; font-size: 13px; fill: #000000">yours</text>
+    </svg>
+  </header>
+  <dc-import name="MapV" state="now" h="320" hint-size="390px,320px"></dc-import>
+  <ul aria-label="Walls you can win" style="margin: 0; padding: 0 16px; list-style: none">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+      <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 10px 0; border-top: 1px solid {{r.rule}}">
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 800">{{r.name}}</span><span style="font-size: 13px; color: #6B6B6B">{{r.who}}</span></span>
+        <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+          <svg viewBox="0 0 64 24" width="64" height="24" aria-hidden="true"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs><sc-for list="{{r.polys}}" as="p" hint-placeholder-count="3"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+          <span style="font-size: 13px">{{r.need}}</span>
+        </span>
+      </li>
+    </sc-for>
+  </ul>
+  <nav aria-label="Main" style="margin-top: auto; height: 84px; box-sizing: border-box; padding: 8px 20px 22px; border-top: 1px solid #000000; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <a href="#" aria-current="{{t.current}}" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: {{t.color}}; min-height: 44px">
+        <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><defs>
+      <pattern id="tI" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="fI" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #6F00FF"></circle></pattern>
+      <pattern id="tR" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.8" style="fill: #F15060"></circle></pattern>
+      <pattern id="fR" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="1.1" style="fill: #F15060"></circle></pattern>
+      <pattern id="tK" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" style="fill: #FFFFFF"></rect><circle cx="2" cy="2" r="0.6" style="fill: #000000"></circle></pattern>
+      <pattern id="fK" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" style="fill: #FFFFFF"></rect><circle cx="1.5" cy="1.5" r="0.9" style="fill: #000000"></circle></pattern>
+    </defs><sc-for list="{{t.polys}}" as="p" hint-placeholder-count="6"><polygon points="{{p.pts}}" style="fill: {{p.fill}}; stroke: #000000; stroke-width: {{p.sw}}; stroke-linejoin: round"></polygon></sc-for></svg>
+        <span style="font-size: 13px; font-weight: {{t.weight}}">{{t.label}}</span>
+      </a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+  const SIDE = { I: '#6F00FF', R: '#F15060', K: '#000000' };
+  const block = (x, y, w, h, d, k, sw) => {
+    const dx = +(d * 0.866).toFixed(2), dy = +(d * 0.5).toFixed(2);
+    const P = (a) => a.map((q) => q.join(',')).join(' ');
+    const s = sw ?? 0.8;
+    return [
+      { pts: P([[x, y], [x + dx, y - dy], [x + w + dx, y - dy], [x + w, y]]), fill: `url(#t${k})`, sw: s },
+      { pts: P([[x + w, y], [x + w + dx, y - dy], [x + w + dx, y + h - dy], [x + w, y + h]]), fill: SIDE[k], sw: s },
+      { pts: P([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]), fill: `url(#f${k})`, sw: s }
+    ];
+  };
+  const flat = (x, y, w, h, k) => [{ pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((q) => q.join(',')).join(' '), fill: SIDE[k], sw: 0 }];
+ 
+  const icon = (id, k) => {
+    if (id === 'map') return [...block(3, 10, 7, 14, 6, k, 0.6), ...block(13, 16, 8, 8, 6, k, 0.6)];
+    if (id === 'divisions') return [...block(2, 18, 7, 7, 5, k, 0.6), ...block(9, 8, 7, 17, 5, k, 0.6), ...block(16, 13, 7, 12, 5, k, 0.6)];
+    if (id === 'crew') return [...block(10, 7, 6, 13, 5, k, 0.6), ...block(3, 13, 6, 12, 5, k, 0.6), ...block(15, 14, 6, 11, 5, k, 0.6)];
+    return [...block(8, 15, 10, 10, 5, k, 0.6), ...block(10, 4, 6, 7, 5, k, 0.6)];
+  };
+
+  const ht = [0, 1, 2].flatMap((i) => block(i * 28, 14, 18, 18, 8, 'I'));
+  const race = [...block(0, 12, 280, 10, 8, 'R'), ...block(0, 37, 204, 10, 8, 'I')];
+  const ticks = (n) => Array.from({ length: n }, (_, i) => block(i * 20, 8, 12, 12, 6, 'I')).flat();
+  const rows = [
+    { name: 'Zone 7', who: 'Contested, you and Ana on 4', n: 1 },
+    { name: 'Zone 3', who: 'New set Thursday, nobody yet', n: 1 },
+    { name: 'Arch', who: 'Yours for 41 days, Ana on 2', n: 0 }
+  ].map((r, i) => ({ ...r, polys: r.n ? ticks(r.n) : [], need: r.n ? '1 tick takes it' : 'Holding', rule: i === 0 ? '#000000' : '#E0E0E0' }));
+  const tabs = [['map', 'Map'], ['divisions', 'Divisions'], ['crew', 'Crew'], ['profile', 'Profile']].map(([id, label]) => {
+    const on = id === 'map';
+    return { label, polys: icon(id, on ? 'I' : 'K'), color: on ? '#6F00FF' : '#000000', weight: on ? 800 : 400, current: on ? 'page' : 'false' };
+  });
+  return { ht, race, rows, tabs };
+}
+}
+</script>
+</body>
+</html>

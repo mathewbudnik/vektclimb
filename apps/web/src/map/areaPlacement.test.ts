@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { areaLabelWidth, placeAreaLabels } from './areaPlacement';
+
+const bounds: [number, number, number, number] = [0, 0, 400, 400];
+const cluster = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y1] as [number, number, number, number];
+
+describe('placeAreaLabels', () => {
+  it('sits centred just above its cluster', () => {
+    const [p] = placeAreaLabels([{ id: 'a', text: 'Middle island', cluster: cluster(100, 200, 300, 300) }], { bounds, taken: [] });
+    expect(p!.box[3]).toBeLessThanOrEqual(200);
+    expect(p!.box[3]).toBeGreaterThan(190);
+    expect((p!.box[0] + p!.box[2]) / 2).toBeCloseTo(200);
+  });
+  it('steps aside for a wall tag, and never touches it', () => {
+    const tag: [number, number, number, number] = [150, 180, 250, 200];
+    const [p] = placeAreaLabels([{ id: 'a', text: 'Middle island', cluster: cluster(100, 200, 300, 300) }], { bounds, taken: [tag] });
+    expect(p).toBeDefined();
+    const b = p!.box;
+    expect(b[0] < tag[2] && tag[0] < b[2] && b[1] < tag[3] && tag[1] < b[3]).toBe(false);
+  });
+  it('is dropped when nothing is free, before it would sit on a tag', () => {
+    const wall: [number, number, number, number] = [0, 120, 400, 200];
+    expect(placeAreaLabels([{ id: 'a', text: 'Middle island', cluster: cluster(100, 200, 300, 300) }], { bounds, taken: [wall] })).toEqual([]);
+  });
+  it('is dropped at the edge of the map', () => {
+    expect(placeAreaLabels([{ id: 'a', text: 'Middle island', cluster: cluster(100, 4, 300, 100) }], { bounds, taken: [] })).toEqual([]);
+  });
+  it('keeps two labels apart', () => {
+    const ps = placeAreaLabels(
+      [
+        { id: 'a', text: 'Left side', cluster: cluster(100, 200, 200, 300) },
+        { id: 'b', text: 'Right side', cluster: cluster(110, 200, 210, 300) },
+      ],
+      { bounds, taken: [] },
+    );
+    expect(ps.length).toBe(2);
+    const [a, b] = ps.map((p) => p.box);
+    expect(a![0] < b![2] && b![0] < a![2] && a![1] < b![3] && b![1] < a![3]).toBe(false);
+  });
+  it('measures text', () => {
+    expect(areaLabelWidth('abcd', 10)).toBeCloseTo(24);
+  });
+});

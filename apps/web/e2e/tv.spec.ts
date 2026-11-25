@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LayerStateDTO } from '@vekt/shared';
 
-// The gym TV: read-only, 1920×1080, tiers cycle every 20 s, SIGNAL LOST after 2 min without a live socket.
+// The gym TV: read-only, 1920×1080, tiers cycle every 20 s, signal lost after 2 min without a live socket.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const id = (name: string) => gym.walls.find((w) => w.name === name)!.id;
@@ -37,7 +37,7 @@ test('fits 1920×1080 with no scrollbar and no tab bar', async ({ page }) => {
   await serve(page);
   await closedSocket(page);
   await page.goto('/tv/sst');
-  await expect(page.getByTestId('tv-tier')).toHaveText('BASE');
+  await expect(page.getByTestId('tv-tier')).toHaveText('Base');
   const m = await page.evaluate(() => {
     const d = document.documentElement;
     return { sw: d.scrollWidth, cw: d.clientWidth, sh: d.scrollHeight, ch: d.clientHeight };
@@ -45,7 +45,7 @@ test('fits 1920×1080 with no scrollbar and no tab bar', async ({ page }) => {
   expect(m.sw).toBeLessThanOrEqual(m.cw);
   expect(m.sh).toBeLessThanOrEqual(m.ch);
   await expect(page.getByRole('navigation')).toHaveCount(0);
-  await expect(page.getByText('NO CREWS YET')).toBeVisible();
+  await expect(page.getByText('No crews yet.')).toBeVisible();
   await expect(page.getByTestId('tv-holder-BASE')).toContainText('Ada Climber');
 });
 
@@ -54,15 +54,15 @@ test('the map shows short tags only; per-wall readouts live in the right column'
   await closedSocket(page);
   await page.goto('/tv/sst');
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
-  await expect(page.locator('[data-label="tag"]', { hasText: /HELD|CONTESTED|FADING|\/\//u })).toHaveCount(0);
+  await expect(page.locator('[data-label="tag"]', { hasText: /held|contested|fading|\/\//iu })).toHaveCount(0);
   await expect(page.locator('[data-label="focus"]')).toHaveCount(0);
   await expect(page.locator(`[data-label="tag"][data-wall-id="${id('Portside')}"]`)).toHaveAttribute('data-glyph', 'contested');
   const rows = page.getByTestId('tv-walls').locator('li');
   await expect(rows).toHaveCount(3);
-  await expect(rows.first()).toContainText('PORTSIDE');
-  await expect(rows.first()).toContainText('52% CONTESTED');
-  await expect(page.getByTestId('tv-walls')).toContainText('70% FADING');
-  await expect(page.getByTestId('tv-walls')).toContainText('ARCH');
+  await expect(rows.first()).toContainText('Portside');
+  await expect(rows.first()).toContainText('52% contested');
+  await expect(page.getByTestId('tv-walls')).toContainText('70% fading');
+  await expect(page.getByTestId('tv-walls')).toContainText('Arch');
 });
 
 test('the tier label changes every 20 s', async ({ page }) => {
@@ -71,24 +71,24 @@ test('the tier label changes every 20 s', async ({ page }) => {
   await closedSocket(page);
   await page.goto('/tv/sst');
   const tier = page.getByTestId('tv-tier');
-  await expect(tier).toHaveText('BASE');
+  await expect(tier).toHaveText('Base');
   await page.clock.runFor(20_000);
-  await expect(tier).toHaveText('CORE');
+  await expect(tier).toHaveText('Core');
   await page.clock.runFor(20_000);
-  await expect(tier).toHaveText('PRIME');
+  await expect(tier).toHaveText('Prime');
 });
 
-test('a closed socket alone is not SIGNAL LOST while polling still delivers', async ({ page }) => {
+test('a closed socket alone is not signal lost while polling still delivers', async ({ page }) => {
   await page.clock.install();
   await serve(page);
   await closedSocket(page);
   await page.goto('/tv/sst');
   await expect(page.getByTestId('tv-tier')).toBeVisible();
   await page.clock.runFor(150_000);
-  await expect(page.getByText('SIGNAL LOST')).toHaveCount(0);
+  await expect(page.getByText('Signal lost')).toHaveCount(0);
 });
 
-test('an open but silent socket with no polling data shows SIGNAL LOST after 2 min, and clears when data returns', async ({ page }) => {
+test('an open but silent socket with no polling data shows signal lost after 2 min, and clears when data returns', async ({ page }) => {
   const feed: Feed = { stateOk: true, gymFails: 0 };
   await page.clock.install();
   await serve(page, feed);
@@ -98,13 +98,13 @@ test('an open but silent socket with no polling data shows SIGNAL LOST after 2 m
   await expect(page.getByTestId('tv-tier')).toBeVisible();
   feed.stateOk = false;
   await page.clock.runFor(60_000);
-  await expect(page.getByText('SIGNAL LOST')).toHaveCount(0);
+  await expect(page.getByText('Signal lost')).toHaveCount(0);
   await page.clock.runFor(100_000);
-  await expect(page.getByText('SIGNAL LOST // RETRYING')).toBeVisible();
+  await expect(page.getByText('Signal lost, retrying')).toBeVisible();
   feed.stateOk = true;
   await page.clock.runFor(31_000);
-  await expect(page.getByText('SIGNAL LOST')).toHaveCount(0);
-  await expect(page.getByText(/^LIVE/)).toBeVisible();
+  await expect(page.getByText('Signal lost')).toHaveCount(0);
+  await expect(page.getByText(/^Live/)).toBeVisible();
 });
 
 test('a failed first gym load retries and the map renders', async ({ page }) => {

@@ -27,6 +27,7 @@ export function fadeMultiplier(lastActivityAt: number, now: number, cfg: GymConf
 interface Acc {
   raw: number;
   last: number;
+  reachedAt: number;
 }
 
 export function scoreLayers(args: {
@@ -66,10 +67,11 @@ export function scoreLayers(args: {
     let l = layers.get(key);
     if (!l) layers.set(key, (l = { unit, tier, users: new Map() }));
     const acc = l.users.get(userId);
-    if (!acc) l.users.set(userId, { raw: pts, last: at });
+    if (!acc) l.users.set(userId, { raw: pts, last: at, reachedAt: at });
     else {
       acc.raw += pts;
       if (at > acc.last) acc.last = at;
+      if (pts > 0) acc.reachedAt = at;
     }
   };
 
@@ -111,9 +113,14 @@ export function scoreLayers(args: {
   for (const [key, l] of layers) {
     const standings: Standing[] = [...l.users].map(([userId, acc]) => {
       const multiplier = fadeMultiplier(acc.last, now, cfg);
-      return { userId, raw: acc.raw, live: acc.raw * multiplier, multiplier, lastActivityAt: acc.last };
+      return { userId, raw: acc.raw, live: acc.raw * multiplier, multiplier, lastActivityAt: acc.last, reachedAt: acc.reachedAt };
     });
-    standings.sort((x, y) => y.live - x.live || y.lastActivityAt - x.lastActivityAt);
+    standings.sort(
+      (x, y) =>
+        y.live - x.live ||
+        x.reachedAt - y.reachedAt ||
+        (x.userId < y.userId ? -1 : x.userId > y.userId ? 1 : 0),
+    );
     const top = standings[0];
     if (!top) continue;
     const sum = standings.reduce((s, x) => s + x.live, 0);

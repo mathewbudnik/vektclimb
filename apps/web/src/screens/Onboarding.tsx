@@ -9,25 +9,25 @@ const ORDER: Step[] = ['signin', 'profile', 'kaya', 'howto-1', 'howto-2', 'howto
 
 const HOWTO: Record<'howto-1' | 'howto-2' | 'howto-3', { head: string; body: string }> = {
   'howto-1': {
-    head: 'LOG',
-    body: 'Tap a wall on the MAP. Tap each climb you sent: once for a send, twice for a flash. Hit LOG once for the session.',
+    head: 'Log',
+    body: 'Tap a wall on the map. Tap each climb you sent: once for a send, twice for a flash. Hit Log once for the session.',
   },
   'howto-2': {
-    head: 'HELD',
-    body: 'Sends in your tier push your share of a wall. Top share holds it: HELD. Someone close behind: CONTESTED. Gone quiet: FADING.',
+    head: 'Held',
+    body: 'Sends in your tier push your share of a wall. Top share holds it: held. Someone close behind: contested. Gone quiet: fading.',
   },
   'howto-3': {
-    head: 'NEW SET',
-    body: 'When a wall is reset, control banks into permanent XP and a Set Banner. Your tier starts as BASE, provisional, until your climbs place you.',
+    head: 'New set',
+    body: 'When a wall is reset, control banks into permanent XP and a set banner. Your tier starts as Base, provisional, until your climbs place you.',
   },
 };
 
 const input =
-  'vekt-mono h-12 w-full border border-fg bg-bg px-3 text-[16px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
-const primary =
-  'vekt-press vekt-display inline-flex h-12 items-center justify-center bg-fg px-5 text-[17px] tracking-[0.04em] text-bg disabled:opacity-50';
-const secondary =
-  'vekt-press vekt-display inline-flex h-12 items-center justify-center border border-fg px-5 text-[17px] tracking-[0.04em]';
+  'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
+/** Plain text actions: underlined, no border, 44 px tall. */
+const action =
+  'vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
+const label = 'text-[14px] text-fg-muted';
 
 /** Step counter, headline and plain copy, then the step's controls. */
 function Panel({ step, head, children, lede }: { step: Step; head: string; lede: ReactNode; children?: ReactNode }) {
@@ -36,10 +36,10 @@ function Panel({ step, head, children, lede }: { step: Step; head: string; lede:
   const n = ORDER.indexOf(step) + 1;
   return (
     <div className="flex min-h-full flex-col justify-end gap-6 px-4 py-6 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
-      <p className="vekt-mono text-[12px] tracking-[0.08em] text-fg-muted">
-        {String(n).padStart(2, '0')} // {String(ORDER.length).padStart(2, '0')}
+      <p className="text-[14px] text-fg-muted">
+        Step {n} of {ORDER.length}
       </p>
-      <h2 ref={ref} tabIndex={-1} className="vekt-display text-[44px] uppercase outline-none lg:text-[72px]">
+      <h2 ref={ref} tabIndex={-1} className="text-[44px] leading-[1] font-bold tracking-[-0.02em] outline-none lg:text-[72px]">
         {head}
       </h2>
       <p className="max-w-[38ch] text-[17px] leading-[1.4] lg:text-[20px]">{lede}</p>
@@ -50,7 +50,7 @@ function Panel({ step, head, children, lede }: { step: Step; head: string; lede:
 
 function FieldError({ id, children }: { id: string; children?: string }) {
   return (
-    <p id={id} role="alert" className={`vekt-mono min-h-5 text-[12px] ${children ? 'border-l-2 border-vermilion pl-2' : ''}`}>
+    <p id={id} role="alert" className="min-h-5 text-[15px] font-medium">
       {children}
     </p>
   );
@@ -89,18 +89,18 @@ function SignIn() {
 
   const p = providers.data;
   return (
-    <Panel step="signin" head="SIGN IN" lede="Sign in to LOG climbs and hold walls.">
-      {providers.isPending && <p className="vekt-mono text-[12px] text-fg-muted">CHECKING SIGN-IN</p>}
+    <Panel step="signin" head="Sign in" lede="Sign in to log climbs and hold walls.">
+      {providers.isPending && <p className={label}>Checking sign-in</p>}
       {p?.google && (
-        <button type="button" className={`${primary} self-start`} onClick={() => void googleSignIn()}>
-          CONTINUE WITH GOOGLE
+        <button type="button" className={action} onClick={() => void googleSignIn()}>
+          Continue with Google
         </button>
       )}
       {p?.preview && (
         <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3 border-t border-hair pt-4" aria-label="Preview sign-in">
-          <p className="vekt-mono text-[11px] tracking-[0.06em] text-fg-muted">PREVIEW // TESTERS WITH A KEY</p>
+          <p className={label}>Preview sign-in, for testers with a key.</p>
           <label className="flex flex-col gap-1">
-            <span className="vekt-mono text-[11px] tracking-[0.06em]">KEY</span>
+            <span className={label}>Key</span>
             <input
               className={input}
               type="password"
@@ -112,7 +112,7 @@ function SignIn() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="vekt-mono text-[11px] tracking-[0.06em]">NAME</span>
+            <span className={label}>Name</span>
             <input
               className={input}
               autoComplete="nickname"
@@ -125,15 +125,15 @@ function SignIn() {
             />
           </label>
           <FieldError id={errId}>{error}</FieldError>
-          <button type="submit" disabled={busy} className={`${primary} self-start`}>
-            SIGN IN
+          <button type="submit" disabled={busy} className={action}>
+            Sign in
           </button>
         </form>
       )}
       {p && !p.google && !p.preview && (
-        <p className="vekt-mono text-[12px] tracking-[0.06em] text-fg-muted">SIGN-IN ISN’T OPEN YET</p>
+        <p className={label}>Sign-in isn’t open yet.</p>
       )}
-      {providers.isError && <p className="vekt-mono text-[12px] text-fg-muted">SIGNAL LOST // RELOAD TO RETRY</p>}
+      {providers.isError && <p className={label}>Couldn’t reach sign-in. Reload to try again.</p>}
     </Panel>
   );
 }
@@ -173,12 +173,12 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
   return (
     <Panel
       step="profile"
-      head="PROFILE"
+      head="Profile"
       lede="Your name shows on walls you hold. We keep your birth year only, to check you’re 13 or older."
     >
       <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3" aria-label="Profile">
         <label className="flex flex-col gap-1">
-          <span className="vekt-mono text-[11px] tracking-[0.06em]">DISPLAY NAME</span>
+          <span className={label}>Display name</span>
           <input
             className={input}
             autoComplete="nickname"
@@ -193,12 +193,12 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
         </label>
         <FieldError id={nameErr}>{errors.displayName}</FieldError>
         <label className="flex flex-col gap-1">
-          <span className="vekt-mono text-[11px] tracking-[0.06em]">BIRTH YEAR</span>
+          <span className={label}>Birth year</span>
           <input
             className={input}
             inputMode="numeric"
             autoComplete="bday-year"
-            placeholder="YYYY"
+            placeholder="e.g. 1994"
             required
             maxLength={4}
             value={year}
@@ -208,8 +208,8 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
           />
         </label>
         <FieldError id={yearErr}>{errors.birthYear ?? errors.form}</FieldError>
-        <button type="submit" disabled={busy} className={`${primary} self-start`}>
-          SAVE
+        <button type="submit" disabled={busy} className={action}>
+          Save
         </button>
       </form>
     </Panel>
@@ -224,7 +224,7 @@ export function OnboardingScreen() {
 
   let body: ReactNode;
   if (me.isPending) {
-    body = <p className="vekt-mono px-4 py-6 text-[12px] tracking-[0.06em] text-fg-muted lg:px-8">CHECKING SESSION</p>;
+    body = <p className={`${label} px-4 py-6 lg:px-8`}>Checking your session</p>;
   } else if (!me.data) {
     body = <SignIn />;
   } else if (!me.data.profileComplete) {
@@ -234,15 +234,15 @@ export function OnboardingScreen() {
     body = (
       <Panel
         step="kaya"
-        head="KAYA"
-        lede="Link your Kaya account and your past sends count toward placing your tier. Optional; you can do it later from PROFILE."
+        head="Kaya"
+        lede="Link your Kaya account and your past sends count toward placing your tier. Optional; you can do it later from your profile."
       >
-        <div className="flex flex-wrap gap-3">
-          <Link to="/link-kaya" className={primary}>
-            LINK KAYA
+        <div className="flex flex-wrap gap-6">
+          <Link to="/link-kaya" className={action}>
+            Link Kaya
           </Link>
-          <button type="button" className={secondary} onClick={() => setAfter('howto-1')}>
-            SKIP
+          <button type="button" className={`${action} font-normal`} onClick={() => setAfter('howto-1')}>
+            Skip
           </button>
         </div>
       </Panel>
@@ -253,12 +253,12 @@ export function OnboardingScreen() {
     body = (
       <Panel step={after} head={h.head} lede={h.body}>
         {next ? (
-          <button type="button" className={`${primary} self-start`} onClick={() => setAfter(next)}>
-            NEXT
+          <button type="button" className={action} onClick={() => setAfter(next)}>
+            Next
           </button>
         ) : (
-          <button type="button" className={`${primary} self-start`} onClick={() => void navigate({ to: '/' })}>
-            OPEN MAP
+          <button type="button" className={action} onClick={() => void navigate({ to: '/' })}>
+            Open the map
           </button>
         )}
       </Panel>
@@ -271,14 +271,13 @@ export function OnboardingScreen() {
 /** Placeholder until Kaya linking ships. */
 export function LinkKayaScreen() {
   return (
-    <Frame title="KAYA">
+    <Frame title="Kaya">
       <div className="flex min-h-full flex-col justify-end gap-4 px-4 py-6 lg:justify-center lg:px-8 lg:py-10">
-        <p className="vekt-mono text-[12px] tracking-[0.08em] text-fg-muted">KAYA LINK // NOT OPEN YET</p>
         <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">
           Linking Kaya isn’t open yet. Your VEKT logs count on their own.
         </p>
-        <Link to="/" className={`${primary} self-start`}>
-          OPEN MAP
+        <Link to="/" className={action}>
+          Open the map
         </Link>
       </div>
     </Frame>

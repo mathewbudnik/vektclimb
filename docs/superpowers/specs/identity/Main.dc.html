@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moodboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; padding: 56px; background: #ffffff; color: #1a1a1a; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 32px">
+  <h1 style="margin: 0; font-size: 40px; font-weight: 800">What to keep from the references</h1>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px">
+    <sc-for list="{{refs}}" as="r" hint-placeholder-count="3">
+      <section style="display: flex; flex-direction: column; gap: 14px">
+        <img src="{{r.src}}" alt="{{r.alt}}" style="width: 100%; height: 240px; object-fit: cover; display: block">
+        <h2 style="margin: 0; font-size: 18px">{{r.name}}</h2>
+        <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+          <span style="font-weight: 700">Keep</span>
+          <sc-for list="{{r.keep}}" as="k" hint-placeholder-count="3"><span>{{k}}</span></sc-for>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; color: #6b6b6b">
+          <span style="font-weight: 700">Drop</span>
+          <sc-for list="{{r.drop}}" as="k" hint-placeholder-count="3"><span>{{k}}</span></sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+  const refs = [
+    { name: 'Posters', src: '/_blob/e695925b796153f0ac3349ab4dd372e3', alt: 'Three riso posters: topography with iso blocks, a 1-bit architectural stack, a two-ink ribbon',
+      keep: ['Two inks overprinting into a third', 'Halftone gradients inside solid shapes', 'Iso blocks standing on contour lines', 'The ribbon as one continuous form'],
+      drop: ['Slash-separated caption labels', 'Corner crop marks', 'Browser-window frame'] },
+    { name: 'App screens', src: '/_blob/7c275f16d8c535d225c56a1f7e0f73b2', alt: 'Three phone screens: iso gym map, stacked division planes, style ribbon',
+      keep: ['The gym drawn as architecture', 'Divisions as stacked floors', 'Style ribbon strands'],
+      drop: ['Uppercase headers with slashes', 'Plus-sign crosshairs', 'Leader-line callouts', 'Boxed grade buttons', 'Percent control stat', 'Five-icon tab bar'] },
+    { name: 'App icon', src: '/_blob/5675c5d0c4bd2bbfc2a71e6662338eba', alt: 'Four V icon studies: impossible ribbon V, block V, flat two-colour V',
+      keep: ['Impossible ribbon V', 'Block V built like a setting volume', 'Blue and red on the two faces'],
+      drop: ['Flat V, except as the tiny fallback'] }
+  ];
+  return { refs };
+}
+}
+</script>
+</body>
+</html>

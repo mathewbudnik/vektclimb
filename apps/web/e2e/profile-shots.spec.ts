@@ -23,13 +23,13 @@ test('shot signed in with progress', async ({ page }) => {
   await page.locator('[data-style-row="CRIMP"]').click();
   await shot(page, 'progress', '[data-level]');
 });
-test('shot FA NAME IT form', async ({ page }) => {
+test('shot name-it form', async ({ page }) => {
   await mockProfile(page, ME, WITH_RIGHTS);
   await page.route('**/api/fa-name', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"name_not_allowed"}' }));
   await page.goto('/profile');
   const form = page.getByRole('form', { name: 'Name Zone 7 V4' });
   await form.getByLabel('Name for Zone 7 V4').fill('Low Tide');
-  await form.getByRole('button', { name: 'NAME IT' }).click();
+  await form.getByRole('button', { name: 'Name it' }).click();
   await form.locator('[data-name-error]').waitFor();
   await page.locator('[data-fa-right]').first().evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await shot(page, 'name-it', '[data-fa-right]');

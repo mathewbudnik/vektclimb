@@ -1,22 +1,30 @@
 // Live gym state: a WebSocket to the GymRoom (snapshot, then diffs) with reconnect backoff.
 // While the socket is down it polls /state every 30 s, so the map is never more than that stale.
-import type { GymState, LayerStateDTO, LiveMessage } from '@vekt/shared';
-import { useEffect, useState } from 'react';
+import type { GymState, LayerStateDTO, LiveMessage, TerritoryState } from '@vekt/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type LiveState = {
   layers: Map<string, LayerStateDTO>;
   /** Bumped per layer key each time its holder flips, so the map can play the flip on that wall. */
   flips: Map<string, number>;
+  /** Areas and the gym per tier, with the names of the sides; null until the server sends one. */
+  territory: TerritoryState | null;
 };
 
 export const POLL_MS = 30_000;
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
+/** While /state is failing, retry at these gaps (the last repeats) whether or not the socket is up: a quiet gym sends nothing to clear the notice. */
+export const RECOVER_MS = [5_000, 10_000, 20_000, 30_000];
 
-export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map() });
+export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map(), territory: null });
 
 /** Fold one server message into the state. Pure; a 'set' event is handled by the caller (refetch). */
 export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
-  if (msg.type === 'snapshot') return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips };
+  if (msg.type === 'snapshot') {
+    const { territory, sides, timeZone } = msg;
+    return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips, territory: territory && sides ? { territory, sides, timeZone } : s.territory };
+  }
+  if (msg.type === 'territory') return { ...s, territory: { territory: msg.territory, sides: msg.sides, timeZone: msg.timeZone } };
   if (msg.type === 'diff') {
     const layers = new Map(s.layers);
     const flips = new Map(s.flips);
@@ -24,7 +32,7 @@ export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
       layers.set(d.key, d.after);
       if (d.flipped) flips.set(d.key, (flips.get(d.key) ?? 0) + 1);
     }
-    return { layers, flips };
+    return { layers, flips, territory: s.territory };
   }
   return s;
 }
@@ -38,11 +46,14 @@ const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
 export function useGymLive(
   slug: string,
   opts: { keepPolling?: boolean } = {},
-): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; connected: boolean; lastUpdate: number } {
+): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; territory: TerritoryState | null; connected: boolean; lastUpdate: number; /** The last /state request failed (cleared by the next one that answers). */ failed: boolean; refetch: () => Promise<void> } {
   const keepPolling = opts.keepPolling ?? false;
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connected, setConnected] = useState(false);
   const [lastUpdate, setLastUpdate] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const refetchRef = useRef<() => Promise<void>>(async () => {});
+  const refetch = useCallback(() => refetchRef.current(), []);
 
   useEffect(() => {
     let closed = false;
@@ -51,20 +62,37 @@ export function useGymLive(
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     let up = false;
+    let recoverTimer: ReturnType<typeof setTimeout> | undefined;
+    let misses = 0;
+
+    const failedAgain = () => {
+      if (closed) return;
+      setFailed(true);
+      clearTimeout(recoverTimer);
+      recoverTimer = setTimeout(() => void fetchState(), RECOVER_MS[Math.min(misses++, RECOVER_MS.length - 1)]);
+    };
 
     const fetchState = async () => {
       try {
         const res = await fetch(stateUrl(slug));
-        if (!res.ok) return;
+        if (!res.ok) {
+          failedAgain();
+          return;
+        }
         const body = (await res.json()) as GymState;
         if (!closed && Array.isArray(body.layers)) {
-          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf }));
+          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, territory: body.territory, sides: body.sides, timeZone: body.timeZone }));
           setLastUpdate(Date.now());
+          setFailed(false);
+          clearTimeout(recoverTimer);
+          misses = 0;
         }
       } catch {
-        /* offline: the next poll or reconnect tries again */
+        /* offline: the recovery timer (and the poll, while the socket is down) tries again */
+        failedAgain();
       }
     };
+    refetchRef.current = fetchState;
     const startPolling = () => {
       if (pollTimer) return;
       void fetchState();
@@ -102,6 +130,10 @@ export function useGymLive(
         else {
           setLive((s) => applyLive(s, msg));
           setLastUpdate(Date.now());
+          // A live socket is live data, so a message clears `failed` even when the last /state request failed.
+          setFailed(false);
+          clearTimeout(recoverTimer);
+          misses = 0;
         }
       };
       ws.onclose = () => {
@@ -129,10 +161,11 @@ export function useGymLive(
     return () => {
       closed = true;
       clearTimeout(retryTimer);
+      clearTimeout(recoverTimer);
       stopPolling();
       ws?.close();
     };
   }, [slug, keepPolling]);
 
-  return { layers: live.layers, flips: live.flips, connected, lastUpdate };
+  return { layers: live.layers, flips: live.flips, territory: live.territory, connected, lastUpdate, failed, refetch };
 }

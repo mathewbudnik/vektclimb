@@ -14,7 +14,9 @@
     "e2e": "playwright test",
     "db:migrate:local": "npm run db:migrate:local -w apps/worker",
     "db:migrate:remote": "npm run db:migrate:remote -w apps/worker",
-    "snapshot:import": "tsx tools/import-snapshot.ts"
+    "snapshot:import": "tsx tools/import-snapshot.ts",
+    "zones:import": "tsx tools/import-zones.ts",
+    "mapflow:import": "tsx tools/import-mapflow.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

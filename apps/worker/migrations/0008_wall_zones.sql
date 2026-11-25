@@ -1,0 +1,1 @@
+ALTER TABLE `walls` ADD `zone_json` text;

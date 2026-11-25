@@ -2,7 +2,7 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LayerStateDTO, LiveMessage } from '@vekt/shared';
 
-// STACK: four tier planes from the gym footprint, the player's numeral, live updates. All data is mocked.
+// STACK: four tier planes from the gym footprint, one sentence for the focused tier, live updates. All data is mocked.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const wallId = (name: string) => gym.walls.find((w) => w.name === name)!.id;
@@ -51,7 +51,7 @@ test('planes carry no blur or glow', async ({ page }) => {
   }
 });
 
-test('signed in: best heldPct in your tier and SECTOR count; a live diff updates them', async ({ page }) => {
+test('signed in: one sentence for the focused tier; a live diff updates it', async ({ page }) => {
   await serve(page, true);
   let ws: WebSocketRoute | undefined;
   await page.routeWebSocket('**/api/gyms/sst/live', (s) => {
@@ -59,28 +59,46 @@ test('signed in: best heldPct in your tier and SECTOR count; a live diff updates
     s.send(JSON.stringify({ type: 'snapshot', layers: LAYERS, asOf: Date.now() } satisfies LiveMessage));
   });
   await page.goto('/stack');
-  await expect(page.locator('[data-numeral]')).toHaveText('64');
-  await expect(page.locator('[data-sector]')).toHaveText('SECTOR 02');
+  await expect(page.locator('[data-tally]')).toHaveText('In Core you hold two of the three held walls, your strongest at 64%, with one contested and one fading.');
   const before = LAYERS[2]!;
   const after = { ...before, holder: { userId: 'me', displayName: 'Mat' }, heldPct: 0.88, fading: false };
   ws!.send(JSON.stringify({ type: 'diff', diffs: [{ key: before.key, before, after, flipped: true }] } satisfies LiveMessage));
-  await expect(page.locator('[data-numeral]')).toHaveText('88');
-  await expect(page.locator('[data-sector]')).toHaveText('SECTOR 03');
+  await expect(page.locator('[data-tally]')).toHaveText('In Core you hold all three held walls, your strongest at 88%, with one contested.');
 });
 
-test('signed in holding nothing: 00 and SECTOR 00', async ({ page }) => {
+test('tapping another plane changes the sentence', async ({ page }) => {
+  await serve(page, true);
+  await page.goto('/stack');
+  await page.locator('[data-plane="BASE"] [data-hit]').click();
+  await expect(page.locator('[data-tally]')).toHaveText('In Base you hold the only held wall, at 99%.');
+});
+
+test('signed in holding nothing: you hold none', async ({ page }) => {
   await serve(page, true, [layer('Arch', 'CORE', 'bo')]);
   await page.goto('/stack');
-  await expect(page.locator('[data-numeral]')).toHaveText('00');
-  await expect(page.locator('[data-sector]')).toHaveText('SECTOR 00');
+  await expect(page.locator('[data-tally]')).toHaveText('In Core you do not hold the only held wall.');
 });
 
-test('signed out: planes, no numeral, a sign-in link to /onboarding', async ({ page }) => {
+test('signed out: a sentence without you, and a sign-in link to /onboarding', async ({ page }) => {
   await serve(page, false);
   await page.goto('/stack');
   await expect(page.locator('[data-plane]')).toHaveCount(4);
-  await expect(page.locator('[data-numeral]')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'SIGN IN TO HOLD A SECTOR' })).toHaveAttribute('href', '/onboarding');
+  await expect(page.locator('[data-tally]')).toHaveText('In Base, one wall is held.');
+  await expect(page.getByRole('link', { name: 'Sign in to hold a wall' })).toHaveAttribute('href', '/onboarding');
+});
+
+test('no progress bar, no slashes, no mono labels; your tier is underlined in cobalt', async ({ page }) => {
+  await serve(page, true);
+  await page.goto('/stack');
+  await expect(page.locator('[data-plane]')).toHaveCount(4);
+  const text = await page.locator('main, #root').first().innerText();
+  expect(text).not.toContain('//');
+  expect(text).not.toMatch(/\bYOU\b|EXPLODED/);
+  await expect(page.locator('.vekt-mono')).toHaveCount(0);
+  await expect(page.locator('[role="progressbar"], progress, meter')).toHaveCount(0);
+  await expect(page.locator('[data-plane="CORE"] rect[fill="#2B59C3"]')).toHaveCount(1);
+  await expect(page.locator('[data-plane]:not([data-plane="CORE"]) rect[fill="#2B59C3"]')).toHaveCount(0);
+  await expect(page.locator('[data-plane="CORE"] [data-wall]:has(polygon[fill^="url(#ht-"])').first()).toBeAttached();
 });
 
 const transforms = (page: Page) =>

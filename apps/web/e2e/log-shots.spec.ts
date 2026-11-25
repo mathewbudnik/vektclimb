@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LogRequest } from '@vekt/shared';
+import { waitForMapReady } from './ready';
 
 // LOG checkpoint screenshots. Opt-in: SHOTS=1 npx playwright test log-shots
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -46,6 +47,7 @@ async function setup(page: Page, opts: { offline?: () => boolean } = {}) {
     });
   });
   await page.goto('/');
+  await waitForMapReady(page);
   const wall = gym.walls.find((w) => w.name === 'Arch')!;
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -53,10 +55,9 @@ async function setup(page: Page, opts: { offline?: () => boolean } = {}) {
   await sheet.waitFor();
   await page.evaluate(() => document.fonts.ready);
   const chips = sheet.locator('button[data-state]');
-  await chips.nth(1).click(); // V4: sent
-  await chips.nth(11).click(); // V4: flash
-  await chips.nth(11).click();
-  await chips.nth(12).click(); // V3: sent
+  await chips.nth(0).click(); // sent
+  await chips.nth(1).click(); // flash
+  await chips.nth(1).click();
   await page.waitForTimeout(400);
   return sheet;
 }

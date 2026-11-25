@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 type StageProps = {
   /** The drawing: the screen's one memorable element. */
   figure: ReactNode;
-  /** Short caption under the figure in mono, true of the drawing itself. */
+  /** Short caption under the figure, true of the drawing itself. */
   caption: string;
   /** What to do here, in plain words. */
   children: ReactNode;
@@ -15,7 +15,7 @@ export function Stage({ figure, caption, children }: StageProps) {
     <div className="grid min-h-full grid-rows-[1fr_auto] gap-6 px-4 py-6 lg:grid-cols-12 lg:grid-rows-1 lg:gap-8 lg:px-8 lg:py-10">
       <figure className="flex min-h-0 flex-col justify-center lg:order-2 lg:col-span-8 lg:col-start-5">
         {figure}
-        <figcaption className="vekt-mono mt-3 text-[11px] tracking-[0.08em] text-fg-muted lg:text-[12px]">
+        <figcaption className="mt-3 text-[14px] text-fg-muted">
           {caption}
         </figcaption>
       </figure>

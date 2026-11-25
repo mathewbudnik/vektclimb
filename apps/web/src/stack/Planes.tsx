@@ -7,6 +7,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from '
 import { ditherFill } from '../design/patterns';
 import { springEase, SPRING_S } from '../design/spring';
 import { bandLabel, type TierName } from '../map/model';
+import { COLOR, inkFor, PrintPatterns, type Viewer } from '../map/print';
+import { tierTitle } from './model';
 
 const PLAN_MARGIN = 12;
 const SLAB = 6; // plane thickness, px
@@ -81,13 +83,13 @@ function slotAt(L: Layout, t: number, f: number, collapsed = false) {
 type Props = {
   gym: GymPayload;
   layers: Map<string, LayerStateDTO>;
-  meId: string | undefined;
+  viewer: Viewer;
   myTier: TierName | undefined;
   focus: TierName;
   onFocus: (t: TierName) => void;
 };
 
-export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
+export function Planes({ gym, layers, viewer, myTier, focus, onFocus }: Props) {
   const reduced = useReducedMotion() ?? false;
   const wrap = useRef<HTMLDivElement>(null);
   const slots = useRef<Partial<Record<TierName, SVGGElement | null>>>({});
@@ -170,11 +172,13 @@ export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
   return (
     <div ref={wrap} className="absolute inset-0">
       <svg width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} className="block text-fg" role="group" aria-label="The four tiers, stacked">
+        <PrintPatterns k={1} />
         {/* BASE is drawn first so every plane above it overlaps what is below. */}
         {TIERS.map((tier, t) => {
           const on = tier === focus;
           const stroke = on ? 'var(--fg)' : 'var(--hair-strong)';
           const range = bandLabel(tier, bands).replace(/–(\d)/, '–V$1');
+          const fs = L.colW < 80 ? 15 : 19;
           return (
             <g
               key={tier}
@@ -192,17 +196,13 @@ export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
               {/* Dimension leader from the spine to the plane's left corner, tier and band above it. */}
               <polyline points={`${spineX},${leftY} 0,${leftY}`} fill="none" stroke={on ? 'var(--fg)' : 'var(--hair-strong)'} />
               <line x1={spineX} y1={leftY - 6} x2={spineX} y2={leftY + 6} stroke="var(--fg)" />
-              <text x={spineX + 8} y={leftY - 20} className="vekt-display" fontSize={L.colW < 80 ? 15 : 19} fill={on ? 'var(--fg)' : 'var(--fg-muted)'} letterSpacing="0.02em">
-                {tier}
+              <text x={spineX + 8} y={leftY - 24} fontSize={fs} fontWeight={600} fill={on ? 'var(--fg)' : 'var(--fg-muted)'}>
+                {tierTitle(tier)}
               </text>
-              <text x={spineX + 8} y={leftY - 6} className="vekt-mono" fontSize="11" fill="var(--fg-muted)">
+              <text x={spineX + 8} y={leftY - 6} fontSize="12" fontWeight={400} fill="var(--fg-muted)">
                 {range}
               </text>
-              {tier === myTier && (
-                <text x={spineX + 8} y={leftY + 15} className="vekt-mono" fontSize="11" fill="var(--ink-vermilion)" letterSpacing="0.08em">
-                  YOU
-                </text>
-              )}
+              {tier === myTier && <rect x={spineX + 8} y={leftY - 20} width={Math.round(tier.length * fs * 0.62)} height="2" fill={COLOR.c} />}
               {/* Slab: the plane's thickness, dithered darker on the right. */}
               <polygon points={`${at(Lc)} ${at(B)} ${down(B)} ${down(Lc)}`} fill={ditherFill('ink', 0.25)} stroke={stroke} />
               <polygon points={`${at(B)} ${at(R)} ${down(R)} ${down(B)}`} fill={ditherFill('ink', 0.5)} stroke={stroke} />
@@ -211,14 +211,19 @@ export function Planes({ gym, layers, meId, myTier, focus, onFocus }: Props) {
               <path d={`M${T[0] / 2 + B[0] / 2} ${T[1] / 2 + B[1] / 2 - 0}L${(T[0] + Lc[0]) / 2} ${(T[1] + Lc[1]) / 2}M${(T[0] + R[0]) / 2} ${(T[1] + R[1]) / 2}L${(B[0] + Lc[0]) / 2} ${(B[1] + Lc[1]) / 2}`} stroke="var(--grid)" fill="none" />
               {wallPolys.map(({ w, pts }) => {
                 const layer = layers.get(`${w.id}:${tier}`) ?? (w.regionId ? layers.get(`${w.regionId}:${tier}`) : undefined);
-                const mine = !!layer?.holder && layer.holder.userId === meId;
                 const d = pts.map(pt).join(' ');
+                const ink = inkFor(layer, viewer);
+                const held = ink.faces !== 'k';
+                const solid = held ? 0.55 + 0.45 * (layer?.heldPct ?? 0) : 0;
+                const both = ink.faces === 'both';
                 return (
                   <g key={w.id} data-wall={w.id}>
-                    {on && layer?.holder && (
-                      <polygon points={d} fill={ditherFill(mine ? 'vermilion' : 'ink', mine ? layer.heldPct : layer.heldPct * 0.5)} stroke={ditherFill(mine ? 'vermilion' : 'ink', mine ? layer.heldPct : layer.heldPct * 0.5)} strokeWidth={band} strokeLinejoin="round" />
+                    {held && (
+                      <g opacity={on ? solid : solid * 0.6}>
+                        <polygon points={d} fill={`url(#ht-d-${both ? 'v' : ink.faces})`} stroke={`url(#ht-d-${both ? 'v' : ink.faces})`} strokeWidth={band} strokeLinejoin="round" />
+                        {both && <polygon points={d} fill="url(#ht-d-c)" mask="url(#mL)" stroke="url(#ht-d-c)" strokeWidth={band} strokeLinejoin="round" />}
+                      </g>
                     )}
-                    {on && layer?.contested && <polygon points={d} fill={ditherFill('cobalt', 0.45)} stroke={ditherFill('cobalt', 0.45)} strokeWidth={band} strokeLinejoin="round" />}
                     <polygon points={d} fill="none" stroke={on ? 'var(--fg)' : 'var(--hair-strong)'} strokeWidth="1" strokeDasharray={layer?.fading ? '3 2' : undefined} />
                   </g>
                 );

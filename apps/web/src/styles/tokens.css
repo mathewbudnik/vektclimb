@@ -32,6 +32,8 @@
   --hair-strong: oklch(19.13% 0 0 / 0.28);
   --grid: oklch(19.13% 0 0 / 0.07);
   --ink-ink: var(--ink);
+  /* Vermilion as text: the same hue, darkened to 4.79:1 on paper (the fill is 3.47:1, too thin for words). */
+  --ink-vermilion-text: #C73513; /* oklch(55% 0.187 33.84): the vermilion hue, darkened */
 }
 
 :root[data-theme="obsidian"] {
@@ -43,6 +45,7 @@
   --hair-strong: oklch(96.35% 0.0067 97.35 / 0.32);
   --grid: oklch(96.35% 0.0067 97.35 / 0.06);
   --ink-ink: var(--paper);
+  --ink-vermilion-text: var(--vermilion); /* on obsidian the fill is already light enough */
 }
 
 :root {
@@ -66,7 +69,7 @@
 
   --font-sans: "Chivo", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Chivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-mono: "Chivo", ui-sans-serif, system-ui, sans-serif;
 
   --radius-xs: 1px;
   --radius-sm: 2px;
@@ -117,51 +120,19 @@
 
   .vekt-display {
     font-family: var(--font-display);
-    font-stretch: 72%;
-    font-weight: 760;
+    font-stretch: normal;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 0.86;
-  }
-  .vekt-mono {
-    font-family: var(--font-mono);
-    font-feature-settings: "zero" 1;
   }
 }
 
 @layer components {
-  /* MAP loading: the floor grid with a plotter rule sweeping down it. */
-  .map-plotting-grid {
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 24px 24px;
+  /* MAP first draw: the walls wait, hidden, until the load-in starts them. */
+  [data-loadin="pending"] [data-layer="base"] [data-walls] {
+    visibility: hidden;
   }
-  .map-plotting-scan::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 1px;
-    background: var(--fg);
-    animation: map-plot 1.6s steps(48, end) infinite;
-  }
-  @keyframes map-plot {
-    to {
-      transform: translateY(var(--plot-h, 60vh));
-    }
-  }
-  /* TV: the 20 s tier-cycle rule and the LIVE marker. Both are loops, so reduced motion stills them. */
-  .tv-cycle {
-    animation: tv-cycle var(--cycle-ms, 20s) linear forwards;
-  }
-  @keyframes tv-cycle {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
+  /* TV: the LIVE marker is a loop, so reduced motion stills it. */
   .tv-live {
     animation: tv-blink 2s steps(1, end) infinite;
   }

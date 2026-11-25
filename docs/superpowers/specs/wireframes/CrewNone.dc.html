@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crew, no crew yet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222}a:hover{color:#000}
+button{font:inherit;background:none;border:0;cursor:pointer;color:#222222;padding:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #222222; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column">
+  <div style="padding: 20px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <h1 style="margin: 0; font-size: 28px">Crews</h1>
+    <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+      <sc-for list="{{crews}}" as="c" hint-placeholder-count="4">
+        <li style="display: flex; align-items: center; gap: 14px; border-top: 1px solid #e3e3e3; min-height: 76px">
+          <span aria-hidden="true" style="width: 44px; height: 44px; background: {{c.grey}}; clip-path: {{c.shape}}"></span>
+          <span style="display: flex; flex-direction: column; flex-grow: 1">
+            <span style="font-size: 16px; font-weight: 700">{{c.name}}</span>
+            <span style="font-size: 13px; color: #5c5c5c">{{c.meta}}</span>
+          </span>
+          <sc-if value="{{c.open}}" hint-placeholder-val="{{true}}">
+            <button type="button" style="min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: underline">Ask</button>
+          </sc-if>
+          <sc-if value="{{c.full}}" hint-placeholder-val="{{false}}">
+            <span style="font-size: 14px; color: #5c5c5c">Full</span>
+          </sc-if>
+        </li>
+      </sc-for>
+    </ul>
+    <a href="CrewLeader.dc.html" style="font-size: 17px; font-weight: 700; padding: 12px 0">Start a crew</a>
+  </div>
+  <div style="margin-top: auto">
+    <dc-import name="TabBar" active="crew" hint-size="390px,84px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+  const crews = [
+    { name: 'Low Tide', meta: '6/6. 2 areas. Bounty.', grey: '#7a7a7a', shape: 'polygon(50% 0, 100% 100%, 0 100%)', open: false, full: true },
+    { name: 'Chalk Line', meta: '3/6. 1 area.', grey: '#b0b0b0', shape: 'circle(50%)', open: true, full: false },
+    { name: 'Second Go', meta: '2/6.', grey: '#4a4a4a', shape: 'inset(0 0 50% 0)', open: true, full: false },
+    { name: 'Dab Hand', meta: '4/6. 1 area.', grey: '#9a9a9a', shape: 'polygon(0 0, 100% 0, 100% 100%)', open: true, full: false }
+  ];
+  return { crews };
+}
+}
+</script>
+</body>
+</html>

@@ -121,15 +121,24 @@ describe('scoreLayers', () => {
     expect(l.contested).toBe(false);
   });
 
-  it('real tie goes to the later activity, regardless of input order', () => {
-    const early = asc('1', 'u', core[0], 'CORE', T0);
-    const late = asc('2', 'v', core[1], 'CORE', T0 + 10 * H);
-    for (const input of [[early, late], [late, early]]) {
+  it('a tie stays with whoever reached the score first, regardless of input order', () => {
+    const first = asc('1', 'A', core[0], 'CORE', T0);
+    const second = asc('2', 'B', core[1], 'CORE', T0 + 10 * H);
+    for (const input of [[first, second], [second, first]]) {
       const l = run(input, T0 + 50 * H).get('A:CORE')!;
       expect(l.standings.map((s) => s.live)).toEqual([100, 100]);
-      expect(l.holder).toBe('v');
+      expect(l.holder).toBe('A');
       expect(l.contested).toBe(true);
     }
+  });
+
+  it('a repeat does not move reachedAt', () => {
+    const a = asc('1', 'A', core[0], 'CORE', T0);
+    const b = asc('2', 'B', core[1], 'CORE', T0 + 10 * H);
+    const repeat = asc('3', 'A', core[0], 'CORE', T0 + 20 * H, { isRepeat: true });
+    const l = run([a, b, repeat], T0 + 50 * H).get('A:CORE')!;
+    expect(l.holder).toBe('A');
+    expect(l.standings.find((s) => s.userId === 'A')!.reachedAt).toBe(T0);
   });
 
   it('equal effectiveAt results do not depend on input order', () => {

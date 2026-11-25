@@ -12,6 +12,12 @@ export const GymSlugSchema = z.string().regex(/^[a-z0-9-]{1,40}$/);
 
 const Pt = z.tuple([z.number(), z.number()]);
 
+/** A wall's geometry piece: a solid block (polygon) or a rib (open line). Same shape as `Part` in @vekt/geometry. */
+export const PartSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('block'), poly: z.array(Pt) }),
+  z.object({ kind: z.literal('rib'), line: z.array(Pt) }),
+]);
+
 export const IsoWallSchema = z.object({
   footprint: z.string(),
   face: z.string(),
@@ -42,6 +48,10 @@ export const GymWallSchema = z.object({
   labelAt: Pt.nullable(),
   iso: IsoWallSchema,
   prism: IsoPrismSchema,
+  /** The wall's floor area from the gym map, plan coordinates; null until one is mapped. */
+  zone: z.array(Pt).nullable().default(null),
+  /** Generic geometry (blocks and ribs) for walls that are not a simple outline; null = derive from the polyline. */
+  parts: z.array(PartSchema).nullable().default(null),
   setId: z.string().nullable(),
   setStatus: SetStatusSchema,
   setStartedAt: z.number().nullable(),
@@ -70,7 +80,9 @@ export const GymPayloadSchema = z.object({
     slug: z.string(),
     name: z.string(),
     /** Only what the client needs; the rest of the gym config stays server-side. Unknown keys are stripped. */
-    config: z.object({ tierBands: z.array(TierBandSchema) }),
+    config: z.object({ tierBands: z.array(TierBandSchema), atTierPoints: z.number().default(100) }),
+    /** Traced floor outlines (pad edges, building edges, stairs), plan coordinates. */
+    floorLines: z.array(z.array(Pt)).default([]),
   }),
   walls: z.array(GymWallSchema),
   climbs: z.array(GymClimbSchema),
@@ -91,22 +103,57 @@ export const LayerStateSchema = z.object({
   standings: z.array(z.object({ userId: z.string(), displayName: z.string(), live: z.number() })),
 });
 
-export const GymStateSchema = z.object({ layers: z.array(LayerStateSchema), asOf: z.number() });
+/**
+ * The area and gym summary for one tier (computed by the engine's `territorySummary`). Holders and counts are
+ * keyed by side: a crew id, or the player's own id when they have no crew.
+ */
+export const TerritorySchema = z.object({
+  tier: TierSchema,
+  areas: z.array(
+    z.object({
+      regionId: z.string(),
+      /** The region's stored name, which may be the auto-joined "Zone 6 / Zone 7" form. */
+      name: z.string(),
+      holder: z.string().nullable(),
+      counts: z.record(z.string(), z.number()),
+      open: z.number(),
+    }),
+  ),
+  gym: z.object({ holder: z.string().nullable(), counts: z.record(z.string(), z.number()), endsAt: z.number() }),
+});
 
+/** Territory for every tier, the display name of every side in it, and the zone the gym's month runs in. */
+export const TerritoryStateSchema = z.object({
+  territory: z.array(TerritorySchema),
+  /** Display names only: a crew's name, or a crewless player's. */
+  sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean() })),
+  /** The gym's IANA zone (`gyms.timezone`). Optional so older payloads parse; the client then counts days in UTC. */
+  timeZone: z.string().optional(),
+});
+
+export const GymStateSchema = z
+  .object({ layers: z.array(LayerStateSchema), asOf: z.number() })
+  .extend(TerritoryStateSchema.partial().shape);
+
+export type Part = z.infer<typeof PartSchema>;
 export type IsoPrism = z.infer<typeof IsoPrismSchema>;
 export type GymWall = z.infer<typeof GymWallSchema>;
 export type GymClimb = z.infer<typeof GymClimbSchema>;
 export type GymPayload = z.infer<typeof GymPayloadSchema>;
 export type LayerStateDTO = z.infer<typeof LayerStateSchema>;
 export type GymState = z.infer<typeof GymStateSchema>;
+export type Territory = z.infer<typeof TerritorySchema>;
+export type TerritoryState = z.infer<typeof TerritoryStateSchema>;
 
 /** `flipped`: the holder changed (including nobody to somebody and back). */
 export type LayerDiff = { key: string; before: LayerStateDTO | null; after: LayerStateDTO; flipped: boolean };
 export type SetEvent = { type: 'flip' | 'reset' | 'new_set'; wallId: string; setId: string; at: number };
 /** Server messages on WS /api/gyms/:slug/live. */
 export type LiveMessage =
-  | { type: 'snapshot'; layers: LayerStateDTO[]; asOf: number }
+  | ({ type: 'snapshot'; layers: LayerStateDTO[]; asOf: number } & Partial<TerritoryState>)
   | { type: 'diff'; diffs: LayerDiff[] }
+  /** The area and gym summary changed (after a recompute). */
+  | ({ type: 'territory' } & TerritoryState)
   | { type: 'set'; event: SetEvent };
 
 /**
@@ -297,7 +344,7 @@ export const CrewMineSchema = z.object({
 });
 
 /** GET /api/gyms/:slug/crews: public, names and scores only. */
-export const TvCrewsSchema = z.object({ crews: z.array(z.object({ id: z.string(), name: z.string(), points: z.number() })) });
+export const TvCrewsSchema = z.object({ crews: z.array(z.object({ id: z.string(), name: z.string(), points: z.number(), walls: z.number() })) });
 
 /** GET /api/replay?since=<ms> */
 export const ReplayEventSchema = z.object({

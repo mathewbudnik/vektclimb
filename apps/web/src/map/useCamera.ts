@@ -1,0 +1,288 @@
+// Camera gestures for the map: drag to pan, pinch or wheel to zoom about the pointer, double-tap to
+// zoom in, twist (or Shift+drag, or the arrow keys) to turn. The camera lives in a ref and is handed
+// to `paint` on every change; nothing here touches React state, so a gesture costs no render of its own.
+import gsap from 'gsap';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { DEFAULT_ANGLE, SNAP, clampCamera, hold, nearestTurn, planUnder, snapAngle, type Camera } from './camera';
+import type { Box, Pt } from './model';
+
+export type CameraHandle = {
+  get(): Camera;
+  /** Where the camera is at rest: the end of the tween in flight, or the camera as it stands. */
+  rest(): Camera;
+  /** Jump to a camera and settle there. */
+  set(c: Camera): void;
+  /** Ease to a camera, any of whose fields may be left as they are. Instant under reduced motion. */
+  tween(to: Partial<Camera>, opts: { duration: number; ease: gsap.EaseString | gsap.EaseFunction }): gsap.core.Tween;
+};
+
+type Options = {
+  viewportRef: RefObject<HTMLDivElement | null>;
+  screen: [number, number] | null;
+  /** The projected world box at an angle, and the smallest zoom allowed (the whole gym fits). */
+  limitsAt: (angle: number) => { world: Box; min: number };
+  /** Draw this camera. `settled` is false while a gesture or a tween is still moving it. */
+  paint: (c: Camera, settled: boolean) => void;
+  wallOf: (el: Element | null) => string | null;
+  onTap: (wallId: string | null) => void;
+  enabled: boolean;
+  reduced: boolean;
+};
+
+const SLOP = 6;
+const TURN_PER_PX = 0.008; // Shift+drag
+const DOUBLE_TAP_MS = 320;
+const DOUBLE_TAP_PX = 30;
+export const SNAP_MS = 0.28;
+const wrapPi = (d: number) => d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+
+export function useCamera(options: Options) {
+  const o = useRef(options);
+  o.current = options;
+  const cam = useRef<Camera>({ cx: 500, cy: 300, k: 1, angle: DEFAULT_ANGLE });
+  const tw = useRef<gsap.core.Tween | null>(null);
+  /** The end of the tween in flight, while there is one. */
+  const target = useRef<Camera | null>(null);
+  /** Where a running turn tween is heading, so key presses stack. */
+  const goal = useRef<number | null>(null);
+  /** True from the first moving frame until the camera settles. */
+  const unsettled = useRef(false);
+
+  const g = useRef({
+    pointers: new Map<number, Pt>(),
+    moved: false,
+    start: [0, 0] as Pt,
+    downEl: null as Element | null,
+    turnDrag: false,
+    pinch: null as { d: number; mid: Pt; a: number } | null,
+    lastTap: null as { t: number; at: Pt } | null,
+  });
+
+  const clampNow = (c: Camera): Camera => {
+    const { screen, limitsAt } = o.current;
+    if (!screen) return c;
+    const { world, min } = limitsAt(c.angle);
+    return clampCamera(c, world, screen, { min });
+  };
+  const apply = (c: Camera, settled: boolean) => {
+    cam.current = c;
+    unsettled.current = !settled;
+    o.current.paint(c, settled);
+  };
+  /** A reduced-motion cross-fade in flight: its stages and the camera it is heading for. */
+  const fade = useRef<{ stages: Element[]; end: Camera; applied: boolean } | null>(null);
+  const stop = () => {
+    const f = fade.current;
+    if (f) {
+      // Interrupted mid-fade: the end camera lands and the stages come back to full opacity.
+      fade.current = null;
+      tw.current?.kill();
+      gsap.set(f.stages, { clearProps: 'opacity' });
+      if (!f.applied) apply(f.end, true);
+    }
+    tw.current?.kill();
+    tw.current = null;
+    goal.current = null;
+    target.current = null;
+  };
+
+  const handle = useMemo<CameraHandle>(() => {
+    const self: CameraHandle = {
+      get: () => cam.current,
+      rest: () => target.current ?? cam.current,
+      set(c) {
+        stop();
+        apply(c, true);
+      },
+      tween(to, { duration, ease }) {
+        stop();
+        const start = cam.current;
+        const end: Camera = { ...start, ...to };
+        end.angle = nearestTurn(end.angle, start.angle);
+        if (duration <= 0) {
+          apply(end, true);
+          return gsap.to({}, { duration: 0 });
+        }
+        target.current = end;
+        if (o.current.reduced) {
+          // No camera moves: the end state replaces the old one in a 150 ms cross-fade through the paper.
+          const stages = [...(o.current.viewportRef.current?.querySelectorAll('[data-stage]') ?? [])];
+          const f = { stages, end, applied: false };
+          fade.current = f;
+          const t = gsap.timeline({
+            onComplete: () => {
+              tw.current = null;
+              fade.current = null;
+              target.current = null;
+              gsap.set(stages, { clearProps: 'opacity' });
+            },
+          });
+          t.to(stages, { opacity: 0, duration: 0.075, ease: 'none' })
+            .call(() => {
+              f.applied = true;
+              apply(end, true);
+            })
+            .to(stages, { opacity: 1, duration: 0.075, ease: 'none' });
+          tw.current = t as unknown as gsap.core.Tween;
+          return t as unknown as gsap.core.Tween;
+        }
+        if (to.angle !== undefined) goal.current = end.angle;
+        const p = { ...start };
+        const t = gsap.to(p, {
+          cx: end.cx,
+          cy: end.cy,
+          k: end.k,
+          angle: end.angle,
+          duration,
+          ease,
+          // GSAP rounds what it writes; a camera that is not turning keeps its angle exactly (a glide that carries
+          // its own, unchanged angle too: stopped half way, its rounded angle would be what the camera settles at).
+          onUpdate: () => apply({ ...p, ...(end.angle === start.angle && { angle: start.angle }) }, false),
+          onComplete: () => {
+            tw.current = null;
+            goal.current = null;
+            target.current = null;
+            apply(end, true);
+          },
+        });
+        tw.current = t;
+        return t;
+      },
+    };
+    return self;
+    // The handle is stable; everything it reads lives in refs.
+  }, []);
+
+  /** Let go: ease to the nearest 45° (a plain settle when the map is already square). */
+  const release = () => {
+    const c = cam.current;
+    const a = snapAngle(c.angle);
+    if (Math.abs(a - c.angle) > 1e-6) handle.tween(clampNow({ ...c, angle: a }), { duration: SNAP_MS, ease: 'power2.inOut' });
+    else if (unsettled.current) apply(clampNow(c), true);
+  };
+
+  const local = (e: { clientX: number; clientY: number }): Pt => {
+    const r = o.current.viewportRef.current!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    const s = g.current;
+    if (tw.current?.isActive()) stop();
+    s.pointers.set(e.pointerId, local(e));
+    if (s.pointers.size === 1) {
+      s.moved = false;
+      s.start = local(e);
+      s.downEl = e.target as Element;
+      s.turnDrag = e.shiftKey && e.pointerType === 'mouse';
+    }
+    if (s.pointers.size === 2) {
+      const [a, b] = [...s.pointers.values()] as [Pt, Pt];
+      s.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+      s.moved = true;
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const s = g.current;
+    const prev = s.pointers.get(e.pointerId);
+    const screen = o.current.screen;
+    const c = cam.current;
+    if (!prev || !screen) return;
+    const p = local(e);
+    if (s.pointers.size === 1) {
+      // Under a 6 px slop a press is still a tap; past it, the drag takes the whole distance.
+      if (!s.moved) {
+        if (Math.hypot(p[0] - s.start[0], p[1] - s.start[1]) < SLOP) return;
+        s.moved = true;
+        o.current.viewportRef.current?.setPointerCapture(e.pointerId);
+      }
+      s.pointers.set(e.pointerId, p);
+      if (s.turnDrag) {
+        const mid: Pt = [screen[0] / 2, screen[1] / 2];
+        apply(clampNow(hold(screen, planUnder(c, screen, mid), mid, c.k, c.angle + (p[0] - prev[0]) * TURN_PER_PX)), false);
+      } else {
+        apply(clampNow(hold(screen, planUnder(c, screen, prev), p, c.k, c.angle)), false);
+      }
+    } else if (s.pointers.size === 2 && s.pinch) {
+      s.pointers.set(e.pointerId, p);
+      const [a, b] = [...s.pointers.values()] as [Pt, Pt];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const next = hold(screen, planUnder(c, screen, s.pinch.mid), mid, c.k * (d / s.pinch.d), c.angle + wrapPi(ang - s.pinch.a));
+      apply(clampNow(next), false);
+      s.pinch = { d, mid, a: ang };
+    }
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const s = g.current;
+    if (!s.pointers.has(e.pointerId)) return;
+    s.pointers.delete(e.pointerId);
+    if (s.pointers.size === 1) s.pinch = null;
+    if (s.pointers.size > 0) return;
+    if (!s.moved && e.type === 'pointerup') {
+      const id = o.current.wallOf(s.downEl);
+      const now = performance.now();
+      const last = s.lastTap;
+      const at = local(e);
+      if (!id && last && now - last.t < DOUBLE_TAP_MS && Math.hypot(at[0] - last.at[0], at[1] - last.at[1]) < DOUBLE_TAP_PX) {
+        // Double-tap on empty floor: zoom in ×2 about the tap.
+        s.lastTap = null;
+        const screen = o.current.screen;
+        if (screen) {
+          const c = cam.current;
+          handle.tween(clampNow(hold(screen, planUnder(c, screen, at), at, c.k * 2, c.angle)), { duration: 0.22, ease: 'power2.out' });
+        }
+        return;
+      }
+      s.lastTap = id ? null : { t: now, at };
+      o.current.onTap(id);
+    }
+    release();
+  };
+
+  /** ← and → turn by 45° steps. Only when the map itself has focus: a focused wall keeps its keys. */
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const base = goal.current ?? snapAngle(cam.current.angle);
+    handle.tween(clampNow({ ...cam.current, angle: base + (e.key === 'ArrowRight' ? SNAP : -SNAP) }), { duration: SNAP_MS, ease: 'power2.inOut' });
+  };
+
+  /** The compass: back to the opening angle. */
+  const resetAngle = () => handle.tween(clampNow({ ...cam.current, angle: DEFAULT_ANGLE }), { duration: SNAP_MS, ease: 'power2.inOut' });
+
+  // The wheel listener registers once (it must be non-passive, so it can't be a React prop). Its
+  // settle timer survives re-renders, so a render mid-zoom can't cancel the commit.
+  const wheelIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { enabled, viewportRef } = options;
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || !enabled) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const screen = o.current.screen;
+      if (!screen) return;
+      stop();
+      const c = cam.current;
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+      const r = el.getBoundingClientRect();
+      const at: Pt = [e.clientX - r.left, e.clientY - r.top];
+      apply(clampNow(hold(screen, planUnder(c, screen, at), at, c.k * factor, c.angle)), false);
+      clearTimeout(wheelIdle.current);
+      wheelIdle.current = setTimeout(release, 140);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      clearTimeout(wheelIdle.current);
+    };
+  }, [enabled, viewportRef]);
+
+  // Nothing moves after unmount.
+  useEffect(() => stop, []);
+
+  return { handle, resetAngle, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
+}

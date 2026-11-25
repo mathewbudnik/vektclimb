@@ -57,23 +57,28 @@ export function initials(name: string | undefined): string {
 }
 
 /**
- * The callout readout: `NAME // TIER NN% HELD` (or CONTESTED / FADING). A pooled layer (one
- * region standing in for thin walls) says so, since the number covers more than this wall.
+ * The callout readout, in plain sentence copy: `Zone 12, core 64% held` (or contested / fading).
+ * A pooled layer (one region standing in for thin walls) says so, since the number covers more
+ * than this wall.
  */
 export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO | undefined): string {
-  const name = wall.name.toUpperCase();
-  if (wall.setStatus === 'stripped') return `${name} // STRIPPED`;
-  if (wall.setStatus === 'fresh') return `${name} // FRESH SET${wall.freshTarget ? ` ${wall.freshProgress}/${wall.freshTarget}` : ''}`;
-  if (!layer) return `${name} // —`;
-  const pooled = layer.unitKind === 'region' ? ' // POOLED' : '';
-  return `${name} // ${tier} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer)}${pooled}`;
+  const name = wall.name;
+  if (wall.setStatus === 'stripped') return `${name}, stripped`;
+  if (wall.setStatus === 'fresh') return `${name}, fresh set${wall.freshTarget ? `, ${wall.freshProgress} of ${wall.freshTarget}` : ''}`;
+  if (!layer) return name;
+  const pooled = layer.unitKind === 'region' ? ' with its area' : '';
+  return `${name}, ${tier.toLowerCase()} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}${pooled}`;
 }
 
-/** Plan point (z = 0) under an iso point: inverse of isoProject. */
-export function planAt([sx, sy]: Pt): Pt {
-  const a = sx / COS30; // x − y
-  const b = 2 * sy; // x + y
-  return [(a + b) / 2, (b - a) / 2];
+/** Plan point (z = 0) under a map point: inverse of `projector` at the map's fixed angle. */
+export function planAt([sx, sy]: Pt, angle = Math.PI / 4): Pt {
+  const diff = sx / COS30; // X − Y
+  const sum = sy / 0.62; // X + Y
+  const X = (sum + diff) / 2;
+  const Y = (sum - diff) / 2;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return [X * c + Y * s + 500, -X * s + Y * c + 300];
 }
 
 export type Box = [x0: number, y0: number, x1: number, y1: number];
@@ -100,3 +105,32 @@ export function zoomAt(v: View, p: Pt, factor: number, min: number, max: number)
 }
 
 export const toScreen = (v: View, [x, y]: Pt): Pt => [x * v.k + v.x, y * v.k + v.y];
+
+/** How far a muted wall drops back: 32 % behind a selected wall, 45 % behind a mouse hover. */
+export const mutedOpacity = (selected: boolean): number => (selected ? 0.32 : 0.45);
+
+/**
+ * Mouse hover on a wall or its zone lights it up and mutes the rest. With a wall selected the
+ * selection wins: every other wall is muted and hover does nothing.
+ */
+export function emphasisFor(
+  hoverId: string | null,
+  selectedWallId: string | null,
+  wallIds: string[],
+  /** The walls of the area the camera is framing: with no wall selected, everything outside it is muted. */
+  areaWallIds: string[] | null = null,
+): Map<string, 'hover' | 'muted'> {
+  const out = new Map<string, 'hover' | 'muted'>();
+  if (selectedWallId !== null) {
+    for (const id of wallIds) if (id !== selectedWallId) out.set(id, 'muted');
+    return out;
+  }
+  if (areaWallIds) {
+    const inside = new Set(areaWallIds);
+    for (const id of wallIds) if (!inside.has(id)) out.set(id, 'muted');
+    return out;
+  }
+  if (!hoverId) return out;
+  for (const id of wallIds) out.set(id, id === hoverId ? 'hover' : 'muted');
+  return out;
+}

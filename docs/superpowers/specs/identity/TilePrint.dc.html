@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style tile A, Print pass</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 900px; height: 844px; box-sizing: border-box; padding: 48px; background: #E6E6E1; color: #1A1A1A; font-family: 'Schibsted Grotesk', system-ui, sans-serif; display: grid; grid-template-columns: 520px minmax(0, 1fr); gap: 48px">
+  <div style="display: flex; flex-direction: column; gap: 28px">
+    <h1 style="margin: 0; font-size: 56px; font-weight: 900; line-height: 0.95; letter-spacing: -0.02em">Print pass</h1>
+    <div style="display: flex; gap: 36px; align-items: flex-end">
+      <sc-for list="{{nums}}" as="n" hint-placeholder-count="3">
+        <span style="position: relative; display: inline-block; font-size: 120px; font-weight: 900; line-height: 0.85; letter-spacing: -0.04em">
+          <span style="color: #3255A4">{{n}}</span>
+          <span aria-hidden="true" style="position: absolute; left: 5px; top: 4px; color: transparent; background: radial-gradient(circle, #F15060 42%, transparent 46%) 0 0 / 5px 5px; -webkit-background-clip: text; background-clip: text; mix-blend-mode: multiply">{{n}}</span>
+        </span>
+      </sc-for>
+    </div>
+    <div style="width: 507px; height: 367px; overflow: hidden">
+      <div style="transform: scale(1.3); transform-origin: 0 0; width: 390px; height: 282px">
+        <dc-import name="InkMap" look="print" hint-size="390px,282px"></dc-import>
+      </div>
+    </div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{inks}}" as="i" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 14px">
+          <span aria-hidden="true" style="width: 56px; height: 40px; background: {{i.bg}}; border: 1px solid #1A1A1A"></span>
+          <span style="display: flex; flex-direction: column; font-size: 14px; line-height: 1.3"><span style="font-weight: 700">{{i.name}}</span><span>{{i.hex}}</span></span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 36px; font-weight: 900; line-height: 1">Zone 10</span>
+      <span style="font-size: 17px">Ana took it Tuesday</span>
+      <span style="font-size: 14px">Schibsted Grotesk, 400 and 900</span>
+    </div>
+    <div aria-label="Take a wall: blue pass, red pass, registered" role="img" style="display: flex; gap: 14px; align-items: flex-end">
+      <span style="font-size: 54px; font-weight: 900; color: #3255A4; line-height: 1">4</span>
+      <span style="position: relative; font-size: 54px; font-weight: 900; line-height: 1"><span style="color: #3255A4">4</span><span style="position: absolute; left: 9px; top: -6px; color: #F15060; mix-blend-mode: multiply">4</span></span>
+      <span style="position: relative; font-size: 54px; font-weight: 900; line-height: 1"><span style="color: #3255A4">4</span><span style="position: absolute; left: 3px; top: 2px; color: #F15060; mix-blend-mode: multiply">4</span></span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+  const inks = [
+    { name: 'Newsprint', hex: '#E6E6E1', bg: '#E6E6E1' },
+    { name: 'Riso Medium Blue', hex: '#3255A4', bg: '#3255A4' },
+    { name: 'Riso Bright Red', hex: '#F15060', bg: '#F15060' },
+    { name: 'Overprint', hex: 'blue under red', bg: 'linear-gradient(#3255A4, #3255A4), #F15060' },
+    { name: 'Black', hex: '#1A1A1A', bg: '#1A1A1A' }
+  ];
+  inks[3].bg = '#4B2F63';
+  inks[3].hex = '#4B2F63, printed not mixed';
+  return { nums: ['4', '3rd', 'V5'], inks };
+}
+}
+</script>
+</body>
+</html>
