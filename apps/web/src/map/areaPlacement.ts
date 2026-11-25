@@ -8,6 +8,8 @@ export type AreaLabelInput = {
   text: string;
   /** The cluster's screen box. */
   cluster: Box;
+  /** Width and height of what is placed, when it is more than one line of text (an area marker). */
+  size?: [number, number];
 };
 
 export type PlacedArea = { id: string; text: string; box: Box; /** text start and baseline */ x: number; y: number };
@@ -23,16 +25,18 @@ const hit = (a: Box, b: Box, m = 0) => a[0] < b[2] + m && b[0] < a[2] + m && a[1
 
 export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken: Box[]; fontSize?: number }): PlacedArea[] {
   const f = o.fontSize ?? AREA_FONT;
-  const h = Math.round(f * 1.4);
+  const line = Math.round(f * 1.4);
   const taken = [...o.taken];
   const out: PlacedArea[] = [];
   // Bigger clusters first: their names matter most and are the likeliest to fit.
   const order = [...items].sort((a, b) => (b.cluster[2] - b.cluster[0]) * (b.cluster[3] - b.cluster[1]) - (a.cluster[2] - a.cluster[0]) * (a.cluster[3] - a.cluster[1]) || (a.id < b.id ? -1 : 1));
   for (const it of order) {
-    const w = areaLabelWidth(it.text, f);
+    const [w, h] = it.size ?? [areaLabelWidth(it.text, f), line];
     const cx = (it.cluster[0] + it.cluster[2]) / 2;
     const spots: [number, number][] = [];
     for (const lift of [3, 14, 28]) for (const dx of [0, -w / 2, w / 2, -w, w]) spots.push([cx + dx, it.cluster[1] - lift]);
+    // A marker that finds no air above its cluster may sit on the cluster itself (it has a paper halo).
+    if (it.size) for (const dx of [0, -w / 2, w / 2]) spots.push([cx + dx, (it.cluster[1] + it.cluster[3]) / 2 + h / 2]);
     for (const [x, bottom] of spots) {
       const box: Box = [x - w / 2, bottom - h, x + w / 2, bottom];
       if (box[0] < o.bounds[0] || box[2] > o.bounds[2] || box[1] < o.bounds[1] || box[3] > o.bounds[3]) continue;

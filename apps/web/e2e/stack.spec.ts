@@ -199,3 +199,17 @@ test('the week result says stayed and dropped', async ({ page }) => {
   await page.goto('/stack');
   await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('You dropped to Gold');
 });
+
+test('the floor row: big buttons, yours marked, and a picked floor is in full ink even unreached', async ({ page }) => {
+  await serve(page, false, (q) => (q.floor === '3' ? board({ floor: 3, rows: rows(8, null), up: 2, down: 2, me: null }) : board({ floor: 0, rows: rows(6, null), me: null })));
+  await page.goto('/stack');
+  const pick = page.locator('[data-floor-pick="3"]');
+  const box = await pick.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  await pick.click();
+  await expect(pick).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { name: 'Sapphire league' })).toBeVisible();
+  await expect.poll(() => page.locator('[data-plane="3"] g[opacity]').first().getAttribute('opacity')).toBe('1');
+  await expect(page.locator('[data-plane="4"] g[opacity="0.35"]')).toHaveCount(1);
+});

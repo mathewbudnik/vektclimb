@@ -31,6 +31,12 @@ meRoutes.get('/', async (c) => {
   const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = gym && g ? (await gradeBadges(db, gym.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
+  const seen = gym
+    ? await db
+        .prepare('SELECT seen_consistent, seen_hardest FROM player_grades WHERE user_id = ? AND gym_id = ?')
+        .bind(u.id, gym.id)
+        .first<{ seen_consistent: number | null; seen_hardest: number | null }>()
+    : null;
   const me: Me = {
     id: u.id,
     displayName: u.displayName,
@@ -40,9 +46,29 @@ meRoutes.get('/', async (c) => {
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
     grade,
+    gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);
+});
+
+// The grade badge moment was shown: store the badge as it is now, so it isn't shown again.
+meRoutes.post('/grade/seen', async (c) => {
+  const u = await requirePlayer(c);
+  const db = c.env.DB;
+  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
+  const g = gym ? await gymLeague(db, gym.id) : null;
+  if (!gym || !g) return c.json({ error: 'gym_not_found' }, 404);
+  const now = Date.now();
+  const grade = (await gradeBadges(db, gym.id, [u.id], now, g.cfg)).get(u.id)!;
+  await db
+    .prepare(
+      `INSERT INTO player_grades (user_id, gym_id, seen_consistent, seen_hardest, seen_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, gym_id) DO UPDATE SET seen_consistent = excluded.seen_consistent, seen_hardest = excluded.seen_hardest, seen_at = excluded.seen_at`,
+    )
+    .bind(u.id, gym.id, grade.consistent, grade.hardest, now)
+    .run();
+  return c.json({ ok: true });
 });
 
 const MIN_AGE = 13;

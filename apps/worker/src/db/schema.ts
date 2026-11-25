@@ -416,3 +416,17 @@ export const leagueMembers = sqliteTable(
     index('league_members_user_idx').on(t.userId, t.weekStart),
   ],
 );
+
+// The grade badge as the player last saw it, per gym. The moments slice compares it with the live
+// badge to show "First V6" (hardest went up) and "You're a V6 climber" (consistent went up) once.
+export const playerGrades = sqliteTable(
+  'player_grades',
+  {
+    userId: text('user_id').notNull().references(() => players.id),
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    seenConsistent: integer('seen_consistent'),
+    seenHardest: integer('seen_hardest'),
+    seenAt: integer('seen_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
+);

@@ -172,6 +172,8 @@ export const MeSchema = z.object({
   kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
   crewId: z.string().nullable(),
   grade: GradeBadgeSchema,
+  /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
+  gradeSeen: GradeBadgeSchema.nullable().default(null),
 });
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */

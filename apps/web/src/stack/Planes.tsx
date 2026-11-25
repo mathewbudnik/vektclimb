@@ -273,7 +273,7 @@ const Plane = memo(function Plane({ floor, name, current, on, mine, reached, geo
       {/* Dimension leader from the spine to the plane's left corner, the floor's name above it. */}
       <polyline points={`${spineX},${leftY} 0,${leftY}`} fill="none" stroke={stroke} />
       <line x1={spineX} y1={leftY - 6} x2={spineX} y2={leftY + 6} stroke="var(--fg)" />
-      <text x={spineX + 8} y={leftY - 10} fontSize={fs} fontWeight={600} fill={on && reached ? 'var(--fg)' : 'var(--fg-muted)'} opacity={reached ? 1 : 0.6}>
+      <text x={spineX + 8} y={leftY - 10} fontSize={fs} fontWeight={600} fill={on ? 'var(--fg)' : 'var(--fg-muted)'} opacity={reached || on ? 1 : 0.6}>
         {name}
       </text>
       {mine && <rect x={spineX + 8} y={leftY - 6} width={Math.round(name.length * fs * 0.56)} height="2" fill={COLOR.c} />}
@@ -294,8 +294,9 @@ const PlaneArt = memo(function PlaneArt({ on, reached, geo }: Pick<PlaneProps, '
   const plateLocal = plate.corners.map(pt).join(' ');
   const inPlate = `translate(${-plate.ox} ${-plate.oy})`;
   const at = project(VIEW);
+  // Unreached floors print grey, except the one in focus: that one is always in full ink.
   return (
-      <g transform={`scale(${k})`} opacity={reached ? 1 : 0.35} data-reached={reached || undefined}>
+      <g transform={`scale(${k})`} opacity={reached || on ? 1 : 0.35} data-reached={reached || undefined}>
         {/* Slab: the floor's thickness, its light and shaded sides in the map's floor dither. */}
         {sides.map(({ a, b, left }, i) => {
           const p = [a, b, down(b), down(a)].map(pt).join(' ');

@@ -56,6 +56,31 @@ export function buildDemoLeagueSql({ me, now, timeZone }: { me: string; now: num
   out.push(`INSERT INTO league_members (gym_id, week_start, user_id, floor, group_no) SELECT ${gym}, ${lw.start}, ${meId}, 1, 0 WHERE ${meId} IS NOT NULL;`);
   out.push(...veks('me', meId, lw.start, lw.endsAt, 30, gym));
   out.push(...veks('me', meId, tw.start, Math.max(tw.start + HOUR, now - HOUR), 9, gym));
+  // A crew (the real player plus two demo climbers) and two walls held: recent sends on the first two
+  // walls that have a current set, more than anyone else there. The map's live state picks them up on rebuild.
+  const crew = ['demo-1', 'demo-2'];
+  out.push(
+    `INSERT OR IGNORE INTO crews (id, gym_id, name, invite_code, created_by, created_at) SELECT 'demo-crew', ${gym}, 'Low Tide', 'DEMO01', ${meId}, ${now - 20 * DAY} WHERE ${meId} IS NOT NULL;`,
+    `INSERT OR IGNORE INTO crew_members (crew_id, user_id, joined_at) SELECT 'demo-crew', ${meId}, ${now - 20 * DAY} WHERE ${meId} IS NOT NULL;`,
+    ...crew.map((id) => `INSERT OR IGNORE INTO crew_members (crew_id, user_id, joined_at) SELECT 'demo-crew', ${q(id)}, ${now - 19 * DAY} WHERE EXISTS (SELECT 1 FROM crews WHERE id = 'demo-crew');`),
+  );
+  const holders: [string, string][] = [['me', meId], ...crew.map((id) => [id, q(id)] as [string, string])];
+  for (const [w, wallPick] of [[0, 'ASC'], [1, 'ASC']] as const) {
+    const wall = `(SELECT s.wall_id FROM sets s JOIN walls w ON w.id = s.wall_id WHERE w.gym_id = ${gym} AND s.status = 'turf' AND EXISTS (SELECT 1 FROM climbs c WHERE c.set_id = s.id) ORDER BY w.display_order ${wallPick} LIMIT 1 OFFSET ${w})`;
+    holders.forEach(([key, user], h) => {
+      const sends = key === 'me' ? 8 : 3;
+      for (let k = 0; k < sends; k++) {
+        const id = q(`demo-h-${key}-${w}-${k}`);
+        const at = now - (1 + k + h) * HOUR;
+        out.push(
+          `INSERT OR IGNORE INTO ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+           SELECT ${id}, ${id}, ${user}, c.id, c.set_id, s.wall_id, ${gym}, 'vekt', 'BASE', ${at}, ${at}, 'verified', 1
+           FROM climbs c JOIN sets s ON s.id = c.set_id
+           WHERE s.wall_id = ${wall} AND s.status = 'turf' AND ${user} IS NOT NULL ORDER BY c.grade_numeric, c.id LIMIT 1 OFFSET ${k};`,
+        );
+      }
+    });
+  }
   return `${out.join('\n')}\n`;
 }
 

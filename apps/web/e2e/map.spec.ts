@@ -806,8 +806,15 @@ test('no hover emphasis while a wall is selected: the other walls stay muted', a
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  const [a, b] = [gym.walls.find((w) => w.name === 'Zone 10')!, bigWall()];
-  const pa = await wallHitPoint(page, a.id);
+  // Area markers sit over some walls: start from Zone 10, or the first wall a tap can reach.
+  let a = gym.walls.find((w) => w.name === 'Zone 10')!;
+  let pa = await wallHitPoint(page, a.id);
+  for (const w of gym.walls) {
+    if (pa) break;
+    a = w;
+    pa = await wallHitPoint(page, w.id);
+  }
+  const b = bigWall();
   await page.mouse.click(pa!.x, pa!.y);
   await expect(page.getByRole('dialog', { name: a.name })).toBeVisible();
   // The sheet and pan can cover walls on phones: hover whichever other wall is reachable.
@@ -1040,7 +1047,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   // The sheet swapped: the gym content is gone, the area's is in, and its rows are the area's walls.
   await expect(sheet.locator('[data-sheet-view="gym"]')).toHaveCount(0);
   await expect(sheet.locator('[data-area-row]')).toHaveCount(0);
-  await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12');
+  await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12, 7 walls');
   await expect(sheet.locator('[data-area-line]')).toHaveText('Ana holds it with 4 of 7 walls. Your crew has 1, and two are open.');
   await expect(sheet.locator('[data-area-wall]')).toHaveCount(wallsIn(BIG).length);
   // The walls outside the area drop to 32 %, the ones inside stay whole.
@@ -1129,49 +1136,63 @@ test('signed out, the gym and area sheets use names only', async ({ page }) => {
   await expect(sheet).not.toContainText(/\byou(r)?\b/i);
 });
 
-test('area names print above their clusters in the holder ink, as plain Chivo text', async ({ page }) => {
+test('each area gets one marker: holder initials in their ink, the short name, who holds it in words; no wall tags until an area is picked', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
-  const labels = page.locator('[data-area-labels] [data-area-id]');
-  await expect(labels.first()).toBeAttached();
-  const n = await labels.count();
-  // A name that would touch a wall tag or the sheet is left off, so a phone shows fewer than a desktop.
-  expect(n).toBeGreaterThanOrEqual(page.viewportSize()!.width >= 1024 ? 4 : 1);
-  const info = await labels.evaluateAll((els) =>
-    els.map((el) => {
-      const t = el.querySelector('text')!;
-      const s = getComputedStyle(t);
-      return { id: el.getAttribute('data-area-id'), ink: el.getAttribute('data-ink'), fill: s.fill, size: t.getAttribute('font-size'), weight: s.fontWeight, family: s.fontFamily, text: t.textContent, halo: t.getAttribute('paint-order'), box: el.querySelector('rect') ? 1 : 0 };
-    }),
+  await waitForMapReady(page);
+  const markers = page.locator('[data-area-markers] [data-area-id]');
+  await expect(markers.first()).toBeAttached();
+  // A marker that finds no free spot is left off, so a phone may show fewer than a desktop.
+  expect(await markers.count()).toBeGreaterThanOrEqual(page.viewportSize()!.width >= 1024 ? 4 : 1);
+  const info = await markers.evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.getAttribute('data-area-id'),
+      ink: el.getAttribute('data-ink'),
+      badge: el.querySelector('[data-badge]')?.getAttribute('data-badge'),
+      name: el.querySelector('[data-marker-name]')!.textContent,
+      holder: el.querySelector('[data-marker-holder]')!.textContent,
+      family: getComputedStyle(el.querySelector('[data-marker-name]')!).fontFamily,
+    })),
   );
-  for (const l of info) {
-    expect(l.family).toMatch(/Chivo/);
-    expect(l.weight).toBe('600');
-    expect(l.size).toBe('11');
-    expect(l.halo).toBe('stroke');
-    expect(l.text).not.toContain('/');
-    if (l.id === BIG) expect(l.fill).toBe('rgb(199, 53, 19)'); // Ana: vermilion, the text token
-    if (l.id === 'sst-r4488') expect(l.fill).toBe('rgb(43, 89, 195)'); // your crew: cobalt
-    if (l.id === 'sst-r4490') expect(l.fill).toBe('rgb(20, 20, 20)'); // open: ink
+  for (const m of info) {
+    expect(m.family).toMatch(/Chivo/);
+    expect(m.name).not.toMatch(/\/| more$/);
+    if (m.id === BIG) expect(m).toMatchObject({ ink: 'v', badge: 'v', name: 'Zones 6–12', holder: 'Ana holds' });
+    if (m.id === 'sst-r4488') expect(m).toMatchObject({ ink: 'c', badge: 'c', name: 'Arch', holder: 'Your crew holds' });
+    if (m.id === 'sst-r4490') expect(m).toMatchObject({ ink: 'k', badge: 'open', holder: 'Open' });
   }
-  // No label overlaps a wall tag.
-  const clash = await page.evaluate(() => {
-    const boxes = (sel: string) => [...document.querySelectorAll(sel)].map((e) => e.querySelector('text')!.getBoundingClientRect());
-    const tags = boxes('[data-label="tag"], [data-label="focus"]');
-    return boxes('[data-area-labels] [data-area-id]').filter((a) => tags.some((t) => a.left < t.right && t.left < a.right && a.top < t.bottom && t.top < a.bottom)).length;
-  });
-  expect(clash).toBe(0);
+  // The whole gym carries markers only: wall numbers wait for a tapped area.
+  await expect(page.locator('[data-label="tag"]')).toHaveCount(0);
+  await openZones(page);
+  await page.locator(`[data-area-row="${BIG}"]`).click();
+  await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
+  const tagged = await page.locator('[data-label="tag"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-wall-id')));
+  const inside = new Set(wallsIn(BIG).map((w) => w.id));
+  expect(tagged.every((id) => inside.has(id!))).toBe(true);
+});
+
+test('the Key button opens a card that says what the markers mean, and closes on a tap elsewhere', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('[data-open-key]').click();
+  const key = page.locator('[data-map-key]');
+  await expect(key).toBeVisible();
+  for (const t of ['You or your crew hold it', 'A rival holds it', 'Nobody holds it yet', 'Contested', 'Fading']) await expect(key).toContainText(t);
+  await page.mouse.click(40, 300);
+  await expect(key).toHaveCount(0);
 });
 
 test('tapping an area name on the map opens that area', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
-  const label = page.locator(`[data-area-labels] [data-area-id]`).first();
+  const label = page.locator(`[data-area-markers] [data-area-id]`).first();
   await expect(label).toBeAttached();
   const id = await label.getAttribute('data-area-id');
-  const b = (await label.locator('text').boundingBox())!;
+  const b = (await label.locator('[data-marker-name]').boundingBox())!;
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await expect(page.locator('[data-sheet-view="area"]')).toBeVisible();
   await expect(page.locator(`[data-area-wall]`).first()).toBeVisible();
@@ -1229,8 +1250,8 @@ test('a territory message on the live socket updates the gym sheet and the area 
   expect(ws).toBeDefined();
   ws!.send(JSON.stringify({ type: 'territory', ...next }));
   await expect(line).toHaveText(/^Your crew holds the gym with 8 walls to Ana's 6\./);
-  // A phone has room for fewer names; where this one is printed it is now your ink.
-  const big = page.locator(`[data-area-labels] [data-area-id="${BIG}"]`);
+  // A phone has room for fewer markers; where this one is placed it is now your ink.
+  const big = page.locator(`[data-area-markers] [data-area-id="${BIG}"]`);
   if (await big.count()) await expect(big).toHaveAttribute('data-ink', 'c');
 });
 
@@ -1298,6 +1319,10 @@ test('the held glyph prints in the wall\'s own ink: cobalt for yours, vermilion 
   await mockAreas(page);
   await page.goto('/');
   await waitForMapReady(page);
+  // Wall tags show once the area holding Arch and Zone 1 is picked.
+  await openZones(page);
+  await page.locator('[data-area-row="sst-r4488"]').click();
+  await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
   const fill: Record<string, string> = { c: 'var(--ink-cobalt)', v: 'var(--ink-vermilion)' };
   let checked = 0;
   for (const name of ['Arch', 'Zone 1']) {
@@ -1382,10 +1407,10 @@ test('wide: tapping an area name with a wall sheet open glides to the area, and 
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
   await page.waitForTimeout(500);
   const onWallOut = await stageView(page);
-  const labels = page.locator('[data-area-labels] [data-area-id]');
+  const labels = page.locator('[data-area-markers] [data-area-id]');
   await expect(labels.first()).toBeAttached();
   const id = (await labels.first().getAttribute('data-area-id'))!;
-  const b = (await labels.first().locator('text').boundingBox())!;
+  const b = (await labels.first().locator('[data-marker-name]').boundingBox())!;
   await startRecording(page);
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await page.waitForTimeout(900);

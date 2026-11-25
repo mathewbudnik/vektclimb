@@ -17,3 +17,14 @@ describe('demo league seed', () => {
     expect(() => execFileSync('npx', ['tsx', 'tools/demo-league.ts', '--me', 'Mat', '--remote'], { stdio: 'pipe' })).toThrow();
   });
 });
+
+describe('demo crew and held walls', () => {
+  const sql = buildDemoLeagueSql({ me: 'Mat', now: Date.UTC(2026, 10, 25, 18), timeZone: 'America/Chicago' });
+  it('puts the real player in a demo crew with two demo climbers', () => {
+    expect(sql).toContain("INSERT OR IGNORE INTO crews (id, gym_id, name, invite_code, created_by, created_at) SELECT 'demo-crew'");
+    expect(sql.match(/INSERT OR IGNORE INTO crew_members/g)).toHaveLength(3);
+  });
+  it('sends on two walls so the player holds them', () => {
+    expect(sql.match(/'demo-h-me-[01]-\d+'/g)?.length).toBe(16 * 2); // 8 sends × 2 walls, id and client_id
+  });
+});

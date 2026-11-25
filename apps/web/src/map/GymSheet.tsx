@@ -3,6 +3,7 @@ import { TIERS } from '@vekt/shared/tiers';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { areaName } from './areaName';
+import { markerName } from './areaMarker';
 import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box, TierName } from './model';
 import type { Viewer } from './print';
@@ -228,7 +229,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           <CloseSheet onClose={onClose} />
         </div>
         <h2 ref={heading} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
-          {area ? areaName(area.name) : 'Area'}
+          {area ? `${markerName(area.name)}, ${members.length} ${members.length === 1 ? 'wall' : 'walls'}` : 'Area'}
         </h2>
         {area && (
           <Enter reduced={reduced} className="mt-1 max-w-[46ch]">

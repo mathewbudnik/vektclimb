@@ -40,4 +40,10 @@ describe('placeAreaLabels', () => {
   it('measures text', () => {
     expect(areaLabelWidth('abcd', 10)).toBeCloseTo(24);
   });
+  it('places a sized marker as one box above its cluster, or on the cluster when there is no air above', () => {
+    const [m] = placeAreaLabels([{ id: 'a', text: 'Arch', cluster: [100, 200, 200, 260], size: [60, 50] }], { bounds: [0, 0, 400, 400], taken: [] });
+    expect(m!.box).toEqual([120, 147, 180, 197]);
+    const [low] = placeAreaLabels([{ id: 'a', text: 'Arch', cluster: [100, 20, 200, 120], size: [60, 50] }], { bounds: [0, 0, 400, 400], taken: [] });
+    expect(low!.box).toEqual([120, 45, 180, 95]);
+  });
 });

@@ -32,8 +32,10 @@ import {
   type View,
 } from './model';
 import { freeRect, sheetRect } from './WallSheet';
-import { AreaLabels } from './AreaLabels';
-import { areaName } from './areaName';
+import { MapKey } from './MapKey';
+import { AreaMarkers, markerSize, type PlacedMarker } from './AreaMarkers';
+import { markerFor } from './areaMarker';
+import type { Sides } from './territoryCopy';
 import { placeAreaLabels, type AreaLabelInput } from './areaPlacement';
 import { GYM_SHEET_FRAC, gymFreeRect, gymSheetRect } from './GymSheet';
 
@@ -56,8 +58,10 @@ type Props = {
   tv?: boolean;
   /** Who is looking: decides cobalt (you, your crew) or vermilion (anyone else). */
   viewer?: Viewer;
-  /** This tier's areas: their names print above each cluster, in the holder's ink. */
+  /** This tier's areas: each gets a marker with its holder and state. */
   territory?: Territory;
+  /** Display names of the sides in `territory`, for the markers' initials and words. */
+  sides?: Sides;
   /** The area the camera is framing: the walls outside it drop back. */
   selectedAreaId?: string | null;
   onSelectArea?: (id: string | null) => void;
@@ -252,7 +256,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -590,8 +594,12 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   const labels = useMemo<PlacedLabel[]>(() => {
     if (!committed || !size || turning) return [];
+    // Where area markers carry the map (not the TV, and only once areas are known), wall tags wait until an area
+    // or a wall is picked; then only that area's walls (or that wall) get them.
+    const shown = tv || !territory ? walls : areaIds ? walls.filter((w) => areaIds.includes(w.id)) : selectedWallId ? walls.filter((w) => w.id === selectedWallId) : [];
+    if (shown.length === 0) return [];
     return placeTags({
-      walls,
+      walls: shown,
       layerFor,
       tier,
       view: committed,
@@ -603,27 +611,27 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       busy: (id) => (byWall.get(id) ?? []).filter(inTier).length,
     });
     // layerFor reads layerOf, so listing layerOf covers it.
-  }, [committed, size, walls, tier, selectedWallId, byWall, inTier, layerOf, tv, turning, viewer]);
+  }, [committed, size, walls, tier, selectedWallId, areaIds, territory, byWall, inTier, layerOf, tv, turning, viewer]);
 
-  // Area names, after the wall tags: they keep to the free air above each cluster and give way to a tag.
-  const areaLabels = useMemo(() => {
+  // Area markers, after the wall tags: they keep to the free air above each cluster and give way to a tag.
+  const areaMarkers = useMemo<PlacedMarker[]>(() => {
     if (tv || !committed || !size || turning || !territory) return [];
+    const who = { sides: sides ?? {}, mine: viewer.sideId ?? null, crewed: viewer.crewed };
+    const byId = new Map<string, PlacedMarker['marker']>();
     const items: AreaLabelInput[] = territory.areas.flatMap((a) => {
       const members = areaWalls.get(a.regionId) ?? [];
       if (members.length === 0) return [];
+      const marker = markerFor(a, members.map((w) => layerFor(w.id, w.regionId)), who);
+      byId.set(a.regionId, marker);
       const boxes = members.map((w) => w.iso.bbox as Box);
       const [x0, y0] = toScreen(committed, [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))]);
       const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
-      return [{ id: a.regionId, text: areaName(a.name), cluster: [x0, y0, x1, y1] as Box }];
+      return [{ id: a.regionId, text: marker.name, cluster: [x0, y0, x1, y1] as Box, size: markerSize(marker) }];
     });
     const cover = selectedWallId ? [sheetRect(size)] : sheetUp ? [gymSheetRect(size)] : [];
-    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...cover] });
-  }, [tv, committed, size, turning, territory, areaWalls, labels, selectedWallId, sheetUp]);
-  const areaInk = useMemo(() => {
-    const m = new Map<string, 'c' | 'v' | 'k'>();
-    for (const a of territory?.areas ?? []) m.set(a.regionId, a.holder === null ? 'k' : viewer.sideId && a.holder === viewer.sideId ? 'c' : 'v');
-    return m;
-  }, [territory, viewer.sideId]);
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...cover] }).map((p) => ({ id: p.id, box: p.box, marker: byId.get(p.id)! }));
+    // layerFor reads layerOf, so listing layerOf covers it.
+  }, [tv, committed, size, turning, territory, sides, viewer, areaWalls, layerOf, labels, selectedWallId, sheetUp]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -892,7 +900,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             </svg>
             <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
-            <AreaLabels labels={areaLabels} ink={areaInk} selected={selectedAreaId} dimAll={selectedWallId !== null} />
+            <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} />
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}
@@ -909,6 +917,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       )}
       {!tv && <Compass angle={angle} onReset={resetAngle} arrowRef={arrowRef} />}
       {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-end px-4 lg:px-8">
+        {territory && <MapKey />}
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}

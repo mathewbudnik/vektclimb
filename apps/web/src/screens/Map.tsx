@@ -259,6 +259,7 @@ export function MapScreen() {
           viewer={viewer}
           pickedClimbId={picked}
           territory={tierTerritory ?? undefined}
+          sides={live.territory?.sides}
           selectedAreaId={area}
           onSelectArea={setArea}
           stale={offline}

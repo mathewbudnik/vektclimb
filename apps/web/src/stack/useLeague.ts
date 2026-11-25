@@ -1,6 +1,7 @@
 // The Divisions league board: GET /api/gyms/:slug/league (spec 2026-11-25).
 import type { LeagueBoard } from '@vekt/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 export const LEAGUE_KEY = ['league'] as const;
 const SLUG = 'sst';
@@ -23,6 +24,15 @@ export function useLeague(floor: number | null, week: 'this' | 'last') {
     refetchOnWindowFocus: true,
     retry: 1,
   });
+}
+
+/** Load every floor's board for this week in the background, so tapping a floor is instant. */
+export function usePrefetchFloors(count: number, ready: boolean) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!ready) return;
+    for (let f = 0; f < count; f++) void qc.prefetchQuery({ queryKey: [...LEAGUE_KEY, SLUG, f, 'this'], queryFn: () => fetchLeague(f, 'this'), staleTime: 30_000 });
+  }, [qc, count, ready]);
 }
 
 export async function markLeagueSeen(): Promise<void> {
