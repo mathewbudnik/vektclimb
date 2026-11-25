@@ -182,3 +182,35 @@ describe('scoreLayers', () => {
     expect(run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * H).get('A:CORE')!.fading).toBe(false);
   });
 });
+
+describe('scoreLayers: stand-in tier', () => {
+  const apexLayer = (ls: ReturnType<typeof run>) => [...ls.values()].find((l) => l.tier === 'APEX')!;
+  it('an Apex player on an all-Prime wall: 100 a send, no warm-up cap', () => {
+    const prime = [1, 2, 3, 4].map((i) => climb(`p${i}`, 'A', 6));
+    // No Apex climbs on A, so its Apex layer pools into area R (unchanged pooling).
+    const l = run(prime.map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, prime).get('R:APEX')!;
+    expect(l.standings[0]!.raw).toBe(400);
+  });
+  it('a stripped Apex climb does not count as one on the wall: Prime still stands in', () => {
+    const cs = [{ ...climb('x', 'A', 9), removed: true }, ...[1, 2, 3].map((i) => climb(`p${i}`, 'A', 6))];
+    expect(apexLayer(run(cs.slice(1).map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, cs)).standings[0]!.raw).toBe(300);
+  });
+  it('one Apex climb on the wall: Prime sends stay warm-ups (25, cap 2)', () => {
+    const cs = [climb('x', 'A', 9), ...[1, 2, 3].map((i) => climb(`p${i}`, 'A', 6))];
+    expect(apexLayer(run(cs.slice(1).map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, cs)).standings[0]!.raw).toBe(50);
+  });
+  it('Base climbs below a Prime stand-in stay warm-ups', () => {
+    const cs = [climb('p', 'A', 6), climb('b1', 'A', 1), climb('b2', 'A', 1), climb('b3', 'A', 1)];
+    const ascents = ['b1', 'b2', 'b3'].map((id, i) => asc(`${i}`, 'u', cs.find((c) => c.id === id)!, 'APEX', T0));
+    expect(apexLayer(run(ascents, T0 + H, cs)).standings[0]!.raw).toBe(50);
+  });
+  it('a repeat of a stand-in climb scores 0', () => {
+    const prime = [1, 2, 3].map((i) => climb(`p${i}`, 'A', 6));
+    const ls = run([asc('1', 'u', prime[0]!, 'APEX', T0), asc('2', 'u', prime[0]!, 'APEX', T0 + 1, { isRepeat: true })], T0 + H, prime);
+    expect(apexLayer(ls).standings[0]!.raw).toBe(100);
+  });
+  it('the stand-in is per set: an old set\'s Apex climb does not block a new set', () => {
+    const cs = [climb('old', 'A', 9, 's0'), climb('p1', 'A', 6, 's1')];
+    expect(apexLayer(run([asc('1', 'u', cs[1]!, 'APEX', T0)], T0 + H, cs)).standings[0]!.raw).toBe(100);
+  });
+});

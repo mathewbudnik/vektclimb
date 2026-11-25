@@ -238,6 +238,31 @@ describe('POST /api/log: scoring a send', () => {
     // Next request: a V1 is now a warm-up.
     expect((await log(cookie, [send('v1')])).accepted[0]).toMatchObject({ points: 25, kind: 'warmup' });
   });
+
+  it('a wall with nothing at your tier: its hardest lower tier scores as your grade (stand-in)', async () => {
+    // The Cave's fresh set has Base climbs only; the Arch's set has Core climbs.
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ('cave1', 's3', 0, 0, 0, 'V1', 1, '#000'), ('cave2', 's3', 1, 0, 0, 'V2', 2, '#000'), ('cave3', 's3', 2, 0, 0, 'V0', 0, '#000')`);
+    const { cookie } = await player();
+    expect((await log(cookie, ['v3a', 'v3b', 'v3c', 'v3d'].map((c) => send(c)))).tier).toEqual({ tier: 'CORE', provisional: false });
+    const first = send('cave1');
+    const body = await log(cookie, [first, send('cave2', { isFlash: true }), send('v1b')]);
+    expect(body.accepted.map((a) => [a.points, a.kind])).toEqual([
+      [100, 'at'],
+      [120, 'flash'],
+      [25, 'warmup'], // the Arch has Core climbs: easier ones stay warm-ups
+    ]);
+    // A retry of the same send comes back as it was.
+    expect((await log(cookie, [first])).accepted[0]).toMatchObject({ points: 100, kind: 'at' });
+  });
+
+  it('a stripped climb at your tier does not block the stand-in (the sheet no longer lists it)', async () => {
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, removed_at) values
+      ('cave1', 's3', 0, 0, 0, 'V1', 1, '#000', null), ('caveCore', 's3', 1, 0, 0, 'V3', 3, '#000', 1)`);
+    const { cookie } = await player();
+    expect((await log(cookie, ['v3a', 'v3b', 'v3c', 'v3d'].map((c) => send(c)))).tier).toEqual({ tier: 'CORE', provisional: false });
+    expect((await log(cookie, [send('cave1')])).accepted[0]).toMatchObject({ points: 100, kind: 'at' });
+  });
 });
 
 describe('Review Focus: the same offline queue posted twice', () => {

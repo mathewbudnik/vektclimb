@@ -1,6 +1,6 @@
 import type { Ascent, Climb, GymConfig, LayerKey, LayerState, Standing, Tier, Wall } from './types';
 import { tierForGrade } from './tiers';
-import { sendPoints } from './points';
+import { sendPoints, standInTier } from './points';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
@@ -51,6 +51,20 @@ export function scoreLayers(args: {
     return u;
   };
 
+  // The stand-in tier per wall, set and player tier: climbs below a tier the wall lacks score as at-tier.
+  const gradesBySet = new Map<string, number[]>();
+  for (const c of climbs) {
+    if (c.removed) continue;
+    const k = `${c.wallId}|${c.setId}`;
+    gradesBySet.set(k, [...(gradesBySet.get(k) ?? []), c.grade]);
+  }
+  const standInCache = new Map<string, Tier | null>();
+  const standInFor = (wallId: string, setId: string, tier: Tier): Tier | null => {
+    const k = `${wallId}|${setId}|${tier}`;
+    if (!standInCache.has(k)) standInCache.set(k, standInTier(gradesBySet.get(`${wallId}|${setId}`) ?? [], tier, cfg));
+    return standInCache.get(k)!;
+  };
+
   const eligible = ascents
     .filter((a) => a.countsForTerritory && a.effectiveAt <= now && climbById.has(a.climbId))
     .filter((a) => turfStartAt[climbById.get(a.climbId)!.setId] !== null)
@@ -89,7 +103,7 @@ export function scoreLayers(args: {
     scored.add(dupKey);
     const unit = unitFor(c.wallId, a.tierAtSend, c.setId);
     const key = `${unit}:${a.tierAtSend}` as LayerKey;
-    const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, a.isFlash, cfg);
+    const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, a.isFlash, cfg, standInFor(c.wallId, c.setId, a.tierAtSend));
     let pts = points;
     if (kind === 'warmup') {
       const wk = `${a.userId}|${c.wallId}|${c.setId}`;

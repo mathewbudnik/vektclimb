@@ -79,6 +79,33 @@ test('the map renders the SST walls from the API', async ({ page }) => {
   expect(gym.walls.length).toBeGreaterThanOrEqual(20);
 });
 
+test('a wall with nothing at your tier lists its stand-in climbs: Prime counts as Apex on Portside', async ({ page }) => {
+  await mockCrew(page, { ...ME_IN_CREW, tier: { tier: 'APEX', provisional: false } });
+  await serveGym(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.getByRole('radio', { name: /Apex/ })).toHaveAttribute('aria-checked', 'true');
+  const portside = gym.walls.find((w) => w.name === 'Portside')!;
+  const graded = gym.climbs.filter((c) => c.wallId === portside.id && c.gradeNumeric !== null);
+  const prime = gym.gym.config.tierBands.find((b) => b.tier === 'PRIME')!;
+  expect(graded.some((c) => c.gradeNumeric! >= 8)).toBe(false); // the fixture's Portside has no Apex climbs
+  const stand = graded.filter((c) => c.gradeNumeric! >= prime.min && c.gradeNumeric! <= prime.max!);
+  expect(stand.length).toBeGreaterThan(0);
+  await page.locator(`[data-layer="base"] [data-wall-id="${portside.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Portside' });
+  await expect(sheet.locator('[data-stand-in]')).toHaveText('No Apex climbs here this set. Prime climbs count as Apex.');
+  await expect(sheet.locator('[data-climb-grade]')).toHaveCount(stand.length);
+  // Another tier's map is browsing: it lists by the map's tier, with no stand-in line.
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole('radio', { name: /Core/ }).click();
+  await page.locator(`[data-layer="base"] [data-wall-id="${portside.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet.locator('[data-climbs]')).toBeVisible();
+  await expect(sheet.locator('[data-stand-in]')).toHaveCount(0);
+});
+
 test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s climbs in spatial order', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');

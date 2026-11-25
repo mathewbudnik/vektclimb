@@ -150,12 +150,12 @@ export class GymRoom extends DurableObject<Env> {
         .all<{ id: string; status: 'turf' | 'fresh'; started_at: number; turf_started_at: number | null }>(),
       db
         .prepare(
-          `SELECT c.id, s.wall_id, c.set_id, c.grade_numeric, c.spatial_index, c.hold_color, c.style_tags_json
+          `SELECT c.id, s.wall_id, c.set_id, c.grade_numeric, c.spatial_index, c.hold_color, c.style_tags_json, c.removed_at
            FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
            WHERE w.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL AND c.grade_numeric IS NOT NULL`,
         )
         .bind(gym.id)
-        .all<{ id: string; wall_id: string; set_id: string; grade_numeric: number; spatial_index: number; hold_color: string; style_tags_json: string }>(),
+        .all<{ id: string; wall_id: string; set_id: string; grade_numeric: number; spatial_index: number; hold_color: string; style_tags_json: string; removed_at: number | null }>(),
       db
         .prepare(
           `SELECT a.id, a.user_id, a.climb_id, a.wall_id, a.set_id, a.tier_at_send, a.is_flash, a.is_repeat, a.effective_at
@@ -180,6 +180,7 @@ export class GymRoom extends DurableObject<Env> {
         spatialIndex: r.spatial_index,
         holdColor: r.hold_color,
         styleTags: JSON.parse(r.style_tags_json) as string[],
+        ...(r.removed_at === null ? {} : { removed: true }),
       })),
       ascents: new Map(
         a.results.filter((r) => !exclude?.has(r.id)).map((r) => [

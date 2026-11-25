@@ -40,6 +40,8 @@ export interface Climb {
   spatialIndex: number;
   holdColor: string;
   styleTags: string[];
+  /** Stripped from Plastic: sends on it still score, but it no longer counts as on the wall for the stand-in rule. */
+  removed?: boolean;
 }
 
 export interface Wall {

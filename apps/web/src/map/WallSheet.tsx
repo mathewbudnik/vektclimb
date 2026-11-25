@@ -1,7 +1,7 @@
 import type { GymClimb, GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
-import { DEFAULT_CONFIG } from '@vekt/engine';
+import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { useEffect, useId, useRef, useState } from 'react';
 import { TIERS } from '@vekt/shared/tiers';
 import { nextChipState, type ChipState } from '../design/sendState';
@@ -13,7 +13,7 @@ import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
 import { useMe } from '../session';
-import type { Box, TierName } from './model';
+import { tierOf, type Box, type TierName } from './model';
 import type { Viewer } from './print';
 import { raceSentence } from './race';
 import { useRecaps } from './useRecaps';
@@ -123,6 +123,8 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
  * A row's action cycles Log, Sent, Flash; the footer's Log saves the marked sends, plays the payoff
  * and syncs. Tapping a row lights that climb's tick on the wall. Signed-out players get a way in.
  */
+const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
+
 export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled, onLogged }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
@@ -286,7 +288,11 @@ function SheetContent({
   const features = climbs.filter((c) => c.isFeature);
   const profile = useProfile(canLog).data;
   const faRights = new Set(profile?.faRights.map((r) => r.climbId));
-  const mine = climbs.filter(inTier);
+  // Graded climbs on this wall's set: the stand-in rule reads them (spec 2026-11-25-tier-brackets).
+  const wallGrades = climbs.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric]));
+  // Only on your own tier's map: another tier's map is browsing and lists by the map's tier.
+  const standIn = me.data && tier === me.data.tier.tier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
+  const mine = standIn ? climbs.filter((c) => tierOf(c.gradeNumeric, bands) === standIn) : climbs.filter(inTier);
   const others = climbs.length - mine.length;
 
   async function onLog() {
@@ -296,13 +302,13 @@ function SheetContent({
     if (picks.length === 0 || !me.data) return;
     const tappedAt = Date.now();
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
-    const points = predictPoints(picks, me.data.tier.tier, bands);
+    const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
     const prediction = predictLog({
       picks: picks.map(({ climb, isFlash }) => ({
         climbId: climb.id,
         holdColor: climb.holdColor,
         isFlash,
-        points: predictPoints([{ climb, isFlash }], me.data!.tier.tier, bands),
+        points: predictPoints([{ climb, isFlash }], me.data!.tier.tier, bands, wallGrades),
       })),
       layer,
       viewer,
@@ -370,6 +376,11 @@ function SheetContent({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+        {standIn && (
+          <p data-stand-in className="mt-2 text-[15px] leading-[1.4]">
+            No {label(tier)} climbs here this set. {label(standIn)} climbs count as {label(tier)}.
+          </p>
+        )}
         <ul aria-label={`${tier} climbs, left to right on the wall`} data-climbs className="mt-1">
           {mine.map((c) => {
             const state = marks[c.id] ?? 'idle';

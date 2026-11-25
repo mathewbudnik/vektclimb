@@ -1,7 +1,7 @@
 // The LOG payoff (spec §4.3, §8.4): the points tally that rises over the wall for 900 ms. The wall's
 // own reaction (spring, band, flood, wave) is the log timeline in map/logReaction.ts, which GymMap
 // plays from the same run. Reduced motion: one 150 ms fade of the tally, nothing moves.
-import { DEFAULT_CONFIG, sendPoints, tierForGrade, type GymConfig } from '@vekt/engine';
+import { DEFAULT_CONFIG, sendPoints, standInTier, tierForGrade, type GymConfig } from '@vekt/engine';
 import type { GymClimb, GymWall } from '@vekt/shared';
 import gsap from 'gsap';
 import { useLayoutEffect, useRef } from 'react';
@@ -28,11 +28,14 @@ export function predictPoints(
   sends: { climb: GymClimb; isFlash: boolean }[],
   tier: TierName,
   bands: GymConfig['tierBands'],
+  /** The graded climbs on the wall's set: they decide its stand-in tier for this player. */
+  wallGrades: number[],
 ): number {
   const cfg: GymConfig = { ...DEFAULT_CONFIG, tierBands: bands };
+  const standIn = standInTier(wallGrades, tier, cfg);
   return sends.reduce(
     (sum, { climb, isFlash }) =>
-      climb.gradeNumeric === null ? sum : sum + sendPoints(tierForGrade(climb.gradeNumeric, cfg), tier, isFlash, cfg).points,
+      climb.gradeNumeric === null ? sum : sum + sendPoints(tierForGrade(climb.gradeNumeric, cfg), tier, isFlash, cfg, standIn).points,
     0,
   );
 }

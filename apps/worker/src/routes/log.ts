@@ -5,6 +5,7 @@ import {
   DEFAULT_CONFIG,
   isGeoVerified,
   sendPoints,
+  standInTier,
   tierForGrade,
   tierIndex,
   type Ascent,
@@ -63,6 +64,7 @@ type ClimbRow = {
 };
 type StoredRow = {
   id: string;
+  set_id: string;
   client_id: string;
   user_id: string;
   is_flash: number;
@@ -78,6 +80,18 @@ export type LedgerAscent = Ascent & { holdUntil: number | null };
 
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(', ');
 
+/** The graded climbs of each set, for the stand-in tier (the same rows GymRoom scores with). */
+async function gradesOfSets(db: D1Database, setIds: string[]): Promise<Map<string, number[]>> {
+  const out = new Map<string, number[]>();
+  if (setIds.length === 0) return out;
+  const { results } = await db
+    .prepare(`SELECT set_id, grade_numeric FROM climbs WHERE grade_numeric IS NOT NULL AND removed_at IS NULL AND set_id IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify([...new Set(setIds)]))
+    .all<{ set_id: string; grade_numeric: number }>();
+  for (const r of results) out.set(r.set_id, [...(out.get(r.set_id) ?? []), r.grade_numeric]);
+  return out;
+}
+
 /**
  * The points a stored send was worth when it was logged: nominal (the warm-up cap and the
  * territory itself come later, in scoreLayers), 0 for repeats and for sends that don't count.
@@ -85,6 +99,8 @@ const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(',
 function resultOf(
   row: Pick<StoredRow, 'id' | 'client_id' | 'is_flash' | 'is_repeat' | 'tier_at_send' | 'counts_for_territory' | 'reason' | 'grade_numeric'>,
   cfg: GymConfig,
+  /** The graded climbs on the send's wall-set: they decide its stand-in tier (as GymRoom's scoring does). */
+  setGrades: number[],
 ): LogAccepted {
   const counts = row.counts_for_territory === 1;
   const reason = row.reason ?? undefined;
@@ -93,7 +109,7 @@ function resultOf(
   if (row.grade_numeric === null) kind = 'ungraded';
   else if (row.is_repeat === 1) kind = 'repeat';
   else {
-    const p = sendPoints(tierForGrade(row.grade_numeric, cfg), row.tier_at_send, row.is_flash === 1, cfg);
+    const p = sendPoints(tierForGrade(row.grade_numeric, cfg), row.tier_at_send, row.is_flash === 1, cfg, standInTier(setGrades, row.tier_at_send, cfg));
     kind = p.kind;
     if (counts) points = p.points; // `held` still counts (later): nominal points
   }
@@ -124,18 +140,19 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   // clientId is refused without saying anything about that row.
   const { results: stored } = await db
     .prepare(
-      `SELECT a.id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
+      `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
               a.reason, c.grade_numeric
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
     )
     .bind(...sends.map((s) => s.clientId))
     .all<StoredRow>();
   const byClientId = new Map(stored.map((r) => [r.client_id, r]));
+  const storedGrades = await gradesOfSets(db, stored.filter((r) => r.user_id === userId).map((r) => r.set_id));
   const fresh: LogSend[] = [];
   for (const s of sends) {
     const prior = byClientId.get(s.clientId);
     if (!prior) fresh.push(s);
-    else if (prior.user_id === userId) accepted.push(resultOf(prior, cfg));
+    else if (prior.user_id === userId) accepted.push(resultOf(prior, cfg, storedGrades.get(prior.set_id) ?? []));
     else rejected.push({ clientId: s.clientId, reason: 'duplicate_client_id' });
   }
 
@@ -153,6 +170,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     .bind(gym.id, ...climbIds)
     .all<ClimbRow>();
   const climbs = new Map(climbRows.map((c) => [c.id, c]));
+  const setGrades = await gradesOfSets(db, climbRows.map((c) => c.set_id));
 
   // This player's earlier sends of these climbs (a climb belongs to one set):
   // - `scored`: a counting unique send exists, so a new one is a repeat (0 points).
@@ -264,6 +282,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
           grade_numeric: climb.grade_numeric,
         },
         cfg,
+        setGrades.get(climb.set_id) ?? [],
       ),
     );
   }
