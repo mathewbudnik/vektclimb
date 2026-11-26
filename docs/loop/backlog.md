@@ -40,5 +40,6 @@ Lap 0 audits the current flow against `bar.md` and fills in its items.
 - [ ] Lap 0 audit.
 
 ## Cross-cutting (when the current flow is blocked)
+- [ ] **Onboarding offers "Link Kaya", but linking isn't available.** It promises past sends will count. Make the step honest: say it's coming later, or hide it behind the existing `KAYA_IMPORT_ENABLED` flag. Never call Kaya.
 - [ ] **Main JS chunk is 912 KB.** Split routes and lazy-load the heavy screens. Measure before and after.
 - [ ] **Stray hex colours and type under 12 px.** Grep `apps/web/src`, then fix them against the tokens.
