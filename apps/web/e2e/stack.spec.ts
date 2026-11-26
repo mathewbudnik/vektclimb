@@ -137,8 +137,8 @@ test('your floor is underlined in cobalt; no slashes or mono labels', async ({ p
   const text = await page.locator('main, #root').first().innerText();
   expect(text).not.toContain('//');
   await expect(page.locator('.vekt-mono')).toHaveCount(0);
-  await expect(page.locator('[data-plane="2"] rect[fill="#2B59C3"]')).toHaveCount(1);
-  await expect(page.locator('[data-plane]:not([data-plane="2"]) rect[fill="#2B59C3"]')).toHaveCount(0);
+  await expect(page.locator('[data-plane="2"] rect[fill="#6F00FF"]')).toHaveCount(1);
+  await expect(page.locator('[data-plane]:not([data-plane="2"]) rect[fill="#6F00FF"]')).toHaveCount(0);
 });
 
 const transforms = (page: Page) =>

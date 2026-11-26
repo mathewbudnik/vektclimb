@@ -939,8 +939,8 @@ test('holder ink survives a turn, by keys and by twist', async ({ page }, info) 
   for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i * 0.05) });
   await page.waitForTimeout(100);
   const flat = (name: string) => wall(name).locator('[data-p="thin"]:visible').first().getAttribute('fill');
-  expect(await flat('Arch')).toBe('#2B59C3');
-  expect(await flat('Zone 2')).toBe('#E84A27');
+  expect(await flat('Arch')).toBe('#6F00FF');
+  expect(await flat('Zone 2')).toBe('#F15060');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(dense('Arch', 'c').first()).toBeAttached();
   await expect(dense('Zone 2', 'v').first()).toBeAttached();
@@ -1118,7 +1118,7 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await expect(rows).toHaveCount(4);
   // Holders in their ink: your wall "You", Ana's wall, the open ones.
   await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveText('You');
-  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(43, 89, 195)');
+  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(111, 0, 255)');
   const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!;
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveText('Ana');
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(199, 53, 19)'); // the text vermilion
@@ -1147,7 +1147,7 @@ test('an area shows this week\'s podium: ranked sides in your ink and rival red,
   await expect(rows.nth(0)).toContainText('1st');
   await expect(rows.nth(0)).toContainText('Your crew');
   await expect(rows.nth(0)).toContainText('+30');
-  await expect(rows.nth(0)).toHaveCSS('color', 'rgb(43, 89, 195)');
+  await expect(rows.nth(0)).toHaveCSS('color', 'rgb(111, 0, 255)');
   await expect(rows.nth(1)).toContainText('2nd');
   await expect(rows.nth(1)).toContainText('Ana');
   await expect(rows.nth(1)).toContainText('+20');

@@ -13,7 +13,7 @@ import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
 import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
-import { BandScreens, PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
+import { BandScreens, COLOR, PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { useCamera } from './useCamera';
@@ -238,7 +238,7 @@ const WaveRings = memo(function WaveRings({ wave, angle }: { wave: Wave; angle: 
   const dots = { d: `${ring}Z`, fill: 'none', strokeWidth: 4, strokeLinecap: 'round' as const, strokeDasharray: '0 7', vectorEffect: 'non-scaling-stroke' as const, opacity: 0, pointerEvents: 'none' as const };
   return (
     <g data-wave aria-hidden="true">
-      <path data-wave-lead stroke="#2B59C3" {...dots} />
+      <path data-wave-lead stroke={COLOR.c} {...dots} />
       <path data-wave-trail stroke="#141414" {...dots} />
     </g>
   );

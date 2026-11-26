@@ -15,7 +15,8 @@ export function inkFor(layer: LayerStateDTO | undefined, viewer: Viewer): Inks {
   return mine ? { faces: 'c', top: 'c' } : { faces: 'v', top: 'v' };
 }
 
-export const COLOR = { c: '#2B59C3', v: '#E84A27', k: '#141414' } as const;
+/** Same values as the --cobalt and --vermilion tokens (tokens.css): indigo is yours, red is a rival. */
+export const COLOR = { c: '#6F00FF', v: '#F15060', k: '#141414' } as const;
 const ANGLE = { c: 15, v: 75, k: 45 } as const;
 const DENSE_R = { c: 1.25, v: 1.25, k: 0.85 } as const;
 
