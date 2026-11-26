@@ -21,7 +21,8 @@ Lap 0 audits the current flow against `bar.md` and fills in its items.
 - [x] **Bug: "You" in the wall sheet is the old cobalt blue, not indigo `#6F00FF`.** Fixed lap 5 (wall sheet and gym sheet text now use the `cobalt` token, which is indigo). Indigo means yours. Grep for other cobalt uses of "you". Shot: `shots/02-*`.
 - [x] **Fixed lap 6.** The old blue `#2B59C3` was still hard-coded in the map's "yours" faces** (`map/print.tsx` COLOR.c), the wave lead (`GymMap.tsx:241`), the recap card (`worker/src/recap/card.ts`) and the e2e checks in `stack.spec.ts`/`map.spec.ts:942`. Switch them to indigo via the token and update the tests. Leave the app icons (artwork) for the art phase.
 - [x] **Consistency: the wall sheet says "Tier 1, this month"** Fixed lap 7 (wall sheet and gym sheet). while the map chips say "Base V0–2". Use the tier name ("Base, this month").
-- [ ] **Audit the rest:** offline (queue, then sync), signed out (tap Log), and desktop 1280+ for the same path.
+- [x] **Audit the rest:** offline (queue, then sync), signed out (tap Log), and desktop 1280+ for the same path. Done lap 8. Desktop 1440: the sheet opens as a side panel, log and tick work (`shots/07-*`). Signed out: Log is off, "Sign in to log" shows (`shots/08-*`). Offline: covered by the log e2e specs only (the pane can't go offline). Found: contested walls print "yours" indigo even between two rivals, parked as decide #12.
+- [ ] **Bug: "Saved to your history" has no history to see.** After 4 sends logged outside hours, Profile still reads "0 sends" and "Send a climb to light your first style". Either count saved-but-not-scoring sends in the Profile total (with a "not scored" note), or change the tick copy until session history exists. Check what the server stores for them. Ties into Session history in 1b.
 
 ## 1b. Leg up on Strava and Kaya (owner yes, 2026-11-26)
 
