@@ -92,6 +92,16 @@ test.describe('geolocation granted at the gym', () => {
     expect(posts[0]!.sends[0]!.geo).toMatchObject({ lat: SST.latitude, lng: SST.longitude });
     await expect(sheet.locator('[data-log-notice]')).toHaveCount(0);
   });
+
+  test('a logged flash reads "Flashed" on its row, a send reads "Sent"', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.locator('button[data-state="sent"]').first().click(); // second tap on the first chip: a flash
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(sheet.locator('[data-climb-sent="flash"]')).toHaveText('Flashed');
+    await expect(sheet.locator('[data-climb-sent="sent"]')).toHaveText('Sent');
+  });
 });
 
 // The tick moment shows only what the server answered: points when sends count, the reason when none do,

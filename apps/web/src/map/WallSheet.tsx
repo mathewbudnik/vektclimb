@@ -283,7 +283,7 @@ function SheetContent({
     setMarks({});
   }
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
-  const [done, setDone] = useState<Set<string>>(() => new Set());
+  const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
   const [result, setResult] = useState<LogResult | null>(null);
   const me = useMe();
   const { log } = useLogQueue();
@@ -328,7 +328,7 @@ function SheetContent({
       level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
     });
     setMarks({});
-    setDone((d) => new Set([...d, ...picks.map((p) => p.climb.id)]));
+    setDone((d) => new Map([...d, ...picks.map((p) => [p.climb.id, p.isFlash ? 'flash' : 'sent'] as const)]));
     setResult({ sends: picks.length, points, state: 'syncing' });
 
     // Saved to the queue at once; the position is asked for after and patched in.
@@ -388,7 +388,7 @@ function SheetContent({
         <ul aria-label={`${tier} climbs, left to right on the wall`} data-climbs className="mt-1">
           {mine.map((c) => {
             const state = marks[c.id] ?? 'idle';
-            const saved = done.has(c.id);
+            const saved = done.get(c.id);
             const name = `${c.grade} ${holdName(c.holdColor)}`.trim();
             return (
               <li key={c.id} data-climb={c.id} className="grid grid-cols-[1fr_auto] items-center border-t border-hair">
@@ -405,8 +405,8 @@ function SheetContent({
                   <span className="text-[13px] text-fg-muted">{wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date'}</span>
                 </button>
                 {saved && state === 'idle' ? (
-                  <span data-climb-sent className="px-2 text-[13px] text-fg-muted">
-                    Sent
+                  <span data-climb-sent={saved} className="px-2 text-[13px] text-fg-muted">
+                    {saved === 'flash' ? 'Flashed' : 'Sent'}
                   </span>
                 ) : (
                   <button
