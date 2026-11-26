@@ -12,6 +12,8 @@ import { meRoutes } from './routes/me';
 import { reactionRoutes } from './routes/reactions';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
+import { scoutRoutes } from './routes/scout';
+import { lockDueScouts } from './scout';
 
 export type Env = {
   DB: D1Database;
@@ -46,6 +48,7 @@ app.route('/api/recap', recapRoutes);
 app.route('/api/crews', crewRoutes);
 app.route('/api/reactions', reactionRoutes);
 app.route('/api/replay', replayRoutes);
+app.route('/api/climbs', scoutRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
@@ -54,7 +57,7 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? getAuth(c).handler(c.req.raw) : c.json({ error: 'not_found' }, 404),
 );
 
-// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily).
+// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), then lock scouted climbs that timed out.
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
   const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
   for (const g of results) {
@@ -64,6 +67,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     } catch (err) {
       console.error(`league close failed for gym ${g.id}`, err); // the week stays open; the next tick retries
     }
+  }
+  try {
+    await lockDueScouts(env.DB, controller.scheduledTime);
+  } catch (err) {
+    console.error('scout timeout lock failed', err); // the next tick retries
   }
 };
 

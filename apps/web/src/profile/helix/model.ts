@@ -1,6 +1,8 @@
 // Mastery Helix domain model: 10 progression rungs × 3 pillars (30 styles) + unnamed links between styles that go together.
 // Pure data and growth math; backend climb-tag feeds stay out of scope until the prototype gate passes.
 
+import type { StyleId } from '@vekt/shared/styles';
+
 export type PillarId = 'terrain' | 'holds' | 'movement';
 export type NodeState = 'locked' | 'progress' | 'mastered';
 export type SkillRank = 'Locked' | 'Rank I' | 'Rank II' | 'Mastered';
@@ -92,7 +94,7 @@ export type HelixMastery = {
 };
 
 /** Ordered from V0 foundation (rung 0, base) to V8+ peak (rung 9, top). */
-export const RUNG_SPECS: readonly { rung: number; label: string; terrain: [string, string]; holds: [string, string]; movement: [string, string] }[] = [
+export const RUNG_SPECS: readonly { rung: number; label: string; terrain: [StyleId, string]; holds: [StyleId, string]; movement: [StyleId, string] }[] = [
   { rung: 0, label: 'V0', terrain: ['terrain-slab', 'Slab'], holds: ['holds-jug', 'Jug'], movement: ['movement-smearing', 'Smearing'] },
   { rung: 1, label: 'V1', terrain: ['terrain-vert', 'Vert'], holds: ['holds-sidepull', 'Sidepull'], movement: ['movement-flagging', 'Flagging'] },
   { rung: 2, label: 'V2', terrain: ['terrain-dihedral', 'Dihedral'], holds: ['holds-undercling', 'Undercling'], movement: ['movement-mantle', 'Mantle'] },

@@ -96,8 +96,28 @@ export const climbs = sqliteTable(
     faAt: integer('fa_at'),
     kayaAscentTotal: integer('kaya_ascent_total'),
     removedAt: integer('removed_at'), // set when the climb leaves Plastic; ledger rows keep pointing here
+    consensusGrade: integer('consensus_grade'), // scouts' median grade, null until locked
+    consensusStylesJson: text('consensus_styles_json'),
+    scoutLockedAt: integer('scout_locked_at'),
   },
   (t) => [index('climbs_set_idx').on(t.setId), index('climbs_source_idx').on(t.sourceId)],
+);
+
+export const climbScouts = sqliteTable(
+  'climb_scouts',
+  {
+    id: text('id').primaryKey(),
+    climbId: text('climb_id').notNull().references(() => climbs.id),
+    userId: text('user_id').notNull().references(() => players.id),
+    ascentId: text('ascent_id').notNull().references(() => ascents.id),
+    gradeOffset: integer('grade_offset'), // -1 softer, 0 as set, 1 harder, null skipped
+    stylesJson: text('styles_json').notNull().default('[]'),
+    at: integer('at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('climb_scouts_climb_user_uq').on(t.climbId, t.userId), index('climb_scouts_user_idx').on(t.userId),
+    check('climb_scouts_offset_ck', sql`grade_offset IS NULL OR grade_offset IN (-1, 0, 1)`),
+  ],
 );
 
 // ---------- players ----------
@@ -178,7 +198,7 @@ export const xpLedger = sqliteTable(
     userId: text('user_id').notNull().references(() => players.id),
     gymId: text('gym_id').notNull().references(() => gyms.id),
     xp: integer('xp').notNull(),
-    kind: text('kind', { enum: ['send', 'bank', 'podium'] }).notNull(),
+    kind: text('kind', { enum: ['send', 'bank', 'podium', 'scout', 'scout_accurate'] }).notNull(),
     refId: text('ref_id').notNull(), // ascent id, bank_event id or podium key
     createdAt: integer('created_at').notNull(),
   },

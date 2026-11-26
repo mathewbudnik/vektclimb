@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STYLE_IDS } from '@vekt/shared/styles';
 import {
   ALL_ROUNDER,
   BREAKTHROUGH_SNIPER,
@@ -280,5 +281,11 @@ describe('mastery helix geometry', () => {
     expect(ribbon.positions.length).toBeGreaterThan(0);
     expect(ribbon.uvs.length).toBe((ribbon.positions.length / 3) * 2);
     expect(ribbon.indices.length).toBeGreaterThan(0);
+  });
+});
+
+describe('shared style ids', () => {
+  it('are exactly the helix styles, in order', () => {
+    expect(STYLE_SPECS.map((s) => s.id)).toEqual([...STYLE_IDS]);
   });
 });

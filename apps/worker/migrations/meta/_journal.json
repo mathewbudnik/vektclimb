@@ -85,6 +85,13 @@
       "when": 1795891373723,
       "tag": "0011_player_grades",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795977773723,
+      "tag": "0012_scout_and_lock",
+      "breakpoints": true
     }
   ]
 }

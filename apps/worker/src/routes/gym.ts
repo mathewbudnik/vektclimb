@@ -1,7 +1,8 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { buildIsoPrism, isoProject, snapToParts, type IsoWall, type Pt } from '@vekt/geometry';
-import { GymSlugSchema, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
+import { SCOUT_CAP, GymSlugSchema, type ClimbScoutDTO, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
+import { getAuth } from '../auth';
 import type { Env } from '../index';
 import { topCrews } from './crew';
 import { validFloorLines, validParts, validZone } from '../db/snapshot';
@@ -38,6 +39,10 @@ type ClimbRow = {
   fa_name: string | null;
   pin_x: number;
   pin_y: number;
+  scouts: number;
+  consensus_grade: number | null;
+  consensus_styles_json: string | null;
+  scout_locked_at: number | null;
 };
 
 export const gymBySlug = (db: D1Database, slug: string) =>
@@ -55,7 +60,9 @@ const WALLS_SQL = `
 
 const CLIMBS_SQL = `
   SELECT c.id, s.wall_id, c.set_id, c.grade_label, c.grade_numeric, c.hold_color, c.hold_color2,
-         c.spatial_index, c.is_feature, c.fa_name, c.pin_x, c.pin_y
+         c.spatial_index, c.is_feature, c.fa_name, c.pin_x, c.pin_y,
+         (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) AS scouts,
+         c.consensus_grade, c.consensus_styles_json, c.scout_locked_at
   FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
   WHERE w.gym_id = ? AND s.status != 'archived' AND c.removed_at IS NULL
   ORDER BY s.wall_id, c.spatial_index`;
@@ -112,10 +119,44 @@ function parseFloorLines(gym: GymRow): Pt[][] {
   }
 }
 
-export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPayload> {
-  const [wallRows, climbRows] = await Promise.all([
+/** What this climber has done on the gym's climbs: which they scouted and which they have a counting send on. */
+async function viewerScouting(db: D1Database, gymId: string, userId: string, now: number) {
+  const [scouted, sent] = await Promise.all([
+    db
+      .prepare('SELECT cs.climb_id FROM climb_scouts cs JOIN ascents a ON a.id = cs.ascent_id WHERE cs.user_id = ? AND a.gym_id = ?')
+      .bind(userId, gymId)
+      .all<{ climb_id: string }>(),
+    db
+      .prepare(
+        `SELECT DISTINCT climb_id FROM ascents
+         WHERE user_id = ? AND gym_id = ? AND counts_for_territory = 1 AND (hold_until IS NULL OR hold_until <= ?)`,
+      )
+      .bind(userId, gymId, now)
+      .all<{ climb_id: string }>(),
+  ]);
+  return { scouted: new Set(scouted.results.map((r) => r.climb_id)), sent: new Set(sent.results.map((r) => r.climb_id)) };
+}
+
+function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>> | null): ClimbScoutDTO {
+  const locked = c.scout_locked_at !== null;
+  const youScouted = viewer?.scouted.has(c.id) ?? false;
+  return {
+    scouts: c.scouts,
+    cap: SCOUT_CAP,
+    lockedAt: c.scout_locked_at,
+    consensusGrade: c.consensus_grade,
+    consensusStyles: locked ? (JSON.parse(c.consensus_styles_json ?? '[]') as string[]) : [],
+    youScouted,
+    canScout: !!viewer && !locked && !youScouted && c.scouts < SCOUT_CAP && viewer.sent.has(c.id),
+  };
+}
+
+/** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`. */
+export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null): Promise<GymPayload> {
+  const [wallRows, climbRows, viewer] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
     db.prepare(CLIMBS_SQL).bind(gym.id).all<ClimbRow>(),
+    viewerId ? viewerScouting(db, gym.id, viewerId, Date.now()) : null,
   ]);
   const walls: GymWall[] = [];
   for (const w of wallRows.results) {
@@ -162,9 +203,19 @@ export async function loadGymPayload(db: D1Database, gym: GymRow): Promise<GymPa
           spatialIndex: c.spatial_index,
           isFeature: c.is_feature === 1,
           faName: c.fa_name,
+          scout: scoutOf(c, viewer),
         }),
       ),
   };
+}
+
+/** The signed-in user's id, or null (no session, or auth not configured). Never throws: the map is public. */
+async function sessionUserId(c: Context<{ Bindings: Env }>): Promise<string | null> {
+  try {
+    return (await getAuth(c).api.getSession({ headers: c.req.raw.headers }))?.user.id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export const gymRoutes = new Hono<{ Bindings: Env }>();
@@ -174,8 +225,11 @@ gymRoutes.get('/:slug', async (c) => {
   if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
   const gym = await gymBySlug(c.env.DB, slug.data);
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
-  c.header('Cache-Control', 'public, max-age=60');
-  return c.json(await loadGymPayload(c.env.DB, gym));
+  // Signed-in viewers get their own scouting flags, so their copy isn't shared.
+  const viewerId = c.req.header('cookie') ? await sessionUserId(c) : null;
+  c.header('Vary', 'Cookie');
+  c.header('Cache-Control', viewerId ? 'private, no-store' : 'public, max-age=60');
+  return c.json(await loadGymPayload(c.env.DB, gym, viewerId));
 });
 
 const room = (env: Env, slug: string) => env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug));

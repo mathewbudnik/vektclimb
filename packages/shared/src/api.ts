@@ -1,6 +1,8 @@
 // API contracts shared by the worker (validation) and the web app (types).
 import { z } from 'zod';
 import { LOG_MAX_SENDS } from './limits';
+import { SCOUT_CAP } from './scout';
+import { STYLE_IDS } from './styles';
 import { TIERS } from './tiers';
 
 export { TIERS, type TierName } from './tiers';
@@ -59,6 +61,17 @@ export const GymWallSchema = z.object({
   freshTarget: z.number().nullable(),
 });
 
+/** A climb's scouting state for the viewer (spec: Scout & Lock). Signed out: youScouted and canScout are false. */
+export const ClimbScoutSchema = z.object({
+  scouts: z.number().int(),
+  cap: z.literal(SCOUT_CAP),
+  lockedAt: z.number().nullable(),
+  consensusGrade: z.number().int().nullable(),
+  consensusStyles: z.array(z.string()),
+  youScouted: z.boolean(),
+  canScout: z.boolean(),
+});
+
 export const GymClimbSchema = z.object({
   id: z.string(),
   wallId: z.string(),
@@ -71,6 +84,8 @@ export const GymClimbSchema = z.object({
   spatialIndex: z.number(),
   isFeature: z.boolean(),
   faName: z.string().nullable(),
+  /** Always sent by the API; optional so older fixtures still parse. */
+  scout: ClimbScoutSchema.optional(),
 });
 
 export const TierBandSchema = z.object({ tier: TierSchema, min: z.number(), max: z.number().nullable() });
@@ -141,6 +156,7 @@ export type Part = z.infer<typeof PartSchema>;
 export type IsoPrism = z.infer<typeof IsoPrismSchema>;
 export type GymWall = z.infer<typeof GymWallSchema>;
 export type GymClimb = z.infer<typeof GymClimbSchema>;
+export type ClimbScoutDTO = z.infer<typeof ClimbScoutSchema>;
 export type GymPayload = z.infer<typeof GymPayloadSchema>;
 export type LayerStateDTO = z.infer<typeof LayerStateSchema>;
 export type GymState = z.infer<typeof GymStateSchema>;
@@ -446,3 +462,26 @@ export type CrewFeedItem = z.infer<typeof CrewFeedItemSchema>;
 export type CrewMine = z.infer<typeof CrewMineSchema>;
 export type TvCrews = z.infer<typeof TvCrewsSchema>;
 export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
+
+// ---------- POST /api/climbs/:id/scout ----------
+
+export const StyleIdSchema = z.enum(STYLE_IDS);
+
+/** A scout's vote: how the grade felt against the setter's (-1 softer, 0 as set, +1 harder; null skips) and up to 2 styles. */
+export const ScoutVoteSchema = z.object({
+  gradeOffset: z.union([z.literal(-1), z.literal(0), z.literal(1), z.null()]),
+  styles: z.array(StyleIdSchema).max(2),
+});
+
+export const ScoutResponseSchema = z.object({
+  scoutNo: z.number().int(),
+  scoutsSoFar: z.number().int(),
+  locked: z.boolean(),
+  consensusGrade: z.number().int().optional(),
+  consensusStyles: z.array(z.string()).optional(),
+  /** XP this vote paid now: 15, plus 10 more when it locked the climb and the vote matched the median. */
+  xp: z.number().int(),
+});
+
+export type ScoutVote = z.infer<typeof ScoutVoteSchema>;
+export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;

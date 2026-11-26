@@ -57,6 +57,13 @@ describe('GET /api/gyms/:slug', () => {
     expect(body.climbs.find((c) => c.id === 'sst-c2234295')).toMatchObject({ grade: 'V?', gradeNumeric: null });
   });
 
+  it('carries each climb\'s scouting state: unscouted and not scoutable when signed out', async () => {
+    const body = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
+    for (const c of body.climbs) {
+      expect(c.scout).toEqual({ scouts: 0, cap: 5, lockedAt: null, consensusGrade: null, consensusStyles: [], youScouted: false, canScout: false });
+    }
+  });
+
   it('sends only the config the client needs (no anti-abuse thresholds)', async () => {
     const body = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
     expect(Object.keys(body.gym.config)).toEqual(['tierBands', 'atTierPoints']);
