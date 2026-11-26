@@ -7,6 +7,12 @@ import { ME, PROGRESS, mockProfile } from './profile.fixture';
 const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 
 test.describe('Division ranks', () => {
+  // The app bar's bell and You's Sessions section fetch these; empty is enough here.
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/me/inbox', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [], unread: 0 }) }));
+    await page.route('**/api/me/sessions', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sessions: [], weeks: [] }) }));
+  });
+
   test('Divisions stack upgrades slabs Bronze->Alphane, shows crests and Alphane promotion reveal', async ({ page }, testInfo) => {
     const errors: string[] = [];
     page.on('console', (msg) => {

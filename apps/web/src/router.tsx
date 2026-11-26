@@ -1,18 +1,22 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, useRouterState } from '@tanstack/react-router';
+import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, useLayoutEffect } from 'react';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { TabBar, themeForPath } from './design/TabBar';
-import { InboxScreen } from './screens/Inbox';
-import { SettingsScreen } from './screens/Settings';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
-import { CrewScreen } from './screens/Crew';
 import { MapScreen } from './screens/Map';
-import { LinkKayaScreen, OnboardingScreen } from './screens/Onboarding';
-import { ProfileScreen } from './screens/Profile';
-import { StackScreen } from './screens/Stack';
-import { TvScreen } from './tv/Tv';
+
+// The map is the landing screen and ships in the main chunk; every other screen loads on first visit
+// (and is preloaded on hover/touch by defaultPreload: 'intent').
+const StackScreen = lazyRouteComponent(() => import('./screens/Stack'), 'StackScreen');
+const CrewScreen = lazyRouteComponent(() => import('./screens/Crew'), 'CrewScreen');
+const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
+const InboxScreen = lazyRouteComponent(() => import('./screens/Inbox'), 'InboxScreen');
+const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'SettingsScreen');
+const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'OnboardingScreen');
+const LinkKayaScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'LinkKayaScreen');
+const TvScreen = lazyRouteComponent(() => import('./tv/Tv'), 'TvScreen');
 
 const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
 

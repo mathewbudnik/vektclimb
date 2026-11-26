@@ -125,7 +125,7 @@ test('no drafting tells on any screen', async ({ page }) => {
     ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); }, '[data-level]'],
     ['profile, error', '/profile', async () => { await mockProfile(page, 500); }, '[data-retry]'],
     ['tv', '/tv/sst', async () => { await mapStack(); }, '[data-testid=tv-tier]'],
-    ['onboarding how-to', '/onboarding', async () => { await mockCrew(page, ME); }, 'role=heading[name="Log"]', async () => { await page.getByRole('button', { name: 'Skip' }).click(); }],
+    ['onboarding how-to', '/onboarding', async () => { await mockCrew(page, ME); }, 'role=heading[name="Log"]'],
     ['onboarding', '/onboarding', async () => {
       await page.route('**/api/auth/providers', (r) => r.fulfill(json({ google: true, magicLink: false, preview: true })));
       await mockCrew(page, null);

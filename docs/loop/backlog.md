@@ -60,5 +60,5 @@ Work in this order once flow 1's bugs are fixed. Each item is a real build, so g
 
 ## Cross-cutting (when the current flow is blocked)
 - [x] **Onboarding offers "Link Kaya", but linking isn't available.** Fixed lap 15: the step is gone; onboarding is 5 steps. It promises past sends will count. Make the step honest: say it's coming later, or hide it behind the existing `KAYA_IMPORT_ENABLED` flag. Never call Kaya.
-- [ ] **Main JS chunk is 912 KB.** Split routes and lazy-load the heavy screens. Measure before and after.
+- [x] **Main JS chunk is 912 KB.** Lap 17: 935 → 738 KB (305 → 244 KB gzip) by lazy-loading every screen but the map. What's left is the map and shared libraries; the helix (932 KB) was already its own chunk. Split routes and lazy-load the heavy screens. Measure before and after.
 - [ ] **Stray hex colours and type under 12 px.** Grep `apps/web/src`, then fix them against the tokens.
