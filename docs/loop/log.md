@@ -1,6 +1,48 @@
 # Loop log
 
-Newest at the bottom. The final lap writes a summary here at the top.
+## Summary
+- **Hours and scope.** The loop ran 03:30 to 08:15 Central on 2026-11-26 (with a gap from about 05:05 to 07:50 while the usage limit reset). It covered 19 laps (0–17 plus 10b) and 14 verified commits on `loop/harden-2026-11-26`. Nothing was pushed, merged or deployed. All D1 changes were local only (migrations 0012 and 0013). No Plastic or Kaya requests were made.
+- **Flow 1, log a climb, is clean against the bar.** Seven fixes:
+  - the tick moment shows only what the server granted
+  - a flash reads "Flashed"
+  - "yours" is indigo everywhere, with rivals in red
+  - tiers are named ("Base")
+  - no copy promises a history screen that didn't exist
+  - session history now shows sends saved outside hours, and why they didn't score
+- **1b leg-up builds, each checked against the real local server at 390 px and 1440 px:**
+  - **Scout & Lock**, all three phases: votes after a counting send, the 5-scout lock, XP, wall-sheet states, and helix lighting.
+  - **Notifications inbox**: a bell with an unread dot on every tab.
+  - **New-set sync core**, on recorded fixtures only. Running it on the real snapshot caught a bug that would have frozen the gym.
+  - **Session history** on You.
+  - **Settings**, with name change and data export.
+- **Cross-cutting fixes:**
+  - Onboarding no longer offers Kaya linking, which doesn't exist.
+  - The main JS chunk went from 935 to 738 KB.
+  - Two e2e specs that earlier laps had broken are fixed.
+- **Waiting on you (`decide.md`):**
+  - #1–4 and #12, carried over: the "Next up" card, the rank badge, XP unlockables, identical-looking climbs, and contested walls printing indigo.
+  - #13, new: where to find climbers to follow, and whether comments need moderation.
+  - Whether scoring moves to the consensus grade once a climb locks.
+- **Owner to-dos before the live Plastic sync:**
+  - Edit the CLAUDE.md line "Never call Plastic's GraphQL".
+  - Put `PLASTIC_TOKEN` in `.dev.vars`.
+
+  Until then the sync stays on fixtures, with no client and no cron.
+- **Still open in the backlog:**
+  - the live Plastic source and its cron
+  - Following (parked)
+  - the privacy switch and delete account
+  - the stray hex and under-12 px type (the list is in the backlog)
+  - the flow 2–6 audits
+  - the level-up pulse
+  - grade data for real profiles
+- **Known gaps:**
+  - Offline is checked by e2e only.
+  - The live WebSocket fails through the Vite proxy locally.
+  - The local sync tool can't notify the gym room, so a map area label can stay stale until it recomputes.
+  - When two 5th scout votes arrive at the same moment, the losing vote can still feed the lock median.
+
+Newest at the bottom.
 
 | # | Time (CT) | Item | Change | Commit | Shots |
 |---|---|---|---|---|---|

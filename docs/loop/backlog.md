@@ -62,3 +62,15 @@ Work in this order once flow 1's bugs are fixed. Each item is a real build, so g
 - [x] **Onboarding offers "Link Kaya", but linking isn't available.** Fixed lap 15: the step is gone; onboarding is 5 steps. It promises past sends will count. Make the step honest: say it's coming later, or hide it behind the existing `KAYA_IMPORT_ENABLED` flag. Never call Kaya.
 - [x] **Main JS chunk is 912 KB.** Lap 17: 935 → 738 KB (305 → 244 KB gzip) by lazy-loading every screen but the map. What's left is the map and shared libraries; the helix (932 KB) was already its own chunk. Split routes and lazy-load the heavy screens. Measure before and after.
 - [ ] **Stray hex colours and type under 12 px.** Grep `apps/web/src`, then fix them against the tokens.
+  - *Lap 17 grep, not yet fixed.* **Under 12 px:**
+    - `TabBar.tsx:53` (11 px tab labels)
+    - `Profile.tsx:125` (11 px)
+    - helix `MasteryHelix.tsx:216`, `HelixOverlay.tsx:180`/`235` (9 px), `NodeSheet.tsx:50`/`58` (10 px)/`103`/`112`
+  - **Hex that look stray:**
+    - `TickMoment.tsx:245` `#E0A800` and `:289` `#4B00AD`
+    - `WeekResult.tsx:78` `#4B00AD`
+    - `Profile.tsx:115` and `Board.tsx:107` `#F5F4FA`
+    - `Stack.tsx:106/119` `#FFFFFF`
+    - map `#F4F3EE`/`#141414` (paper and ink, likely token values written inline)
+  - Board medal colours and `Planes.tsx` are the division palette, which is allowed.
+  - Each fix needs a before/after look.
