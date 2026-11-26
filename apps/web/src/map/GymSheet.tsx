@@ -25,7 +25,7 @@ export function gymFreeRect([w, h]: [number, number]): Box {
   return isWide() ? [0, 64, w - PANEL_W, h - 40] : [0, 64, w, h * (1 - GYM_SHEET_FRAC)];
 }
 
-const INK = { c: 'text-[#2B59C3]', v: 'text-[var(--ink-vermilion-text)]', k: '' } as const;
+const INK = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]', k: '' } as const;
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
 function Parts({ parts }: { parts: Part[] }) {

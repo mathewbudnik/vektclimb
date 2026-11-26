@@ -96,7 +96,7 @@ export function holdName(hex: string): string {
   return HOLD_NAMES.reduce((best, h) => (dist(h) < dist(best) ? h : best))[0];
 }
 
-const INK_CLASS = { c: 'text-[#2B59C3]', v: 'text-[var(--ink-vermilion-text)]' } as const;
+const INK_CLASS = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]' } as const;
 
 /** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
 function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
