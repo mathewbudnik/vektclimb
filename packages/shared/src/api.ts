@@ -482,6 +482,39 @@ export const InboxSchema = z.object({ items: z.array(InboxItemSchema), unread: z
 export type InboxItem = z.infer<typeof InboxItemSchema>;
 export type Inbox = z.infer<typeof InboxSchema>;
 
+// ---------- GET /api/me/sessions ----------
+
+export const SessionClimbSchema = z.object({
+  ascentId: z.string(),
+  at: z.number(),
+  grade: z.string(),
+  hold: z.string(),
+  wall: z.string(),
+  flash: z.boolean(),
+  scored: z.boolean(),
+  reason: z.enum(LOG_REASONS).nullable(),
+});
+/** One gym-local calendar day of the player's ascents. `day` is YYYY-MM-DD in the gym's timezone. */
+export const SessionSchema = z.object({
+  day: z.string(),
+  start: z.number(),
+  end: z.number(),
+  sends: z.number().int(),
+  flashes: z.number().int(),
+  scored: z.number().int(),
+  xp: z.number(),
+  walls: z.array(z.string()),
+  climbs: z.array(SessionClimbSchema),
+});
+/** `weeks`: last 8 gym-local weeks (weekStart = the Monday, YYYY-MM-DD), oldest first, zero weeks included. */
+export const SessionsSchema = z.object({
+  sessions: z.array(SessionSchema),
+  weeks: z.array(z.object({ weekStart: z.string(), sends: z.number().int() })),
+});
+export type SessionClimb = z.infer<typeof SessionClimbSchema>;
+export type PlayerSession = z.infer<typeof SessionSchema>;
+export type Sessions = z.infer<typeof SessionsSchema>;
+
 // ---------- POST /api/climbs/:id/scout ----------
 
 export const StyleIdSchema = z.enum(STYLE_IDS);

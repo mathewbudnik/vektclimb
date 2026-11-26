@@ -17,6 +17,7 @@ import { MasteryHelix } from '../profile/helix/MasteryHelix';
 import { OPEN_MASTERY } from '../profile/helix/fixtures';
 import { helixFromProfile } from '../profile/helix/fromProfile';
 import { useProfile } from '../profile/useProfile';
+import { SessionsSection } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 
@@ -259,6 +260,10 @@ function Signed({ name, tier, provisional, profile, grade }: { name: string; tie
               ))}
             </ul>
           )}
+        </Section>
+
+        <Section title="Sessions">
+          <SessionsSection enabled />
         </Section>
 
         <Section title="History">

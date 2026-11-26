@@ -1,0 +1,139 @@
+// GET /api/me/sessions: ascents grouped by gym-local day, plus weekly volume (plan session-history).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SessionsSchema } from '@vekt/shared';
+import { app } from '../src/index';
+import { addPlayer, fixture, type Fixture } from './sets-fixture';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const NOW = Date.UTC(2026, 10, 26, 18); // Thu 26 Nov 12:00 Chicago (CST, UTC-6)
+const ORIGIN = 'http://localhost';
+let f: Fixture;
+let ip = 0;
+let seq = 0;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fixture();
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 30 * DAY})`);
+});
+afterEach(() => vi.useRealTimers());
+
+const call = (cookie?: string) =>
+  app.request(`${ORIGIN}/api/me/sessions`, { headers: { origin: ORIGIN, 'cf-connecting-ip': `10.6.0.${++ip}`, ...(cookie ? { cookie } : {}) } }, f.env);
+
+async function player(name: string) {
+  const res = await app.request(`${ORIGIN}/api/auth/preview`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.6.1.${++ip}` },
+    body: JSON.stringify({ key: 'a'.repeat(32), name }),
+  }, f.env);
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await app.request(`${ORIGIN}/api/me/profile`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie, 'cf-connecting-ip': `10.6.2.${++ip}` },
+    body: JSON.stringify({ displayName: name, birthYear: 1990 }),
+  }, f.env);
+  const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  return { cookie, id };
+}
+
+const sessions = async (cookie: string) => {
+  const res = await call(cookie);
+  expect(res.status).toBe(200);
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
+  return SessionsSchema.parse(await res.json());
+};
+const climb = () => {
+  const id = `c${++seq}`;
+  f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+    values ('${id}', 's1', ${seq}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+  return id;
+};
+const send = (user: string, at: number, o: { flash?: boolean; counts?: boolean; reason?: string; xp?: number; wall?: string } = {}) => {
+  const id = `a${++seq}`;
+  const climbId = climb();
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+  if (o.xp) f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x${seq}', '${user}', 'sst', ${o.xp}, 'send', '${id}', ${at})`);
+  return id;
+};
+
+describe('sessions route', () => {
+  it('signed out gets 401', async () => {
+    expect((await call()).status).toBe(401);
+  });
+
+  it('is empty for a player with nothing yet, with 8 zero weeks', async () => {
+    const me = await player('Mat');
+    const r = await sessions(me.cookie);
+    expect(r.sessions).toEqual([]);
+    expect(r.weeks).toHaveLength(8);
+    expect(r.weeks.every((w) => w.sends === 0)).toBe(true);
+  });
+
+  it('two days make two sessions, newest first, with totals, walls and climbs', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - 2 * HOUR, { flash: true, xp: 30 });
+    send(me.id, NOW - 3 * HOUR, { xp: 10, wall: 'w2' });
+    send(me.id, NOW - DAY, { xp: 5 });
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s.map((x) => x.day)).toEqual(['2026-11-26', '2026-11-25']);
+    expect(s[0]).toMatchObject({ sends: 2, flashes: 1, scored: 2, xp: 40, walls: ['The Arch', 'Cave'], start: NOW - 3 * HOUR, end: NOW - 2 * HOUR });
+    expect(s[0]?.climbs[0]).toMatchObject({ grade: 'V4', hold: 'Purple', wall: 'The Arch', flash: true, scored: true, reason: null, at: NOW - 2 * HOUR });
+    expect(s[1]).toMatchObject({ sends: 1, xp: 5 });
+  });
+
+  it('splits at gym-local midnight: 23:30 and 00:30 Chicago are different days', async () => {
+    const me = await player('Mat');
+    // 2026-11-24 23:30 CST = 2026-11-25 05:30 UTC; 2026-11-25 00:30 CST = 06:30 UTC (same UTC day).
+    send(me.id, Date.UTC(2026, 10, 25, 5, 30));
+    send(me.id, Date.UTC(2026, 10, 25, 6, 30));
+    expect((await sessions(me.cookie)).sessions.map((x) => x.day)).toEqual(['2026-11-25', '2026-11-24']);
+  });
+
+  it('an unscored send is counted, with its reason', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - HOUR);
+    send(me.id, NOW - 2 * HOUR, { counts: false, reason: 'outside_hours' });
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s[0]).toMatchObject({ sends: 2, scored: 1 });
+    expect(s[0]?.climbs.map((c) => [c.scored, c.reason])).toEqual([[true, null], [false, 'outside_hours']]);
+  });
+
+  it('a held send is unscored until its hold passes', async () => {
+    const me = await player('Mat');
+    const id = send(me.id, NOW - HOUR, { reason: 'held' });
+    f.db.exec(`update ascents set hold_until = ${NOW + HOUR} where id = '${id}'`);
+    let s = (await sessions(me.cookie)).sessions[0];
+    expect(s).toMatchObject({ sends: 1, scored: 0 });
+    expect(s?.climbs[0]).toMatchObject({ scored: false, reason: 'held' });
+    f.db.exec(`update ascents set hold_until = ${NOW - 1} where id = '${id}'`);
+    s = (await sessions(me.cookie)).sessions[0];
+    expect(s?.climbs[0]).toMatchObject({ scored: true, reason: null });
+  });
+
+  it('leaves out another player and sends older than 12 weeks', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    send('sam', NOW - HOUR, { xp: 99 });
+    send(me.id, NOW - 85 * DAY);
+    send(me.id, NOW - 80 * DAY);
+    const r = await sessions(me.cookie);
+    expect(r.sessions.map((x) => x.sends)).toEqual([1]);
+    expect(r.sessions[0]?.xp).toBe(0);
+  });
+
+  it('weeks: 8 Monday-start entries, oldest first, zero weeks included', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - HOUR); // this week (Mon 23 Nov)
+    send(me.id, NOW - 2 * HOUR);
+    send(me.id, NOW - 3 * DAY); // Mon 23 Nov 12:00 Chicago: still this week
+    send(me.id, NOW - 10 * DAY); // week of 16 Nov
+    send(me.id, NOW - 80 * DAY); // inside the 12-week list, outside the 8-week chart
+    const { weeks } = await sessions(me.cookie);
+    expect(weeks).toHaveLength(8);
+    expect(weeks[0]?.weekStart).toBe('2026-10-05');
+    expect(weeks.map((w) => w.sends)).toEqual([0, 0, 0, 0, 0, 0, 1, 3]);
+    expect(weeks[7]?.weekStart).toBe('2026-11-23');
+  });
+});

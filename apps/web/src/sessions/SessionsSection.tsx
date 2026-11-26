@@ -1,0 +1,104 @@
+// Profile > Sessions: sends per week (8 points) and one card per gym-day that opens to its climbs.
+import type { LogReason, PlayerSession, SessionClimb, Sessions } from '@vekt/shared';
+import { useState } from 'react';
+import { useSessions } from './useSessions';
+
+const note = 'text-[15px] leading-[1.4] text-fg-muted';
+
+const NOT_SCORED: Record<LogReason, string> = {
+  outside_hours: 'outside hours',
+  unverified: 'location not confirmed',
+  stale: 'logged too late',
+  old_set: 'set replaced',
+  ungraded: 'no grade',
+  held: 'held for a day',
+};
+
+/** "2026-11-26" is a gym-local calendar day, so format it in UTC to keep it that day. */
+const dayLabel = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export const climbLine = (c: SessionClimb) => [`${[c.grade, c.hold].filter(Boolean).join(' ')} on ${c.wall}`, c.flash ? 'Flashed' : null, c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : null].filter(Boolean).join('. ');
+
+function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
+  const W = 320;
+  const H = 72;
+  const top = 8;
+  const left = 8;
+  const max = Math.max(1, ...weeks.map((w) => w.sends));
+  const pts = weeks.map((w, i) => [left + (i * (W - 2 * left)) / Math.max(1, weeks.length - 1), top + (1 - w.sends / max) * (H - top - 22)] as const);
+  const label = `Sends per week, last ${weeks.length} weeks: ${weeks.map((w) => w.sends).join(', ')}`;
+  return (
+    <svg data-weekly viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[72px] w-full max-w-[420px] text-cobalt">
+      <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {pts.map(([x, y], i) => (
+        <circle key={weeks[i]?.weekStart} cx={x} cy={y} r="3" fill="currentColor" />
+      ))}
+      <text x={left} y={H - 4} fontSize="12" fill="currentColor" className="tabular-nums" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {weeks.length - 1} weeks ago
+      </text>
+      <text x={W - left} y={H - 4} fontSize="12" fill="currentColor" textAnchor="end" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {weeks[weeks.length - 1]?.sends ?? 0} this week
+      </text>
+    </svg>
+  );
+}
+
+function SessionCard({ s }: { s: PlayerSession }) {
+  const [open, setOpen] = useState(false);
+  const unscored = s.sends - s.scored;
+  const id = `session-${s.day}`;
+  return (
+    <li data-session={s.day} className="border-t border-hair">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="vekt-press flex min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left">
+        <span className="flex w-full items-baseline gap-3">
+          <span className="text-[15px] font-semibold">{dayLabel(s.day)}</span>
+          <span className="ml-auto text-[15px] tabular-nums text-cobalt">+{s.xp} XP</span>
+        </span>
+        <span className="text-[15px]">{s.walls.join(', ')}</span>
+        <span className="text-[15px] tabular-nums">
+          {plural(s.sends, 'send')}
+          {s.flashes > 0 ? ` · ${plural(s.flashes, 'flash', 'flashes')}` : ''}
+        </span>
+        {unscored > 0 ? <span className={note}>{unscored} not scored</span> : null}
+      </button>
+      {open ? (
+        <ul id={id} data-session-climbs className="pb-2">
+          {s.climbs.map((c) => (
+            <li key={c.ascentId} className="flex min-h-11 items-center border-t border-hair pl-3 text-[15px]">
+              {climbLine(c)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+export function SessionsSection({ enabled }: { enabled: boolean }) {
+  const q = useSessions(enabled);
+  if (q.isError) {
+    return (
+      <div role="alert" data-sessions-error className="flex flex-col items-start gap-2">
+        <p className="text-[15px] leading-[1.4]">Couldn't load your sessions.</p>
+        <button type="button" onClick={() => void q.refetch()} className="vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4">
+          Retry
+        </button>
+      </div>
+    );
+  }
+  if (!q.data) return <p className={note} aria-busy="true">Reading your sessions.</p>;
+  if (q.data.sessions.length === 0) return <p className="text-[15px] leading-[1.4]">No sessions yet. Log a climb and it shows up here.</p>;
+  return (
+    <>
+      <WeeklyLine weeks={q.data.weeks} />
+      <ul data-sessions>
+        {q.data.sessions.map((s) => (
+          <SessionCard key={s.day} s={s} />
+        ))}
+      </ul>
+    </>
+  );
+}
