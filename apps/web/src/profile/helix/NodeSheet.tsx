@@ -213,7 +213,7 @@ export function NodeSheet({
                   {node.climbs.map((c) => (
                     <li key={c.name} className="flex min-h-11 items-center gap-3 border-t border-hair py-1">
                       <span className="min-w-0 flex-1 truncate text-[15px]">{c.name}</span>
-                      <span className="text-[13px] text-fg-muted tabular-nums">{c.sends} sends</span>
+                      <span className="text-[13px] text-fg-muted tabular-nums">{c.sends} {c.sends === 1 ? 'send' : 'sends'}</span>
                       <span className="text-[14px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                     </li>
                   ))}

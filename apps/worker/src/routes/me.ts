@@ -1,9 +1,11 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
 import {
   StyleConfigSchema,
+  STYLE_IDS,
   STYLE_NAMES,
   type Me,
   type Profile,
+  type StyleId,
   type StyleName,
 } from '@vekt/shared';
 import { rank, weekOf } from '@vekt/engine';
@@ -119,6 +121,25 @@ function levelOf(xp: number) {
   return { level, xpToNext: level * level * 100 - xp };
 }
 
+const BUCKET_NODE: Record<StyleName, StyleId> = {
+  SLAB: 'terrain-slab',
+  CRIMP: 'holds-crimp',
+  OVERHANG: 'terrain-overhang',
+  COMPRESSION: 'movement-compression',
+  DYNAMIC: 'movement-dyno',
+};
+
+/** Valid style ids from a stored JSON array; anything malformed yields none. */
+function styleIdsOf(json: string | null): StyleId[] {
+  if (!json) return [];
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((x): x is StyleId => (STYLE_IDS as readonly unknown[]).includes(x)) : [];
+  } catch {
+    return [];
+  }
+}
+
 meRoutes.get('/profile', async (c) => {
   const u = await requirePlayer(c);
   const db = c.env.DB;
@@ -137,13 +158,15 @@ meRoutes.get('/profile', async (c) => {
     // One row per unique climb: counting, verified-for-territory, not held.
     db
       .prepare(
-        `SELECT c.style_tags_json AS tags, s.wall_id AS wall_id FROM ascents a
+        `SELECT c.style_tags_json AS tags, s.wall_id AS wall_id, c.scout_locked_at AS locked_at, c.consensus_styles_json AS consensus,
+                (SELECT cs.styles_json FROM climb_scouts cs WHERE cs.climb_id = a.climb_id AND cs.user_id = a.user_id) AS own_vote
+         FROM ascents a
          JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id
          WHERE a.user_id = ? AND a.gym_id = ? AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
          GROUP BY a.climb_id`,
       )
       .bind(u.id, gym.id, Date.now())
-      .all<{ tags: string; wall_id: string }>(),
+      .all<{ tags: string; wall_id: string; locked_at: number | null; consensus: string | null; own_vote: string | null }>(),
     db
       .prepare(
         `SELECT b.set_id, w.name AS wall, b.tier, b.is_champion, b.created_at FROM banners b
@@ -188,6 +211,7 @@ meRoutes.get('/profile', async (c) => {
   ]);
 
   const styles = Object.fromEntries(STYLE_NAMES.map((s) => [s, 0])) as Record<StyleName, number>;
+  const styleSends: Partial<Record<StyleId, number>> = {};
   for (const row of sends.results) {
     let tags: unknown;
     try {
@@ -203,6 +227,11 @@ meRoutes.get('/profile', async (c) => {
     const byWall = cfg.byWall[row.wall_id];
     if (hit.size === 0 && byWall) hit.add(byWall);
     for (const s of hit) styles[s] += 1;
+
+    // Helix nodes: locked styles once the scouts lock the climb; before that only this sender's own vote.
+    const nodes = new Set<StyleId>(styleIdsOf(row.locked_at !== null ? row.consensus : row.own_vote));
+    for (const s of hit) nodes.add(BUCKET_NODE[s]);
+    for (const id of nodes) styleSends[id] = (styleSends[id] ?? 0) + 1;
   }
   const titles = STYLE_NAMES.flatMap((s) => {
     const n = TITLE_AT.filter((at) => styles[s] >= at).length;
@@ -262,6 +291,7 @@ meRoutes.get('/profile', async (c) => {
     ...levelOf(xp),
     xp,
     styles,
+    styleSends,
     wallMap: Object.keys(cfg.byWall).length > 0,
     titles,
     banners: banners.results.map((b) => ({ setId: b.set_id, wall: b.wall, tier: b.tier, champion: b.is_champion === 1, at: b.created_at })),

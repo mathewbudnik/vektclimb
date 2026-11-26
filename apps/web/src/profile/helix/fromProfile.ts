@@ -33,15 +33,20 @@ function nodeFromSends(spec: (typeof STYLE_SPECS)[number], sends: number): Style
 }
 
 /**
- * Derive a 30-node MasteryHelix from a server Profile payload. Only the five buckets the server
- * sends (`SLAB, CRIMP, OVERHANG, COMPRESSION, DYNAMIC`) light a node, one each; everything else
- * stays locked. Returns the empty scaffold (`OPEN_MASTERY`) when no sends are logged yet.
+ * Derive a 30-node MasteryHelix from a server Profile payload. When `styleSends` is present it
+ * drives every node (locked scout styles, the sender's own vote before lock, and tag buckets).
+ * Older payloads without it fall back to the five buckets (`SLAB, CRIMP, OVERHANG, COMPRESSION,
+ * DYNAMIC`), one node each; everything else stays locked. Returns the empty scaffold (`OPEN_MASTERY`) when no sends are logged yet.
  */
-export function helixFromProfile(profile: Pick<Profile, 'styles' | 'level' | 'xp'>): HelixMastery {
+export function helixFromProfile(profile: Pick<Profile, 'styles' | 'level' | 'xp'> & Partial<Pick<Profile, 'styleSends'>>): HelixMastery {
   const sendsByNode = new Map<string, number>();
-  for (const [bucket, nodeId] of Object.entries(SERVER_BUCKET_NODE)) {
-    const sends = profile.styles[bucket as keyof Profile['styles']] ?? 0;
-    if (sends > 0) sendsByNode.set(nodeId, sends);
+  if (profile.styleSends) {
+    for (const [nodeId, sends] of Object.entries(profile.styleSends)) if (sends > 0) sendsByNode.set(nodeId, sends);
+  } else {
+    for (const [bucket, nodeId] of Object.entries(SERVER_BUCKET_NODE)) {
+      const sends = profile.styles[bucket as keyof Profile['styles']] ?? 0;
+      if (sends > 0) sendsByNode.set(nodeId, sends);
+    }
   }
   if (sendsByNode.size === 0) return OPEN_MASTERY;
 

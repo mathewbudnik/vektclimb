@@ -357,6 +357,8 @@ export const ProfileSchema = z.object({
     COMPRESSION: z.number().int(),
     DYNAMIC: z.number().int(),
   }),
+  /** Sends per mastery-helix style node: locked scout styles (or the sender's own vote before lock) plus tag buckets. */
+  styleSends: z.partialRecord(z.enum(STYLE_IDS), z.number().int()).optional(),
   /** False until the owner supplies a wall-to-style map: the ribbon cannot be drawn from walls yet. */
   wallMap: z.boolean(),
   /** Highest title earned per style (`SLAB I` to `SLAB III`). */

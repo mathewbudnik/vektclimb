@@ -74,6 +74,24 @@ describe('GET /api/me/profile', () => {
     expect(p.titles).toEqual(['SLAB I']);
   });
 
+  it('styleSends: lock lights consensus styles, unlocked lights only the own vote, bucket+vote dedupes, non-counting lights nothing', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const vote = (climbId: string, user: string, styles: string[]) =>
+      f.db.exec(`insert into climb_scouts (id, climb_id, user_id, ascent_id, grade_offset, styles_json, at)
+        values ('cs${++seq}', '${climbId}', '${user}', (select id from ascents where user_id = '${user}' limit 1), 0, '${JSON.stringify(styles)}', ${NOW})`);
+    climb('L', 's2'); send(a.id, 'L', { set: 's2', wall: 'w2' }); // wall w2 -> SLAB bucket
+    f.db.exec(`update climbs set scout_locked_at = ${NOW}, consensus_styles_json = '["holds-jug","terrain-slab"]' where id = 'L'`);
+    vote('L', a.id, ['movement-dyno']); // ignored once locked
+    climb('U', 's3'); send(a.id, 'U', { set: 's3', wall: 'w3' });
+    send(b.id, 'U', { set: 's3', wall: 'w3' }); vote('U', a.id, ['holds-pinch', 'holds-crimp']); vote('U', b.id, ['movement-mantle']);
+    climb('T', 's1', { tags: ['crimpy'] }); send(a.id, 'T'); vote('T', a.id, ['holds-crimp']); // bucket CRIMP + same vote: once
+    climb('N', 's3'); send(a.id, 'N', { set: 's3', wall: 'w3', counts: 0 }); vote('N', a.id, ['holds-sloper']);
+    const p = await get_(a.cookie);
+    expect(p.styleSends).toEqual({ 'terrain-slab': 1, 'holds-jug': 1, 'holds-pinch': 1, 'holds-crimp': 2 });
+    expect(p.styles).toEqual({ SLAB: 1, CRIMP: 1, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 });
+  });
+
   it('counts a climb once, and skips held and non-counting sends; titles step at 25 and 50', async () => {
     const a = await player('Ada');
     for (let i = 0; i < 25; i++) { climb(`t${i}`, 's2'); send(a.id, `t${i}`, { set: 's2', wall: 'w2' }); }

@@ -224,6 +224,16 @@ describe('mastery helix model', () => {
     expect(helixFromProfile({ level: 1, xp: 0, styles: { SLAB: 0, CRIMP: 0, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 } })).toBe(OPEN_MASTERY);
   });
 
+  it('styleSends lights any node and wins over the buckets; absent styleSends falls back', () => {
+    const styles = { SLAB: 12, CRIMP: 0, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 };
+    const m = helixFromProfile({ level: 2, xp: 50, styles, styleSends: { 'holds-jug': 7, 'movement-flagging': 1 } });
+    const active = m.nodes.filter((n) => nodeState(n) !== 'locked').map((n) => n.id).sort();
+    expect(active).toEqual(['holds-jug', 'movement-flagging']);
+    expect(m.nodes.find((n) => n.id === 'holds-jug')!.sends).toBe(7);
+    const fb = helixFromProfile({ level: 2, xp: 50, styles });
+    expect(fb.nodes.filter((n) => n.sends > 0).map((n) => n.id)).toEqual(['terrain-slab']);
+  });
+
   it('provides V0–V10+ pyramids and skill ranks', () => {
     const slab = SLAB_SPECIALIST.nodes.find((n) => n.id === 'terrain-slab')!;
     expect(slab.pyramid).toHaveLength(GRADE_TO - GRADE_FROM + 1);
