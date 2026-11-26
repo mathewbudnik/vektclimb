@@ -22,6 +22,23 @@ Lap 0 audits the current flow against `bar.md` and fills in its items.
 - [ ] **Consistency: the wall sheet says "Tier 1, this month"** while the map chips say "Base V0–2". Use the tier name ("Base, this month").
 - [ ] **Audit the rest:** offline (queue, then sync), signed out (tap Log), and desktop 1280+ for the same path.
 
+## 1b. Leg up on Strava and Kaya (owner yes, 2026-11-26)
+
+Work in this order once flow 1's bugs are fixed. Each item is a real build, so give each a short plan in `docs/loop/plans/` before coding: files, tests, done. The owner has already approved the direction.
+
+- [ ] **Scout & Lock.** Build it to `docs/superpowers/specs/2026-11-26-scout-and-lock-design.md`. It covers worker, DB migration (local only), API, the tick moment scout step, wall sheet states, XP kinds, and helix style lighting.
+- [ ] **In-app notifications inbox** (no push yet). Events:
+  - your wall was taken
+  - a new set is up (with "N climbs to scout")
+  - your league week ended
+  - a crewmate sent
+
+  Use a bell in the header with an unread dot, and a Strava-style list.
+- [ ] **New-set alerts from live Silver Street data.** BLOCKED until the owner names the source. CLAUDE.md forbids calling Plastic's GraphQL. Do not guess a source.
+- [ ] **Session history.** A Strava-style activity list on Profile: one card per session (date, wall, sends, flashes, points), tap through to its climbs. Add a weekly volume line.
+- [ ] **Following and a quiet gym feed.** Follow climbers, and a feed of sends from people you follow, plus your crew. Use the reactions we already have as kudos, add comments, no autoplay, and notifications only from people you follow.
+- [ ] **Your data.** A settings screen with display name, a privacy switch for showing on boards, export (JSON or CSV) and delete account.
+
 ## 2. Tick moment (Duolingo lesson complete)
 - [ ] Lap 0 audit (once flow 1 is done).
 - [ ] **Level-up pulse.** It's specced in `docs/superpowers/specs/2026-11-26-mastery-helix-design.md`, under "After a send". When a logged send levels a style, the tick moment shows "Crimp level 6". Build it to the spec.

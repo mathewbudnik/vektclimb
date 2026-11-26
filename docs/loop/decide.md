@@ -18,3 +18,9 @@ Each item: what, screenshot, options, recommendation. Answer in a batch. Each an
 9. **Session history and a free season recap.** *Recommend: yes. The loop can build the history list once you OK the scope.*
 10. **Import from Kaya.** Needs your explicit yes, per the hard rule. Check whether Kaya offers a user CSV export, which would avoid calling Kaya. *Recommend: research only, no calls.*
 11. **Live Plastic sync** (read-only, Task 17), so new sets appear without a reseed. *Recommend: next big build after the slice.*
+
+### Owner answers, 2026-11-26
+- **6 to 11: yes, "apply all of these to get a leg up".** They are now in the backlog under 1b, in order.
+- **Grade consensus:** the owner's design is Scout & Lock. The first scouts vote grade and style, earn XP and a badge, then the climb locks. Spec: `docs/superpowers/specs/2026-11-26-scout-and-lock-design.md`. Claude picked the numbers: 5 scouts, median lock, 3 of 5 to lock a style, +15 XP per vote, +10 for an accurate vote.
+- **Live gym data:** the owner says Silver Street's publishes are visible and easy to find. **Open question:** what is the source? CLAUDE.md forbids calling Plastic's GraphQL, so the loop won't build this until the owner names it.
+- **Still open:** 5 (gym-first or climber-first). Also: should scoring move to the consensus grade once a climb locks, or stay on the setter's grade? *Recommend: stay on the setter's grade for the pilot, and show the consensus beside it.*
