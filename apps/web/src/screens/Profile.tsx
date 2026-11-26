@@ -10,6 +10,7 @@ import {
 } from '@vekt/shared';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
+import { InboxBell } from '../inbox/InboxBell';
 import { NameIt } from '../profile/NameIt';
 import { levelSentence, sentenceCase, titlesLine } from '../profile/copy';
 import { MasteryHelix } from '../profile/helix/MasteryHelix';
@@ -323,7 +324,7 @@ export function ProfileScreen() {
   else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} />;
 
   return (
-    <Frame title="You">
+    <Frame title="You" action={<InboxBell />}>
       <div className="absolute inset-0 overflow-y-auto">{body}</div>
     </Frame>
   );

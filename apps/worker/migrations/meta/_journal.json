@@ -92,6 +92,13 @@
       "when": 1795977773723,
       "tag": "0012_scout_and_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796064173723,
+      "tag": "0013_inbox_seen",
+      "breakpoints": true
     }
   ]
 }

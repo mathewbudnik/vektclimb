@@ -29,7 +29,7 @@ Lap 0 audits the current flow against `bar.md` and fills in its items.
 Work in this order once flow 1's bugs are fixed. Each item is a real build, so give each a short plan in `docs/loop/plans/` before coding: files, tests, done. The owner has already approved the direction.
 
 - [x] **Scout & Lock.** Build it to `docs/superpowers/specs/2026-11-26-scout-and-lock-design.md`. Plan: `plans/scout-and-lock.md`. **Phase A (backend) and B (tick scout step, wall sheet states) done lap 10**; C (helix lighting from locked styles) done lap 11. Known edge: two simultaneous 5th votes, the losing vote 409s but can still feed the lock median. It covers worker, DB migration (local only), API, the tick moment scout step, wall sheet states, XP kinds, and helix style lighting.
-- [ ] **In-app notifications inbox** (no push yet). Events:
+- [x] **In-app notifications inbox** (no push yet). Done lap 12; plan `plans/notifications-inbox.md`. Events:
   - your wall was taken
   - a new set is up (with "N climbs to scout")
   - your league week ended

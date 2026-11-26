@@ -6,6 +6,7 @@ import { heldSummary, openSeatsLine, wallCount, wallsHeldBy } from '../crew/copy
 import { CREW_KEY, useCrew } from '../crew/useCrew';
 import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
+import { InboxBell } from '../inbox/InboxBell';
 import { ApiError, createCrew, joinCrew, leaveCrew, postReaction, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 import { Lede } from './Stage';
@@ -425,7 +426,7 @@ export function CrewScreen() {
   else body = <Joined crew={crew.data} />;
 
   return (
-    <Frame title="Crew">
+    <Frame title="Crew" action={<InboxBell />}>
       <div className="absolute inset-0 overflow-y-auto">{body}</div>
     </Frame>
   );

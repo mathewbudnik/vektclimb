@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { InboxBell } from '../inbox/InboxBell';
 import type { PayoffRun } from '../log/Payoff';
 import { TickMoment, type TickRun } from '../log/TickMoment';
 import type { LogOutcome } from '../log/useLogQueue';
@@ -346,7 +347,7 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title="Silver Street">{body}</Frame>
+      <Frame title="Silver Street" action={<InboxBell />}>{body}</Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}
       <div
         aria-hidden="true"

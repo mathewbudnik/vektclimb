@@ -465,6 +465,23 @@ export type CrewMine = z.infer<typeof CrewMineSchema>;
 export type TvCrews = z.infer<typeof TvCrewsSchema>;
 export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
 
+// ---------- GET /api/me/inbox (in-app notifications, derived at read time) ----------
+
+export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send'] as const;
+export const InboxItemSchema = z.object({
+  /** Stable per source row, e.g. `lost:<layer_events id>`. */
+  id: z.string(),
+  kind: z.enum(INBOX_KINDS),
+  at: z.number(),
+  title: z.string(),
+  detail: z.string().nullable(),
+  wall: z.string().optional(),
+});
+/** `unread`: items newer than the player's last POST /api/me/inbox/seen. */
+export const InboxSchema = z.object({ items: z.array(InboxItemSchema), unread: z.number().int().min(0) });
+export type InboxItem = z.infer<typeof InboxItemSchema>;
+export type Inbox = z.infer<typeof InboxSchema>;
+
 // ---------- POST /api/climbs/:id/scout ----------
 
 export const StyleIdSchema = z.enum(STYLE_IDS);

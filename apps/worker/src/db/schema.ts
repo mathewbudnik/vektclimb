@@ -128,6 +128,7 @@ export const players = sqliteTable('players', {
   birthYear: integer('birth_year'),
   isDemo: bool('is_demo').notNull().default(false),
   createdAt: integer('created_at').notNull().default(now),
+  inboxSeenAt: integer('inbox_seen_at'), // the notifications inbox was last opened; null = never
 });
 
 export const playerTiers = sqliteTable(

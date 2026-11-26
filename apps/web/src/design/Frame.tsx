@@ -4,6 +4,8 @@ type FrameProps = {
   title: string;
   /** Right-hand app-bar action (icon button). */
   action?: ReactNode;
+  /** Left-hand app-bar control (back). */
+  back?: ReactNode;
   children?: ReactNode;
 };
 
@@ -23,11 +25,11 @@ export function Crosshair({ className }: { className: string }) {
  * The screen frame, modelled on Strava's app bar: a short title centred over a hairline,
  * an optional action on the right, then the screen edge to edge.
  */
-export function Frame({ title, action, children }: FrameProps) {
+export function Frame({ title, action, back, children }: FrameProps) {
   return (
     <section className="relative flex min-h-0 flex-1 flex-col">
       <header className="relative grid h-12 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 lg:h-14 lg:px-6">
-        <span aria-hidden="true" />
+        {back ?? <span aria-hidden="true" />}
         <h1 className="truncate text-center text-[17px] font-bold">{title}</h1>
         <div className="flex justify-end">{action}</div>
       </header>

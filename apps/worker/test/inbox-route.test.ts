@@ -1,0 +1,163 @@
+// GET /api/me/inbox and POST /api/me/inbox/seen: notifications derived at read time (plan notifications-inbox).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InboxSchema } from '@vekt/shared';
+import { app } from '../src/index';
+import { addPlayer, fixture, type Fixture } from './sets-fixture';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const NOW = Date.UTC(2026, 10, 25, 18); // Wed 25 Nov
+const ORIGIN = 'http://localhost';
+let f: Fixture;
+let ip = 0;
+let seq = 0;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fixture();
+});
+afterEach(() => vi.useRealTimers());
+
+const call = (method: string, path: string, cookie?: string) =>
+  app.request(`${ORIGIN}${path}`, { method, headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.5.0.${++ip}`, ...(cookie ? { cookie } : {}) } }, f.env);
+
+async function player(name: string) {
+  const res = await app.request(`${ORIGIN}/api/auth/preview`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.5.1.${++ip}` },
+    body: JSON.stringify({ key: 'a'.repeat(32), name }),
+  }, f.env);
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await app.request(`${ORIGIN}/api/me/profile`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie, 'cf-connecting-ip': `10.5.2.${++ip}` },
+    body: JSON.stringify({ displayName: name, birthYear: 1990 }),
+  }, f.env);
+  const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  return { cookie, id };
+}
+
+const inbox = async (cookie: string) => {
+  const res = await call('GET', '/api/me/inbox', cookie);
+  expect(res.status).toBe(200);
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
+  return InboxSchema.parse(await res.json());
+};
+const lost = (user: string, prev: string | null, at: number) =>
+  f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+    values ('e${++seq}', 'sst', 'w1:BASE', 'w1', 'wall', 'BASE', 'lost', '${user}', ${prev ? `'${prev}'` : 'null'}, ${at})`);
+const set = (id: string, at: number) =>
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('${id}', 'w1', 'turf', ${at})`);
+const climb = (setId: string, over: { locked?: boolean } = {}) => {
+  const id = `c${++seq}`;
+  f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature, scout_locked_at)
+    values ('${id}', '${setId}', ${seq}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0, ${over.locked ? NOW : 'null'})`);
+  return id;
+};
+const send = (user: string, climbId: string, at: number, o: { flash?: boolean; holdUntil?: number } = {}) =>
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until)
+    values ('a${++seq}', 'ca${seq}', '${user}', '${climbId}', (select set_id from climbs where id = '${climbId}'), 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', 1, ${o.holdUntil ?? 'null'})`);
+const week = (user: string, weekStart: number, floor: number, result: string, rank: number | null) =>
+  f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no, result, final_rank, final_veks)
+    values ('sst', ${weekStart}, '${user}', ${floor}, 0, '${result}', ${rank ?? 'null'}, 10)`);
+const crew = (...ids: string[]) => {
+  f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', '${ids[0]}', 0)`);
+  for (const id of ids) f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${id}', 0)`);
+};
+
+describe('inbox route', () => {
+  it('signed out gets 401', async () => {
+    expect((await call('GET', '/api/me/inbox')).status).toBe(401);
+    expect((await call('POST', '/api/me/inbox/seen')).status).toBe(401);
+  });
+
+  it('is empty for a player with nothing yet', async () => {
+    const me = await player('Mat');
+    expect(await inbox(me.cookie)).toEqual({ items: [], unread: 0 });
+  });
+
+  it('lists all four kinds, newest first', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    addPlayer(f.db, 'ana', 'Ana');
+    crew(me.id, 'sam');
+    lost(me.id, 'ana', NOW - 4 * HOUR);
+    set('s1', NOW - 3 * HOUR);
+    for (let i = 0; i < 3; i++) climb('s1');
+    climb('s1', { locked: true }); // locked climbs are not left to scout
+    week(me.id, NOW - 9 * DAY, 0, 'up', 3); // closed 2 days ago
+    const sc = climb('s1');
+    send('sam', sc, NOW - 2 * HOUR, { flash: true });
+    const { items } = await inbox(me.cookie);
+    expect(items.map((i) => [i.kind, i.title, i.detail])).toEqual([
+      ['crew_send', 'Sam flashed V4 Purple on The Arch', null],
+      ['new_set', 'New set on The Arch', '4 climbs to scout'],
+      ['wall_taken', 'Ana took The Arch', 'Base'],
+      ['league_week', 'Week ended: you finished 3rd', 'Promoted to Silver'],
+    ]);
+  });
+
+  it('says "You lost" when nobody took the wall, and a plain send is "sent"', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    crew(me.id, 'sam');
+    lost(me.id, null, NOW - HOUR);
+    send('sam', climb(((set('s9', NOW - 20 * DAY)), 's9')), NOW - 2 * HOUR);
+    const { items } = await inbox(me.cookie);
+    expect(items.map((i) => i.title)).toEqual(['You lost The Arch', 'Sam sent V4 Purple on The Arch']);
+  });
+
+  it('leaves out a set with nothing to scout line, other players, your own sends, held sends and old items', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'zed', 'Zed'); // not in my crew
+    crew(me.id, 'sam');
+    set('s1', NOW - HOUR); // no climbs: no scout line
+    set('old', NOW - 15 * DAY);
+    lost('ana', me.id, NOW - HOUR); // someone else's loss
+    lost(me.id, 'ana', NOW - 15 * DAY);
+    week(me.id, NOW - 30 * DAY, 1, 'stay', 2);
+    const c1 = climb('s1');
+    send(me.id, c1, NOW - HOUR);
+    send('zed', c1, NOW - HOUR);
+    send('sam', c1, NOW - HOUR, { holdUntil: NOW + HOUR });
+    send('sam', c1, NOW - 15 * DAY);
+    const { items } = await inbox(me.cookie);
+    expect(items.map((i) => [i.kind, i.detail])).toEqual([['new_set', '1 climb to scout']]);
+  });
+
+  it('an open league week (no result) and its stay/down wording', async () => {
+    const me = await player('Mat');
+    week(me.id, NOW - 12 * DAY, 2, 'stay', 11);
+    week(me.id, NOW - 9 * DAY, 2, 'down', null);
+    f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${NOW - 2 * DAY}, '${me.id}', 1, 0)`);
+    const { items } = await inbox(me.cookie);
+    expect(items.map((i) => [i.title, i.detail])).toEqual([
+      ['Week ended', 'Moved down to Silver'],
+      ['Week ended: you finished 11th', 'Stayed in Gold'],
+    ]);
+  });
+
+  it('unread counts items after the seen marker; POST /seen zeroes it', async () => {
+    const me = await player('Mat');
+    lost(me.id, null, NOW - 2 * HOUR);
+    lost(me.id, null, NOW - HOUR);
+    expect((await inbox(me.cookie)).unread).toBe(2);
+    f.db.exec(`update players set inbox_seen_at = ${NOW - 90 * 60_000} where id = '${me.id}'`);
+    expect((await inbox(me.cookie)).unread).toBe(1);
+    const res = await call('POST', '/api/me/inbox/seen', me.cookie);
+    expect(await res.json()).toEqual({ ok: true });
+    const after = await inbox(me.cookie);
+    expect(after.unread).toBe(0);
+    expect(after.items).toHaveLength(2);
+    vi.setSystemTime(NOW + HOUR);
+    lost(me.id, null, NOW + 30 * 60_000);
+    expect((await inbox(me.cookie)).unread).toBe(1);
+  });
+
+  it('caps at 50 items', async () => {
+    const me = await player('Mat');
+    for (let i = 0; i < 60; i++) lost(me.id, null, NOW - i * 1000 - 1000);
+    expect((await inbox(me.cookie)).items).toHaveLength(50);
+  });
+});

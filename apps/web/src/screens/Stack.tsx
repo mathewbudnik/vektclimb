@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
+import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
 import { DivisionCrest } from '../stack/DivisionCrest';
@@ -43,7 +44,7 @@ export function StackScreen() {
   };
 
   return (
-    <Frame title="Divisions">
+    <Frame title="Divisions" action={<InboxBell />}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
         <figure className="relative h-[320px] shrink-0 lg:order-2 lg:col-span-7 lg:col-start-6 lg:h-auto">
           {gym.data ? (

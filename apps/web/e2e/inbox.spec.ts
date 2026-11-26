@@ -1,0 +1,94 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Inbox } from '@vekt/shared';
+import { ME } from './crew.fixture';
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const H = 3_600_000;
+const T = Date.now();
+
+const FULL: Inbox = {
+  unread: 2,
+  items: [
+    { id: 'send:1', kind: 'crew_send', at: T - 1 * H, title: 'Sam flashed V4 Purple on Arch', detail: null, wall: 'Arch' },
+    { id: 'lost:1', kind: 'wall_taken', at: T - 2 * H, title: 'Ana took Arch', detail: 'Base', wall: 'Arch' },
+    { id: 'set:1', kind: 'new_set', at: T - 30 * H, title: 'New set on Arch', detail: '3 climbs to scout', wall: 'Arch' },
+    { id: 'league:1', kind: 'league_week', at: T - 3 * 24 * H, title: 'Week ended: you finished 3rd', detail: 'Promoted to Silver' },
+  ],
+};
+
+/** Mocks /api/me and the inbox; POST /seen zeroes the count the next GET returns. */
+async function mockInbox(page: Page, me: typeof ME | null, inbox: Inbox | number) {
+  const state = { inbox: typeof inbox === 'number' ? null : { ...inbox }, seen: 0, failing: typeof inbox === 'number' ? inbox : 0 };
+  await page.route('**/api/me', (r) => r.fulfill(me ? json(me) : json({ error: 'unauthorized' }, 401)));
+  await page.route('**/api/me/inbox', (r) => (state.failing ? r.fulfill(json({ error: 'boom' }, state.failing)) : r.fulfill(json(state.inbox))));
+  await page.route('**/api/me/inbox/seen', (r) => {
+    state.seen++;
+    if (state.inbox) state.inbox.unread = 0;
+    return r.fulfill(json({ ok: true }));
+  });
+  await page.route('**/api/crews/mine', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
+  return state;
+}
+
+test.describe('Notifications inbox', () => {
+  test('the bell shows a dot, the list opens with all four kinds, and the dot is gone after', async ({ page }) => {
+    const state = await mockInbox(page, ME, FULL);
+    await page.goto('/crew');
+    const bell = page.getByRole('link', { name: 'Notifications, 2 unread' });
+    await expect(bell).toBeVisible();
+    await expect(page.locator('[data-unread-dot]')).toBeVisible();
+    const box = await bell.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+
+    await bell.click();
+    await expect(page).toHaveURL(/\/inbox$/);
+    await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+    const kinds = page.locator('[data-inbox-item]');
+    await expect(kinds).toHaveCount(4);
+    expect(await kinds.evaluateAll((els) => els.map((e) => e.getAttribute('data-inbox-item')))).toEqual(['crew_send', 'wall_taken', 'new_set', 'league_week']);
+    await expect(page.getByText('Sam flashed V4 Purple on Arch')).toBeVisible();
+    await expect(page.getByText('Ana took Arch')).toBeVisible();
+    await expect(page.getByText('3 climbs to scout')).toBeVisible();
+    await expect(page.getByText('Promoted to Silver')).toBeVisible();
+    await expect(page.getByText('1 h ago')).toBeVisible();
+    await expect.poll(() => state.seen).toBe(1);
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL(/\/crew$/);
+    await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+    await expect(page.locator('[data-unread-dot]')).toHaveCount(0);
+  });
+
+  test('no unread: no dot, and opening does not post seen', async ({ page }) => {
+    const state = await mockInbox(page, ME, { ...FULL, unread: 0 });
+    await page.goto('/inbox');
+    await expect(page.locator('[data-inbox-item]')).toHaveCount(4);
+    expect(state.seen).toBe(0);
+  });
+
+  test('empty state', async ({ page }) => {
+    await mockInbox(page, ME, { items: [], unread: 0 });
+    await page.goto('/inbox');
+    await expect(page.locator('[data-inbox-empty]')).toContainText('Nothing yet. Walls you lose, new sets, league results and crew sends show up here.');
+  });
+
+  test('error state retries', async ({ page }) => {
+    const state = await mockInbox(page, ME, 503);
+    await page.goto('/inbox');
+    await expect(page.locator('[data-retry]')).toBeVisible();
+    state.failing = 0;
+    state.inbox = FULL;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-inbox-item]')).toHaveCount(4);
+  });
+
+  test('signed out: sign-in link, and no bell on the screens', async ({ page }) => {
+    await mockInbox(page, null, FULL);
+    await page.goto('/inbox');
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await page.goto('/crew');
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(page.locator('[data-inbox-bell]')).toHaveCount(0);
+  });
+});
