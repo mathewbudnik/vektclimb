@@ -118,7 +118,7 @@ test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading', { name: wall.name })).toBeVisible();
   await expect(sheet.locator('[data-race]')).toContainText(/holds|Nobody holds/);
-  await expect(sheet).toContainText('Tier 1, this month');
+  await expect(sheet).toContainText('Base, this month');
 
   const band = gym.gym.config.tierBands.find((b) => b.tier === 'BASE')!;
   const mine = gym.climbs
@@ -417,7 +417,7 @@ test('first of the month shows every wall open', async ({ page }) => {
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await page.getByRole('radio', { name: /Core/ }).click();
   const sheet = page.locator('[data-gym-sheet]');
-  await expect(sheet.getByText('December starts today, so every wall in Tier 2 is open. Send any V3 or V4 to take its wall.')).toBeVisible({ timeout: 10_000 });
+  await expect(sheet.getByText('December starts today, so every wall in Core is open. Send any V3 or V4 to take its wall.')).toBeVisible({ timeout: 10_000 });
   await expect(sheet.locator('[data-sheet-view]')).toHaveCSS('opacity', '1'); // the sheet has followed the load-in
   const rows = sheet.locator('[data-new-wall]');
   await expect(rows).toHaveCount(counts.length);
@@ -990,7 +990,7 @@ test('the Zones button opens the gym sheet: the sentence, one row per area, in p
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading')).toHaveText(gym.gym.name);
-  await expect(sheet.locator('[data-month]')).toHaveText(/^Tier 1, [A-Z][a-z]+$/);
+  await expect(sheet.locator('[data-month]')).toHaveText(/^Base, [A-Z][a-z]+$/);
   await expect(sheet.locator('[data-gym-line]')).toHaveText(/^Ana holds the gym with 6 walls to your crew's 5\. Two more walls takes it\. (\d+ days? left|Last day)\.$/);
   await expect(sheet.locator('[data-area-row]')).toHaveCount(regionIds.length);
   const row = (id: string) => sheet.locator(`[data-area-row="${id}"]`);

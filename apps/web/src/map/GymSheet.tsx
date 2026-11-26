@@ -1,5 +1,4 @@
 import type { GymWall, LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
-import { TIERS } from '@vekt/shared/tiers';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { areaName } from './areaName';
@@ -142,7 +141,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
 function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, onWall, offline, firstDay, reduced, onClose }: Props & { reduced: boolean }) {
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
-  const tierNo = TIERS.indexOf(tier) + 1;
+  const tierName = tier.charAt(0) + tier.slice(1).toLowerCase(); // BASE → Base, as on the map's chips
   return (
     <>
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
@@ -151,7 +150,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
           <div className="flex shrink-0 items-start">
             {territory && (
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
-                Tier {tierNo}, {monthName(territory.gym.endsAt, timeZone)}
+                {tierName}, {monthName(territory.gym.endsAt, timeZone)}
               </p>
             )}
             <CloseSheet onClose={onClose} />
@@ -168,7 +167,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
           territory && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-                {firstDay ? `${firstDay.month} starts today, so every wall in Tier ${tierNo} is open. Send any ${firstDay.band} to take its wall.` : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
+                {firstDay ? `${firstDay.month} starts today, so every wall in ${tierName} is open. Send any ${firstDay.band} to take its wall.` : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
               </p>
             </Enter>
           )

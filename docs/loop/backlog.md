@@ -20,7 +20,7 @@ Lap 0 audits the current flow against `bar.md` and fills in its items.
 - [x] **Bug: a flash shows as "Sent" after logging.** Fixed lap 4: the row reads "Flashed". I flashed V0 Purple, and after sync the row read "Sent".
 - [x] **Bug: "You" in the wall sheet is the old cobalt blue, not indigo `#6F00FF`.** Fixed lap 5 (wall sheet and gym sheet text now use the `cobalt` token, which is indigo). Indigo means yours. Grep for other cobalt uses of "you". Shot: `shots/02-*`.
 - [x] **Fixed lap 6.** The old blue `#2B59C3` was still hard-coded in the map's "yours" faces** (`map/print.tsx` COLOR.c), the wave lead (`GymMap.tsx:241`), the recap card (`worker/src/recap/card.ts`) and the e2e checks in `stack.spec.ts`/`map.spec.ts:942`. Switch them to indigo via the token and update the tests. Leave the app icons (artwork) for the art phase.
-- [ ] **Consistency: the wall sheet says "Tier 1, this month"** while the map chips say "Base V0–2". Use the tier name ("Base, this month").
+- [x] **Consistency: the wall sheet says "Tier 1, this month"** Fixed lap 7 (wall sheet and gym sheet). while the map chips say "Base V0–2". Use the tier name ("Base, this month").
 - [ ] **Audit the rest:** offline (queue, then sync), signed out (tap Log), and desktop 1280+ for the same path.
 
 ## 1b. Leg up on Strava and Kaya (owner yes, 2026-11-26)

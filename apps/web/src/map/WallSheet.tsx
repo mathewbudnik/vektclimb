@@ -3,7 +3,6 @@ import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { useEffect, useId, useRef, useState } from 'react';
-import { TIERS } from '@vekt/shared/tiers';
 import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
 import { predictPoints } from '../log/Payoff';
@@ -347,7 +346,6 @@ function SheetContent({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const count = Object.values(marks).filter((s) => s !== 'idle').length;
-  const tierNo = TIERS.indexOf(tier) + 1;
 
   return (
     <>
@@ -357,7 +355,7 @@ function SheetContent({
             {wall.name}
           </h2>
           <div className="flex shrink-0 items-start">
-            <p className="pt-2.5 text-right text-[13px] text-fg-muted">Tier {tierNo}, this month</p>
+            <p className="pt-2.5 text-right text-[13px] text-fg-muted">{label(tier)}, this month</p>
             <button
               type="button"
               aria-label="Close wall"
