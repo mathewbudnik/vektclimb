@@ -1,0 +1,167 @@
+// Settings: change your display name, download everything VEKT stores about you.
+import { Link, useRouter } from '@tanstack/react-router';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Frame } from '../design/Frame';
+import { Icon } from '../design/icons';
+import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
+import { Lede } from './Stage';
+
+const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
+const input =
+  'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
+const action =
+  'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
+
+function BackButton() {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      aria-label="Back"
+      onClick={() => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/' }))}
+      className="vekt-press grid size-11 place-items-center"
+    >
+      <Icon name="arrowLeft" className="size-6" />
+    </button>
+  );
+}
+
+function NameForm({ initialName, birthYear }: { initialName: string; birthYear: number }) {
+  const refresh = useRefreshMe();
+  const [name, setName] = useState(initialName);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setSaved(false);
+    try {
+      await saveProfile(name, birthYear);
+      await refresh();
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof ApiError && err.field === 'displayName' ? NAME_RULE : 'Couldn’t save. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} aria-label="Display name" className="flex max-w-[420px] flex-col gap-2">
+      <label className="flex flex-col gap-1">
+        <span className="text-[14px] text-fg-muted">Display name</span>
+        <input
+          className={input}
+          autoComplete="nickname"
+          required
+          minLength={2}
+          maxLength={24}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setSaved(false);
+          }}
+          aria-invalid={Boolean(error)}
+        />
+      </label>
+      <p role="alert" data-name-status className="min-h-5 text-[15px] font-medium">
+        {error || (saved ? 'Saved' : '')}
+      </p>
+      <button type="submit" disabled={busy} className={action}>
+        Save
+      </button>
+    </form>
+  );
+}
+
+function Download() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function download() {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/me/export', { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(String(res.status));
+      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'vekt-export.json';
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError('Couldn’t download. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-[17px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>
+      <button type="button" disabled={busy} onClick={() => void download()} className={action}>
+        Download my data
+      </button>
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {error}
+      </p>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 border-t border-hair-strong pt-3">
+      <h2 className="text-[17px] font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function SettingsScreen() {
+  const me = useMe();
+  let body: ReactNode;
+  if (me.isPending) body = <p className="p-4 text-[14px] text-fg-muted" aria-busy="true">Loading settings</p>;
+  else if (me.isError)
+    body = (
+      <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8 lg:py-10">
+        <p className="text-[20px] leading-[1.2] font-bold">Could not load settings.</p>
+        <button type="button" onClick={() => void me.refetch()} className={action}>
+          Try again
+        </button>
+      </div>
+    );
+  else if (!me.data || me.data.birthYear == null)
+    body = (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-8 lg:py-10">
+        <Lede>Sign in to change your name or download your data.</Lede>
+        <Link to="/onboarding" className={action}>
+          Sign in
+        </Link>
+      </div>
+    );
+  else
+    body = (
+      <div className="flex flex-col gap-6 px-4 py-6 lg:max-w-[720px] lg:px-8 lg:py-10">
+        <Section title="Your name">
+          <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
+        </Section>
+        <Section title="Your data">
+          <Download />
+        </Section>
+      </div>
+    );
+
+  return (
+    <Frame title="Settings" back={<BackButton />}>
+      <div className="absolute inset-0 overflow-y-auto">{body}</div>
+    </Frame>
+  );
+}

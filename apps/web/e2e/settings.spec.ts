@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+import { ME, mockProfile } from './profile.fixture';
+
+// Settings: rename, download everything. All data is mocked.
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+test('opens from You, renames, shows Saved', async ({ page }) => {
+  await mockProfile(page, ME);
+  let sent: unknown = null;
+  await page.route('**/api/me/profile', (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    sent = r.request().postDataJSON();
+    return r.fulfill(json({ ok: true }));
+  });
+  await page.goto('/profile');
+  await page.getByRole('link', { name: 'Settings' }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/settings$/);
+  const field = page.getByLabel('Display name').last();
+  await expect(field).toHaveValue('Mat');
+  await field.fill('Mat B');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-name-status]')).toHaveText('Saved');
+  expect(sent).toEqual({ displayName: 'Mat B', birthYear: 1990 });
+  expect((await page.getByRole('button', { name: 'Save' }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+});
+
+test('a server error shows inline', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.route('**/api/me/profile', (r) => (r.request().method() === 'POST' ? r.fulfill(json({ error: 'invalid', field: 'displayName' }, 400)) : r.fallback()));
+  await page.goto('/settings');
+  await page.getByLabel('Display name').last().fill('Bad name');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-name-status]')).toContainText('2–24 characters');
+});
+
+test('download triggers a file', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.route('**/api/me/export', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-disposition': 'attachment; filename="vekt-export-2026-11-26.json"' }, body: '{"ascents":[]}' }),
+  );
+  await page.goto('/settings');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download my data' }).click()]);
+  expect(dl.suggestedFilename()).toBe('vekt-export-2026-11-26.json');
+});
+
+test('signed out shows a sign-in link', async ({ page }) => {
+  await mockProfile(page, null);
+  await page.goto('/settings');
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+});

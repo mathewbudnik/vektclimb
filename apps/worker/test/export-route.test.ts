@@ -1,0 +1,80 @@
+// GET /api/me/export: the player's own data as a JSON download (plan your-data).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { app } from '../src/index';
+import { fixture, type Fixture } from './sets-fixture';
+
+const HOUR = 3_600_000;
+const NOW = Date.UTC(2026, 10, 26, 18);
+const ORIGIN = 'http://localhost';
+let f: Fixture;
+let ip = 0;
+let seq = 0;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fixture();
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 30 * HOUR})`);
+});
+afterEach(() => vi.useRealTimers());
+
+const call = (cookie?: string) =>
+  app.request(`${ORIGIN}/api/me/export`, { headers: { origin: ORIGIN, 'cf-connecting-ip': `10.7.0.${++ip}`, ...(cookie ? { cookie } : {}) } }, f.env);
+
+async function player(name: string) {
+  const res = await app.request(`${ORIGIN}/api/auth/preview`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.7.1.${++ip}` },
+    body: JSON.stringify({ key: 'a'.repeat(32), name }),
+  }, f.env);
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await app.request(`${ORIGIN}/api/me/profile`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie, 'cf-connecting-ip': `10.7.2.${++ip}` },
+    body: JSON.stringify({ displayName: name, birthYear: 1990 }),
+  }, f.env);
+  const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  return { cookie, id };
+}
+
+const send = (user: string, xp: number) => {
+  const n = ++seq;
+  f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+    values ('c${n}', 's1', ${n}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+    values ('a${n}', 'ca${n}', '${user}', 'c${n}', 's1', 'w1', 'sst', 'vekt', 0, 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 1)`);
+  f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x${n}', '${user}', 'sst', ${xp}, 'send', 'a${n}', ${NOW - HOUR})`);
+  return `a${n}`;
+};
+
+describe('export route', () => {
+  it('signed out gets 401', async () => {
+    expect((await call()).status).toBe(401);
+  });
+
+  it('has your ascents and xp, as a dated download', async () => {
+    const me = await player('Mat');
+    const id = send(me.id, 30);
+    const res = await call(me.cookie);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="vekt-export-2026-11-26.json"');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const body = (await res.json()) as { player: { displayName: string; birthYear: number }; ascents: { id: string; gradeLabel: string; wall: string }[]; xp: { xp: number }[] };
+    expect(body.player).toMatchObject({ displayName: 'Mat', birthYear: 1990 });
+    expect(body.ascents.map((a) => a.id)).toEqual([id]);
+    expect(body.ascents[0]?.gradeLabel).toBe('V4');
+    expect(body.xp.map((x) => x.xp)).toEqual([30]);
+  });
+
+  it("leaves out another player's rows, and has no email", async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    send(me.id, 30);
+    send(other.id, 99);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { ascents: unknown[]; xp: { xp: number }[] };
+    expect(body.ascents).toHaveLength(1);
+    expect(body.xp.map((x) => x.xp)).toEqual([30]);
+    expect(text).not.toContain(other.id);
+    expect(text).not.toContain('Zed');
+    expect(text).not.toMatch(/@/);
+  });
+});

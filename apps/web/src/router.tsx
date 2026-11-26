@@ -5,6 +5,7 @@ import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { TabBar, themeForPath } from './design/TabBar';
 import { InboxScreen } from './screens/Inbox';
+import { SettingsScreen } from './screens/Settings';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { CrewScreen } from './screens/Crew';
 import { MapScreen } from './screens/Map';
@@ -80,6 +81,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: CrewScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),

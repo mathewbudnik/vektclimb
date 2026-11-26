@@ -47,10 +47,14 @@ function Account() {
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
   return (
+    <div className="flex items-center gap-2">
+      <Link to="/settings" className={`${TEXT_ACTION} -ml-2`}>
+        Settings
+      </Link>
     <button
       type="button"
       disabled={busy}
-      className={`${TEXT_ACTION} -ml-2 disabled:no-underline disabled:opacity-50`}
+      className={`${TEXT_ACTION} disabled:no-underline disabled:opacity-50`}
       onClick={async () => {
         setBusy(true);
         try {
@@ -63,6 +67,7 @@ function Account() {
     >
       Sign out
     </button>
+    </div>
   );
 }
 

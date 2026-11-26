@@ -1,0 +1,55 @@
+// GET /api/me/export: everything VEKT stores about the signed-in player, as a JSON download.
+// Own rows only. No other player's id or name, no email, no session tokens.
+import { Hono } from 'hono';
+import { requirePlayer } from '../auth';
+import type { Env } from '../index';
+
+export const exportRoutes = new Hono<{ Bindings: Env }>();
+
+exportRoutes.get('/', async (c) => {
+  const player = await requirePlayer(c);
+  const db = c.env.DB;
+  const now = Date.now();
+  const q = (sql: string) => db.prepare(sql).bind(player.id).all();
+
+  const [me, ascents, xp, scouts, reactions, league, banners] = await Promise.all([
+    db.prepare('SELECT display_name, birth_year, created_at FROM players WHERE id = ?').bind(player.id).first<{ display_name: string; birth_year: number | null; created_at: number }>(),
+    q(`SELECT a.id, a.climb_id AS climbId, a.logged_at AS loggedAt, a.effective_at AS effectiveAt, a.source, a.is_flash AS isFlash,
+              a.is_repeat AS isRepeat, a.tier_at_send AS tierAtSend, a.geo_status AS geoStatus, a.geo_json AS geoJson,
+              a.hold_until AS holdUntil, a.counts_for_territory AS countsForTerritory, a.reason,
+              c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall
+       FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id
+       WHERE a.user_id = ? ORDER BY a.logged_at, a.id`),
+    q('SELECT id, gym_id AS gymId, xp, kind, ref_id AS refId, created_at AS createdAt FROM xp_ledger WHERE user_id = ? ORDER BY created_at, id'),
+    q(`SELECT s.id, s.climb_id AS climbId, s.ascent_id AS ascentId, s.grade_offset AS gradeOffset, s.styles_json AS stylesJson, s."at" AS at,
+              c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall
+       FROM climb_scouts s JOIN climbs c ON c.id = s.climb_id JOIN sets st ON st.id = c.set_id JOIN walls w ON w.id = st.wall_id
+       WHERE s.user_id = ? ORDER BY s."at", s.id`),
+    q('SELECT id, target_type AS targetType, target_id AS targetId, kind, created_at AS createdAt FROM reactions WHERE user_id = ? ORDER BY created_at, id'),
+    q('SELECT gym_id AS gymId, week_start AS weekStart, floor, group_no AS groupNo, result, final_rank AS finalRank, final_veks AS finalVeks FROM league_members WHERE user_id = ? ORDER BY week_start'),
+    q(`SELECT b.id, b.set_id AS setId, b.tier, b.is_champion AS isChampion, b.created_at AS createdAt, w.name AS wall
+       FROM banners b JOIN sets s ON s.id = b.set_id JOIN walls w ON w.id = s.wall_id
+       WHERE b.user_id = ? ORDER BY b.created_at, b.id`),
+  ]);
+
+  const day = new Date(now).toISOString().slice(0, 10);
+  c.header('Content-Type', 'application/json; charset=utf-8');
+  c.header('Content-Disposition', `attachment; filename="vekt-export-${day}.json"`);
+  c.header('Cache-Control', 'private, no-store');
+  return c.body(
+    JSON.stringify(
+      {
+        exportedAt: now,
+        player: { displayName: me?.display_name ?? player.displayName, birthYear: me?.birth_year ?? null, createdAt: me?.created_at ?? null },
+        ascents: ascents.results,
+        xp: xp.results,
+        scouts: scouts.results,
+        reactions: reactions.results,
+        league: league.results,
+        banners: banners.results,
+      },
+      null,
+      2,
+    ),
+  );
+});
