@@ -3,7 +3,12 @@
 // badge is the green tick seal from the mark suite (vekt_marks/ticks_offset_twin).
 import { animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { ScoutResponse, StyleId } from '@vekt/shared';
+import { SCOUT_CAP } from '@vekt/shared/scout';
+import { useQueryClient } from '@tanstack/react-query';
 import { haptic } from '../design/haptics';
+import { PROFILE_KEY } from '../profile/useProfile';
+import { likelyStyles, scoutTarget, styleName, stylesByPillar, type Scoutable } from './scout';
 import { TICK_WAIT_MS, tickView } from './tickView';
 import type { LogOutcome } from './useLogQueue';
 
@@ -18,6 +23,8 @@ export type TickRun = {
   startedAt: number;
   /** The server's answer, once it has one. Points and XP show only from it, never from the local prediction. */
   outcome?: LogOutcome;
+  /** The logged climbs, so a counting send can offer the scout step. */
+  scoutables?: Scoutable[];
   /** Level and XP before this log, when the profile is loaded. */
   level?: { level: number; xp: number; xpToNext: number };
 };
@@ -57,6 +64,105 @@ function Tile({ label, color, children, index, still }: { label: string; color: 
   );
 }
 
+const CHOICE = 'vekt-press inline-flex min-h-11 items-center justify-center rounded-xl border-2 px-3 text-[15px] font-semibold';
+const GRADE_CHOICES = [
+  { offset: -1, text: 'Softer' },
+  { offset: 0, text: 'As set' },
+  { offset: 1, text: 'Harder' },
+] as const;
+
+/** One climb, one vote: how the grade felt and up to 2 styles. Both optional; nothing of the setter's grade or other votes shows. */
+function ScoutStep({ target, onDone }: { target: Scoutable; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [offset, setOffset] = useState<-1 | 0 | 1 | null>(null);
+  const [styles, setStyles] = useState<StyleId[]>([]);
+  const [more, setMore] = useState(false);
+  const [paid, setPaid] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toggle = (id: StyleId) => setStyles((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < 2 ? [...s, id] : s));
+
+  async function submit() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/climbs/${encodeURIComponent(target.climbId)}/scout`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ gradeOffset: offset, styles }),
+      });
+      if (!res.ok) return onDone(); // 403 / 409: the window moved on; close quietly
+      const body = (await res.json()) as ScoutResponse;
+      qc.invalidateQueries({ queryKey: PROFILE_KEY });
+      qc.invalidateQueries({ queryKey: ['gym'] }); // the wall sheet's "Scout: n of 5"
+      setPaid(body.xp);
+    } catch {
+      onDone();
+    }
+  }
+
+  if (paid !== null) {
+    return (
+      <p data-scout-result role="status" className="text-center text-[16px] font-semibold text-indigo">
+        {paid > 15 ? `+${paid} XP: scout, accurate` : `+${paid} XP scout`}
+      </p>
+    );
+  }
+  const shown = likelyStyles();
+  const pick = (id: StyleId, name: string) => (
+    <button key={id} type="button" aria-pressed={styles.includes(id)} onClick={() => toggle(id)} className={`${CHOICE} ${styles.includes(id) ? 'border-indigo bg-indigo text-white' : 'border-hair'}`}>
+      {name}
+    </button>
+  );
+  return (
+    <section data-scout-step aria-label="Scout this climb" className="flex w-full flex-col gap-3 rounded-2xl border-2 border-hair p-3">
+      <p className="text-[16px] font-semibold">
+        Be one of the first {SCOUT_CAP} to scout {target.grade} {target.holdName}.
+      </p>
+      <div role="group" aria-label="Grade against the setter" className="flex gap-2">
+        {GRADE_CHOICES.map((g) => (
+          <button
+            key={g.offset}
+            type="button"
+            aria-pressed={offset === g.offset}
+            onClick={() => setOffset(offset === g.offset ? null : g.offset)}
+            className={`${CHOICE} flex-1 ${offset === g.offset ? 'border-indigo bg-indigo text-white' : 'border-hair'}`}
+          >
+            {g.text}
+          </button>
+        ))}
+      </div>
+      <div role="group" aria-label="Styles, pick up to 2" className="flex flex-col gap-2">
+        {more ? (
+          stylesByPillar().map((p) => (
+            <div key={p.pillar} className="flex flex-col gap-1">
+              <p className="text-[13px] font-bold text-fg-muted capitalize">{p.pillar}</p>
+              <div className="flex flex-wrap gap-2">{p.styles.map((s) => pick(s.id, s.name))}</div>
+            </div>
+          ))
+        ) : (
+          <div className="flex flex-wrap gap-2">{shown.map((id) => pick(id, styleName(id)))}</div>
+        )}
+        <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} className="vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4">
+          {more ? 'Fewer' : 'More'}
+        </button>
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={busy || (offset === null && styles.length === 0)}
+          onClick={() => void submit()}
+          className="vekt-press min-h-11 flex-1 rounded-xl bg-indigo px-3 text-[15px] font-bold text-white disabled:opacity-50"
+        >
+          Send scout
+        </button>
+        <button type="button" onClick={onDone} className="vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4">
+          Skip
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () => void }) {
   const reduced = useReducedMotion() ?? false;
   const titleId = useId();
@@ -80,6 +186,8 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const xp = synced?.xp ?? 0;
   const before = lvl ? Math.min(1, lvl.xp / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
   const after = lvl ? Math.min(1, (lvl.xp + xp) / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
+  const [scoutClosed, setScoutClosed] = useState(false);
+  const target = !scoutClosed && run.outcome?.status === 'synced' && run.scoutables ? scoutTarget(run.outcome.accepted, run.scoutables) : null;
   const levelUp = lvl ? xp >= lvl.xpToNext : false;
 
   return (
@@ -94,7 +202,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
       transition={{ duration: reduced ? 0.12 : 0.2 }}
       className="fixed inset-0 z-50 flex flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
     >
-      <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col items-center justify-center gap-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-[420px] flex-1 flex-col items-center gap-6 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
         <motion.div
           aria-hidden="true"
           initial={reduced ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
@@ -170,6 +278,8 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
             </div>
           </div>
         )}
+
+        {target && <ScoutStep key={target.climbId} target={target} onDone={() => setScoutClosed(true)} />}
       </div>
 
       <button

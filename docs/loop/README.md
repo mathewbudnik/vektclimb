@@ -55,3 +55,9 @@ Write the item into `decide.md`, with a screenshot, the options, and your recomm
 
 - **Stop at 09:00 Central.** The final lap must update `index.html` (the morning gallery: before and after per fix, plus the decide list) and write a summary at the top of `log.md`.
 - **Never wait on the owner.** If blocked, park the item and continue.
+
+## Checking a counting send locally (Scout & Lock, lap 10)
+Outside gym hours nothing counts, and the browser pane can't fake a location. To check flows that need a counting send:
+1. Save `open_hours_json` for `sst` from local D1, then set it to `00:00–23:59` every day (`wrangler d1 execute vektclimb-db --local`).
+2. Drive the app with a Playwright script that sets `geolocation` to SST (29.7712244, −95.3774621) and signs in with the loop preview key, e.g. `scratchpad/scout-check.mjs`. Run it from the worktree root, so `@playwright/test` resolves.
+3. Restore the saved hours afterwards. Local only: never remote.

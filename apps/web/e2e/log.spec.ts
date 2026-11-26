@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import type { ClimbScoutDTO, GymClimb, GymPayload, LogRequest, LogResponse } from '@vekt/shared';
 import { waitForMapReady } from './ready';
 
 // LOG end to end against a mocked API: geolocation granted, denied, and offline.
@@ -14,8 +14,19 @@ const json = (r: Route, body: unknown, status = 200) =>
 async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
   const posts: LogRequest[] = [];
   /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
-  const net = { offline: false, user: 'u1', status: 200, closed: false };
-  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
+  const net = {
+    offline: false,
+    user: 'u1',
+    status: 200,
+    closed: false,
+    /** Adds scouting state to the gym's climbs, by their order on the wall. */
+    scout: null as null | ((c: GymClimb, i: number) => ClimbScoutDTO | undefined),
+  };
+  await page.route('**/api/gyms/sst', (r) => {
+    if (!net.scout) return r.fulfill({ contentType: 'application/json', body: fixture });
+    const withScout: GymPayload = { ...gym, climbs: gym.climbs.map((c, i) => ({ ...c, scout: net.scout!(c, i) })) };
+    return json(r, withScout);
+  });
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1 }));
   await page.route('**/api/me', (r) =>
     json(r, {
@@ -55,6 +66,17 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
   });
   return { posts, net };
 }
+
+const scoutState = (over: Partial<ClimbScoutDTO> = {}): ClimbScoutDTO => ({
+  scouts: 0,
+  cap: 5,
+  lockedAt: null,
+  consensusGrade: null,
+  consensusStyles: [],
+  youScouted: false,
+  canScout: false, // as the server says before your first send: the scout step must not depend on it
+  ...over,
+});
 
 /** Opens the Arch sheet and marks its first two graded climbs. */
 const loadedIn = waitForMapReady;
@@ -151,6 +173,64 @@ test.describe('the tick moment is honest about the outcome', () => {
     await expect(moment(page).locator('[data-tick-tile="Points"]')).toHaveCount(0);
     await expect(moment(page).locator('[data-tick-tile="XP"]')).toHaveCount(0);
     await expect(moment(page)).not.toContainText('+');
+  });
+});
+
+test.describe('scout and lock', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+  const moment = (page: Page) => page.locator('[data-tick-moment]');
+
+  test('a counting send offers the scout step: Harder + one style posts and pays +15 XP', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.scout = () => scoutState({ scouts: 1 });
+    const votes: unknown[] = [];
+    await page.route('**/api/climbs/*/scout', (r) => {
+      votes.push(r.request().postDataJSON());
+      return json(r, { scoutNo: 2, scoutsSoFar: 2, locked: false, xp: 15 });
+    });
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const step = moment(page).locator('[data-scout-step]');
+    await expect(step).toBeVisible({ timeout: 6000 });
+    await expect(step).toContainText('Be one of the first 5 to scout');
+    await step.getByRole('button', { name: 'Harder' }).click();
+    await expect(step.getByRole('button', { name: 'Harder' })).toHaveAttribute('aria-pressed', 'true');
+    await step.getByRole('button', { name: 'Crimp' }).click();
+    await step.getByRole('button', { name: 'Send scout' }).click();
+    await expect(moment(page).locator('[data-scout-result]')).toHaveText('+15 XP scout');
+    expect(votes).toEqual([{ gradeOffset: 1, styles: ['holds-crimp'] }]);
+  });
+
+  test('outside hours: no scout step', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.scout = () => scoutState();
+    net.closed = true;
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-note]')).toBeVisible({ timeout: 6000 });
+    await expect(moment(page).locator('[data-scout-step]')).toHaveCount(0);
+  });
+
+  test('the wall sheet shows the scout count, and locked results', async ({ page }) => {
+    const { net } = await mockApi(page);
+    // The Arch's BASE rows are V0, V1 and V2: one open, one confirmed, one that climbers moved.
+    net.scout = (c) =>
+      c.gradeNumeric === 2
+        ? scoutState({ scouts: 1 })
+        : c.gradeNumeric === 1
+          ? scoutState({ scouts: 5, lockedAt: 1, consensusGrade: 3, consensusStyles: ['holds-crimp', 'terrain-slab'], canScout: false })
+          : scoutState({ scouts: 5, lockedAt: 1, consensusGrade: 0, canScout: false });
+    await page.goto('/');
+    await loadedIn(page);
+    const wall = gym.walls.find((w) => w.name === 'Arch')!;
+    await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: wall.name });
+    await expect(sheet.locator('[data-climb-scout]', { hasText: 'Scout: 1 of 5' }).first()).toBeVisible();
+    await expect(sheet.locator('[data-climb-scout]', { hasText: 'Climbers say V3 (set V1) · Crimp, Slab' })).toHaveCount(1);
+    await expect(sheet.locator('[data-climb-scout]', { hasText: 'Confirmed V0' }).first()).toBeVisible();
   });
 });
 

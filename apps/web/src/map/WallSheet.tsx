@@ -7,6 +7,7 @@ import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
 import { predictPoints } from '../log/Payoff';
 import type { TickRun } from '../log/TickMoment';
+import { scoutRowLabel } from '../log/scout';
 import { predictLog, type Prediction } from './logReaction';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { NameIt } from '../profile/NameIt';
@@ -301,7 +302,7 @@ function SheetContent({
   async function onLog() {
     const picks = climbs
       .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
-      .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash' }));
+      .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash', clientId: crypto.randomUUID() }));
     if (picks.length === 0 || !me.data) return;
     const tappedAt = Date.now();
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
@@ -324,6 +325,15 @@ function SheetContent({
       sends: picks.length,
       flashes: picks.filter((x) => x.isFlash).length,
       startedAt: tappedAt,
+      scoutables: picks.map(({ climb, clientId }) => ({
+        clientId,
+        climbId: climb.id,
+        grade: climb.grade,
+        holdName: holdName(climb.holdColor),
+        // The server's canScout predates this send; what matters is whether the window is still open to you.
+        // scoutTarget then requires that this send counted.
+        canScout: climb.scout ? climb.scout.lockedAt === null && climb.scout.scouts < climb.scout.cap && !climb.scout.youScouted : false,
+      })),
       level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
     });
     setMarks({});
@@ -332,7 +342,7 @@ function SheetContent({
 
     // Saved to the queue at once; the position is asked for after and patched in.
     const outcome: LogOutcome = await log(
-      picks.map(({ climb, isFlash }) => ({ clientId: crypto.randomUUID(), climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
+      picks.map(({ climb, isFlash, clientId }) => ({ clientId, climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
     ).catch(() => ({ status: 'failed' }) as const);
     onSettled?.(wall.id, outcome.status);
     if (tickId !== undefined) onTickOutcome?.(tickId, outcome);
@@ -388,6 +398,8 @@ function SheetContent({
             const state = marks[c.id] ?? 'idle';
             const saved = done.get(c.id);
             const name = `${c.grade} ${holdName(c.holdColor)}`.trim();
+            const scoutLine = scoutRowLabel(c.scout, c.grade);
+            const setLine = wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date';
             return (
               <li key={c.id} data-climb={c.id} className="grid grid-cols-[1fr_auto] items-center border-t border-hair">
                 <button
@@ -400,7 +412,13 @@ function SheetContent({
                   <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
                     {name}
                   </span>
-                  <span className="text-[13px] text-fg-muted">{wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date'}</span>
+                  <span className="text-[13px] text-fg-muted">{scoutLine ? (
+                      <>
+                        <span data-climb-scout>{scoutLine}</span> · {setLine}
+                      </>
+                    ) : (
+                      setLine
+                    )}</span>
                 </button>
                 {saved && state === 'idle' ? (
                   <span data-climb-sent={saved} className="px-2 text-[13px] text-fg-muted">
