@@ -38,7 +38,7 @@ Work in this order once flow 1's bugs are fixed. Each item is a real build, so g
   Use a bell in the header with an unread dot, and a Strava-style list.
 - [ ] **New-set alerts from live Silver Street data (owner yes, 2026-11-26).** *Lap 13: the sync core runs on recorded fixtures (plan, apply, freeze rule, sync_runs, `tools/sync-fixture.ts`); a reset wall shows up in the inbox. Still open, waiting on the owner: the live GraphQL source and the 10-minute cron.* Read-only Plastic GraphQL sync at `set.plastick.rocks/graphql`. Plastic shows publishes before Kaya does. Build the sync per spec `2026-11-22-vekt-design.md` (every 10 min, freeze on failure) against the snapshot's query shapes. It reads its token from `PLASTIC_TOKEN` in `.dev.vars`, and **the owner supplies the token**. Never extract one from a browser session or write to Plastic. Live calls wait until the owner has updated the CLAUDE.md hard rule. Until then, test with recorded fixtures.
 - [x] **Session history.** Done lap 14 (plan `plans/session-history.md`); it also shows sends saved outside hours, with the reason. A Strava-style activity list on Profile: one card per session (date, wall, sends, flashes, points), tap through to its climbs. Add a weekly volume line.
-- [ ] **Following and a quiet gym feed.** Follow climbers, and a feed of sends from people you follow, plus your crew. Use the reactions we already have as kudos, add comments, no autoplay, and notifications only from people you follow.
+- [ ] **Following and a quiet gym feed.** *Parked lap 15 as decide #13: no place yet to find climbers to follow, and comments need a moderation call.* Follow climbers, and a feed of sends from people you follow, plus your crew. Use the reactions we already have as kudos, add comments, no autoplay, and notifications only from people you follow.
 - [ ] **Your data.** A settings screen with display name, a privacy switch for showing on boards, export (JSON or CSV) and delete account.
 
 ## 2. Tick moment (Duolingo lesson complete)
@@ -59,6 +59,6 @@ Work in this order once flow 1's bugs are fixed. Each item is a real build, so g
 - [ ] Lap 0 audit.
 
 ## Cross-cutting (when the current flow is blocked)
-- [ ] **Onboarding offers "Link Kaya", but linking isn't available.** It promises past sends will count. Make the step honest: say it's coming later, or hide it behind the existing `KAYA_IMPORT_ENABLED` flag. Never call Kaya.
+- [x] **Onboarding offers "Link Kaya", but linking isn't available.** Fixed lap 15: the step is gone; onboarding is 5 steps. It promises past sends will count. Make the step honest: say it's coming later, or hide it behind the existing `KAYA_IMPORT_ENABLED` flag. Never call Kaya.
 - [ ] **Main JS chunk is 912 KB.** Split routes and lazy-load the heavy screens. Measure before and after.
 - [ ] **Stray hex colours and type under 12 px.** Grep `apps/web/src`, then fix them against the tokens.

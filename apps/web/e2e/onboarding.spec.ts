@@ -78,9 +78,9 @@ test('sign in → profile with 13+ gate → skip Kaya → 3 how-to panels → MA
   await profile.getByRole('button', { name: 'Save' }).click();
   expect(s.birthYear).toBe(1994);
 
-  await expect(page.getByRole('heading', { name: 'Kaya' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Link Kaya' })).toHaveAttribute('href', '/link-kaya');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  // No Kaya step: linking isn't open, so onboarding goes straight to the how-to panels.
+  await expect(page.getByRole('heading', { name: 'Kaya' })).toHaveCount(0);
+  await expect(page.getByText('Step 3 of 5')).toBeVisible();
 
   for (const head of ['Log', 'Held']) {
     await expect(page.getByRole('heading', { name: head, exact: true })).toBeVisible();

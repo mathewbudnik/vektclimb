@@ -3,9 +3,10 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Frame } from '../design/Frame';
 import { ApiError, googleSignIn, previewSignIn, saveProfile, useMe, useProviders, useRefreshMe } from '../session';
 
-type After = 'kaya' | 'howto-1' | 'howto-2' | 'howto-3';
+// Kaya linking isn't open (KAYA_IMPORT_ENABLED is off), so onboarding doesn't offer it: no promise it can't keep.
+type After = 'howto-1' | 'howto-2' | 'howto-3';
 type Step = 'signin' | 'profile' | After;
-const ORDER: Step[] = ['signin', 'profile', 'kaya', 'howto-1', 'howto-2', 'howto-3'];
+const ORDER: Step[] = ['signin', 'profile', 'howto-1', 'howto-2', 'howto-3'];
 
 const HOWTO: Record<'howto-1' | 'howto-2' | 'howto-3', { head: string; body: string }> = {
   'howto-1': {
@@ -216,11 +217,11 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
   );
 }
 
-/** Sign in → profile (13+) → optional Kaya link → three how-to panels → MAP. */
+/** Sign in → profile (13+) → three how-to panels → MAP. */
 export function OnboardingScreen() {
   const me = useMe();
   const navigate = useNavigate();
-  const [after, setAfter] = useState<After>('kaya');
+  const [after, setAfter] = useState<After>('howto-1');
 
   let body: ReactNode;
   if (me.isPending) {
@@ -229,24 +230,7 @@ export function OnboardingScreen() {
     body = <SignIn />;
   } else if (!me.data.profileComplete) {
     // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
-    body = <ProfileStep initialName={me.data.displayName} onDone={() => setAfter('kaya')} />;
-  } else if (after === 'kaya') {
-    body = (
-      <Panel
-        step="kaya"
-        head="Kaya"
-        lede="Link your Kaya account and your past sends count toward placing your tier. Optional; you can do it later from your profile."
-      >
-        <div className="flex flex-wrap gap-6">
-          <Link to="/link-kaya" className={action}>
-            Link Kaya
-          </Link>
-          <button type="button" className={`${action} font-normal`} onClick={() => setAfter('howto-1')}>
-            Skip
-          </button>
-        </div>
-      </Panel>
-    );
+    body = <ProfileStep initialName={me.data.displayName} onDone={() => setAfter('howto-1')} />;
   } else {
     const h = HOWTO[after];
     const next = ({ 'howto-1': 'howto-2', 'howto-2': 'howto-3' } as const)[after as 'howto-1' | 'howto-2'];
