@@ -238,10 +238,10 @@ function notices(r: LogResult): { code: string; text: string }[] {
   const { accepted, rejected } = r.outcome;
   const out: { code: string; text: string }[] = [];
   if (accepted.some((a) => a.reason === 'unverified')) {
-    out.push({ code: 'unverified', text: 'Unverified location. Saved to your history, but no territory: your phone didn’t confirm you’re at the gym.' });
+    out.push({ code: 'unverified', text: 'Unverified location. Saved, but no territory: your phone didn’t confirm you’re at the gym.' });
   }
   if (accepted.some((a) => a.reason === 'outside_hours')) {
-    out.push({ code: 'outside-hours', text: 'Outside hours. Saved to your history, but no territory: it only counts while the gym is open.' });
+    out.push({ code: 'outside-hours', text: 'Outside hours. Saved, but no territory: it only counts while the gym is open.' });
   }
   if (accepted.some((a) => a.reason === 'held')) {
     out.push({ code: 'held', text: 'Held for a day. Saved. A send this far above your tier waits 24 hours before it takes territory.' });

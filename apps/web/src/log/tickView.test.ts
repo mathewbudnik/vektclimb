@@ -31,7 +31,7 @@ describe('tickView', () => {
       climbs: 2,
       points: null,
       xp: null,
-      note: 'Saved to your history. The gym’s closed, so these don’t count for territory.',
+      note: 'Saved. The gym’s closed, so these don’t count for territory.',
     });
   });
 

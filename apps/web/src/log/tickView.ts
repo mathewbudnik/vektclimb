@@ -45,7 +45,7 @@ function noteFor(accepted: LogAccepted[]): string | null {
     return all ? 'Saved. A send this far above your tier waits a day before it takes territory.' : `${unpaid.length} held for a day before taking territory.`;
   }
   const because = BECAUSE[reason];
-  if (all) return `Saved to your history. ${because.charAt(0).toUpperCase()}${because.slice(1)}, so ${accepted.length === 1 ? 'this doesn’t' : 'these don’t'} count for territory.`;
+  if (all) return `Saved. ${because.charAt(0).toUpperCase()}${because.slice(1)}, so ${accepted.length === 1 ? 'this doesn’t' : 'these don’t'} count for territory.`;
   return `${unpaid.length} of ${accepted.length} didn’t count for territory: ${because}.`;
 }
 

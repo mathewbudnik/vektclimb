@@ -131,7 +131,7 @@ test.describe('the tick moment is honest about the outcome', () => {
     await expect(moment(page).getByRole('heading')).toHaveText('Climbs logged!', { timeout: 6000 });
     await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
     await expect(moment(page).locator('[data-tick-note]')).toHaveText(
-      'Saved to your history. The gym’s closed, so these don’t count for territory.',
+      'Saved. The gym’s closed, so these don’t count for territory.',
     );
     await expect(moment(page).locator('[data-tick-tile="Points"]')).toHaveCount(0);
     await expect(moment(page).locator('[data-tick-tile="XP"]')).toHaveCount(0);
