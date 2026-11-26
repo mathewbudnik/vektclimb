@@ -5,3 +5,4 @@ Newest at the bottom. The final lap writes a summary here at the top.
 | # | Time (CT) | Item | Change | Commit | Shots |
 |---|---|---|---|---|---|
 | 0 | 03:30 | Branch set up | Base commits for the helix and divisions work. The dev proxy can now target the loop's own worker. | 6d8c28c, 0132569 | — |
+| 1 | 03:45 | Setup: local stack | Local D1 migrated and seeded. Loop worker on 8797, web on 5190. Preview sign-in works (AUTH_URL had to match the loop port). Steps are in README. | — | — |

@@ -13,6 +13,19 @@ The loop closes the gap between what's built and a written bar (`bar.md`), one f
   - Remote D1 is forbidden.
 - **e2e:** `npx playwright test <spec>` from the worktree root. It builds and previews on 4173.
 
+## Local stack (set up in lap 1)
+
+1. Copy the dev vars: `cp ../../../apps/worker/.dev.vars apps/worker/.dev.vars`. The file is gitignored; never commit it.
+2. Make two changes in that copy:
+   - Set `AUTH_URL="http://localhost:5190"`. Otherwise the origin check rejects sign-in from the loop web port.
+   - Give `PREVIEW_LOGIN_KEY` a loop-only test value, kept in `.claude/loop-preview-key` (local only).
+3. Set up the local database:
+   - `cd apps/worker && npx wrangler d1 migrations apply vektclimb-db --local`
+   - then `npx wrangler d1 execute vektclimb-db --local --file seed/<f>.sql` for each of `sst`, `sst-map-flow`, `sst-zones` and `local-demo-league`.
+4. Run `npm run build -w apps/web` once. The worker's assets folder must exist before `wrangler dev` starts.
+5. Start `loop-worker` (port 8797), then `loop-web` (port 5190).
+6. Sign in at `/onboarding` with the preview key and the name "Loop Tester". Skip Kaya; that needs the owner's yes.
+
 ## One lap
 
 1. **Pick** the top open item in `backlog.md`.

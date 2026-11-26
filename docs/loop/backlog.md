@@ -12,7 +12,7 @@ Ranked: work from the top. The flow order follows the reset slice:
 Lap 0 audits the current flow against `bar.md` and fills in its items.
 
 ## 0. Setup
-- [ ] **Local stack.** Get the loop's local worker and D1 running with migrations and the SST seed, so you can sign in locally and log a real climb. Record the exact commands in `README.md`.
+- [x] **Local stack.** Get the loop's local worker and D1 running with migrations and the SST seed, so you can sign in locally and log a real climb. Record the exact commands in `README.md`.
 
 ## 1. Log a climb (Strava kudos + Duolingo "one lesson counts")
 - [ ] **Lap 0 audit.** Click through: map, then a wall, then tap climbs, then log. Check offline and signed out too. Check every line of the bar at 390 px and on desktop, and add one item below per failure.
