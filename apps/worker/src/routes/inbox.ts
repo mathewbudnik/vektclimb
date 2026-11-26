@@ -54,7 +54,7 @@ inboxRoutes.get('/', async (c) => {
               AND (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) < ?
               AND NOT EXISTS (SELECT 1 FROM climb_scouts mine WHERE mine.climb_id = c.id AND mine.user_id = ?)) AS open
          FROM sets s JOIN walls w ON w.id = s.wall_id
-         WHERE w.gym_id = ? AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
+         WHERE w.gym_id = ? AND s.ended_at IS NULL AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
       )
       .bind(SCOUT_CAP, player.id, gym.id, since, now, MAX_ITEMS)
       .all<SetRow>(),

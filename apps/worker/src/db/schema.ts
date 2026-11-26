@@ -272,7 +272,7 @@ export const kayaLinks = sqliteTable('kaya_links', {
 
 export const syncRuns = sqliteTable('sync_runs', {
   id: text('id').primaryKey(),
-  source: text('source', { enum: ['plastic', 'kaya', 'snapshot'] }).notNull(),
+  source: text('source', { enum: ['plastic', 'plastic-fixture', 'kaya', 'snapshot'] }).notNull(),
   startedAt: integer('started_at').notNull(),
   ok: bool('ok').notNull(),
   summaryJson: text('summary_json'),

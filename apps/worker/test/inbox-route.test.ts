@@ -126,6 +126,15 @@ describe('inbox route', () => {
     expect(items.map((i) => [i.kind, i.detail])).toEqual([['new_set', '1 climb to scout']]);
   });
 
+  it('leaves out a set that has already ended (a newer set replaced it)', async () => {
+    const me = await player('Mat');
+    set('gone', NOW - 3 * DAY);
+    f.db.exec(`update sets set ended_at = ${NOW - HOUR}, status = 'archived' where id = 'gone'`);
+    set('live', NOW - HOUR);
+    const { items } = await inbox(me.cookie);
+    expect(items.map((i) => i.id)).toEqual(['set:live']);
+  });
+
   it('an open league week (no result) and its stay/down wording', async () => {
     const me = await player('Mat');
     week(me.id, NOW - 12 * DAY, 2, 'stay', 11);

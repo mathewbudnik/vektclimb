@@ -1,0 +1,101 @@
+// Writing half of the Plastic sync: apply a plan to D1 and record the run. Never deletes climb rows.
+import type { Env } from '../index';
+import { applyFreshProgress, endSetAndBank, startNewSet } from '../sets/lifecycle';
+import { parseSnapshot, planSync, type LiveClimb, type SyncPlan, type SyncState, type WallPlan, type WallState } from './plan';
+import type { SyncSource } from './source';
+
+export type SyncSummary =
+  | { frozen: true; reason: string }
+  | { frozen: false; added: number; removed: number; resets: number; ascentChanges: number; walls: number };
+
+export function summarize(plan: SyncPlan): SyncSummary {
+  if (plan.frozen) return { frozen: true, reason: plan.reason };
+  const sum = (f: (w: WallPlan) => number) => plan.walls.reduce((n, w) => n + f(w), 0);
+  return {
+    frozen: false,
+    added: sum((w) => (w.reset ? 0 : w.added.length)),
+    removed: sum((w) => (w.reset ? 0 : w.removed.length)),
+    resets: sum((w) => (w.reset ? 1 : 0)),
+    ascentChanges: sum((w) => w.ascentChanges.length),
+    walls: plan.walls.length,
+  };
+}
+
+export async function readState(db: D1Database, gymSlug: string): Promise<SyncState> {
+  const { results } = await db
+    .prepare(
+      `SELECT w.id AS wall_id, w.source_id AS wall_source, s.id AS set_id, c.id AS climb_id, c.source_id, c.kaya_ascent_total, c.spatial_index
+       FROM walls w JOIN gyms g ON g.id = w.gym_id
+       JOIN sets s ON s.wall_id = w.id AND s.status != 'archived' AND s.ended_at IS NULL
+       LEFT JOIN climbs c ON c.set_id = s.id AND c.removed_at IS NULL AND c.source_id IS NOT NULL
+       WHERE g.slug = ? AND w.source_id IS NOT NULL`,
+    )
+    .bind(gymSlug)
+    .all<{ wall_id: string; wall_source: string; set_id: string; climb_id: string | null; source_id: string | null; kaya_ascent_total: number | null; spatial_index: number | null }>();
+  const walls = new Map<string, WallState>();
+  for (const r of results) {
+    const w = walls.get(r.wall_id) ?? { wallId: r.wall_id, sourceId: r.wall_source, setId: r.set_id, maxSpatial: -1, climbs: [] as LiveClimb[] };
+    walls.set(r.wall_id, w);
+    if (r.climb_id && r.source_id) {
+      w.climbs.push({ id: r.climb_id, sourceId: r.source_id, ascentTotal: r.kaya_ascent_total });
+      w.maxSpatial = Math.max(w.maxSpatial, r.spatial_index ?? -1);
+    }
+  }
+  return { gymSlug, walls: [...walls.values()] };
+}
+
+/** Apply a plan. A frozen plan changes nothing. */
+export async function applySync(env: Env, plan: SyncPlan, at: number): Promise<void> {
+  if (plan.frozen) return;
+  const db = env.DB;
+  for (const w of plan.walls) {
+    if (w.reset) {
+      await endSetAndBank(env, w.wallId, at);
+      await startNewSet(env, w.wallId, w.incoming, at);
+      continue;
+    }
+    const stmts: D1PreparedStatement[] = [];
+    const insert = db.prepare(
+      `INSERT INTO climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, grade_source,
+         hold_color, hold_color2, set_at, style_tags_json, is_feature, kaya_ascent_total)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    );
+    for (const c of w.added) {
+      stmts.push(
+        insert.bind(
+          crypto.randomUUID(), w.setId, c.sourceId ?? null, c.spatialIndex, c.pinX, c.pinY, c.gradeLabel, c.gradeNumeric,
+          c.gradeSource ?? null, c.holdColor, c.holdColor2 ?? null, c.setAt ?? null, JSON.stringify(c.styleTags ?? []), c.kayaAscentTotal ?? null,
+        ),
+      );
+    }
+    const remove = db.prepare('UPDATE climbs SET removed_at = ? WHERE id = ? AND removed_at IS NULL');
+    for (const c of w.removed) stmts.push(remove.bind(at, c.id));
+    const count = db.prepare('UPDATE climbs SET kaya_ascent_total = ? WHERE id = ?');
+    for (const a of w.ascentChanges) stmts.push(count.bind(a.to, a.climbId));
+    if (stmts.length > 0) await db.batch(stmts);
+    const delta = w.ascentChanges.reduce((n, a) => n + Math.max(0, a.to - (a.from ?? 0)), 0);
+    if (delta > 0) await applyFreshProgress(env, w.wallId, delta, at);
+  }
+}
+
+/** Read the source, plan against D1, apply, and write one sync_runs row either way. */
+export async function runSync(env: Env, source: SyncSource, at: number): Promise<SyncSummary> {
+  const id = crypto.randomUUID();
+  const record = (ok: boolean, summary: unknown) =>
+    env.DB
+      .prepare('INSERT INTO sync_runs (id, source, started_at, ok, summary_json) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, source.name, at, ok ? 1 : 0, JSON.stringify(summary))
+      .run();
+  try {
+    const raw = await source.load();
+    const snap = parseSnapshot(raw);
+    const plan = planSync(snap ? await readState(env.DB, snap.gym.slug) : { gymSlug: '', walls: [] }, raw);
+    await applySync(env, plan, at);
+    const summary = summarize(plan);
+    await record(!plan.frozen, summary);
+    return summary;
+  } catch (e) {
+    await record(false, { error: e instanceof Error ? e.message : String(e) });
+    throw e;
+  }
+}
