@@ -8,7 +8,7 @@ import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box, TierName } from './model';
 import type { Viewer } from './print';
 import { PANEL_W, useWide } from './WallSheet';
-import { areaRow, areaSentence, contestedLine, gymSentence, monthName, type Part, type Who } from './territoryCopy';
+import { areaRow, areaSentence, contestedLine, gymSentence, monthName, podiumRows, type Part, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -218,6 +218,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const members = walls.filter((w) => w.regionId === areaId);
+  const podium = area ? podiumRows(area, who) : [];
   return (
     <>
       <header className="shrink-0 px-4 pt-1 pb-2 lg:px-6 lg:pt-4">
@@ -236,6 +237,23 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
             <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
               <Parts parts={areaSentence(area, who)} />
             </p>
+          </Enter>
+        )}
+        {podium.length > 0 && (
+          <Enter reduced={reduced} className="mt-3 max-w-[46ch]">
+            <ol data-area-podium className="text-[15px] leading-[1.4] tabular-nums">
+              {podium.map((r) => (
+                <li key={r.place} data-podium-row className={`flex items-baseline justify-between gap-3 py-0.5 font-semibold ${r.mine ? INK.c : INK.v}`}>
+                  <span>
+                    <span className="inline-block w-9">{r.place}</span>
+                    {r.name}
+                  </span>
+                  <span>+{r.xp}</span>
+                </li>
+              ))}
+            </ol>
+            <p data-podium-pays className="mt-1 text-[13px] text-fg-muted">Pays Monday: 1st +30, 2nd +20, 3rd +10</p>
+            <p className="text-[13px] text-fg-muted">Send here this week to collect</p>
           </Enter>
         )}
       </header>

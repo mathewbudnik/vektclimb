@@ -1,30 +1,41 @@
 // Areas and the gym: who holds each cluster of walls, and the whole gym, in one tier.
 // A wall counts for the side of its layer's holder (a pooled wall for its region layer's holder).
-// The most walls holds. A tie stays with whoever held it (`prev`), otherwise it goes to the side
+// The most walls holds. A tie for first stays with whoever held it (`prev`), otherwise it goes to the side
 // whose earliest-held wall was reached first: ties never take territory (owner decision, 2026-11-22).
 import type { LayerState, Tier, Wall } from './types';
 
 export type Territory = {
   tier: Tier;
-  areas: Array<{ regionId: string; name: string; holder: string | null; counts: Record<string, number>; open: number }>;
+  areas: Array<{ regionId: string; name: string; holder: string | null; ranked: string[]; counts: Record<string, number>; open: number }>;
   gym: { holder: string | null; counts: Record<string, number>; endsAt: number };
 };
 
 type Held = { side: string; at: number };
 
-/** The winner of `counts`: most walls; on a tie `prev` if it is among them, else the earliest reachedAt, else the lower id. */
-function winner(counts: Record<string, number>, earliest: Map<string, number>, prevHolder: string | undefined, sideOf: (userId: string) => string): string | null {
-  const top = Math.max(0, ...Object.values(counts));
-  if (top === 0) return null;
-  const tied = Object.keys(counts).filter((s) => counts[s] === top);
-  if (tied.length === 1) return tied[0]!;
+/**
+ * Every side holding a wall, best first: most walls; among the sides tied for the top count the previous
+ * holder first; then the earliest-held wall's reachedAt; then the lower id. `ranked[0]` is the holder.
+ */
+function rank(counts: Record<string, number>, earliest: Map<string, number>, prevHolder: string | undefined, sideOf: (userId: string) => string): string[] {
+  const sides = Object.keys(counts).filter((s) => counts[s]! > 0);
+  const top = Math.max(0, ...sides.map((s) => counts[s]!));
   // The previous holder may be stored as a user id that has since joined a crew: its crew keeps the tie.
-  if (prevHolder !== undefined) {
-    if (tied.includes(prevHolder)) return prevHolder;
-    const now = sideOf(prevHolder);
-    if (tied.includes(now)) return now;
-  }
-  return [...tied].sort((a, b) => (earliest.get(a) ?? Infinity) - (earliest.get(b) ?? Infinity) || (a < b ? -1 : 1))[0]!;
+  const prevSide = prevHolder === undefined ? undefined : sides.includes(prevHolder) ? prevHolder : sideOf(prevHolder);
+  const keeps = (s: string) => s === prevSide && counts[s] === top;
+  return sides.sort(
+    (a, b) =>
+      counts[b]! - counts[a]! ||
+      Number(keeps(b)) - Number(keeps(a)) ||
+      (earliest.get(a) ?? Infinity) - (earliest.get(b) ?? Infinity) ||
+      (a < b ? -1 : a > b ? 1 : 0),
+  );
+}
+
+/** Weekly XP for the first three sides of an area's ranking. */
+const ZONE_PODIUM_XP = [30, 20, 10] as const;
+
+export function zonePodium(area: { ranked: string[] }): Array<{ side: string; place: 1 | 2 | 3; xp: 30 | 20 | 10 }> {
+  return area.ranked.slice(0, 3).map((side, i) => ({ side, place: (i + 1) as 1 | 2 | 3, xp: ZONE_PODIUM_XP[i]! }));
 }
 
 export function territorySummary(args: {
@@ -67,10 +78,11 @@ export function territorySummary(args: {
 
   const areas = regions.map((r) => {
     const t = tally(r.wallIds);
-    return { regionId: r.id, name: r.name, holder: winner(t.counts, t.earliest, prev.get(`area:${r.id}:${tier}`), sideOf), counts: t.counts, open: t.open };
+    const ranked = rank(t.counts, t.earliest, prev.get(`area:${r.id}:${tier}`), sideOf);
+    return { regionId: r.id, name: r.name, holder: ranked[0] ?? null, ranked, counts: t.counts, open: t.open };
   });
   const g = tally(walls.map((w) => w.id));
-  return { tier, areas, gym: { holder: winner(g.counts, g.earliest, prev.get(`gym:${tier}:${month}`), sideOf), counts: g.counts, endsAt: monthEndsAt } };
+  return { tier, areas, gym: { holder: rank(g.counts, g.earliest, prev.get(`gym:${tier}:${month}`), sideOf)[0] ?? null, counts: g.counts, endsAt: monthEndsAt } };
 }
 
 /** Wall-clock parts of an instant in a zone. */

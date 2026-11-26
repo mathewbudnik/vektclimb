@@ -178,8 +178,8 @@ export const xpLedger = sqliteTable(
     userId: text('user_id').notNull().references(() => players.id),
     gymId: text('gym_id').notNull().references(() => gyms.id),
     xp: integer('xp').notNull(),
-    kind: text('kind', { enum: ['send', 'bank'] }).notNull(),
-    refId: text('ref_id').notNull(), // ascent id or bank_event id
+    kind: text('kind', { enum: ['send', 'bank', 'podium'] }).notNull(),
+    refId: text('ref_id').notNull(), // ascent id, bank_event id or podium key
     createdAt: integer('created_at').notNull(),
   },
   (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt)],

@@ -1,10 +1,10 @@
 import type { GymConfig, LeagueConfig } from './types';
 
 export const DEFAULT_LEAGUE: LeagueConfig = {
-  floors: ['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby'],
+  floors: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Sleepwalker', 'Alphane'],
   groupSize: 30,
-  upShare: [2 / 3, 1 / 2, 1 / 3, 1 / 4],
-  downShare: 0.25,
+  upShare: [2 / 3, 1 / 2, 1 / 2, 1 / 3, 1 / 3, 1 / 4, 1 / 5, 1 / 6],
+  downShare: 1 / 6,
   smallGroup: 5,
   inactiveWeeks: 2,
 };

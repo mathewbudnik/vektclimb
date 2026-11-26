@@ -19,6 +19,7 @@ const GAP = 0.3; // resting gap between planes, as a share of plate height
 const FAN = 0.24; // extra gap opened above and below the focused plane
 const SHIFT = 0.018; // sideways drift per plane away from focus (the Z of the fan), share of width
 const PHONE = 640;
+const LABEL_EM = 0.6; // generous average glyph width of the semibold labels, in ems
 const HIT = 44; // label hit zone height, px
 
 type Size = { w: number; h: number };
@@ -54,10 +55,11 @@ function plateOf(gym: GymPayload) {
   };
 }
 
-type Layout = { s: number; colW: number; plateW: number; plateH: number; baseX: number; baseY: number; g: number; e: number; dx: number };
+type Layout = { s: number; fs: number; colW: number; plateW: number; plateH: number; baseX: number; baseY: number; g: number; e: number; dx: number };
 
-function layoutFor({ w, h }: Size, plate: { width: number; height: number; rise: number }, n: number): Layout {
-  const colW = w < PHONE ? 84 : 112; // room for the longest floor name (Sapphire)
+function layoutFor({ w, h }: Size, plate: { width: number; height: number; rise: number }, n: number, longest: number): Layout {
+  const fs = w < PHONE ? 13 : 17;
+  const colW = Math.ceil(longest * fs * LABEL_EM) + 14; // the longest floor name (Sleepwalker) plus the spine's margin
   const pad = w < PHONE ? 4 : 16;
   const aw = Math.max(80, w - colW - pad * 2);
   // Width-bound or height-bound, whichever bites first; the fan needs n - 1 gaps + 2 extra gaps of room.
@@ -72,6 +74,7 @@ function layoutFor({ w, h }: Size, plate: { width: number; height: number; rise:
   const used = rise + plateH + (n - 1) * g + 2 * e + SLAB;
   return {
     s,
+    fs,
     colW,
     plateW,
     plateH,
@@ -110,7 +113,8 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
   const [ready, setReady] = useState(false); // true after the first real measurement
   const plate = useMemo(() => plateOf(gym), [gym]);
   const n = floors.length;
-  const L = useMemo(() => layoutFor(size, plate, n), [size, plate, n]);
+  const longest = useMemo(() => Math.max(...floors.map((f) => f.length)), [floors]);
+  const L = useMemo(() => layoutFor(size, plate, n, longest), [size, plate, n, longest]);
   const seen = useRef<{ L: Layout; focus: number } | null>(null);
   // The plane drawn in full ink follows the focus once the stack has landed: repainting two planes
   // mid-spring is what stalls a frame, so the slide runs on the painted layers and the ink swaps after.
@@ -183,7 +187,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
 
   // The walls exactly as the map draws them: faces, caps, the Arch's ribs and platform.
   const placed = useMemo(() => gym.walls.map((w) => placeWall(w, VIEW)).sort((a, b) => a.wall.prism.depth - b.wall.prism.depth), [gym]);
-  const geo = useMemo(() => ({ plate, sides, placed, k, colW: L.colW }), [plate, sides, placed, k, L.colW]);
+  const geo = useMemo(() => ({ plate, sides, placed, k, colW: L.colW, fs: L.fs }), [plate, sides, placed, k, L.colW, L.fs]);
 
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden" role="group" aria-label="The league floors, stacked">
@@ -226,6 +230,7 @@ type Geo = {
   placed: ReturnType<typeof placeWall>[];
   k: number;
   colW: number;
+  fs: number;
 };
 
 type PlaneProps = {
@@ -246,9 +251,8 @@ const NO_EMPHASIS = new Map<string, 'hover' | 'muted'>();
 
 /** One league floor: its name on the spine, the slab, the gym floor with its pads, and the walls in house ink. */
 const Plane = memo(function Plane({ floor, name, current, on, mine, reached, geo, onFocus }: PlaneProps) {
-  const { plate, k, colW } = geo;
+  const { plate, k, colW, fs } = geo;
   const stroke = on ? 'var(--fg)' : 'var(--hair-strong)';
-  const fs = colW < 80 ? 15 : 19;
   const leftY = plate.leftY * k;
   const spineX = -colW + 2;
   const keyDown = (e: KeyboardEvent) => {

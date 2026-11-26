@@ -1,7 +1,7 @@
 // Mock league boards for the Divisions e2e tests (shape: LeagueBoardSchema).
 import type { LeagueBoard, LeagueRow } from '@vekt/shared';
 
-export const FLOORS = ['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby'];
+export const FLOORS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Sleepwalker', 'Alphane'];
 const NAMES = ['Ana', 'Sam', 'Lee', 'Kai', 'Bo', 'Mat', 'Ivy', 'Rex', 'Noa', 'Eli', 'Zoe', 'Jo'];
 
 /** n rows on a floor; `me` (id 'me', named Mat) sits at rank `meAt`, or nowhere when null. */

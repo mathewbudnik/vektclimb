@@ -115,6 +115,8 @@ export const TerritorySchema = z.object({
       /** The region's stored name, which may be the auto-joined "Zone 6 / Zone 7" form. */
       name: z.string(),
       holder: z.string().nullable(),
+      /** Every side holding a wall, best first; `holder` is its first. Optional so older cached payloads parse. */
+      ranked: z.array(z.string()).optional(),
       counts: z.record(z.string(), z.number()),
       open: z.number(),
     }),
@@ -209,7 +211,17 @@ export const LeagueBoardSchema = z.object({
   /** Null when signed out or not in the league yet. */
   me: z.object({ floor: z.number().int(), maxFloor: z.number().int(), rank: z.number().int().nullable() }).nullable(),
   /** Last week's outcome, until the result screen is seen. */
-  lastResult: z.object({ fromFloor: z.number().int(), toFloor: z.number().int(), rank: z.number().int(), veks: z.number().int(), result: LeagueResultSchema }).nullable(),
+  lastResult: z
+    .object({
+      fromFloor: z.number().int(),
+      toFloor: z.number().int(),
+      rank: z.number().int(),
+      veks: z.number().int(),
+      result: LeagueResultSchema,
+      /** Your zone podiums that week, best place first. */
+      podiums: z.array(z.object({ place: z.union([z.literal(1), z.literal(2), z.literal(3)]), area: z.string(), xp: z.number().int() })),
+    })
+    .nullable(),
 });
 
 export type LeagueRow = z.infer<typeof LeagueRowSchema>;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { monthOf, territorySummary } from '../src/index';
+import { monthOf, territorySummary, zonePodium } from '../src/index';
 import type { LayerState, Tier, Wall } from '../src/index';
 
 const T0 = Date.UTC(2026, 10, 1, 12);
@@ -36,7 +36,7 @@ describe('territorySummary', () => {
   it('the side with the most walls holds the area and the gym', () => {
     const t = run([layer('w1', 'ana'), layer('w2', 'bo'), layer('w3', 'cy'), layer('w4', 'cy')]);
     const a = t.areas.find((x) => x.regionId === 'R1')!;
-    expect(a).toEqual({ regionId: 'R1', name: 'Middle island', holder: 'crewA', counts: { crewA: 2, crewB: 1 }, open: 0 });
+    expect(a).toEqual({ regionId: 'R1', name: 'Middle island', holder: 'crewA', ranked: ['crewA', 'crewB'], counts: { crewA: 2, crewB: 1 }, open: 0 });
     expect(t.gym.holder).toBe('crewA'); // 2 to 2, same time: the lower id, so it is stable
     expect(t.gym.counts).toEqual({ crewA: 2, crewB: 2 });
     expect(t.gym.endsAt).toBe(END);
@@ -111,6 +111,56 @@ describe('territorySummary: a side id that changed', () => {
     expect(t.areas[0]!.holder).toBe('crewA');
     expect(run(layers, new Map([['gym:BASE:2026-11', 'ana']])).gym.holder).toBe('crewA');
   });
+});
+
+describe('territorySummary: ranked', () => {
+  it('ranked lists every side holding a wall, most walls first; holder is ranked[0]', () => {
+    const a = run([layer('w1', 'ana'), layer('w2', 'bo'), layer('w3', 'cy')]).areas[0]!;
+    expect(a.ranked).toEqual(['crewA', 'crewB']);
+    expect(a.holder).toBe('crewA');
+    const three = run([layer('w1', 'ana'), layer('w2', 'bo'), layer('w3', 'dee')]).areas[0]!;
+    expect(three.ranked).toEqual(['crewA', 'dee']);
+  });
+  // A bigger area, so there is room for a leader and a tie below it.
+  const big = Array.from({ length: 6 }, (_, i) => ({ id: `b${i + 1}`, regionId: 'RB' }));
+  const bigRun = (layers: LayerState[], prev = new Map<string, string>()) =>
+    territorySummary({ layers, walls: big, regions: [{ id: 'RB', name: 'Big', wallIds: big.map((w) => w.id) }], sideOf, prev, tier: 'BASE', month: '2026-11', monthEndsAt: END }).areas[0]!;
+
+  it('a tie for 2nd goes to the side whose earliest wall was reached first, then by id', () => {
+    // dee leads with 3; zed and crewB (cy) tie on 1 wall each for 2nd.
+    const byTime = bigRun([layer('b1', 'dee'), layer('b2', 'dee'), layer('b3', 'dee'), layer('b4', 'zed', T0 + 1), layer('b5', 'cy', T0 + 5)]);
+    expect(byTime.ranked).toEqual(['dee', 'zed', 'crewB']); // zed's wall came first, though 'crewB' < 'zed' by id
+    const byId = bigRun([layer('b1', 'dee'), layer('b2', 'dee'), layer('b3', 'dee'), layer('b4', 'zed', T0), layer('b5', 'cy', T0)]);
+    expect(byId.ranked).toEqual(['dee', 'crewB', 'zed']); // same reachedAt: lower id first
+  });
+  it('a side holding no walls is not ranked', () => {
+    expect(run([layer('w1', 'ana')]).areas[0]!.ranked).toEqual(['crewA']);
+    expect(run([]).areas[0]!.ranked).toEqual([]);
+  });
+  it('the previous holder keeps 1st on a tie, and the rest follow by reachedAt', () => {
+    const l = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1), layer('w3', 'dee', T0 + 3)];
+    const prev = new Map([['area:R1:BASE', 'ana']]);
+    // all three tie on one wall: ana (now crewA) keeps 1st, then cy (T0+1), then dee (T0+3)
+    expect(run(l, prev).areas[0]!.ranked).toEqual(['crewA', 'crewB', 'dee']);
+  });
+  it('the previous holder gets no bonus below 1st', () => {
+    // dee leads with 2; crewB (reached T0+1) and crewA (reached T0+9) tie below. crewA held it last week.
+    const l = [layer('b1', 'dee'), layer('b2', 'dee'), layer('b3', 'cy', T0 + 1), layer('b4', 'ana', T0 + 9)];
+    const a = bigRun(l, new Map([['area:RB:BASE', 'crewA']]));
+    expect(a.ranked).toEqual(['dee', 'crewB', 'crewA']);
+    expect(a.holder).toBe('dee');
+  });
+});
+
+describe('zonePodium', () => {
+  it('pays 30, 20, 10 to the first three', () =>
+    expect(zonePodium({ ranked: ['a', 'b', 'c', 'd'] })).toEqual([
+      { side: 'a', place: 1, xp: 30 },
+      { side: 'b', place: 2, xp: 20 },
+      { side: 'c', place: 3, xp: 10 },
+    ]));
+  it('with one side pays only 1st', () => expect(zonePodium({ ranked: ['a'] })).toHaveLength(1));
+  it('with none pays nothing', () => expect(zonePodium({ ranked: [] })).toEqual([]));
 });
 
 describe('monthOf', () => {

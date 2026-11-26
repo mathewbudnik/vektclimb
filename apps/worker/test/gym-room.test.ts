@@ -421,3 +421,163 @@ describe('GymRoom territory', () => {
     expect(area(await base(r)).holder).toBe('c1');
   });
 });
+
+describe('GymRoom podiumAt (who is paid for the week)', () => {
+  const WEEK_START = T0 - 48 * HOUR;
+  const at = (n: number) => T0 - n * HOUR;
+  /** One area of three walls (w1, w3, w5), each on its own turf set, and three players. */
+  function threeWallArea() {
+    db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Middle island', '["w1","w3","w5"]', 0)`);
+    db.exec(`update walls set region_id = 'r1' where id = 'w1'`);
+    db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, region_id) values
+      ('w3', 'sst', 'Zone 3', '[]', '{}', 2, 'r1'), ('w5', 'sst', 'Zone 5', '[]', '{}', 3, 'r1')`);
+    db.exec(`insert into sets (id, wall_id, status, started_at) values
+      ('s3', 'w3', 'turf', ${T0 - 20 * 24 * HOUR}), ('s5', 'w5', 'turf', ${T0 - 20 * 24 * HOUR})`);
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ('x', 's3', 0, 0, 0, 'V1', 1, '#000'), ('z', 's5', 0, 0, 0, 'V1', 1, '#000'),
+      ${[1, 2, 3].map((i) => `('x${i}', 's3', ${i}, 0, 0, 'V1', 1, '#000'), ('z${i}', 's5', ${i}, 0, 0, 'V1', 1, '#000')`).join(', ')}`); // four climbs each: a wall of its own, not pooled
+    db.exec(`insert into players (id, display_name) values ('uc', 'Cy'), ('ud', 'Di')`);
+  }
+  /** Ada holds w1, Bo w3, Cy w5: one wall each, so Ada reached first, then Bo, then Cy. */
+  const threeSends = (cy = at(3)) => [
+    { ...asc('1', 'ua', 'a'), effectiveAt: at(5) },
+    { ...asc('2', 'ub', 'x', 's3', 'w3'), effectiveAt: at(4) },
+    { ...asc('3', 'uc', 'z', 's5', 'w5'), effectiveAt: cy },
+  ];
+  const pay = (p: Array<{ userId: string; place: number; xp: number }>) => p.map(({ userId, place, xp }) => ({ userId, place, xp }));
+
+  it('pays 30/20/10 to the three sides holding walls in an area at the week\'s end', async () => {
+    threeWallArea();
+    const r = room();
+    await send(r, threeSends());
+    const sentBefore = sockets.length;
+    const stored = JSON.stringify([...storage.data]);
+    const got = await r.podiumAt(WEEK_START, T0);
+    expect(pay(got.filter((p) => p.tier === 'BASE'))).toEqual([
+      { userId: 'ua', place: 1, xp: 30 },
+      { userId: 'ub', place: 2, xp: 20 },
+      { userId: 'uc', place: 3, xp: 10 },
+    ]);
+    expect(got.every((p) => p.regionId === 'r1')).toBe(true);
+    expect(JSON.stringify([...storage.data])).toBe(stored); // reads only
+    expect(sockets.length).toBe(sentBefore);
+  });
+
+  it('a send with effective_at at or after endsAt changes nothing', async () => {
+    threeWallArea();
+    const r = room();
+    await send(r, threeSends());
+    const before = await r.podiumAt(WEEK_START, T0);
+    // Cy piles three sends onto Ada's wall at endsAt: counted, she would take it from Ada.
+    for (const [i, c] of ['a', 'b', 'c'].entries()) insertAscent({ ...asc(`late${i}`, 'uc', c), effectiveAt: T0 });
+    expect(await r.podiumAt(WEEK_START, T0)).toEqual(before);
+  });
+
+  it('a side that placed but whose player sent there only last week is not paid, and 3rd is not passed down', async () => {
+    threeWallArea();
+    const r = room();
+    await send(r, threeSends(T0 - 72 * HOUR)); // Cy's only send in the area is before the week, and reached first: Cy places 1st
+    const got = await r.podiumAt(WEEK_START, T0);
+    expect(pay(got.filter((p) => p.tier === 'BASE'))).toEqual([
+      { userId: 'ua', place: 2, xp: 20 },
+      { userId: 'ub', place: 3, xp: 10 },
+    ]);
+  });
+
+  it('a crew placing 1st pays each member who sent there that week, and not a member who didn\'t', async () => {
+    threeWallArea();
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ud', ${T0}), ('c1', 'ub', ${T0})`);
+    const r = room();
+    // Ada and Bo (same crew) send; Di is in the crew but never sent. Cy stands alone.
+    await send(r, threeSends());
+    const got = await r.podiumAt(WEEK_START, T0);
+    expect(pay(got.filter((p) => p.tier === 'BASE'))).toEqual([
+      { userId: 'ua', place: 1, xp: 30 },
+      { userId: 'ub', place: 1, xp: 30 },
+      { userId: 'uc', place: 2, xp: 20 },
+    ]);
+  });
+
+  it('standings use fade at endsAt, not at call time', async () => {
+    threeWallArea();
+    const r = room();
+    // On Ada's wall: Ada's four sends are 5 days old at endsAt (past the 96h shield, so she is already faded
+    // to 0.9 but leads on points), Bo's one send is recent. Ten days later Ada has faded to nothing and Bo leads.
+    await send(r, [
+      ...['a', 'b', 'c', 'd'].map((c, i) => ({ ...asc(`o${i}`, 'ua', c), effectiveAt: T0 - 120 * HOUR })),
+      { ...asc('n1', 'ub', 'a'), effectiveAt: at(10) },
+    ]);
+    const week = T0 - 7 * 24 * HOUR;
+    const atEnd = await r.podiumAt(week, T0);
+    expect(pay(atEnd.filter((p) => p.tier === 'BASE'))).toEqual([{ userId: 'ua', place: 1, xp: 30 }]);
+    vi.setSystemTime(T0 + 10 * 24 * HOUR);
+    expect(await r.podiumAt(week, T0)).toEqual(atEnd);
+  });
+
+  it('a crew member who sent only in another area is not paid for this one', async () => {
+    db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Arch zone', '["w1"]', 0), ('r2', 'sst', 'Cave zone', '["w2"]', 0)`);
+    db.exec(`update walls set region_id = 'r1' where id = 'w1'`);
+    db.exec(`update walls set region_id = 'r2' where id = 'w2'`);
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ${[1, 2, 3].map((i) => `('f${i}', 's2', ${i}, 0, 0, 'V1', 1, '#000')`).join(', ')}`);
+    db.exec(`update sets set status = 'turf', turf_started_at = ${T0 - 20 * 24 * HOUR} where id = 's2'`);
+    db.exec(`insert into players (id, display_name) values ('ud', 'Di')`);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ud', ${T0})`);
+    const r = room();
+    // Ada sends only in r1, Di only in r2: the crew places 1st in both, and each is paid only where they sent.
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ud', 'f', 's2', 'w2')]);
+    const got = (await r.podiumAt(WEEK_START, T0)).filter((p) => p.tier === 'BASE');
+    expect(got.map(({ userId, regionId, place }) => ({ userId, regionId, place }))).toEqual([
+      { userId: 'ua', regionId: 'r1', place: 1 },
+      { userId: 'ud', regionId: 'r2', place: 1 },
+    ]);
+  });
+
+  it('a crew member who sent in the area at another tier is not paid for this tier', async () => {
+    threeWallArea();
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ud', ${T0})`);
+    const r = room();
+    // Ada sends at BASE, Di at CORE on the same wall: the crew places 1st in both tiers.
+    insertAscent({ ...asc('1', 'ua', 'a'), effectiveAt: at(5) });
+    insertAscent({ ...asc('2', 'ud', 'b'), effectiveAt: at(4) });
+    db.exec(`update ascents set tier_at_send = 'CORE' where id = '2'`);
+    await r.rebuild();
+    const got = await r.podiumAt(WEEK_START, T0);
+    expect(got.map(({ userId, tier, place }) => ({ userId, tier, place }))).toEqual([
+      { userId: 'ua', tier: 'BASE', place: 1 },
+      { userId: 'ud', tier: 'CORE', place: 1 },
+    ]);
+  });
+});
+
+describe('GymRoom podiumAt, late close (standings as at endsAt)', () => {
+  it('a tie for 1st goes to the holder before endsAt, even when a later recompute flipped the stored holder', async () => {
+    db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Middle island', '["w1","w3"]', 0)`);
+    db.exec(`update walls set region_id = 'r1' where id = 'w1'`);
+    db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, region_id) values ('w3', 'sst', 'Zone 3', '[]', '{}', 2, 'r1')`);
+    db.exec(`insert into sets (id, wall_id, status, started_at) values ('s3', 'w3', 'turf', ${T0 - 20 * 24 * HOUR})`);
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ('x', 's3', 0, 0, 0, 'V1', 1, '#000'), ('y', 's3', 1, 0, 0, 'V1', 1, '#000')`);
+    const weekStart = Date.UTC(2026, 10, 16, 6); // Monday 00:00 in Chicago
+    const endsAt = weekStart + 7 * 24 * HOUR;
+    const r = room();
+    // In the week: Bo reaches his wall first, Ada hers later. One wall each: a tie, held by Bo.
+    await send(r, [{ ...asc('1', 'ub', 'x', 's3', 'w3'), effectiveAt: T0 - 3 * HOUR }]);
+    await send(r, [{ ...asc('2', 'ua', 'a'), effectiveAt: T0 - 2 * HOUR }]);
+    // Late close: hours after endsAt Ada takes Bo's wall, so the stored holder flips to her.
+    vi.setSystemTime(endsAt + 5 * HOUR);
+    await send(r, [
+      { ...asc('3', 'ua', 'x', 's3', 'w3'), effectiveAt: endsAt + HOUR },
+      { ...asc('4', 'ua', 'y', 's3', 'w3'), effectiveAt: endsAt + 2 * HOUR },
+    ]);
+    expect(((await r.getState()).territory!.find((t) => t.tier === 'BASE')!.areas.find((a) => a.regionId === 'r1') as never as { holder: string }).holder).toBe('ua');
+    const got = (await r.podiumAt(weekStart, endsAt)).filter((p) => p.tier === 'BASE');
+    expect(got.map(({ userId, place }) => ({ userId, place }))).toEqual([
+      { userId: 'ub', place: 1 },
+      { userId: 'ua', place: 2 },
+    ]);
+  });
+});

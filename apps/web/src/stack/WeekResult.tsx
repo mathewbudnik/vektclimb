@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef } from 'react';
 import { haptic } from '../design/haptics';
 import { Icon } from '../design/icons';
+import { podiumLines } from './model';
 
 type Result = NonNullable<LeagueBoard['lastResult']>;
 
@@ -54,6 +55,12 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
           </h2>
           <p className="text-[17px] font-semibold tabular-nums">Rank {result.rank}</p>
           <p className="text-[17px] text-fg-muted tabular-nums">{result.veks} veks</p>
+          {podiumLines(result.podiums).map((line, i) => (
+            // Index key: two tiers can pay out in the same area, giving two identical lines.
+            <p key={i} data-podium className="text-[17px] text-fg-muted tabular-nums">
+              {line}
+            </p>
+          ))}
         </div>
       </div>
       <button

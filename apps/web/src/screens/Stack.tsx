@@ -1,9 +1,9 @@
-// Divisions: the gym's weekly league (spec 2026-11-25). The five league floors are 3D slabs of the
+// Divisions: the gym's weekly league (spec 2026-11-25). The nine league floors are 3D slabs of the
 // gym (Duolingo's league ladder); under them, the board for the floor in focus.
 import { DEFAULT_LEAGUE } from '@vekt/engine';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
@@ -29,7 +29,7 @@ export function StackScreen() {
   const mine = data?.me?.floor ?? null;
   const maxFloor = data?.me?.maxFloor ?? 0;
   const offlineSince = league.isError && data ? league.dataUpdatedAt : null;
-  usePrefetchFloors(floors.length, Boolean(data));
+  usePrefetchFloors(mine ?? focus, floors.length, data);
   // Tapped a floor whose board is still loading: the old board stays, dimmed, rather than a blank.
   const stale = data != null && data.floor !== focus;
   const qc = useQueryClient();
@@ -76,8 +76,17 @@ export function StackScreen() {
  * Yours carries a dot; floors you haven't reached are greyed, as locked leagues are.
  */
 function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string[]; focus: number; mine: number | null; maxFloor: number; onPick: (f: number) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  // Keep the focused chip in view; scroll the row itself, never the page.
+  useEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>(`[data-floor-pick="${focus}"]`);
+    const r = row.current;
+    if (!el || !r) return;
+    const out = el.offsetLeft < r.scrollLeft || el.offsetLeft + el.offsetWidth > r.scrollLeft + r.clientWidth;
+    if (out) r.scrollTo({ left: Math.max(0, el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2), behavior: 'auto' });
+  }, [focus]);
   return (
-    <div role="group" aria-label="League floors" className="-mx-1 mb-4 grid gap-1" style={{ gridTemplateColumns: `repeat(${floors.length}, minmax(0, 1fr))` }}>
+    <div ref={row} role="group" aria-label="League floors" className="-mx-4 mb-4 flex gap-1 overflow-x-auto px-4 lg:-mx-1 lg:gap-0 lg:px-1">
       {floors.map((name, i) => {
         const on = i === focus;
         return (
@@ -87,11 +96,11 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
             data-floor-pick={i}
             aria-pressed={on}
             onClick={() => onPick(i)}
-            className={`vekt-press relative flex min-h-11 flex-col items-center justify-center rounded-md px-0.5 text-[13px] font-semibold ${
+            className={`vekt-press relative flex min-h-11 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-md px-3 text-[13px] lg:px-2 font-semibold ${
               on ? 'bg-fg text-bg' : i <= maxFloor ? 'text-fg' : 'text-fg-muted'
             }`}
           >
-            <span className="truncate">{name}</span>
+            <span>{name}</span>
             {i === mine && <span aria-label="Your floor" className={`mt-0.5 size-1.5 rounded-full ${on ? 'bg-bg' : 'bg-indigo'}`} />}
           </button>
         );

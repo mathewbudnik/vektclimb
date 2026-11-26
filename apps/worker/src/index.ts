@@ -56,8 +56,15 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
 
 // Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily).
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
-  const { results } = await env.DB.prepare('SELECT id FROM gyms').all<{ id: string }>();
-  for (const g of results) await ensureWeek(env.DB, g.id, controller.scheduledTime);
+  const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
+  for (const g of results) {
+    const room = env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug));
+    try {
+      await ensureWeek(env.DB, g.id, controller.scheduledTime, (w, e) => room.podiumAt(w, e, g.slug));
+    } catch (err) {
+      console.error(`league close failed for gym ${g.id}`, err); // the week stays open; the next tick retries
+    }
+  }
 };
 
 export default { fetch: app.fetch, scheduled };

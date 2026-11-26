@@ -26,13 +26,21 @@ export function useLeague(floor: number | null, week: 'this' | 'last') {
   });
 }
 
-/** Load every floor's board for this week in the background, so tapping a floor is instant. */
-export function usePrefetchFloors(count: number, ready: boolean) {
+/**
+ * Load the boards of `focus` and the floors either side of it (clamped to the league), so a step
+ * up or down is instant. Pass the viewer's floor, or the focused floor when signed out (Bronze:
+ * Bronze and Silver). The board already on screen seeds its own floor's key instead of refetching.
+ */
+export function usePrefetchFloors(focus: number, count: number, loaded: LeagueBoard | undefined) {
   const qc = useQueryClient();
   useEffect(() => {
-    if (!ready) return;
-    for (let f = 0; f < count; f++) void qc.prefetchQuery({ queryKey: [...LEAGUE_KEY, SLUG, f, 'this'], queryFn: () => fetchLeague(f, 'this'), staleTime: 30_000 });
-  }, [qc, count, ready]);
+    if (!loaded) return;
+    if (loaded.week === 'this') qc.setQueryData([...LEAGUE_KEY, SLUG, loaded.floor, 'this'], (old: LeagueBoard | undefined) => old ?? loaded);
+    for (let f = Math.max(0, focus - 1); f <= Math.min(count - 1, focus + 1); f++) {
+      if (loaded.week === 'this' && f === loaded.floor) continue;
+      void qc.prefetchQuery({ queryKey: [...LEAGUE_KEY, SLUG, f, 'this'], queryFn: () => fetchLeague(f, 'this'), staleTime: 30_000 });
+    }
+  }, [qc, focus, count, loaded]);
 }
 
 export async function markLeagueSeen(): Promise<void> {

@@ -1136,6 +1136,31 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await expect(page.locator('[data-sheet-view="area"]')).toBeVisible();
 });
 
+test('an area shows this week\'s podium: ranked sides in your ink and rival red, what Monday pays', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await openZones(page);
+  await page.locator('[data-area-row="sst-r4488"]').click();
+  const rows = page.locator('[data-area-podium] li');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('1st');
+  await expect(rows.nth(0)).toContainText('Your crew');
+  await expect(rows.nth(0)).toContainText('+30');
+  await expect(rows.nth(0)).toHaveCSS('color', 'rgb(43, 89, 195)');
+  await expect(rows.nth(1)).toContainText('2nd');
+  await expect(rows.nth(1)).toContainText('Ana');
+  await expect(rows.nth(1)).toContainText('+20');
+  await expect(rows.nth(1)).toHaveCSS('color', 'rgb(199, 53, 19)');
+  const sheet = page.locator('[data-sheet-view="area"]');
+  await expect(sheet).toContainText('Pays Monday: 1st +30, 2nd +20, 3rd +10');
+  await expect(sheet).toContainText('Send here this week to collect');
+  // An area nobody holds shows no podium.
+  await sheet.getByRole('button', { name: 'All areas' }).click();
+  await page.locator('[data-area-row="sst-r4490"]').click();
+  await expect(page.locator('[data-area-podium]')).toHaveCount(0);
+});
+
 test('the wall sheet names the area in its area line, and a pooled wall in its race sentence', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   const pooled = layer('Zone 7', 'BASE', 'Ana', { unitKind: 'region', unit: BIG, key: `${BIG}:BASE` });

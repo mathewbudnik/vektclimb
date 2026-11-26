@@ -29,7 +29,12 @@ leagueRoutes.get('/:slug/league', async (c) => {
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
   const db = c.env.DB;
   const now = Date.now();
-  await ensureWeek(db, gym.id, now);
+  const room = c.env.GYM_ROOM.get(c.env.GYM_ROOM.idFromName(gym.slug));
+  try {
+    await ensureWeek(db, gym.id, now, (w, e) => room.podiumAt(w, e, gym.slug));
+  } catch (err) {
+    console.error(`league close failed for gym ${gym.id}`, err); // serve what is stored; the cron retries
+  }
   const g = (await gymLeague(db, gym.id))!;
   const cur = weekOf(now, g.tz);
   const prev = weekOf(cur.start - 1, g.tz);
@@ -99,6 +104,24 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const { up, down } = moves(rows.length, floor, g.L);
   const myRank = user ? (rows.find((r) => r.userId === user.id)?.rank ?? null) : null;
 
+  const podiums: { place: 1 | 2 | 3; area: string; xp: number }[] = [];
+  if (user && minePrev?.result && minePrev.seen_at == null) {
+    const [rows, names] = await Promise.all([
+      db
+        .prepare(`SELECT ref_id, xp FROM xp_ledger WHERE gym_id = ? AND user_id = ? AND kind = 'podium' AND created_at >= ? AND created_at < ?`)
+        .bind(gym.id, user.id, prev.start, prev.endsAt)
+        .all<{ ref_id: string; xp: number }>(),
+      db.prepare('SELECT id, name FROM regions WHERE gym_id = ?').bind(gym.id).all<{ id: string; name: string }>(),
+    ]);
+    const name = new Map(names.results.map((r) => [r.id, r.name]));
+    for (const r of rows.results) {
+      const parts = r.ref_id.split(':'); // podium:{gym}:{week}:{region}:{tier}:{place}
+      const place = Number(parts.at(-1));
+      const area = name.get(parts.slice(3, -2).join(':'));
+      if ((place === 1 || place === 2 || place === 3) && area) podiums.push({ place, area, xp: r.xp });
+    }
+    podiums.sort((a, b) => a.place - b.place || a.area.localeCompare(b.area));
+  }
   const out: LeagueBoard = {
     gym: gym.slug,
     week: last ? 'last' : 'this',
@@ -111,7 +134,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
     me: user && myFloor != null ? { floor: myFloor, maxFloor: Math.max(myFloor, Math.min(top, stats?.max_floor ?? 0)), rank: myRank } : null,
     lastResult:
       minePrev?.result && minePrev.seen_at == null
-        ? { fromFloor: minePrev.floor, toFloor: after(minePrev), rank: minePrev.final_rank ?? 0, veks: minePrev.final_veks ?? 0, result: minePrev.result }
+        ? { fromFloor: minePrev.floor, toFloor: after(minePrev), rank: minePrev.final_rank ?? 0, veks: minePrev.final_veks ?? 0, result: minePrev.result, podiums }
         : null,
   };
   c.header('Cache-Control', 'no-store');

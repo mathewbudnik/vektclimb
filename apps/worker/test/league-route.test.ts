@@ -67,7 +67,7 @@ describe('league route', () => {
     expect(b.me).toBeNull();
     expect(b.floor).toBe(1);
     expect(b.rows.map((r) => [r.rank, r.userId, r.veks])).toEqual([[1, 'p3', 40], [2, 'p2', 20]]);
-    expect(b.floors).toEqual(['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby']);
+    expect(b.floors).toEqual(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Sleepwalker', 'Alphane']);
     expect(b.endsAt).toBe(THIS_MON + 7 * DAY);
     expect((await board()).floor).toBe(0);
   });
@@ -100,10 +100,26 @@ describe('league route', () => {
     row(me.id, LAST_MON, 1, { result: 'up', rank: 2, veks: 80 });
     row(me.id, THIS_MON, 2);
     const b = await board('', me.cookie);
-    expect(b.lastResult).toEqual({ fromFloor: 1, toFloor: 2, rank: 2, veks: 80, result: 'up' });
+    expect(b.lastResult).toEqual({ fromFloor: 1, toFloor: 2, rank: 2, veks: 80, result: 'up', podiums: [] });
     expect((await call('POST', '/api/gyms/sst/league/seen', me.cookie)).status).toBe(200);
     expect((await board('', me.cookie)).lastResult).toBeNull();
     expect((await call('POST', '/api/gyms/sst/league/seen')).status).toBe(401);
+  });
+
+  it('lastResult lists your podiums from last week, best place first, named from regions', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    row(me.id, LAST_MON, 1, { result: 'stay', rank: 2, veks: 80 });
+    row(me.id, THIS_MON, 1);
+    f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Portside', '["w1"]', 0), ('r:2', 'sst', 'Arch', '["w2"]', 0)`);
+    const pod = (user: string, region: string, place: number, xpv: number, at = THIS_MON - 1) =>
+      f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('p${++seq}', '${user}', 'sst', ${xpv}, 'podium', 'podium:sst:${LAST_MON}:${region}:CORE:${place}', ${at})`);
+    pod(me.id, 'r1', 2, 20);
+    pod(me.id, 'r:2', 1, 30);
+    pod(me.id, 'r1', 1, 30, LAST_MON - 1); // the week before: not shown
+    pod('sam', 'r1', 1, 30); // someone else's
+    const b = await board('', me.cookie);
+    expect(b.lastResult?.podiums).toEqual([{ place: 1, area: 'Arch', xp: 30 }, { place: 2, area: 'Portside', xp: 20 }]);
   });
 
   it('rows carry grade badges: 4th-hardest in 60 days and hardest ever', async () => {
@@ -143,5 +159,35 @@ describe('league route', () => {
     xp('p1', 10);
     await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
     expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
+  });
+  it('a failing podium payout does not 500 the board; the finished week stays open', async () => {
+    const u = await player('Ada');
+    row(u.id, LAST_MON, 0);
+    xp(u.id, 10, LAST_MON + DAY);
+    xp(u.id, 5);
+    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ podiumAt: async () => { throw new Error('room down'); } });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await call('GET', '/api/gyms/sst/league');
+    expect(res.status).toBe(200);
+    expect(err).toHaveBeenCalled();
+    expect(f.db.prepare('select result from league_members where week_start = ?').get(LAST_MON)).toEqual({ result: null });
+    err.mockRestore();
+  });
+
+  it("one gym's failing close does not stop the cron rolling the next gym", async () => {
+    const u = await player('Ada');
+    row(u.id, LAST_MON, 0);
+    f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json)
+      select 'zzz', 'zzz', 'ZZZ', timezone, lat, lng, open_hours_json, config_json from gyms where id = 'sst'`);
+    xp(u.id, 10, LAST_MON + DAY);
+    f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('zx', '${u.id}', 'zzz', 7, 'send', 'zr', ${NOW - HOUR})`);
+    (f.env.GYM_ROOM as unknown as { get: (n: string) => unknown }).get = (n: string) => ({
+      podiumAt: async () => { if (n === 'sst') throw new Error('room down'); return []; },
+    });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
+    expect(err).toHaveBeenCalled();
+    expect(f.db.prepare("select count(*) as n from league_members where gym_id = 'zzz' and week_start = ?").get(THIS_MON)).toEqual({ n: 1 });
+    err.mockRestore();
   });
 });

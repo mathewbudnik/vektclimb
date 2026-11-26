@@ -20,15 +20,16 @@ export const SIDES = { crew1: { name: 'Low Tide', crew: true }, cA: { name: 'Ana
 
 export function territoryBase(): Territory {
   const [arch, port, z45, big, six, four] = ['sst-r4488', 'sst-r4503', 'sst-r4490', 'sst-r4487', 'sst-r4500', 'sst-r4507'];
-  const area = (id: string, counts: Record<string, number>, holder: string | null): Territory['areas'][number] => ({
+  const area = (id: string, counts: Record<string, number>, holder: string | null, ranked: string[] = []): Territory['areas'][number] => ({
     regionId: id,
     name: rawName(id),
     holder,
     counts,
     open: wallsIn(id).length - Object.values(counts).reduce((n, c) => n + c, 0),
+    ranked, // best first, as the Monday payout reads it
   });
   const areas = [
-    area(arch!, { crew1: 2, cA: 1 }, 'crew1'),
+    area(arch!, { crew1: 2, cA: 1 }, 'crew1', ['crew1', 'cA']),
     area(port!, { cA: 1, cB: 1 }, 'cA'), // tied: stays with Ana
     area(z45!, {}, null),
     area(big!, { cA: 4, crew1: 1 }, 'cA'),

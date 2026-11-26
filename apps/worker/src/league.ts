@@ -1,9 +1,11 @@
 // Divisions league storage (spec 2026-11-25): floors live in league_members, scores are summed live
 // from xp_ledger. ensureWeek closes finished weeks, opens the current one and adds mid-week joins.
 // Every write is INSERT OR IGNORE or `WHERE result IS NULL`, so parallel or repeated calls agree.
+import type { PodiumPayout } from './gym-room';
 import { DEFAULT_CONFIG, closeGroup, dealGroups, leagueOf, weekOf, type GymConfig, type LeagueConfig } from '@vekt/engine';
 
 export type Score = { veks: number; sends: number; reachedAt: number };
+export type PodiumsFn = (weekStart: number, endsAt: number) => Promise<PodiumPayout[]>;
 type Row = { user_id: string; week_start: number; floor: number; group_no: number; result: 'up' | 'stay' | 'down' | null; final_veks: number | null };
 
 export async function gymLeague(db: D1Database, gymId: string) {
@@ -32,13 +34,28 @@ export async function standings(db: D1Database, gymId: string, start: number, en
 const after = (r: Pick<Row, 'floor' | 'result'>) => r.floor + (r.result === 'up' ? 1 : r.result === 'down' ? -1 : 0);
 
 /** Write results for every group of a finished week that still has open rows. */
-async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: string, L: LeagueConfig) {
+async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: string, L: LeagueConfig, podiums?: PodiumsFn) {
   const { endsAt } = weekOf(weekStart, tz);
   const { results: rows } = await db
     .prepare('SELECT user_id, floor, group_no FROM league_members WHERE gym_id = ? AND week_start = ? AND result IS NULL')
     .bind(gymId, weekStart)
     .all<{ user_id: string; floor: number; group_no: number }>();
   if (!rows.length) return;
+  // Zone-podium XP lands in the closing week first, so it counts when the groups are ranked. A throw here
+  // leaves the week open and the next tick retries; the ids make a repeat or a parallel run a no-op.
+  if (podiums) {
+    const paid = await podiums(weekStart, endsAt);
+    if (paid.length) {
+      await db.batch(
+        paid.map((p) => {
+          const ref = `podium:${gymId}:${weekStart}:${p.regionId}:${p.tier}:${p.place}`;
+          return db
+            .prepare("INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'podium', ?, ?)")
+            .bind(`${ref}:${p.userId}`, p.userId, gymId, p.xp, ref, endsAt - 1);
+        }),
+      );
+    }
+  }
   const groups = new Map<string, { floor: number; group: number }>();
   for (const r of rows) groups.set(`${r.floor}:${r.group_no}`, { floor: r.floor, group: r.group_no });
   const writes: D1PreparedStatement[] = [];
@@ -72,7 +89,7 @@ async function lastFloor(db: D1Database, gymId: string, userId: string, before: 
 }
 
 /** Roll the league forward to the week holding `now`. Safe to call on every read. */
-export async function ensureWeek(db: D1Database, gymId: string, now: number): Promise<void> {
+export async function ensureWeek(db: D1Database, gymId: string, now: number, podiums?: PodiumsFn): Promise<void> {
   const g = await gymLeague(db, gymId);
   if (!g) return;
   const { tz, L } = g;
@@ -83,7 +100,7 @@ export async function ensureWeek(db: D1Database, gymId: string, now: number): Pr
     .prepare('SELECT DISTINCT week_start FROM league_members WHERE gym_id = ? AND week_start < ? AND result IS NULL ORDER BY week_start')
     .bind(gymId, cur.start)
     .all<{ week_start: number }>();
-  for (const w of open) await closeWeek(db, gymId, w.week_start, tz, L);
+  for (const w of open) await closeWeek(db, gymId, w.week_start, tz, L, podiums);
 
   // 2. Open this week from last week's rows, leaving out anyone with 0 veks in each of their last
   //    `inactiveWeeks` weeks (they keep their floor and come back on their next vek).

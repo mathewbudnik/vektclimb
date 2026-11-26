@@ -17,24 +17,32 @@ describe('league', () => {
   });
 
   it.each([
-    [30, 0, 20, 0], [30, 1, 15, 7], [30, 2, 10, 7], [30, 3, 7, 7], [30, 4, 0, 7],
-    [12, 2, 4, 3], [5, 1, 1, 0], [2, 2, 1, 0], [1, 0, 0, 0],
+    [30, 0, 20, 0], [30, 1, 15, 5], [30, 2, 15, 5], [30, 3, 10, 5], [30, 4, 10, 5],
+    [30, 5, 7, 5], [30, 6, 6, 5], [30, 7, 5, 5], [30, 8, 0, 5],
+    [12, 2, 6, 2], [5, 1, 1, 0], [2, 2, 1, 0], [1, 0, 0, 0],
   ])('moves(%i players, floor %i) = up %i, down %i', (n, floor, up, down) => {
     expect(moves(n, floor, DEFAULT_LEAGUE)).toEqual({ up, down });
   });
+
+  it('nine floors, Bronze to Alphane', () =>
+    expect(DEFAULT_LEAGUE.floors).toEqual(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Sleepwalker', 'Alphane']));
+  it('a full group of 30 drops 5', () => expect(moves(30, 3, DEFAULT_LEAGUE).down).toBe(5));
+  it('a group of 12 drops 2', () => expect(moves(12, 3, DEFAULT_LEAGUE).down).toBe(2));
+  it('a group of 5 drops nobody', () => expect(moves(5, 3, DEFAULT_LEAGUE).down).toBe(0));
+  it('nobody drops out of Bronze', () => expect(moves(30, 0, DEFAULT_LEAGUE).down).toBe(0));
 
   it('closeGroup promotes nobody with 0 veks', () => {
     const rows = Array.from({ length: 8 }, (_, i) => ({ userId: `u${i}`, veks: 0, reachedAt: Infinity }));
     const out = closeGroup(rows, 1, DEFAULT_LEAGUE);
     expect(out.filter((r) => r.result === 'up')).toHaveLength(0);
-    expect(out.filter((r) => r.result === 'down')).toHaveLength(2);
+    expect(out.filter((r) => r.result === 'down')).toHaveLength(1);
   });
 
   it('closeGroup moves the top up a floor and the bottom down', () => {
     const rows = [60, 50, 40, 30, 20, 10, 5, 0].map((v, i) => ({ userId: `u${i}`, veks: v, reachedAt: i }));
     const out = closeGroup(rows, 1, DEFAULT_LEAGUE);
-    expect(out.map((r) => r.result)).toEqual(['up', 'up', 'up', 'up', 'stay', 'stay', 'down', 'down']);
-    expect(out.map((r) => r.nextFloor)).toEqual([2, 2, 2, 2, 1, 1, 0, 0]);
+    expect(out.map((r) => r.result)).toEqual(['up', 'up', 'up', 'up', 'stay', 'stay', 'stay', 'down']);
+    expect(out.map((r) => r.nextFloor)).toEqual([2, 2, 2, 2, 1, 1, 1, 0]);
     expect(out[0]).toMatchObject({ userId: 'u0', rank: 1, veks: 60 });
   });
 

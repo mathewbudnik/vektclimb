@@ -1,6 +1,7 @@
 // Divisions league storage: the weekly rollover and mid-week joins (spec 2026-11-25).
 import { describe, expect, it } from 'vitest';
 import { ensureWeek } from '../src/league';
+import type { PodiumPayout } from '../src/gym-room';
 import { addPlayer, fixture } from './sets-fixture';
 
 const HOUR = 3_600_000;
@@ -80,5 +81,54 @@ describe('ensureWeek', () => {
     t.xp('busy', 10, LAST_MON + DAY);
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR);
     expect(t.rows(THIS_MON).map((r) => r.user_id)).toEqual(['busy']);
+  });
+});
+
+describe('ensureWeek podium payout', () => {
+  const pay = (userId: string, xp = 20): PodiumPayout => ({ userId, regionId: 'r1', tier: 'CORE', place: 1, xp });
+  const seedWeek = () => {
+    const t = setup(['u1', 'u2']);
+    for (const u of ['u1', 'u2']) t.row(u, LAST_MON, 0);
+    t.xp('u1', 40, LAST_MON + DAY);
+    t.xp('u2', 30, LAST_MON + DAY);
+    return t;
+  };
+  const ledger = (t: ReturnType<typeof setup>) =>
+    t.f.db.prepare("select id, user_id, gym_id, xp, kind, ref_id, created_at from xp_ledger where kind = 'podium' order by id").all() as Record<string, unknown>[];
+
+  it('a closing week pays podium XP before ranking, and it changes who goes up', async () => {
+    const t = seedWeek();
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u2')]);
+    expect(t.rows(LAST_MON).map((r) => [r.user_id, r.final_rank, r.final_veks])).toEqual([['u1', 2, 40], ['u2', 1, 50]]);
+  });
+
+  it('podium rows are dated endsAt - 1 with the deterministic id and ref_id', async () => {
+    const t = seedWeek();
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u2')]);
+    const ref = `podium:sst:${LAST_MON}:r1:CORE:1`;
+    expect(ledger(t)).toEqual([{ id: `${ref}:u2`, user_id: 'u2', gym_id: 'sst', xp: 20, kind: 'podium', ref_id: ref, created_at: THIS_MON - 1 }]);
+  });
+
+  it('ensureWeek run twice, or two in parallel, pays each podium once', async () => {
+    const t = seedWeek();
+    const podiums = async () => [pay('u2')];
+    await Promise.all([ensureWeek(t.db, 'sst', THIS_MON + HOUR, podiums), ensureWeek(t.db, 'sst', THIS_MON + HOUR, podiums)]);
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, podiums);
+    expect(ledger(t)).toHaveLength(1);
+  });
+
+  it('with no podiums function, the close behaves as before', async () => {
+    const t = seedWeek();
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR);
+    expect(ledger(t)).toHaveLength(0);
+    expect(t.rows(LAST_MON).map((r) => [r.user_id, r.final_veks])).toEqual([['u1', 40], ['u2', 30]]);
+  });
+
+  it('a podiums call that throws leaves the week open for the next tick', async () => {
+    const t = seedWeek();
+    await expect(ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    expect(t.rows(LAST_MON).every((r) => r.result === null)).toBe(true);
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u2')]);
+    expect(t.rows(LAST_MON).map((r) => r.final_veks)).toEqual([40, 50]);
   });
 });
