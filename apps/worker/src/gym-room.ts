@@ -8,6 +8,8 @@ import type { Env } from './index';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
 
 const ALARM_MS = 15 * 60_000;
+/** Bump when the saved territory's shape changes (2: areas carry `ranked`), so old saves rebuild on load. */
+const TERRITORY_FORMAT = 2;
 const MAX_SOCKETS = 500;
 const STANDINGS_SHOWN = 5;
 const CREWS_TTL_MS = 60_000;
@@ -119,8 +121,11 @@ export class GymRoom extends DurableObject<Env> {
         this.territory = (await this.storage.get<TerritoryState>('t')) ?? null;
         this.prevHolders = new Map(Object.entries((await this.storage.get<Record<string, string>>('prev')) ?? {}));
         this.snapWeek = (await this.storage.get<number>('snapWeek')) ?? null;
-        // A cache from before territory existed: build it once.
-        if (!this.territory) await this.recompute(true);
+        // A cache from before territory existed, or saved in an older shape: build it once.
+        if (!this.territory || (await this.storage.get<number>('tf')) !== TERRITORY_FORMAT) {
+          this.territory = null;
+          await this.recompute(true);
+        }
       } else {
         await this.recompute(true, exclude);
       }
@@ -333,7 +338,7 @@ export class GymRoom extends DurableObject<Env> {
       this.territoryShape = shape;
       const t = await this.computeTerritory(scored, x, now);
       if (JSON.stringify(t.state) !== JSON.stringify(this.territory)) {
-        await this.storage.put({ t: t.state, prev: Object.fromEntries(t.prev) });
+        await this.storage.put({ t: t.state, tf: TERRITORY_FORMAT, prev: Object.fromEntries(t.prev) });
         this.territory = t.state;
         this.territoryChanged = true;
       }

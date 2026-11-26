@@ -341,6 +341,21 @@ describe('GymRoom territory', () => {
     expect(await noDb.getState()).toEqual(before);
   });
 
+  it('a territory saved in an older format (no ranked) is rebuilt on load', async () => {
+    twoWallArea();
+    const first = room();
+    await send(first, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    const want = (area(await base(first)) as unknown as { ranked: string[] }).ranked;
+    expect(want).toHaveLength(2);
+    // What a room saved before `ranked` existed looks like: no format marker, no ranked.
+    const old = structuredClone(storage.data.get('t')) as { territory: { areas: { ranked?: string[] }[] }[] };
+    for (const t of old.territory) for (const a of t.areas) delete a.ranked;
+    storage.data.set('t', old);
+    storage.data.delete('tf');
+    const a = area(await base(room()));
+    expect((a as unknown as { ranked: string[] }).ranked).toEqual(want);
+  });
+
   it('counts a crew as one side, named by the crew', async () => {
     twoWallArea();
     db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
