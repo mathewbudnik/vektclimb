@@ -154,7 +154,7 @@ describe('POST /api/log: scoring a send', () => {
     const body = await log(cookie, [s]);
     expect(body.rejected).toEqual([]);
     expect(body.accepted).toEqual([
-      { clientId: s.clientId, ascentId: expect.any(String), points: 100, kind: 'at', countsForTerritory: true },
+      { clientId: s.clientId, ascentId: expect.any(String), points: 100, kind: 'at', countsForTerritory: true, xp: 10 },
     ]);
     expect(body.tier).toEqual({ tier: 'BASE', provisional: true });
     expect(ascent(s.clientId)).toMatchObject({
@@ -410,11 +410,13 @@ describe('Review Focus: the client clock is wrong', () => {
 
 describe('open hours (gym timezone)', () => {
   it('a send outside hours, evaluated in Chicago time, earns no territory', async () => {
-    const { cookie } = await player();
+    const { cookie, id } = await player();
     // Wednesday 05:30 CST = 11:30 UTC: closed, though 11:30 UTC "looks" open.
     vi.setSystemTime(Date.UTC(2026, 10, 18, 11, 30));
     const body = await log(cookie, [send('v1', { tappedAt: Date.UTC(2026, 10, 18, 11, 30) })]);
-    expect(body.accepted[0]).toMatchObject({ points: 0, countsForTerritory: false, reason: 'outside_hours' });
+    // The answer says what XP was granted (10 outside hours too), so the tick moment can show it.
+    expect(body.accepted[0]).toMatchObject({ points: 0, countsForTerritory: false, reason: 'outside_hours', xp: 10 });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(1);
   });
 
   it('outside_hours beats unverified', async () => {

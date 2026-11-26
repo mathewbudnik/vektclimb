@@ -67,7 +67,9 @@ type Props = {
   /** The log's POST settled (any outcome): the map refetches the layers and retires a flood that was only a prediction. */
   onSettled?: (wallId: string, status: LogOutcome['status']) => void;
   /** LOG pressed: what the tick moment celebrates once the map's reaction has played. */
-  onLogged?: (run: Omit<TickRun, 'id'>) => void;
+  onLogged?: (run: Omit<TickRun, 'id'>) => number;
+  /** The server's answer for that log (or that it's queued or failed): the tick moment's numbers come from it. */
+  onTickOutcome?: (id: number, outcome: LogOutcome) => void;
 };
 
 const fmtDate = (ms: number) =>
@@ -125,7 +127,7 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled, onLogged }: Props) {
+export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -191,6 +193,7 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, ban
         onPayoff={onPayoff}
         onSettled={onSettled}
         onLogged={onLogged}
+        onTickOutcome={onTickOutcome}
         titleId={titleId}
         onDragStart={(e) => !wide && drag.start(e)}
       />
@@ -268,6 +271,7 @@ function SheetContent({
   onPayoff,
   onSettled,
   onLogged,
+  onTickOutcome,
   titleId,
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
@@ -314,14 +318,13 @@ function SheetContent({
       viewer,
     });
     onPayoff(wall.id, points, prediction);
-    onLogged?.({
+    const tickId = onLogged?.({
       wallId: wall.id,
       wallName: wall.name,
       tierLabel: tier.charAt(0) + tier.slice(1).toLowerCase(),
       sends: picks.length,
       flashes: picks.filter((x) => x.isFlash).length,
-      points,
-      xp: picks.length * DEFAULT_CONFIG.xpPerSend,
+      startedAt: tappedAt,
       level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
     });
     setMarks({});
@@ -333,6 +336,7 @@ function SheetContent({
       picks.map(({ climb, isFlash }) => ({ clientId: crypto.randomUUID(), climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
     ).catch(() => ({ status: 'failed' }) as const);
     onSettled?.(wall.id, outcome.status);
+    if (tickId !== undefined) onTickOutcome?.(tickId, outcome);
     setResult(
       outcome.status === 'synced'
         ? // The server's number replaces the prediction, quietly.

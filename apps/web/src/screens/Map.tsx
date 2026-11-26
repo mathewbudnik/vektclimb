@@ -7,6 +7,7 @@ import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import type { PayoffRun } from '../log/Payoff';
 import { TickMoment, type TickRun } from '../log/TickMoment';
+import type { LogOutcome } from '../log/useLogQueue';
 import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
@@ -83,7 +84,14 @@ export function MapScreen() {
   const pendingTick = useRef<TickRun | null>(null);
   const tickSeq = useRef(0);
   const onLogged = useCallback((run: Omit<TickRun, 'id'>) => {
-    pendingTick.current = { ...run, id: ++tickSeq.current };
+    const id = ++tickSeq.current;
+    pendingTick.current = { ...run, id };
+    return id;
+  }, []);
+  /** The server's answer for a log: the tick moment shows its numbers, whether it is up yet or still waiting for the payoff. */
+  const onTickOutcome = useCallback((id: number, outcome: LogOutcome) => {
+    if (pendingTick.current?.id === id) pendingTick.current = { ...pendingTick.current, outcome };
+    setTick((t) => (t?.id === id ? { ...t, outcome } : t));
   }, []);
   const onContinue = useCallback(() => setTick(null), []);
   const startPayoff = useCallback(
@@ -327,6 +335,7 @@ export function MapScreen() {
               onPayoff={startPayoff}
               onSettled={onSettled}
               onLogged={onLogged}
+              onTickOutcome={onTickOutcome}
             />
           )}
         </AnimatePresence>

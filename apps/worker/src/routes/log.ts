@@ -73,6 +73,8 @@ type StoredRow = {
   counts_for_territory: number;
   reason: LogReason | null;
   grade_numeric: number | null;
+  /** The XP this send was paid, 0 when none (a repeat, or its climb was paid before). */
+  xp: number;
 };
 
 /** What GymRoom.applyAscents receives: the engine's ascent plus its hold. */
@@ -97,7 +99,7 @@ async function gradesOfSets(db: D1Database, setIds: string[]): Promise<Map<strin
  * territory itself come later, in scoreLayers), 0 for repeats and for sends that don't count.
  */
 function resultOf(
-  row: Pick<StoredRow, 'id' | 'client_id' | 'is_flash' | 'is_repeat' | 'tier_at_send' | 'counts_for_territory' | 'reason' | 'grade_numeric'>,
+  row: Pick<StoredRow, 'id' | 'client_id' | 'is_flash' | 'is_repeat' | 'tier_at_send' | 'counts_for_territory' | 'reason' | 'grade_numeric' | 'xp'>,
   cfg: GymConfig,
   /** The graded climbs on the send's wall-set: they decide its stand-in tier (as GymRoom's scoring does). */
   setGrades: number[],
@@ -113,7 +115,7 @@ function resultOf(
     kind = p.kind;
     if (counts) points = p.points; // `held` still counts (later): nominal points
   }
-  return { clientId: row.client_id, ascentId: row.id, points, kind, countsForTerritory: counts, ...(reason && { reason }) };
+  return { clientId: row.client_id, ascentId: row.id, points, kind, countsForTerritory: counts, xp: row.xp, ...(reason && { reason }) };
 }
 
 /**
@@ -141,7 +143,8 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const { results: stored } = await db
     .prepare(
       `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
-              a.reason, c.grade_numeric
+              a.reason, c.grade_numeric,
+              COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
     )
     .bind(...sends.map((s) => s.clientId))
@@ -248,7 +251,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
         before.tier, now, effectiveAt, geoStatus, s.geo ? JSON.stringify(s.geo) : null, holdUntil, counts ? 1 : 0, reason,
       ),
     );
+    let xp = 0;
     if (!isRepeat && !xpGiven.has(climb.id)) {
+      xp = cfg.xpPerSend;
       statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now, climb.id));
       xpGiven.add(climb.id);
     }
@@ -280,6 +285,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
           counts_for_territory: counts ? 1 : 0,
           reason,
           grade_numeric: climb.grade_numeric,
+          xp,
         },
         cfg,
         setGrades.get(climb.set_id) ?? [],

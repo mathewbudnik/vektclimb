@@ -14,7 +14,7 @@ const json = (r: Route, body: unknown, status = 200) =>
 async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
   const posts: LogRequest[] = [];
   /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
-  const net = { offline: false, user: 'u1', status: 200 };
+  const net = { offline: false, user: 'u1', status: 200, closed: false };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1 }));
   await page.route('**/api/me', (r) =>
@@ -36,14 +36,18 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
     const req = r.request().postDataJSON() as LogRequest;
     posts.push(req);
     const res: LogResponse = {
-      accepted: req.sends.map((s) => ({
-        clientId: s.clientId,
-        ascentId: `a-${s.clientId}`,
-        points: s.geo ? 100 : 0,
-        kind: 'at',
-        countsForTerritory: Boolean(s.geo),
-        ...(s.geo ? {} : { reason: 'unverified' as const }),
-      })),
+      accepted: req.sends.map((s) => {
+        const counts = Boolean(s.geo) && !net.closed;
+        return {
+          clientId: s.clientId,
+          ascentId: `a-${s.clientId}`,
+          points: counts ? 100 : 0,
+          kind: 'at' as const,
+          countsForTerritory: counts,
+          xp: 10, // paid whether or not the send counts for territory
+          ...(counts ? {} : { reason: net.closed ? ('outside_hours' as const) : ('unverified' as const) }),
+        };
+      }),
       rejected: [],
       tier: { tier: 'BASE', provisional: true },
     };
@@ -87,6 +91,56 @@ test.describe('geolocation granted at the gym', () => {
     expect(posts[0]!.sends).toHaveLength(2);
     expect(posts[0]!.sends[0]!.geo).toMatchObject({ lat: SST.latitude, lng: SST.longitude });
     await expect(sheet.locator('[data-log-notice]')).toHaveCount(0);
+  });
+});
+
+// The tick moment shows only what the server answered: points when sends count, the reason when none do,
+// and no number at all while offline.
+test.describe('the tick moment is honest about the outcome', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+  const moment = (page: Page) => page.locator('[data-tick-moment]');
+
+  test('all counting: points, XP and climbs from the server', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).getByRole('heading')).toHaveText('Climbs logged!', { timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-tile="Points"]')).toContainText('+200');
+    await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20');
+    await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
+    await expect(moment(page).locator('[data-tick-note]')).toHaveCount(0);
+  });
+
+  test('outside hours: no points, the reason, still celebrates the log', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.closed = true;
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).getByRole('heading')).toHaveText('Climbs logged!', { timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
+    await expect(moment(page).locator('[data-tick-note]')).toHaveText(
+      'Saved to your history. The gym’s closed, so these don’t count for territory.',
+    );
+    await expect(moment(page).locator('[data-tick-tile="Points"]')).toHaveCount(0);
+    await expect(moment(page).locator('[data-tick-tile="XP"]')).toHaveCount(0);
+    await expect(moment(page).locator('[data-tick-level]')).toHaveCount(0);
+    await expect(moment(page)).not.toContainText('+');
+  });
+
+  test('offline: saved, counts once synced, no points number', async ({ page, context }) => {
+    const { net } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await context.setOffline(true);
+    net.offline = true;
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-status="queued"]')).toHaveText('Saved, counts once synced.', { timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
+    await expect(moment(page).locator('[data-tick-tile="Points"]')).toHaveCount(0);
+    await expect(moment(page).locator('[data-tick-tile="XP"]')).toHaveCount(0);
+    await expect(moment(page)).not.toContainText('+');
   });
 });
 

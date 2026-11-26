@@ -272,6 +272,8 @@ export const LogResponseSchema = z.object({
       kind: z.enum(['at', 'flash', 'stretch', 'warmup', 'repeat', 'ungraded']),
       countsForTerritory: z.boolean(),
       reason: z.enum(LOG_REASONS).optional(),
+      /** XP this send was granted (once per climb per set, whether or not it counts for territory). Absent on a replayed answer. */
+      xp: z.number().optional(),
     }),
   ),
   /** Not saved. `rate_limited` sends stay queued on the client and retry later. */

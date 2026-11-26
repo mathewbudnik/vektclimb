@@ -4,6 +4,8 @@
 import { animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { haptic } from '../design/haptics';
+import { TICK_WAIT_MS, tickView } from './tickView';
+import type { LogOutcome } from './useLogQueue';
 
 export type TickRun = {
   id: number;
@@ -12,9 +14,10 @@ export type TickRun = {
   tierLabel: string;
   sends: number;
   flashes: number;
-  /** Predicted at LOG from the local engine; the server's number shows on the sheet after sync. */
-  points: number;
-  xp: number;
+  /** When LOG was pressed: the wait for the server's answer counts from here. */
+  startedAt: number;
+  /** The server's answer, once it has one. Points and XP show only from it, never from the local prediction. */
+  outcome?: LogOutcome;
   /** Level and XP before this log, when the profile is loaded. */
   level?: { level: number; xp: number; xpToNext: number };
 };
@@ -63,11 +66,21 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
     if (!reduced) haptic('commit');
   }, [reduced]);
 
-  const headline = run.flashes === run.sends ? (run.sends === 1 ? 'Flashed it!' : 'All flashed!') : run.sends === 1 ? 'Climb logged!' : 'Climbs logged!';
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (run.outcome) return;
+    const t = setTimeout(() => setWaited(true), Math.max(0, TICK_WAIT_MS - (Date.now() - run.startedAt)));
+    return () => clearTimeout(t);
+  }, [run.outcome, run.startedAt]);
+  const view = tickView(run.outcome, waited);
+  const synced = view.kind === 'synced' ? view : null;
+
+  const headline = view.kind === 'failed' ? 'Not saved' : run.flashes === run.sends ? (run.sends === 1 ? 'Flashed it!' : 'All flashed!') : run.sends === 1 ? 'Climb logged!' : 'Climbs logged!';
   const lvl = run.level;
+  const xp = synced?.xp ?? 0;
   const before = lvl ? Math.min(1, lvl.xp / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
-  const after = lvl ? Math.min(1, (lvl.xp + run.xp) / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
-  const levelUp = lvl ? run.xp >= lvl.xpToNext : false;
+  const after = lvl ? Math.min(1, (lvl.xp + xp) / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
+  const levelUp = lvl ? xp >= lvl.xpToNext : false;
 
   return (
     <motion.div
@@ -103,23 +116,49 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
           </p>
         </div>
 
-        <div className="flex w-full gap-3">
-          <Tile label="Points" color="var(--indigo)" index={0} still={reduced}>
-            <CountUp to={run.points} prefix="+" run={!reduced} />
-          </Tile>
-          <Tile label="XP" color="#E0A800" index={1} still={reduced}>
-            <CountUp to={run.xp} prefix="+" run={!reduced} />
-          </Tile>
-          <Tile label="Climbs" color="var(--fg)" index={2} still={reduced}>
-            <CountUp to={run.sends} run={!reduced} />
-          </Tile>
-        </div>
+        {view.kind === 'saving' && (
+          <p data-tick-status="saving" role="status" className="h-[88px] pt-8 text-[16px] text-fg-muted">
+            Saving…
+          </p>
+        )}
+        {view.kind === 'failed' && (
+          <p data-tick-status="failed" className="text-center text-[16px] text-fg-muted">
+            This didn’t save. Check the wall sheet and tap them again.
+          </p>
+        )}
+        {(view.kind === 'queued' || synced) && (
+          <div className="flex w-full gap-3" data-tick-tiles>
+            {synced?.points != null && (
+              <Tile label="Points" color="var(--indigo)" index={0} still={reduced}>
+                <CountUp to={synced.points} prefix="+" run={!reduced} />
+              </Tile>
+            )}
+            {synced?.xp != null && (
+              <Tile label="XP" color="#E0A800" index={1} still={reduced}>
+                <CountUp to={synced.xp} prefix="+" run={!reduced} />
+              </Tile>
+            )}
+            <Tile label="Climbs" color="var(--fg)" index={2} still={reduced}>
+              <CountUp to={synced ? synced.climbs : run.sends} run={!reduced} />
+            </Tile>
+          </div>
+        )}
+        {view.kind === 'queued' && (
+          <p data-tick-status="queued" className="text-center text-[16px] text-fg-muted">
+            Saved, counts once synced.
+          </p>
+        )}
+        {synced?.note && (
+          <p data-tick-note className="text-center text-[16px] text-fg-muted">
+            {synced.note}
+          </p>
+        )}
 
-        {lvl && (
+        {lvl && synced?.xp != null && (
           <div className="flex w-full flex-col gap-2" data-tick-level>
             <div className="flex justify-between text-[14px] font-bold">
               <span>Level {levelUp ? lvl.level + 1 : lvl.level}</span>
-              <span className="text-fg-muted">{levelUp ? 'Level up!' : `${Math.max(0, lvl.xpToNext - run.xp)} XP to next`}</span>
+              <span className="text-fg-muted">{levelUp ? 'Level up!' : `${Math.max(0, lvl.xpToNext - xp)} XP to next`}</span>
             </div>
             <div className="h-3 w-full overflow-hidden rounded-full bg-hair">
               <motion.div

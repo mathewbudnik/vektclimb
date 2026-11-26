@@ -16,7 +16,7 @@ Lap 0 audits the current flow against `bar.md` and fills in its items.
 
 ## 1. Log a climb (Strava kudos + Duolingo "one lesson counts")
 - [x] **Lap 0 audit (390 px, signed in, online).** Done at 03:50. Offline, signed out and desktop are still to do (next item).
-- [ ] **Bug: the tick moment over-promises.** Logged outside gym hours, it celebrated "+220 points, +20 XP", then the sheet said "Outside hours… no territory" and "+0". The celebration must show the honest outcome. When the gym is closed or the send won't count, show what was saved and why, and no points. Check whether XP is really granted outside hours, and show only what the server grants. Shots: `shots/01-*`.
+- [x] **Bug: the tick moment over-promises.** Fixed lap 3. Logged outside gym hours, it celebrated "+220 points, +20 XP", then the sheet said "Outside hours… no territory" and "+0". The celebration must show the honest outcome. When the gym is closed or the send won't count, show what was saved and why, and no points. Check whether XP is really granted outside hours, and show only what the server grants. Shots: `shots/01-*`.
 - [ ] **Bug: a flash shows as "Sent" after logging.** I flashed V0 Purple, and after sync the row read "Sent".
 - [ ] **Bug: "You" in the wall sheet is the old cobalt blue, not indigo `#6F00FF`.** Indigo means yours. Grep for other cobalt uses of "you". Shot: `shots/02-*`.
 - [ ] **Consistency: the wall sheet says "Tier 1, this month"** while the map chips say "Base V0–2". Use the tier name ("Base, this month").
