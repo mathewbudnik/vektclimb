@@ -50,7 +50,7 @@ test('planes carry no blur or glow', async ({ page }) => {
 test('the board shows the rule line, the zone lines and your pass line', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
-  await expect(page.getByRole('heading', { name: 'Gold league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
   await expect(page.locator('[data-countdown]')).toHaveText('3 days left');
   await expect(page.locator('[data-rule]')).toHaveText('Top 4 go up to Platinum');
   await expect(page.locator('[data-row]')).toHaveCount(12);
@@ -72,10 +72,10 @@ test('the board shows the rule line, the zone lines and your pass line', async (
 test("tapping a floor loads that floor's board", async ({ page }) => {
   await serve(page, true, (q) => (q.floor === '3' ? board({ floor: 3, rows: rows(8, null), up: 2, down: 2 }) : board()));
   await page.goto('/stack');
-  await expect(page.getByRole('heading', { name: 'Gold league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
   await page.locator('[data-plane="3"] [data-hit]').click();
   await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('heading', { name: 'Platinum league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
   await expect(page.locator('[data-rule]')).toHaveText('Top 2 go up to Diamond');
   await expect(page.locator('[data-me-row]')).toHaveCount(0);
 });
@@ -96,7 +96,7 @@ test('signed out shows Bronze with the join line and no you-row', async ({ page 
   await serve(page, false, () => board({ floor: 0, up: 8, down: 0, rows: rows(12, null), me: null }));
   await page.goto('/stack');
   await expect(page.locator('[data-plane="0"]')).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('heading', { name: 'Bronze league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bronze', exact: true })).toBeVisible();
   await expect(page.locator('[data-me-row]')).toHaveCount(0);
   await expect(page.locator('[data-zone="down"]')).toHaveCount(0);
   await expect(page.getByText('Log a climb to join the league')).toBeVisible();
@@ -191,9 +191,9 @@ test('the week result shows once, Continue posts seen and reveals the board', as
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(seen).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Platinum league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Platinum league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -212,7 +212,7 @@ test('the floor row: big buttons, yours marked, and a picked floor is in full in
   await pick.click();
   await expect(pick).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('heading', { name: 'Platinum league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
   await expect.poll(() => page.locator('[data-plane="3"] g[opacity]').first().getAttribute('opacity')).toBe('1');
   await expect(page.locator('[data-plane="4"] g[opacity="0.35"]')).toHaveCount(1);
 });
@@ -221,7 +221,7 @@ test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stac
   await serve(page, true, (q) => board({ floor: Number(q.floor ?? 5), me: { floor: 5, maxFloor: 5, rank: 6 } }));
   await page.goto('/stack');
   await expect(page.locator('[data-plane]')).toHaveCount(9);
-  await expect(page.getByRole('heading', { name: 'Spectre league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeVisible();
   await page.waitForTimeout(800);
   // The longest label sits inside the label column, left of every slab.
   const label = await page.locator('[data-plane="7"] text').first().boundingBox();
@@ -250,7 +250,7 @@ test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stac
   // The stack and the board header both sit in the first viewport.
   await expect(page.locator('[data-plane="0"]')).toBeInViewport();
   await expect(page.locator('[data-plane="8"]')).toBeInViewport();
-  await expect(page.getByRole('heading', { name: 'Spectre league' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeInViewport();
 });
 
 test('opening Divisions asks for at most three floor boards', async ({ page }) => {
@@ -260,7 +260,7 @@ test('opening Divisions asks for at most three floor boards', async ({ page }) =
     return board({ floor: Number(q.floor ?? 5), me: { floor: 5, maxFloor: 5, rank: 6 } });
   });
   await page.goto('/stack');
-  await expect(page.getByRole('heading', { name: 'Spectre league' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeVisible();
   await page.waitForTimeout(800);
   const floors = [...asked].filter((f) => f !== 'viewer');
   expect(floors.sort()).toEqual(['4', '6']); // floor 5 is the viewer's own board, asked with no floor

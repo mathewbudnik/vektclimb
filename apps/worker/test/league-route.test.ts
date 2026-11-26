@@ -67,7 +67,7 @@ describe('league route', () => {
     expect(b.me).toBeNull();
     expect(b.floor).toBe(1);
     expect(b.rows.map((r) => [r.rank, r.userId, r.veks])).toEqual([[1, 'p3', 40], [2, 'p2', 20]]);
-    expect(b.floors).toEqual(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Sleepwalker', 'Alphane']);
+    expect(b.floors).toEqual(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Terranova', 'Alphane']);
     expect(b.endsAt).toBe(THIS_MON + 7 * DAY);
     expect((await board()).floor).toBe(0);
   });

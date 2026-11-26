@@ -1,10 +1,17 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
-import { StyleConfigSchema, STYLE_NAMES, type Me, type Profile, type StyleName } from '@vekt/shared';
+import {
+  StyleConfigSchema,
+  STYLE_NAMES,
+  type Me,
+  type Profile,
+  type StyleName,
+} from '@vekt/shared';
+import { rank, weekOf } from '@vekt/engine';
 import { Hono } from 'hono';
 import * as z from 'zod';
 import { DisplayName, requirePlayer, requireUser } from '../auth';
 import { gradeBadges } from '../grade';
-import { gymLeague } from '../league';
+import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
 
 const GYM_SLUG = 'sst'; // pilot: one gym
@@ -125,7 +132,7 @@ meRoutes.get('/profile', async (c) => {
   const cfg = parsedStyles.success ? parsedStyles.data : { byTag: {}, byWall: {} };
   const byTag = new Map(Object.entries(cfg.byTag).map(([k, v]) => [k.trim().toLowerCase(), v]));
 
-  const [xpRow, sends, banners, faNames, faRights, history] = await Promise.all([
+  const [xpRow, sends, banners, faNames, faRights, history, leagueHist, podiumRow] = await Promise.all([
     db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE user_id = ? AND gym_id = ?').bind(u.id, gym.id).first<{ xp: number }>(),
     // One row per unique climb: counting, verified-for-territory, not held.
     db
@@ -173,6 +180,11 @@ meRoutes.get('/profile', async (c) => {
       )
       .bind(u.id, gym.id)
       .all<{ set_id: string; wall: string; tier: Tier; xp: number; at: number; champion: number; recap: number }>(),
+    db
+      .prepare('SELECT week_start, floor, group_no, result, final_veks FROM league_members WHERE gym_id = ? AND user_id = ? ORDER BY week_start ASC')
+      .bind(gym.id, u.id)
+      .all<{ week_start: number; floor: number; group_no: number; result: 'up' | 'stay' | 'down' | null; final_veks: number | null }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM xp_ledger WHERE user_id = ? AND gym_id = ? AND kind = 'podium'").bind(u.id, gym.id).first<{ n: number }>(),
   ]);
 
   const styles = Object.fromEntries(STYLE_NAMES.map((s) => [s, 0])) as Record<StyleName, number>;
@@ -197,6 +209,54 @@ meRoutes.get('/profile', async (c) => {
     return n > 0 ? [`${s} ${ROMAN[n - 1]}`] : [];
   });
 
+  const gLeague = await gymLeague(db, gym.id);
+  const topFloor = (gLeague?.L.floors.length ?? 9) - 1;
+  const curWeek = gLeague ? weekOf(Date.now(), gLeague.tz) : null;
+  const curRow = curWeek ? leagueHist.results.find((r) => r.week_start === curWeek.start) : undefined;
+  const latest = leagueHist.results.at(-1);
+  const curFloor = Math.min(
+    topFloor,
+    Math.max(
+      0,
+      curRow?.floor ?? (latest ? latest.floor + (latest.result === 'up' ? 1 : latest.result === 'down' ? -1 : 0) : 0),
+    ),
+  );
+  let maxFloor = curFloor;
+  let promotions = 0;
+  for (const r of leagueHist.results) {
+    if (r.result === 'up') promotions += 1;
+    maxFloor = Math.max(maxFloor, Math.min(topFloor, r.floor + (r.result === 'up' ? 1 : 0)));
+  }
+  const podiumCount = Number(podiumRow?.n ?? 0);
+  let veksThisWeek = 0;
+  let myRank: number | null = null;
+  let floorPlayers = 0;
+  let totalPlayers = 0;
+  if (curWeek) {
+    const [peerRows, totalRow, floorRow] = await Promise.all([
+      curRow
+        ? db
+            .prepare('SELECT user_id FROM league_members WHERE gym_id = ? AND week_start = ? AND floor = ? AND group_no = ?')
+            .bind(gym.id, curWeek.start, curRow.floor, curRow.group_no)
+            .all<{ user_id: string }>()
+        : Promise.resolve({ results: [] as { user_id: string }[] }),
+      db.prepare('SELECT COUNT(*) AS n FROM league_members WHERE gym_id = ? AND week_start = ?').bind(gym.id, curWeek.start).first<{ n: number }>(),
+      db
+        .prepare('SELECT COUNT(*) AS n FROM league_members WHERE gym_id = ? AND week_start = ? AND floor = ?')
+        .bind(gym.id, curWeek.start, curFloor)
+        .first<{ n: number }>(),
+    ]);
+    floorPlayers = Number(floorRow?.n ?? 0);
+    totalPlayers = Number(totalRow?.n ?? 0);
+    if (curRow && peerRows.results.length > 0) {
+      const peerIds = peerRows.results.map((r) => r.user_id);
+      const sc = await standings(db, gym.id, curWeek.start, curWeek.endsAt, peerIds);
+      const ordered = rank(peerIds.map((id) => ({ userId: id, veks: sc.get(id)?.veks ?? 0, reachedAt: sc.get(id)?.reachedAt ?? Infinity })));
+      myRank = ordered.findIndex((s) => s.userId === u.id) + 1 || null;
+      veksThisWeek = sc.get(u.id)?.veks ?? 0;
+    }
+  }
+
   const xp = Number(xpRow?.xp ?? 0);
   const profile: Profile = {
     ...levelOf(xp),
@@ -210,6 +270,16 @@ meRoutes.get('/profile', async (c) => {
     history: history.results.map((h) => ({
       setId: h.set_id, wall: h.wall, tier: h.tier, xp: Number(h.xp), champion: h.champion === 1, recap: h.recap === 1, at: h.at,
     })),
+    division: {
+      floor: curFloor,
+      maxFloor,
+      rank: myRank,
+      veksThisWeek,
+      promotions,
+      podiums: podiumCount,
+      floorPlayers,
+      totalPlayers,
+    },
   };
   c.header('Cache-Control', 'private, no-store');
   return c.json(profile);

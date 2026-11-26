@@ -197,6 +197,8 @@ export const LeagueRowSchema = z.object({
   veks: z.number().int(),
   /** Last week only: where the row went. Null this week. */
   result: LeagueResultSchema.nullable(),
+  /** Career peak floor reached by this climber (0..8). Optional on older fixtures. */
+  maxFloor: z.number().int().optional(),
 });
 
 export const LeagueBoardSchema = z.object({
@@ -210,6 +212,8 @@ export const LeagueBoardSchema = z.object({
   rows: z.array(LeagueRowSchema),
   /** Null when signed out or not in the league yet. */
   me: z.object({ floor: z.number().int(), maxFloor: z.number().int(), rank: z.number().int().nullable() }).nullable(),
+  /** Count of active climbers on each floor at the gym (scarcity readout). Optional on older fixtures. */
+  tierCounts: z.array(z.number().int()).optional(),
   /** Last week's outcome, until the result screen is seen. */
   lastResult: z
     .object({
@@ -312,6 +316,18 @@ export const StyleConfigSchema = z.object({
   byWall: z.record(z.string(), StyleSchema),
 });
 
+export const DivisionProfileSchema = z.object({
+  floor: z.number().int(),
+  maxFloor: z.number().int(),
+  rank: z.number().int().nullable(),
+  veksThisWeek: z.number().int(),
+  promotions: z.number().int(),
+  podiums: z.number().int(),
+  floorPlayers: z.number().int(),
+  totalPlayers: z.number().int(),
+});
+export type DivisionProfile = z.infer<typeof DivisionProfileSchema>;
+
 export const ProfileSchema = z.object({
   level: z.number().int(),
   xp: z.number().int(),
@@ -334,6 +350,8 @@ export const ProfileSchema = z.object({
   history: z.array(
     z.object({ setId: z.string(), wall: z.string(), tier: TierSchema, xp: z.number().int(), champion: z.boolean(), recap: z.boolean(), at: z.number() }),
   ),
+  /** Active weekly division + permanent Peak. Optional on older fixtures. */
+  division: DivisionProfileSchema.optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
@@ -390,7 +408,16 @@ export const CrewMineSchema = z.object({
   inviteCode: z.string(),
   /** Layers held by members, summed across tiers. */
   score: z.number(),
-  members: z.array(z.object({ userId: z.string(), displayName: z.string(), held: z.number(), you: z.boolean() })),
+  members: z.array(
+    z.object({
+      userId: z.string(),
+      displayName: z.string(),
+      held: z.number(),
+      you: z.boolean(),
+      floor: z.number().int().optional(),
+      maxFloor: z.number().int().optional(),
+    }),
+  ),
   heldWalls: z.array(z.object({ wall: z.string(), tier: TierSchema, by: z.string() })),
   feed: z.array(CrewFeedItemSchema),
 });

@@ -84,7 +84,29 @@ leagueRoutes.get('/:slug/league', async (c) => {
           .bind(gym.id, week.start, floor, groupNo)
           .all<MemberRow & { display_name: string }>();
   const ids = members.map((m) => m.user_id);
-  const [scores, grades] = await Promise.all([standings(db, gym.id, week.start, week.endsAt, ids), gradeBadges(db, gym.id, ids, now, g.cfg)]);
+  const [scores, grades, peaks, floorCounts] = await Promise.all([
+    standings(db, gym.id, week.start, week.endsAt, ids),
+    gradeBadges(db, gym.id, ids, now, g.cfg),
+    ids.length
+      ? db
+          .prepare(
+            `SELECT user_id, MAX(floor + COALESCE(result = 'up', 0)) AS max_floor
+             FROM league_members WHERE gym_id = ? AND user_id IN (SELECT value FROM json_each(?))
+             GROUP BY user_id`,
+          )
+          .bind(gym.id, JSON.stringify(ids))
+          .all<{ user_id: string; max_floor: number }>()
+      : Promise.resolve({ results: [] as { user_id: string; max_floor: number }[] }),
+    db
+      .prepare('SELECT floor, COUNT(*) AS n FROM league_members WHERE gym_id = ? AND week_start = ? GROUP BY floor')
+      .bind(gym.id, week.start)
+      .all<{ floor: number; n: number }>(),
+  ]);
+  const peakOf = new Map(peaks.results.map((r) => [r.user_id, Math.min(top, Math.max(0, r.max_floor))]));
+  const tierCounts = Array.from({ length: g.L.floors.length }, () => 0);
+  for (const fc of floorCounts.results) {
+    if (fc.floor >= 0 && fc.floor < tierCounts.length) tierCounts[fc.floor] = Number(fc.n);
+  }
   const byId = new Map(members.map((m) => [m.user_id, m]));
   const order = last
     ? [...members].sort((a, b) => (a.final_rank ?? 1e9) - (b.final_rank ?? 1e9)).map((m) => m.user_id)
@@ -99,6 +121,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
       sends: scores.get(id)?.sends ?? 0,
       veks: last ? (m.final_veks ?? 0) : (scores.get(id)?.veks ?? 0),
       result: last ? m.result : null,
+      maxFloor: Math.max(floor, peakOf.get(id) ?? floor),
     };
   });
   const { up, down } = moves(rows.length, floor, g.L);
@@ -131,6 +154,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
     down,
     endsAt: cur.endsAt,
     rows,
+    tierCounts,
     me: user && myFloor != null ? { floor: myFloor, maxFloor: Math.max(myFloor, Math.min(top, stats?.max_floor ?? 0)), rank: myRank } : null,
     lastResult:
       minePrev?.result && minePrev.seen_at == null

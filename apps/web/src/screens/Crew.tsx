@@ -7,6 +7,7 @@ import { CREW_KEY, useCrew } from '../crew/useCrew';
 import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
 import { ApiError, createCrew, joinCrew, leaveCrew, postReaction, useMe, useRefreshMe } from '../session';
+import { DivisionCrest } from '../stack/DivisionCrest';
 import { Lede } from './Stage';
 
 const EMPTY_ROWS = 5;
@@ -293,11 +294,13 @@ function Roster({ crew }: { crew: CrewMine }) {
       <ul data-roster>
         {crew.members.map((m) => {
           const walls = wallsHeldBy(crew.heldWalls, m.displayName);
+          const crestFloor = m.maxFloor ?? m.floor;
           return (
           <li key={m.userId} className="flex min-h-12 items-center justify-between gap-3 border-t border-hair py-1.5">
-            <span className="truncate text-[20px] font-semibold lg:text-[24px]">
-              {m.displayName}
-              {m.you && <span className="ml-2 align-middle text-[14px] font-normal text-fg-muted">you</span>}
+            <span className="flex min-w-0 items-center gap-2.5 text-[20px] font-semibold lg:text-[24px]">
+              {crestFloor != null && <DivisionCrest floor={crestFloor} size={28} animated={false} />}
+              <span className="truncate">{m.displayName}</span>
+              {m.you && <span className="align-middle text-[14px] font-normal text-fg-muted">you</span>}
             </span>
             <span className={`${num} shrink-0 text-[16px] ${walls > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
           </li>

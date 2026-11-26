@@ -10,7 +10,11 @@ const PATTERNS: Record<HapticKind, number | number[]> = {
 
 export function haptic(kind: HapticKind): void {
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.vibrate === 'function' &&
+      (navigator.userActivation?.hasBeenActive ?? true)
+    ) {
       navigator.vibrate(PATTERNS[kind]);
     }
   } catch {

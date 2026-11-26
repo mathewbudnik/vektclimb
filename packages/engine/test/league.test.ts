@@ -25,7 +25,7 @@ describe('league', () => {
   });
 
   it('nine floors, Bronze to Alphane', () =>
-    expect(DEFAULT_LEAGUE.floors).toEqual(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Sleepwalker', 'Alphane']));
+    expect(DEFAULT_LEAGUE.floors).toEqual(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Terranova', 'Alphane']));
   it('a full group of 30 drops 5', () => expect(moves(30, 3, DEFAULT_LEAGUE).down).toBe(5));
   it('a group of 12 drops 2', () => expect(moves(12, 3, DEFAULT_LEAGUE).down).toBe(2));
   it('a group of 5 drops nobody', () => expect(moves(5, 3, DEFAULT_LEAGUE).down).toBe(0));

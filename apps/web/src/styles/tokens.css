@@ -162,6 +162,90 @@
       stroke-width: calc(var(--w) * 1.14);
     }
   }
+  .div-sheen {
+    animation: div-sheen 3.6s ease-in-out infinite;
+  }
+  @keyframes div-sheen {
+    0%, 58% {
+      transform: translateX(-150%) skewX(-24deg);
+      opacity: 0;
+    }
+    70% {
+      opacity: 0.78;
+    }
+    86%, 100% {
+      transform: translateX(190%) skewX(-24deg);
+      opacity: 0;
+    }
+  }
+  .div-float {
+    animation: div-float 2.6s ease-in-out infinite;
+  }
+  @keyframes div-float {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-2.8px);
+    }
+  }
+  .div-mote-a {
+    animation: div-mote 2.2s ease-out infinite;
+    transform-origin: 0px 0px;
+  }
+  .div-mote-b {
+    animation: div-mote 2.6s ease-out 0.75s infinite;
+    transform-origin: 0px 0px;
+  }
+  @keyframes div-mote {
+    0% {
+      transform: translateY(5px) scale(0.55);
+      opacity: 0;
+    }
+    30% {
+      opacity: 0.95;
+    }
+    100% {
+      transform: translateY(-12px) scale(1);
+      opacity: 0;
+    }
+  }
+  .div-twinkle {
+    animation: div-twinkle 2.2s ease-in-out infinite;
+    transform-origin: 0px 0px;
+  }
+  @keyframes div-twinkle {
+    0%, 100% {
+      transform: scale(0.55) rotate(0deg);
+      opacity: 0.35;
+    }
+    50% {
+      transform: scale(1.15) rotate(18deg);
+      opacity: 1;
+    }
+  }
+  .div-bolt-a {
+    animation: div-bolt-a 4.2s ease-in-out infinite alternate;
+  }
+  .div-bolt-b {
+    animation: div-bolt-b 5s ease-in-out infinite alternate;
+  }
+  @keyframes div-bolt-a {
+    0% {
+      opacity: 0.35;
+    }
+    100% {
+      opacity: 0.95;
+    }
+  }
+  @keyframes div-bolt-b {
+    0% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0.3;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

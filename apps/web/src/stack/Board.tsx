@@ -1,9 +1,10 @@
 // The league board, modelled on Duolingo's Leagues tab (header, rule line, ranked rows, promotion and
 // demotion zones, your row highlighted) with Strava's This week / Last week switch and pinned row.
-import type { GradeBadge, LeagueBoard, LeagueRow } from '@vekt/shared';
+import { divisionFrameStyle, divisionMeta, type GradeBadge, type LeagueBoard, type LeagueRow } from '@vekt/shared';
 import { countdown } from '@vekt/engine';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
+import { DivisionCrest } from './DivisionCrest';
 import { zoneOf } from './model';
 
 type Props = {
@@ -30,8 +31,9 @@ function Grade({ grade }: { grade: GradeBadge }) {
   );
 }
 
-function Row({ row, me, week }: { row: LeagueRow; me: boolean; week: 'this' | 'last' }) {
+function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: boolean; week: 'this' | 'last' }) {
   const medal = row.rank <= 3 ? MEDAL[row.rank - 1] : undefined;
+  const badgeFloor = row.maxFloor ?? floor;
   return (
     <div className="grid grid-cols-[2.25rem_1fr_auto] items-center gap-3 py-2.5">
       <span className="grid size-8 place-items-center text-[15px] font-bold tabular-nums" aria-label={`Rank ${row.rank}`}>
@@ -44,7 +46,10 @@ function Row({ row, me, week }: { row: LeagueRow; me: boolean; week: 'this' | 'l
         )}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-[16px] font-semibold">{me ? `${row.displayName} (you)` : row.displayName}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <DivisionCrest floor={badgeFloor} size={26} animated={false} />
+          <span className="truncate text-[16px] font-semibold">{me ? `${row.displayName} (you)` : row.displayName}</span>
+        </span>
         <span className="flex flex-wrap items-baseline gap-x-3">
           <Grade grade={row.grade} />
           <span className="text-[13px] text-fg-muted tabular-nums">
@@ -80,8 +85,10 @@ function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string })
 }
 
 export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Props) {
-  const { floors, floor, rows, up, down } = board;
-  const name = floors[floor] ?? '';
+  const { floors, floor, rows, up, down, tierCounts } = board;
+  const meta = divisionMeta(floor);
+  const floorPop = tierCounts?.[floor];
+  const name = floors[floor] ?? meta.name;
   const next = floors[floor + 1];
   const below = floors[floor - 1];
   const n = rows.length;
@@ -93,16 +100,30 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
 
   return (
     <div className="flex flex-col gap-3" data-board>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[22px] font-bold lg:text-[28px]">{name} league</h2>
+      <div
+        className="flex items-center justify-between gap-3 rounded-2xl p-3.5"
+        style={{
+          ...divisionFrameStyle(meta, 1.5),
+          color: meta.dark ? '#F5F4FA' : 'var(--fg)',
+        }}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <DivisionCrest floor={floor} size={60} animated canvasFx />
+          <div className="min-w-0">
+            <h2 className="truncate text-[22px] leading-tight font-bold lg:text-[26px]">{name}</h2>
+            <p className="mt-0.5 text-[13px] tabular-nums" style={{ opacity: 0.82 }}>
+              {[meta.tagline, floorPop != null ? `${floorPop} here` : ''].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        </div>
         {week === 'this' && (
-          <span data-countdown className="text-[15px] font-medium text-fg-muted tabular-nums">
+          <span data-countdown className="shrink-0 text-[14px] font-semibold tabular-nums" style={{ opacity: 0.88 }}>
             {countdown(left)}
           </span>
         )}
       </div>
       {week === 'this' && up > 0 && next && !alone && (
-        <p data-rule className="-mt-2 text-[15px] text-fg-muted">
+        <p data-rule className="text-[15px] text-fg-muted">
           Top {up} go up to {next}
         </p>
       )}
@@ -152,7 +173,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
                 data-zone-of={zone}
                 className={me ? 'sticky top-0 bottom-0 z-10 -mx-3 rounded-md bg-[color-mix(in_oklab,var(--ink-cobalt)_10%,var(--bg))] px-3' : 'border-b border-hair last:border-b-0'}
               >
-                <Row row={r} me={me} week={week} />
+                <Row row={r} floor={floor} me={me} week={week} />
                 {me && week === 'this' && ahead && (
                   <p data-pass className="-mt-1.5 pb-2 pl-12 text-[13px] text-fg-muted">
                     {ahead.veks - r.veks + 1} veks to pass {ahead.displayName}

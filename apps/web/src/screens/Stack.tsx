@@ -1,12 +1,14 @@
 // Divisions: the gym's weekly league (spec 2026-11-25). The nine league floors are 3D slabs of the
 // gym (Duolingo's league ladder); under them, the board for the floor in focus.
 import { DEFAULT_LEAGUE } from '@vekt/engine';
+import { divisionFrameStyle, divisionMeta } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
+import { DivisionCrest } from '../stack/DivisionCrest';
 import { Planes } from '../stack/Planes';
 import { LEAGUE_KEY, markLeagueSeen, useLeague, usePrefetchFloors } from '../stack/useLeague';
 import { WeekResult } from '../stack/WeekResult';
@@ -89,6 +91,8 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
     <div ref={row} role="group" aria-label="League floors" className="-mx-4 mb-4 flex gap-1 overflow-x-auto px-4 lg:-mx-1 lg:gap-0 lg:px-1">
       {floors.map((name, i) => {
         const on = i === focus;
+        const meta = divisionMeta(i);
+        const unlocked = i <= maxFloor;
         return (
           <button
             key={name}
@@ -96,12 +100,24 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
             data-floor-pick={i}
             aria-pressed={on}
             onClick={() => onPick(i)}
-            className={`vekt-press relative flex min-h-11 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-md px-3 text-[13px] lg:px-2 font-semibold ${
-              on ? 'bg-fg text-bg' : i <= maxFloor ? 'text-fg' : 'text-fg-muted'
+            style={
+              on
+                ? { ...divisionFrameStyle(meta, 2), color: meta.dark ? '#FFFFFF' : 'var(--fg)' }
+                : undefined
+            }
+            className={`vekt-press relative flex min-h-[50px] shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-2xl border px-3 py-1 text-[13px] leading-tight font-semibold lg:min-w-0 lg:flex-1 lg:px-0.5 lg:text-[13px] ${
+              on ? 'border-2' : unlocked ? 'border-transparent text-fg hover:bg-fg/5' : 'border-transparent text-fg-muted'
             }`}
           >
-            <span>{name}</span>
-            {i === mine && <span aria-label="Your floor" className={`mt-0.5 size-1.5 rounded-full ${on ? 'bg-bg' : 'bg-indigo'}`} />}
+            <DivisionCrest floor={i} size={27} animated={on} locked={false} className={!unlocked && !on ? 'opacity-70' : undefined} />
+            <span className="max-w-full truncate">{name}</span>
+            {i === mine && (
+              <span
+                aria-label="Your floor"
+                className="absolute top-1 right-1 size-1.5 rounded-full"
+                style={{ background: on && meta.dark ? '#FFFFFF' : 'var(--indigo)' }}
+              />
+            )}
           </button>
         );
       })}

@@ -62,7 +62,7 @@ describe('league', () => {
   const me = { id: 'u1', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'PRIME', provisional: false }, kaya: { linked: false }, crewId: null };
   it('parses a league board and a me with grade', () => {
     const board = {
-      gym: 'sst', week: 'this', floor: 2, floors: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Sleepwalker', 'Alphane'], up: 10, down: 7, endsAt: 1,
+      gym: 'sst', week: 'this', floor: 2, floors: ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Terranova', 'Alphane'], up: 10, down: 7, endsAt: 1,
       rows: [
         { rank: 1, userId: 'u2', displayName: 'Sam', grade, sends: 4, veks: 40, result: null },
         { rank: 2, userId: 'u1', displayName: 'Mat', grade: { consistent: null, hardest: null }, sends: 1, veks: 10, result: null },

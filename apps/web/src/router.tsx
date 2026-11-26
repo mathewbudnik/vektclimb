@@ -1,6 +1,6 @@
 import { Link, Outlet, createRootRoute, createRoute, createRouter, useRouterState } from '@tanstack/react-router';
 import { MotionConfig } from 'motion/react';
-import { useLayoutEffect } from 'react';
+import { Suspense, lazy, useLayoutEffect } from 'react';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { TabBar, themeForPath } from './design/TabBar';
@@ -11,6 +11,16 @@ import { LinkKayaScreen, OnboardingScreen } from './screens/Onboarding';
 import { ProfileScreen } from './screens/Profile';
 import { StackScreen } from './screens/Stack';
 import { TvScreen } from './tv/Tv';
+
+const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
+
+function MasteryProtoRoute() {
+  return (
+    <Suspense fallback={<div className="p-4 text-[15px] text-fg-muted">Loading prototype…</div>}>
+      <LazyMasteryProtoScreen />
+    </Suspense>
+  );
+}
 
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -68,6 +78,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: CrewScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
+  // Dev-only prototype gate; not shipped in production builds.
+  ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/sst', component: TvScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),

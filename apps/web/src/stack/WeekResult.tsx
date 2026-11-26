@@ -1,10 +1,10 @@
 // The week-end result, modelled on Duolingo's league-result screen and built on the tick moment's
 // shell: a badge, a headline, rank and veks, one Continue button. Shown once per week.
-import type { LeagueBoard } from '@vekt/shared';
+import { divisionFrameStyle, divisionMeta, type LeagueBoard } from '@vekt/shared';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef } from 'react';
 import { haptic } from '../design/haptics';
-import { Icon } from '../design/icons';
+import { DivisionCrest } from './DivisionCrest';
 import { podiumLines } from './model';
 
 type Result = NonNullable<LeagueBoard['lastResult']>;
@@ -24,7 +24,8 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
     button.current?.focus({ preventScroll: true });
     if (!reduced && result.result === 'up') haptic('commit');
   }, [reduced, result.result]);
-  const color = result.result === 'up' ? 'var(--indigo)' : result.result === 'down' ? 'var(--ink-vermilion-text)' : 'var(--fg)';
+  const meta = divisionMeta(result.toFloor);
+  const color = result.result === 'up' ? (meta.dark ? meta.accent : 'var(--indigo)') : result.result === 'down' ? 'var(--ink-vermilion-text)' : 'var(--fg)';
 
   return (
     <motion.div
@@ -44,15 +45,22 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
           initial={reduced ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
           animate={{ scale: 1, rotate: 0, opacity: 1 }}
           transition={{ type: 'spring', visualDuration: 0.45, bounce: 0.5 }}
-          style={{ color }}
+          className="flex items-center justify-center rounded-3xl p-5"
+          style={
+            divisionFrameStyle(meta, meta.dark ? 2 : 1.5)
+          }
         >
-          {/* Placeholder until the art phase: Phosphor duotone podium. */}
-          <Icon name="ranking" className="size-32" />
+          <DivisionCrest floor={result.toFloor} size={132} animated canvasFx />
         </motion.div>
         <div className="flex flex-col items-center gap-2 text-center">
           <h2 id={titleId} className="text-[30px] leading-tight font-extrabold" style={{ color }}>
             {weekResultTitle(result, floors)}
           </h2>
+          {result.result === 'up' && meta.tagline && (
+            <p className="rounded-full px-3 py-1 text-[13px] font-semibold tabular-nums" style={{ background: `${meta.accent}1A`, color: meta.accentText }}>
+              {meta.tagline}
+            </p>
+          )}
           <p className="text-[17px] font-semibold tabular-nums">Rank {result.rank}</p>
           <p className="text-[17px] text-fg-muted tabular-nums">{result.veks} veks</p>
           {podiumLines(result.podiums).map((line, i) => (

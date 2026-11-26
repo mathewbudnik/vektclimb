@@ -20,7 +20,7 @@ test('shot default, nothing selected', async ({ page }) => {
 test('shot signed in with progress', async ({ page }) => {
   await mockProfile(page, ME);
   await page.goto('/profile');
-  await page.locator('[data-style-row="CRIMP"]').click();
+  await page.locator('[data-pillar-pill="terrain"]').click();
   await shot(page, 'progress', '[data-level]');
 });
 test('shot name-it form', async ({ page }) => {

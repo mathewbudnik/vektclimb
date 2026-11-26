@@ -1,16 +1,23 @@
 import { Link } from '@tanstack/react-router';
-import { STYLE_NAMES, type GradeBadge, type Profile, type StyleName } from '@vekt/shared';
-import { useState, type ReactNode } from 'react';
+import {
+  DIVISION_META,
+  divisionMeta,
+  divisionFrameStyle,
+  divisionGradientCss,
+  type DivisionProfile,
+  type GradeBadge,
+  type Profile,
+} from '@vekt/shared';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { NameIt } from '../profile/NameIt';
-import { Ribbon } from '../profile/Ribbon';
-import { levelSentence, sendsLabel, sentenceCase, titlesLine } from '../profile/copy';
+import { levelSentence, sentenceCase, titlesLine } from '../profile/copy';
+import { MasteryHelix } from '../profile/helix/MasteryHelix';
+import { OPEN_MASTERY } from '../profile/helix/fixtures';
+import { helixFromProfile } from '../profile/helix/fromProfile';
 import { useProfile } from '../profile/useProfile';
 import { signOut, useMe, useRefreshMe } from '../session';
-
-const ZERO: Profile['styles'] = { SLAB: 0, CRIMP: 0, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 };
-const TITLE_AT = [10, 25, 50] as const;
-const ROMAN = ['I', 'II', 'III'] as const;
+import { DivisionCrest } from '../stack/DivisionCrest';
 
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -22,42 +29,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="text-[17px] font-semibold">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function StyleRows({ styles, selected, onSelect }: { styles: Profile['styles']; selected: StyleName | null; onSelect: (s: StyleName | null) => void }) {
-  const total = STYLE_NAMES.reduce((s, n) => s + styles[n], 0);
-  return (
-    <ul className="flex flex-col" aria-label="Styles">
-      {STYLE_NAMES.map((name) => {
-        const open = selected === name;
-        const pts = styles[name];
-        const next = TITLE_AT.find((t) => pts < t);
-        const earned = TITLE_AT.filter((t) => pts >= t).length;
-        return (
-          <li key={name} className="border-t border-hair">
-            <button
-              type="button"
-              aria-expanded={open}
-              data-style-row={name}
-              onClick={() => onSelect(open ? null : name)}
-              className="vekt-press flex min-h-11 w-full items-center justify-between gap-3 text-left"
-            >
-              <span className="text-[17px] font-semibold">{sentenceCase(name)}</span>
-              <span className="text-[15px] tabular-nums">{sendsLabel(pts, total)}</span>
-            </button>
-            {open && (
-              <div data-style-detail className="flex flex-col gap-2 pb-3">
-                <p className={note}>
-                  {earned > 0 ? `${sentenceCase(name)} ${ROMAN[earned - 1]} earned. ` : ''}
-                  {next ? `${sentenceCase(name)} ${ROMAN[earned]} at ${next} sends, ${next - pts} to go.` : `All ${sentenceCase(name)} titles earned.`}
-                </p>
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -95,19 +66,18 @@ function Account() {
 
 function SignedOut() {
   return (
-    <div className="grid gap-6 px-4 py-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-10">
+    <div className="grid min-w-0 gap-6 px-4 py-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-10">
       <div className="flex flex-col justify-end gap-3 lg:col-span-4">
         <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">
-          Your ribbon draws itself from the climbs you log. Banked sets, set banners and FA names collect here.
+          Your mastery helix grows from the climbs you log. Banked sets, set banners and FA names collect here.
         </p>
         <Link to="/onboarding" className={`${TEXT_ACTION} -ml-2`}>
           Sign in
         </Link>
       </div>
-      <figure className="lg:col-span-8">
-        <Ribbon points={ZERO} selected={null} onSelect={() => {}} />
-        <figcaption className={`${note} mt-3`}>Sign in and log a send to draw your ribbon.</figcaption>
-      </figure>
+      <div className="min-w-0 lg:col-span-8">
+        <MasteryHelix mastery={OPEN_MASTERY} />
+      </div>
     </div>
   );
 }
@@ -123,13 +93,84 @@ function Retry({ what, onRetry }: { what: string; onRetry: () => void }) {
   );
 }
 
-function Signed({ name, tier, provisional, profile, grade }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge }) {
-  const [selected, setSelected] = useState<StyleName | null>(null);
-  const { level, xpToNext, styles, titles, banners, faNames, faRights, history } = profile;
-  const lvl = levelSentence(tier, provisional, level, xpToNext);
+function DivisionIdentity({ div }: { div: DivisionProfile }) {
+  const cur = divisionMeta(div.floor);
+  const peak = divisionMeta(div.maxFloor);
+  const nextTier = DIVISION_META[Math.min(DIVISION_META.length - 1, div.maxFloor + 1)]!;
+  const isDark = peak.dark;
+
   return (
-    <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
-      <div className="flex flex-col gap-3 lg:col-span-4">
+    <div
+      data-division-card
+      className="flex flex-col gap-3 rounded-2xl p-3.5"
+      style={{
+        ...divisionFrameStyle(peak, div.maxFloor >= 8 ? 2 : 1.5),
+        color: isDark ? '#F5F4FA' : 'var(--fg)',
+      }}
+    >
+      <div className="flex items-center gap-3.5">
+        <DivisionCrest floor={div.maxFloor} size={58} animated canvasFx />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[17px] leading-tight font-bold">{cur.name} division</span>
+            {div.rank != null && (
+              <span
+                className="rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+                style={{
+                  background: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
+                }}
+              >
+                #{div.rank}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-[12px] tabular-nums" style={{ opacity: 0.82 }}>
+            Peak {peak.name}
+            {div.promotions > 0 ? ` · ${div.promotions} up` : ''}
+            {div.podiums > 0 ? ` · ${div.podiums} podiums` : ''}
+            {div.totalPlayers > 0 ? ` · ${div.floorPlayers}/${div.totalPlayers} climbers` : ''}
+          </p>
+        </div>
+      </div>
+
+      <p className="text-[12px]" style={{ opacity: 0.8 }}>
+        {div.maxFloor < DIVISION_META.length - 1
+          ? `Next division: ${nextTier.name}`
+          : 'Top division reached'}
+      </p>
+
+      {/* All 9 tiers at a glance */}
+      <div data-division-ladder className="grid grid-cols-9 gap-1 pt-0.5" aria-label="Division ladder unlocks">
+        {DIVISION_META.map((t) => {
+          const unlocked = t.floor <= div.maxFloor;
+          const isCurrent = t.floor === div.floor;
+          return (
+            <div
+              key={t.id}
+              title={t.name}
+              className="flex flex-col items-center gap-0.5"
+            >
+              <DivisionCrest floor={t.floor} size={25} animated={false} locked={!unlocked} />
+              <span
+                className="h-1 w-3 rounded-full"
+                style={{ background: isCurrent ? (divisionGradientCss(t) ?? t.accent) : unlocked ? `${t.accent}55` : 'transparent' }}
+                aria-hidden="true"
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Signed({ name, tier, provisional, profile, grade }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge }) {
+  const { level, xpToNext, titles, banners, faNames, faRights, history, division } = profile;
+  const lvl = levelSentence(tier, provisional, level, xpToNext);
+  const mastery = useMemo(() => helixFromProfile(profile), [profile]);
+  return (
+    <div className="grid min-w-0 gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
+      <div className="flex min-w-0 flex-col gap-3 lg:col-span-4">
         <p className="text-[28px] leading-[1.1] font-semibold">{name}</p>
         {/* Grade badge, as Kaya's Climbing Level: the grade you send consistently, then your hardest. */}
         <p className="flex items-baseline gap-3 text-[17px]">
@@ -155,23 +196,14 @@ function Signed({ name, tier, provisional, profile, grade }: { name: string; tie
         <p data-titles className="text-[17px] leading-[1.4]">
           {titlesLine(titles)}
         </p>
+        {division && <DivisionIdentity div={division} />}
         <div className="hidden pt-2 lg:block">
           <Account />
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 lg:col-span-8">
-        <figure>
-          <Ribbon points={styles} selected={selected} onSelect={(s) => setSelected((cur) => (cur === s ? null : s))} />
-          <figcaption data-ribbon-note className={`${note} mt-2`}>
-            {STYLE_NAMES.every((n) => styles[n] === 0)
-              ? profile.wallMap
-                ? 'Log a send to draw your ribbon.'
-                : 'Styles appear once the gym has a wall map.'
-              : 'Band width is your share of sends.'}
-          </figcaption>
-        </figure>
-        <StyleRows styles={styles} selected={selected} onSelect={setSelected} />
+      <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
+        <MasteryHelix mastery={mastery} />
       </div>
 
       {faRights.length > 0 && (

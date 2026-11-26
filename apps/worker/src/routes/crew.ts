@@ -15,6 +15,7 @@ import {
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { gymLeague } from '../league';
 import { isClean } from '../moderation';
 
 const GYM_SLUG = 'sst'; // pilot: one gym
@@ -256,7 +257,31 @@ crewRoutes.get('/mine', async (c) => {
     .bind(crew.id)
     .all<{ user_id: string; display_name: string }>();
   const names = new Map(people.map((p) => [p.user_id, p.display_name]));
-  const [layers, units] = await Promise.all([liveLayers(c.env), unitNames(db, gym?.id ?? '')]);
+  const ids = [...names.keys()];
+  const [layers, units, leagueRanks] = await Promise.all([
+    liveLayers(c.env),
+    unitNames(db, gym?.id ?? ''),
+    gym && ids.length
+      ? db
+          .prepare(
+            `SELECT user_id, floor, result
+             FROM league_members
+             WHERE gym_id = ? AND user_id IN (${placeholders(ids.length)})
+             ORDER BY week_start ASC`,
+          )
+          .bind(gym.id, ...ids)
+          .all<{ user_id: string; floor: number; result: 'up' | 'stay' | 'down' | null }>()
+      : Promise.resolve({ results: [] as { user_id: string; floor: number; result: 'up' | 'stay' | 'down' | null }[] }),
+  ]);
+  const topFloor = ((gym ? await gymLeague(db, gym.id) : null)?.L.floors.length ?? 9) - 1;
+  const memberRank = new Map<string, { floor: number; maxFloor: number }>();
+  for (const r of leagueRanks.results) {
+    const nextFloor = Math.max(0, Math.min(topFloor, r.floor + (r.result === 'up' ? 1 : r.result === 'down' ? -1 : 0)));
+    const curFloor = r.result == null ? r.floor : nextFloor;
+    const peak = Math.max(0, Math.min(topFloor, r.floor + (r.result === 'up' ? 1 : 0)));
+    const prev = memberRank.get(r.user_id);
+    memberRank.set(r.user_id, { floor: curFloor, maxFloor: Math.max(prev?.maxFloor ?? 0, peak) });
+  }
 
   const mine = layers.filter((l) => l.holder && names.has(l.holder.userId));
   const held = new Map<string, number>();
@@ -266,7 +291,14 @@ crewRoutes.get('/mine', async (c) => {
     name: crew.name,
     inviteCode: crew.invite_code,
     score: mine.length,
-    members: people.map((p) => ({ userId: p.user_id, displayName: p.display_name, held: held.get(p.user_id) ?? 0, you: p.user_id === player.id })),
+    members: people.map((p) => ({
+      userId: p.user_id,
+      displayName: p.display_name,
+      held: held.get(p.user_id) ?? 0,
+      you: p.user_id === player.id,
+      floor: memberRank.get(p.user_id)?.floor,
+      maxFloor: memberRank.get(p.user_id)?.maxFloor,
+    })),
     heldWalls: mine
       .map((l) => ({ wall: units.get(l.unit) ?? '', tier: l.tier, by: l.holder!.displayName }))
       .filter((h) => h.wall)
