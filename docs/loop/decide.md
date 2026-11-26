@@ -8,3 +8,4 @@ Each item: what, screenshot, options, recommendation. Answer in a batch. Each an
 3. **XP unlockables.** Avatars, banners, skins. Needs a plan: what unlocks, at what XP. *Recommend: plan once the slice is done.*
 
 ## Added by the loop
+4. **Two climbs on one wall can look identical** ("V2 Purple", "V2 Purple" on Arch, both set 12 Nov). A climber can't tell which one they sent. Options: (a) show the Plastic climb number or name if the data has it; (b) show its position on the wall (left to right); (c) a small photo later. *Recommend (a) if the data allows, else (b).* Shot: `shots/02-wall-sheet-before-390.jpg`.

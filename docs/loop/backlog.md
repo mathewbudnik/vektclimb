@@ -15,7 +15,12 @@ Lap 0 audits the current flow against `bar.md` and fills in its items.
 - [x] **Local stack.** Get the loop's local worker and D1 running with migrations and the SST seed, so you can sign in locally and log a real climb. Record the exact commands in `README.md`.
 
 ## 1. Log a climb (Strava kudos + Duolingo "one lesson counts")
-- [ ] **Lap 0 audit.** Click through: map, then a wall, then tap climbs, then log. Check offline and signed out too. Check every line of the bar at 390 px and on desktop, and add one item below per failure.
+- [x] **Lap 0 audit (390 px, signed in, online).** Done at 03:50. Offline, signed out and desktop are still to do (next item).
+- [ ] **Bug: the tick moment over-promises.** Logged outside gym hours, it celebrated "+220 points, +20 XP", then the sheet said "Outside hours… no territory" and "+0". The celebration must show the honest outcome. When the gym is closed or the send won't count, show what was saved and why, and no points. Check whether XP is really granted outside hours, and show only what the server grants. Shots: `shots/01-*`.
+- [ ] **Bug: a flash shows as "Sent" after logging.** I flashed V0 Purple, and after sync the row read "Sent".
+- [ ] **Bug: "You" in the wall sheet is the old cobalt blue, not indigo `#6F00FF`.** Indigo means yours. Grep for other cobalt uses of "you". Shot: `shots/02-*`.
+- [ ] **Consistency: the wall sheet says "Tier 1, this month"** while the map chips say "Base V0–2". Use the tier name ("Base, this month").
+- [ ] **Audit the rest:** offline (queue, then sync), signed out (tap Log), and desktop 1280+ for the same path.
 
 ## 2. Tick moment (Duolingo lesson complete)
 - [ ] Lap 0 audit (once flow 1 is done).
