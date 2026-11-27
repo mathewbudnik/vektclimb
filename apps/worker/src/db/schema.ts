@@ -130,6 +130,10 @@ export const players = sqliteTable('players', {
   createdAt: integer('created_at').notNull().default(now),
   inboxSeenAt: integer('inbox_seen_at'), // the notifications inbox was last opened; null = never
   homeGymId: text('home_gym_id'), // the gym the player said they climb at; null = not asked yet
+  showName: bool('show_name').notNull().default(true), // false = others see "Climber" instead of the display name
+  deletedAt: integer('deleted_at'), // null = active
+  suspendedUntil: integer('suspended_until'), // null = not suspended
+  nameReset: bool('name_reset').notNull().default(false), // the owner removed their name; ask for a new one
 });
 
 export const playerTiers = sqliteTable(
@@ -451,4 +455,48 @@ export const playerGrades = sqliteTable(
     seenAt: integer('seen_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
+);
+
+// ---------- safety ----------
+
+export const blocks = sqliteTable(
+  'blocks',
+  {
+    blockerId: text('blocker_id').notNull(),
+    blockedId: text('blocked_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index('blocks_blocked_idx').on(t.blockedId),
+  ],
+);
+
+export const reports = sqliteTable(
+  'reports',
+  {
+    id: text('id').primaryKey(),
+    reporterId: text('reporter_id').notNull(),
+    targetType: text('target_type', { enum: ['player', 'crew', 'fa'] }).notNull(),
+    targetId: text('target_id').notNull(),
+    reason: text('reason').notNull(),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('reports_uq').on(t.reporterId, t.targetType, t.targetId),
+    index('reports_target_idx').on(t.targetType, t.targetId),
+  ],
+);
+
+export const moderationHolds = sqliteTable(
+  'moderation_holds',
+  {
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    heldAt: integer('held_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+    resolution: text('resolution', { enum: ['keep', 'remove', 'suspend7', 'suspend_forever'] }),
+  },
+  (t) => [primaryKey({ columns: [t.targetType, t.targetId] })],
 );

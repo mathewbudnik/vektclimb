@@ -50,3 +50,18 @@ describe('mixesScripts', () => {
   it.each(['Mоss', 'fυck', 'Анна Smith'])('flags %s', (s) => expect(mixesScripts(s)).toBe(true));
   it.each(['Moss Back', 'Анна', 'Σοφία', 'Zoë_2'])('allows %s', (s) => expect(mixesScripts(s)).toBe(false));
 });
+
+describe('isClean modes', () => {
+  it('comment mode allows ordinary swearing', () => {
+    expect(isClean('that crimp is fucking sharp', 'comment')).toBe(true);
+    expect(isClean('shit beta', 'comment')).toBe(true);
+  });
+  it('comment mode still blocks slurs and hate', () => {
+    expect(isClean('you f a g g o t', 'comment')).toBe(false);
+    expect(isClean('heil hitler', 'comment')).toBe(false);
+  });
+  it('name mode is unchanged', () => {
+    expect(isClean('BigShit')).toBe(false);
+    expect(isClean('Scunthorpe')).toBe(true);
+  });
+});

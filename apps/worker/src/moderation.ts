@@ -3,7 +3,7 @@
 // Text is folded first: compatibility forms (fullwidth etc.), accents, Cyrillic/Greek
 // look-alikes ("fuсk" with a Cyrillic с), Latin small capitals (ꜰᴜᴄᴋ), case and common
 // leetspeak all map to plain a–z. CamelCase is split into words ("BigShit"). Then:
-// - ROOTS: caught anywhere inside a word, so compounds count ("shitlord", "pedobear"), with
+// - NEVER / NAMES_ONLY (roots; comments check NEVER only): caught anywhere inside a word, so compounds count ("shitlord", "pedobear"), with
 //   doubled letters collapsed ("fucck", "biitch"). Words are checked one at a time ("Josh Ito"
 //   is fine); only runs of 1–2 letter pieces are joined, to each other and to the words beside
 //   them ("s h i t", "F.u_c-k", "f uck", "wh ore").
@@ -13,11 +13,18 @@
 // - TOKEN: short words that hide inside ordinary words ("ass" in "Cassie", "spic" in
 //   "Spicy"), caught only as a whole word, with their common forms listed.
 
-const ROOTS = [
-  'shit', 'cunt', 'porn', 'pedo', 'paedo', 'nazi', 'slut', 'twat', 'fuck', 'fvck', 'bitch', 'whore',
-  'cock', 'dick', 'asshole', 'assclown', 'asshat', 'tits', 'kkk', 'rapey', 'rapist', 'pussy',
-  'nigger', 'nigga', 'faggot', 'retard', 'hitler', 'molest', 'dildo', 'motherf', 'jizz',
+// Slurs, hate and sexual-violence roots: blocked everywhere, comments included.
+const NEVER = [
+  'nigger', 'nigga', 'faggot', 'retard', 'hitler', 'nazi', 'kkk', 'pedo', 'paedo', 'rapist', 'rapey', 'molest',
 ];
+
+// Everything else is blocked in names only; ordinary swearing is fine in comments.
+const NAMES_ONLY = [
+  'shit', 'cunt', 'porn', 'slut', 'twat', 'fuck', 'fvck', 'bitch', 'whore', 'cock', 'dick', 'asshole',
+  'assclown', 'asshat', 'tits', 'pussy', 'dildo', 'motherf', 'jizz',
+];
+
+export type FilterMode = 'name' | 'comment';
 
 // Prefixes cover plurals and longer forms ("torpedo" → torpedos, "dicker" → Dickerson).
 const EXCEPTION_PARTS = new RegExp(
@@ -77,8 +84,8 @@ const collapse = (w: string, min: number, to: string) => w.replace(new RegExp(`(
 const variants = (w: string) => [w, collapse(w, 3, '$1'), collapse(w, 3, '$1$1'), collapse(w, 2, '$1')];
 
 /** A root matches as typed, or, if it has no doubled letter itself, in the fully collapsed form. */
-const hasRoot = (letters: string) =>
-  ROOTS.some((r) => {
+const hasRoot = (letters: string, roots: string[]) =>
+  roots.some((r) => {
     const [v0, v1, v2, v3] = variants(letters);
     return [v0, v1, v2].some((v) => v!.includes(r)) || (collapse(r, 2, '$1') === r && v3!.includes(r));
   });
@@ -109,11 +116,13 @@ function rootCandidates(tokens: string[]): string[] {
   return out;
 }
 
-/** True when `text` contains no denylisted word. */
-export function isClean(text: string): boolean {
+/** True when `text` contains no denylisted word. 'comment' mode checks only the NEVER list. */
+export function isClean(text: string, mode: FilterMode = 'name'): boolean {
   const tokens = fold(text).split(/[^a-z]+/).filter(Boolean);
   const pieces = rootCandidates(tokens).flatMap((w) => w.replace(EXCEPTION_PARTS, ' ').split(' ').filter(Boolean));
-  if (pieces.some(hasRoot)) return false;
+  const roots = mode === 'name' ? [...NEVER, ...NAMES_ONLY] : NEVER;
+  if (pieces.some((w) => hasRoot(w, roots))) return false;
+  if (mode === 'comment') return true;
   return !tokens.some((t) => variants(t).some((v) => TOKEN.has(v)));
 }
 
