@@ -186,7 +186,7 @@ export async function requireUser(c: C): Promise<SessionUser & { profileComplete
 }
 
 /**
- * A player who has passed the 13+ gate: 401 without a session, 403
+ * A player who has passed the 18+ gate: 401 without a session, 403
  * `{error:'profile_incomplete'}` without a players row or birth year. Every other route uses this.
  */
 export async function requirePlayer(c: C): Promise<SessionUser> {

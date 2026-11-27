@@ -96,7 +96,7 @@ const post = (path: string, body: unknown, cookie?: string) =>
     env,
   );
 
-/** A signed-in player who has passed the 13+ gate; returns the cookie header and user id. */
+/** A signed-in player who has passed the 18+ gate; returns the cookie header and user id. */
 async function player(name = 'Test Climber') {
   const res = await post('/api/auth/preview', { key: KEY, name });
   expect(res.status).toBe(200);

@@ -160,7 +160,7 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
       onDone();
     } catch (err) {
       if (err instanceof ApiError && err.field === 'birthYear') {
-        setErrors({ birthYear: err.code === 'too_young' ? 'VEKT is for climbers 13 and up.' : 'Enter a real four-digit year.' });
+        setErrors({ birthYear: err.code === 'too_young' ? 'VEKT is for climbers 18 and up.' : 'Enter a real four-digit year.' });
       } else if (err instanceof ApiError && err.field === 'displayName') {
         setErrors({ displayName: NAME_RULE });
       } else {
@@ -175,7 +175,7 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
     <Panel
       step="profile"
       head="Profile"
-      lede="Your name shows on walls you hold. We keep your birth year only, to check you’re 13 or older."
+      lede="Your name shows on walls you hold. We keep your birth year only, to check you’re 18 or older."
     >
       <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3" aria-label="Profile">
         <label className="flex flex-col gap-1">
@@ -217,7 +217,7 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
   );
 }
 
-/** Sign in → profile (13+) → three how-to panels → MAP. */
+/** Sign in → profile (18+) → three how-to panels → MAP. */
 export function OnboardingScreen() {
   const me = useMe();
   const navigate = useNavigate();

@@ -177,7 +177,7 @@ export type LiveMessage =
 
 /**
  * GET /api/me: the signed-in user. `profileComplete` false means onboarding hasn't saved a
- * display name and birth year (13+) yet; `displayName` is then '' or the preview name.
+ * display name and birth year (18+) yet; `displayName` is then '' or the preview name.
  */
 /** A climber's grade badge (Kaya's Climbing Level): 4th-hardest send in 60 days, and hardest ever. */
 export const GradeBadgeSchema = z.object({ consistent: z.number().int().nullable(), hardest: z.number().int().nullable() });

@@ -86,7 +86,7 @@ meRoutes.post('/grade/seen', async (c) => {
   return c.json({ ok: true });
 });
 
-const MIN_AGE = 13;
+const MIN_AGE = 18;
 
 const Profile = z.object({
   displayName: DisplayName,
@@ -105,7 +105,7 @@ meRoutes.post('/profile', async (c) => {
     return c.json({ error: 'invalid', field }, 400);
   }
   const { displayName, birthYear } = parsed.data;
-  // Age gate: anyone turning under 13 this year is refused. Only the year is stored.
+  // Age gate: anyone turning under 18 this year is refused. Only the year is stored.
   if (new Date().getUTCFullYear() - birthYear < MIN_AGE) return c.json({ error: 'too_young', field: 'birthYear' }, 400);
   await c.env.DB.prepare(
     `INSERT INTO players (id, display_name, birth_year) VALUES (?, ?, ?)

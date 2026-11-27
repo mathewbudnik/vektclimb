@@ -39,7 +39,7 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
   await page.route('**/api/me/profile', (r) => {
     if (r.request().method() === 'GET') return json(r, ZERO_PROFILE);
     const body = r.request().postDataJSON() as { displayName: string; birthYear: number };
-    if (new Date().getUTCFullYear() - body.birthYear < 13) return json(r, { error: 'too_young', field: 'birthYear' }, 400);
+    if (new Date().getUTCFullYear() - body.birthYear < 18) return json(r, { error: 'too_young', field: 'birthYear' }, 400);
     s.name = body.displayName;
     s.birthYear = body.birthYear;
     return json(r, { ok: true });
@@ -51,7 +51,7 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
   return s;
 }
 
-test('sign in → profile with 13+ gate → skip Kaya → 3 how-to panels → MAP', async ({ page }) => {
+test('sign in → profile with 18+ gate → skip Kaya → 3 how-to panels → MAP', async ({ page }) => {
   const s = await mockApi(page);
   await page.goto('/onboarding');
 
@@ -70,9 +70,9 @@ test('sign in → profile with 13+ gate → skip Kaya → 3 how-to panels → MA
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
   const profile = page.getByRole('form', { name: 'Profile' });
   await expect(profile.getByLabel('Display name')).toHaveValue('Moss Back');
-  await profile.getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 12));
+  await profile.getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 17));
   await profile.getByRole('button', { name: 'Save' }).click();
-  await expect(profile.getByText('VEKT is for climbers 13 and up.')).toBeVisible();
+  await expect(profile.getByText('VEKT is for climbers 18 and up.')).toBeVisible();
 
   await profile.getByLabel('Birth year').fill('1994');
   await profile.getByRole('button', { name: 'Save' }).click();
@@ -151,9 +151,9 @@ test('shots', async ({ page }) => {
   await shot('signin');
   Object.assign(s, { signedIn: true, name: 'Moss Back' });
   await page.reload();
-  await page.getByRole('form', { name: 'Profile' }).getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 12));
+  await page.getByRole('form', { name: 'Profile' }).getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 17));
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByText('VEKT is for climbers 13 and up.').waitFor();
+  await page.getByText('VEKT is for climbers 18 and up.').waitFor();
   await shot('profile-gate');
   await page.getByRole('form', { name: 'Profile' }).getByLabel('Birth year').fill('1994');
   await page.getByRole('button', { name: 'Save' }).click();
