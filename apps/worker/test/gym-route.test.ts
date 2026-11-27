@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GymPayloadSchema, GymStateSchema, type GymPayload } from '@vekt/shared';
 import { app, type Env } from '../src/index';
 import { buildSeedSql, type Snapshot } from '../src/db/snapshot';
+import { gymBySlug, loadGymPayload } from '../src/routes/gym';
 import mini from './fixtures/mini-snapshot.json';
 
 const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
@@ -178,6 +179,24 @@ describe('GET /api/gyms/:slug', () => {
     } finally {
       db.exec(`delete from moderation_holds`);
       db.exec(`update climbs set fa_name = null where id = 'sst-c2234295'`);
+    }
+  });
+
+  it('a held FA name still shows to its namer, and to no one else', async () => {
+    db.exec(`insert into players (id, display_name, birth_year) values ('u-namer', 'Namer', 1990)`);
+    db.exec(`update climbs set fa_name = 'Rude Line', fa_user_id = 'u-namer' where id = 'sst-c2234295'`);
+    db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('fa', 'sst-c2234295', 1)`);
+    try {
+      const gym = (await gymBySlug(env.DB, 'sst'))!;
+      const faName = async (viewer: string | null) =>
+        (await loadGymPayload(env.DB, gym, viewer)).climbs.find((c) => c.id === 'sst-c2234295')!.faName;
+      expect(await faName('u-namer')).toBe('Rude Line');
+      expect(await faName('u-stranger')).toBeNull();
+      expect(await faName(null)).toBeNull();
+    } finally {
+      db.exec(`delete from moderation_holds`);
+      db.exec(`update climbs set fa_name = null, fa_user_id = null where id = 'sst-c2234295'`);
+      db.exec(`delete from players where id = 'u-namer'`);
     }
   });
 

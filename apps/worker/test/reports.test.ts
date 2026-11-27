@@ -276,6 +276,9 @@ describe('reports', () => {
     expect(forgot.map((ids) => [...ids].sort())).toEqual([[t.id, mate.id].sort()]);
     expect(crewChanges).toBe(1);
 
+    // Its own members still see the real name, as private names show to crewmates; nobody is told.
+    for (const m of [t, mate]) expect((await json<{ name: string }>(await call('GET', '/api/crews/mine', undefined, m.cookie))).name).toBe('Bad Crew');
+
     expect((await resolve(own, 'crew', crewId, 'remove')).status).toBe(200);
     expect((await publicCrewNames(f.env.DB, [crewId])).get(crewId)).toMatch(/^Crew-\d{4}$/);
     expect(crewChanges).toBe(2);
@@ -288,6 +291,16 @@ describe('reports', () => {
     await threeReports('fa', 'c1');
     expect(forgot).toEqual([[t.id]]);
     expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'fa', targetId: 'c1', label: 'Rude Line', held: true });
+
+    // In the crew feed the namer still sees their FA; a crewmate doesn't.
+    const mate = await player('Mate');
+    const { inviteCode } = await json<{ inviteCode: string }>(await call('POST', '/api/crews', { name: 'Good Crew' }, t.cookie));
+    await call('POST', '/api/crews/join', { inviteCode }, mate.cookie);
+    type Feed = { feed: { targetType: string; targetId: string; label: string }[] };
+    const faItems = async (p: P) =>
+      (await json<Feed>(await call('GET', '/api/crews/mine', undefined, p.cookie))).feed.filter((i) => i.targetType === 'fa').map((i) => i.label);
+    expect(await faItems(t)).toEqual(['Rude Line']);
+    expect(await faItems(mate)).toEqual([]);
 
     expect((await resolve(own, 'fa', 'c1', 'remove')).status).toBe(200);
     expect(f.db.prepare('select fa_user_id, fa_name from climbs where id = ?').get('c1')).toEqual({ fa_user_id: t.id, fa_name: null });

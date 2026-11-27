@@ -61,13 +61,14 @@ const WALLS_SQL = `
 const CLIMBS_SQL = `
   SELECT c.id, s.wall_id, c.set_id, c.grade_label, c.grade_numeric, c.hold_color, c.hold_color2,
          c.spatial_index, c.is_feature, c.pin_x, c.pin_y,
-         -- A held FA name reads as no name until the owner reviews it.
-         CASE WHEN EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
+         -- A held FA name reads as no name until the owner reviews it, except to its namer (?2), who is never told.
+         CASE WHEN (?2 IS NULL OR c.fa_user_id IS NOT ?2)
+                   AND EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
               THEN NULL ELSE c.fa_name END AS fa_name,
          (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) AS scouts,
          c.consensus_grade, c.consensus_styles_json, c.scout_locked_at
   FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
-  WHERE w.gym_id = ? AND s.status != 'archived' AND c.removed_at IS NULL
+  WHERE w.gym_id = ?1 AND s.status != 'archived' AND c.removed_at IS NULL
   ORDER BY s.wall_id, c.spatial_index`;
 
 /** The slice of the gym config the client uses. Anti-abuse thresholds stay server-side. */
@@ -158,7 +159,8 @@ function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>>
 export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null): Promise<GymPayload> {
   const [wallRows, climbRows, viewer] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
-    db.prepare(CLIMBS_SQL).bind(gym.id).all<ClimbRow>(),
+    // viewerId is only set for signed-in requests, which are served private and no-store, never from the public cache.
+    db.prepare(CLIMBS_SQL).bind(gym.id, viewerId).all<ClimbRow>(),
     viewerId ? viewerScouting(db, gym.id, viewerId, Date.now()) : null,
   ]);
   const rows = wallRows.results.flatMap((w) => {

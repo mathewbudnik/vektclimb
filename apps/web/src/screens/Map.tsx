@@ -25,6 +25,7 @@ import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
+import { withOwnCrew } from '../safety/useNameFor';
 import { useMe } from '../session';
 
 /** The gym is not in the database (404): not a connection problem, so no retry and no offline notice. */
@@ -64,6 +65,10 @@ export function MapScreen() {
       crewed: Boolean(me.data?.crewId),
     }),
     [me.data, crew.data],
+  );
+  const sides = useMemo(
+    () => (live.territory ? withOwnCrew(live.territory.sides, crew.data ? { id: crew.data.id, name: crew.data.name } : null) : undefined),
+    [live.territory, crew.data],
   );
   const [tier, setTier] = useState<TierName>('BASE'); // until sign-in places the player
   // Open on the player's own tier once we know it; after that the pills are theirs to change.
@@ -267,7 +272,7 @@ export function MapScreen() {
     const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
     const heldByMine = Boolean(wallLayer?.holder && (wallLayer.holder.userId === viewer.userId || viewer.crewUserIds.has(wallLayer.holder.userId)));
     const wallArea = wallAreaData
-      ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: live.territory?.sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
+      ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
       : undefined;
     body = (
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
@@ -287,7 +292,7 @@ export function MapScreen() {
           viewer={viewer}
           pickedClimbId={picked}
           territory={tierTerritory ?? undefined}
-          sides={live.territory?.sides}
+          sides={sides}
           selectedAreaId={area}
           onSelectArea={setArea}
           stale={offline}
@@ -322,7 +327,7 @@ export function MapScreen() {
               gymName={payload.gym.name}
               tier={tier}
               territory={tierTerritory}
-              sides={live.territory?.sides ?? {}}
+              sides={sides ?? {}}
               timeZone={live.territory?.timeZone}
               viewer={viewer}
               walls={payload.walls}

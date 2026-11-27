@@ -240,10 +240,10 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
         `SELECT c.id, c.fa_user_id AS user_id, c.fa_name AS label, c.fa_at AS at, w.name AS wall
          FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
          WHERE c.fa_user_id IN (${ids}) AND c.fa_name IS NOT NULL AND s.status != 'archived' AND s.ended_at IS NULL
-           AND NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
+           AND (c.fa_user_id = ? OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL))
          ORDER BY c.fa_at DESC LIMIT ?`,
       )
-      .bind(...memberIds, FEED_MAX)
+      .bind(...memberIds, me, FEED_MAX)
       .all<FeedRow>(),
   ]);
   const items = [
