@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxSchema } from '@vekt/shared';
 import { app } from '../src/index';
-import { addPlayer, fixture, type Fixture } from './sets-fixture';
+import { addMemorial, addPlayer, fixture, type Fixture } from './sets-fixture';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -168,5 +168,44 @@ describe('inbox route', () => {
     const me = await player('Mat');
     for (let i = 0; i < 60; i++) lost(me.id, null, NOW - i * 1000 - 1000);
     expect((await inbox(me.cookie)).items).toHaveLength(50);
+  });
+
+  it('wall_taken, crew_send and new_set span gyms; titles name a gym that is not the selected one', async () => {
+    addMemorial(f.db);
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    addPlayer(f.db, 'ana', 'Ana');
+    crew(me.id, 'sam');
+    // Mat has an ascent at memorial, so its new sets show up.
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms1', 'memorial-w1', 'turf', ${NOW - 20 * DAY})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('mc1', 'ms1', 1, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0), ('mc2', 'ms1', 2, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+    const ascent = (id: string, user: string, climbId: string, at: number) =>
+      f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+        values ('${id}', 'c${id}', '${user}', '${climbId}', 'ms1', 'memorial-w1', 'memorial', 'vekt', 0, 'CORE', ${at}, ${at}, 'verified', 1)`);
+    ascent('am1', me.id, 'mc1', NOW - 9 * DAY);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms2', 'memorial-w1', 'turf', ${NOW - 3 * HOUR})`);
+    f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+      values ('em1', 'memorial', 'memorial-w1:BASE', 'memorial-w1', 'wall', 'BASE', 'lost', '${me.id}', 'ana', ${NOW - 4 * HOUR})`);
+    ascent('am2', 'sam', 'mc2', NOW - 2 * HOUR);
+    set('s1', NOW - 5 * HOUR); // sst: the default gym, titles stay plain
+
+    const titles = async (q = '') => {
+      const res = await call('GET', `/api/me/inbox${q}`, me.cookie);
+      expect(res.status).toBe(200);
+      return InboxSchema.parse(await res.json()).items.map((i) => i.title);
+    };
+    expect(await titles()).toEqual([
+      'Sam sent V4 Purple on Memorial Wall at Memorial City',
+      'New set on Memorial Wall',
+      'Ana took Memorial Wall at Memorial City',
+      'New set on The Arch',
+    ]);
+    expect(await titles('?gym=memorial')).toEqual([
+      'Sam sent V4 Purple on Memorial Wall',
+      'New set on Memorial Wall',
+      'Ana took Memorial Wall',
+      'New set on The Arch',
+    ]);
   });
 });

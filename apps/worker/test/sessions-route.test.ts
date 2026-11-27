@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionsSchema } from '@vekt/shared';
 import { app } from '../src/index';
-import { addPlayer, fixture, type Fixture } from './sets-fixture';
+import { addMemorial, addPlayer, fixture, type Fixture } from './sets-fixture';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -135,5 +135,19 @@ describe('sessions route', () => {
     expect(weeks[0]?.weekStart).toBe('2026-10-05');
     expect(weeks.map((w) => w.sends)).toEqual([0, 0, 0, 0, 0, 0, 1, 3]);
     expect(weeks[7]?.weekStart).toBe('2026-11-23');
+  });
+
+  it('sessions split by gym on the same day', async () => {
+    addMemorial(f.db);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms1', 'memorial-w1', 'turf', ${NOW - 30 * DAY})`);
+    const me = await player('Mat');
+    send(me.id, NOW - 2 * HOUR);
+    const climbId = climb();
+    f.db.exec(`update climbs set set_id = 'ms1' where id = '${climbId}'`);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('am1', 'cam1', '${me.id}', '${climbId}', 'ms1', 'memorial-w1', 'memorial', 'vekt', 0, 'CORE', ${NOW - 3 * HOUR}, ${NOW - 3 * HOUR}, 'verified', 1)`);
+    const { sessions: s, weeks } = await sessions(me.cookie);
+    expect(s.map((x) => [x.day, x.gym, x.sends])).toEqual([['2026-11-26', 'sst', 1], ['2026-11-26', 'memorial', 1]]);
+    expect(weeks[7]?.sends).toBe(2);
   });
 });

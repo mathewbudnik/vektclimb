@@ -1,0 +1,84 @@
+// GET /api/me follows ?gym=; GET /api/me/profile spans every gym (spec multi-gym).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MeSchema } from '@vekt/shared';
+import { app } from '../src/index';
+import { NOW, addMemorial, fixture, type Fixture } from './sets-fixture';
+
+const ORIGIN = 'http://localhost';
+let f: Fixture;
+let ip = 0;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fixture();
+  addMemorial(f.db);
+});
+afterEach(() => vi.useRealTimers());
+
+const call = (method: string, path: string, cookie?: string) =>
+  app.request(`${ORIGIN}${path}`, { method, headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.7.0.${++ip}`, ...(cookie ? { cookie } : {}) } }, f.env);
+
+async function player(name: string) {
+  const res = await app.request(`${ORIGIN}/api/auth/preview`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.7.1.${++ip}` },
+    body: JSON.stringify({ key: 'a'.repeat(32), name }),
+  }, f.env);
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await app.request(`${ORIGIN}/api/me/profile`, {
+    method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie, 'cf-connecting-ip': `10.7.2.${++ip}` },
+    body: JSON.stringify({ displayName: name, birthYear: 1990 }),
+  }, f.env);
+  const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  return { cookie, id };
+}
+
+describe('GET /api/me with ?gym=', () => {
+  it('me tier follows ?gym=', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into player_tiers (user_id, gym_id, tier, provisional) values ('${me.id}', 'sst', 'BASE', 0), ('${me.id}', 'memorial', 'CORE', 0)`);
+    const at = async (q: string) => MeSchema.parse(await (await call('GET', `/api/me${q}`, me.cookie)).json()).tier.tier;
+    expect(await at('')).toBe('BASE');
+    expect(await at('?gym=sst')).toBe('BASE');
+    expect(await at('?gym=memorial')).toBe('CORE');
+  });
+
+  it('an unknown or unseeded gym is 404', async () => {
+    const me = await player('Mat');
+    expect((await call('GET', '/api/me?gym=nonsense', me.cookie)).status).toBe(404);
+    expect((await call('GET', '/api/me?gym=katy', me.cookie)).status).toBe(404);
+  });
+
+  it('grade seen is stored for the gym in ?gym=', async () => {
+    const me = await player('Mat');
+    expect((await call('POST', '/api/me/grade/seen?gym=memorial', me.cookie)).status).toBe(200);
+    const rows = f.db.prepare('select gym_id from player_grades where user_id = ?').all(me.id) as { gym_id: string }[];
+    expect(rows).toEqual([{ gym_id: 'memorial' }]);
+    expect((await call('POST', '/api/me/grade/seen?gym=katy', me.cookie)).status).toBe(404);
+  });
+});
+
+describe('GET /api/me/profile across gyms', () => {
+  it('profile xp spans gyms', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values
+      ('x1', '${me.id}', 'sst', 100, 'send', 'r1', ${NOW}), ('x2', '${me.id}', 'memorial', 120, 'send', 'r2', ${NOW})`);
+    const res = await call('GET', '/api/me/profile', me.cookie);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { xp: number }).xp).toBe(220);
+  });
+
+  it('a send takes its style from its own gym\'s config', async () => {
+    const me = await player('Mat');
+    // memorial maps its wall to SLAB; sst maps nothing, so only the memorial send counts toward a style.
+    const cfg = JSON.stringify({ styles: { byTag: {}, byWall: { 'memorial-w1': 'SLAB' } } });
+    f.db.exec(`update gyms set config_json = json_patch(config_json, '${cfg}') where id = 'memorial'`);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms1', 'memorial-w1', 'turf', ${NOW - 5 * 86_400_000})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('mc1', 'ms1', 1, 0, 0, 'V3', 3, '#000', '[]', 0)`);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('ma1', 'cm1', '${me.id}', 'mc1', 'ms1', 'memorial-w1', 'memorial', 'vekt', 0, 'CORE', ${NOW - 1000}, ${NOW - 1000}, 'verified', 1)`);
+    const body = (await (await call('GET', '/api/me/profile', me.cookie)).json()) as { styles: Record<string, number> };
+    expect(body.styles.SLAB).toBe(1);
+  });
+});

@@ -40,3 +40,11 @@ export function fixture(): Fixture {
 
 export const addPlayer = (db: DatabaseSync, id: string, name = id) =>
   db.exec(`insert into players (id, display_name, birth_year) values ('${id}', '${name}', 1990)`);
+
+/** A second seeded gym for multi-gym tests: `memorial`, wall `memorial-w1` (Memorial Wall), same config as SST. */
+export function addMemorial(db: DatabaseSync) {
+  db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
+    ('memorial', 'memorial', 'Memorial City', 'America/Chicago', 29.78, -95.55, '{}', '${JSON.stringify(DEFAULT_CONFIG)}')`);
+  db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
+    ('memorial-w1', 'memorial', 'Memorial Wall', '[]', '{}', 0)`);
+}

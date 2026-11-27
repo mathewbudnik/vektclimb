@@ -1,4 +1,4 @@
-// GET /api/replay?since=<ms>: what changed for this player since their last visit (spec §4.4):
+// GET /api/replay?since=<ms>&gym=<slug>: what changed for this player since their last visit (spec §4.4):
 // layers they gained or lost, layers that turned CONTESTED with them in the running, FAs they named
 // and sets banked for them. Newest first, 50 at most, looking back 14 days at the furthest.
 import { TierSchema, type ReplayEvent } from '@vekt/shared';
@@ -7,8 +7,8 @@ import * as z from 'zod';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { unitNames } from './crew';
+import { gymFromQuery } from './gymParam';
 
-const GYM_SLUG = 'sst'; // pilot: one gym
 const DAY_MS = 86_400_000;
 const MAX_DAYS = 14;
 const MAX_EVENTS = 50;
@@ -29,8 +29,8 @@ replayRoutes.get('/', async (c) => {
   const since = Math.max(parsed.data, now - MAX_DAYS * DAY_MS);
   c.header('Cache-Control', 'no-store');
 
-  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
-  if (!gym) return c.json({ events: [] });
+  const gym = await gymFromQuery(c);
+  if (gym instanceof Response) return gym;
   const [layers, fa, banked, units] = await Promise.all([
     db
       .prepare(

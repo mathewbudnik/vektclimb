@@ -252,7 +252,7 @@ gymRoutes.get('/:slug/crews', async (c) => {
   const gym = await gymBySlug(c.env.DB, slug.data);
   if (!gym) return c.json({ error: 'gym_not_found' }, 404);
   c.header('Cache-Control', 'public, max-age=15');
-  return c.json(await topCrews(c.env, gym.id));
+  return c.json(await topCrews(c.env, gym));
 });
 
 // Public live feed: a snapshot on connect, then diffs. The GymRoom holds the sockets (hibernation API).

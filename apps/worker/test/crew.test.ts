@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LayerStateDTO } from '@vekt/shared';
 import { app } from '../src/index';
 import { inviteCode } from '../src/routes/crew';
-import { DAY, HOUR, NOW, fixture, type Fixture } from './sets-fixture';
+import { DAY, HOUR, NOW, addMemorial, fixture, type Fixture } from './sets-fixture';
 
 const ORIGIN = 'http://localhost';
 let f: Fixture;
@@ -310,5 +310,31 @@ describe('GET /api/replay', () => {
     event({ user: 'x', type: 'held', at: NOW });
     expect(() => f.db.exec('delete from layer_events')).toThrow(/append-only/);
     expect(() => f.db.exec(`update layer_events set type = 'lost'`)).toThrow(/append-only/);
+  });
+});
+
+describe('crew walls follow ?gym=', () => {
+  it('crew walls follow ?gym=', async () => {
+    addMemorial(f.db);
+    const rooms: string[] = [];
+    (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = {
+      idFromName: (n: string) => n,
+      get: (n: string) => ({
+        getState: async () => (rooms.push(n), { layers: n === 'memorial' ? [layer('memorial-w1', 'BASE', a.id)] : [layer('w1', 'BASE', a.id)], asOf: NOW, version: 1 }),
+        crewChanged: async () => {},
+      }),
+    };
+    const a = await player('Ada');
+    await crewOf(a);
+    const walls = async (q: string) => {
+      const res = await call('GET', `/api/crews/mine${q}`, undefined, a.cookie);
+      expect(res.status).toBe(200);
+      return (await json<{ heldWalls: { wall: string }[] }>(res)).heldWalls.map((h) => h.wall);
+    };
+    expect(await walls('')).toEqual(['The Arch']);
+    expect(await walls('?gym=sst')).toEqual(['The Arch']);
+    expect(await walls('?gym=memorial')).toEqual(['Memorial Wall']);
+    expect(rooms).toEqual(['sst', 'sst', 'memorial']);
+    expect((await call('GET', '/api/crews/mine?gym=nonsense', undefined, a.cookie)).status).toBe(404);
   });
 });

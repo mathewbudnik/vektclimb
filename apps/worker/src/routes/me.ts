@@ -15,8 +15,8 @@ import { DisplayName, requirePlayer, requireUser } from '../auth';
 import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
+import { gymFromQuery } from './gymParam';
 
-const GYM_SLUG = 'sst'; // pilot: one gym
 type Tier = Me['tier']['tier'];
 
 export const meRoutes = new Hono<{ Bindings: Env }>();
@@ -24,12 +24,14 @@ export const meRoutes = new Hono<{ Bindings: Env }>();
 meRoutes.get('/', async (c) => {
   const u = await requireUser(c);
   const db = c.env.DB;
+  const gym = await gymFromQuery(c);
+  if (gym instanceof Response) return gym;
   const [tier, kaya, crew] = await Promise.all([
     db
       .prepare(
         'SELECT t.tier, t.provisional FROM player_tiers t JOIN gyms g ON g.id = t.gym_id WHERE t.user_id = ? AND g.slug = ?',
       )
-      .bind(u.id, GYM_SLUG)
+      .bind(u.id, gym.slug)
       .first<{ tier: Me['tier']['tier']; provisional: number }>(),
     db
       .prepare("SELECT kaya_username FROM kaya_links WHERE user_id = ? AND status = 'linked'")
@@ -37,15 +39,12 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
   ]);
-  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
-  const g = gym ? await gymLeague(db, gym.id) : null;
-  const grade = gym && g ? (await gradeBadges(db, gym.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
-  const seen = gym
-    ? await db
-        .prepare('SELECT seen_consistent, seen_hardest FROM player_grades WHERE user_id = ? AND gym_id = ?')
-        .bind(u.id, gym.id)
-        .first<{ seen_consistent: number | null; seen_hardest: number | null }>()
-    : null;
+  const g = await gymLeague(db, gym.id);
+  const grade = g ? (await gradeBadges(db, gym.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
+  const seen = await db
+    .prepare('SELECT seen_consistent, seen_hardest FROM player_grades WHERE user_id = ? AND gym_id = ?')
+    .bind(u.id, gym.id)
+    .first<{ seen_consistent: number | null; seen_hardest: number | null }>();
   const me: Me = {
     id: u.id,
     displayName: u.displayName,
@@ -65,9 +64,10 @@ meRoutes.get('/', async (c) => {
 meRoutes.post('/grade/seen', async (c) => {
   const u = await requirePlayer(c);
   const db = c.env.DB;
-  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
-  const g = gym ? await gymLeague(db, gym.id) : null;
-  if (!gym || !g) return c.json({ error: 'gym_not_found' }, 404);
+  const gym = await gymFromQuery(c);
+  if (gym instanceof Response) return gym;
+  const g = await gymLeague(db, gym.id);
+  if (!g) return c.json({ error: 'gym_not_found' }, 404);
   const now = Date.now();
   const grade = (await gradeBadges(db, gym.id, [u.id], now, g.cfg)).get(u.id)!;
   await db
@@ -144,54 +144,57 @@ meRoutes.get('/profile', async (c) => {
   const u = await requirePlayer(c);
   const db = c.env.DB;
 
-  const gym = await db
-    .prepare('SELECT id, config_json FROM gyms WHERE slug = ?')
-    .bind(GYM_SLUG)
-    .first<{ id: string; config_json: string }>();
-  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
-  const parsedStyles = StyleConfigSchema.safeParse((JSON.parse(gym.config_json) as { styles?: unknown }).styles);
-  const cfg = parsedStyles.success ? parsedStyles.data : { byTag: {}, byWall: {} };
-  const byTag = new Map(Object.entries(cfg.byTag).map(([k, v]) => [k.trim().toLowerCase(), v]));
+  // XP, sends, banners and FA history are personal: they span every gym. The league division is per gym (?gym=).
+  const gym = await gymFromQuery(c);
+  if (gym instanceof Response) return gym;
+  const { results: gymRows } = await db.prepare('SELECT id, config_json FROM gyms').all<{ id: string; config_json: string }>();
+  const gymCfgs = new Map(
+    gymRows.map((g) => {
+      const parsed = StyleConfigSchema.safeParse((JSON.parse(g.config_json) as { styles?: unknown }).styles);
+      const cfg = parsed.success ? parsed.data : { byTag: {}, byWall: {} };
+      return [g.id, { byWall: cfg.byWall, byTag: new Map(Object.entries(cfg.byTag).map(([k, v]) => [k.trim().toLowerCase(), v])) }] as const;
+    }),
+  );
 
   const [xpRow, sends, banners, faNames, faRights, history, leagueHist, podiumRow] = await Promise.all([
-    db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE user_id = ? AND gym_id = ?').bind(u.id, gym.id).first<{ xp: number }>(),
+    db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE user_id = ?').bind(u.id).first<{ xp: number }>(),
     // One row per unique climb: counting, verified-for-territory, not held.
     db
       .prepare(
-        `SELECT c.style_tags_json AS tags, s.wall_id AS wall_id, c.scout_locked_at AS locked_at, c.consensus_styles_json AS consensus,
+        `SELECT c.style_tags_json AS tags, s.wall_id AS wall_id, a.gym_id AS gym_id, c.scout_locked_at AS locked_at, c.consensus_styles_json AS consensus,
                 (SELECT cs.styles_json FROM climb_scouts cs WHERE cs.climb_id = a.climb_id AND cs.user_id = a.user_id) AS own_vote
          FROM ascents a
          JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id
-         WHERE a.user_id = ? AND a.gym_id = ? AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
+         WHERE a.user_id = ? AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
          GROUP BY a.climb_id`,
       )
-      .bind(u.id, gym.id, Date.now())
-      .all<{ tags: string; wall_id: string; locked_at: number | null; consensus: string | null; own_vote: string | null }>(),
+      .bind(u.id, Date.now())
+      .all<{ tags: string; wall_id: string; gym_id: string; locked_at: number | null; consensus: string | null; own_vote: string | null }>(),
     db
       .prepare(
         `SELECT b.set_id, w.name AS wall, b.tier, b.is_champion, b.created_at FROM banners b
          JOIN sets s ON s.id = b.set_id JOIN walls w ON w.id = s.wall_id
-         WHERE b.user_id = ? AND w.gym_id = ? ORDER BY b.created_at DESC, b.id`,
+         WHERE b.user_id = ? ORDER BY b.created_at DESC, b.id`,
       )
-      .bind(u.id, gym.id)
+      .bind(u.id)
       .all<{ set_id: string; wall: string; tier: Tier; is_champion: number; created_at: number }>(),
     db
       .prepare(
         `SELECT c.id, c.fa_name, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
-         WHERE c.fa_user_id = ? AND c.fa_name IS NOT NULL AND w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL
+         WHERE c.fa_user_id = ? AND c.fa_name IS NOT NULL AND s.status != 'archived' AND s.ended_at IS NULL
          ORDER BY c.fa_at DESC, c.id`,
       )
-      .bind(u.id, gym.id)
+      .bind(u.id)
       .all<{ id: string; fa_name: string; wall: string }>(),
     db
       .prepare(
         `SELECT c.id, c.grade_label, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
-         WHERE c.is_feature = 1 AND c.fa_name IS NULL AND c.removed_at IS NULL AND w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL
+         WHERE c.is_feature = 1 AND c.fa_name IS NULL AND c.removed_at IS NULL AND s.status != 'archived' AND s.ended_at IS NULL
            AND (SELECT a.user_id FROM ascents a WHERE a.climb_id = c.id AND a.source = 'vekt' AND a.counts_for_territory = 1
                 ORDER BY a.effective_at, a.logged_at, a.id LIMIT 1) = ?
          ORDER BY w.display_order, c.spatial_index`,
       )
-      .bind(gym.id, u.id)
+      .bind(u.id)
       .all<{ id: string; grade_label: string; wall: string }>(),
     db
       .prepare(
@@ -199,15 +202,15 @@ meRoutes.get('/profile', async (c) => {
                 EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id AND b.tier = e.tier AND b.is_champion = 1) AS champion,
                 EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id) AS recap
          FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
-         WHERE e.user_id = ? AND w.gym_id = ? GROUP BY e.set_id, e.tier ORDER BY at DESC, e.set_id, e.tier LIMIT 100`,
+         WHERE e.user_id = ? GROUP BY e.set_id, e.tier ORDER BY at DESC, e.set_id, e.tier LIMIT 100`,
       )
-      .bind(u.id, gym.id)
+      .bind(u.id)
       .all<{ set_id: string; wall: string; tier: Tier; xp: number; at: number; champion: number; recap: number }>(),
     db
       .prepare('SELECT week_start, floor, group_no, result, final_veks FROM league_members WHERE gym_id = ? AND user_id = ? ORDER BY week_start ASC')
       .bind(gym.id, u.id)
       .all<{ week_start: number; floor: number; group_no: number; result: 'up' | 'stay' | 'down' | null; final_veks: number | null }>(),
-    db.prepare("SELECT COUNT(*) AS n FROM xp_ledger WHERE user_id = ? AND gym_id = ? AND kind = 'podium'").bind(u.id, gym.id).first<{ n: number }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM xp_ledger WHERE user_id = ? AND kind = 'podium'").bind(u.id).first<{ n: number }>(),
   ]);
 
   const styles = Object.fromEntries(STYLE_NAMES.map((s) => [s, 0])) as Record<StyleName, number>;
@@ -219,12 +222,13 @@ meRoutes.get('/profile', async (c) => {
     } catch {
       tags = [];
     }
+    const cfg = gymCfgs.get(row.gym_id);
     const hit = new Set<StyleName>();
     for (const t of Array.isArray(tags) ? tags : []) {
-      const style = typeof t === 'string' ? byTag.get(t.trim().toLowerCase()) : undefined;
+      const style = typeof t === 'string' ? cfg?.byTag.get(t.trim().toLowerCase()) : undefined;
       if (style) hit.add(style);
     }
-    const byWall = cfg.byWall[row.wall_id];
+    const byWall = cfg?.byWall[row.wall_id];
     if (hit.size === 0 && byWall) hit.add(byWall);
     for (const s of hit) styles[s] += 1;
 
@@ -292,7 +296,7 @@ meRoutes.get('/profile', async (c) => {
     xp,
     styles,
     styleSends,
-    wallMap: Object.keys(cfg.byWall).length > 0,
+    wallMap: [...gymCfgs.values()].some((g) => Object.keys(g.byWall).length > 0),
     titles,
     banners: banners.results.map((b) => ({ setId: b.set_id, wall: b.wall, tier: b.tier, champion: b.is_champion === 1, at: b.created_at })),
     faNames: faNames.results.map((r) => ({ climbId: r.id, name: r.fa_name, wall: r.wall })),

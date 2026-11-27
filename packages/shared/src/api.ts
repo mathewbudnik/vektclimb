@@ -1,5 +1,6 @@
 // API contracts shared by the worker (validation) and the web app (types).
 import { z } from 'zod';
+import { isGymSlug, type GymSlug } from './gyms';
 import { LOG_MAX_SENDS } from './limits';
 import { SCOUT_CAP } from './scout';
 import { STYLE_IDS } from './styles';
@@ -494,8 +495,9 @@ export const SessionClimbSchema = z.object({
   scored: z.boolean(),
   reason: z.enum(LOG_REASONS).nullable(),
 });
-/** One gym-local calendar day of the player's ascents. `day` is YYYY-MM-DD in the gym's timezone. */
+/** One gym-local calendar day of the player's ascents at one gym. `day` is YYYY-MM-DD in that gym's timezone. */
 export const SessionSchema = z.object({
+  gym: z.custom<GymSlug>(isGymSlug),
   day: z.string(),
   start: z.number(),
   end: z.number(),

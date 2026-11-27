@@ -17,8 +17,8 @@ import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
 import { isClean } from '../moderation';
+import { gymFromQuery } from './gymParam';
 
-const GYM_SLUG = 'sst'; // pilot: one gym
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const ATTEMPTS_PER_HOUR = 10;
@@ -53,13 +53,13 @@ async function takeAttempt(db: D1Database, userId: string, now: number): Promise
   return r.meta.changes > 0;
 }
 
-const liveLayers = async (env: Env): Promise<LayerStateDTO[]> =>
-  (await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(GYM_SLUG)).getState(GYM_SLUG)).layers;
+const liveLayers = async (env: Env, slug: string): Promise<LayerStateDTO[]> =>
+  (await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug)).getState(slug)).layers;
 
 /** Tell the gym room its crews changed, so it recounts areas and the gym. Best effort: if it fails, the cached membership expires after 60 s, but only the next recompute notices: that may be as late as the 15-minute alarm. */
-async function crewChanged(env: Env): Promise<void> {
+async function crewChanged(env: Env, slug: string): Promise<void> {
   try {
-    await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(GYM_SLUG)).crewChanged(GYM_SLUG);
+    await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug)).crewChanged(slug);
   } catch (e) {
     console.error('GymRoom.crewChanged failed', e);
   }
@@ -77,12 +77,13 @@ export async function unitNames(db: D1Database, gymId: string): Promise<Map<stri
 type CrewRow = { id: string; name: string; invite_code: string };
 
 /** Public: the top crews by layers held, names and scores only. */
-export async function topCrews(env: Env, gymId: string): Promise<TvCrews> {
+export async function topCrews(env: Env, gym: { id: string; slug: string }): Promise<TvCrews> {
+  const gymId = gym.id;
   const db = env.DB;
   const [{ results: members }, { results: crews }, layers] = await Promise.all([
     db.prepare('SELECT m.crew_id, m.user_id FROM crew_members m JOIN crews c ON c.id = m.crew_id WHERE c.gym_id = ?').bind(gymId).all<{ crew_id: string; user_id: string }>(),
     db.prepare('SELECT id, name FROM crews WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string }>(),
-    liveLayers(env),
+    liveLayers(env, gym.slug),
   ]);
   const held = new Map<string, number>();
   for (const l of layers) if (l.holder) held.set(l.holder.userId, (held.get(l.holder.userId) ?? 0) + 1);
@@ -117,8 +118,8 @@ crewRoutes.post('/', async (c) => {
   if (!(await takeAttempt(db, player.id, Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   // Never say which word matched.
   if (!isClean(parsed.data.name)) return c.json({ error: 'name_not_allowed' }, 400);
-  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
-  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  const gym = await gymFromQuery(c);
+  if (gym instanceof Response) return gym;
 
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -129,7 +130,7 @@ crewRoutes.post('/', async (c) => {
         db.prepare('INSERT INTO crews (id, gym_id, name, invite_code, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, gym.id, parsed.data.name, code, player.id, now),
         db.prepare('INSERT INTO crew_members (crew_id, user_id, joined_at) VALUES (?, ?, ?)').bind(id, player.id, now),
       ]);
-      await crewChanged(c.env);
+      await crewChanged(c.env, gym.slug);
       return c.json({ id, inviteCode: code });
     } catch (e) {
       if (!/UNIQUE/i.test(String(e))) throw e;
@@ -148,7 +149,10 @@ crewRoutes.post('/join', async (c) => {
   c.header('Cache-Control', 'no-store');
   if (await inCrew(db, player.id)) return c.json({ error: 'already_in_crew' }, 409);
   if (!(await takeAttempt(db, player.id, Date.now()))) return c.json({ error: 'rate_limited' }, 429);
-  const crew = await db.prepare('SELECT id FROM crews WHERE invite_code = ?').bind(parsed.data.inviteCode).first<{ id: string }>();
+  const crew = await db
+    .prepare('SELECT c.id, g.slug FROM crews c JOIN gyms g ON g.id = c.gym_id WHERE c.invite_code = ?')
+    .bind(parsed.data.inviteCode)
+    .first<{ id: string; slug: string }>();
   if (!crew) return c.json({ error: 'invite_not_found' }, 404);
   // The count and the insert are one statement, so two joins can't both take the last seat.
   try {
@@ -164,7 +168,7 @@ crewRoutes.post('/join', async (c) => {
     if (/UNIQUE/i.test(String(e))) return c.json({ error: 'already_in_crew' }, 409);
     throw e;
   }
-  await crewChanged(c.env);
+  await crewChanged(c.env, crew.slug);
   return c.json({ id: crew.id });
 });
 
@@ -174,12 +178,13 @@ crewRoutes.post('/leave', async (c) => {
   c.header('Cache-Control', 'no-store');
   const m = await inCrew(db, player.id);
   if (!m) return c.json({ error: 'not_in_crew' }, 404);
+  const home = await db.prepare('SELECT g.slug FROM crews c JOIN gyms g ON g.id = c.gym_id WHERE c.id = ?').bind(m.crew_id).first<{ slug: string }>();
   // The last one out closes the crew.
   await db.batch([
     db.prepare('DELETE FROM crew_members WHERE user_id = ?').bind(player.id),
     db.prepare('DELETE FROM crews WHERE id = ? AND NOT EXISTS (SELECT 1 FROM crew_members WHERE crew_id = ?)').bind(m.crew_id, m.crew_id),
   ]);
-  await crewChanged(c.env);
+  if (home) await crewChanged(c.env, home.slug);
   return c.json({ ok: true });
 });
 
@@ -250,7 +255,8 @@ crewRoutes.get('/mine', async (c) => {
     .bind(player.id)
     .first<CrewRow>();
   if (!crew) return c.json({ error: 'not_in_crew' }, 404);
-  const gym = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(GYM_SLUG).first<{ id: string }>();
+  const gym = await gymFromQuery(c);
+  if (gym instanceof Response) return gym;
 
   const { results: people } = await db
     .prepare('SELECT m.user_id, p.display_name FROM crew_members m JOIN players p ON p.id = m.user_id WHERE m.crew_id = ? ORDER BY m.joined_at, m.user_id')
@@ -259,9 +265,9 @@ crewRoutes.get('/mine', async (c) => {
   const names = new Map(people.map((p) => [p.user_id, p.display_name]));
   const ids = [...names.keys()];
   const [layers, units, leagueRanks] = await Promise.all([
-    liveLayers(c.env),
-    unitNames(db, gym?.id ?? ''),
-    gym && ids.length
+    liveLayers(c.env, gym.slug),
+    unitNames(db, gym.id),
+    ids.length
       ? db
           .prepare(
             `SELECT user_id, floor, result
@@ -273,7 +279,7 @@ crewRoutes.get('/mine', async (c) => {
           .all<{ user_id: string; floor: number; result: 'up' | 'stay' | 'down' | null }>()
       : Promise.resolve({ results: [] as { user_id: string; floor: number; result: 'up' | 'stay' | 'down' | null }[] }),
   ]);
-  const topFloor = ((gym ? await gymLeague(db, gym.id) : null)?.L.floors.length ?? 9) - 1;
+  const topFloor = ((await gymLeague(db, gym.id))?.L.floors.length ?? 9) - 1;
   const memberRank = new Map<string, { floor: number; maxFloor: number }>();
   for (const r of leagueRanks.results) {
     const nextFloor = Math.max(0, Math.min(topFloor, r.floor + (r.result === 'up' ? 1 : r.result === 'down' ? -1 : 0)));
