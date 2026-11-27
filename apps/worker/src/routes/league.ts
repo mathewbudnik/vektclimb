@@ -6,6 +6,7 @@ import { requirePlayer } from '../auth';
 import { gradeBadges } from '../grade';
 import type { Env } from '../index';
 import { ensureWeek, gymLeague, standings } from '../league';
+import { HIDDEN_NAME, publicNames } from '../names';
 import { gymBySlug } from './gym';
 
 export const leagueRoutes = new Hono<{ Bindings: Env }>();
@@ -76,14 +77,15 @@ leagueRoutes.get('/:slug/league', async (c) => {
 
   const { results: members } =
     groupNo == null
-      ? { results: [] as (MemberRow & { display_name: string })[] }
+      ? { results: [] as MemberRow[] }
       : await db
-          .prepare(`SELECT m.user_id, m.floor, m.group_no, m.result, m.final_rank, m.final_veks, m.seen_at, p.display_name
-                    FROM league_members m JOIN players p ON p.id = m.user_id
+          .prepare(`SELECT m.user_id, m.floor, m.group_no, m.result, m.final_rank, m.final_veks, m.seen_at
+                    FROM league_members m
                     WHERE m.gym_id = ? AND m.week_start = ? AND m.floor = ? AND m.group_no = ?`)
           .bind(gym.id, week.start, floor, groupNo)
-          .all<MemberRow & { display_name: string }>();
+          .all<MemberRow>();
   const ids = members.map((m) => m.user_id);
+  const names = await publicNames(db, ids);
   const [scores, grades, peaks, floorCounts] = await Promise.all([
     standings(db, gym.id, week.start, week.endsAt, ids),
     gradeBadges(db, gym.id, ids, now, g.cfg),
@@ -116,7 +118,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
     return {
       rank: last ? (m.final_rank ?? i + 1) : i + 1,
       userId: id,
-      displayName: m.display_name,
+      displayName: names.get(id) ?? HIDDEN_NAME,
       grade: grades.get(id)!,
       sends: scores.get(id)?.sends ?? 0,
       veks: last ? (m.final_veks ?? 0) : (scores.get(id)?.veks ?? 0),

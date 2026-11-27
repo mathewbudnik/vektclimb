@@ -6,6 +6,7 @@ import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, is
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { publicNames } from '../names';
 import { unitNames } from './crew';
 import { gymFromQuery } from './gymParam';
 
@@ -20,10 +21,10 @@ const ordinal = (n: number) => {
 };
 const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
-type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; taker: string | null; slug: string };
+type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
 type SetRow = { id: string; wall: string; at: number; open: number };
 type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null };
-type SendRow = { id: string; who: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
+type SendRow = { id: string; who_id: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
 
 /** " at Memorial City" for a gym other than the selected one; nothing for the selected gym. */
 const atGym = (slug: string, selected: string) => (slug === selected || !isGymSlug(slug) ? '' : ` at ${gymInfo(slug).name}`);
@@ -45,8 +46,8 @@ inboxRoutes.get('/', async (c) => {
   const [lost, sets, league, sends, units] = await Promise.all([
     db
       .prepare(
-        `SELECT e.id, e.unit, e.tier, e.at, e.prev_user_id, p.display_name AS taker, g.slug AS slug
-         FROM layer_events e JOIN gyms g ON g.id = e.gym_id LEFT JOIN players p ON p.id = e.prev_user_id
+        `SELECT e.id, e.unit, e.tier, e.at, e.prev_user_id, g.slug AS slug
+         FROM layer_events e JOIN gyms g ON g.id = e.gym_id
          WHERE e.user_id = ? AND e.type = 'lost' AND e.at > ? ORDER BY e.at DESC LIMIT ?`,
       )
       .bind(player.id, since, MAX_ITEMS)
@@ -73,7 +74,7 @@ inboxRoutes.get('/', async (c) => {
       .all<LeagueRow>(),
     db
       .prepare(
-        `SELECT a.id, p.display_name AS who, c.grade_label AS label, c.hold_color AS color, a.logged_at AS at,
+        `SELECT a.id, m.user_id AS who_id, c.grade_label AS label, c.hold_color AS color, a.logged_at AS at,
                 a.is_flash AS flash, w.name AS wall, g.slug AS slug
          FROM crew_members mine
          JOIN crew_members m ON m.crew_id = mine.crew_id AND m.user_id != mine.user_id
@@ -89,6 +90,10 @@ inboxRoutes.get('/', async (c) => {
     Promise.all(gymRows.map((g) => unitNames(db, g.id))).then((maps) => new Map(maps.flatMap((m) => [...m]))),
   ]);
 
+  const names = await publicNames(db, [
+    ...lost.results.flatMap((r) => (r.prev_user_id ? [r.prev_user_id] : [])),
+    ...sends.results.map((r) => r.who_id),
+  ]);
   const items: InboxItem[] = [
     ...lost.results.flatMap((r): InboxItem[] => {
       const wall = units.get(r.unit);
@@ -98,7 +103,7 @@ inboxRoutes.get('/', async (c) => {
         id: `lost:${r.id}`,
         kind: 'wall_taken',
         at: r.at,
-        title: `${r.taker ? `${r.taker} took ${wall}` : `You lost ${wall}`}${atGym(r.slug, gym.slug)}`,
+        title: `${r.prev_user_id ? `${names.get(r.prev_user_id)} took ${wall}` : `You lost ${wall}`}${atGym(r.slug, gym.slug)}`,
         detail: tier.success ? cap(tier.data) : null,
         wall,
       }];
@@ -127,7 +132,7 @@ inboxRoutes.get('/', async (c) => {
         id: `send:${r.id}`,
         kind: 'crew_send',
         at: r.at,
-        title: `${r.who} ${r.flash ? 'flashed' : 'sent'} ${what} on ${r.wall}${atGym(r.slug, gym.slug)}`,
+        title: `${names.get(r.who_id)} ${r.flash ? 'flashed' : 'sent'} ${what} on ${r.wall}${atGym(r.slug, gym.slug)}`,
         detail: null,
         wall: r.wall,
       };

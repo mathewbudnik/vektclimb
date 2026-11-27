@@ -72,6 +72,15 @@ describe('league route', () => {
     expect((await board()).floor).toBe(0);
   });
 
+  it('shows a player with show_name off as A climber and keeps their row', async () => {
+    addPlayer(f.db, 'p1', 'Ada'); addPlayer(f.db, 'p2', 'Bo');
+    f.db.exec(`update players set show_name = 0 where id = 'p2'`);
+    row('p1', THIS_MON, 0); row('p2', THIS_MON, 0);
+    xp('p1', 10); xp('p2', 20);
+    const b = await board();
+    expect(b.rows.map((r) => [r.userId, r.displayName])).toEqual([['p2', 'A climber'], ['p1', 'Ada']]);
+  });
+
   it('signed in defaults to your floor and marks your rank', async () => {
     const me = await player('Mat');
     addPlayer(f.db, 'sam', 'Sam');

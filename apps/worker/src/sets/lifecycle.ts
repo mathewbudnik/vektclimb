@@ -12,6 +12,7 @@ import {
   type Wall,
 } from '@vekt/engine';
 import type { Env } from '../index';
+import { publicNames } from '../names';
 import { renderRecapCard } from '../recap/card';
 import { loadWall, notifyRoom } from './fresh';
 
@@ -120,11 +121,7 @@ async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
   try {
     const wall = await env.DB.prepare('SELECT name FROM walls WHERE id = ?').bind(r.wallId).first<{ name: string }>();
     const userIds = [...new Set(r.events.map((e) => e.userId))];
-    const { results } = await env.DB
-      .prepare(`SELECT id, display_name FROM players WHERE id IN (${userIds.map(() => '?').join(', ')})`)
-      .bind(...userIds)
-      .all<{ id: string; display_name: string }>();
-    const names = new Map(results.map((p) => [p.id, p.display_name]));
+    const names = await publicNames(env.DB, userIds);
     const scored = scoreLayers({ ascents: r.ascents, climbs: r.climbs, walls: r.walls, cfg: r.cfg, now: r.at, turfStartAt: r.turfStartAt });
 
     for (const userId of userIds) {

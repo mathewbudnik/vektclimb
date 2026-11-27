@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, monthOf, scoreLayers, territorySummary, weekOf, zonePodium, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
 import { TIERS, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import type { Env } from './index';
+import { NAME_CHUNK } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
 
 const ALARM_MS = 15 * 60_000;
@@ -14,7 +15,6 @@ const MAX_SOCKETS = 500;
 const STANDINGS_SHOWN = 5;
 const CREWS_TTL_MS = 60_000;
 const PREV_SNAPSHOTS_KEPT = 4; // weekly previous-holder snapshots kept for late podium closes
-const NAME_CHUNK = 80; // D1 allows 100 bound parameters per statement
 
 /** What POST /api/log hands over: the engine's ascent plus its hold. */
 type Incoming = Ascent & { holdUntil?: number | null };

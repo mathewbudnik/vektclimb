@@ -18,6 +18,7 @@ import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
+import { crewViewNames, publicCrewNames } from '../names';
 import { isClean } from '../moderation';
 import { gymFromQuery } from './gymParam';
 
@@ -106,9 +107,10 @@ export async function topCrews(env: Env, gym: { id: string; slug: string }): Pro
     const crewId = l.holder && crewOf.get(l.holder.userId);
     if (crewId) walls.set(crewId, (walls.get(crewId) ?? new Set()).add(l.unit));
   }
+  const crewNames = await publicCrewNames(db, crews.map((c) => c.id));
   return {
     crews: crews
-      .map((c) => ({ id: c.id, name: c.name, points: score.get(c.id) ?? 0, walls: walls.get(c.id)?.size ?? 0 }))
+      .map((c) => ({ id: c.id, name: crewNames.get(c.id) ?? c.name, points: score.get(c.id) ?? 0, walls: walls.get(c.id)?.size ?? 0 }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
       .slice(0, TOP_CREWS),
   };
@@ -271,10 +273,10 @@ crewRoutes.get('/mine', async (c) => {
   if (gym instanceof Response) return gym;
 
   const { results: people } = await db
-    .prepare('SELECT m.user_id, p.display_name FROM crew_members m JOIN players p ON p.id = m.user_id WHERE m.crew_id = ? ORDER BY m.joined_at, m.user_id')
+    .prepare('SELECT m.user_id FROM crew_members m JOIN players p ON p.id = m.user_id WHERE m.crew_id = ? ORDER BY m.joined_at, m.user_id')
     .bind(crew.id)
-    .all<{ user_id: string; display_name: string }>();
-  const names = new Map(people.map((p) => [p.user_id, p.display_name]));
+    .all<{ user_id: string }>();
+  const names = await crewViewNames(db, people.map((p) => p.user_id));
   const ids = [...names.keys()];
   const [layers, units, leagueRanks] = await Promise.all([
     liveLayers(c.env, gym.slug),
@@ -311,7 +313,7 @@ crewRoutes.get('/mine', async (c) => {
     score: mine.length,
     members: people.map((p) => ({
       userId: p.user_id,
-      displayName: p.display_name,
+      displayName: names.get(p.user_id)!,
       held: held.get(p.user_id) ?? 0,
       you: p.user_id === player.id,
       floor: memberRank.get(p.user_id)?.floor,
