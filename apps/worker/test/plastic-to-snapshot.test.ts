@@ -47,6 +47,13 @@ describe('toSnapshot', () => {
     expect(toSnapshot(withExcluded, 'memorial', 'x').walls.map((w) => w.name)).toEqual(['Wall A']);
   });
 
+  it('trims wall names, on the wall and on its climbs', () => {
+    const input = data({ wallsForGym: [wall('1', 'Entryway ')], gymMap: { layers: [{ walls: [placement('1')] }] } });
+    const snap = toSnapshot(input, 'memorial', 'x');
+    expect(snap.walls.map((w) => w.name)).toEqual(['Entryway']);
+    expect(snap.climbs.map((c) => c.wallName)).toEqual(['Entryway']);
+  });
+
   it('stripped climbs are dropped', () => {
     const input = data({ wallsets: { 'set-1': { climbs: [climb('keep', '1'), climb('gone', '1', { stripped: true })] } } });
     expect(toSnapshot(input, 'memorial', 'x').climbs.map((c) => c.sourceId)).toEqual(['keep']);

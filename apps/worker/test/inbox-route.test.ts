@@ -1,4 +1,5 @@
 // GET /api/me/inbox and POST /api/me/inbox/seen: notifications derived at read time (plan notifications-inbox).
+import { DEFAULT_CONFIG } from '@vekt/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxSchema } from '@vekt/shared';
 import { app } from '../src/index';
@@ -213,6 +214,18 @@ describe('inbox route', () => {
     addMemorial(f.db);
     const me = await player('Mat');
     f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms3', 'memorial-w1', 'turf', ${NOW - 3 * HOUR})`);
+    const kinds = async () => InboxSchema.parse(await (await call('GET', '/api/me/inbox', me.cookie)).json()).items.map((i) => i.kind);
+    expect(await kinds()).not.toContain('new_set');
+    f.db.exec(`update players set home_gym_id = 'memorial' where id = '${me.id}'`);
+    expect(await kinds()).toContain('new_set');
+  });
+
+  it('new_set resolves the home gym slug to its gym id, even when they differ', async () => {
+    f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
+      ('gym-uuid-2', 'memorial', 'Memorial City', 'America/Chicago', 29.78, -95.55, '{}', '${JSON.stringify(DEFAULT_CONFIG)}')`);
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('mw1', 'gym-uuid-2', 'Memorial Wall', '[]', '{}', 0)`);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms9', 'mw1', 'turf', ${NOW - 3 * HOUR})`);
+    const me = await player('Mat');
     const kinds = async () => InboxSchema.parse(await (await call('GET', '/api/me/inbox', me.cookie)).json()).items.map((i) => i.kind);
     expect(await kinds()).not.toContain('new_set');
     f.db.exec(`update players set home_gym_id = 'memorial' where id = '${me.id}'`);

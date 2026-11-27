@@ -2,7 +2,7 @@
 // (lost walls, new sets, finished league weeks, crewmates' counting sends). Only the "seen" marker is stored.
 // Lost walls, new sets and crew sends span every gym; league weeks follow the selected gym (?gym=, default sst).
 // POST /api/me/inbox/seen marks everything read. Last 14 days, 50 items at most, newest first.
-import { SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, type InboxItem } from '@vekt/shared';
+import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, type InboxItem } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
@@ -59,9 +59,9 @@ inboxRoutes.get('/', async (c) => {
               AND (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) < ?
               AND NOT EXISTS (SELECT 1 FROM climb_scouts mine WHERE mine.climb_id = c.id AND mine.user_id = ?)) AS open
          FROM sets s JOIN walls w ON w.id = s.wall_id
-         WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ? UNION SELECT COALESCE((SELECT home_gym_id FROM players WHERE id = ?), 'sst')) AND s.ended_at IS NULL AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
+         WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ? UNION SELECT id FROM gyms WHERE slug = COALESCE((SELECT home_gym_id FROM players WHERE id = ?), ?)) AND s.ended_at IS NULL AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
       )
-      .bind(SCOUT_CAP, player.id, player.id, player.id, since, now, MAX_ITEMS)
+      .bind(SCOUT_CAP, player.id, player.id, player.id, DEFAULT_GYM, since, now, MAX_ITEMS)
       .all<SetRow>(),
     // A week row closes 7 days after it starts; only rows closed inside the window count.
     db

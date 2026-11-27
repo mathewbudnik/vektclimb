@@ -10,6 +10,8 @@ export interface GymInfo {
   lat: number;
   lng: number;
   disciplines: Discipline[];
+  /** Seeded and ready to climb. Unplayable gyms still resolve (links, stored choices) but aren't offered to pick. */
+  playable: boolean;
   /** Plastic wall ids hidden from VEKT. Found with `npx tsx tools/plastic-snapshot.ts --gym <slug> --list-walls`, 2026-11-27. */
   excludeWallIds: string[];
 }
@@ -27,6 +29,7 @@ export const GYMS: readonly GymInfo[] = [
     lat: 29.7712244,
     lng: -95.3774621,
     disciplines: ['boulder'],
+    playable: true,
     excludeWallIds: [],
   },
   {
@@ -37,6 +40,7 @@ export const GYMS: readonly GymInfo[] = [
     lat: 29.785187,
     lng: -95.5588956,
     disciplines: ['boulder'],
+    playable: true,
     excludeWallIds: ['9589'], // kaya grade list
   },
   {
@@ -47,9 +51,13 @@ export const GYMS: readonly GymInfo[] = [
     lat: 29.7751278,
     lng: -95.8161609,
     disciplines: ['boulder', 'rope'],
+    playable: false, // until a later plan imports Katy from Plastic
     excludeWallIds: ['4033', '4453', '4454', '4450'], // Speed Wall, Left Horseshoe, Right Horseshoe, The O.I.
   },
 ];
+
+/** The gyms a climber can pick today. */
+export const PLAYABLE_GYMS: readonly GymInfo[] = GYMS.filter((gym) => gym.playable);
 
 export const DEFAULT_GYM: GymSlug = 'sst';
 

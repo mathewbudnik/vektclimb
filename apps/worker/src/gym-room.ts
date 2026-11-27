@@ -247,11 +247,10 @@ export class GymRoom extends DurableObject<Env> {
     };
   }
 
-  /** Crew membership (user -> crew) for the gym, fresh from D1. */
-  private async readCrews(gymId: string): Promise<Map<string, { id: string; name: string }>> {
+  /** Crew membership (user -> crew), fresh from D1. Crews span gyms: a crew founded elsewhere counts here. */
+  private async readCrews(): Promise<Map<string, { id: string; name: string }>> {
     const { results } = await this.env.DB
-      .prepare('SELECT m.user_id, c.id AS crew_id, c.name FROM crew_members m JOIN crews c ON c.id = m.crew_id WHERE c.gym_id = ?')
-      .bind(gymId)
+      .prepare('SELECT m.user_id, c.id AS crew_id, c.name FROM crew_members m JOIN crews c ON c.id = m.crew_id')
       .all<{ user_id: string; crew_id: string; name: string }>();
     return new Map(results.map((m) => [m.user_id, { id: m.crew_id, name: m.name }]));
   }
@@ -261,7 +260,7 @@ export class GymRoom extends DurableObject<Env> {
     if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null;
     if (!this.crews) {
       this.crewsAt = now;
-      this.crews = await this.readCrews(x.gymId);
+      this.crews = await this.readCrews();
     }
     const crewOf = this.crews;
     const sideOf = (userId: string) => crewOf.get(userId)?.id ?? userId;
@@ -457,7 +456,7 @@ export class GymRoom extends DurableObject<Env> {
       const prev = snap ? new Map(Object.entries(snap)) : new Map(this.prevHolders);
       const ascents = [...x.ascents.values()].filter((a) => a.effectiveAt < endsAt);
       const scored = scoreLayers({ ascents, climbs: x.climbs, walls: x.walls, cfg: x.cfg, now: endsAt, turfStartAt: x.turfStartAt });
-      const crewOf = await this.readCrews(x.gymId);
+      const crewOf = await this.readCrews();
       const sideOf = (userId: string) => crewOf.get(userId)?.id ?? userId;
       const month = monthOf(endsAt - 1, x.timeZone);
       const layers = [...scored.values()];

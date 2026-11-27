@@ -1,5 +1,6 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
 import {
+  DEFAULT_GYM,
   StyleConfigSchema,
   isGymSlug,
   STYLE_IDS,
@@ -16,7 +17,7 @@ import { DisplayName, requirePlayer, requireUser } from '../auth';
 import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
-import { gymFromQuery } from './gymParam';
+import { gymFromQuery, type GymRow } from './gymParam';
 
 type Tier = Me['tier']['tier'];
 
@@ -25,14 +26,16 @@ export const meRoutes = new Hono<{ Bindings: Env }>();
 meRoutes.get('/', async (c) => {
   const u = await requireUser(c);
   const db = c.env.DB;
-  const gym = await gymFromQuery(c);
-  if (gym instanceof Response) return gym;
+  // An unseeded gym (valid slug, no rows) still answers as the signed-in player: gym-scoped fields are empty.
+  const slug = c.req.query('gym') ?? DEFAULT_GYM;
+  if (!isGymSlug(slug)) return c.json({ error: 'gym_not_found' }, 404);
+  const gym = await db.prepare('SELECT id, slug, timezone, config_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
   const [tier, kaya, crew] = await Promise.all([
     db
       .prepare(
         'SELECT t.tier, t.provisional FROM player_tiers t JOIN gyms g ON g.id = t.gym_id WHERE t.user_id = ? AND g.slug = ?',
       )
-      .bind(u.id, gym.slug)
+      .bind(u.id, slug)
       .first<{ tier: Me['tier']['tier']; provisional: number }>(),
     db
       .prepare("SELECT kaya_username FROM kaya_links WHERE user_id = ? AND status = 'linked'")
@@ -40,12 +43,14 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
   ]);
-  const g = await gymLeague(db, gym.id);
-  const grade = g ? (await gradeBadges(db, gym.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
-  const seen = await db
-    .prepare('SELECT seen_consistent, seen_hardest FROM player_grades WHERE user_id = ? AND gym_id = ?')
-    .bind(u.id, gym.id)
-    .first<{ seen_consistent: number | null; seen_hardest: number | null }>();
+  const g = gym ? await gymLeague(db, gym.id) : null;
+  const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
+  const seen = gym
+    ? await db
+        .prepare('SELECT seen_consistent, seen_hardest FROM player_grades WHERE user_id = ? AND gym_id = ?')
+        .bind(u.id, gym.id)
+        .first<{ seen_consistent: number | null; seen_hardest: number | null }>()
+    : null;
   const me: Me = {
     id: u.id,
     displayName: u.displayName,

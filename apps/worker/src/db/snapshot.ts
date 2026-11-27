@@ -243,7 +243,8 @@ export function buildSeedSql(snap: Snapshot): string {
     }),
   ];
 
-  const walls = [...snap.walls].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  // Plastic names can carry stray spaces ("Entryway "): trim them once, here.
+  const walls = snap.walls.map((w) => ({ ...w, name: w.name.trim() })).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   const nameOf = new Map(walls.map((w) => [wallId(w.sourceId), w.name]));
   const orderOf = new Map(walls.map((w, i) => [wallId(w.sourceId), i]));
 

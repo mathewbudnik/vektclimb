@@ -99,6 +99,13 @@
       "when": 1796064173723,
       "tag": "0013_inbox_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796150573723,
+      "tag": "0014_home_gym",
+      "breakpoints": true
     }
   ]
 }

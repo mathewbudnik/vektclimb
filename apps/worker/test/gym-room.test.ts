@@ -367,6 +367,17 @@ describe('GymRoom territory', () => {
     expect((await r.getState()).sides!.c1).toEqual({ name: 'Low Tide', crew: true });
   });
 
+  it('counts a crew founded at another gym as one side here', async () => {
+    twoWallArea();
+    db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
+      ('memorial', 'memorial', 'Memorial', 'America/Chicago', 29.78, -95.55, '{}', '${JSON.stringify(DEFAULT_CONFIG)}')`);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'memorial', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    expect(area(await base(r))).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
+  });
+
   it('broadcasts the new summary when a send changes it', async () => {
     twoWallArea();
     const ws = new FakeSocket();

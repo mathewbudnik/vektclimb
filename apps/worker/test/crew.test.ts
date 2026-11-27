@@ -338,3 +338,38 @@ describe('crew walls follow ?gym=', () => {
     expect((await call('GET', '/api/crews/mine?gym=nonsense', undefined, a.cookie)).status).toBe(404);
   });
 });
+
+describe('crews span gyms', () => {
+  it('a crew founded at sst counts at memorial: top crews list and gym holder', async () => {
+    addMemorial(f.db);
+    const a = await player('Ada');
+    await crewOf(a, 'Alpha'); // founded with no ?gym: sst
+    layers = [layer('memorial-w1', 'BASE', a.id)];
+    const body = await json<{ crews: { name: string; points: number; walls: number }[] }>(await call('GET', '/api/gyms/memorial/crews'));
+    expect(body.crews.map((x) => [x.name, x.points, x.walls])).toEqual([['Alpha', 1, 1]]);
+  });
+
+  it('a membership change notifies every seeded gym room', async () => {
+    addMemorial(f.db);
+    const told: string[] = [];
+    (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = {
+      idFromName: (n: string) => n,
+      get: (n: string) => ({ getState: async () => ({ layers, asOf: NOW, version: 1 }), crewChanged: async () => void told.push(n) }),
+    };
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode } = await crewOf(a);
+    expect(told.sort()).toEqual(['memorial', 'sst']);
+    told.length = 0;
+    await join(b, inviteCode);
+    expect(told.sort()).toEqual(['memorial', 'sst']);
+    told.length = 0;
+    await call('POST', '/api/crews/leave', {}, b.cookie);
+    expect(told.sort()).toEqual(['memorial', 'sst']);
+  });
+
+  it('creating a crew does not depend on the selected gym', async () => {
+    const a = await player('Ada');
+    expect((await call('POST', '/api/crews?gym=katy', { name: 'Crux Club' }, a.cookie)).status).toBe(200);
+  });
+});

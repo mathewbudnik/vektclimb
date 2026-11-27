@@ -43,10 +43,14 @@ describe('GET /api/me with ?gym=', () => {
     expect(await at('?gym=memorial')).toBe('CORE');
   });
 
-  it('an unknown or unseeded gym is 404', async () => {
+  it('an unknown gym is 404, but an unseeded valid gym still answers as the signed-in player', async () => {
     const me = await player('Mat');
     expect((await call('GET', '/api/me?gym=nonsense', me.cookie)).status).toBe(404);
-    expect((await call('GET', '/api/me?gym=katy', me.cookie)).status).toBe(404);
+    const res = await call('GET', '/api/me?gym=katy', me.cookie);
+    expect(res.status).toBe(200);
+    const body = MeSchema.parse(await res.json());
+    expect(body).toMatchObject({ id: me.id, profileComplete: true, grade: { consistent: null, hardest: null }, gradeSeen: null });
+    expect((await call('GET', '/api/me?gym=katy')).status).toBe(401);
   });
 
   it('grade seen is stored for the gym in ?gym=', async () => {

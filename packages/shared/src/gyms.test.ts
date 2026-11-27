@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GYM, GYMS, gymInfo, isGymSlug } from './gyms';
+import { DEFAULT_GYM, GYMS, PLAYABLE_GYMS, gymInfo, isGymSlug } from './gyms';
 
 describe('gym registry', () => {
   it('lists the three Houston gyms in picker order', () => {
@@ -11,6 +11,10 @@ describe('gym registry', () => {
   });
   it('only Katy has ropes', () => {
     expect(GYMS.filter((g) => g.disciplines.includes('rope')).map((g) => g.slug)).toEqual(['katy']);
+  });
+  it('only seeded gyms are playable: Katy resolves but is not offered', () => {
+    expect(PLAYABLE_GYMS.map((g) => g.slug)).toEqual(['sst', 'memorial']);
+    expect(isGymSlug('katy')).toBe(true);
   });
   it('validates slugs', () => {
     expect(isGymSlug('memorial')).toBe(true);

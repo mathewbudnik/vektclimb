@@ -75,7 +75,8 @@ export function toSnapshot(input: PlasticGymData, slug: GymSlug, capturedAt: str
 
     const setDate = wall.current_set_date ?? '';
     const polyline = outline.map((p) => placeOnLayer(p, at));
-    walls.push({ sourceId: wall.id, name: wall.name, setDate, labelAt: meanPoint(polyline), polyline });
+    const name = wall.name.trim();
+    walls.push({ sourceId: wall.id, name, setDate, labelAt: meanPoint(polyline), polyline });
 
     for (const climb of input.wallsets[wall.wall_set_id]?.climbs ?? []) {
       const location = parseLocation(climb.location);
@@ -84,7 +85,7 @@ export function toSnapshot(input: PlasticGymData, slug: GymSlug, capturedAt: str
       climbs.push({
         sourceId: climb.id,
         wallSourceId: wall.id,
-        wallName: wall.name,
+        wallName: name,
         grade: gradeLabel(climb.grade_id ? gradeNames.get(String(climb.grade_id)) : undefined),
         gradeId: String(climb.grade_id ?? ''),
         consensus: null,

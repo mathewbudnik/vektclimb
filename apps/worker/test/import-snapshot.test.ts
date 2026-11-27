@@ -39,6 +39,15 @@ const all = (db: DatabaseSync, q: string) => db.prepare(q).all() as Row[];
 
 describe('buildSeedSql (2-wall fixture)', () => {
   const sql = buildSeedSql(snap);
+
+  it('trims wall names, in the walls and in the area names built from them', () => {
+    const padded = buildSeedSql({ ...snap, walls: snap.walls.map((w) => ({ ...w, name: `${w.name} ` })) });
+    const db = freshDb();
+    seed(db, padded);
+    expect(all(db, 'select name from walls order by name').map((r) => r.name)).toEqual(['Zone 13', 'Zone 14']);
+    expect(all(db, 'select name from regions').every((r) => !/\s$|\s\s/.test(String(r.name)))).toBe(true);
+  });
+
   const db = freshDb();
   seed(db, sql);
 
