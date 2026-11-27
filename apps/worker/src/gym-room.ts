@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, monthOf, scoreLayers, territorySummary, weekOf, zonePodium, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
 import { TIERS, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import type { Env } from './index';
-import { NAME_CHUNK } from './names';
+import { NAME_CHUNK, publicCrewNames, publicNames } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
 
 const ALARM_MS = 15 * 60_000;
@@ -116,9 +116,10 @@ export class GymRoom extends DurableObject<Env> {
       if (meta && typeof meta.version === 'number') {
         const rows = await this.storage.list<LayerStateDTO>({ prefix: 'l:' });
         this.layers = new Map([...rows.values()].map((l) => [l.key, l]));
-        for (const l of this.layers.values()) for (const s of l.standings) this.names.set(s.userId, s.displayName);
         this.meta = meta;
         this.territory = (await this.storage.get<TerritoryState>('t')) ?? null;
+        // Saved names may be stale (a player went private while we slept): refill them from D1, never trust the save.
+        await this.refreshSavedNames();
         this.prevHolders = new Map(Object.entries((await this.storage.get<Record<string, string>>('prev')) ?? {}));
         this.snapWeek = (await this.storage.get<number>('snapWeek')) ?? null;
         // A cache from before territory existed, or saved in an older shape: build it once.
@@ -221,12 +222,43 @@ export class GymRoom extends DurableObject<Env> {
     const missing = [...new Set(ids)].filter((id) => !this.names.has(id));
     for (let i = 0; i < missing.length; i += NAME_CHUNK) {
       const chunk = missing.slice(i, i + NAME_CHUNK);
-      const { results } = await this.env.DB
-        .prepare(`SELECT id, display_name FROM players WHERE id IN (${chunk.map(() => '?').join(', ')})`)
-        .bind(...chunk)
-        .all<{ id: string; display_name: string }>();
-      for (const r of results) this.names.set(r.id, r.display_name);
+      for (const [id, name] of await publicNames(this.env.DB, chunk)) this.names.set(id, name);
     }
+  }
+
+  /** Every user id a layer shows by name: its holder and the shown standings. */
+  private static shownIds(l: LayerStateDTO): string[] {
+    return [...(l.holder ? [l.holder.userId] : []), ...l.standings.map((s) => s.userId)];
+  }
+
+  /** `l` with the names in `this.names`; the same object when nothing in it changes. */
+  private withNames(l: LayerStateDTO): LayerStateDTO {
+    const name = (id: string, was: string) => this.names.get(id) ?? was;
+    const holder = l.holder ? { ...l.holder, displayName: name(l.holder.userId, l.holder.displayName) } : null;
+    const standings = l.standings.map((s) => ({ ...s, displayName: name(s.userId, s.displayName) }));
+    const next = { ...l, holder, standings };
+    return dtoJson(next) === dtoJson(l) ? l : next;
+  }
+
+  /** After a load from storage: the saved layers' names are re-read through publicNames and the layers corrected. */
+  private async refreshSavedNames() {
+    const ids = [...this.layers.values()].flatMap((l) => GymRoom.shownIds(l));
+    this.names.clear();
+    await this.fillNames(ids);
+    const fixed = [...this.layers].map(([k, l]) => [k, this.withNames(l)] as const);
+    const changed = fixed.filter(([k, l]) => l !== this.layers.get(k));
+    for (const [k, l] of changed) this.layers.set(k, l);
+    if (changed.length) await this.storage.put(Object.fromEntries(changed.map(([k, l]) => [`l:${k}`, l])));
+    if (!this.territory) return;
+    const sideIds = Object.entries(this.territory.sides);
+    const crewNames = await publicCrewNames(this.env.DB, sideIds.filter(([, v]) => v.crew).map(([id]) => id));
+    await this.fillNames(sideIds.filter(([, v]) => !v.crew).map(([id]) => id));
+    const sides: TerritoryState['sides'] = Object.fromEntries(
+      sideIds.map(([id, v]) => [id, { ...v, name: v.crew ? (crewNames.get(id) ?? v.name) : (this.names.get(id) ?? '') }]),
+    );
+    if (JSON.stringify(sides) === JSON.stringify(this.territory.sides)) return;
+    this.territory = { ...this.territory, sides };
+    await this.storage.put('t', this.territory);
   }
 
   private toDto(l: LayerState, wallIds: Set<string>): LayerStateDTO {
@@ -279,7 +311,7 @@ export class GymRoom extends DurableObject<Env> {
       if (t.gym.holder) prev.set(`gym:${t.tier}:${month.key}`, t.gym.holder);
       for (const id of Object.keys(t.gym.counts)) sideIds.add(id);
     }
-    const crewNames = new Map([...crewOf.values()].map((c) => [c.id, c.name]));
+    const crewNames = await publicCrewNames(this.env.DB, [...new Set([...crewOf.values()].map((c) => c.id))]);
     await this.fillNames([...sideIds].filter((id) => !crewNames.has(id)));
     const sides: TerritoryState['sides'] = {};
     for (const id of [...sideIds].sort()) {
@@ -489,6 +521,50 @@ export class GymRoom extends DurableObject<Env> {
       await this.load();
       this.crews = null;
       this.announce(await this.recompute(false));
+    });
+  }
+
+  /**
+   * These players' visibility changed (private, deleted, held, or back): drop their cached names, read them
+   * again through publicNames, and re-send what shows them: the changed layers as a diff, then the territory.
+   */
+  forgetNames(userIds: string[], slug?: string): Promise<void> {
+    return this.serial(async () => {
+      await this.bind(slug);
+      await this.load();
+      const ids = new Set(userIds);
+      for (const id of ids) this.names.delete(id);
+      await this.fillNames([...ids]);
+      const diffs: LayerDiff[] = [];
+      const changed: Array<[string, LayerStateDTO]> = [];
+      for (const [key, before] of this.layers) {
+        if (!GymRoom.shownIds(before).some((id) => ids.has(id))) continue;
+        const after = this.withNames(before);
+        if (after === before) continue;
+        changed.push([key, after]);
+        diffs.push({ key, before, after, flipped: false });
+      }
+      for (const [key, after] of changed) this.layers.set(key, after);
+      if (changed.length) await this.storage.put(Object.fromEntries(changed.map(([k, l]) => [`l:${k}`, l])));
+      if (this.territory) {
+        const sides = { ...this.territory.sides };
+        let moved = false;
+        for (const id of ids) {
+          const side = sides[id];
+          if (!side || side.crew) continue;
+          const name = this.names.get(id) ?? '';
+          if (side.name !== name) {
+            sides[id] = { ...side, name };
+            moved = true;
+          }
+        }
+        if (moved) {
+          this.territory = { ...this.territory, sides };
+          await this.storage.put('t', this.territory);
+          this.territoryChanged = true;
+        }
+      }
+      this.announce(diffs);
     });
   }
 

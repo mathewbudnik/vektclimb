@@ -172,7 +172,7 @@ describe('GymRoom.applyAscents', () => {
     expect(diffs[0]).toMatchObject({ flipped: false });
   });
 
-  it('getState after a restart equals the state before, without reading D1', async () => {
+  it('getState after a restart equals the state before, with the same names', async () => {
     const before = await (async () => {
       const r = room();
       await send(r, [asc('1', 'ua', 'a'), asc('2', 'ub', 'b')]);
@@ -180,7 +180,7 @@ describe('GymRoom.applyAscents', () => {
     })();
     const noDb = new GymRoom(
       { id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
-      { DB: null } as unknown as Env,
+      { DB: d1(db) } as Env,
     );
     expect(await noDb.getState()).toEqual(before);
     expect(before.version).toBeGreaterThan(0);
@@ -332,12 +332,12 @@ describe('GymRoom territory', () => {
     expect(state.territory).toHaveLength(4);
   });
 
-  it('a new room reads the same territory back from storage without D1', async () => {
+  it('a new room reads the same territory back from storage', async () => {
     twoWallArea();
     const r = room();
     await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
     const before = await r.getState();
-    const noDb = new GymRoom({ id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState, { DB: null } as unknown as Env);
+    const noDb = new GymRoom({ id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState, { DB: d1(db) } as Env);
     expect(await noDb.getState()).toEqual(before);
   });
 
@@ -605,5 +605,28 @@ describe('GymRoom podiumAt, late close (standings as at endsAt)', () => {
       { userId: 'ub', place: 1 },
       { userId: 'ua', place: 2 },
     ]);
+  });
+});
+
+describe('GymRoom names follow privacy', () => {
+  it('forgetNames rebroadcasts a holder as A climber after they go private', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    expect((await r.getState()).layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('Ada');
+    sockets = [new FakeSocket()];
+    db.exec(`update players set show_name = 0 where id = 'ua'`);
+    await r.forgetNames(['ua']);
+    const diff = sockets[0]!.sent.find((m) => m.type === 'diff') as Extract<LiveMessage, { type: 'diff' }>;
+    expect(diff.diffs.find((d) => d.key === 'w1:BASE')?.after.holder?.displayName).toBe('A climber');
+    expect((await r.getState()).layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('A climber');
+    const t = sockets[0]!.sent.find((m) => m.type === 'territory') as Extract<LiveMessage, { type: 'territory' }>;
+    expect(Object.values(t.sides).map((s) => s.name)).not.toContain('Ada');
+  });
+
+  it('a saved real name does not survive a restart', async () => {
+    await send(room(), [asc('1', 'ua', 'a')]);
+    db.exec(`update players set show_name = 0 where id = 'ua'`);
+    const state = await room().getState();
+    expect(state.layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('A climber');
   });
 });

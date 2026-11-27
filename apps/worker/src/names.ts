@@ -1,3 +1,5 @@
+import type { Env } from './index';
+
 // The one place that decides what name a stranger sees. Routes read names through here, never from players.display_name.
 export const HIDDEN_NAME = 'A climber';
 export const HIDDEN_CREW = 'A crew';
@@ -72,4 +74,13 @@ export async function publicCrewNames(db: D1Database, crewIds: string[]): Promis
   ]);
   const byId = new Map(rows.map((r) => [r.id, r.name]));
   return new Map(unique.map((id) => [id, held.has(id) || !byId.has(id) ? HIDDEN_CREW : byId.get(id)!]));
+}
+
+/** Tell every gym's room these players' names changed (private, deleted, held, or back), so live maps follow at once. */
+export async function forgetEverywhere(env: Env, userIds: string[]): Promise<void> {
+  if (userIds.length === 0) return;
+  const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
+  for (const g of results) {
+    await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug)).forgetNames(userIds, g.slug);
+  }
 }
