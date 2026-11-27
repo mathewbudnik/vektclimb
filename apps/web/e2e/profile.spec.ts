@@ -57,7 +57,7 @@ test('signed out: sign in, with the Uncharted helix scaffold', async ({ page }) 
 
 test('a server error shows retry, never Sign in, and retry recovers', async ({ page }) => {
   let fail = true;
-  await page.route('**/api/me', (r) =>
+  await page.route('**/api/me?gym=*', (r) =>
     fail ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }),
   );
   await page.route('**/api/me/profile', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(PROGRESS) }));

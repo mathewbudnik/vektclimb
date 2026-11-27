@@ -1,11 +1,13 @@
 // The offline LOG queue (spec §7.2). Sends go to IndexedDB first, then a sync loop posts them;
 // the server dedupes on clientId, so posting the same queue twice never double-counts.
-import type { GeoFix, LogRequest, LogResponse, LogSend } from '@vekt/shared';
+import { DEFAULT_GYM, type GeoFix, type GymSlug, type LogRequest, LogResponse, LogSend } from '@vekt/shared';
 import { LOG_MAX_SENDS } from '@vekt/shared/limits';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
 /** A queued send: the wire send plus who logged it and whether its position is still coming. */
 export type QueuedSend = LogSend & {
+  /** The gym the climber logged at. Records saved before gyms existed have none and read as the pilot gym. */
+  gym: GymSlug;
   /** The player who pressed LOG. Only their session posts it. */
   userId: string;
   /** Saved before the position answer; the geo is patched in when it arrives. */
@@ -16,7 +18,6 @@ export type QueuedSend = LogSend & {
 /** How long a flush waits for a pending position before posting the send without one. */
 export const GEO_WAIT_MS = 5000;
 
-const GYM = 'sst'; // pilot: one gym
 const STORE = 'sends';
 
 interface QueueDB extends DBSchema {
@@ -57,23 +58,26 @@ const wire = ({ clientId, climbId, isFlash, isRepeat, tappedAt, geo }: QueuedSen
  * Posts `sends`. A 400 means something in the batch is malformed: split it in halves until the
  * bad sends stand alone, and drop those. Every other error (network, 401/403, 5xx) rejects.
  */
-async function postSplitting(post: Post, sends: QueuedSend[]): Promise<FlushResult> {
+async function postSplitting(post: Post, gym: GymSlug, sends: QueuedSend[]): Promise<FlushResult> {
   try {
-    return { ...(await post({ gym: GYM, sends: sends.map(wire) })), dropped: [] };
+    return { ...(await post({ gym, sends: sends.map(wire) })), dropped: [] };
   } catch (e) {
     if (!(e instanceof LogPostError && e.status === 400)) throw e;
     if (sends.length === 1) return { accepted: [], rejected: [], tier: null, dropped: [sends[0]!.clientId] };
     const mid = Math.ceil(sends.length / 2);
-    const a = await postSplitting(post, sends.slice(0, mid));
-    const b = await postSplitting(post, sends.slice(mid));
-    return {
-      accepted: [...a.accepted, ...b.accepted],
-      rejected: [...a.rejected, ...b.rejected],
-      tier: b.tier ?? a.tier,
-      dropped: [...a.dropped, ...b.dropped],
-    };
+    const a = await postSplitting(post, gym, sends.slice(0, mid));
+    const b = await postSplitting(post, gym, sends.slice(mid));
+    return merge(a, b);
   }
 }
+
+/** Two flush answers as one; the later tier wins. */
+const merge = (a: FlushResult, b: FlushResult): FlushResult => ({
+  accepted: [...a.accepted, ...b.accepted],
+  rejected: [...a.rejected, ...b.rejected],
+  tier: b.tier ?? a.tier,
+  dropped: [...a.dropped, ...b.dropped],
+});
 
 export type LogQueue = {
   enqueue(send: QueuedSend): Promise<void>;
@@ -100,7 +104,8 @@ export function createQueue(name = 'vekt-log'): LogQueue {
       },
     }));
 
-  const pending = async () => (await open()).getAll(STORE);
+  const pending = async () =>
+    (await (await open()).getAll(STORE)).map((s): QueuedSend => ({ ...s, gym: s.gym ?? DEFAULT_GYM }));
 
   async function remove(ids: Iterable<string>) {
     const tx = (await open()).transaction(STORE, 'readwrite');
@@ -118,7 +123,15 @@ export function createQueue(name = 'vekt-log'): LogQueue {
       .filter((s) => s.userId === userId && !(s.geoPending && now - s.queuedAt < GEO_WAIT_MS))
       .slice(0, LOG_MAX_SENDS);
     if (sends.length === 0) return null;
-    const res = await postSplitting(post, sends);
+    // One request per gym, in the order each gym's first send was logged.
+    const byGym = new Map<GymSlug, QueuedSend[]>();
+    for (const s of sends) byGym.set(s.gym, [...(byGym.get(s.gym) ?? []), s]);
+    let res: FlushResult | null = null;
+    for (const [gym, batch] of byGym) {
+      const part = await postSplitting(post, gym, batch);
+      res = res ? merge(res, part) : part;
+    }
+    if (!res) return null;
     await remove([
       ...res.accepted.map((a) => a.clientId),
       ...res.rejected.filter((r) => r.reason !== 'rate_limited').map((r) => r.clientId),
@@ -163,6 +176,7 @@ export async function submit(
   queue: LogQueue,
   sends: Omit<LogSend, 'geo'>[],
   userId: string,
+  gym: GymSlug,
   fix: () => Promise<GeoFix | null>,
   post: Post,
   /** Called once the sends are safely queued, before the position is asked for. */
@@ -171,14 +185,14 @@ export async function submit(
   const queuedAt = Date.now();
   let stored = true;
   try {
-    for (const s of sends) await queue.enqueue({ ...s, geo: null, userId, geoPending: true, queuedAt });
+    for (const s of sends) await queue.enqueue({ ...s, geo: null, gym, userId, geoPending: true, queuedAt });
   } catch {
     stored = false;
   }
   if (stored) onQueued();
   const geo = await fix();
   if (!stored) {
-    const res = await post({ gym: GYM, sends: sends.map((s) => wire({ ...s, geo })) }).catch(() => null);
+    const res = await post({ gym, sends: sends.map((s) => wire({ ...s, geo })) }).catch(() => null);
     return { stored: false, res };
   }
   await queue.setGeo(

@@ -12,7 +12,7 @@ const memorial = {
 };
 
 async function serve(page: Page) {
-  await page.route('**/api/me', (r) => r.fulfill(json({ error: 'unauthorized' }, 401)));
+  await page.route('**/api/me?gym=*', (r) => r.fulfill(json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/gyms/sst', (r) => r.fulfill(json(sst)));
   await page.route('**/api/gyms/memorial', (r) => r.fulfill(json(memorial)));
   await page.route('**/api/gyms/katy', (r) => r.fulfill(json({ error: 'gym_not_found' }, 404)));

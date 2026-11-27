@@ -16,8 +16,8 @@ test.describe('CREW screen', () => {
     await expect(page.locator('[data-retry]')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
     await mockCrew(page, ME);
-    await page.unroute('**/api/me');
-    await page.route('**/api/me', (r) => r.fulfill(json(ME)));
+    await page.unroute('**/api/me?gym=*');
+    await page.route('**/api/me?gym=*', (r) => r.fulfill(json(ME)));
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('form', { name: 'Start a crew' })).toBeVisible();
   });
@@ -63,8 +63,8 @@ test.describe('CREW screen', () => {
     await expect(page.locator('[data-leave-confirm]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await mockCrew(page, ME, null);
-    await page.unroute('**/api/me');
-    await page.route('**/api/me', (r) => r.fulfill(json(ME)));
+    await page.unroute('**/api/me?gym=*');
+    await page.route('**/api/me?gym=*', (r) => r.fulfill(json(ME)));
     await page.getByRole('button', { name: 'Leave crew' }).click();
     await expect.poll(() => left).toBe(1);
     await expect(page.getByRole('form', { name: 'Start a crew' })).toBeVisible();

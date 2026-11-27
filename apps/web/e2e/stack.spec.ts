@@ -18,7 +18,7 @@ async function serve(page: Page, signedIn = true, league: (q: Q) => LeagueBoard 
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(league({ floor: u.searchParams.get('floor'), week: u.searchParams.get('week') })) });
   });
   await page.route('**/api/gyms/sst/league', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(league({ floor: null, week: null })) }));
-  await page.route('**/api/me', (r) =>
+  await page.route('**/api/me?gym=*', (r) =>
     signedIn ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }) : r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }),
   );
 }

@@ -19,7 +19,7 @@ const shot = async (page: Page, name: string) => {
 async function setup(page: Page, opts: { offline?: () => boolean } = {}) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
-  await page.route('**/api/me', (r) =>
+  await page.route('**/api/me?gym=*', (r) =>
     json(r, {
       id: 'u1',
       displayName: 'Moss Back',
@@ -101,7 +101,7 @@ test("shot another player's sends", async ({ page }) => {
   const sheet = await setup(page, { offline: () => offline });
   await sheet.getByRole('button', { name: /^LOG 3/ }).click();
   await expect(page.locator('[data-queue-banner]')).toBeVisible();
-  await page.route('**/api/me', (r) =>
+  await page.route('**/api/me?gym=*', (r) =>
     json(r, {
       id: 'u2',
       displayName: 'Second Climber',

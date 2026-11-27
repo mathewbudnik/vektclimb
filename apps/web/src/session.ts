@@ -1,12 +1,13 @@
 // Client side of sign-in: who is signed in, which providers are on, and the auth calls.
-import type { Me, Providers, ReactionKind } from '@vekt/shared';
+import type { GymSlug, Me, Providers, ReactionKind } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useGym } from './gym/GymContext';
 
 const schemas = () => import('@vekt/shared');
 
 /** null when signed out. */
-async function fetchMe(): Promise<Me | null> {
-  const res = await fetch('/api/me', { credentials: 'same-origin' });
+async function fetchMe(gym: GymSlug): Promise<Me | null> {
+  const res = await fetch(`/api/me?gym=${gym}`, { credentials: 'same-origin' });
   if (res.status === 401) return null;
   if (!res.ok) throw new Error(`/api/me → ${res.status}`);
   const [body, api] = await Promise.all([res.json(), schemas()]);
@@ -20,10 +21,12 @@ async function fetchProviders(): Promise<Providers> {
   return api.ProvidersSchema.parse(body);
 }
 
+/** Prefix of every gym's /api/me query: invalidating it refreshes the tier of each gym. */
 export const ME_KEY = ['me'] as const;
 
 export function useMe() {
-  return useQuery({ queryKey: ME_KEY, queryFn: fetchMe, retry: false, staleTime: 30_000 });
+  const { slug } = useGym();
+  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: () => fetchMe(slug), retry: false, staleTime: 30_000 });
 }
 
 export function useProviders() {

@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import type { LogRequest, LogResponse, LogSend } from '@vekt/shared';
+import { openDB } from 'idb';
 import { describe, expect, it, vi } from 'vitest';
 import { GEO_WAIT_MS, LogPostError, backoffMs, createQueue, submit, type LogQueue, type QueuedSend } from './queue';
 
@@ -14,6 +15,7 @@ const send = (over: Partial<QueuedSend> = {}): QueuedSend => ({
   isRepeat: false,
   tappedAt: Date.now(),
   geo: null,
+  gym: 'sst',
   userId: ME,
   geoPending: false,
   queuedAt: Date.now(),
@@ -26,7 +28,7 @@ const ok = (req: LogRequest): LogResponse => ({
   tier: { tier: 'BASE', provisional: true },
 });
 
-const wireOf = ({ userId: _u, geoPending: _g, queuedAt: _q, ...s }: QueuedSend): LogSend => s;
+const wireOf = ({ gym: _gym, userId: _u, geoPending: _g, queuedAt: _q, ...s }: QueuedSend): LogSend => s;
 
 describe('log queue (IndexedDB)', () => {
   it('enqueue twice → 2 pending, oldest first', async () => {
@@ -175,7 +177,7 @@ describe('submit', () => {
       return geo;
     };
     const post = vi.fn(async (req: LogRequest) => ok(req));
-    expect(await submit(q, [base], ME, fix, post)).toEqual({ stored: true });
+    expect(await submit(q, [base], ME, 'sst', fix, post)).toEqual({ stored: true });
     expect(queuedWhileAsking).toBe(1);
     expect(post).not.toHaveBeenCalled();
     expect(await q.pending()).toMatchObject([{ clientId: base.clientId, geo, geoPending: false, userId: ME }]);
@@ -190,13 +192,48 @@ describe('submit', () => {
       flush: () => Promise.reject(new Error('no idb')),
     };
     const post = vi.fn(async (req: LogRequest) => ok(req));
-    const out = await submit(broken, [base], ME, async () => geo, post);
-    expect(post).toHaveBeenCalledWith({ gym: 'sst', sends: [{ ...base, geo }] });
+    const out = await submit(broken, [base], ME, 'memorial', async () => geo, post);
+    expect(post).toHaveBeenCalledWith({ gym: 'memorial', sends: [{ ...base, geo }] });
     expect(out).toMatchObject({ stored: false, res: { accepted: [{ clientId: base.clientId }] } });
     // A failed direct post reports null, and is not retried.
     const fail = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')));
-    expect(await submit(broken, [base], ME, async () => null, fail)).toEqual({ stored: false, res: null });
+    expect(await submit(broken, [base], ME, 'sst', async () => null, fail)).toEqual({ stored: false, res: null });
     expect(fail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('log queue per gym', () => {
+  it('legacy queued send without gym posts to sst', async () => {
+    const name = `vekt-log-legacy-${++n}`;
+    const old = await openDB(name, 1, {
+      upgrade(d) {
+        d.createObjectStore('sends', { autoIncrement: true }).createIndex('clientId', 'clientId', { unique: true });
+      },
+    });
+    const { gym: _gym, ...legacy } = send();
+    await old.add('sends', legacy);
+    old.close();
+    const q = createQueue(name);
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    await q.flush(post, ME);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]![0].gym).toBe('sst');
+    expect(await q.pending()).toEqual([]);
+  });
+
+  it('flush posts one batch per gym', async () => {
+    const q = fresh();
+    const a = send({ gym: 'sst' });
+    const b = send({ gym: 'memorial' });
+    const c = send({ gym: 'sst' });
+    for (const s of [a, b, c]) await q.enqueue(s);
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    const res = await q.flush(post, ME);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenCalledWith({ gym: 'sst', sends: [wireOf(a), wireOf(c)] });
+    expect(post).toHaveBeenCalledWith({ gym: 'memorial', sends: [wireOf(b)] });
+    expect(res?.accepted).toHaveLength(3);
+    expect(await q.pending()).toEqual([]);
   });
 });
 

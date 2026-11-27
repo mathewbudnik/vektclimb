@@ -11,7 +11,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 async function serve(page: Page) {
   const asked: string[] = [];
-  await page.route('**/api/me', (r) => r.fulfill(json({ error: 'unauthorized' }, 401)));
+  await page.route('**/api/me?gym=*', (r) => r.fulfill(json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
   await page.route('**/api/gyms/memorial', (r) => (asked.push('memorial'), r.fulfill({ contentType: 'application/json', body: memorial })));
   await page.route('**/api/gyms/katy', (r) => r.fulfill(json({ error: 'gym_not_found' }, 404)));

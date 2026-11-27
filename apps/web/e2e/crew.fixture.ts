@@ -49,7 +49,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 /** Mocks /api/me and GET /api/crews/mine. `me` null = signed out; a number = that HTTP error; crew null = 404. */
 export async function mockCrew(page: Page, me: typeof ME | null | number, crew: CrewMine | null = null) {
-  await page.route('**/api/me', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
+  await page.route('**/api/me?gym=*', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/crews/mine*', (r) => r.fulfill(crew ? json(crew) : json({ error: 'not_in_crew' }, 404)));
 }
 

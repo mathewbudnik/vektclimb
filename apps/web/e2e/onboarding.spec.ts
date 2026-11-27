@@ -15,7 +15,7 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gym }));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
   await page.route('**/api/auth/providers', (r) => json(r, providers));
-  await page.route('**/api/me', (r) =>
+  await page.route('**/api/me?gym=*', (r) =>
     s.signedIn
       ? json(r, {
           id: 'u1',

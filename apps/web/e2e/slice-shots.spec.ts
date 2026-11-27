@@ -42,7 +42,7 @@ test('log two climbs, celebrate, then the wall and You update', async ({ page })
       ],
     }),
   );
-  await page.route('**/api/me', (r) => json(r, ME));
+  await page.route('**/api/me?gym=*', (r) => json(r, ME));
   await page.route('**/api/me/profile', (r) => json(r, profile));
   await page.route('**/api/log', (r) => {
     const req = r.request().postDataJSON() as LogRequest;

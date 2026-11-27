@@ -28,7 +28,7 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
     return json(r, withScout);
   });
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1 }));
-  await page.route('**/api/me', (r) =>
+  await page.route('**/api/me?gym=*', (r) =>
     json(r, {
       id: net.user,
       displayName: 'Moss Back',
@@ -94,6 +94,41 @@ async function tapTwo(page: Page) {
   await expect(sheet.getByRole('button', { name: 'LOG 2' })).toBeEnabled();
   return sheet;
 }
+
+test.describe('the phone is at another gym', () => {
+  test.use({ geolocation: { latitude: 29.785187, longitude: -95.5588956 }, permissions: ['geolocation'] });
+
+  test('LOG asks once; Keep logs at the selected gym', async ({ page }) => {
+    const { posts } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const ask = sheet.locator('[data-wrong-gym]');
+    await expect(ask).toContainText('You’re at Memorial City.');
+    for (const name of ['Switch to Memorial City', 'Keep Silver Street']) {
+      const box = await ask.getByRole('button', { name }).boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(posts).toHaveLength(0);
+    await ask.getByRole('button', { name: 'Keep Silver Street' }).click();
+    await expect(sheet.locator('[data-log-result]')).toContainText('2 sent, saved');
+    await expect(ask).toHaveCount(0);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.gym).toBe('sst');
+  });
+
+  test('Switch changes the gym and logs nothing at the wrong one', async ({ page }) => {
+    const { posts } = await mockApi(page);
+    await page.route('**/api/gyms/memorial**', (r) => json(r, { error: 'gym_not_found' }, 404));
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await sheet.getByRole('button', { name: 'Switch to Memorial City' }).click();
+    await expect(sheet).toBeHidden();
+    expect(posts).toHaveLength(0);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain('memorial');
+  });
+});
 
 test.describe('geolocation granted at the gym', () => {
   test.use({ geolocation: SST, permissions: ['geolocation'] });

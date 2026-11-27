@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PROFILE_KEY } from '../profile/useProfile';
 import { LEAGUE_KEY } from '../stack/useLeague';
+import { useGym } from '../gym/GymContext';
 import { ME_KEY, useMe } from '../session';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 
@@ -63,7 +64,8 @@ type Ctx = {
   dropped: number;
   /** Why nothing syncs right now, if it's the session. */
   blocked: Blocked;
-  log: (sends: Omit<LogSend, 'geo'>[]) => Promise<LogOutcome>;
+  /** `fix`: a position the caller already has, so the phone isn't asked twice. */
+  log: (sends: Omit<LogSend, 'geo'>[], fix?: GeoFix | null) => Promise<LogOutcome>;
   discardOthers: () => Promise<void>;
   dismissDropped: () => void;
 };
@@ -73,6 +75,7 @@ const LogQueueContext = createContext<Ctx | null>(null);
 export function LogQueueProvider({ children, queue = logQueue }: { children: ReactNode; queue?: LogQueue }) {
   const qc = useQueryClient();
   const me = useMe();
+  const { slug: gym } = useGym();
   const userId = me.data?.profileComplete ? me.data.id : null;
   const [counts, setCounts] = useState({ waiting: 0, others: 0 });
   const [dropped, setDropped] = useState(0);
@@ -147,9 +150,10 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   }, [sync]);
 
   const log = useCallback(
-    async (sends: Omit<LogSend, 'geo'>[]): Promise<LogOutcome> => {
+    async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null): Promise<LogOutcome> => {
       if (!userId) return { status: 'failed' };
-      const saved = await submit(queue, sends, userId, getFix, postLog, () => void refresh());
+      const fix = knownFix ? () => Promise.resolve(knownFix) : getFix;
+      const saved = await submit(queue, sends, userId, gym, fix, postLog, () => void refresh());
       const ids = new Set(sends.map((s) => s.clientId));
       let res: Pick<FlushResult, 'accepted' | 'rejected'> & { dropped?: string[] };
       if (!saved.stored) {
@@ -172,7 +176,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       }
       return { status: 'synced', accepted, rejected };
     },
-    [queue, refresh, sync, userId],
+    [queue, refresh, sync, userId, gym],
   );
 
   const discardOthers = useCallback(async () => {

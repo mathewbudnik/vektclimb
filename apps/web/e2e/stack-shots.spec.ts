@@ -23,7 +23,7 @@ const LAYERS = [
 async function open(page: Page, signedIn: boolean) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: LAYERS, asOf: Date.now() }) }));
-  await page.route('**/api/me', (r) => signedIn ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }) : r.fulfill({ status: 401, body: '{}' }));
+  await page.route('**/api/me?gym=*', (r) => signedIn ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }) : r.fulfill({ status: 401, body: '{}' }));
   await page.goto('/stack');
   await page.locator('[data-plane]').first().waitFor();
   await page.evaluate(() => document.fonts.ready);

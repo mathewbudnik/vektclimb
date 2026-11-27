@@ -19,8 +19,8 @@ const FULL: Inbox = {
 /** Mocks /api/me and the inbox; POST /seen zeroes the count the next GET returns. */
 async function mockInbox(page: Page, me: typeof ME | null, inbox: Inbox | number) {
   const state = { inbox: typeof inbox === 'number' ? null : { ...inbox }, seen: 0, failing: typeof inbox === 'number' ? inbox : 0 };
-  await page.route('**/api/me', (r) => r.fulfill(me ? json(me) : json({ error: 'unauthorized' }, 401)));
-  await page.route('**/api/me/inbox', (r) => (state.failing ? r.fulfill(json({ error: 'boom' }, state.failing)) : r.fulfill(json(state.inbox))));
+  await page.route('**/api/me?gym=*', (r) => r.fulfill(me ? json(me) : json({ error: 'unauthorized' }, 401)));
+  await page.route('**/api/me/inbox?gym=*', (r) => (state.failing ? r.fulfill(json({ error: 'boom' }, state.failing)) : r.fulfill(json(state.inbox))));
   await page.route('**/api/me/inbox/seen', (r) => {
     state.seen++;
     if (state.inbox) state.inbox.unread = 0;

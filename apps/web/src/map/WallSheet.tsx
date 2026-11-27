@@ -1,4 +1,4 @@
-import { holdName, type GymClimb, type GymPayload, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { gymInfo, holdName, type GeoFix, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
@@ -9,7 +9,9 @@ import { predictPoints } from '../log/Payoff';
 import type { TickRun } from '../log/TickMoment';
 import { scoutRowLabel } from '../log/scout';
 import { predictLog, type Prediction } from './logReaction';
-import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { useGym } from '../gym/GymContext';
+import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
 import { useMe } from '../session';
@@ -180,6 +182,9 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, ban
   );
 }
 
+/** How long LOG waits for the position before logging without the wrong-gym check. */
+const FIX_WAIT_MS = 1500;
+
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
 /** Signed out or profile not done: the way in. */
@@ -266,6 +271,9 @@ function SheetContent({
   const [result, setResult] = useState<LogResult | null>(null);
   const me = useMe();
   const { log } = useLogQueue();
+  const { slug, info, setGym } = useGym();
+  /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
+  const [wrongGym, setWrongGym] = useState<{ near: GymSlug; fix: GeoFix } | null>(null);
   const canLog = me.data?.profileComplete === true;
   const recap = useRecaps(canLog).data?.recaps.find((r) => r.wallId === wall.id);
   const features = climbs.filter((c) => c.isFeature);
@@ -278,11 +286,22 @@ function SheetContent({
   const mine = standIn ? climbs.filter((c) => tierOf(c.gradeNumeric, bands) === standIn) : climbs.filter(inTier);
   const others = climbs.length - mine.length;
 
-  async function onLog() {
+  /** `asked`: the climber already answered the wrong-gym prompt for this LOG, with this position. */
+  async function onLog(asked?: GeoFix | null) {
     const picks = climbs
       .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
       .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash', clientId: crypto.randomUUID() }));
     if (picks.length === 0 || !me.data) return;
+    let fix = asked;
+    if (fix === undefined) {
+      // The position is usually cached; waiting long for it would hold up the payoff.
+      fix = await Promise.race([getFix(), new Promise<null>((r) => setTimeout(() => r(null), FIX_WAIT_MS))]);
+      const near = fix ? nearestGym(fix) : null;
+      if (fix && near && near !== slug) {
+        setWrongGym({ near, fix });
+        return;
+      }
+    }
     const tappedAt = Date.now();
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
@@ -322,6 +341,7 @@ function SheetContent({
     // Saved to the queue at once; the position is asked for after and patched in.
     const outcome: LogOutcome = await log(
       picks.map(({ climb, isFlash, clientId }) => ({ clientId, climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
+      fix,
     ).catch(() => ({ status: 'failed' }) as const);
     onSettled?.(wall.id, outcome.status);
     if (tickId !== undefined) onTickOutcome?.(tickId, outcome);
@@ -331,6 +351,13 @@ function SheetContent({
           { sends: picks.length, points: outcome.accepted.reduce((s, a) => s + a.points, 0), state: 'saved', outcome }
         : { sends: picks.length, points, state: outcome.status, outcome },
     );
+  }
+  /** The climbs on this sheet belong to the selected gym, so Switch changes the gym and logs nothing. */
+  function switchGym(near: GymSlug) {
+    setWrongGym(null);
+    setMarks({});
+    setGym(near);
+    onClose();
   }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -461,11 +488,33 @@ function SheetContent({
           ))}
         </div>
       )}
+      {wrongGym && (
+        <div role="alert" data-wrong-gym className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
+          <p className="text-[15px] leading-[1.4]">You&rsquo;re at {gymInfo(wrongGym.near).name}.</p>
+          <div className="-ml-2 flex flex-wrap gap-x-4">
+            <button type="button" data-wrong-gym-switch onClick={() => switchGym(wrongGym.near)} className={TEXT_ACTION}>
+              Switch to {gymInfo(wrongGym.near).name}
+            </button>
+            <button
+              type="button"
+              data-wrong-gym-keep
+              onClick={() => {
+                const { fix } = wrongGym;
+                setWrongGym(null);
+                void onLog(fix);
+              }}
+              className={TEXT_ACTION}
+            >
+              Keep {info.name}
+            </button>
+          </div>
+        </div>
+      )}
       <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-2 lg:px-6 lg:py-3">
         <button
           type="button"
           disabled={!canLog || count === 0}
-          onClick={onLog}
+          onClick={() => void onLog()}
           className={`${TEXT_ACTION} -ml-2 disabled:no-underline disabled:opacity-40`}
         >
           Log{count > 0 ? ` ${count}` : ''}
