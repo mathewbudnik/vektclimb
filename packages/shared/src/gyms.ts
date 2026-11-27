@@ -10,7 +10,7 @@ export interface GymInfo {
   lat: number;
   lng: number;
   disciplines: Discipline[];
-  /** Plastic wall ids hidden from VEKT. Empty until the wall-import tool (Task 4) lists them. */
+  /** Plastic wall ids hidden from VEKT. Found with `npx tsx tools/plastic-snapshot.ts --gym <slug> --list-walls`, 2026-11-27. */
   excludeWallIds: string[];
 }
 
@@ -37,7 +37,7 @@ export const GYMS: readonly GymInfo[] = [
     lat: 29.785187,
     lng: -95.5588956,
     disciplines: ['boulder'],
-    excludeWallIds: [],
+    excludeWallIds: ['9589'], // kaya grade list
   },
   {
     slug: 'katy',
@@ -47,7 +47,7 @@ export const GYMS: readonly GymInfo[] = [
     lat: 29.7751278,
     lng: -95.8161609,
     disciplines: ['boulder', 'rope'],
-    excludeWallIds: [],
+    excludeWallIds: ['4033', '4453', '4454', '4450'], // Speed Wall, Left Horseshoe, Right Horseshoe, The O.I.
   },
 ];
 
