@@ -5,6 +5,7 @@ import { countdown } from '@vekt/engine';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { DivisionCrest } from './DivisionCrest';
+import { PersonMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { zoneOf } from './model';
 
@@ -51,6 +52,8 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
         <span className="flex min-w-0 items-center gap-2">
           <DivisionCrest floor={badgeFloor} size={26} animated={false} />
           <span className="truncate text-[16px] font-semibold">{me ? `${nameFor(row.userId, row.displayName)} (you)` : nameFor(row.userId, row.displayName)}</span>
+          {/* 44 px to tap, overhanging the name line so the row keeps its height. */}
+          {!me && <PersonMenu userId={row.userId} name={nameFor(row.userId, row.displayName)} className="-my-2.5 -ml-2.5" />}
         </span>
         <span className="flex flex-wrap items-baseline gap-x-3">
           <Grade grade={row.grade} />

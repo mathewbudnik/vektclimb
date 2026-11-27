@@ -1,22 +1,36 @@
 // Who sees whose name: you and your crew see real names; everyone else sees what the server sent (A climber when private).
+// A player you reported reads "A climber" for you at once, even a crewmate.
 import type { TerritoryState } from '@vekt/shared';
+import { useQuery } from '@tanstack/react-query';
 import { useCrew } from '../crew/useCrew';
 import { useMe } from '../session';
+import { MY_REPORTS_KEY, fetchReportedPlayers } from './api';
+
+export const HIDDEN_NAME = 'A climber';
+const NONE: ReadonlySet<string> = new Set();
 
 export function nameFor(
   userId: string,
   shown: string,
   me: { id: string; displayName: string } | null,
   crew: { userId: string; displayName: string }[],
+  reported: ReadonlySet<string> = NONE,
 ): string {
   if (me && userId === me.id) return me.displayName;
+  if (reported.has(userId)) return HIDDEN_NAME;
   return crew.find((m) => m.userId === userId)?.displayName ?? shown;
 }
 
 export function useNameFor(): (userId: string, shown: string) => string {
   const me = useMe().data ?? null;
   const crew = useCrew(me?.crewId != null).data?.members ?? [];
-  return (userId, shown) => nameFor(userId, shown, me, crew);
+  const reported = useReportedPlayers(me !== null);
+  return (userId, shown) => nameFor(userId, shown, me, crew, reported);
+}
+
+/** The players you reported; empty when signed out or while it loads. */
+export function useReportedPlayers(enabled: boolean): ReadonlySet<string> {
+  return useQuery({ queryKey: MY_REPORTS_KEY, queryFn: fetchReportedPlayers, enabled, retry: false, staleTime: 60_000 }).data ?? NONE;
 }
 
 /**

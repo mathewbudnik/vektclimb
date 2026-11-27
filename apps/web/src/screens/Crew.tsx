@@ -8,6 +8,7 @@ import { useGym } from '../gym/GymContext';
 import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
+import { PersonMenu } from '../safety/PersonMenu';
 import { ApiError, createCrew, joinCrew, leaveCrew, postReaction, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 import { Lede } from './Stage';
@@ -303,7 +304,7 @@ function Roster({ crew }: { crew: CrewMine }) {
             <span className="flex min-w-0 items-center gap-2.5 text-[20px] font-semibold lg:text-[24px]">
               {crestFloor != null && <DivisionCrest floor={crestFloor} size={28} animated={false} />}
               <span className="truncate">{m.displayName}</span>
-              {m.you && <span className="align-middle text-[14px] font-normal text-fg-muted">you</span>}
+              {m.you ? <span className="align-middle text-[14px] font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
             </span>
             <span className={`${num} shrink-0 text-[16px] ${walls > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
           </li>

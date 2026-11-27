@@ -14,6 +14,7 @@ import { useGym } from '../gym/GymContext';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
+import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
@@ -108,6 +109,12 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
       ))}
     </p>
   );
+}
+
+/** The "…" for the wall's holder, by the name you see. */
+function HolderMenu({ holder }: { holder: { userId: string; displayName: string } }) {
+  const nameFor = useNameFor();
+  return <PersonMenu userId={holder.userId} name={nameFor(holder.userId, holder.displayName)} className="-my-2.5 -mr-3" />;
 }
 
 /**
@@ -399,7 +406,10 @@ function SheetContent({
           </div>
         </div>
         <div className="mt-1 max-w-[46ch]">
-          <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} area={area} />
+          <div className="flex items-start justify-between gap-1">
+            <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} area={area} />
+            {wall.setStatus === 'turf' && layer?.holder && <HolderMenu holder={layer.holder} />}
+          </div>
           <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
             {area?.line}
           </div>
@@ -471,8 +481,9 @@ function SheetContent({
               <li key={c.id} data-feature className="flex flex-col gap-2">
                 <div className="flex justify-between gap-3">
                   <span>Feature, {c.grade}</span>
-                  <span className={c.faName ? '' : 'text-fg-muted'}>
+                  <span className={`flex items-center ${c.faName ? '' : 'text-fg-muted'}`}>
                     {c.faName ? `First ascent ${c.faName}` : faRights.has(c.id) ? 'First ascent is yours' : 'First ascent open'}
+                    {c.faName && <ReportMenu target={{ type: 'fa', id: c.id }} name={c.faName} className="-my-3 -mr-3" />}
                   </span>
                 </div>
                 {!c.faName && faRights.has(c.id) && <NameIt climbId={c.id} label={`${wall.name} ${c.grade}`} />}

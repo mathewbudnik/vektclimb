@@ -1,4 +1,4 @@
-import type { AdminAction, AdminReports, ReportTarget } from '@vekt/shared';
+import type { AdminAction, AdminReports, Report, ReportTarget } from '@vekt/shared';
 import { ApiError } from '../session';
 
 /** Private mode: false hides your name from people outside your crew. */
@@ -13,6 +13,39 @@ export async function postPrivacy(showName: boolean): Promise<void> {
     const json = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
     throw new ApiError(res.status, json.error ?? 'failed', json.field);
   }
+}
+
+async function send(url: string, method: 'POST' | 'DELETE', body: unknown): Promise<void> {
+  const res = await fetch(url, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const json = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
+    throw new ApiError(res.status, json.error ?? 'failed', json.field);
+  }
+}
+
+// ---------- block and report ----------
+
+export const BLOCKS_KEY = ['blocks'] as const;
+export const MY_REPORTS_KEY = ['reports', 'mine'] as const;
+
+export const blockPlayer = (userId: string) => send('/api/blocks', 'POST', { userId });
+export const unblockPlayer = (userId: string) => send(`/api/blocks/${encodeURIComponent(userId)}`, 'DELETE', {});
+export const postReport = (report: Report) => send('/api/reports', 'POST', report);
+
+/** The players you blocked, with their names (yours to see, since you chose to block them). */
+export async function fetchBlocks(): Promise<{ userId: string; displayName: string }[]> {
+  const res = await fetch('/api/blocks', { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`/api/blocks → ${res.status}`);
+  return ((await res.json()) as { blocked: { userId: string; displayName: string }[] }).blocked;
+}
+
+/** The players you reported: their names read "A climber" for you at once. */
+export async function fetchReportedPlayers(): Promise<Set<string>> {
+  const res = await fetch('/api/reports/mine', { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`/api/reports/mine → ${res.status}`);
+  const { MyReportsSchema } = await import('@vekt/shared');
+  const { items } = MyReportsSchema.parse(await res.json());
+  return new Set(items.filter((i) => i.targetType === 'player').map((i) => i.targetId));
 }
 
 async function postEmpty(url: string): Promise<void> {

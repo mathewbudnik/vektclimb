@@ -1,10 +1,14 @@
 // Settings: change your display name, hide it from strangers, download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { Icon } from '../design/icons';
-import { downloadMyData, postPrivacy } from '../safety/api';
+import { INBOX_KEY } from '../inbox/useInbox';
+import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
+import { LEAGUE_KEY } from '../stack/useLeague';
 import { Lede } from './Stage';
 
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
@@ -137,6 +141,64 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
   );
 }
 
+function BlockedList() {
+  const qc = useQueryClient();
+  const blocks = useQuery({ queryKey: BLOCKS_KEY, queryFn: fetchBlocks, retry: false });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  async function unblock(userId: string) {
+    setBusy(userId);
+    setError('');
+    try {
+      await unblockPlayer(userId);
+      await Promise.all([BLOCKS_KEY, CREW_KEY, INBOX_KEY, LEAGUE_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+    } catch {
+      setError('Couldn’t unblock. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const list = blocks.data ?? [];
+  return (
+    <div className="flex flex-col gap-1 pt-2">
+      <h3 id="blocked-label" className="text-[17px] font-medium">
+        Blocked climbers
+      </h3>
+      {blocks.isPending ? (
+        <p className="text-[15px] text-fg-muted" aria-busy="true">Loading</p>
+      ) : blocks.isError ? (
+        <button type="button" onClick={() => void blocks.refetch()} className={action}>
+          Couldn’t load. Try again
+        </button>
+      ) : list.length === 0 ? (
+        <p className="text-[15px] text-fg-muted">Nobody blocked.</p>
+      ) : (
+        <ul aria-labelledby="blocked-label" data-blocked className="flex flex-col">
+          {list.map((b) => (
+            <li key={b.userId} className="flex min-h-12 items-center justify-between gap-4 border-t border-hair">
+              <span className="truncate text-[16px]">{b.displayName}</span>
+              <button
+                type="button"
+                aria-label={`Unblock ${b.displayName}`}
+                disabled={busy === b.userId}
+                onClick={() => void unblock(b.userId)}
+                className={`${action} self-center`}
+              >
+                Unblock
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {error}
+      </p>
+    </div>
+  );
+}
+
 export function Download({ label = 'Download my data', blurb = true }: { label?: string; blurb?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -205,6 +267,7 @@ export function SettingsScreen() {
         </Section>
         <Section title="Privacy">
           <PrivacyToggle showName={me.data.showName} />
+          <BlockedList />
         </Section>
         <Section title="Your data">
           <Download />
