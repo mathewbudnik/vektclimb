@@ -316,6 +316,7 @@ function Roster({ crew }: { crew: CrewMine }) {
 }
 
 function Joined({ crew }: { crew: CrewMine }) {
+  const { info } = useGym();
   const held = heldSummary(crew.heldWalls);
   return (
     <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
@@ -345,7 +346,7 @@ function Joined({ crew }: { crew: CrewMine }) {
         <Section title="Roster" count={crew.members.length}>
           <Roster crew={crew} />
         </Section>
-        <Section title="Walls your crew holds">
+        <Section title={`Walls your crew holds at ${info.name}`}>
           {crew.heldWalls.length === 0 ? (
             <p className="text-[15px] leading-[1.4]">No walls held yet. Log sends to take a wall.</p>
           ) : (

@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { GymPicker } from '../gym/GymPicker';
 import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
 import type { PayoffRun } from '../log/Payoff';
@@ -363,7 +364,7 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title={info.name} action={<InboxBell />}>{body}</Frame>
+      <Frame title={<GymPicker />} action={<InboxBell />}>{body}</Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}
       <div
         aria-hidden="true"

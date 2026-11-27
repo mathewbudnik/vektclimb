@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 type FrameProps = {
-  title: string;
+  title: ReactNode;
   /** Right-hand app-bar action (icon button). */
   action?: ReactNode;
   /** Left-hand app-bar control (back). */
@@ -30,7 +30,7 @@ export function Frame({ title, action, back, children }: FrameProps) {
     <section className="relative flex min-h-0 flex-1 flex-col">
       <header className="relative grid h-12 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 lg:h-14 lg:px-6">
         {back ?? <span aria-hidden="true" />}
-        <h1 className="truncate text-center text-[17px] font-bold">{title}</h1>
+        <h1 className="flex justify-center truncate text-[17px] font-bold">{title}</h1>
         <div className="flex justify-end">{action}</div>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
