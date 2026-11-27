@@ -2,9 +2,14 @@
 import { DEFAULT_CONFIG, haversineM } from '@vekt/engine';
 import { GYMS, type GymSlug } from '@vekt/shared';
 
-export function nearestGym(fix: { lat: number; lng: number; accuracy?: number }): GymSlug | null {
+export function nearestGym(
+  fix: { lat: number; lng: number; accuracy?: number },
+  gyms: readonly { slug: GymSlug; lat: number; lng: number }[] = GYMS,
+): GymSlug | null {
+  // A fix too vague to place the climber in one gym says nothing.
+  if (fix.accuracy !== undefined && fix.accuracy > DEFAULT_CONFIG.geo.maxAccuracyCreditM) return null;
   let best: { slug: GymSlug; d: number } | null = null;
-  for (const gym of GYMS) {
+  for (const gym of gyms) {
     const d = haversineM(fix, gym);
     if (d <= DEFAULT_CONFIG.geo.radiusM && (!best || d < best.d)) best = { slug: gym.slug, d };
   }

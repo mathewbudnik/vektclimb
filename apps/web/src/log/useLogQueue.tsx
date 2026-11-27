@@ -31,6 +31,20 @@ export async function postLog(req: LogRequest): Promise<LogResponse> {
  * fix within 4 s → null, and the server saves the sends unverified.
  */
 export function getFix(): Promise<GeoFix | null> {
+  return askPosition().then((fix) => {
+    if (fix) last = { at: Date.now(), fix };
+    return fix;
+  });
+}
+
+let last: { at: number; fix: GeoFix } | null = null;
+
+/** The newest position any getFix returned, if it is at most `maxAgeMs` old. Never asks the phone. */
+export function cachedFix(maxAgeMs = 30_000): GeoFix | null {
+  return last && Date.now() - last.at <= maxAgeMs ? last.fix : null;
+}
+
+function askPosition(): Promise<GeoFix | null> {
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null);
     // Backstop for browsers that never call back (the 4 s timeout doesn't run during a permission prompt).

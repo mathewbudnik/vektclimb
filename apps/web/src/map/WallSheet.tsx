@@ -9,7 +9,7 @@ import { predictPoints } from '../log/Payoff';
 import type { TickRun } from '../log/TickMoment';
 import { scoutRowLabel } from '../log/scout';
 import { predictLog, type Prediction } from './logReaction';
-import { getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useGym } from '../gym/GymContext';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
@@ -182,9 +182,6 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, ban
   );
 }
 
-/** How long LOG waits for the position before logging without the wrong-gym check. */
-const FIX_WAIT_MS = 1500;
-
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
 /** Signed out or profile not done: the way in. */
@@ -287,17 +284,16 @@ function SheetContent({
   const others = climbs.length - mine.length;
 
   /** `asked`: the climber already answered the wrong-gym prompt for this LOG, with this position. */
-  async function onLog(asked?: GeoFix | null) {
+  async function onLog(asked?: GeoFix) {
     const picks = climbs
       .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
       .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash', clientId: crypto.randomUUID() }));
     if (picks.length === 0 || !me.data) return;
-    let fix = asked;
-    if (fix === undefined) {
-      // The position is usually cached; waiting long for it would hold up the payoff.
-      fix = await Promise.race([getFix(), new Promise<null>((r) => setTimeout(() => r(null), FIX_WAIT_MS))]);
-      const near = fix ? nearestGym(fix) : null;
-      if (fix && near && near !== slug) {
+    // Only the cached position: the wrong-gym check never waits, so the payoff below never does either.
+    const fix = asked ?? cachedFix();
+    if (asked === undefined && fix) {
+      const near = nearestGym(fix);
+      if (near && near !== slug) {
         setWrongGym({ near, fix });
         return;
       }
@@ -359,6 +355,8 @@ function SheetContent({
     setGym(near);
     onClose();
   }
+  // Warm the position so the wrong-gym check at LOG can read it without waiting.
+  useEffect(() => void getFix(), []);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const count = Object.values(marks).filter((s) => s !== 'idle').length;
@@ -513,7 +511,7 @@ function SheetContent({
       <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-2 lg:px-6 lg:py-3">
         <button
           type="button"
-          disabled={!canLog || count === 0}
+          disabled={!canLog || count === 0 || wrongGym !== null}
           onClick={() => void onLog()}
           className={`${TEXT_ACTION} -ml-2 disabled:no-underline disabled:opacity-40`}
         >

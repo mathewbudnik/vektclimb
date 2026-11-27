@@ -127,16 +127,28 @@ export function createQueue(name = 'vekt-log'): LogQueue {
     const byGym = new Map<GymSlug, QueuedSend[]>();
     for (const s of sends) byGym.set(s.gym, [...(byGym.get(s.gym) ?? []), s]);
     let res: FlushResult | null = null;
+    let failure: unknown;
+    let failed = false;
     for (const [gym, batch] of byGym) {
-      const part = await postSplitting(post, gym, batch);
-      res = res ? merge(res, part) : part;
+      try {
+        const part = await postSplitting(post, gym, batch);
+        res = res ? merge(res, part) : part;
+      } catch (e) {
+        // One gym failing must not lose another gym's answer: remove what was answered, then rethrow.
+        if (!failed) failure = e;
+        failed = true;
+      }
     }
-    if (!res) return null;
+    if (!res) {
+      if (failed) throw failure;
+      return null;
+    }
     await remove([
       ...res.accepted.map((a) => a.clientId),
       ...res.rejected.filter((r) => r.reason !== 'rate_limited').map((r) => r.clientId),
       ...res.dropped,
     ]);
+    if (failed) throw failure;
     return res;
   }
 

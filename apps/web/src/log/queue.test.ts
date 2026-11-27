@@ -237,6 +237,21 @@ describe('log queue per gym', () => {
   });
 });
 
+describe('flush failure isolation', () => {
+  it('sst answered, memorial throws: sst sends are removed, memorial kept, error rethrown', async () => {
+    const q = fresh();
+    const a = send({ gym: 'sst' });
+    const b = send({ gym: 'memorial' });
+    for (const s of [a, b]) await q.enqueue(s);
+    const post = vi.fn(async (req: LogRequest) => {
+      if (req.gym === 'memorial') throw new TypeError('Failed to fetch');
+      return ok(req);
+    });
+    await expect(q.flush(post, ME)).rejects.toThrow('Failed to fetch');
+    expect((await q.pending()).map((s) => s.clientId)).toEqual([b.clientId]);
+  });
+});
+
 describe('backoffMs', () => {
   it('doubles from 1 s and caps at 60 s', () => {
     expect([0, 1, 2, 5, 6, 7, 20].map(backoffMs)).toEqual([1000, 2000, 4000, 32_000, 60_000, 60_000, 60_000]);
