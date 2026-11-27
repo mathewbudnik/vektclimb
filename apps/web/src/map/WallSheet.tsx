@@ -1,4 +1,4 @@
-import { gymInfo, holdName, type GeoFix, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { gymInfo, holdName, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
@@ -182,6 +182,9 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, ban
   );
 }
 
+/** How old a position may be and still say which gym the climber is at. */
+const AT_GYM_MAX_AGE_MS = 10 * 60_000;
+
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
 /** Signed out or profile not done: the way in. */
@@ -270,7 +273,7 @@ function SheetContent({
   const { log } = useLogQueue();
   const { slug, info, setGym } = useGym();
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
-  const [wrongGym, setWrongGym] = useState<{ near: GymSlug; fix: GeoFix } | null>(null);
+  const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
   const canLog = me.data?.profileComplete === true;
   const recap = useRecaps(canLog).data?.recaps.find((r) => r.wallId === wall.id);
   const features = climbs.filter((c) => c.isFeature);
@@ -283,21 +286,21 @@ function SheetContent({
   const mine = standIn ? climbs.filter((c) => tierOf(c.gradeNumeric, bands) === standIn) : climbs.filter(inTier);
   const others = climbs.length - mine.length;
 
-  /** `asked`: the climber already answered the wrong-gym prompt for this LOG, with this position. */
-  async function onLog(asked?: GeoFix) {
+  /** `answered`: the climber already answered the wrong-gym prompt for this LOG. */
+  async function onLog(answered = false) {
     const picks = climbs
       .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
       .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash', clientId: crypto.randomUUID() }));
     if (picks.length === 0 || !me.data) return;
-    // Only the cached position: the wrong-gym check never waits, so the payoff below never does either.
-    const fix = asked ?? cachedFix();
-    if (asked === undefined && fix) {
-      const near = nearestGym(fix);
-      if (near && near !== slug) {
-        setWrongGym({ near, fix });
-        return;
-      }
+    // Only the cache: the wrong-gym check never waits, so the payoff below never does either.
+    // Which gym you're at stays true for minutes; the fix sent with the log must be fresher.
+    const placed = answered ? null : cachedFix(AT_GYM_MAX_AGE_MS);
+    const near = placed ? nearestGym(placed) : null;
+    if (placed && near && near !== slug) {
+      setWrongGym({ near });
+      return;
     }
+    const fix = cachedFix();
     const tappedAt = Date.now();
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
@@ -500,9 +503,8 @@ function SheetContent({
               type="button"
               data-wrong-gym-keep
               onClick={() => {
-                const { fix } = wrongGym;
                 setWrongGym(null);
-                void onLog(fix);
+                void onLog(true);
               }}
               className={TEXT_ACTION}
             >

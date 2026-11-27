@@ -27,8 +27,9 @@ export async function postLog(req: LogRequest): Promise<LogResponse> {
 }
 
 /**
- * The phone's position for the location check, asked for when a signed-in climber marks their first climb (and again at LOG if none is cached). Denied, no GPS, or no
- * fix within 4 s → null, and the server saves the sends unverified.
+ * The phone's position for the location check, asked for when a signed-in climber marks their
+ * first climb, and again at LOG if none is cached. Denied, no GPS, or no fix within 4 s → null,
+ * and the server saves the sends unverified.
  */
 export function getFix(): Promise<GeoFix | null> {
   return askPosition().then((fix) => {
