@@ -60,6 +60,8 @@ async function crewOf(...ps: P[]) {
 }
 type Feed = { feed: { targetId: string; counts: Record<string, number> }[]; members: { userId: string }[] };
 const crewMine = async (p: P) => json<Feed>(await call('GET', '/api/crews/mine', undefined, p.cookie));
+/** Status and body: a refusal for a block must not be told apart from a plain not-found. */
+const shape = async (r: Response) => ({ status: r.status, body: await r.json() });
 const inbox = async (p: P) => InboxSchema.parse(await json(await call('GET', '/api/me/inbox', undefined, p.cookie)));
 
 describe('blocks', () => {
@@ -71,13 +73,13 @@ describe('blocks', () => {
     const bSend = ascent(b.id);
     expect((await block(a, b.id)).status).toBe(200);
 
-    const res = await react(b, aSend);
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'blocked' });
-    expect((await react(a, bSend)).status).toBe(403);
+    const missing = await shape(await react(b, 'no-such-ascent'));
+    expect(missing).toEqual({ status: 404, body: { error: 'target_not_found' } });
+    expect(await shape(await react(b, aSend))).toEqual(missing);
+    expect(await shape(await react(a, bSend))).toEqual(missing);
     // A named FA is public, but still not between these two.
     f.db.exec(`update climbs set fa_user_id = '${a.id}', fa_name = 'Sunday Drive', fa_at = ${NOW - HOUR} where id = 'c1'`);
-    expect((await react(b, 'c1', 'fa', 'RESPECT')).status).toBe(403);
+    expect(await shape(await react(b, 'c1', 'fa', 'RESPECT'))).toEqual(await shape(await react(b, 'no-such-climb', 'fa', 'RESPECT')));
     expect(f.db.prepare('select count(*) as n from reactions').get()).toEqual({ n: 0 });
 
     expect((await unblock(a, b.id)).status).toBe(200);
@@ -90,13 +92,13 @@ describe('blocks', () => {
     const c = await player('Cy');
     const code = await crewOf(a, c);
     await block(a, b.id); // a blocked b
-    const r1 = await call('POST', '/api/crews/join', { inviteCode: code }, b.cookie);
-    expect(r1.status).toBe(403);
-    expect(await r1.json()).toEqual({ error: 'blocked' });
+    const badInvite = await shape(await call('POST', '/api/crews/join', { inviteCode: 'ZZZZZZ' }, b.cookie));
+    expect(badInvite).toEqual({ status: 404, body: { error: 'invite_not_found' } });
+    expect(await shape(await call('POST', '/api/crews/join', { inviteCode: code }, b.cookie))).toEqual(badInvite);
 
     const d = await player('Di');
     await block(d, c.id); // d blocked a member
-    expect((await call('POST', '/api/crews/join', { inviteCode: code }, d.cookie)).status).toBe(403);
+    expect(await shape(await call('POST', '/api/crews/join', { inviteCode: code }, d.cookie))).toEqual(badInvite);
     expect(f.db.prepare('select count(*) as n from crew_members').get()).toEqual({ n: 2 });
   });
 

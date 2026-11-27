@@ -172,7 +172,8 @@ crewRoutes.post('/join', async (c) => {
   const blocked = await blockedWith(db, player.id);
   if (blocked.size > 0) {
     const { results: members } = await db.prepare('SELECT user_id FROM crew_members WHERE crew_id = ?').bind(crew.id).all<{ user_id: string }>();
-    if (members.some((m) => blocked.has(m.user_id))) return c.json({ error: 'blocked' }, 403);
+    // A block is never told: it reads exactly like a code that doesn't exist.
+    if (members.some((m) => blocked.has(m.user_id))) return c.json({ error: 'invite_not_found' }, 404);
   }
   // The count and the insert are one statement, so two joins can't both take the last seat.
   try {
