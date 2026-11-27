@@ -18,9 +18,11 @@ describe('nameFor', () => {
   it('shows a player you reported as A climber, to you', () => {
     const reported = new Set(['bo', 'ana']);
     expect(nameFor('bo', 'Bo', me, crew, reported)).toBe('A climber');
-    expect(nameFor('ana', 'Ana', me, crew, reported)).toBe('A climber');
     expect(nameFor('me', 'Mat', me, crew, new Set(['me']))).toBe('Mat');
     expect(nameFor('cy', 'Cy', me, crew, reported)).toBe('Cy');
+  });
+  it('keeps a reported crewmate by their real name, as the roster shows them', () => {
+    expect(nameFor('ana', 'A climber', me, crew, new Set(['ana']))).toBe('Ana');
   });
 });
 

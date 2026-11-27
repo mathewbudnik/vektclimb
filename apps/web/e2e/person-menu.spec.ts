@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { CREW, layer } from './crew.fixture';
 import { board, rows } from './fixtures/league';
+import { SIDES, territoryBase, territoryState } from './areas.fixture';
 import { ZERO_PROFILE } from './profile.fixture';
 import { waitForMapReady } from './ready';
 
@@ -193,4 +194,55 @@ test('the wall sheet: "…" on the holder line, and Report only on an FA name yo
   await page.mouse.click(face.x, face.y);
   await expect(page.getByRole('dialog', { name: 'Arch' }).locator('[data-feature]')).toContainText('First ascent Sunday Drive');
   await expect(page.getByRole('button', { name: 'More for Sunday Drive' })).toHaveCount(0);
+});
+
+test('the Zones sheet: Report a crew from its area row; not your own crew, not "A crew"', async ({ page }) => {
+  const calls = await serve(page, { ...ME, crewId: 'crew1', tier: { tier: 'BASE', provisional: false } });
+  const t = territoryBase();
+  const holders: Record<string, string> = { 'sst-r4507': 'cX', 'sst-r4490': 'cY' };
+  t.areas = t.areas.map((a) => (holders[a.regionId] ? { ...a, holder: holders[a.regionId]!, counts: { [holders[a.regionId]!]: 1 }, open: a.open + Object.values(a.counts).reduce((n, c) => n + c, 0) - 1 } : a));
+  const state = { ...territoryState(t), sides: { ...SIDES, cX: { name: 'Night Shift', crew: true }, cY: { name: 'A crew', crew: true } } };
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: Date.now(), ...state }));
+  await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('[data-open-zones]').click();
+
+  const row = (id: string) => page.locator('[data-gym-sheet] li').filter({ has: page.locator(`[data-area-row="${id}"]`) });
+  const night = row('sst-r4507');
+  await expect(night).toContainText('Night Shift');
+  await expect(row('sst-r4500').getByRole('button', { name: /^More for/ })).toHaveCount(0); // your own crew
+  await expect(row('sst-r4490').getByRole('button', { name: /^More for/ })).toHaveCount(0); // "A crew"
+  await expect(row('sst-r4503').getByRole('button', { name: /^More for/ })).toHaveCount(0); // a player, not a crew
+  // The 44 px target sits beside the row's button without making the row taller.
+  const [li, btn] = await Promise.all([night.boundingBox(), night.locator('[data-area-row]').boundingBox()]);
+  expect(Math.round(li!.height)).toBe(Math.round(btn!.height) + 1); // + the 1 px top rule
+
+  await night.getByRole('button', { name: 'More for Night Shift' }).click();
+  await expect(page.locator('[data-sheet-view]')).toHaveAttribute('data-sheet-view', 'gym'); // the row's own tap didn't fire
+  const sheet = page.getByRole('dialog', { name: 'Night Shift' });
+  await expect(sheet.getByRole('button', { name: 'Block' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Report' }).click();
+  await page.getByRole('radio', { name: 'Spam' }).click();
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText("Thanks. We'll take a look.")).toBeVisible();
+  expect(calls.reports).toEqual([{ targetType: 'crew', targetId: 'cX', reason: 'spam' }]);
+});
+
+test('the reasons are one tab stop and the arrow keys move the choice', async ({ page }) => {
+  await serve(page);
+  await page.goto('/stack');
+  await page.locator('[data-row="p1"]').getByRole('button', { name: 'More for Ana' }).click();
+  await page.getByRole('button', { name: 'Report' }).click();
+  const group = page.getByRole('radiogroup');
+  await expect(group.locator('[tabindex="0"]')).toHaveCount(1);
+  await page.getByRole('radio', { name: 'Spam' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('radio', { name: 'Harassment or bullying' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Harassment or bullying' })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('radio', { name: 'Something else' })).toBeFocused();
+  await expect(group.locator('[tabindex="0"]')).toHaveCount(1);
+  await expect(page.getByRole('textbox', { name: 'Note' })).toBeVisible();
 });

@@ -1,5 +1,5 @@
 // Who sees whose name: you and your crew see real names; everyone else sees what the server sent (A climber when private).
-// A player you reported reads "A climber" for you at once, even a crewmate.
+// A player you reported reads "A climber" for you at once, unless they're your crewmate (the roster shows them by name).
 import type { TerritoryState } from '@vekt/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useCrew } from '../crew/useCrew';
@@ -17,8 +17,9 @@ export function nameFor(
   reported: ReadonlySet<string> = NONE,
 ): string {
   if (me && userId === me.id) return me.displayName;
-  if (reported.has(userId)) return HIDDEN_NAME;
-  return crew.find((m) => m.userId === userId)?.displayName ?? shown;
+  const crewmate = crew.find((m) => m.userId === userId);
+  if (crewmate) return crewmate.displayName;
+  return reported.has(userId) ? HIDDEN_NAME : shown;
 }
 
 export function useNameFor(): (userId: string, shown: string) => string {

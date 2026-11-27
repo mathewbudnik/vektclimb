@@ -15,6 +15,8 @@ import { BLOCKS_KEY, blockPlayer } from './api';
 import { ReportSheet, SHEET_ACTION, SHEET_ROW } from './ReportSheet';
 import { HIDDEN_NAME } from './useNameFor';
 
+const HIDDEN_CREW = 'A crew';
+
 type Target = { type: 'player' | 'crew' | 'fa'; id: string };
 
 /** The "…" for a player. `name` is the name as you see it (after useNameFor). */
@@ -31,7 +33,9 @@ export function ReportMenu({ target, name, className }: { target: { type: 'crew'
   const me = useMe().data ?? null;
   const profile = useProfile(target.type === 'fa' && me?.profileComplete === true).data;
   const yours = target.type === 'crew' ? me?.crewId === target.id : profile === undefined || profile.faNames.some((f) => f.climbId === target.id);
-  return <Menu offered={me !== null && !yours} target={target} name={name} className={className} />;
+  // A held crew reads "A crew": nothing nameable there to report.
+  const hidden = target.type === 'crew' && name === HIDDEN_CREW;
+  return <Menu offered={me !== null && !yours && !hidden} target={target} name={name} className={className} />;
 }
 
 function Menu({ offered, target, name, className = '' }: { offered: boolean; target: Target; name: string; className?: string }) {

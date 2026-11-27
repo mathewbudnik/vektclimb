@@ -2,7 +2,7 @@
 // The thanks line never says what happens to the reported person; for a player it offers Block next.
 import { REPORT_NOTE_MAX, type ReportReason, type ReportTarget } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError } from '../session';
 import { MY_REPORTS_KEY, postReport } from './api';
 
@@ -33,6 +33,18 @@ export function ReportSheet({ target, onDone, onBlock }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const radios = useRef<(HTMLButtonElement | null)[]>([]);
+
+  /** One tab stop for the group; the arrow keys move the choice, as a native radio group does. */
+  function onArrow(e: KeyboardEvent) {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const at = Math.max(0, radios.current.indexOf(e.target as HTMLButtonElement));
+    const next = (at + step + REASONS.length) % REASONS.length;
+    setReason(REASONS[next]!.value);
+    radios.current[next]?.focus();
+  }
 
   async function send() {
     if (!reason) return;
@@ -71,13 +83,17 @@ export function ReportSheet({ target, onDone, onBlock }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="Why are you reporting this?" className="flex flex-col border-b border-hair">
-        {REASONS.map((r) => (
+      <div role="radiogroup" aria-label="Why are you reporting this?" onKeyDown={onArrow} className="flex flex-col border-b border-hair">
+        {REASONS.map((r, i) => (
           <button
             key={r.value}
+            ref={(el) => {
+              radios.current[i] = el;
+            }}
             type="button"
             role="radio"
             aria-checked={reason === r.value}
+            tabIndex={reason === r.value || (reason === null && i === 0) ? 0 : -1}
             data-reason={r.value}
             onClick={() => setReason(r.value)}
             className={`${SHEET_ROW} justify-between gap-3 ${reason === r.value ? 'font-semibold' : ''}`}

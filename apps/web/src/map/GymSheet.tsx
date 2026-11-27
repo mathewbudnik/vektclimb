@@ -7,6 +7,7 @@ import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box, TierName } from './model';
 import type { Viewer } from './print';
 import { PANEL_W, useWide } from './WallSheet';
+import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { areaRow, areaSentence, contestedLine, gymSentence, monthName, podiumRows, type Part, type Who } from './territoryCopy';
 
@@ -191,9 +192,10 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
       <ul aria-label="Areas" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
         {(territory?.areas ?? []).map((a) => {
           const r = areaRow(a, who);
+          const crew = a.holder !== null && sides[a.holder]?.crew ? { id: a.holder, name: sides[a.holder]!.name } : null;
           return (
-            <Enter as="li" reduced={reduced} key={a.regionId} className="border-t border-hair">
-              <button type="button" data-area-row={a.regionId} onClick={() => onArea(a.regionId)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
+            <Enter as="li" reduced={reduced} key={a.regionId} className="flex items-start border-t border-hair">
+              <button type="button" data-area-row={a.regionId} onClick={() => onArea(a.regionId)} className="vekt-press flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="text-[16px] font-medium">{r.name}</span>
                   <span data-holder className={`text-[14px] font-semibold ${INK[r.ink]}`}>
@@ -203,6 +205,8 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
                 <span className="text-[13px] text-fg-muted tabular-nums">{r.counts}</span>
                 {r.tied && <span data-tied className="text-[13px] text-fg-muted">{r.tied}</span>}
               </button>
+              {/* Its own 44 px target beside the row's button, level with the holder's name. */}
+              {crew && <ReportMenu target={{ type: 'crew', id: crew.id }} name={crew.name} className="-mr-3 -mt-0.5" />}
             </Enter>
           );
         })}
