@@ -172,6 +172,10 @@ describe('contestedLine', () => {
     expect(contestedLine(l([['me', 'Mat', 500], ['a', 'Ana', 400]]), 'me', 100)).toBe('Contested: You 5, Ana 4');
     expect(contestedLine(l([['a', 'Ana', 500], ['b', '', 300]]), null, 100)).toBe('Contested: Ana 5, Someone 3');
   });
+  it('shows a private crewmate\'s real name through nameFor', () => {
+    const nameFor = (id: string, shown: string) => (id === 'ana' ? 'Ana' : shown);
+    expect(contestedLine(l([['ana', 'A climber', 500], ['bo', 'A climber', 300]]), 'me', 100, nameFor)).toBe('Contested: Ana 5, A climber 3');
+  });
 });
 
 describe('first day and the week of new sets', () => {

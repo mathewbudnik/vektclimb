@@ -7,6 +7,7 @@ import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box, TierName } from './model';
 import type { Viewer } from './print';
 import { PANEL_W, useWide } from './WallSheet';
+import { useNameFor } from '../safety/useNameFor';
 import { areaRow, areaSentence, contestedLine, gymSentence, monthName, podiumRows, type Part, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
@@ -212,6 +213,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
 }
 
 function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose }: Props & { areaId: string; reduced: boolean }) {
+  const nameFor = useNameFor();
   const area = territory?.areas.find((a) => a.regionId === areaId);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
@@ -261,7 +263,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           const layer = w.setStatus === 'turf' ? layerFor(w) : undefined;
           const holder = layer?.holder;
           const mine = holder && (holder.userId === viewer.userId || viewer.crewUserIds.has(holder.userId));
-          const name = holder ? (viewer.userId !== null && holder.userId === viewer.userId ? 'You' : holder.displayName.trim() || 'Someone') : null;
+          const name = holder ? (viewer.userId !== null && holder.userId === viewer.userId ? 'You' : nameFor(holder.userId, holder.displayName).trim() || 'Someone') : null;
           const status = w.setStatus === 'fresh' ? 'Fresh set' : w.setStatus === 'stripped' ? 'Stripped' : null;
           return (
             <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
@@ -272,7 +274,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
                     {name ?? status ?? 'Open'}
                   </span>
                 </span>
-                {layer?.contested && <span data-contested className="text-[13px] text-fg-muted tabular-nums">{contestedLine(layer, viewer.userId, perSend)}</span>}
+                {layer?.contested && <span data-contested className="text-[13px] text-fg-muted tabular-nums">{contestedLine(layer, viewer.userId, perSend, nameFor)}</span>}
               </button>
             </Enter>
           );

@@ -63,10 +63,8 @@ export function raceSentence(
     add(holderName, inkOf(holder.userId));
     add('.');
   } else {
-    // The holder is never their own challenger: not by id, nor as a second row with the same name and points.
-    const next = layer.standings.find(
-      (s) => s.userId !== holder.userId && s.live > 0 && !(s.displayName === holder.displayName && s.live === heldLive),
-    );
+    // The holder is never their own challenger. By id only: two private players can share the name "A climber".
+    const next = layer.standings.find((s) => s.userId !== holder.userId && s.live > 0);
     if (next) {
       add(' ');
       add(nameOf(next.userId, next.displayName), inkOf(next.userId));

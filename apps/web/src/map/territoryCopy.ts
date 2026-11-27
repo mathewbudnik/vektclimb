@@ -166,10 +166,15 @@ export function areaLine(a: Area | undefined, w: Who, wallHeldByMine: boolean): 
 }
 
 /** "Contested: Ana 5, you 3": the top two on a wall, in sends. */
-export function contestedLine(l: LayerStateDTO, viewerId: string | null, perSend: number): string {
+export function contestedLine(
+  l: LayerStateDTO,
+  viewerId: string | null,
+  perSend: number,
+  nameFor: (userId: string, shown: string) => string = (_id, shown) => shown,
+): string {
   const top = l.standings.slice(0, 2).map((s, i) => {
     const mine = viewerId !== null && s.userId === viewerId;
-    const name = mine ? (i === 0 ? 'You' : 'you') : s.displayName.trim() || 'Someone';
+    const name = mine ? (i === 0 ? 'You' : 'you') : nameFor(s.userId, s.displayName).trim() || 'Someone';
     return `${name} ${Math.round(s.live / perSend)}`;
   });
   return `Contested: ${top.join(', ')}`;

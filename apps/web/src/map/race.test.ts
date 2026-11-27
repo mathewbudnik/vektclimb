@@ -94,12 +94,13 @@ describe('raceSentence', () => {
     expect(raceSentence(layer([who('x', '', 500)]), OUT, 100, 'CORE').text).toBe('Someone holds it with 5 sends.');
   });
 
-  it('never lists the holder again as their own challenger, even under another id', () => {
-    // A stale or mislabelled second row for the same person: same name, same points.
-    const l = layer([who('mat', 'Mat', 100), who('mat-2', 'Mat', 100)]);
+  it('never lists the holder again as their own challenger, by id', () => {
+    const l = layer([who('mat', 'Mat', 100), who('mat', 'Mat', 100)]);
     expect(raceSentence(l, OUT, 100, 'CORE').text).toBe('Mat holds it with 1 send.');
-    // A different person with the same name but other points still counts as a challenger.
-    const l2 = layer([who('mat', 'Mat', 100), who('mat-2', 'Mat', 80)]);
-    expect(raceSentence(l2, OUT, 100, 'CORE').text).toBe('Mat holds it with 1 send. Mat has 1.');
+  });
+
+  it('a different player with the same name and points is a challenger (two private players)', () => {
+    const l = layer([who('p1', 'A climber', 100), who('p2', 'A climber', 100)]);
+    expect(raceSentence(l, OUT, 100, 'CORE').text).toBe('A climber holds it with 1 send. A climber has 1.');
   });
 });
