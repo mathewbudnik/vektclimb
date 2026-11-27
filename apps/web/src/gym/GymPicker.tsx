@@ -1,5 +1,5 @@
 // The map app-bar title: the gym's name with a caret. Opens a bottom sheet (a centred card on desktop) to switch gyms.
-import { GYMS, type GymSlug } from '@vekt/shared';
+import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../design/icons';
@@ -65,7 +65,7 @@ export function GymPicker() {
             >
               <h2 id="gym-picker-title" className="text-[22px] leading-[1.2] font-semibold">Choose your gym</h2>
               <div role="radiogroup" aria-labelledby="gym-picker-title" className="mt-4 flex flex-col gap-2">
-                {GYMS.map((g) => {
+                {PLAYABLE_GYMS.map((g) => {
                   const current = g.slug === slug;
                   return (
                     <button

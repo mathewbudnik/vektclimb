@@ -1,5 +1,5 @@
 // Profile > Sessions: sends per week (8 points) and one card per gym-day that opens to its climbs.
-import type { LogReason, PlayerSession, SessionClimb, Sessions } from '@vekt/shared';
+import { gymInfo, type LogReason, type PlayerSession, type SessionClimb, type Sessions } from '@vekt/shared';
 import { useState } from 'react';
 import { useSessions } from './useSessions';
 
@@ -17,6 +17,9 @@ const NOT_SCORED: Record<LogReason, string> = {
 /** "2026-11-26" is a gym-local calendar day, so format it in UTC to keep it that day. */
 const dayLabel = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
+
+/** One card per gym-day: the same day at two gyms is two sessions. */
+export const sessionKey = (s: Pick<PlayerSession, 'gym' | 'day'>) => `${s.gym}-${s.day}`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -49,12 +52,13 @@ function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
 function SessionCard({ s }: { s: PlayerSession }) {
   const [open, setOpen] = useState(false);
   const unscored = s.sends - s.scored;
-  const id = `session-${s.day}`;
+  const id = `session-${sessionKey(s)}`;
   return (
-    <li data-session={s.day} className="border-t border-hair">
+    <li data-session={s.day} data-session-gym={s.gym} className="border-t border-hair">
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="vekt-press flex min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left">
         <span className="flex w-full items-baseline gap-3">
           <span className="text-[15px] font-semibold">{dayLabel(s.day)}</span>
+          <span className="text-[15px] text-fg-muted">{gymInfo(s.gym).name}</span>
           <span className="ml-auto text-[15px] tabular-nums text-cobalt">+{s.xp} XP</span>
         </span>
         <span className="text-[15px]">{s.walls.join(', ')}</span>
@@ -96,7 +100,7 @@ export function SessionsSection({ enabled }: { enabled: boolean }) {
       <WeeklyLine weeks={q.data.weeks} />
       <ul data-sessions>
         {q.data.sessions.map((s) => (
-          <SessionCard key={s.day} s={s} />
+          <SessionCard key={sessionKey(s)} s={s} />
         ))}
       </ul>
     </>

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CREW_MAX_MEMBERS, REACTION_KINDS, type CrewFeedItem, type CrewMine, type ReactionKind } from '@vekt/shared';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { heldSummary, openSeatsLine, wallCount, wallsHeldBy } from '../crew/copy';
-import { CREW_KEY, crewKey, useCrew } from '../crew/useCrew';
+import { CREW_KEY, GymNotFoundError, crewKey, useCrew } from '../crew/useCrew';
 import { useGym } from '../gym/GymContext';
 import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
@@ -423,6 +423,12 @@ export function CrewScreen() {
       </div>
     );
   else if (user.crewId === null) body = <NoCrew />;
+  else if (crew.error instanceof GymNotFoundError)
+    body = (
+      <p data-gym-missing className="max-w-[34ch] p-4 text-[15px] leading-[1.4]">
+        We don’t have this gym’s walls yet.
+      </p>
+    );
   else if (crew.isError) body = <Retry onRetry={() => void crew.refetch()} />;
   else if (crew.isPending) body = <p className={`${quiet} p-4`} aria-busy="true">Loading your crew</p>;
   else if (crew.data === null) body = <NoCrew />;

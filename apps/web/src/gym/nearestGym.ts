@@ -1,10 +1,10 @@
 // Which gym a phone's position puts the climber in: the one whose centre is within the geo radius.
 import { DEFAULT_CONFIG, haversineM } from '@vekt/engine';
-import { GYMS, type GymSlug } from '@vekt/shared';
+import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
 
 export function nearestGym(
   fix: { lat: number; lng: number; accuracy?: number },
-  gyms: readonly { slug: GymSlug; lat: number; lng: number }[] = GYMS,
+  gyms: readonly { slug: GymSlug; lat: number; lng: number }[] = PLAYABLE_GYMS,
 ): GymSlug | null {
   // A fix too vague to place the climber in one gym says nothing.
   if (fix.accuracy !== undefined && fix.accuracy > DEFAULT_CONFIG.geo.maxAccuracyCreditM) return null;

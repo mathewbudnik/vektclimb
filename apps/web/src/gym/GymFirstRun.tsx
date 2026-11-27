@@ -1,5 +1,5 @@
 // First run: which gym do you climb at? Shown once no gym is remembered, at most twice.
-import { GYMS, type GymSlug } from '@vekt/shared';
+import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
 import { useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 import { postHomeGym, useMe } from '../session';
@@ -30,7 +30,7 @@ export function GymFirstRun() {
       <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-bg px-4 pt-5 pb-4 lg:rounded-2xl">
         <h2 id="gym-ask" className="text-[22px] leading-[1.2] font-semibold">Which gym do you climb at?</h2>
         <ul className="mt-4 flex flex-col gap-2">
-          {GYMS.map((g) => (
+          {PLAYABLE_GYMS.map((g) => (
             <li key={g.slug}>
               <button type="button" onClick={() => choose(g.slug)} className="vekt-press flex min-h-11 w-full items-center rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold">
                 {g.name}

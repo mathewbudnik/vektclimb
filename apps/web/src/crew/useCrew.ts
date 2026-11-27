@@ -6,10 +6,21 @@ import { useGym } from '../gym/GymContext';
 export const CREW_KEY = ['crew'] as const;
 export const crewKey = (slug: GymSlug) => [...CREW_KEY, slug] as const;
 
-/** null when the player has no crew (404). */
+/** The selected gym has no walls here yet (404 `gym_not_found`): says nothing about whether the player has a crew. */
+export class GymNotFoundError extends Error {
+  constructor() {
+    super('gym_not_found');
+  }
+}
+
+/** null when the player has no crew (404 `not_in_crew`). Throws GymNotFoundError for a gym that isn't seeded. */
 async function fetchCrew(slug: GymSlug): Promise<CrewMine | null> {
   const res = await fetch(`/api/crews/mine?gym=${slug}`, { credentials: 'same-origin' });
-  if (res.status === 404) return null;
+  if (res.status === 404) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (body.error === 'gym_not_found') throw new GymNotFoundError();
+    return null;
+  }
   if (!res.ok) throw new Error(`/api/crews/mine → ${res.status}`);
   const api = await import('@vekt/shared');
   return api.CrewMineSchema.parse(await res.json());

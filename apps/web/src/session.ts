@@ -1,6 +1,6 @@
 // Client side of sign-in: who is signed in, which providers are on, and the auth calls.
 import type { GymSlug, Me, Providers, ReactionKind } from '@vekt/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useGym } from './gym/GymContext';
 
 const schemas = () => import('@vekt/shared');
@@ -26,7 +26,7 @@ export const ME_KEY = ['me'] as const;
 
 export function useMe() {
   const { slug } = useGym();
-  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: () => fetchMe(slug), retry: false, staleTime: 30_000 });
+  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: () => fetchMe(slug), retry: false, staleTime: 30_000, placeholderData: keepPreviousData }); // keep the player while another gym's tier loads
 }
 
 export function useProviders() {

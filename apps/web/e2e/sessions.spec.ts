@@ -46,6 +46,32 @@ test('cards render with the weekly line and expand to their climbs', async ({ pa
   expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 });
 
+test('two sessions on the same day at two gyms are two cards, each naming its gym', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text())); // unmocked requests 502 under preview
+  const sameDay = {
+    sessions: [
+      { ...SESSIONS.sessions[0]!, gym: 'sst' },
+      { ...SESSIONS.sessions[0]!, gym: 'memorial', walls: ['Entryway'], sends: 2, flashes: 0, scored: 2, xp: 20, climbs: [climb(9, { wall: 'Entryway' })] },
+    ],
+    weeks,
+  };
+  await mockProfile(page, ME);
+  await page.route('**/api/me/sessions', (r) => r.fulfill(json(sameDay)));
+  await page.goto('/profile');
+  const cards = page.locator('[data-session]');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Silver Street');
+  await expect(cards.nth(1)).toContainText('Memorial City');
+  await expect(cards.nth(1)).toContainText('Entryway');
+  const ids = await cards.locator('button[aria-controls]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-controls')));
+  expect(new Set(ids).size).toBe(2);
+  await cards.nth(1).getByRole('button').click();
+  await expect(cards.nth(1).locator('[data-session-climbs] li')).toHaveCount(1);
+  await expect(cards.nth(0).locator('[data-session-climbs]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('empty state', async ({ page }) => {
   await mockProfile(page, ME);
   await page.route('**/api/me/sessions', (r) => r.fulfill(json({ sessions: [], weeks })));

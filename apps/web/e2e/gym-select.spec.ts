@@ -26,7 +26,8 @@ test('first run asks once and remembers', async ({ page }) => {
   await page.goto('/');
   const ask = page.getByRole('dialog', { name: 'Which gym do you climb at?' });
   await expect(ask).toBeVisible();
-  for (const name of ['Silver Street', 'Memorial City', 'Katy']) {
+  await expect(ask.getByRole('button', { name: 'Katy', exact: true })).toHaveCount(0); // not seeded yet
+  for (const name of ['Silver Street', 'Memorial City']) {
     const box = await ask.getByRole('button', { name, exact: true }).boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
   }

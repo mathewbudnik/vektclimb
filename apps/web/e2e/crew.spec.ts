@@ -109,7 +109,7 @@ test.describe('since-last-visit replay', () => {
     expect(asked[0]).toMatch(/since=\d+/);
     await overlay.getByRole('button', { name: 'Skip' }).click();
     await expect(overlay).toHaveCount(0);
-    const stored = Number(await page.evaluate(() => localStorage.getItem('vekt.lastVisit')));
+    const stored = Number(await page.evaluate(() => localStorage.getItem('vekt.lastVisit.sst')));
     expect(stored).toBeGreaterThanOrEqual(before);
   });
 
@@ -152,7 +152,7 @@ test.describe('since-last-visit replay', () => {
     await page.route('**/api/replay**', (r) => (asked++, r.fulfill(json({ events: gymEvents() }))));
     await page.goto('/');
     await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('vekt.lastVisit'))).not.toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('vekt.lastVisit.sst'))).not.toBeNull();
     expect(asked).toBe(0);
     await expect(page.locator('[data-replay]')).toHaveCount(0);
   });

@@ -23,7 +23,7 @@ async function serve(page: Page) {
 
 const wall = (page: Page, name: string) => page.locator(`[data-layer="base"] [data-walls] > [data-wall-id][aria-label^="${name},"]`);
 
-  test('picker opens, lists three gyms with current ticked', async ({ page }) => {
+  test('picker opens, lists the two playable gyms with current ticked', async ({ page }) => {
     await serve(page);
     await page.goto('/');
     const button = page.getByRole('button', { name: 'Gym: Silver Street, change' });
@@ -32,11 +32,11 @@ const wall = (page: Page, name: string) => page.locator(`[data-layer="base"] [da
     const sheet = page.getByRole('dialog', { name: 'Choose your gym' });
     await expect(sheet).toBeVisible();
     const rows = sheet.getByRole('radio');
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(2);
     await expect(sheet.getByRole('radio', { name: 'Silver Street' })).toBeChecked();
     await expect(sheet.getByRole('radio', { name: 'Memorial City' })).not.toBeChecked();
-    await expect(sheet.getByRole('radio', { name: 'Katy' })).not.toBeChecked();
-    for (let i = 0; i < 3; i++) expect((await rows.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(sheet.getByRole('radio', { name: 'Katy' })).toHaveCount(0); // not seeded yet
+    for (let i = 0; i < 2; i++) expect((await rows.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(sheet.getByRole('radio', { name: 'Silver Street' })).toBeFocused();
     await page.screenshot({ path: `test-results/gym-picker-open-${test.info().project.name}.png` });
   });

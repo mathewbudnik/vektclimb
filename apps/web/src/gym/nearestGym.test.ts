@@ -9,6 +9,10 @@ describe('nearestGym', () => {
     const g = at('memorial');
     expect(nearestGym({ lat: g.lat + 0.0005, lng: g.lng })).toBe('memorial'); // ~55 m
   });
+  it('a gym that is not playable yet is never offered', () => {
+    const g = at('katy');
+    expect(nearestGym({ lat: g.lat, lng: g.lng })).toBeNull();
+  });
   it('outside every radius returns null', () => {
     const g = at('memorial');
     expect(nearestGym({ lat: g.lat + 0.01, lng: g.lng })).toBeNull(); // ~1.1 km

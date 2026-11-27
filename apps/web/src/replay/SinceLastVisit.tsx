@@ -2,33 +2,18 @@
 // layers that turned CONTESTED, FAs named, sets banked), a short replay plays over the map: each
 // event flips its wall (at most 600 ms apart) with one plain sentence. Skip ends it. Reduced motion
 // gets a static list instead.
-import type { ReplayEvent } from '@vekt/shared';
+import type { GymSlug, ReplayEvent } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sentenceCase } from '../profile/copy';
+import { useGym } from '../gym/GymContext';
 import { useMe } from '../session';
+import { readLastVisit, replayUrl, writeLastVisit } from './lastVisit';
 import type { TierName } from '../map/model';
 
-export const LAST_VISIT_KEY = 'vekt.lastVisit';
 export const STEP_MS = 600;
 /** The replay plays the newest few; the static list shows all of them. */
 export const MAX_STEPS = 8;
-
-export function readLastVisit(): number | null {
-  try {
-    const v = Number(localStorage.getItem(LAST_VISIT_KEY));
-    return Number.isFinite(v) && v > 0 ? v : null;
-  } catch {
-    return null;
-  }
-}
-export function writeLastVisit(ms: number) {
-  try {
-    localStorage.setItem(LAST_VISIT_KEY, String(ms));
-  } catch {
-    /* private mode or blocked storage: the replay just starts from the beginning next time */
-  }
-}
 
 const tier = (t: string | null) => sentenceCase(t ?? '');
 
@@ -47,14 +32,14 @@ export function caption(e: ReplayEvent): string {
   }
 }
 
-async function fetchReplay(since: number): Promise<ReplayEvent[]> {
-  const res = await fetch(`/api/replay?since=${since}`, { credentials: 'same-origin' });
+async function fetchReplay(gym: GymSlug, since: number): Promise<ReplayEvent[]> {
+  const res = await fetch(replayUrl(gym, since), { credentials: 'same-origin' });
   if (!res.ok) throw new Error(`/api/replay → ${res.status}`);
   const api = await import('@vekt/shared');
   return api.ReplaySchema.parse(await res.json()).events;
 }
 
-let started = false; // once per page load, however often the map remounts
+const started = new Set<GymSlug>(); // once per gym per page load, however often the map remounts
 
 type Props = {
   /** Switch the map to this tier before a wall flips. */
@@ -68,6 +53,9 @@ type Props = {
 
 export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Props) {
   const me = useMe();
+  const { slug } = useGym();
+  const slugRef = useRef(slug);
+  slugRef.current = slug;
   const reduced = useReducedMotion() ?? false;
   const [events, setEvents] = useState<ReplayEvent[] | null>(null);
   const [step, setStep] = useState(0);
@@ -75,24 +63,24 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
   const ready = !me.isPending;
   const signedIn = me.data?.profileComplete === true;
   useEffect(() => {
-    if (started || !ready) return;
-    const last = readLastVisit();
+    if (started.has(slug) || !ready) return;
+    const last = readLastVisit(slug);
     if (last === null) {
-      // First ever visit: nothing to replay, just remember when.
-      started = true;
-      writeLastVisit(Date.now());
+      // First ever visit to this gym: nothing to replay, just remember when.
+      started.add(slug);
+      writeLastVisit(slug, Date.now());
       return;
     }
     if (!signedIn) return; // keep the old mark: the replay is waiting for them
-    started = true;
+    started.add(slug);
     const asked = Date.now();
-    fetchReplay(last)
+    fetchReplay(slug, last)
       .then((ev) => {
-        writeLastVisit(asked);
-        if (ev.length > 0) setEvents(ev);
+        writeLastVisit(slug, asked);
+        if (ev.length > 0 && slugRef.current === slug) setEvents(ev); // not over another gym's map
       })
       .catch(() => {}); // try again on the next open: the mark stays
-  }, [ready, signedIn]);
+  }, [ready, signedIn, slug]);
 
   // Oldest first, so the replay reads as it happened.
   const seq = events ? events.slice(0, MAX_STEPS).reverse() : [];
