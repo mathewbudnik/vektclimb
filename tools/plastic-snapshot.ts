@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gymInfo, isGymSlug } from '../packages/shared/src/gyms';
 import { toSnapshot, type PlasticGymData } from '../apps/worker/src/plastic/toSnapshot';
-import { parsePoints } from '../apps/worker/src/plastic/place';
+import { parsePoints, placeOnLayer } from '../apps/worker/src/plastic/place';
 
 const ORIGIN = 'https://set.plastick.rocks';
 const BROWSER_HEADERS = {
@@ -97,6 +97,31 @@ if (args.includes('--list-walls')) {
 }
 
 const { gymMap } = await query<{ gymMap: RawGymMap }>('gymMap', gymMapQuery);
+
+// --zones: Plastic's grey floor zone per wall is its wall_map.bg_canvas_points, placed like the outline
+// (matches the 2026-11-22 SST page capture to under 1 px). Also reports the floor image for line tracing.
+if (args.includes('--zones')) {
+  const raw = wallsForGym as (RawWalls[number] & { wall_map: { bg_canvas_points?: string | null } | null })[];
+  const placements = new Map(gymMap.layers.flatMap((l) => l.walls).map((p) => [String(p.wall_id), p]));
+  const zones: Record<string, [number, number][] | null> = {};
+  for (const w of raw) {
+    if (w.climb_type_id !== BOULDERING || gym.excludeWallIds.includes(w.id)) continue;
+    const p = placements.get(w.id);
+    if (!p) continue;
+    const at = { posX: Number(p.posX), posY: Number(p.posY), scaleX: Number(p.scaleX), scaleY: Number(p.scaleY), rotate: Number(p.rotate) };
+    const bg = parsePoints(w.wall_map?.bg_canvas_points ?? null);
+    zones[w.id] = bg.length >= 3 ? bg.map((pt) => placeOnLayer(pt, at)) : null;
+  }
+  const date = new Date().toISOString().slice(0, 10);
+  const out = `${root}data/snapshots/${slug}-${date}.zones.json`;
+  const note = 'Plastic floor zones from wallsForGym.wall_map.bg_canvas_points, placed with the gymMap transform (read-only GraphQL).';
+  writeFileSync(out, `${JSON.stringify({ gym: slug, capturedAt: date, frame: [1000, 600], note, zones }, null, 1)}\n`);
+  console.log(`wrote ${out} (${Object.keys(zones).length} walls, ${Object.values(zones).filter(Boolean).length} with a zone)`);
+  for (const l of gymMap.layers as unknown as { climb_type_id: string; photo_url: string | null; width: number; height: number }[]) {
+    console.log(`layer climb_type ${l.climb_type_id} ${l.width}x${l.height} photo ${l.photo_url ?? 'none'}`);
+  }
+  process.exit(0);
+}
 
 const fixtureWall = flagValue('--record-fixture');
 if (fixtureWall) {
