@@ -139,10 +139,20 @@ function SignIn() {
   );
 }
 
-function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () => void }) {
+function ProfileStep({
+  initialName,
+  initialYear,
+  lede = 'Your name shows on walls you hold. We keep your birth year only, to check you’re 18 or older.',
+  onDone,
+}: {
+  initialName: string;
+  initialYear?: number | null;
+  lede?: string;
+  onDone: () => void;
+}) {
   const refresh = useRefreshMe();
   const [name, setName] = useState(initialName);
-  const [year, setYear] = useState('');
+  const [year, setYear] = useState(initialYear == null ? '' : String(initialYear));
   const [errors, setErrors] = useState<{ displayName?: string; birthYear?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const nameErr = useId();
@@ -163,6 +173,8 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
         setErrors({ birthYear: err.code === 'too_young' ? 'VEKT is for climbers 18 and up.' : 'Enter a real four-digit year.' });
       } else if (err instanceof ApiError && err.field === 'displayName') {
         setErrors({ displayName: NAME_RULE });
+      } else if (err instanceof ApiError && err.code === 'suspended') {
+        setErrors({ displayName: 'You can’t change your name right now.' });
       } else {
         setErrors({ form: 'Couldn’t save. Try again.' });
       }
@@ -172,11 +184,7 @@ function ProfileStep({ initialName, onDone }: { initialName: string; onDone: () 
   }
 
   return (
-    <Panel
-      step="profile"
-      head="Profile"
-      lede="Your name shows on walls you hold. We keep your birth year only, to check you’re 18 or older."
-    >
+    <Panel step="profile" head="Profile" lede={lede}>
       <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3" aria-label="Profile">
         <label className="flex flex-col gap-1">
           <span className={label}>Display name</span>
@@ -231,6 +239,17 @@ export function OnboardingScreen() {
   } else if (!me.data.profileComplete) {
     // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
     body = <ProfileStep initialName={me.data.displayName} onDone={() => setAfter('howto-1')} />;
+  } else if (me.data.nameReset) {
+    // The owner removed the name: start blank, keep the birth year, and go back to the map after.
+    body = (
+      <ProfileStep
+        key="name-reset"
+        initialName=""
+        initialYear={me.data.birthYear}
+        lede="Pick a new name."
+        onDone={() => void navigate({ to: '/', replace: true })}
+      />
+    );
   } else {
     const h = HOWTO[after];
     const next = ({ 'howto-1': 'howto-2', 'howto-2': 'howto-3' } as const)[after as 'howto-1' | 'howto-2'];

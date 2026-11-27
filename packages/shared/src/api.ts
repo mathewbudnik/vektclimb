@@ -194,6 +194,8 @@ export const MeSchema = z.object({
   showName: z.boolean().default(true),
   /** Set while a deleted account can still be restored (30 days); the app then shows only the Restore screen. */
   deletedAt: z.number().int().nullable().default(null),
+  /** The owner removed the name: the app asks for a new one ("Pick a new name."). False while suspended. */
+  nameReset: z.boolean().default(false),
   grade: GradeBadgeSchema,
   /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
   gradeSeen: GradeBadgeSchema.nullable().default(null),
@@ -543,3 +545,49 @@ export const ScoutResponseSchema = z.object({
 
 export type ScoutVote = z.infer<typeof ScoutVoteSchema>;
 export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
+
+// ---------- Report (C1 safety): /api/reports and the owner's /api/admin/reports ----------
+
+/** In the order the report sheet lists them. */
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa'] as const;
+export const REPORT_NOTE_MAX = 200;
+
+export const ReportSchema = z.object({
+  targetType: z.enum(REPORT_TARGETS),
+  targetId: z.string().min(1).max(64),
+  reason: z.enum(REPORT_REASONS),
+  note: z.string().trim().max(REPORT_NOTE_MAX).optional(),
+});
+
+export const MyReportsSchema = z.object({
+  items: z.array(z.object({ targetType: z.enum(REPORT_TARGETS), targetId: z.string() })),
+});
+
+export const ADMIN_ACTIONS = ['keep', 'remove', 'suspend7', 'suspend_forever'] as const;
+
+export const AdminResolveSchema = z.object({
+  targetType: z.enum(REPORT_TARGETS),
+  targetId: z.string().min(1).max(64),
+  action: z.enum(ADMIN_ACTIONS),
+});
+
+export const AdminReportsSchema = z.object({
+  items: z.array(
+    z.object({
+      targetType: z.enum(REPORT_TARGETS),
+      targetId: z.string(),
+      /** The current real name ('' when the target is gone). */
+      label: z.string(),
+      held: z.boolean(),
+      reports: z.array(z.object({ reason: z.enum(REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
+    }),
+  ),
+});
+
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export type ReportTarget = (typeof REPORT_TARGETS)[number];
+export type AdminAction = (typeof ADMIN_ACTIONS)[number];
+export type Report = z.infer<typeof ReportSchema>;
+export type MyReports = z.infer<typeof MyReportsSchema>;
+export type AdminReports = z.infer<typeof AdminReportsSchema>;

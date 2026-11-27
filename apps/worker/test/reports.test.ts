@@ -1,0 +1,311 @@
+// Report (C1 safety): 3 distinct reporters hide an item until the owner reviews it on /admin/reports.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MeSchema, type LayerStateDTO } from '@vekt/shared';
+import { app } from '../src/index';
+import { HIDDEN_CREW, HIDDEN_NAME, publicCrewNames, publicNames } from '../src/names';
+import { purgeDeleted } from '../src/purge';
+import { DAY, HOUR, NOW, addPlayer, fixture, type Fixture } from './sets-fixture';
+
+const ORIGIN = 'http://localhost';
+let f: Fixture;
+let ip = 0;
+let forgot: string[][];
+let crewChanges: number;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fixture();
+  forgot = [];
+  crewChanges = 0;
+  const room = {
+    getState: async () => ({ layers: [] as LayerStateDTO[], asOf: NOW, version: 1 }),
+    crewChanged: async () => void crewChanges++,
+    forgetNames: async (ids: string[]) => void forgot.push(ids),
+    rebuild: async () => [],
+  };
+  (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 5 * DAY})`);
+  f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature)
+    values ('c1', 's1', 1, 0, 0, 'V3', 3, '#000', 1)`);
+});
+afterEach(() => vi.useRealTimers());
+
+const call = (method: string, path: string, body?: unknown, cookie?: string) =>
+  app.request(
+    `${ORIGIN}${path}`,
+    {
+      method,
+      headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': `10.7.0.${++ip}`, ...(cookie ? { cookie } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    f.env,
+  );
+
+async function player(name: string) {
+  const res = await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name });
+  const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await call('POST', '/api/me/profile', { displayName: name, birthYear: 1990 }, cookie);
+  const { id } = f.db.prepare('select id from players where display_name = ?').get(name) as { id: string };
+  const { email } = f.db.prepare('select email from user where id = ?').get(id) as { email: string };
+  return { cookie, id, email };
+}
+type P = Awaited<ReturnType<typeof player>>;
+
+const json = async <T = Record<string, unknown>>(r: Response) => (await r.json()) as T;
+const report = (by: P, targetType: string, targetId: string, extra: Record<string, unknown> = {}) =>
+  call('POST', '/api/reports', { targetType, targetId, reason: 'harassment', ...extra }, by.cookie);
+const nameOf = async (id: string) => (await publicNames(f.env.DB, [id])).get(id);
+const held = (type: string, id: string) =>
+  f.db.prepare('select count(*) n from moderation_holds where target_type = ? and target_id = ? and resolved_at is null').get(type, id) as { n: number };
+const owner = async (p: P) => {
+  (f.env as { OWNER_EMAILS?: string }).OWNER_EMAILS = ` other@example.invalid , ${p.email.toUpperCase()} `;
+  return p;
+};
+type AdminList = { items: { targetType: string; targetId: string; label: string; held: boolean; reports: { reason: string; note: string | null; at: number }[] }[] };
+const adminList = async (p: P) => json<AdminList>(await call('GET', '/api/admin/reports', undefined, p.cookie));
+const resolve = (p: P, targetType: string, targetId: string, action: string) =>
+  call('POST', '/api/admin/reports/resolve', { targetType, targetId, action }, p.cookie);
+const me = async (p: P) => MeSchema.parse(await json(await call('GET', '/api/me', undefined, p.cookie)));
+
+/** Three distinct reporters against `target`. */
+async function threeReports(type: string, target: string) {
+  const reporters = [await player('Ada'), await player('Bo'), await player('Cy')];
+  for (const r of reporters) expect((await report(r, type, target)).status).toBe(200);
+  return reporters;
+}
+
+describe('reports', () => {
+  it('third distinct reporter hides the player as A climber', async () => {
+    const t = await player('Troll');
+    const [a, b, c] = [await player('Ada'), await player('Bo'), await player('Cy')];
+    const res = await report(a, 'player', t.id, { reason: 'spam', note: 'ads in the name' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    await report(b, 'player', t.id);
+    expect(await nameOf(t.id)).toBe('Troll');
+    expect(held('player', t.id).n).toBe(0);
+    expect(forgot).toEqual([]);
+
+    await report(c, 'player', t.id);
+    expect(held('player', t.id).n).toBe(1);
+    expect(await nameOf(t.id)).toBe(HIDDEN_NAME);
+    expect(forgot).toEqual([[t.id]]);
+
+    // You see what you reported; the reported player is never told.
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'player', targetId: t.id }] });
+    expect(await json(await call('GET', '/api/reports/mine', undefined, t.cookie))).toEqual({ items: [] });
+    const tMe = await me(t);
+    expect(tMe.displayName).toBe('Troll');
+    expect(tMe.nameReset).toBe(false);
+  });
+
+  it('a second report by the same player does not count', async () => {
+    const t = await player('Troll');
+    const a = await player('Ada');
+    const b = await player('Bo');
+    expect((await report(a, 'player', t.id)).status).toBe(200);
+    expect((await report(a, 'player', t.id, { reason: 'hate' })).status).toBe(200);
+    expect((await report(a, 'player', t.id)).status).toBe(200);
+    expect((await report(b, 'player', t.id)).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 2 });
+    expect(held('player', t.id).n).toBe(0);
+    expect(await nameOf(t.id)).toBe('Troll');
+  });
+
+  it('reporting yourself is 400', async () => {
+    const a = await player('Ada');
+    expect((await report(a, 'player', a.id)).status).toBe(400);
+    const { id: crewId } = await json<{ id: string }>(await call('POST', '/api/crews', { name: 'Crux Club' }, a.cookie));
+    expect((await report(a, 'crew', crewId)).status).toBe(400);
+    f.db.exec(`update climbs set fa_user_id = '${a.id}', fa_name = 'Sunday Drive', fa_at = ${NOW - HOUR} where id = 'c1'`);
+    expect((await report(a, 'fa', 'c1')).status).toBe(400);
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 0 });
+  });
+
+  it('rejects a long note, an unknown reason and a target that does not exist', async () => {
+    const a = await player('Ada');
+    const t = await player('Troll');
+    expect((await report(a, 'player', t.id, { reason: 'other', note: 'x'.repeat(201) })).status).toBe(400);
+    expect((await report(a, 'player', t.id, { reason: 'rude' })).status).toBe(400);
+    expect((await report(a, 'wall', 'w1')).status).toBe(400);
+    expect((await report(a, 'player', 'nobody')).status).toBe(404);
+    expect((await report(a, 'crew', 'no-crew')).status).toBe(404);
+    expect((await report(a, 'fa', 'c1')).status).toBe(404); // a climb with no FA name has nothing to report
+    expect((await report(a, 'player', t.id, { reason: 'other', note: 'x'.repeat(200) })).status).toBe(200);
+    expect((await call('POST', '/api/reports', { targetType: 'player', targetId: t.id, reason: 'spam' })).status).toBe(401);
+  });
+
+  it('21st report in a day is 429', async () => {
+    const a = await player('Ada');
+    for (let i = 0; i < 22; i++) addPlayer(f.db, `t${i}`);
+    // 19 in the last 24 hours, and one older that no longer counts.
+    for (let i = 0; i < 20; i++) {
+      const at = i === 0 ? NOW - 25 * HOUR : NOW - HOUR;
+      f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('r${i}', '${a.id}', 'player', 't${i}', 'spam', ${at})`);
+    }
+    expect((await report(a, 'player', 't20')).status).toBe(200); // the 20th in the window
+    expect((await report(a, 'player', 't20')).status).toBe(200); // a duplicate is not a new report
+    expect((await report(a, 'player', 't21')).status).toBe(429);
+    expect(f.db.prepare('select count(*) n from reports where reporter_id = ?').get(a.id)).toEqual({ n: 21 });
+  });
+
+  it('admin routes are 404 for a non-owner', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const env = f.env as { OWNER_EMAILS?: string };
+    // No owner list at all, then an empty one, then a list without them.
+    for (const list of [undefined, '', ' , ', 'someone@example.invalid']) {
+      env.OWNER_EMAILS = list;
+      expect((await call('GET', '/api/admin/reports', undefined, a.cookie)).status).toBe(404);
+      expect((await resolve(a, 'player', b.id, 'keep')).status).toBe(404);
+    }
+    env.OWNER_EMAILS = a.email;
+    expect((await call('GET', '/api/admin/reports')).status).toBe(404); // signed out
+    expect((await call('GET', '/api/admin/reports', undefined, b.cookie)).status).toBe(404);
+    expect((await call('GET', '/api/admin/reports', undefined, a.cookie)).status).toBe(200);
+  });
+
+  it('lists open items newest first with their reports and the real name', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    await threeReports('player', t.id);
+    vi.setSystemTime(NOW + HOUR);
+    const d = await player('Di');
+    const { id: crewId } = await json<{ id: string }>(await call('POST', '/api/crews', { name: 'Bad Crew' }, t.cookie));
+    expect((await report(d, 'crew', crewId, { reason: 'other', note: 'rude name' })).status).toBe(200);
+
+    const list = await adminList(own);
+    expect(list.items.map((i) => [i.targetType, i.label, i.held, i.reports.length])).toEqual([
+      ['crew', 'Bad Crew', false, 1],
+      ['player', 'Troll', true, 3],
+    ]);
+    expect(list.items[0]!.reports).toEqual([{ reason: 'other', note: 'rude name', at: NOW + HOUR }]);
+  });
+
+  it('keep unhides and clears', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    await threeReports('player', t.id);
+    expect(await nameOf(t.id)).toBe(HIDDEN_NAME);
+    forgot = [];
+
+    expect((await resolve(own, 'player', t.id, 'keep')).status).toBe(200);
+    expect(await nameOf(t.id)).toBe('Troll');
+    expect(held('player', t.id).n).toBe(0);
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 0 });
+    expect(f.db.prepare('select resolution from moderation_holds where target_id = ?').get(t.id)).toEqual({ resolution: 'keep' });
+    expect(forgot).toEqual([[t.id]]);
+    expect((await adminList(own)).items).toEqual([]);
+
+    // A fresh three reports hide it again.
+    await report(await player('Di'), 'player', t.id);
+    await report(await player('Ed'), 'player', t.id);
+    await report(await player('Flo'), 'player', t.id);
+    expect(await nameOf(t.id)).toBe(HIDDEN_NAME);
+  });
+
+  it('remove resets the name and sets name_reset', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    await threeReports('player', t.id);
+    forgot = [];
+
+    expect((await resolve(own, 'player', t.id, 'remove')).status).toBe(200);
+    const row = f.db.prepare('select display_name, name_reset, suspended_until from players where id = ?').get(t.id) as {
+      display_name: string;
+      name_reset: number;
+      suspended_until: number | null;
+    };
+    expect(row.display_name).toMatch(/^Climber-\d{4}$/);
+    expect(row.name_reset).toBe(1);
+    expect(row.suspended_until).toBeNull();
+    expect(await nameOf(t.id)).toBe(row.display_name);
+    expect(forgot).toEqual([[t.id]]);
+    expect((await me(t)).nameReset).toBe(true);
+
+    // Picking a new name clears it.
+    expect((await call('POST', '/api/me/profile', { displayName: 'Nice Name', birthYear: 1990 }, t.cookie)).status).toBe(200);
+    expect((await me(t)).nameReset).toBe(false);
+  });
+
+  it('a suspended player cannot save a name', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    await threeReports('player', t.id);
+    expect((await resolve(own, 'player', t.id, 'suspend7')).status).toBe(200);
+    const { suspended_until } = f.db.prepare('select suspended_until from players where id = ?').get(t.id) as { suspended_until: number };
+    expect(suspended_until).toBe(NOW + 7 * DAY);
+
+    const suspended = { status: 403, body: { error: 'suspended' } };
+    const shape = async (r: Response) => ({ status: r.status, body: await r.json() });
+    expect(await shape(await call('POST', '/api/me/profile', { displayName: 'New Name', birthYear: 1990 }, t.cookie))).toEqual(suspended);
+    expect(await shape(await call('POST', '/api/crews', { name: 'Fresh Crew' }, t.cookie))).toEqual(suspended);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('as1', 'cl1', '${t.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 1)`);
+    expect(await shape(await call('POST', '/api/fa-name', { climbId: 'c1', name: 'Fresh Line' }, t.cookie))).toEqual(suspended);
+    // While suspended the app doesn't ask for a new name; it can't be saved yet.
+    expect((await me(t)).nameReset).toBe(false);
+
+    // Once the 7 days are up the name can be picked again.
+    f.db.exec(`update players set suspended_until = ${NOW - 1} where id = '${t.id}'`);
+    expect((await me(t)).nameReset).toBe(true);
+    expect((await call('POST', '/api/me/profile', { displayName: 'New Name', birthYear: 1990 }, t.cookie)).status).toBe(200);
+    expect((await call('POST', '/api/fa-name', { climbId: 'c1', name: 'Fresh Line' }, t.cookie)).status).toBe(200);
+  });
+
+  it('suspend for good lasts forever', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    await threeReports('player', t.id);
+    expect((await resolve(own, 'player', t.id, 'suspend_forever')).status).toBe(200);
+    expect(f.db.prepare('select suspended_until from players where id = ?').get(t.id)).toEqual({ suspended_until: 8.64e15 });
+    expect((await call('POST', '/api/me/profile', { displayName: 'New Name', birthYear: 1990 }, t.cookie)).status).toBe(403);
+    expect((await me(t)).nameReset).toBe(false);
+  });
+
+  it('a held crew reads as A crew; remove renames it and the members are refreshed', async () => {
+    const t = await player('Troll');
+    const mate = await player('Mate');
+    const own = await owner(await player('Boss'));
+    const { id: crewId, inviteCode } = await json<{ id: string; inviteCode: string }>(await call('POST', '/api/crews', { name: 'Bad Crew' }, t.cookie));
+    await call('POST', '/api/crews/join', { inviteCode }, mate.cookie);
+    crewChanges = 0;
+    await threeReports('crew', crewId);
+    expect((await publicCrewNames(f.env.DB, [crewId])).get(crewId)).toBe(HIDDEN_CREW);
+    expect(forgot.map((ids) => [...ids].sort())).toEqual([[t.id, mate.id].sort()]);
+    expect(crewChanges).toBe(1);
+
+    expect((await resolve(own, 'crew', crewId, 'remove')).status).toBe(200);
+    expect((await publicCrewNames(f.env.DB, [crewId])).get(crewId)).toMatch(/^Crew-\d{4}$/);
+    expect(crewChanges).toBe(2);
+  });
+
+  it('a held FA name reads as no name; remove clears it and refreshes the FA owner', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    f.db.exec(`update climbs set fa_user_id = '${t.id}', fa_name = 'Rude Line', fa_at = ${NOW - HOUR} where id = 'c1'`);
+    await threeReports('fa', 'c1');
+    expect(forgot).toEqual([[t.id]]);
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'fa', targetId: 'c1', label: 'Rude Line', held: true });
+
+    expect((await resolve(own, 'fa', 'c1', 'remove')).status).toBe(200);
+    expect(f.db.prepare('select fa_user_id, fa_name from climbs where id = ?').get('c1')).toEqual({ fa_user_id: t.id, fa_name: null });
+    expect(forgot.at(-1)).toEqual([t.id]);
+  });
+
+  it('the purge removes reports and holds that target the purged player', async () => {
+    const t = await player('Troll');
+    f.db.exec(`update climbs set fa_user_id = '${t.id}', fa_name = 'Rude Line', fa_at = ${NOW - HOUR} where id = 'c1'`);
+    await threeReports('player', t.id);
+    for (const r of [await player('Di'), await player('Ed'), await player('Flo')]) await report(r, 'fa', 'c1');
+    const { id: crewId } = await json<{ id: string }>(await call('POST', '/api/crews', { name: 'Bad Crew' }, t.cookie));
+    for (const r of [await player('Gus'), await player('Hal'), await player('Ivy')]) await report(r, 'crew', crewId);
+    expect(f.db.prepare('select count(*) n from moderation_holds').get()).toEqual({ n: 3 });
+
+    f.db.exec(`update players set deleted_at = ${NOW - 31 * DAY} where id = '${t.id}'`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 0 });
+    expect(f.db.prepare('select count(*) n from moderation_holds').get()).toEqual({ n: 0 });
+  });
+});

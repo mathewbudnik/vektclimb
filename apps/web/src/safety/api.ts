@@ -1,3 +1,4 @@
+import type { AdminAction, AdminReports, ReportTarget } from '@vekt/shared';
 import { ApiError } from '../session';
 
 /** Private mode: false hides your name from people outside your crew. */
@@ -41,4 +42,25 @@ export async function downloadMyData(): Promise<void> {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+// ---------- the owner's review page (/admin/reports) ----------
+
+/** null when this account isn't on the owner list (the server answers 404, as for a page that doesn't exist). */
+export async function fetchAdminReports(): Promise<AdminReports | null> {
+  const res = await fetch('/api/admin/reports', { credentials: 'same-origin' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/admin/reports → ${res.status}`);
+  const { AdminReportsSchema } = await import('@vekt/shared');
+  return AdminReportsSchema.parse(await res.json());
+}
+
+export async function resolveReport(targetType: ReportTarget, targetId: string, action: AdminAction): Promise<void> {
+  const res = await fetch('/api/admin/reports/resolve', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ targetType, targetId, action }),
+  });
+  if (!res.ok) throw new ApiError(res.status, 'failed');
 }

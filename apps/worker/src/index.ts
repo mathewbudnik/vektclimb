@@ -16,6 +16,7 @@ import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
 import { purgeDeleted } from './purge';
 import { reactionRoutes } from './routes/reactions';
+import { adminReportRoutes, reportRoutes } from './routes/reports';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
@@ -36,6 +37,8 @@ export type Env = {
   /** Email sending binding for magic links; not configured yet. */
   EMAIL?: { send(msg: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   PREVIEW_LOGIN_KEY?: string;
+  /** Comma-separated sign-in emails allowed on /admin/reports. A server secret, never in the repo. */
+  OWNER_EMAILS?: string;
 };
 
 export { GymRoom };
@@ -58,6 +61,8 @@ app.route('/api/recap', recapRoutes);
 app.route('/api/crews', crewRoutes);
 app.route('/api/reactions', reactionRoutes);
 app.route('/api/blocks', blockRoutes);
+app.route('/api/reports', reportRoutes);
+app.route('/api/admin/reports', adminReportRoutes);
 app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
 

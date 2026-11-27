@@ -1,0 +1,2 @@
+# Comma-separated sign-in emails allowed on /admin/reports. Set the real list in .dev.vars or as a worker secret, never here.
+OWNER_EMAILS=

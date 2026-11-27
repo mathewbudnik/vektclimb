@@ -22,6 +22,7 @@ const RestoreScreen = lazyRouteComponent(() => import('./screens/Restore'), 'Res
 const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'OnboardingScreen');
 const LinkKayaScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'LinkKayaScreen');
 const TvScreen = lazyRouteComponent(() => import('./tv/Tv'), 'TvScreen');
+const AdminReportsScreen = lazyRouteComponent(() => import('./screens/AdminReports'), 'AdminReportsScreen');
 
 const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
 
@@ -38,6 +39,13 @@ function DeletedGate({ pathname }: { pathname: string }) {
   const me = useMe();
   if (me.data?.deletedAt == null || pathname === '/restore') return null;
   return <Navigate to="/restore" replace />;
+}
+
+/** The owner removed this player's name: every screen goes to the profile step until they pick a new one. */
+function NameResetGate({ pathname }: { pathname: string }) {
+  const me = useMe();
+  if (!me.data?.nameReset || me.data.deletedAt != null || pathname === '/onboarding') return null;
+  return <Navigate to="/onboarding" replace />;
 }
 
 function Shell() {
@@ -63,6 +71,7 @@ function Shell() {
       <LogQueueProvider>
         <DitherDefs />
         <DeletedGate pathname={pathname} />
+        <NameResetGate pathname={pathname} />
         <GymFirstRun />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
@@ -115,6 +124,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/admin/reports', component: AdminReportsScreen }),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

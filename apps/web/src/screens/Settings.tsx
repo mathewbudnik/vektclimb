@@ -44,7 +44,13 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
       await refresh();
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError && err.field === 'displayName' ? NAME_RULE : 'Couldn’t save. Try again.');
+      setError(
+        err instanceof ApiError && err.field === 'displayName'
+          ? NAME_RULE
+          : err instanceof ApiError && err.code === 'suspended'
+            ? 'You can’t change your name right now.'
+            : 'Couldn’t save. Try again.',
+      );
     } finally {
       setBusy(false);
     }

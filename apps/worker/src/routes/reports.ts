@@ -1,0 +1,212 @@
+// Report (spec C1 §4): a player, crew name or FA name. Three different reporters hide it for everyone
+// ("A climber", "A crew", no FA name) until the owner reviews it at /admin/reports. Nothing here ever
+// tells the reported person: a hold reads exactly like name privacy.
+import { AdminResolveSchema, ReportSchema, type AdminReports, type ReportTarget } from '@vekt/shared';
+import { Hono } from 'hono';
+import { requireOwner, requirePlayer } from '../auth';
+import type { Env } from '../index';
+import { forgetEverywhere } from '../names';
+import { crewChanged } from './crew';
+
+const DAY_MS = 86_400_000;
+/** Reports a player may file in any rolling 24 hours. */
+export const REPORTS_PER_DAY = 20;
+/** Distinct reporters that hide an item until the owner reviews it. */
+export const HIDE_AT = 3;
+const SUSPEND_7_MS = 7 * DAY_MS;
+/** A permanent suspension: the largest JS date. */
+export const SUSPENDED_FOREVER = 8.64e15;
+
+/**
+ * The player behind a target: the player, the crew's founder, or the FA's namer. Null when it doesn't
+ * exist; `named` is false for a climb whose FA has no name (nothing there to report).
+ */
+async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<{ owner: string | null; named: boolean } | null> {
+  const sql = {
+    player: 'SELECT id AS owner, 1 AS named FROM players WHERE id = ?',
+    crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
+    fa: 'SELECT fa_user_id AS owner, fa_name IS NOT NULL AS named FROM climbs WHERE id = ?',
+  }[type];
+  const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
+  return row && { owner: row.owner, named: row.named === 1 };
+}
+
+/**
+ * Re-read the names that show this target, so live maps follow at once: the player, the crew's members
+ * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
+ */
+async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
+  try {
+    let ids: string[] = [];
+    if (type === 'player') ids = [id];
+    if (type === 'crew') {
+      const { results } = await env.DB.prepare('SELECT user_id FROM crew_members WHERE crew_id = ?').bind(id).all<{ user_id: string }>();
+      ids = results.map((r) => r.user_id);
+    }
+    if (type === 'fa') {
+      const fa = await env.DB.prepare('SELECT fa_user_id FROM climbs WHERE id = ?').bind(id).first<{ fa_user_id: string | null }>();
+      if (fa?.fa_user_id) ids = [fa.fa_user_id];
+    }
+    await forgetEverywhere(env, ids);
+    if (type === 'crew') await crewChanged(env); // the gym room's crew sides carry the crew name
+  } catch (err) {
+    console.error(`name refresh after moderation failed for ${type} ${id}`, err);
+  }
+}
+
+const alreadyReported = (db: D1Database, reporter: string, type: ReportTarget, id: string) =>
+  db.prepare('SELECT 1 AS x FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ?').bind(reporter, type, id).first();
+
+export const reportRoutes = new Hono<{ Bindings: Env }>();
+
+reportRoutes.post('/', async (c) => {
+  const u = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const parsed = ReportSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
+  const { targetType, targetId, reason } = parsed.data;
+  const note = parsed.data.note || null;
+  const db = c.env.DB;
+
+  const target = await ownerOf(db, targetType, targetId);
+  if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
+  if (target.owner === u.id) return c.json({ error: 'self' }, 400);
+  // One report per player per item: a repeat is thanked, and counts for nothing.
+  if (await alreadyReported(db, u.id, targetType, targetId)) return c.json({ ok: true });
+
+  // The rolling-day count and the insert are one statement, so parallel reports can't slip past the limit.
+  const now = Date.now();
+  const r = await db
+    .prepare(
+      `INSERT INTO reports (id, reporter_id, target_type, target_id, reason, note, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+       WHERE (SELECT count(*) FROM reports WHERE reporter_id = ?2 AND created_at > ?8) < ?9
+       ON CONFLICT DO NOTHING`,
+    )
+    .bind(crypto.randomUUID(), u.id, targetType, targetId, reason, note, now, now - DAY_MS, REPORTS_PER_DAY)
+    .run();
+  if (r.meta.changes === 0) {
+    if (await alreadyReported(db, u.id, targetType, targetId)) return c.json({ ok: true }); // a parallel duplicate won
+    return c.json({ error: 'rate_limited' }, 429);
+  }
+
+  const reporters = await db
+    .prepare('SELECT count(DISTINCT reporter_id) AS n FROM reports WHERE target_type = ? AND target_id = ?')
+    .bind(targetType, targetId)
+    .first<{ n: number }>();
+  if ((reporters?.n ?? 0) >= HIDE_AT) {
+    // A resolved hold from an earlier review opens again; an open one is left as it is.
+    const held = await db
+      .prepare(
+        `INSERT INTO moderation_holds (target_type, target_id, held_at) VALUES (?, ?, ?)
+         ON CONFLICT (target_type, target_id) DO UPDATE SET held_at = excluded.held_at, resolved_at = NULL, resolution = NULL
+         WHERE moderation_holds.resolved_at IS NOT NULL`,
+      )
+      .bind(targetType, targetId, now)
+      .run();
+    if (held.meta.changes > 0) await refreshNames(c.env, targetType, targetId);
+  }
+  return c.json({ ok: true });
+});
+
+/** What you reported, so the app can hide it for you at once. */
+reportRoutes.get('/mine', async (c) => {
+  const u = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const { results } = await c.env.DB.prepare('SELECT target_type, target_id FROM reports WHERE reporter_id = ? ORDER BY created_at, id')
+    .bind(u.id)
+    .all<{ target_type: ReportTarget; target_id: string }>();
+  return c.json({ items: results.map((r) => ({ targetType: r.target_type, targetId: r.target_id })) });
+});
+
+// ---------- the owner's review page ----------
+
+export const adminReportRoutes = new Hono<{ Bindings: Env }>();
+
+/** The target's current real name, for the owner only; '' when it's gone. */
+async function realLabel(db: D1Database, type: ReportTarget, id: string): Promise<string> {
+  const sql = {
+    player: 'SELECT display_name AS label FROM players WHERE id = ?',
+    crew: 'SELECT name AS label FROM crews WHERE id = ?',
+    fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
+  }[type];
+  return (await db.prepare(sql).bind(id).first<{ label: string | null }>())?.label ?? '';
+}
+
+adminReportRoutes.get('/', async (c) => {
+  await requireOwner(c);
+  c.header('Cache-Control', 'no-store');
+  const db = c.env.DB;
+  const [{ results: reports }, { results: holds }] = await Promise.all([
+    db
+      .prepare('SELECT target_type, target_id, reason, note, created_at FROM reports ORDER BY created_at DESC, id')
+      .all<{ target_type: ReportTarget; target_id: string; reason: AdminReports['items'][number]['reports'][number]['reason']; note: string | null; created_at: number }>(),
+    db
+      .prepare('SELECT target_type, target_id, held_at FROM moderation_holds WHERE resolved_at IS NULL')
+      .all<{ target_type: ReportTarget; target_id: string; held_at: number }>(),
+  ]);
+
+  type Item = AdminReports['items'][number] & { latest: number };
+  const items = new Map<string, Item>();
+  const itemOf = (type: ReportTarget, id: string) => {
+    const key = `${type}:${id}`;
+    let item = items.get(key);
+    if (!item) items.set(key, (item = { targetType: type, targetId: id, label: '', held: false, reports: [], latest: 0 }));
+    return item;
+  };
+  for (const r of reports) {
+    const item = itemOf(r.target_type, r.target_id);
+    item.reports.push({ reason: r.reason, note: r.note, at: r.created_at });
+    item.latest = Math.max(item.latest, r.created_at);
+  }
+  for (const h of holds) {
+    const item = itemOf(h.target_type, h.target_id);
+    item.held = true;
+    item.latest = Math.max(item.latest, h.held_at);
+  }
+  const sorted = [...items.values()].sort((a, b) => b.latest - a.latest);
+  const out: AdminReports = {
+    items: await Promise.all(
+      sorted.map(async ({ latest: _latest, ...item }) => ({ ...item, label: await realLabel(db, item.targetType, item.targetId) })),
+    ),
+  };
+  return c.json(out);
+});
+
+const fourDigits = () => String(crypto.getRandomValues(new Uint32Array(1))[0]! % 10_000).padStart(4, '0');
+
+adminReportRoutes.post('/resolve', async (c) => {
+  await requireOwner(c);
+  c.header('Cache-Control', 'no-store');
+  const parsed = AdminResolveSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
+  const { targetType, targetId, action } = parsed.data;
+  const db = c.env.DB;
+  const now = Date.now();
+  const q = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
+
+  const stmts: D1PreparedStatement[] = [];
+  if (action !== 'keep') {
+    stmts.push(
+      {
+        player: () => q('UPDATE players SET display_name = ?, name_reset = 1 WHERE id = ?', `Climber-${fourDigits()}`, targetId),
+        crew: () => q('UPDATE crews SET name = ? WHERE id = ?', `Crew-${fourDigits()}`, targetId),
+        fa: () => q('UPDATE climbs SET fa_name = NULL WHERE id = ?', targetId),
+      }[targetType](),
+    );
+  }
+  if (action === 'suspend7' || action === 'suspend_forever') {
+    // A crew's founder or an FA's namer is the one suspended.
+    const owner = (await ownerOf(db, targetType, targetId))?.owner;
+    const until = action === 'suspend7' ? now + SUSPEND_7_MS : SUSPENDED_FOREVER;
+    if (owner) stmts.push(q('UPDATE players SET suspended_until = ? WHERE id = ?', until, owner));
+  }
+  stmts.push(
+    q('UPDATE moderation_holds SET resolved_at = ?, resolution = ? WHERE target_type = ? AND target_id = ? AND resolved_at IS NULL', now, action, targetType, targetId),
+    q('DELETE FROM reports WHERE target_type = ? AND target_id = ?', targetType, targetId),
+  );
+  await db.batch(stmts);
+  await refreshNames(c.env, targetType, targetId);
+  return c.json({ ok: true });
+});
+

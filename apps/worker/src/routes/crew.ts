@@ -15,7 +15,7 @@ import {
   type TvCrews,
 } from '@vekt/shared';
 import { Hono } from 'hono';
-import { requirePlayer } from '../auth';
+import { refuseIfSuspended, requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
@@ -61,7 +61,7 @@ const liveLayers = async (env: Env, slug: string): Promise<LayerStateDTO[]> =>
   (await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug)).getState(slug)).layers;
 
 /** Tell every gym room the crews changed, so each recounts areas and the gym. Best effort: if it fails, the cached membership expires after 60 s, but only the next recompute notices: that may be as late as the 15-minute alarm. */
-async function crewChanged(env: Env): Promise<void> {
+export async function crewChanged(env: Env): Promise<void> {
   try {
     const { results } = await env.DB.prepare('SELECT slug FROM gyms').all<{ slug: string }>();
     // Crews span gyms, so every seeded gym's room recounts.
@@ -128,6 +128,7 @@ crewRoutes.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid', field: 'name' }, 400);
   const db = c.env.DB;
   c.header('Cache-Control', 'no-store');
+  await refuseIfSuspended(c, player.id);
   if (await inCrew(db, player.id)) return c.json({ error: 'already_in_crew' }, 409);
   if (!(await takeAttempt(db, player.id, Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   // Never say which word matched.
@@ -239,6 +240,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
         `SELECT c.id, c.fa_user_id AS user_id, c.fa_name AS label, c.fa_at AS at, w.name AS wall
          FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
          WHERE c.fa_user_id IN (${ids}) AND c.fa_name IS NOT NULL AND s.status != 'archived' AND s.ended_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
          ORDER BY c.fa_at DESC LIMIT ?`,
       )
       .bind(...memberIds, FEED_MAX)

@@ -78,6 +78,14 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       id,
     ),
     q('DELETE FROM climb_scouts WHERE user_id = ?1 OR ascent_id IN (SELECT id FROM ascents WHERE user_id = ?1)', id),
+    // Reports and holds on them or their FAs go with them (their FAs lose the namer next).
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(
+        `DELETE FROM ${t} WHERE (target_type = 'player' AND target_id = ?1)
+           OR (target_type = 'fa' AND target_id IN (SELECT id FROM climbs WHERE fa_user_id = ?1))`,
+        id,
+      ),
+    ),
     q('UPDATE climbs SET fa_user_id = NULL, fa_name = NULL WHERE fa_user_id = ?', id),
     ...OWN_TABLES.map((t) => q(`DELETE FROM ${t} WHERE user_id = ?`, id)),
     // Only the week still running: finished weeks keep their row.
@@ -95,6 +103,8 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     ),
     q('DELETE FROM crew_members WHERE user_id = ?', id),
     q('DELETE FROM crews WHERE (created_by = ?1 OR id = ?2) AND NOT EXISTS (SELECT 1 FROM crew_members m WHERE m.crew_id = crews.id)', id, crew?.crew_id ?? null),
+    // A crew that just closed takes its reports and hold along.
+    ...['reports', 'moderation_holds'].map((t) => q(`DELETE FROM ${t} WHERE target_type = 'crew' AND target_id NOT IN (SELECT id FROM crews)`)),
     q('DELETE FROM account WHERE user_id = ?', id),
     q('DELETE FROM session WHERE user_id = ?', id),
     q('DELETE FROM user WHERE id = ?', id),

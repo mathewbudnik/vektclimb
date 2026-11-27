@@ -13,7 +13,7 @@ import {
 import { rank, weekOf } from '@vekt/engine';
 import { Hono } from 'hono';
 import * as z from 'zod';
-import { DisplayName, deletedError, requirePlayer, requireUser } from '../auth';
+import { DisplayName, deletedError, refuseIfSuspended, requirePlayer, requireUser } from '../auth';
 import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
@@ -42,7 +42,10 @@ meRoutes.get('/', async (c) => {
       .bind(u.id)
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
-    db.prepare('SELECT show_name FROM players WHERE id = ?').bind(u.id).first<{ show_name: number }>(),
+    db
+      .prepare('SELECT show_name, name_reset, suspended_until FROM players WHERE id = ?')
+      .bind(u.id)
+      .first<{ show_name: number; name_reset: number; suspended_until: number | null }>(),
   ]);
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
@@ -62,6 +65,8 @@ meRoutes.get('/', async (c) => {
     crewId: crew?.crew_id ?? null,
     showName: privacy?.show_name !== 0,
     deletedAt: u.deletedAt,
+    // Only asked for once the name can be saved: a suspended player keeps the generated name until then.
+    nameReset: privacy?.name_reset === 1 && !(privacy.suspended_until != null && privacy.suspended_until > Date.now()),
     grade,
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
   };
@@ -103,6 +108,7 @@ const Profile = z.object({
 meRoutes.post('/profile', async (c) => {
   const u = await requireUser(c);
   if (u.deletedAt != null) deletedError(c);
+  await refuseIfSuspended(c, u.id);
   const parsed = Profile.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? 'body');
@@ -113,7 +119,7 @@ meRoutes.post('/profile', async (c) => {
   if (new Date().getUTCFullYear() - birthYear < MIN_AGE) return c.json({ error: 'too_young', field: 'birthYear' }, 400);
   await c.env.DB.prepare(
     `INSERT INTO players (id, display_name, birth_year) VALUES (?, ?, ?)
-     ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year`,
+     ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year, name_reset = 0`,
   )
     .bind(u.id, displayName, birthYear)
     .run();

@@ -60,7 +60,10 @@ const WALLS_SQL = `
 
 const CLIMBS_SQL = `
   SELECT c.id, s.wall_id, c.set_id, c.grade_label, c.grade_numeric, c.hold_color, c.hold_color2,
-         c.spatial_index, c.is_feature, c.fa_name, c.pin_x, c.pin_y,
+         c.spatial_index, c.is_feature, c.pin_x, c.pin_y,
+         -- A held FA name reads as no name until the owner reviews it.
+         CASE WHEN EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
+              THEN NULL ELSE c.fa_name END AS fa_name,
          (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) AS scouts,
          c.consensus_grade, c.consensus_styles_json, c.scout_locked_at
   FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id

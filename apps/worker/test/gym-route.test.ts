@@ -166,6 +166,21 @@ describe('GET /api/gyms/:slug', () => {
     }
   });
 
+  it('a held FA name reads as no name until the hold is resolved', async () => {
+    db.exec(`update climbs set fa_name = 'Rude Line' where id = 'sst-c2234295'`);
+    db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('fa', 'sst-c2234295', 1)`);
+    try {
+      const faName = async () =>
+        GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json()).climbs.find((c) => c.id === 'sst-c2234295')!.faName;
+      expect(await faName()).toBeNull();
+      db.exec(`update moderation_holds set resolved_at = 2, resolution = 'keep'`);
+      expect(await faName()).toBe('Rude Line');
+    } finally {
+      db.exec(`delete from moderation_holds`);
+      db.exec(`update climbs set fa_name = null where id = 'sst-c2234295'`);
+    }
+  });
+
   it('returns 404 JSON for an unknown slug', async () => {
     const res = await app.request('/api/gyms/nope', {}, env);
     expect(res.status).toBe(404);

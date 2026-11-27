@@ -208,6 +208,35 @@ export async function requirePlayer(c: C): Promise<SessionUser> {
   return { id, displayName: player.display_name };
 }
 
+/**
+ * 403 `{error:'suspended'}` while the owner's suspension runs: no new display, crew or FA name.
+ * Suspension only stops naming; the player still climbs and scores.
+ */
+export async function refuseIfSuspended(c: C, userId: string, now = Date.now()): Promise<void> {
+  const row = await c.env.DB.prepare('SELECT suspended_until FROM players WHERE id = ?').bind(userId).first<{ suspended_until: number | null }>();
+  if (row?.suspended_until != null && row.suspended_until > now) {
+    throw new HTTPException(403, { res: c.json({ error: 'suspended' }, 403) });
+  }
+}
+
+// ---------- requireOwner: the owner list in the OWNER_EMAILS server setting ----------
+
+/** Lower-cased, trimmed addresses from the comma-separated OWNER_EMAILS; empty when unset. */
+export const ownerEmails = (env: Env): Set<string> =>
+  new Set((env.OWNER_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
+
+/**
+ * The session user, only when their sign-in email is on the owner list. Anyone else, signed out or
+ * not, gets the same 404 `{error:'not_found'}` an unknown route gets, so the page doesn't show it exists.
+ */
+export async function requireOwner(c: C): Promise<{ id: string; email: string }> {
+  const owners = ownerEmails(c.env);
+  const s = owners.size ? await getAuth(c).api.getSession({ headers: c.req.raw.headers }) : null;
+  const email = s?.user.email?.trim().toLowerCase();
+  if (!s || !email || !owners.has(email)) throw new HTTPException(404, { res: c.json({ error: 'not_found' }, 404) });
+  return { id: s.user.id, email };
+}
+
 // ---------- CSRF: Origin check on state-changing /api/* requests ----------
 
 export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
