@@ -13,6 +13,7 @@ import { ensureWeek } from './league';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
+import { purgeDeleted } from './purge';
 import { reactionRoutes } from './routes/reactions';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
@@ -65,7 +66,8 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? getAuth(c).handler(c.req.raw) : c.json({ error: 'not_found' }, 404),
 );
 
-// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), then lock scouted climbs that timed out.
+// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), lock scouted climbs
+// that timed out, then purge accounts deleted more than 30 days ago.
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
   const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
   for (const g of results) {
@@ -80,6 +82,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await lockDueScouts(env.DB, controller.scheduledTime);
   } catch (err) {
     console.error('scout timeout lock failed', err); // the next tick retries
+  }
+  try {
+    await purgeDeleted(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('account purge failed', err); // the next tick retries
   }
 };
 

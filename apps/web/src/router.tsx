@@ -1,4 +1,4 @@
-import { Link, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
+import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, useLayoutEffect } from 'react';
 import { DitherDefs } from './design/Dither';
@@ -8,6 +8,7 @@ import { GymProvider } from './gym/GymContext';
 import { TabBar, themeForPath } from './design/TabBar';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { MapScreen } from './screens/Map';
+import { useMe } from './session';
 
 // The map is the landing screen and ships in the main chunk; every other screen loads on first visit
 // (and is preloaded on hover/touch by defaultPreload: 'intent').
@@ -16,6 +17,8 @@ const CrewScreen = lazyRouteComponent(() => import('./screens/Crew'), 'CrewScree
 const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
 const InboxScreen = lazyRouteComponent(() => import('./screens/Inbox'), 'InboxScreen');
 const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'SettingsScreen');
+const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
+const RestoreScreen = lazyRouteComponent(() => import('./screens/Restore'), 'RestoreScreen');
 const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'OnboardingScreen');
 const LinkKayaScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'LinkKayaScreen');
 const TvScreen = lazyRouteComponent(() => import('./tv/Tv'), 'TvScreen');
@@ -28,6 +31,13 @@ function MasteryProtoRoute() {
       <LazyMasteryProtoScreen />
     </Suspense>
   );
+}
+
+/** A deleted account that signed back in sees only the Restore screen until it restores or signs out. */
+function DeletedGate({ pathname }: { pathname: string }) {
+  const me = useMe();
+  if (me.data?.deletedAt == null || pathname === '/restore') return null;
+  return <Navigate to="/restore" replace />;
 }
 
 function Shell() {
@@ -52,6 +62,7 @@ function Shell() {
     <MotionConfig reducedMotion="user">
       <LogQueueProvider>
         <DitherDefs />
+        <DeletedGate pathname={pathname} />
         <GymFirstRun />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
@@ -97,6 +108,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),

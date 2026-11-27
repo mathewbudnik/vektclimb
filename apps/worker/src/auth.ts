@@ -159,12 +159,12 @@ export function getAuth(c: C): Auth {
 // ---------- requireUser / requirePlayer ----------
 
 export type SessionUser = { id: string; displayName: string };
-type PlayerRow = { display_name: string; birth_year: number | null };
+type PlayerRow = { display_name: string; birth_year: number | null; deleted_at: number | null };
 
 async function sessionAndPlayer(c: C) {
   const s = await getAuth(c).api.getSession({ headers: c.req.raw.headers });
   if (!s) throw new HTTPException(401, { res: c.json({ error: 'unauthorized' }, 401) });
-  const p = await c.env.DB.prepare('SELECT display_name, birth_year FROM players WHERE id = ?')
+  const p = await c.env.DB.prepare('SELECT display_name, birth_year, deleted_at FROM players WHERE id = ?')
     .bind(s.user.id)
     .first<PlayerRow>();
   return { id: s.user.id, player: p };
@@ -172,28 +172,39 @@ async function sessionAndPlayer(c: C) {
 
 /**
  * Any signed-in user, profile done or not; 401 `{error:'unauthorized'}` otherwise. Only for
- * /api/me and /api/me/profile. `displayName` is the moderated players name, or '' before the
- * profile exists (never Better Auth's `user.name`, which comes unfiltered from the provider).
+ * /api/me, /api/me/profile, /api/me/home-gym and /api/me/restore. `displayName` is the moderated
+ * players name, or '' before the profile exists (never Better Auth's `user.name`, which comes
+ * unfiltered from the provider). `deletedAt` is set while a deleted account waits out its 30 days.
  */
-export async function requireUser(c: C): Promise<SessionUser & { profileComplete: boolean; birthYear: number | null }> {
+export async function requireUser(
+  c: C,
+): Promise<SessionUser & { profileComplete: boolean; birthYear: number | null; deletedAt: number | null }> {
   const { id, player } = await sessionAndPlayer(c);
   return {
     id,
     displayName: player?.display_name ?? '',
     birthYear: player?.birth_year ?? null,
     profileComplete: player?.birth_year != null,
+    deletedAt: player?.deleted_at ?? null,
   };
+}
+
+/** 403 `{error:'deleted'}`: a deleted account can only read /api/me and restore itself. */
+export function deletedError(c: C): never {
+  throw new HTTPException(403, { res: c.json({ error: 'deleted' }, 403) });
 }
 
 /**
  * A player who has passed the 18+ gate: 401 without a session, 403
- * `{error:'profile_incomplete'}` without a players row or birth year. Every other route uses this.
+ * `{error:'profile_incomplete'}` without a players row or birth year, 403 `{error:'deleted'}`
+ * while the account is deleted. Every other route uses this.
  */
 export async function requirePlayer(c: C): Promise<SessionUser> {
   const { id, player } = await sessionAndPlayer(c);
   if (!player || player.birth_year == null) {
     throw new HTTPException(403, { res: c.json({ error: 'profile_incomplete' }, 403) });
   }
+  if (player.deleted_at != null) deletedError(c);
   return { id, displayName: player.display_name };
 }
 

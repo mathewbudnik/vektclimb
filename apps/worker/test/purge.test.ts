@@ -1,0 +1,195 @@
+// purgeDeleted: the nightly purge of accounts deleted more than 30 days ago (spec C1 safety and privacy).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { weekOf } from '@vekt/engine';
+import { LeagueBoardSchema } from '@vekt/shared';
+import { app } from '../src/index';
+import { purgeDeleted } from '../src/purge';
+import { DAY, HOUR, addPlayer, fixture, type Fixture } from './sets-fixture';
+
+const NOW = Date.UTC(2026, 10, 25, 18); // Wed 25 Nov, 12:00 CST
+const TZ = 'America/Chicago';
+const THIS_WEEK = weekOf(NOW, TZ).start;
+const LAST_WEEK = weekOf(THIS_WEEK - 1, TZ).start;
+const ORIGIN = 'http://localhost';
+let f: Fixture;
+let rebuilds: string[];
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  f = fixture();
+  rebuilds = [];
+  const room = { rebuild: async (slug?: string) => void rebuilds.push(slug ?? ''), forgetNames: async () => {} };
+  (f.env as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 20 * DAY})`);
+  f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature) values
+    ('c1', 's1', 0, 0, 0, 'V4', 4, '#000', 1), ('c2', 's1', 1, 0, 0, 'V4', 4, '#000', 0)`);
+});
+afterEach(() => vi.useRealTimers());
+
+const deleted = (id: string, daysAgo: number) => {
+  addPlayer(f.db, id, id === 'mate' ? 'Mate' : id);
+  f.db.exec(`update players set deleted_at = ${NOW - daysAgo * DAY} where id = '${id}'`);
+};
+
+const ascent = (id: string, user: string, climb: string) =>
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+    values ('${id}', 'c-${id}', '${user}', '${climb}', 's1', 'w1', 'sst', 'vekt', 0, 'CORE', ${NOW - 5 * DAY}, ${NOW - 5 * DAY}, 'verified', 1)`);
+
+/** One row in every table that holds the player, plus a crewmate's rows that point at them. */
+function seedEverything(id: string) {
+  const t = NOW - 5 * DAY;
+  f.db.exec(`insert into user (id, name, email, created_at, updated_at) values ('${id}', '${id}', '${id}@example.invalid', ${t}, ${t})`);
+  f.db.exec(`insert into session (id, expires_at, token, created_at, updated_at, user_id) values ('sess-${id}', ${NOW + DAY}, 'tok-${id}', ${t}, ${t}, '${id}')`);
+  f.db.exec(`insert into account (id, account_id, provider_id, user_id, created_at, updated_at) values ('acc-${id}', '${id}', 'google', '${id}', ${t}, ${t})`);
+  ascent(`a-${id}`, id, 'c1');
+  f.db.exec(`insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('be-${id}', 's1', 'CORE', '${id}', 30, 'top', ${t})`);
+  f.db.exec(`insert into banners (id, user_id, set_id, tier, created_at) values ('bn-${id}', '${id}', 's1', 'CORE', ${t})`);
+  f.db.exec(`insert into crew_attempts (user_id, at) values ('${id}', ${t})`);
+  f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x-${id}', '${id}', 'sst', 30, 'send', 'a-${id}', ${t})`);
+  f.db.exec(`insert into player_tiers (user_id, gym_id, tier) values ('${id}', 'sst', 'CORE')`);
+  f.db.exec(`insert into player_grades (user_id, gym_id, seen_at) values ('${id}', 'sst', ${t})`);
+  f.db.exec(`insert into climb_scouts (id, climb_id, user_id, ascent_id, at) values ('cs-${id}', 'c1', '${id}', 'a-${id}', ${t})`);
+  f.db.exec(`insert into log_requests (user_id, at) values ('${id}', ${t})`);
+  f.db.exec(`insert into kaya_links (user_id, kaya_username, status) values ('${id}', 'k-${id}', 'linked')`);
+  f.db.exec(`update climbs set fa_user_id = '${id}', fa_name = 'Their line', fa_at = ${t} where id = 'c1'`);
+  f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${THIS_WEEK}, '${id}', 0, 0)`);
+  f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${id}', 'mate', ${t}), ('mate', '${id}', ${t})`);
+  f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rp-${id}', '${id}', 'player', 'mate', 'spam', ${t})`);
+  f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at) values
+    ('le1-${id}', 'sst', 'w1:CORE', 'w1', 'wall', 'CORE', 'held', '${id}', 'mate', ${t}),
+    ('le2-${id}', 'sst', 'w1:CORE', 'w1', 'wall', 'CORE', 'held', 'mate', '${id}', ${t + 1})`);
+  // Reactions: theirs on the mate's send, and the mate's on their send, banner and FA.
+  f.db.exec(`insert into reactions (id, user_id, target_type, target_id, kind, created_at) values
+    ('r1-${id}', '${id}', 'ascent', 'a-mate', 'SEND', ${t}),
+    ('r2-${id}', 'mate', 'ascent', 'a-${id}', 'SEND', ${t}),
+    ('r3-${id}', 'mate', 'banner', 'bn-${id}', 'SEND', ${t}),
+    ('r4-${id}', 'mate', 'fa', 'c1', 'SEND', ${t})`);
+  f.kv.set(`recap/s1/${id}.svg`, '<svg/>');
+}
+
+const count = (sql: string, id: string) => (f.db.prepare(sql).get(id) as { n: number }).n;
+
+const ROWS_OF: Record<string, string> = {
+  ascents: 'select count(*) n from ascents where user_id = ?',
+  bank_events: 'select count(*) n from bank_events where user_id = ?',
+  banners: 'select count(*) n from banners where user_id = ?',
+  crew_attempts: 'select count(*) n from crew_attempts where user_id = ?',
+  xp_ledger: 'select count(*) n from xp_ledger where user_id = ?',
+  player_tiers: 'select count(*) n from player_tiers where user_id = ?',
+  player_grades: 'select count(*) n from player_grades where user_id = ?',
+  climb_scouts: 'select count(*) n from climb_scouts where user_id = ?',
+  log_requests: 'select count(*) n from log_requests where user_id = ?',
+  kaya_links: 'select count(*) n from kaya_links where user_id = ?',
+  reactions_made: 'select count(*) n from reactions where user_id = ?',
+  reactions_on_them: "select count(*) n from reactions where target_id in (?1 || '', 'a-' || ?1, 'bn-' || ?1, 'c1')",
+  league_members: 'select count(*) n from league_members where user_id = ?',
+  blocks: 'select count(*) n from blocks where blocker_id = ?1 or blocked_id = ?1',
+  reports: 'select count(*) n from reports where reporter_id = ?',
+  crew_members: 'select count(*) n from crew_members where user_id = ?',
+  crews: 'select count(*) n from crews where created_by = ?',
+  account: 'select count(*) n from account where user_id = ?',
+  session: 'select count(*) n from session where user_id = ?',
+  user: 'select count(*) n from user where id = ?',
+  players: 'select count(*) n from players where id = ?',
+  layer_events: 'select count(*) n from layer_events where user_id = ?1 or prev_user_id = ?1',
+  climbs_fa: 'select count(*) n from climbs where fa_user_id = ?',
+};
+const rowsOf = (id: string) => Object.fromEntries(Object.entries(ROWS_OF).map(([t, sql]) => [t, count(sql, id)]));
+
+describe('purgeDeleted', () => {
+  beforeEach(() => {
+    addPlayer(f.db, 'mate', 'Mate');
+    ascent('a-mate', 'mate', 'c2');
+    f.kv.set('recap/s1/mate.svg', '<svg/>');
+  });
+
+  it('leaves a player deleted 29 days ago alone', async () => {
+    deleted('recent', 29);
+    seedEverything('recent');
+    const before = rowsOf('recent');
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 0 });
+    expect(rowsOf('recent')).toEqual(before);
+    expect(before.players).toBe(1);
+    expect(f.kv.has('recap/s1/recent.svg')).toBe(true);
+    expect(rebuilds).toEqual([]);
+  });
+
+  it('removes every row of a player deleted 31 days ago', async () => {
+    deleted('gone', 31);
+    seedEverything('gone');
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(Object.values(rowsOf('gone')).every((n) => n === 0), JSON.stringify(rowsOf('gone'))).toBe(true);
+    // The history stays, without them in it.
+    expect(f.db.prepare("select user_id, prev_user_id from layer_events where id like 'le%' order by id").all()).toEqual([
+      { user_id: null, prev_user_id: 'mate' },
+      { user_id: 'mate', prev_user_id: null },
+    ]);
+    expect(f.db.prepare("select fa_name from climbs where id = 'c1'").get()).toEqual({ fa_name: null });
+    expect(f.kv.has('recap/s1/gone.svg')).toBe(false);
+    // The crewmate's own rows are untouched.
+    expect(count('select count(*) n from ascents where user_id = ?', 'mate')).toBe(1);
+    expect(f.kv.has('recap/s1/mate.svg')).toBe(true);
+    expect(rebuilds).toEqual(['sst']);
+  });
+
+  it('one rebuild per gym, however many players a run purges; a failed purge does not stop the rest', async () => {
+    deleted('gone', 31);
+    seedEverything('gone');
+    deleted('gone2', 40);
+    ascent('a-gone2', 'gone2', 'c2');
+    deleted('stuck', 35);
+    ascent('a-stuck', 'stuck', 'c2');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // A row in a table the purge doesn't know, pointing at the player: its batch fails and rolls back.
+    f.db.exec(`create table extra (user_id text references players(id))`);
+    f.db.exec(`insert into extra values ('stuck')`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 2 });
+    expect(count('select count(*) n from players where id = ?', 'stuck')).toBe(1);
+    expect(count('select count(*) n from ascents where user_id = ?', 'stuck')).toBe(1);
+    expect(errors).toHaveBeenCalled();
+    expect(rebuilds).toEqual(['sst']);
+  });
+
+  it('keeps finished league weeks and shows A climber on that board', async () => {
+    deleted('gone', 31);
+    f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no, result, final_rank, final_veks) values
+      ('sst', ${LAST_WEEK}, 'gone', 0, 0, 'up', 1, 90), ('sst', ${LAST_WEEK}, 'mate', 0, 0, 'stay', 2, 40),
+      ('sst', ${THIS_WEEK}, 'gone', 1, 0, null, null, null)`);
+    await purgeDeleted(f.env, NOW);
+    expect(f.db.prepare('select week_start from league_members where user_id = ?').all('gone')).toEqual([{ week_start: LAST_WEEK }]);
+
+    const board = async (q = '') =>
+      LeagueBoardSchema.parse(await (await app.request(`${ORIGIN}/api/gyms/sst/league${q}`, { headers: { origin: ORIGIN } }, f.env)).json());
+    expect((await board('?week=last')).rows.map((r) => r.displayName)).toEqual(['A climber', 'Mate']);
+    // Opening this week from last week's rows doesn't bring them back.
+    await board();
+    expect(f.db.prepare('select user_id from league_members where week_start = ?').all(THIS_WEEK)).toEqual([{ user_id: 'mate' }]);
+  });
+
+  it('hands a founded crew to the longest-standing member', async () => {
+    deleted('gone', 31);
+    addPlayer(f.db, 'm2');
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('k1', 'sst', 'Crimpers', 'INV1', 'gone', ${NOW - 9 * DAY})`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values
+      ('k1', 'gone', ${NOW - 9 * DAY}), ('k1', 'mate', ${NOW - 3 * DAY}), ('k1', 'm2', ${NOW - 6 * DAY})`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare("select created_by from crews where id = 'k1'").get()).toEqual({ created_by: 'm2' });
+    expect(f.db.prepare("select user_id from crew_members where crew_id = 'k1' order by user_id").all()).toEqual([{ user_id: 'm2' }, { user_id: 'mate' }]);
+  });
+
+  it('deletes a crew whose only member is purged', async () => {
+    deleted('gone', 31);
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('k1', 'sst', 'Solo', 'INV1', 'gone', ${NOW - 9 * DAY})`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('k1', 'gone', ${NOW - 9 * DAY})`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare("select count(*) n from crews where id = 'k1'").get()).toEqual({ n: 0 });
+  });
+
+  it('the ledgers stay append-only for a player who is not deleted', () => {
+    expect(() => f.db.exec("delete from ascents where user_id = 'mate'")).toThrow(/append-only/);
+    f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at) values
+      ('le', 'sst', 'w1:CORE', 'w1', 'wall', 'CORE', 'held', 'mate', null, ${NOW - HOUR})`);
+    expect(() => f.db.exec("update layer_events set user_id = null where id = 'le'")).toThrow(/append-only/);
+  });
+});

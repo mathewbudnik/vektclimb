@@ -28,6 +28,7 @@ export function fixture(): Fixture {
     BLOBS: {
       put: async (k: string, v: string) => void kv.set(k, v),
       get: async (k: string) => kv.get(k) ?? null,
+      delete: async (k: string) => void kv.delete(k),
     },
     GYM_ROOM: { idFromName: (n: string) => n, get: () => room },
     ENVIRONMENT: 'preview',

@@ -418,9 +418,11 @@ export class GymRoom extends DurableObject<Env> {
     const rows = eventRows(diffs);
     if (rows.length === 0) return;
     try {
+      // A player purged since (purge.ts rebuilds right after) is left out: no row of theirs, and no "by" naming them.
       const insert = this.env.DB.prepare(
         `INSERT INTO layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, (SELECT id FROM players WHERE id = ?9), ?10
+         WHERE EXISTS (SELECT 1 FROM players WHERE id = ?8)`,
       );
       await this.env.DB.batch(
         rows.map((r) =>

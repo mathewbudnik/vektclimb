@@ -72,3 +72,75 @@ describe('POST /api/me/privacy', () => {
     expect((await call('POST', '/api/me/privacy', { showName: false })).status).toBe(401);
   });
 });
+
+describe('POST /api/me/delete and /api/me/restore', () => {
+  const DAY = 86_400_000;
+  const board = async () => LeagueBoardSchema.parse(await (await call('GET', '/api/gyms/sst/league')).json()).rows.map((r) => r.displayName);
+  const signIn = async (name: string) => {
+    const res = await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name });
+    return res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  };
+  const onBoard = (id: string) => {
+    f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${THIS_MON}, '${id}', 0, 0)`);
+    f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x-${id}', '${id}', 'sst', 10, 'send', 'r1', ${NOW - 3_600_000})`);
+  };
+
+  it('delete signs the player out and hides their name', async () => {
+    const me = await player('Mat');
+    onBoard(me.id);
+    expect(await board()).toEqual(['Mat']);
+
+    const res = await call('POST', '/api/me/delete', undefined, me.cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(f.db.prepare('select deleted_at from players where id = ?').get(me.id)).toEqual({ deleted_at: NOW });
+    expect(f.db.prepare('select count(*) n from session where user_id = ?').get(me.id)).toEqual({ n: 0 });
+    expect((await call('GET', '/api/me', undefined, me.cookie)).status).toBe(401);
+    expect(await board()).toEqual(['A climber']);
+  });
+
+  it('a deleted player who signs back in sees deletedAt, and every other route is 403 deleted', async () => {
+    const me = await player('Mat');
+    await call('POST', '/api/me/delete', undefined, me.cookie);
+    const cookie = await signIn('Mat');
+    const res = await call('GET', '/api/me', undefined, cookie);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { deletedAt: number | null }).deletedAt).toBe(NOW);
+    const blocked = await call('POST', '/api/me/privacy', { showName: false }, cookie);
+    expect(blocked.status).toBe(403);
+    expect(await blocked.json()).toEqual({ error: 'deleted' });
+    expect((await call('GET', '/api/me/export', undefined, cookie)).status).toBe(403);
+    expect((await call('POST', '/api/me/profile', { displayName: 'Other', birthYear: 1990 }, cookie)).status).toBe(403);
+  });
+
+  it('restore within 30 days brings the name back', async () => {
+    const me = await player('Mat');
+    onBoard(me.id);
+    await call('POST', '/api/me/delete', undefined, me.cookie);
+    vi.setSystemTime(NOW + 29 * DAY);
+    const cookie = await signIn('Mat');
+    const res = await call('POST', '/api/me/restore', undefined, cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(f.db.prepare('select deleted_at from players where id = ?').get(me.id)).toEqual({ deleted_at: null });
+    expect(((await (await call('GET', '/api/me', undefined, cookie)).json()) as { deletedAt: number | null }).deletedAt).toBeNull();
+    vi.setSystemTime(NOW);
+    expect(await board()).toEqual(['Mat']);
+  });
+
+  it('restore after 30 days is 410', async () => {
+    const me = await player('Mat');
+    await call('POST', '/api/me/delete', undefined, me.cookie);
+    vi.setSystemTime(NOW + 30 * DAY);
+    const cookie = await signIn('Mat');
+    const res = await call('POST', '/api/me/restore', undefined, cookie);
+    expect(res.status).toBe(410);
+    expect(await res.json()).toEqual({ error: 'gone' });
+    expect(f.db.prepare('select deleted_at from players where id = ?').get(me.id)).toEqual({ deleted_at: NOW });
+  });
+
+  it('401 when signed out', async () => {
+    expect((await call('POST', '/api/me/delete')).status).toBe(401);
+    expect((await call('POST', '/api/me/restore')).status).toBe(401);
+  });
+});

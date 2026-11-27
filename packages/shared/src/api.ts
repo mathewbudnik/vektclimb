@@ -192,6 +192,8 @@ export const MeSchema = z.object({
   crewId: z.string().nullable(),
   /** false = private mode: strangers see "A climber" instead of the display name. */
   showName: z.boolean().default(true),
+  /** Set while a deleted account can still be restored (30 days); the app then shows only the Restore screen. */
+  deletedAt: z.number().int().nullable().default(null),
   grade: GradeBadgeSchema,
   /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
   gradeSeen: GradeBadgeSchema.nullable().default(null),

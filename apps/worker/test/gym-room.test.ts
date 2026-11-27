@@ -135,6 +135,21 @@ describe('GymRoom layer_events (the replay history)', () => {
     ]);
   });
 
+  it('the rebuild after a purge writes no event that names the purged player', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
+    await send(r, [asc('3', 'ub', 'c')]);
+    const n = events().length;
+    // What purgeDeleted does to ua's rows (deleted_at first, so the ledger guard lets them go).
+    db.exec(`update players set deleted_at = ${T0 - 31 * 24 * HOUR} where id = 'ua'`);
+    db.exec(`delete from ascents where user_id = 'ua'`);
+    db.exec(`update layer_events set user_id = null where user_id = 'ua'`);
+    db.exec(`update layer_events set prev_user_id = null where prev_user_id = 'ua'`);
+    db.exec(`delete from players where id = 'ua'`);
+    await r.rebuild();
+    expect(events().slice(n)).toEqual([{ type: 'held', user_id: 'ub', prev_user_id: null, layer_key: 'w1:BASE', tier: 'BASE' }]);
+  });
+
   it('a failed write is logged and does not fail the recompute', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     db.exec('drop table layer_events');

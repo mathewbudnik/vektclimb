@@ -1,19 +1,19 @@
-// Settings: change your display name, hide it from strangers, download everything VEKT stores about you.
+// Settings: change your display name, hide it from strangers, download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { Icon } from '../design/icons';
-import { postPrivacy } from '../safety/api';
+import { downloadMyData, postPrivacy } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { Lede } from './Stage';
 
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 const input =
   'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
-const action =
+export const action =
   'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
 
-function BackButton() {
+export function BackButton() {
   const router = useRouter();
   return (
     <button
@@ -131,7 +131,7 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
   );
 }
 
-function Download() {
+export function Download({ label = 'Download my data', blurb = true }: { label?: string; blurb?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -139,17 +139,7 @@ function Download() {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/me/export', { credentials: 'same-origin' });
-      if (!res.ok) throw new Error(String(res.status));
-      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'vekt-export.json';
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      await downloadMyData();
     } catch {
       setError('Couldn’t download. Try again.');
     } finally {
@@ -159,9 +149,9 @@ function Download() {
 
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-[17px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>
+      {blurb && <p className="text-[17px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>}
       <button type="button" disabled={busy} onClick={() => void download()} className={action}>
-        Download my data
+        {label}
       </button>
       <p role="alert" className="min-h-5 text-[15px] font-medium">
         {error}
@@ -212,6 +202,9 @@ export function SettingsScreen() {
         </Section>
         <Section title="Your data">
           <Download />
+          <Link to="/settings/delete" className={action}>
+            Delete account
+          </Link>
         </Section>
       </div>
     );

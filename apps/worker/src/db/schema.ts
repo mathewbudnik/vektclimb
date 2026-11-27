@@ -414,7 +414,7 @@ export const layerEvents = sqliteTable(
     unitKind: text('unit_kind', { enum: ['wall', 'region'] }).notNull(),
     tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
     type: text('type', { enum: ['held', 'lost', 'contested'] }).notNull(),
-    userId: text('user_id').notNull(),
+    userId: text('user_id'), // null once the player is purged (0016)
     prevUserId: text('prev_user_id'),
     at: integer('at').notNull(),
   },
@@ -428,7 +428,7 @@ export const leagueMembers = sqliteTable(
   {
     gymId: text('gym_id').notNull().references(() => gyms.id),
     weekStart: integer('week_start').notNull(),
-    userId: text('user_id').notNull().references(() => players.id),
+    userId: text('user_id').notNull(), // no FK: a purged player's finished weeks stay (0016)
     floor: integer('floor').notNull(),
     groupNo: integer('group_no').notNull(),
     result: text('result', { enum: ['up', 'stay', 'down'] }),

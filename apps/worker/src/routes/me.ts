@@ -13,7 +13,7 @@ import {
 import { rank, weekOf } from '@vekt/engine';
 import { Hono } from 'hono';
 import * as z from 'zod';
-import { DisplayName, requirePlayer, requireUser } from '../auth';
+import { DisplayName, deletedError, requirePlayer, requireUser } from '../auth';
 import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
@@ -61,6 +61,7 @@ meRoutes.get('/', async (c) => {
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
     showName: privacy?.show_name !== 0,
+    deletedAt: u.deletedAt,
     grade,
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
   };
@@ -101,6 +102,7 @@ const Profile = z.object({
 
 meRoutes.post('/profile', async (c) => {
   const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
   const parsed = Profile.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? 'body');
@@ -121,6 +123,7 @@ meRoutes.post('/profile', async (c) => {
 // The gym the player climbs at: the first-run question's answer. Drives the inbox's new-set source.
 meRoutes.post('/home-gym', async (c) => {
   const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
   const body = (await c.req.json().catch(() => null)) as { gym?: unknown } | null;
   if (typeof body?.gym !== 'string' || !isGymSlug(body.gym)) return c.json({ error: 'invalid', field: 'gym' }, 400);
   await c.env.DB.prepare('UPDATE players SET home_gym_id = ? WHERE id = ?').bind(body.gym, u.id).run();
