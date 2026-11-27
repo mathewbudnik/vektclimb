@@ -13,10 +13,10 @@ const climb = (n: number, o: Record<string, unknown> = {}) => ({
 const SESSIONS = {
   sessions: [
     {
-      day: '2026-11-26', start: 1, end: 2, sends: 4, flashes: 1, scored: 2, xp: 40, walls: ['The Arch', 'Cave'],
+      gym: 'sst', day: '2026-11-26', start: 1, end: 2, sends: 4, flashes: 1, scored: 2, xp: 40, walls: ['The Arch', 'Cave'],
       climbs: [climb(1, { flash: true }), climb(2), climb(3, { scored: false, reason: 'outside_hours' }), climb(4, { scored: false, reason: 'held' })],
     },
-    { day: '2026-11-20', start: 1, end: 2, sends: 1, flashes: 0, scored: 1, xp: 10, walls: ['Cave'], climbs: [climb(5, { wall: 'Cave' })] },
+    { gym: 'sst', day: '2026-11-20', start: 1, end: 2, sends: 1, flashes: 0, scored: 1, xp: 10, walls: ['Cave'], climbs: [climb(5, { wall: 'Cave' })] },
   ],
   weeks,
 };

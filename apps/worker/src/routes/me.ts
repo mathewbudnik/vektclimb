@@ -1,6 +1,7 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
 import {
   StyleConfigSchema,
+  isGymSlug,
   STYLE_IDS,
   STYLE_NAMES,
   type Me,
@@ -107,6 +108,15 @@ meRoutes.post('/profile', async (c) => {
   )
     .bind(u.id, displayName, birthYear)
     .run();
+  return c.json({ ok: true });
+});
+
+// The gym the player climbs at: the first-run question's answer. Drives the inbox's new-set source.
+meRoutes.post('/home-gym', async (c) => {
+  const u = await requireUser(c);
+  const body = (await c.req.json().catch(() => null)) as { gym?: unknown } | null;
+  if (typeof body?.gym !== 'string' || !isGymSlug(body.gym)) return c.json({ error: 'invalid', field: 'gym' }, 400);
+  await c.env.DB.prepare('UPDATE players SET home_gym_id = ? WHERE id = ?').bind(body.gym, u.id).run();
   return c.json({ ok: true });
 });
 

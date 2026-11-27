@@ -3,6 +3,8 @@ import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, useLayoutEffect } from 'react';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
+import { GymFirstRun } from './gym/GymFirstRun';
+import { GymProvider } from './gym/GymContext';
 import { TabBar, themeForPath } from './design/TabBar';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { MapScreen } from './screens/Map';
@@ -50,6 +52,7 @@ function Shell() {
     <MotionConfig reducedMotion="user">
       <LogQueueProvider>
         <DitherDefs />
+        <GymFirstRun />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
@@ -77,7 +80,15 @@ function NotFound() {
   );
 }
 
-const rootRoute = createRootRoute({ component: Shell, notFoundComponent: NotFound });
+function Root() {
+  return (
+    <GymProvider>
+      <Shell />
+    </GymProvider>
+  );
+}
+
+const rootRoute = createRootRoute({ component: Root, notFoundComponent: NotFound });
 
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: MapScreen }),
@@ -89,7 +100,7 @@ const routeTree = rootRoute.addChildren([
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/tv/sst', component: TvScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),
 ]);
 

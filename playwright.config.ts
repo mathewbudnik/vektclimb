@@ -5,7 +5,11 @@ export default defineConfig({
   testDir: 'apps/web/e2e',
   outputDir: 'test-results',
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
-  use: { baseURL: 'http://localhost:4173' },
+  // Every spec starts as a climber who already picked Silver Street; gym-select.spec.ts clears this to test the first-run question.
+  use: {
+    baseURL: 'http://localhost:4173',
+    storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] },
+  },
   projects: [
     { name: 'mobile', use: { viewport: { width: 390, height: 844 } } },
     { name: 'desktop', use: { viewport: { width: 1920, height: 1080 } } },

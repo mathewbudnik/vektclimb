@@ -59,10 +59,9 @@ inboxRoutes.get('/', async (c) => {
               AND (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) < ?
               AND NOT EXISTS (SELECT 1 FROM climb_scouts mine WHERE mine.climb_id = c.id AND mine.user_id = ?)) AS open
          FROM sets s JOIN walls w ON w.id = s.wall_id
-         -- Task 5 swaps the 'sst' fallback for players.home_gym_id.
-         WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ? UNION SELECT 'sst') AND s.ended_at IS NULL AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
+         WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ? UNION SELECT COALESCE((SELECT home_gym_id FROM players WHERE id = ?), 'sst')) AND s.ended_at IS NULL AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
       )
-      .bind(SCOUT_CAP, player.id, player.id, since, now, MAX_ITEMS)
+      .bind(SCOUT_CAP, player.id, player.id, player.id, since, now, MAX_ITEMS)
       .all<SetRow>(),
     // A week row closes 7 days after it starts; only rows closed inside the window count.
     db

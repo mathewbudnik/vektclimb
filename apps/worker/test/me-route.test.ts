@@ -82,3 +82,28 @@ describe('GET /api/me/profile across gyms', () => {
     expect(body.styles.SLAB).toBe(1);
   });
 });
+
+describe('POST /api/me/home-gym', () => {
+  const post = (cookie: string | undefined, body: unknown) =>
+    app.request(`${ORIGIN}/api/me/home-gym`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.7.3.${++ip}`, ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify(body),
+    }, f.env);
+  const home = (id: string) => (f.db.prepare('select home_gym_id from players where id = ?').get(id) as { home_gym_id: string | null }).home_gym_id;
+
+  it('stores the home gym', async () => {
+    const me = await player('Mat');
+    expect(home(me.id)).toBeNull();
+    expect((await post(me.cookie, { gym: 'memorial' })).status).toBe(200);
+    expect(home(me.id)).toBe('memorial');
+  });
+
+  it('rejects a bad slug and signed-out calls', async () => {
+    const me = await player('Mat');
+    expect((await post(me.cookie, { gym: 'nonsense' })).status).toBe(400);
+    expect((await post(me.cookie, {})).status).toBe(400);
+    expect(home(me.id)).toBeNull();
+    expect((await post(undefined, { gym: 'sst' })).status).toBe(401);
+  });
+});

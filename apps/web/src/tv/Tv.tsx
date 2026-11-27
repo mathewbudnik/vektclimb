@@ -1,8 +1,9 @@
-// The gym TV (/tv/sst): a read-only wall display. The live map on the left cycles through the
+// The gym TV (/tv/:slug): a read-only wall display. The live map on the left cycles through the
 // tiers every 20 s; the right column reads out who holds what. No auth, display names only.
-import type { GymWall, LayerStateDTO } from '@vekt/shared';
+import { gymInfo, isGymSlug, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
+import { useParams } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { wallCount } from '../crew/copy';
 import { useGymLive } from '../live/useGymLive';
@@ -12,9 +13,8 @@ import { bandLabel, layerMood, tierOf, type TierName } from '../map/model';
 import type { Viewer } from '../map/print';
 import { buildTags, type Tag } from '../map/tags';
 import { sentenceCase } from '../profile/copy';
-import { fetchGym } from '../screens/Map';
+import { GymNotFoundError, fetchGym } from '../screens/Map';
 
-const SLUG = 'sst';
 export const CYCLE_MS = 20_000;
 export const STALE_MS = 120_000;
 const GYM_REFRESH_MS = 600_000;
@@ -110,14 +110,14 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 const Empty = ({ children }: { children: string }) => <p className="text-[22px] text-fg-muted">{children}</p>;
 
-export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
-  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym,
-    retry: true,
+export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extras & { slug: GymSlug }) {
+  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug),
+    retry: (_failures, error) => !(error instanceof GymNotFoundError),
     retryDelay: (n) => Math.min(1_000 * 2 ** n, 30_000),
     refetchInterval: GYM_REFRESH_MS,
     refetchIntervalInBackground: true,
   });
-  const live = useGymLive(SLUG, { keepPolling: true });
+  const live = useGymLive(slug, { keepPolling: true });
   const tier = useTierCycle();
   const lost = useSignalLost(live.lastUpdate);
 
@@ -148,6 +148,8 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
     if (payload) for (const k of payload.climbs) { const t = tierOf(k.gradeNumeric, payload.gym.config.tierBands); if (t) c[t]++; }
     return c;
   }, [payload]);
+
+  if (gym.error instanceof GymNotFoundError) return <TvMissing name={gymInfo(slug).name} />;
 
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6 overflow-hidden p-6">
@@ -263,15 +265,31 @@ export function TvView({ crews = [], fresh: freshProp, fa: faProp }: Extras) {
   );
 }
 
-async function fetchCrews(): Promise<TvCrew[]> {
-  const res = await fetch(`/api/gyms/${SLUG}/crews`);
+async function fetchCrews(slug: GymSlug): Promise<TvCrew[]> {
+  const res = await fetch(`/api/gyms/${slug}/crews`);
   if (!res.ok) throw new Error(`crews → ${res.status}`);
   const api = await import('@vekt/shared');
   return api.TvCrewsSchema.parse(await res.json()).crews;
 }
 
+/** A gym the database doesn't hold: the TV says so instead of drawing an empty wall. */
+function TvMissing({ name }: { name?: string }) {
+  return (
+    <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+      {name && <h1 className="text-[64px] leading-[1.05] font-bold tracking-[-0.02em]">{name}</h1>}
+      <p data-gym-missing className="text-[32px] text-fg-muted">We don’t have this gym’s walls yet.</p>
+    </div>
+  );
+}
+
 export function TvScreen() {
+  const { slug } = useParams({ strict: false }) as { slug?: string };
+  if (!isGymSlug(slug)) return <TvMissing />;
+  return <TvForGym slug={slug} />;
+}
+
+function TvForGym({ slug }: { slug: GymSlug }) {
   // A failed fetch leaves the panel on its empty state; the next poll tries again.
-  const crews = useQuery({ queryKey: ['tv-crews', SLUG], queryFn: fetchCrews, retry: false, refetchInterval: 60_000, refetchIntervalInBackground: true });
-  return <TvView crews={crews.data} />;
+  const crews = useQuery({ queryKey: ['tv-crews', slug], queryFn: () => fetchCrews(slug), retry: false, refetchInterval: 60_000, refetchIntervalInBackground: true });
+  return <TvView slug={slug} crews={crews.data} />;
 }

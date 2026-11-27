@@ -1,0 +1,47 @@
+// First run: which gym do you climb at? Shown once no gym is remembered, at most twice.
+import { GYMS, type GymSlug } from '@vekt/shared';
+import { useRouterState } from '@tanstack/react-router';
+import { useState } from 'react';
+import { postHomeGym, useMe } from '../session';
+import { gymFromUrl, useGym } from './GymContext';
+import { bumpAskCount, readAskCount, readGym } from './storage';
+
+const MAX_ASKS = 2;
+
+export function GymFirstRun() {
+  const { setGym } = useGym();
+  const me = useMe();
+  const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
+  const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
+  if (!open) return null;
+
+  const choose = (slug: GymSlug) => {
+    setGym(slug);
+    if (me.data) void postHomeGym(slug).catch(() => {});
+    setOpen(false);
+  };
+  const dismiss = () => {
+    bumpAskCount(); // Silver Street holds as the default; it is not stored, so the question can come once more.
+    setOpen(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center">
+      <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-bg px-4 pt-5 pb-4 lg:rounded-2xl">
+        <h2 id="gym-ask" className="text-[22px] leading-[1.2] font-semibold">Which gym do you climb at?</h2>
+        <ul className="mt-4 flex flex-col gap-2">
+          {GYMS.map((g) => (
+            <li key={g.slug}>
+              <button type="button" onClick={() => choose(g.slug)} className="vekt-press flex min-h-11 w-full items-center rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold">
+                {g.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={dismiss} className="vekt-press mt-2 min-h-11 w-full text-[15px] text-fg-muted">
+          Not now
+        </button>
+      </section>
+    </div>
+  );
+}

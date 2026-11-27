@@ -8,6 +8,9 @@ import type { Pt } from './model';
 
 export { BUNDLED_FLOOR };
 
+/** The bundled floor is Silver Street's; every other gym draws no floor until its payload arrives. */
+export const bundledFloorFor = (slug: string): BundledFloor | null => (slug === 'sst' ? BUNDLED_FLOOR : null);
+
 /** A floor from a payload's traced outlines alone (no walls to size it by): the plate snaps to the grid around them. */
 export function floorFromLines(name: string, lines: Pt[][]): BundledFloor | null {
   const all = lines.flat();

@@ -1,10 +1,11 @@
-import type { GymPayload } from '@vekt/shared';
+import type { GymPayload, GymSlug } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
 import type { PayoffRun } from '../log/Payoff';
 import { TickMoment, type TickRun } from '../log/TickMoment';
@@ -16,7 +17,7 @@ import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
-import { BUNDLED_FLOOR, FloorOnly, StatePanel, StillLoading, floorFromLines } from '../map/MapStates';
+import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
@@ -24,10 +25,12 @@ import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { useMe } from '../session';
 
-const SLUG = 'sst';
+/** The gym is not in the database (404): not a connection problem, so no retry and no offline notice. */
+export class GymNotFoundError extends Error {}
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url);
+  if (res.status === 404) throw new GymNotFoundError(`${url} → 404`);
   if (!res.ok) throw new Error(`${url} → ${res.status}`);
   return res.json();
 }
@@ -36,14 +39,18 @@ async function getJson(url: string): Promise<unknown> {
 // chunk, in parallel with the request, so zod stays out of the main bundle.
 const schemas = () => import('@vekt/shared');
 
-export async function fetchGym(): Promise<GymPayload> {
-  const [body, api] = await Promise.all([getJson(`/api/gyms/${SLUG}`), schemas()]);
+export async function fetchGym(slug: GymSlug): Promise<GymPayload> {
+  const [body, api] = await Promise.all([getJson(`/api/gyms/${slug}`), schemas()]);
   return api.GymPayloadSchema.parse(body);
 }
 
+export const noRetryIfMissing = (failures: number, error: Error) => !(error instanceof GymNotFoundError) && failures < 1;
+
 export function MapScreen() {
-  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
-  const live = useGymLive(SLUG);
+  const { slug, info } = useGym();
+  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
+  const live = useGymLive(slug);
+  const bundled = bundledFloorFor(slug);
   const me = useMe();
   const crew = useCrew(Boolean(me.data?.crewId));
   const viewer = useMemo(
@@ -161,7 +168,8 @@ export function MapScreen() {
   }, [payload]);
 
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
-  const offline = gym.isError || live.failed;
+  const missing = gym.error instanceof GymNotFoundError;
+  const offline = (gym.isError && !missing) || live.failed;
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
     if (offline) setZonesOpen(true);
@@ -213,19 +221,27 @@ export function MapScreen() {
   if (gym.isPending)
     body = (
       <div className="relative h-full overflow-hidden">
-        <FloorOnly floor={BUNDLED_FLOOR} />
-        <StatePanel name={BUNDLED_FLOOR.name} busy>
+        {bundled && <FloorOnly floor={bundled} />}
+        <StatePanel name={bundled?.name ?? info.name} busy>
           <OfflineSlot>
             <StillLoading />
           </OfflineSlot>
         </StatePanel>
       </div>
     );
+  else if (missing)
+    body = (
+      <div className="relative h-full overflow-hidden">
+        <StatePanel name={info.name}>
+          <p data-gym-missing className="mt-1 max-w-[34ch] text-[15px] leading-[1.4]">We don’t have this gym’s walls yet.</p>
+        </StatePanel>
+      </div>
+    );
   else if (!payload || !derived)
     body = (
       <div className="relative h-full overflow-hidden">
-        <FloorOnly floor={BUNDLED_FLOOR} />
-        <StatePanel name={BUNDLED_FLOOR.name}>
+        {bundled && <FloorOnly floor={bundled} />}
+        <StatePanel name={bundled?.name ?? info.name}>
           <OfflineSlot>
             <OfflineNotice since={null} onRetry={retry} />
           </OfflineSlot>
@@ -347,7 +363,7 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title="Silver Street" action={<InboxBell />}>{body}</Frame>
+      <Frame title={info.name} action={<InboxBell />}>{body}</Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}
       <div
         aria-hidden="true"

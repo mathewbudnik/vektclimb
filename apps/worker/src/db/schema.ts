@@ -129,6 +129,7 @@ export const players = sqliteTable('players', {
   isDemo: bool('is_demo').notNull().default(false),
   createdAt: integer('created_at').notNull().default(now),
   inboxSeenAt: integer('inbox_seen_at'), // the notifications inbox was last opened; null = never
+  homeGymId: text('home_gym_id'), // the gym the player said they climb at; null = not asked yet
 });
 
 export const playerTiers = sqliteTable(

@@ -60,6 +60,9 @@ async function post(url: string, body: unknown): Promise<unknown> {
 
 export const previewSignIn = (key: string, name: string) => post('/api/auth/preview', { key, name });
 
+/** Remembers the gym the player climbs at, for their notifications. */
+export const postHomeGym = (gym: string) => post('/api/me/home-gym', { gym });
+
 export const saveProfile = (displayName: string, birthYear: number) =>
   post('/api/me/profile', { displayName, birthYear });
 

@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Frame } from '../design/Frame';
+import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
@@ -15,11 +16,10 @@ import { LEAGUE_KEY, markLeagueSeen, useLeague, usePrefetchFloors } from '../sta
 import { WeekResult } from '../stack/WeekResult';
 import { fetchGym } from './Map';
 
-const SLUG = 'sst';
-
 export function StackScreen() {
   const me = useMe();
-  const gym = useQuery({ queryKey: ['gym', SLUG], queryFn: fetchGym, retry: 1 });
+  const { slug } = useGym();
+  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: 1 });
   const [picked, setPicked] = useState<number | null>(null);
   const [week, setWeek] = useState<'this' | 'last'>('this');
   const league = useLeague(picked, week);
@@ -40,7 +40,7 @@ export function StackScreen() {
   const result = !closed && user ? data?.lastResult : null;
   const onContinue = () => {
     setClosed(true);
-    void markLeagueSeen().then(() => qc.invalidateQueries({ queryKey: LEAGUE_KEY }));
+    void markLeagueSeen(slug).then(() => qc.invalidateQueries({ queryKey: LEAGUE_KEY }));
   };
 
   return (

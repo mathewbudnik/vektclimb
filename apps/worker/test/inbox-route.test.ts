@@ -208,4 +208,14 @@ describe('inbox route', () => {
       'New set on The Arch',
     ]);
   });
+
+  it('new_set follows the home gym, with no ascent there', async () => {
+    addMemorial(f.db);
+    const me = await player('Mat');
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms3', 'memorial-w1', 'turf', ${NOW - 3 * HOUR})`);
+    const kinds = async () => InboxSchema.parse(await (await call('GET', '/api/me/inbox', me.cookie)).json()).items.map((i) => i.kind);
+    expect(await kinds()).not.toContain('new_set');
+    f.db.exec(`update players set home_gym_id = 'memorial' where id = '${me.id}'`);
+    expect(await kinds()).toContain('new_set');
+  });
 });

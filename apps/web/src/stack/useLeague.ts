@@ -1,15 +1,14 @@
 // The Divisions league board: GET /api/gyms/:slug/league (spec 2026-11-25).
-import type { LeagueBoard } from '@vekt/shared';
+import type { GymSlug, LeagueBoard } from '@vekt/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { useGym } from '../gym/GymContext';
 
 export const LEAGUE_KEY = ['league'] as const;
-const SLUG = 'sst';
-
-async function fetchLeague(floor: number | null, week: 'this' | 'last'): Promise<LeagueBoard> {
+async function fetchLeague(slug: GymSlug, floor: number | null, week: 'this' | 'last'): Promise<LeagueBoard> {
   const q = new URLSearchParams({ week });
   if (floor != null) q.set('floor', String(floor));
-  const res = await fetch(`/api/gyms/${SLUG}/league?${q}`, { credentials: 'same-origin' });
+  const res = await fetch(`/api/gyms/${slug}/league?${q}`, { credentials: 'same-origin' });
   if (!res.ok) throw new Error(`league → ${res.status}`);
   const [body, api] = await Promise.all([res.json(), import('@vekt/shared')]);
   return api.LeagueBoardSchema.parse(body);
@@ -17,9 +16,10 @@ async function fetchLeague(floor: number | null, week: 'this' | 'last'): Promise
 
 /** `floor` null asks for the viewer's own floor (Bronze when signed out). */
 export function useLeague(floor: number | null, week: 'this' | 'last') {
+  const { slug } = useGym();
   return useQuery({
-    queryKey: [...LEAGUE_KEY, SLUG, floor, week],
-    queryFn: () => fetchLeague(floor, week),
+    queryKey: [...LEAGUE_KEY, slug, floor, week],
+    queryFn: () => fetchLeague(slug, floor, week),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
     retry: 1,
@@ -33,16 +33,17 @@ export function useLeague(floor: number | null, week: 'this' | 'last') {
  */
 export function usePrefetchFloors(focus: number, count: number, loaded: LeagueBoard | undefined) {
   const qc = useQueryClient();
+  const { slug } = useGym();
   useEffect(() => {
     if (!loaded) return;
-    if (loaded.week === 'this') qc.setQueryData([...LEAGUE_KEY, SLUG, loaded.floor, 'this'], (old: LeagueBoard | undefined) => old ?? loaded);
+    if (loaded.week === 'this') qc.setQueryData([...LEAGUE_KEY, slug, loaded.floor, 'this'], (old: LeagueBoard | undefined) => old ?? loaded);
     for (let f = Math.max(0, focus - 1); f <= Math.min(count - 1, focus + 1); f++) {
       if (loaded.week === 'this' && f === loaded.floor) continue;
-      void qc.prefetchQuery({ queryKey: [...LEAGUE_KEY, SLUG, f, 'this'], queryFn: () => fetchLeague(f, 'this'), staleTime: 30_000 });
+      void qc.prefetchQuery({ queryKey: [...LEAGUE_KEY, slug, f, 'this'], queryFn: () => fetchLeague(slug, f, 'this'), staleTime: 30_000 });
     }
-  }, [qc, focus, count, loaded]);
+  }, [qc, slug, focus, count, loaded]);
 }
 
-export async function markLeagueSeen(): Promise<void> {
-  await fetch(`/api/gyms/${SLUG}/league/seen`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' } });
+export async function markLeagueSeen(slug: GymSlug): Promise<void> {
+  await fetch(`/api/gyms/${slug}/league/seen`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' } });
 }

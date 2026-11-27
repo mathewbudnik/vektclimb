@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CREW_MAX_MEMBERS, REACTION_KINDS, type CrewFeedItem, type CrewMine, type ReactionKind } from '@vekt/shared';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { heldSummary, openSeatsLine, wallCount, wallsHeldBy } from '../crew/copy';
-import { CREW_KEY, useCrew } from '../crew/useCrew';
+import { CREW_KEY, crewKey, useCrew } from '../crew/useCrew';
+import { useGym } from '../gym/GymContext';
 import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
@@ -213,10 +214,11 @@ const KIND_LABEL: Record<ReactionKind, string> = { SEND: 'Send', BURL: 'Burl', C
 
 function Reactions({ item }: { item: CrewFeedItem }) {
   const qc = useQueryClient();
+  const { slug } = useGym();
   const [error, setError] = useState(false);
   async function toggle(kind: ReactionKind) {
     setError(false);
-    const key = CREW_KEY;
+    const key = crewKey(slug);
     const before = qc.getQueryData<CrewMine | null>(key);
     // Tap feedback first: flip it locally, then let the server have the last word.
     qc.setQueryData<CrewMine | null>(key, (c) =>

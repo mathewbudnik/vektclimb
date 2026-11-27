@@ -26,7 +26,7 @@ async function mockInbox(page: Page, me: typeof ME | null, inbox: Inbox | number
     if (state.inbox) state.inbox.unread = 0;
     return r.fulfill(json({ ok: true }));
   });
-  await page.route('**/api/crews/mine', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
+  await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
   return state;
 }
 
