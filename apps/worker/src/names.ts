@@ -81,6 +81,10 @@ export async function forgetEverywhere(env: Env, userIds: string[]): Promise<voi
   if (userIds.length === 0) return;
   const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
   for (const g of results) {
-    await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug)).forgetNames(userIds, g.slug);
+    try {
+      await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug)).forgetNames(userIds, g.slug);
+    } catch (err) {
+      console.error(`forgetNames failed for gym ${g.id}`, err); // the other gyms still hear it
+    }
   }
 }

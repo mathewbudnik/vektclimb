@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, monthOf, scoreLayers, territorySummary, weekOf, zonePodium, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
 import { TIERS, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import type { Env } from './index';
-import { NAME_CHUNK, publicCrewNames, publicNames } from './names';
+import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicNames } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
 
 const ALARM_MS = 15 * 60_000;
@@ -119,7 +119,13 @@ export class GymRoom extends DurableObject<Env> {
         this.meta = meta;
         this.territory = (await this.storage.get<TerritoryState>('t')) ?? null;
         // Saved names may be stale (a player went private while we slept): refill them from D1, never trust the save.
-        await this.refreshSavedNames();
+        try {
+          await this.refreshSavedNames();
+        } catch (e) {
+          // D1 is down: keep serving the saved scores, but fail closed on names (not persisted, so the next fill retries).
+          console.error('GymRoom saved-name refresh failed', e);
+          this.hideSavedNames();
+        }
         this.prevHolders = new Map(Object.entries((await this.storage.get<Record<string, string>>('prev')) ?? {}));
         this.snapWeek = (await this.storage.get<number>('snapWeek')) ?? null;
         // A cache from before territory existed, or saved in an older shape: build it once.
@@ -238,6 +244,23 @@ export class GymRoom extends DurableObject<Env> {
     const standings = l.standings.map((s) => ({ ...s, displayName: name(s.userId, s.displayName) }));
     const next = { ...l, holder, standings };
     return dtoJson(next) === dtoJson(l) ? l : next;
+  }
+
+  /** Fail closed: every shown name in memory becomes the hidden one. Nothing is saved; `names` stays empty. */
+  private hideSavedNames() {
+    this.names.clear();
+    for (const [k, l] of this.layers) {
+      this.layers.set(k, {
+        ...l,
+        holder: l.holder ? { ...l.holder, displayName: HIDDEN_NAME } : null,
+        standings: l.standings.map((s) => ({ ...s, displayName: HIDDEN_NAME })),
+      });
+    }
+    if (!this.territory) return;
+    const sides = Object.fromEntries(
+      Object.entries(this.territory.sides).map(([id, v]) => [id, { ...v, name: v.crew ? HIDDEN_CREW : HIDDEN_NAME }]),
+    );
+    this.territory = { ...this.territory, sides };
   }
 
   /** After a load from storage: the saved layers' names are re-read through publicNames and the layers corrected. */

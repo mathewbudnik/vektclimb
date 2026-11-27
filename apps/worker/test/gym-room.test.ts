@@ -629,4 +629,24 @@ describe('GymRoom names follow privacy', () => {
     const state = await room().getState();
     expect(state.layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('A climber');
   });
+
+  it.each([
+    ['null DB', null],
+    ['throwing DB', { prepare: () => { throw new Error('d1 down'); } }],
+  ])('a restart with a %s still serves saved scores, names hidden', async (_n, DB) => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const before = await r.getState();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cold = new GymRoom(
+      { id: { name: 'sst' }, storage, getWebSockets: () => sockets } as unknown as DurableObjectState,
+      { DB } as unknown as Env,
+    );
+    const state = await cold.getState();
+    const l = state.layers.find((x) => x.key === 'w1:BASE')!;
+    expect(l.holder).toMatchObject({ userId: 'ua', displayName: 'A climber' });
+    expect(l.heldPct).toBe(before.layers.find((x) => x.key === 'w1:BASE')!.heldPct);
+    expect(Object.values(state.sides ?? {}).map((s) => s.name)).not.toContain('Ada');
+    expect((storage.data.get('l:w1:BASE') as { holder: { displayName: string } }).holder.displayName).toBe('Ada');
+  });
 });
