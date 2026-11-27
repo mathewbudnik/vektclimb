@@ -14,6 +14,7 @@ import { useGym } from '../gym/GymContext';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
+import { useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
 import type { Viewer } from './print';
@@ -81,6 +82,14 @@ const INK_CLASS = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]' } as
 
 /** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
 function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
+  const nameFor = useNameFor();
+  /** Your own and your crew's real names, even when they're private to strangers. */
+  const named = (l: Props['layer']) =>
+    l && {
+      ...l,
+      holder: l.holder && { ...l.holder, displayName: nameFor(l.holder.userId, l.holder.displayName) },
+      standings: l.standings.map((s) => ({ ...s, displayName: nameFor(s.userId, s.displayName) })),
+    };
   if (wall.setStatus === 'stripped') return <p data-race className="text-[15px] leading-[1.4]">Stripped for a new set.</p>;
   if (wall.setStatus === 'fresh') {
     return (
@@ -89,7 +98,7 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
       </p>
     );
   }
-  const { parts } = raceSentence(layer, viewer, perSend, tier, area?.name);
+  const { parts } = raceSentence(named(layer), viewer, perSend, tier, area?.name);
   return (
     <p data-race className="text-[15px] leading-[1.4] tabular-nums">
       {parts.map((p, i) => (

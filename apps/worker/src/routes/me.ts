@@ -30,7 +30,7 @@ meRoutes.get('/', async (c) => {
   const slug = c.req.query('gym') ?? DEFAULT_GYM;
   if (!isGymSlug(slug)) return c.json({ error: 'gym_not_found' }, 404);
   const gym = await db.prepare('SELECT id, slug, timezone, config_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
-  const [tier, kaya, crew] = await Promise.all([
+  const [tier, kaya, crew, privacy] = await Promise.all([
     db
       .prepare(
         'SELECT t.tier, t.provisional FROM player_tiers t JOIN gyms g ON g.id = t.gym_id WHERE t.user_id = ? AND g.slug = ?',
@@ -42,6 +42,7 @@ meRoutes.get('/', async (c) => {
       .bind(u.id)
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
+    db.prepare('SELECT show_name FROM players WHERE id = ?').bind(u.id).first<{ show_name: number }>(),
   ]);
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
@@ -59,6 +60,7 @@ meRoutes.get('/', async (c) => {
     tier: tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE', provisional: true },
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
+    showName: privacy?.show_name !== 0,
     grade,
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
   };

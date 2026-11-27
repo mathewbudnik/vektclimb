@@ -1,8 +1,9 @@
-// Settings: change your display name, download everything VEKT stores about you.
+// Settings: change your display name, hide it from strangers, download everything VEKT stores about you.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { Icon } from '../design/icons';
+import { postPrivacy } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { Lede } from './Stage';
 
@@ -74,6 +75,59 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
         Save
       </button>
     </form>
+  );
+}
+
+function PrivacyToggle({ showName }: { showName: boolean }) {
+  const refresh = useRefreshMe();
+  const [on, setOn] = useState(showName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function toggle() {
+    const next = !on;
+    setOn(next); // optimistic
+    setBusy(true);
+    setError('');
+    try {
+      await postPrivacy(next);
+      await refresh();
+    } catch {
+      setOn(!next);
+      setError('Couldn’t save. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <span id="privacy-label" className="text-[17px] font-medium">
+          Show my name to everyone
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-labelledby="privacy-label"
+          disabled={busy}
+          onClick={() => void toggle()}
+          className={`vekt-press relative h-7 w-12 shrink-0 rounded-full border border-fg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-fg' : 'bg-transparent'}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute top-0.5 left-0.5 size-5 rounded-full transition-transform ${on ? 'translate-x-5 bg-bg' : 'bg-fg'}`}
+          />
+        </button>
+      </div>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">
+        When off, people outside your crew see &quot;A climber&quot;. Your sends count the same.
+      </p>
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {error}
+      </p>
+    </div>
   );
 }
 
@@ -152,6 +206,9 @@ export function SettingsScreen() {
       <div className="flex flex-col gap-6 px-4 py-6 lg:max-w-[720px] lg:px-8 lg:py-10">
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
+        </Section>
+        <Section title="Privacy">
+          <PrivacyToggle showName={me.data.showName} />
         </Section>
         <Section title="Your data">
           <Download />

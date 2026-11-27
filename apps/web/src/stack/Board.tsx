@@ -5,6 +5,7 @@ import { countdown } from '@vekt/engine';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { DivisionCrest } from './DivisionCrest';
+import { useNameFor } from '../safety/useNameFor';
 import { zoneOf } from './model';
 
 type Props = {
@@ -32,6 +33,7 @@ function Grade({ grade }: { grade: GradeBadge }) {
 }
 
 function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: boolean; week: 'this' | 'last' }) {
+  const nameFor = useNameFor();
   const medal = row.rank <= 3 ? MEDAL[row.rank - 1] : undefined;
   const badgeFloor = row.maxFloor ?? floor;
   return (
@@ -48,7 +50,7 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
           <DivisionCrest floor={badgeFloor} size={26} animated={false} />
-          <span className="truncate text-[16px] font-semibold">{me ? `${row.displayName} (you)` : row.displayName}</span>
+          <span className="truncate text-[16px] font-semibold">{me ? `${nameFor(row.userId, row.displayName)} (you)` : nameFor(row.userId, row.displayName)}</span>
         </span>
         <span className="flex flex-wrap items-baseline gap-x-3">
           <Grade grade={row.grade} />
@@ -85,6 +87,7 @@ function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string })
 }
 
 export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Props) {
+  const nameFor = useNameFor();
   const { floors, floor, rows, up, down, tierCounts } = board;
   const meta = divisionMeta(floor);
   const floorPop = tierCounts?.[floor];
@@ -176,7 +179,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
                 <Row row={r} floor={floor} me={me} week={week} />
                 {me && week === 'this' && ahead && (
                   <p data-pass className="-mt-1.5 pb-2 pl-12 text-[13px] text-fg-muted">
-                    {ahead.veks - r.veks + 1} veks to pass {ahead.displayName}
+                    {ahead.veks - r.veks + 1} veks to pass {nameFor(ahead.userId, ahead.displayName)}
                   </p>
                 )}
               </li>

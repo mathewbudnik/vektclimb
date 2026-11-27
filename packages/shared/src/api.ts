@@ -190,6 +190,8 @@ export const MeSchema = z.object({
   tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
   kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
   crewId: z.string().nullable(),
+  /** false = private mode: strangers see "A climber" instead of the display name. */
+  showName: z.boolean().default(true),
   grade: GradeBadgeSchema,
   /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
   gradeSeen: GradeBadgeSchema.nullable().default(null),
