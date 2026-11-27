@@ -1,6 +1,6 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
-import { buildIsoPrism, isoProject, snapToParts, type IsoWall, type Pt } from '@vekt/geometry';
+import { buildIsoPrism, isoProject, joinSeams, snapToParts, type IsoWall, type Pt } from '@vekt/geometry';
 import { SCOUT_CAP, GymSlugSchema, type ClimbScoutDTO, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
 import { getAuth } from '../auth';
 import type { Env } from '../index';
@@ -158,14 +158,20 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
     db.prepare(CLIMBS_SQL).bind(gym.id).all<ClimbRow>(),
     viewerId ? viewerScouting(db, gym.id, viewerId, Date.now()) : null,
   ]);
-  const walls: GymWall[] = [];
-  for (const w of wallRows.results) {
+  const rows = wallRows.results.flatMap((w) => {
     const polyline = JSON.parse(w.polyline_json) as Pt[];
     if (!Array.isArray(polyline) || polyline.length < 2) {
       // One bad outline must not take the whole map down.
       console.warn(`gym ${gym.slug}: skipping wall ${w.id}, polyline has ${polyline?.length ?? 0} points`);
-      continue;
+      return [];
     }
+    return [{ w, polyline }];
+  });
+  // Touching walls meet flush instead of stepping where their outlines miss by a few tenths.
+  const joined = joinSeams(rows.map((r) => r.polyline));
+  const walls: GymWall[] = [];
+  for (const [k, { w }] of rows.entries()) {
+    const polyline = joined[k]!;
     const parts = parseParts(w, gym.slug);
     const iso = JSON.parse(w.iso_geometry_json) as IsoWall;
     walls.push({

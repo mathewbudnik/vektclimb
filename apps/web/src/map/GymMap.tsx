@@ -11,7 +11,7 @@ import { Compass, northDeg } from './Compass';
 import { FloorLines } from './FloorLines';
 import { FloorZones } from './FloorZones';
 import { IsoWall } from './IsoWall';
-import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
+import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { BandScreens, COLOR, PrintPatterns as PrintPatternsRaw, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
@@ -268,7 +268,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const [size, setSize] = useState<[number, number] | null>(null);
   /** The view the SVG is drawn at, and the angle it was projected at. Mid-gesture the stages move by CSS transform instead. */
   const [committed, setCommitted] = useState<View | null>(null);
-  const [angle, setAngle] = useState(DEFAULT_ANGLE);
+  const home = openingAngle(payload.gym.slug);
+  const [angle, setAngle] = useState(home);
   /** True while the map is turning: labels sit out until it settles. */
   const [turning, setTurning] = useState(false);
   const drawn = useRef<{ view: View; angle: number } | null>(null);
@@ -445,6 +446,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     },
     enabled: !tv,
     reduced,
+    home,
   });
 
   useLayoutEffect(() => {
@@ -461,7 +463,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // Fit the whole floor whenever the viewport size changes, at whatever angle the map is turned to.
   useLayoutEffect(() => {
     if (!size) return;
-    const a = drawn.current?.angle ?? DEFAULT_ANGLE;
+    const a = drawn.current?.angle ?? home;
     handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, a, size));
   }, [size, payload, tv, handle, reserve > 0]);
 
@@ -917,6 +919,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       )}
       {!tv && <Compass angle={angle} onReset={resetAngle} arrowRef={arrowRef} />}
       {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-end px-4 lg:px-8">
+        <span className="mr-auto hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to turn · Shift-drag to move</span>
         {territory && <MapKey />}
         <button
           type="button"

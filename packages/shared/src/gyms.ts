@@ -14,6 +14,8 @@ export interface GymInfo {
   playable: boolean;
   /** Plastic wall ids hidden from VEKT. Found with `npx tsx tools/plastic-snapshot.ts --gym <slug> --list-walls`, 2026-11-27. */
   excludeWallIds: string[];
+  /** The map's opening angle, in 45° steps clockwise from the shared default (negative turns the other way). Each flat top-down view is 2 steps apart; -2 matches Plastic's plan. */
+  mapTurns: number;
 }
 
 // Coordinates: Silver Street is copied from GYM_META in apps/worker/src/db/snapshot.ts.
@@ -31,6 +33,7 @@ export const GYMS: readonly GymInfo[] = [
     disciplines: ['boulder'],
     playable: true,
     excludeWallIds: [],
+    mapTurns: 0,
   },
   {
     slug: 'memorial',
@@ -42,6 +45,9 @@ export const GYMS: readonly GymInfo[] = [
     disciplines: ['boulder'],
     playable: true,
     excludeWallIds: ['9589'], // kaya grade list
+    // One step clockwise from Plastic's plan (-2). Memorial's walls run square to the plan, so a square view looks
+    // straight along half of them and they draw edge-on; the diagonal shows every wall face (owner 2026-11-27).
+    mapTurns: -1,
   },
   {
     slug: 'katy',
@@ -53,6 +59,7 @@ export const GYMS: readonly GymInfo[] = [
     disciplines: ['boulder', 'rope'],
     playable: false, // until a later plan imports Katy from Plastic
     excludeWallIds: ['4033', '4453', '4454', '4450'], // Speed Wall, Left Horseshoe, Right Horseshoe, The O.I.
+    mapTurns: 0,
   },
 ];
 

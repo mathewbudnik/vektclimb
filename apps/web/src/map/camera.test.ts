@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { clampCamera, fitTo, hold, nearestTurn, snapAngle, viewOf, type Camera } from './camera';
+import { DEFAULT_ANGLE, clampCamera, fitTo, hold, nearestTurn, openingAngle, snapAngle, viewOf, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -100,5 +100,15 @@ describe('fitTo', () => {
         expect(sy * v.k + v.y).toBeLessThanOrEqual(SCREEN[1] - pad + 1e-6);
       }
     }
+  });
+});
+
+describe('openingAngle', () => {
+  it('opens Silver Street at the default and Memorial on the diagonal next to the Plastic plan', () => {
+    expect(openingAngle('sst')).toBe(DEFAULT_ANGLE);
+    expect(openingAngle('memorial')).toBeCloseTo(DEFAULT_ANGLE - Math.PI / 4);
+  });
+  it('opens an unknown gym at the default', () => {
+    expect(openingAngle('nowhere')).toBe(DEFAULT_ANGLE);
   });
 });

@@ -3,7 +3,7 @@
 // to `paint` on every change; nothing here touches React state, so a gesture costs no render of its own.
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { DEFAULT_ANGLE, SNAP, clampCamera, hold, nearestTurn, planUnder, snapAngle, type Camera } from './camera';
+import { SNAP, clampCamera, hold, nearestTurn, planUnder, snapAngle, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 export type CameraHandle = {
@@ -27,10 +27,12 @@ type Options = {
   onTap: (wallId: string | null) => void;
   enabled: boolean;
   reduced: boolean;
+  /** The gym's opening angle, which the compass returns to. */
+  home: number;
 };
 
 const SLOP = 6;
-const TURN_PER_PX = 0.008; // Shift+drag
+const TURN_PER_PX = 0.008; // a mouse drag
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 30;
 export const SNAP_MS = 0.28;
@@ -39,7 +41,7 @@ const wrapPi = (d: number) => d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
 export function useCamera(options: Options) {
   const o = useRef(options);
   o.current = options;
-  const cam = useRef<Camera>({ cx: 500, cy: 300, k: 1, angle: DEFAULT_ANGLE });
+  const cam = useRef<Camera>({ cx: 500, cy: 300, k: 1, angle: options.home });
   const tw = useRef<gsap.core.Tween | null>(null);
   /** The end of the tween in flight, while there is one. */
   const target = useRef<Camera | null>(null);
@@ -174,7 +176,8 @@ export function useCamera(options: Options) {
       s.moved = false;
       s.start = local(e);
       s.downEl = e.target as Element;
-      s.turnDrag = e.shiftKey && e.pointerType === 'mouse';
+      // A mouse drag looks around, like the helix; Shift+drag moves the map. Touch keeps drag to move, twist to turn.
+      s.turnDrag = e.pointerType === 'mouse' && !e.shiftKey;
     }
     if (s.pointers.size === 2) {
       const [a, b] = [...s.pointers.values()] as [Pt, Pt];
@@ -252,7 +255,7 @@ export function useCamera(options: Options) {
   };
 
   /** The compass: back to the opening angle. */
-  const resetAngle = () => handle.tween(clampNow({ ...cam.current, angle: DEFAULT_ANGLE }), { duration: SNAP_MS, ease: 'power2.inOut' });
+  const resetAngle = () => handle.tween(clampNow({ ...cam.current, angle: o.current.home }), { duration: SNAP_MS, ease: 'power2.inOut' });
 
   // The wheel listener registers once (it must be non-passive, so it can't be a React prop). Its
   // settle timer survives re-renders, so a render mid-zoom can't cancel the commit.

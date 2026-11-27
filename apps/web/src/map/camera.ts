@@ -2,6 +2,7 @@
 // of the screen; `k` is the zoom and `angle` the turn. Plan space does not move when the map turns,
 // so a turn, a zoom and a pan all compose without drift.
 import { projector, type View3 } from '@vekt/geometry';
+import { gymInfo, isGymSlug } from '@vekt/shared';
 import { planAt, type Box, type Pt, type View } from './model';
 
 export type Camera = { cx: number; cy: number; k: number; angle: number };
@@ -9,6 +10,9 @@ export type Camera = { cx: number; cy: number; k: number; angle: number };
 export const SNAP = Math.PI / 4;
 /** The angle the map opens at, and the compass returns to. */
 export const DEFAULT_ANGLE = Math.PI / 4;
+
+/** A gym's opening angle: the default turned by its `mapTurns` (45° steps clockwise). Unknown gyms open at the default. */
+export const openingAngle = (slug: string): number => (isGymSlug(slug) ? DEFAULT_ANGLE + gymInfo(slug).mapTurns * SNAP : DEFAULT_ANGLE);
 /** Zoom stops once one wall of this many plan units fills the short side of the screen. */
 const WALL_UNITS = 60;
 

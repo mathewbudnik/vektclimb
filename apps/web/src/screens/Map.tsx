@@ -18,6 +18,7 @@ import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
+import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
@@ -250,7 +251,7 @@ export function MapScreen() {
       </div>
     );
   else if (payload.walls.length === 0) {
-    const floor = floorFromLines(payload.gym.name, payload.gym.floorLines);
+    const floor = floorFromLines(payload.gym.name, payload.gym.floorLines, openingAngle(payload.gym.slug));
     body = (
       <div className="relative h-full overflow-hidden">
         {floor && <FloorOnly floor={floor} />}
@@ -273,6 +274,7 @@ export function MapScreen() {
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
         <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide}>
         <GymMap
+          key={payload.gym.slug}
           payload={payload}
           layers={layers}
           flips={flips}

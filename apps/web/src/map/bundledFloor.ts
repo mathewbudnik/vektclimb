@@ -3,7 +3,7 @@
 // data/snapshots/sst-2026-11-22.{floor,zones}.json and the payload's own geometry, rounded to 0.1.
 import type { Pt } from './model';
 
-export type BundledFloor = { name: string; plate: { x0: number; y0: number; x1: number; y1: number }; world: [number, number, number, number]; lines: Pt[][]; zones: Pt[][] };
+export type BundledFloor = { name: string; plate: { x0: number; y0: number; x1: number; y1: number }; world: [number, number, number, number]; lines: Pt[][]; zones: Pt[][]; /** Drawn at this angle; the shared default when absent. */ angle?: number };
 
 export const BUNDLED_FLOOR: BundledFloor = {
   name: "Momentum Silver Street",

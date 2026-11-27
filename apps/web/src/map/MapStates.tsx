@@ -12,7 +12,7 @@ export { BUNDLED_FLOOR };
 export const bundledFloorFor = (slug: string): BundledFloor | null => (slug === 'sst' ? BUNDLED_FLOOR : null);
 
 /** A floor from a payload's traced outlines alone (no walls to size it by): the plate snaps to the grid around them. */
-export function floorFromLines(name: string, lines: Pt[][]): BundledFloor | null {
+export function floorFromLines(name: string, lines: Pt[][], angle = DEFAULT_ANGLE): BundledFloor | null {
   const all = lines.flat();
   if (all.length === 0) return null;
   const xs = all.map((p) => p[0]);
@@ -23,10 +23,10 @@ export function floorFromLines(name: string, lines: Pt[][]): BundledFloor | null
     x1: Math.ceil((Math.max(...xs) + 12) / GRID) * GRID,
     y1: Math.ceil((Math.max(...ys) + 12) / GRID) * GRID,
   };
-  const at = project({ angle: DEFAULT_ANGLE });
+  const at = project({ angle });
   const c = [[plate.x0, plate.y0], [plate.x1, plate.y0], [plate.x1, plate.y1], [plate.x0, plate.y1]].flatMap(([x, y]) => [at(x!, y!), at(x!, y!, 40)]);
   const world: BundledFloor['world'] = [Math.min(...c.map((p) => p[0])) - 16, Math.min(...c.map((p) => p[1])) - 24, Math.max(...c.map((p) => p[0])) + 16, Math.max(...c.map((p) => p[1])) + 16];
-  return { name, plate, world, lines, zones: [] };
+  return { name, plate, world, lines, zones: [], angle };
 }
 
 /** The same phone sheet the loaded map keeps the gym clear of. */
@@ -56,7 +56,7 @@ export function FloorOnly({ floor }: { floor: BundledFloor }) {
         <svg className="absolute inset-0 size-full overflow-visible" style={{ ['--ik' as string]: String(1 / view.k) }}>
           <MapPatterns k={view.k} />
           <g transform={transformOf(view)}>
-            <FloorLayer floor={floor.plate} lines={floor.lines} walls={zones} emphasis={emphasis} dimmed={false} areaDim={false} angle={Math.PI / 4} liveRef={liveRef} />
+            <FloorLayer floor={floor.plate} lines={floor.lines} walls={zones} emphasis={emphasis} dimmed={false} areaDim={false} angle={floor.angle ?? DEFAULT_ANGLE} liveRef={liveRef} />
           </g>
         </svg>
       )}

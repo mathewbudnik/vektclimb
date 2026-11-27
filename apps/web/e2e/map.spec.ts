@@ -511,21 +511,40 @@ test('wall lift stays inside the frame budget at 4× CPU throttle', async ({ pag
   expect(avg).toBeLessThan(16);
 });
 
-test('dragging pans the map without selecting a wall', async ({ page }) => {
+test('shift-dragging pans the map without selecting a wall', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   const before = await drawnView(page);
   const p = await wallPoint(page, bigWall().id);
+  await page.keyboard.down('Shift');
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
   await page.mouse.move(p.x - 40, p.y + 30, { steps: 6 });
   await page.mouse.up();
+  await page.keyboard.up('Shift');
   await expect.poll(() => drawnView(page)).not.toBe(before);
+  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', '45');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('a drag that starts on a wall pans and does not select', async ({ page }) => {
+test('a mouse drag turns the map, like the helix', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  const vp = page.locator('[data-map-viewport]');
+  await expect(vp).toHaveAttribute('data-angle', '45');
+  const box = (await vp.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 110, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(vp).toHaveAttribute('data-angle', '90');
+  await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a shift-drag that starts on a wall pans and does not select', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
@@ -533,10 +552,12 @@ test('a drag that starts on a wall pans and does not select', async ({ page }) =
   const before = await drawnView(page);
   const p = await wallHitPoint(page, bigWall().id);
   expect(p).not.toBeNull();
+  await page.keyboard.down('Shift');
   await page.mouse.move(p!.x, p!.y);
   await page.mouse.down();
   await page.mouse.move(p!.x - 50, p!.y + 20, { steps: 6 });
   await page.mouse.up();
+  await page.keyboard.up('Shift');
   await expect.poll(() => drawnView(page)).not.toBe(before);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
