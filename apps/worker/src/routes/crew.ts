@@ -16,6 +16,7 @@ import {
 } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
+import { blockedWith } from '../blocks';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
 import { crewViewNames, publicCrewNames } from '../names';
@@ -168,6 +169,11 @@ crewRoutes.post('/join', async (c) => {
   if (!(await takeAttempt(db, player.id, Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   const crew = await db.prepare('SELECT id FROM crews WHERE invite_code = ?').bind(parsed.data.inviteCode).first<{ id: string }>();
   if (!crew) return c.json({ error: 'invite_not_found' }, 404);
+  const blocked = await blockedWith(db, player.id);
+  if (blocked.size > 0) {
+    const { results: members } = await db.prepare('SELECT user_id FROM crew_members WHERE crew_id = ?').bind(crew.id).all<{ user_id: string }>();
+    if (members.some((m) => blocked.has(m.user_id))) return c.json({ error: 'blocked' }, 403);
+  }
   // The count and the insert are one statement, so two joins can't both take the last seat.
   try {
     const r = await db
@@ -203,7 +209,10 @@ crewRoutes.post('/leave', async (c) => {
 
 type FeedRow = { id: string; user_id: string; label: string; at: number; wall: string };
 
+/** Sends, banners and FAs of these members, with reactions. Anyone blockedWith `me` is left out, as author and as reactor. */
 async function feedFor(db: D1Database, memberIds: string[], names: Map<string, string>, me: string, now: number): Promise<CrewFeedItem[]> {
+  const blocked = await blockedWith(db, me);
+  memberIds = memberIds.filter((id) => !blocked.has(id));
   const since = now - FEED_DAYS * DAY_MS;
   const ids = placeholders(memberIds.length);
   const [asc, ban, fa] = await Promise.all([
@@ -251,7 +260,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
     const counts = Object.fromEntries(REACTION_KINDS.map((k) => [k, 0])) as Record<ReactionKind, number>;
     const mine: ReactionKind[] = [];
     for (const r of rx) {
-      if (r.target_type !== i.targetType || r.target_id !== i.id) continue;
+      if (r.target_type !== i.targetType || r.target_id !== i.id || blocked.has(r.user_id)) continue;
       counts[r.kind]++;
       if (r.user_id === me) mine.push(r.kind);
     }

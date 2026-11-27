@@ -81,11 +81,13 @@ inboxRoutes.get('/', async (c) => {
          JOIN players p ON p.id = m.user_id
          JOIN ascents a ON a.user_id = m.user_id
          JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-         WHERE mine.user_id = ? AND a.is_repeat = 0 AND a.counts_for_territory = 1
-           AND (a.hold_until IS NULL OR a.hold_until <= ?) AND a.logged_at > ? AND a.logged_at <= ?
-         ORDER BY a.logged_at DESC LIMIT ?`,
+         WHERE mine.user_id = ?1 AND a.is_repeat = 0 AND a.counts_for_territory = 1
+           AND (a.hold_until IS NULL OR a.hold_until <= ?2) AND a.logged_at > ?3 AND a.logged_at <= ?2
+           -- A crewmate either one blocked stays in the crew, but their sends leave this inbox.
+           AND m.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+         ORDER BY a.logged_at DESC LIMIT ?4`,
       )
-      .bind(player.id, now, since, now, MAX_ITEMS)
+      .bind(player.id, now, since, MAX_ITEMS)
       .all<SendRow>(),
     Promise.all(gymRows.map((g) => unitNames(db, g.id))).then((maps) => new Map(maps.flatMap((m) => [...m]))),
   ]);

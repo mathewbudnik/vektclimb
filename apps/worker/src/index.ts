@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import pkg from '../package.json';
 import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
 import { GymRoom } from './gym-room';
+import { blockRoutes } from './routes/blocks';
 import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
@@ -56,6 +57,7 @@ app.route('/api/fa-name', faRoutes);
 app.route('/api/recap', recapRoutes);
 app.route('/api/crews', crewRoutes);
 app.route('/api/reactions', reactionRoutes);
+app.route('/api/blocks', blockRoutes);
 app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
 

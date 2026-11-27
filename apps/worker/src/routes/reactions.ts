@@ -3,6 +3,7 @@
 import { ReactionSchema } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
+import { blockedWith } from '../blocks';
 import type { Env } from '../index';
 
 export const reactionRoutes = new Hono<{ Bindings: Env }>();
@@ -33,6 +34,7 @@ reactionRoutes.post('/', async (c) => {
       .first();
     if (!mate) return c.json({ error: 'target_not_found' }, 404);
   }
+  if ((await blockedWith(db, player.id)).has(owner.user_id)) return c.json({ error: 'blocked' }, 403);
 
   const removed = await db
     .prepare('DELETE FROM reactions WHERE user_id = ? AND target_type = ? AND target_id = ? AND kind = ?')
