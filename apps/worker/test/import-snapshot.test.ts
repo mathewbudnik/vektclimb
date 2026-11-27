@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
 import { buildIsoWall, regionsFromGeometry } from '@vekt/geometry';
-import { buildSeedSql, spatialOrder, validFloorLines, validParts, validZone, type Snapshot } from '../src/db/snapshot';
+import { GYMS } from '@vekt/shared';
+import { GYM_META, buildSeedSql, spatialOrder, validFloorLines, validParts, validZone, type Snapshot } from '../src/db/snapshot';
 import mini from './fixtures/mini-snapshot.json';
 
 const snap = mini as unknown as Snapshot;
@@ -278,5 +279,42 @@ describe('floor lines and wall parts', () => {
     expect(validFloorLines([[[0, 0], [1, 1]]])).not.toBeNull();
     expect(validFloorLines([[[0, 0]]])).toBeNull();
     expect(validFloorLines({})).toBeNull();
+  });
+});
+
+describe('multi-gym seed', () => {
+  const memorial: Snapshot = {
+    ...snap,
+    gym: { ...snap.gym, slug: 'memorial', sourceSlug: 'momentummemorialcity', name: 'Momentum Memorial City' },
+    walls: snap.walls.map((w, i) => ({ ...w, sourceId: String(9001 + i), name: 'Zone 1' })),
+    climbs: [],
+  };
+
+  it('memorial seed leaves sst walls alone', () => {
+    const sql = buildSeedSql(memorial);
+    const deletes = sql.split('\n').filter((line) => line.startsWith('DELETE FROM') && !line.startsWith('DELETE FROM seed_guard'));
+    expect(deletes.length).toBeGreaterThan(0);
+    for (const line of deletes) expect(line).toContain("slug = 'memorial'");
+
+    const db = freshDb();
+    seed(db, buildSeedSql(snap));
+    seed(db, sql);
+    expect(all(db, 'select count(*) n from gyms')[0]!.n).toBe(2);
+    expect(all(db, "select count(*) n from walls where gym_id = 'sst'")[0]!.n).toBe(2);
+    expect(all(db, "select id from walls where gym_id = 'memorial' order by id").map((r) => r.id)).toEqual([
+      'memorial-w9001',
+      'memorial-w9002',
+    ]);
+  });
+
+  it('gym meta matches registry', () => {
+    for (const gym of GYMS) {
+      expect(GYM_META[gym.slug]!.lat).toBe(gym.lat);
+      expect(GYM_META[gym.slug]!.lng).toBe(gym.lng);
+    }
+  });
+
+  it('memorial hours', () => {
+    expect(GYM_META.memorial!.openHours.sat).toEqual(['08:00', '22:00']);
   });
 });

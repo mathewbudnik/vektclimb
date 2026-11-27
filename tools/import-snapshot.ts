@@ -1,5 +1,7 @@
-// Usage: npm run snapshot:import -- data/snapshots/<file>.json
-// SEED-ONLY. Writes apps/worker/seed/<slug>.sql and applies it to the remote D1 (vektclimb-db).
+// Usage: npm run snapshot:import -- data/snapshots/<file>.json --local
+// SEED-ONLY, LOCAL ONLY. Writes apps/worker/seed/<slug>.sql and applies it to the local D1
+// (vektclimb-db, the state `wrangler dev --local` uses). Remote seeding needs the owner's yes
+// and is not part of this tool.
 // The seed deletes and re-inserts the gym's walls/sets/climbs/regions, so it refuses to run
 // once any ascent exists for the gym (checked here first, and again by the seed_guard CHECK
 // inside the SQL). After play starts, gym data changes go through the live sync.
@@ -8,9 +10,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildSeedSql, type Snapshot } from '../apps/worker/src/db/snapshot';
 
-const file = process.argv[2];
+const args = process.argv.slice(2);
+const local = args.includes('--local');
+const file = args.find((arg) => !arg.startsWith('--'));
 if (!file) {
-  console.error('usage: npm run snapshot:import -- <snapshot.json>   (seed-only: refuses once ascents exist)');
+  console.error('usage: npm run snapshot:import -- <snapshot.json> --local   (seed-only: refuses once ascents exist)');
+  process.exit(1);
+}
+if (!local) {
+  console.error('refusing to seed without --local. Seeding the remote D1 needs the owner\'s yes.');
   process.exit(1);
 }
 
@@ -25,7 +33,7 @@ writeFileSync(`${workerDir}${seedFile}`, buildSeedSql(snap));
 console.log(`wrote apps/worker/${seedFile} (${snap.walls.length} walls, ${snap.climbs.length} climbs)`);
 
 const wrangler = (...args: string[]) =>
-  execFileSync('npx', ['wrangler', 'd1', 'execute', 'vektclimb-db', '--remote', ...args], {
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'vektclimb-db', '--local', ...args], {
     cwd: workerDir,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],

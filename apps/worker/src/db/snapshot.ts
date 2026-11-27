@@ -4,10 +4,11 @@
 // for the gym (seed_guard CHECK). After that, the live sync (upserts) owns gym data.
 // Pure: no I/O. The CLI lives in tools/import-snapshot.ts.
 import { DEFAULT_CONFIG, parseGrade } from '@vekt/engine';
+import type { GymSlug } from '@vekt/shared';
 import { buildIsoWall, distToSeg, isoProject, regionsFromGeometry, simplifyPolyline, type Part, type Pt } from '@vekt/geometry';
 
 export interface Snapshot {
-  gym: { slug: 'sst'; sourceSlug: string; name: string; capturedAt: string; frame: [number, number] };
+  gym: { slug: GymSlug; sourceSlug: string; name: string; capturedAt: string; frame: [number, number] };
   walls: { sourceId: string; name: string; setDate: string; labelAt: Pt; polyline: Pt[]; zone?: Pt[] | null; parts?: Part[] | null }[];
   /** Plastic's traced floor outlines (data/snapshots/<name>.floor.json `lines`); absent = none. */
   floorLines?: Pt[][] | null;
@@ -40,7 +41,9 @@ export interface GymMeta {
 
 // Public info, looked up 2026-11-22: momentumclimbing.com/silver-street (address, hours;
 // Sat/Sun 08:00–10:00 is members-only) and OpenStreetMap Nominatim (coordinates).
-export const GYM_META: Record<string, GymMeta> = {
+// Memorial and Katy hours and addresses: momentumclimbing.com/memorial and /katy, read 2026-11-27.
+// Memorial and Katy coordinates equal the shared registry (packages/shared/src/gyms.ts); a test asserts it.
+export const GYM_META: Record<GymSlug, GymMeta> = {
   sst: {
     address: '1401 Silver Street, Houston, TX 77007',
     timezone: 'America/Chicago',
@@ -52,6 +55,36 @@ export const GYM_META: Record<string, GymMeta> = {
       wed: ['06:00', '23:00'],
       thu: ['06:00', '23:00'],
       fri: ['06:00', '23:00'],
+      sat: ['08:00', '22:00'],
+      sun: ['08:00', '20:00'],
+    },
+  },
+  memorial: {
+    address: '10516 Katy Fwy, Suite C & D, Houston, TX 77043',
+    timezone: 'America/Chicago',
+    lat: 29.785187,
+    lng: -95.5588956,
+    openHours: {
+      mon: ['06:00', '23:00'],
+      tue: ['06:00', '23:00'],
+      wed: ['06:00', '23:00'],
+      thu: ['06:00', '23:00'],
+      fri: ['06:00', '23:00'],
+      sat: ['08:00', '22:00'],
+      sun: ['08:00', '20:00'],
+    },
+  },
+  katy: {
+    address: '25410 Katy Mills Parkway, Katy, TX 77494',
+    timezone: 'America/Chicago',
+    lat: 29.7751278,
+    lng: -95.8161609,
+    openHours: {
+      mon: ['08:00', '23:00'],
+      tue: ['08:00', '23:00'],
+      wed: ['08:00', '23:00'],
+      thu: ['08:00', '23:00'],
+      fri: ['08:00', '23:00'],
       sat: ['08:00', '22:00'],
       sun: ['08:00', '20:00'],
     },
