@@ -1,6 +1,7 @@
 // The map app-bar title: the gym's name with a caret. Opens a bottom sheet (a centred card on desktop) to switch gyms.
 import { GYMS, type GymSlug } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../design/icons';
 import { useGym } from './GymContext';
 
@@ -50,37 +51,40 @@ export function GymPicker() {
         <span className="truncate">{info.name}</span>
         <Icon name="caretDown" className="size-4 shrink-0" />
       </button>
-      {open && (
-        <div onClick={close} className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 font-normal lg:items-center">
-          <section
-            ref={sheet}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="gym-picker-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-bg px-4 pt-5 pb-4 text-left lg:rounded-2xl"
-          >
-            <h2 id="gym-picker-title" className="text-[22px] leading-[1.2] font-semibold">Choose your gym</h2>
-            <div role="radiogroup" aria-labelledby="gym-picker-title" className="mt-4 flex flex-col gap-2">
-              {GYMS.map((g) => {
-                const current = g.slug === slug;
-                return (
-                  <button
-                    key={g.slug}
-                    type="button"
-                    role="radio"
-                    aria-checked={current}
-                    onClick={() => choose(g.slug)}
-                    className="vekt-press flex min-h-11 w-full items-center justify-between rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold"
-                  >
-                    {g.name}
-                    {current && <Icon name="check" className="size-5" />}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        </div>
+      {open &&
+        // Portalled out so the sheet is not part of the page heading's accessible name.
+        createPortal(
+          <div onClick={close} className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 font-normal lg:items-center">
+            <section
+              ref={sheet}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="gym-picker-title"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-bg px-4 pt-5 pb-4 text-left lg:rounded-2xl"
+            >
+              <h2 id="gym-picker-title" className="text-[22px] leading-[1.2] font-semibold">Choose your gym</h2>
+              <div role="radiogroup" aria-labelledby="gym-picker-title" className="mt-4 flex flex-col gap-2">
+                {GYMS.map((g) => {
+                  const current = g.slug === slug;
+                  return (
+                    <button
+                      key={g.slug}
+                      type="button"
+                      role="radio"
+                      aria-checked={current}
+                      onClick={() => choose(g.slug)}
+                      className="vekt-press flex min-h-11 w-full items-center justify-between rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold"
+                    >
+                      {g.name}
+                      {current && <Icon name="check" className="size-5" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>,
+        document.body,
       )}
     </>
   );

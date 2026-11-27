@@ -83,3 +83,28 @@ const wall = (page: Page, name: string) => page.locator(`[data-layer="base"] [da
     await waitForMapReady(page);
     await expect(wall(page, 'Dome')).toHaveCount(1);
   });
+
+  test('picking a gym clears a stale ?gym= so reload keeps the pick', async ({ page }) => {
+    await serve(page);
+    await page.goto('/?gym=sst&keep=1');
+    await page.getByRole('button', { name: 'Gym: Silver Street, change' }).click();
+    await page.getByRole('radio', { name: 'Memorial City' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Memorial City');
+    await expect.poll(() => new URL(page.url()).searchParams.has('gym')).toBe(false);
+    expect(new URL(page.url()).searchParams.get('keep')).toBe('1');
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Memorial City');
+    expect(new URL(page.url()).searchParams.has('gym')).toBe(false);
+  });
+
+  test('the page heading names only the gym, sheet open or closed', async ({ page }) => {
+    await serve(page);
+    await page.goto('/');
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveAccessibleName('Gym: Silver Street, change');
+    await page.getByRole('button', { name: 'Gym: Silver Street, change' }).click();
+    await expect(page.getByRole('dialog', { name: 'Choose your gym' })).toBeVisible();
+    await expect(heading).toHaveAccessibleName('Gym: Silver Street, change');
+    await expect(heading.getByRole('dialog')).toHaveCount(0);
+  });
+
