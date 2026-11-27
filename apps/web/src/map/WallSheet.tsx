@@ -355,11 +355,14 @@ function SheetContent({
     setGym(near);
     onClose();
   }
-  // Warm the position so the wrong-gym check at LOG can read it without waiting.
-  useEffect(() => void getFix(), []);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const count = Object.values(marks).filter((s) => s !== 'idle').length;
+  // Ask for the position at the first mark (not on opening the sheet), so the wrong-gym check at LOG reads it from the cache.
+  const marked = count > 0;
+  useEffect(() => {
+    if (canLog && marked) void getFix();
+  }, [canLog, marked]);
 
   return (
     <>
