@@ -71,15 +71,15 @@ describe('crewMap scoring', () => {
   });
 
   it('the taper restarts after local midnight in the gym time zone', () => {
-    // Chicago is UTC-6 on 2026-11-27/28: 23:30 local is 05:30Z, 00:30 local is 06:30Z
-    const late = Date.UTC(2026, 10, 28, 5, 30);
-    const early = Date.UTC(2026, 10, 28, 6, 30);
-    const ascents = [send('u', 'w1', 'CORE', 0, late - 2 * H), send('u', 'w1', 'CORE', 0, late, { isRepeat: true }), send('u', 'w1', 'CORE', 0, early, { isRepeat: true })];
-    const { section } = build({ ascents, regions: one, now: early + H, timeZone: 'America/Chicago' });
-    expect(section('s1').standings[0]!.repeat).toBeCloseTo(60);
-    // the same two repeats on one UTC day taper
-    const utc = build({ ascents, regions: one, now: early + H, timeZone: 'UTC' });
-    expect(utc.section('s1').standings[0]!.repeat).toBeCloseTo(60);
+    // Chicago is UTC-6 here: local midnight of Nov 28 is 06:00Z. All four repeats fall on UTC Nov 28.
+    const at = (h: number, mi: number) => Date.UTC(2026, 10, 28, h, mi);
+    const repeats = [at(4, 30), at(5, 30), at(6, 30), at(7, 30)].map((when) => send('u', 'w1', 'CORE', 0, when, { isRepeat: true }));
+    const ascents = [send('u', 'w1', 'CORE', 0, at(3, 0)), ...repeats];
+    const now = at(9, 0);
+    const chicago = build({ ascents, regions: one, now, timeZone: 'America/Chicago' });
+    expect(chicago.section('s1').standings[0]!.repeat).toBeCloseTo(30 * (1 + 1 + 1 + 1));
+    const utc = build({ ascents, regions: one, now, timeZone: 'UTC' });
+    expect(utc.section('s1').standings[0]!.repeat).toBeCloseTo(30 * (1 + 1 + 0.7 + 0.5));
   });
 
   it('a repeat is scaled by the fade multiplier on that wall and tier', () => {
