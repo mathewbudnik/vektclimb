@@ -1,10 +1,11 @@
 // Divisions: the gym's weekly league (spec 2026-11-25). The nine league floors are 3D slabs of the
 // gym (Duolingo's league ladder); under them, the board for the floor in focus.
 import { DEFAULT_LEAGUE } from '@vekt/engine';
-import { divisionFrameStyle, divisionMeta } from '@vekt/shared';
+import { divisionFrameStyle, divisionMeta, type GymState, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
@@ -16,16 +17,38 @@ import { LEAGUE_KEY, markLeagueSeen, useLeague, usePrefetchFloors } from '../sta
 import { WeekResult } from '../stack/WeekResult';
 import { fetchGym } from './Map';
 
+async function fetchGymState(slug: string): Promise<GymState> {
+  const res = await fetch(`/api/gyms/${slug}/state`);
+  if (!res.ok) throw new Error(`state → ${res.status}`);
+  return (await res.json()) as GymState;
+}
+
 export function StackScreen() {
   const me = useMe();
+  const user = me.data ?? undefined;
   const { slug } = useGym();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: 1 });
+  const gymState = useQuery({ queryKey: ['gym-state', slug], queryFn: () => fetchGymState(slug), retry: 1, staleTime: 30_000 });
+  const crew = useCrew(Boolean(user?.crewId));
   const [picked, setPicked] = useState<number | null>(null);
   const [week, setWeek] = useState<'this' | 'last'>('this');
   const league = useLeague(picked, week);
   const data = league.data;
 
-  const user = me.data ?? undefined;
+  const layers = useMemo(() => {
+    const m = new Map<string, LayerStateDTO>();
+    for (const l of gymState.data?.layers ?? []) m.set(l.key, l);
+    return m;
+  }, [gymState.data]);
+  const viewer = useMemo(
+    () => ({
+      userId: user?.id ?? null,
+      crewUserIds: new Set([...(user ? [user.id] : []), ...(crew.data?.members.map((m) => m.userId) ?? [])]),
+      sideId: user ? (user.crewId ?? user.id) : null,
+      crewed: Boolean(user?.crewId),
+    }),
+    [user, crew.data],
+  );
   const signedOut = !me.isPending && !user;
   const floors = data?.floors ?? DEFAULT_LEAGUE.floors;
   const focus = picked ?? data?.floor ?? 0;
@@ -48,7 +71,7 @@ export function StackScreen() {
       <div className="absolute inset-0 flex flex-col overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
         <figure className="relative h-[320px] shrink-0 lg:order-2 lg:col-span-7 lg:col-start-6 lg:h-auto">
           {gym.data ? (
-            <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} />
+            <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} />
           ) : (
             <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy={gym.isPending || undefined}>
               {gym.isError ? 'Signal lost. Retry from Map.' : 'Drawing the floors.'}
@@ -89,7 +112,7 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
     if (out) r.scrollTo({ left: Math.max(0, el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2), behavior: 'auto' });
   }, [focus]);
   return (
-    <div ref={row} role="group" aria-label="League floors" className="-mx-4 mb-4 flex gap-1 overflow-x-auto px-4 lg:-mx-1 lg:gap-0 lg:px-1">
+    <div ref={row} role="group" aria-label="League floors" className="-mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0">
       {floors.map((name, i) => {
         const on = i === focus;
         const meta = divisionMeta(i);

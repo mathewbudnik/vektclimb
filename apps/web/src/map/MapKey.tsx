@@ -1,10 +1,23 @@
 // The map's key: a small card over the map that says what the area markers mean. Opens from the Key
 // button beside Fit; a second tap, Escape, or a tap anywhere else closes it.
 import { useEffect, useRef, useState } from 'react';
-import { iconPaths, type IconName } from '../design/icons';
+import { VektGlyphContent, type IconName, type VektGlyphName, type VektSurface } from '../design/icons';
+
+const KEY_GLYPH: Partial<Record<IconName, VektGlyphName>> = {
+  sword: 'contested',
+  contested: 'contested',
+  hourglass: 'fading',
+  fading: 'fading',
+};
+
+const BADGE_SURFACE: Record<'c' | 'v' | 'open', VektSurface | undefined> = {
+  c: 'indigo',
+  v: 'coral',
+  open: undefined,
+};
 
 function Badge({ ink, icon }: { ink: 'c' | 'v' | 'open'; icon?: IconName }) {
-  const p = icon ? iconPaths(icon) : null;
+  const glyph = icon ? KEY_GLYPH[icon] : undefined;
   return (
     <svg viewBox="-16 -16 32 32" className="size-8 shrink-0" aria-hidden="true">
       {ink === 'open' ? (
@@ -12,11 +25,10 @@ function Badge({ ink, icon }: { ink: 'c' | 'v' | 'open'; icon?: IconName }) {
       ) : (
         <circle r={13} fill={ink === 'c' ? 'var(--ink-cobalt)' : 'var(--ink-vermilion)'} />
       )}
-      {p && (
-        <g transform="translate(-9 -9) scale(0.0703)" fill={ink === 'open' ? 'var(--fg)' : '#fff'}>
-          <path d={p.fill} opacity={0.3} />
-          <path d={p.line} />
-        </g>
+      {glyph && (
+        <svg x={-9} y={-9} width={18} height={18} viewBox="0 0 48 48" className="vk-svg" data-surface={BADGE_SURFACE[ink]}>
+          <VektGlyphContent name={glyph} />
+        </svg>
       )}
     </svg>
   );
@@ -26,8 +38,8 @@ const ROWS: { badge: Parameters<typeof Badge>[0]; title: string; text: string }[
   { badge: { ink: 'c' }, title: 'Indigo', text: 'You or your crew hold it' },
   { badge: { ink: 'v' }, title: 'Red', text: 'A rival holds it' },
   { badge: { ink: 'open' }, title: 'Dashed', text: 'Nobody holds it yet' },
-  { badge: { ink: 'open', icon: 'sword' }, title: 'Sword', text: 'Contested: someone is close to taking it' },
-  { badge: { ink: 'open', icon: 'hourglass' }, title: 'Hourglass', text: 'Fading: the hold is running out' },
+  { badge: { ink: 'open', icon: 'sword' }, title: 'Contested battle', text: 'Rivals are actively fighting to take it' },
+  { badge: { ink: 'open', icon: 'hourglass' }, title: 'Fading timer', text: 'Hold strength is draining — open to attack' },
 ];
 
 export function MapKey() {

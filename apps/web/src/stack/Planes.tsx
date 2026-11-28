@@ -1,24 +1,25 @@
-import { divisionMeta, type GymClimb, type GymPayload } from '@vekt/shared';
+import { divisionMeta, type GymClimb, type GymPayload, type LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { springEase, SPRING_S } from '../design/spring';
 import { FloorLines } from '../map/FloorLines';
-import { FloorZones } from '../map/FloorZones';
+import { FloorZones, type ZoneInk } from '../map/FloorZones';
 import { floorOf, project, worldAt } from '../map/geometry';
 import { MapPatterns } from '../map/GymMap';
 import { IsoWall } from '../map/IsoWall';
-import { type Pt } from '../map/model';
-import { COLOR, PrintPatterns, type Viewer } from '../map/print';
+import { type Pt, type TierName } from '../map/model';
+import { COLOR, PrintPatterns, inkFor, type Viewer } from '../map/print';
 import { placeWall } from '../map/viewWalls';
 import { DivisionCrest } from './DivisionCrest';
 
 /** The map turned a little off square, so each slab shows two sides and the stack reads in depth. */
 const VIEW = { angle: Math.PI / 8 };
 const SLAB = 14; // plane thickness, px: each division reads as a solid slab of the gym
-const GAP = 0.3; // resting gap between planes, as a share of plate height
-const FAN = 0.24; // extra gap opened above and below the focused plane
-const SHIFT = 0.018; // sideways drift per plane away from focus (the Z of the fan), share of width
+const GAP = 0.27; // resting gap between planes, as a share of plate height
+const FAN = 0.36; // extra gap opened above and below the focused plane
+const FOCUS_SCALE = 1.16; // selected division grows cleanly in place (Duolingo style)
+const REST_SCALE = 0.88; // unselected divisions shrink uniformly back into the stack
 const PHONE = 640;
 const LABEL_EM = 0.6; // generous average glyph width of the semibold labels, in ems
 const HIT = 44; // label hit zone height, px
@@ -56,23 +57,25 @@ function plateOf(gym: GymPayload) {
   };
 }
 
-type Layout = { s: number; fs: number; colW: number; plateW: number; plateH: number; baseX: number; baseY: number; g: number; e: number; dx: number };
+type Layout = { s: number; fs: number; colW: number; plateW: number; plateH: number; baseX: number; baseY: number; g: number; e: number };
 
 function layoutFor({ w, h }: Size, plate: { width: number; height: number; rise: number }, n: number, longest: number): Layout {
   const fs = w < PHONE ? 13 : 17;
-  const colW = Math.ceil(longest * fs * LABEL_EM) + 34; // longest floor name + prominent spine crest + margin
-  const pad = w < PHONE ? 4 : 16;
-  const aw = Math.max(80, w - colW - pad * 2);
-  // Width-bound or height-bound, whichever bites first; the fan needs n - 1 gaps + 2 extra gaps of room.
-  const sw = (aw * (1 - 2 * (n - 1) * SHIFT)) / plate.width;
-  const sh = (h - SLAB - pad * 2) / (plate.height * (1 + (n - 1) * GAP + 2 * FAN) + plate.rise);
+  const colW = Math.ceil(longest * fs * LABEL_EM) + (w < PHONE ? 30 : 38); // longest floor name + crest + scale headroom
+  const pad = w < PHONE ? 4 : 18;
+  const padL = Math.ceil(colW * (w < PHONE ? 1.12 : FOCUS_SCALE) + (w < PHONE ? 10 : 18));
+  const padR = w < PHONE ? 12 : 28;
+  const aw = Math.max(80, w - padL - padR);
+  // Width-bound or height-bound, whichever bites first; leave clean room for symmetric 1.16x growth.
+  const sw = (aw * 0.9) / plate.width;
+  const sh = (h - SLAB - pad * 2) / (plate.height * (1 + (n - 1) * GAP + 2 * FAN + 0.14) + plate.rise * FOCUS_SCALE);
   const s = Math.max(0.05, Math.min(sw, sh));
   const plateW = plate.width * s;
   const plateH = plate.height * s;
   const g = plateH * GAP;
   const e = plateH * FAN;
   const rise = plate.rise * s;
-  const used = rise + plateH + (n - 1) * g + 2 * e + SLAB;
+  const used = rise * 1.1 + plateH + (n - 1) * g + 2 * e + SLAB;
   return {
     s,
     fs,
@@ -81,17 +84,20 @@ function layoutFor({ w, h }: Size, plate: { width: number; height: number; rise:
     plateH,
     g,
     e,
-    dx: aw * SHIFT,
-    baseX: colW + pad + (aw - plateW) / 2,
-    baseY: (h - used) / 2 + rise + e + (n - 1) * g, // top of the bottom floor's plate at rest
+    baseX: padL + (aw - plateW) / 2,
+    baseY: (h - used) / 2 + rise * 1.08 + e + (n - 1) * g, // top of the bottom floor's plate at rest
   };
 }
 
-/** Where floor `t` (0 = the bottom) sits when `f` is focused: planes above rise, planes below sink. */
+/** Where floor `t` (0 = the bottom) sits when `f` is focused: aligned column, symmetric scale from own center. */
 function slotAt(L: Layout, t: number, f: number, collapsed = false) {
   const fan = collapsed ? 0 : t > f ? -L.e : t < f ? L.e : 0;
-  const drift = collapsed ? 0 : (t - f) * L.dx;
-  return { x: L.baseX + drift, y: L.baseY - t * (collapsed ? L.g * 0.25 : L.g) + fan };
+  return {
+    x: L.baseX,
+    y: L.baseY - t * (collapsed ? L.g * 0.25 : L.g) + fan,
+    scale: collapsed ? 1 : t === f ? FOCUS_SCALE : REST_SCALE,
+    transformOrigin: `${(L.plateW / 2).toFixed(1)}px ${(L.plateH / 2).toFixed(1)}px`,
+  };
 }
 
 type Props = {
@@ -104,9 +110,12 @@ type Props = {
   maxFloor: number;
   focus: number;
   onFocus: (floor: number) => void;
+  /** Live layer ownership & contested state across tiers, shown on each slab's gym map. */
+  layers?: Map<string, LayerStateDTO>;
+  viewer?: Viewer;
 };
 
-export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
+export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers, viewer = HOUSE }: Props) {
   const reduced = useReducedMotion() ?? false;
   const wrap = useRef<HTMLDivElement>(null);
   const slots = useRef<(SVGSVGElement | null)[]>([]);
@@ -147,30 +156,57 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
     gsap.killTweensOf(els);
     const place = (collapsed: boolean) => floors.forEach((_, i) => {
       const el = slots.current[i];
-      if (el) gsap.set(el, slotAt(L, i, f, collapsed));
+      if (!el) return;
+      const reachedFloor = i <= maxFloor;
+      gsap.set(el, {
+        ...slotAt(L, i, f, collapsed),
+        opacity: collapsed ? 1 : i === f ? 1 : reachedFloor ? 0.56 : 0.85,
+        filter: collapsed ? 'saturate(1)' : i === f ? 'saturate(1)' : 'saturate(0.16)',
+      });
     });
     const stop = () => void gsap.killTweensOf(els);
     const land = () => setInked(focus);
     if (reduced) {
       land();
       place(false);
-      if (prev && prev.L === L && prev.focus !== focus) gsap.fromTo(els, { opacity: 0.4 }, { opacity: 1, duration: 0.15, ease: 'none', overwrite: true });
-      else gsap.set(els, { opacity: 1 });
+      if (prev && prev.L === L && prev.focus !== focus) {
+        gsap.fromTo(
+          els,
+          { opacity: 0.3 },
+          {
+            opacity: (idx: number) => (idx === f ? 1 : idx <= maxFloor ? 0.56 : 0.85),
+            duration: 0.15,
+            ease: 'none',
+            overwrite: true,
+          },
+        );
+      }
       return stop;
     }
-    gsap.set(els, { opacity: 1 });
     if (prev && prev.L !== L) {
       land();
       place(false);
       return stop;
     }
     if (!prev) place(true);
+    setInked(focus);
     floors.forEach((_, i) => {
       const el = slots.current[i];
-      if (el) gsap.to(el, { ...slotAt(L, i, f), duration: SPRING_S, ease: springEase, delay: prev ? 0 : i * 0.04, overwrite: true, onComplete: i === focus ? land : undefined });
+      if (!el) return;
+      const reachedFloor = i <= maxFloor;
+      gsap.to(el, {
+        ...slotAt(L, i, f),
+        opacity: i === f ? 1 : reachedFloor ? 0.56 : 0.85,
+        filter: i === f ? 'saturate(1)' : 'saturate(0.16)',
+        duration: SPRING_S,
+        ease: springEase,
+        delay: prev ? 0 : i * 0.04,
+        overwrite: true,
+        onComplete: i === focus ? land : undefined,
+      });
     });
     return stop;
-  }, [L, focus, reduced, ready, floors, n]);
+  }, [L, focus, reduced, ready, floors, n, maxFloor]);
 
   const k = L.s;
   // The slab's visible sides, in plate units: an edge shows when its outward normal points down the screen.
@@ -188,7 +224,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
 
   // The walls exactly as the map draws them: faces, caps, the Arch's ribs and platform.
   const placed = useMemo(() => gym.walls.map((w) => placeWall(w, VIEW)).sort((a, b) => a.wall.prism.depth - b.wall.prism.depth), [gym]);
-  const geo = useMemo(() => ({ plate, sides, placed, k, colW: L.colW, fs: L.fs }), [plate, sides, placed, k, L.colW, L.fs]);
+  const geo = useMemo(() => ({ plate, sides, placed, k, colW: L.colW, fs: L.fs, g: L.g }), [plate, sides, placed, k, L.colW, L.fs, L.g]);
 
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden" role="group" aria-label="The league floors, stacked">
@@ -221,9 +257,9 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
           height={size.h}
           viewBox={`0 0 ${size.w} ${size.h}`}
           className="absolute top-0 left-0 block overflow-visible text-fg"
-          style={{ pointerEvents: 'none', willChange: 'transform' }}
+          style={{ pointerEvents: 'none', willChange: 'transform, opacity, filter', zIndex: i === focus ? 20 : i }}
         >
-          <Plane floor={i} name={name} current={i === focus} on={i === inked} mine={i === mine} reached={i <= maxFloor} geo={geo} onFocus={onFocus} />
+          <Plane floor={i} name={name} current={i === focus} on={i === inked} mine={i === mine} reached={i <= maxFloor} geo={geo} layers={layers} viewer={viewer} onFocus={onFocus} />
         </svg>
       ))}
     </div>
@@ -239,6 +275,7 @@ type Geo = {
   k: number;
   colW: number;
   fs: number;
+  g: number;
 };
 
 type PlaneProps = {
@@ -252,18 +289,23 @@ type PlaneProps = {
   /** False for floors above the viewer's highest: printed grey. */
   reached: boolean;
   geo: Geo;
+  layers?: Map<string, LayerStateDTO>;
+  viewer: Viewer;
   onFocus: (floor: number) => void;
 };
 
 const NO_EMPHASIS = new Map<string, 'hover' | 'muted'>();
+const EMPTY_LAYERS = new Map<string, LayerStateDTO>();
+const tierForFloor = (floor: number): TierName => (floor <= 2 ? 'BASE' : floor <= 4 ? 'CORE' : floor <= 6 ? 'PRIME' : 'APEX');
 
 /** One league floor: its crest & name on the spine, its tier-styled slab, gym floor, and walls. */
-const Plane = memo(function Plane({ floor, name, current, on, mine, reached, geo, onFocus }: PlaneProps) {
-  const { plate, k, colW, fs } = geo;
+const Plane = memo(function Plane({ floor, name, current, on, mine, reached, geo, layers, viewer, onFocus }: PlaneProps) {
+  const { plate, k, colW, fs, g } = geo;
   const meta = divisionMeta(floor);
   const crestSz = fs <= 13 ? 17 : 20;
   const stroke = on ? meta.accent : meta.rimDark;
   const leftY = plate.leftY * k;
+  const hitH = Math.min(HIT, Math.max(8, Math.floor(g * 0.78)));
   const spineX = -colW + 2;
   const keyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -283,7 +325,7 @@ const Plane = memo(function Plane({ floor, name, current, on, mine, reached, geo
       onClick={() => onFocus(floor)}
       onKeyDown={keyDown}
     >
-      <rect data-hit className="group-focus-visible:stroke-fg" strokeDasharray="3 3" x={-colW} y={leftY - 4 - HIT / 2} width={colW} height={HIT} fill="transparent" />
+      <rect data-hit className="group-focus-visible:stroke-fg" strokeDasharray="3 3" x={-colW} y={leftY - 8 - hitH / 2} width={colW} height={hitH} fill="transparent" />
       {/* Dimension leader from the spine to the plane's left corner, prominent tier crest + floor name above it. */}
       <polyline points={`${spineX},${leftY} 0,${leftY}`} fill="none" stroke={stroke} strokeWidth={on ? 1.8 : 1} opacity={on || reached ? 1 : 0.72} />
       <line x1={spineX} y1={leftY - 6} x2={spineX} y2={leftY + 6} stroke={meta.accent} strokeWidth={on ? 2.4 : 1.4} />
@@ -301,7 +343,7 @@ const Plane = memo(function Plane({ floor, name, current, on, mine, reached, geo
         {name}
       </text>
       {mine && <rect x={spineX + 10 + crestSz} y={leftY - 6} width={Math.round(name.length * fs * 0.56)} height="2" fill={COLOR.c} />}
-      <PlaneArt floor={floor} on={on} reached={reached} geo={geo} />
+      <PlaneArt floor={floor} on={on} reached={reached} geo={geo} layers={layers} viewer={viewer} />
     </g>
   );
 });
@@ -314,7 +356,7 @@ const HOUSE: Viewer = { userId: null, crewUserIds: new Set() };
  * The floor's drawing: every floor retains its signature Bronze->Alphane tier material at all times;
  * Spectre+ add rising particle & energy vector animations (zero CSS blur/drop-shadow).
  */
-const PlaneArt = memo(function PlaneArt({ floor, on, reached, geo }: Pick<PlaneProps, 'floor' | 'on' | 'reached' | 'geo'>) {
+const PlaneArt = memo(function PlaneArt({ floor, on, reached, geo, layers = EMPTY_LAYERS, viewer }: Pick<PlaneProps, 'floor' | 'on' | 'reached' | 'geo' | 'layers' | 'viewer'>) {
   const reduced = useReducedMotion() ?? false;
   const { plate, sides, placed, k } = geo;
   const meta = divisionMeta(floor);
@@ -467,19 +509,34 @@ const PlaneArt = memo(function PlaneArt({ floor, on, reached, geo }: Pick<PlaneP
       )}
 
       <g transform={inPlate}>
-        <g opacity={meta.dark ? 0.55 : on ? 1 : 0.72}>
-          <g clipPath="url(#plane-plate)">
-            <FloorLines lines={plate.lines} at={at} />
-          </g>
-          <FloorZones walls={placed.map((p) => p.wall)} emphasis={NO_EMPHASIS} at={at} />
-        </g>
-        <g opacity={on ? 1 : 0.85}>
-          {placed.map(({ wall, faces }) => (
-            <g key={wall.id} data-wall={wall.id}>
-              <IsoWall wall={wall} faces={faces} viewer={HOUSE} climbs={NO_CLIMBS} inTier={NO_TIER} tier="BASE" layer={undefined} mode="lift" />
-            </g>
-          ))}
-        </g>
+        {(() => {
+          const tier = tierForFloor(floor);
+          const layerFor = (wallId: string, regionId: string | null) =>
+            layers.get(`${wallId}:${tier}`) ?? (regionId ? layers.get(`${regionId}:${tier}`) : undefined);
+          const zoneInk = new Map<string, ZoneInk>();
+          for (const { wall } of placed) {
+            const l = layerFor(wall.id, wall.regionId);
+            const { top } = inkFor(wall.setStatus === 'turf' ? l : undefined, viewer);
+            if (top) zoneInk.set(wall.id, top);
+          }
+          return (
+            <>
+              <g opacity={meta.dark ? 0.58 : on ? 1 : 0.72}>
+                <g clipPath="url(#plane-plate)">
+                  <FloorLines lines={plate.lines} at={at} />
+                </g>
+                <FloorZones walls={placed.map((p) => p.wall)} emphasis={NO_EMPHASIS} zoneInk={zoneInk} at={at} />
+              </g>
+              <g opacity={on ? 1 : 0.85}>
+                {placed.map(({ wall, faces }) => (
+                  <g key={wall.id} data-wall={wall.id}>
+                    <IsoWall wall={wall} faces={faces} viewer={viewer} climbs={NO_CLIMBS} inTier={NO_TIER} tier={tier} layer={layerFor(wall.id, wall.regionId)} mode="lift" />
+                  </g>
+                ))}
+              </g>
+            </>
+          );
+        })()}
       </g>
     </g>
   );

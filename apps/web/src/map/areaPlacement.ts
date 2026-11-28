@@ -23,7 +23,7 @@ export const areaLabelWidth = (text: string, fontSize = AREA_FONT) => text.lengt
 
 const hit = (a: Box, b: Box, m = 0) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
 
-export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken: Box[]; fontSize?: number }): PlacedArea[] {
+export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken: Box[]; fontSize?: number; allowSidesAndBelow?: boolean }): PlacedArea[] {
   const f = o.fontSize ?? AREA_FONT;
   const line = Math.round(f * 1.4);
   const taken = [...o.taken];
@@ -33,9 +33,19 @@ export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken
   for (const it of order) {
     const [w, h] = it.size ?? [areaLabelWidth(it.text, f), line];
     const cx = (it.cluster[0] + it.cluster[2]) / 2;
+    const cy = (it.cluster[1] + it.cluster[3]) / 2;
     const spots: [number, number][] = [];
-    for (const lift of [3, 14, 28]) for (const dx of [0, -w / 2, w / 2, -w, w]) spots.push([cx + dx, it.cluster[1] - lift]);
-    // A marker that finds no air above its cluster may sit on the cluster itself (it has a paper halo).
+    for (const lift of [3, 14, 28, 42]) for (const dx of [0, -w / 2, w / 2, -w, w, -w * 1.45, w * 1.45]) spots.push([cx + dx, it.cluster[1] - lift]);
+    if (it.size && o.allowSidesAndBelow) {
+      spots.push(
+        [it.cluster[0] - w / 2 - 10, cy + h / 2],
+        [it.cluster[2] + w / 2 + 10, cy + h / 2],
+        [cx, it.cluster[3] + h + 8],
+        [cx - w, it.cluster[3] + h + 8],
+        [cx + w, it.cluster[3] + h + 8],
+      );
+    }
+    // A marker that finds no air around its cluster may sit on the cluster itself (it has a paper halo).
     if (it.size) for (const dx of [0, -w / 2, w / 2]) spots.push([cx + dx, (it.cluster[1] + it.cluster[3]) / 2 + h / 2]);
     for (const [x, bottom] of spots) {
       const box: Box = [x - w / 2, bottom - h, x + w / 2, bottom];

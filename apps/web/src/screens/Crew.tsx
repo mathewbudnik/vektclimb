@@ -9,6 +9,10 @@ import { sentenceCase } from '../profile/copy';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
 import { PersonMenu } from '../safety/PersonMenu';
+import { VektGlyph, type VektGlyphName } from '../design/icons';
+import { CardCustomizer, PlayerCard } from '../design/PlayerCard';
+import { findTitle, type StarterLoadout } from '../design/identityCatalog';
+import { starterLoadoutFor, useLoadout } from '../design/useLoadout';
 import { ApiError, createCrew, joinCrew, leaveCrew, postReaction, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 import { Lede } from './Stage';
@@ -146,7 +150,7 @@ function Code({ code }: { code: string }) {
               /* clipboard can be blocked; the code is on screen */
             }
           }}
-          className={action}
+          className="vekt-press inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4"
         >
           {copied ? 'Copied' : 'Copy'}
         </button>
@@ -168,9 +172,9 @@ function Leave() {
       </button>
     );
   return (
-    <div role="alertdialog" aria-label="Leave crew" data-leave-confirm className="flex flex-col gap-1 border-t border-fg pt-3">
+    <div role="alertdialog" aria-label="Leave crew" data-leave-confirm className="flex flex-col gap-2 border-t border-fg pt-3">
       <p className="text-[16px]">Leave this crew? The last one out closes it.</p>
-      <div className="flex gap-6">
+      <div className="flex gap-5">
         <button
           type="button"
           disabled={busy}
@@ -185,11 +189,11 @@ function Leave() {
               setBusy(false);
             }
           }}
-          className={action}
+          className={`${action} text-ink-vermilion-text`}
         >
           Leave crew
         </button>
-        <button type="button" onClick={() => setAsking(false)} className={`${action} font-normal`}>
+        <button type="button" onClick={() => setAsking(false)} className={action}>
           Stay
         </button>
       </div>
@@ -212,6 +216,12 @@ function describe(i: CrewFeedItem): string {
 }
 
 const KIND_LABEL: Record<ReactionKind, string> = { SEND: 'Send', BURL: 'Burl', CLEAN: 'Clean', RESPECT: 'Respect' };
+const KIND_GLYPH: Record<ReactionKind, VektGlyphName> = {
+  SEND: 'send',
+  BURL: 'attack',
+  CLEAN: 'clean',
+  RESPECT: 'respect',
+};
 
 function Reactions({ item }: { item: CrewFeedItem }) {
   const qc = useQueryClient();
@@ -255,8 +265,8 @@ function Reactions({ item }: { item: CrewFeedItem }) {
       </p>
     );
   return (
-    <div className="flex flex-col">
-      <div role="group" aria-label={`React to ${item.who}`} className="-ml-2 flex flex-wrap">
+    <div className="mt-1 flex flex-col">
+      <div role="group" aria-label={`React to ${item.who}`} className="flex flex-wrap items-center gap-0.5">
         {REACTION_KINDS.map((k) => {
           const on = item.mine.includes(k);
           return (
@@ -266,10 +276,13 @@ function Reactions({ item }: { item: CrewFeedItem }) {
               aria-pressed={on}
               data-reaction={k}
               onClick={() => void toggle(k)}
-              className={`vekt-press inline-flex min-h-11 min-w-11 items-center gap-1.5 px-2 text-[15px] underline underline-offset-4 ${on ? 'font-semibold decoration-2' : 'text-fg-muted decoration-hair-strong'}`}
+              className={`vekt-press inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[13px] transition-colors ${
+                on ? 'bg-indigo/10 font-bold text-indigo' : 'font-medium text-fg-muted hover:bg-fg/5 hover:text-fg'
+              }`}
             >
-              {KIND_LABEL[k]}
-              {item.counts[k] > 0 && <span className={`${num} inline-block`}>{item.counts[k]}</span>}
+              <VektGlyph name={KIND_GLYPH[k]} size={14} />
+              <span>{KIND_LABEL[k]}</span>
+              {item.counts[k] > 0 && <span className={`${num} inline-block font-bold`}>{item.counts[k]}</span>}
             </button>
           );
         })}
@@ -291,7 +304,7 @@ function Section({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
-function Roster({ crew }: { crew: CrewMine }) {
+function Roster({ crew, myLoadout }: { crew: CrewMine; myLoadout: StarterLoadout }) {
   const open = openSeatsLine(Math.max(0, CREW_MAX_MEMBERS - crew.members.length));
   return (
     <>
@@ -299,11 +312,16 @@ function Roster({ crew }: { crew: CrewMine }) {
         {crew.members.map((m) => {
           const walls = wallsHeldBy(crew.heldWalls, m.userId);
           const crestFloor = m.maxFloor ?? m.floor;
+          const card = m.you ? myLoadout : starterLoadoutFor(m.displayName);
           return (
           <li key={m.userId} className="flex min-h-12 items-center justify-between gap-3 border-t border-hair py-1.5">
             <span className="flex min-w-0 items-center gap-2.5 text-[20px] font-semibold lg:text-[24px]">
               {crestFloor != null && <DivisionCrest floor={crestFloor} size={28} animated={false} />}
+              <VektGlyph name={card.emblemId} size={18} />
               <span className="truncate">{m.displayName}</span>
+              <span className="hidden text-[13px] font-medium text-fg-muted sm:inline">
+                {findTitle(card.titleId).label}
+              </span>
               {m.you ? <span className="align-middle text-[14px] font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
             </span>
             <span className={`${num} shrink-0 text-[16px] ${walls > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
@@ -316,71 +334,192 @@ function Roster({ crew }: { crew: CrewMine }) {
   );
 }
 
+type ClubTab = 'overview' | 'roster' | 'walls' | 'activity';
+
+const QUEST_GOAL = 6;
+
+function CrewQuest({ walls, tiers }: { walls: number; tiers: number }) {
+  const done = Math.min(walls, QUEST_GOAL);
+  const pct = Math.round((done / QUEST_GOAL) * 100);
+  const complete = walls >= QUEST_GOAL;
+  return (
+    <section
+      data-crew-quest
+      className="flex flex-col gap-2.5 rounded-2xl border border-[#7C3AED]/45 bg-[#14072B] p-4 text-[#F5F4FA]"
+    >
+      <div className="flex items-center justify-between gap-2 text-[13px] font-bold">
+        <span className="inline-flex items-center gap-1.5">
+          <VektGlyph name="lead" size={18} surface="aubergine" />
+          Weekly crew quest
+        </span>
+        <span className={`${num} ${complete ? 'text-[#00E088]' : 'text-white/80'}`}>
+          {done} / {QUEST_GOAL} walls
+        </span>
+      </div>
+      <p className="text-[14px] leading-snug text-white/85">
+        {complete
+          ? `Quest active: holding ${walls} walls across ${tiers} ${tiers === 1 ? 'tier' : 'tiers'} this week.`
+          : `Hold ${QUEST_GOAL} gym walls together before Sunday reset.`}
+      </p>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
+        <div
+          className="h-full rounded-full transition-[width] duration-300"
+          style={{ width: `${pct}%`, background: complete ? '#00E088' : '#74F4FF' }}
+        />
+      </div>
+    </section>
+  );
+}
+
 function Joined({ crew }: { crew: CrewMine }) {
   const { info } = useGym();
+  const [tab, setTab] = useState<ClubTab>('overview');
+  const [editingCard, setEditingCard] = useState(false);
+  const [loadout, updateLoadout] = useLoadout();
+  const youName = crew.members.find((m) => m.you)?.displayName ?? 'You';
   const held = heldSummary(crew.heldWalls);
+  const initials = crew.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');
+
+  const showRoster = tab === 'overview' || tab === 'roster';
+  const showWalls = tab === 'overview' || tab === 'walls';
+  const showActivity = tab === 'overview' || tab === 'activity';
+
   return (
     <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
-      <div className="flex flex-col gap-3 lg:col-span-4">
-        <p className="text-[32px] leading-[1.1] font-bold tracking-[-0.01em] break-words lg:text-[52px]">
-          <span data-crew-name>{crew.name}</span>{' '}
-          {held.walls === 0 ? (
-            'holds no walls yet.'
-          ) : (
-            <>
-              holds{' '}
-              <span data-crew-score className={`${num} text-cobalt`}>
-                {held.walls}
-              </span>{' '}
-              {held.walls === 1 ? 'wall' : 'walls'} across{' '}
-              <span className={`${num} text-cobalt`}>{held.tiers}</span> {held.tiers === 1 ? 'tier' : 'tiers'}.
-            </>
+      <div className="flex flex-col gap-4 lg:col-span-4">
+        <div className="flex items-start gap-3.5">
+          <div
+            aria-hidden="true"
+            className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-indigo/50 bg-[#171326] text-[15px] font-black tracking-tight text-[#F4F3EE] shadow-xs"
+          >
+            <svg viewBox="0 0 48 48" className="absolute inset-0 size-full">
+              <polygon points="0,0 48,0 20,48 0,48" fill="#6F00FF" fillOpacity="0.48" />
+              <polygon points="30,0 48,0 48,18" fill="#E5D849" />
+            </svg>
+            <span className="relative z-10">{initials || 'CR'}</span>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[28px] leading-[1.1] font-bold tracking-[-0.01em] break-words lg:text-[40px]">
+              <span data-crew-name>{crew.name}</span>{' '}
+              {held.walls === 0 ? (
+                'holds no walls yet.'
+              ) : (
+                <>
+                  holds{' '}
+                  <span data-crew-score className={`${num} text-cobalt`}>
+                    {held.walls}
+                  </span>{' '}
+                  {held.walls === 1 ? 'wall' : 'walls'} across{' '}
+                  <span className={`${num} text-cobalt`}>{held.tiers}</span> {held.tiers === 1 ? 'tier' : 'tiers'}.
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+        <CrewQuest walls={held.walls} tiers={held.tiers} />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between text-[13px]">
+            <span className="font-semibold text-fg-muted">Your card</span>
+            <button
+              type="button"
+              data-customize-card
+              aria-expanded={editingCard}
+              onClick={() => setEditingCard((v) => !v)}
+              className="vekt-press inline-flex min-h-8 items-center font-semibold underline underline-offset-4"
+            >
+              {editingCard ? 'Close' : 'Customize'}
+            </button>
+          </div>
+          <PlayerCard name={youName} loadout={loadout} />
+          {editingCard && (
+            <CardCustomizer
+              loadout={loadout}
+              onChange={updateLoadout}
+              onClose={() => setEditingCard(false)}
+            />
           )}
-        </p>
+        </div>
         <Code code={crew.inviteCode} />
-        <div className="pt-2">
+        <div className="pt-1">
           <Leave />
         </div>
       </div>
 
       <div className="flex flex-col gap-5 lg:col-span-8">
-        <Section title="Roster" count={crew.members.length}>
-          <Roster crew={crew} />
-        </Section>
-        <Section title={`Walls your crew holds at ${info.name}`}>
-          {crew.heldWalls.length === 0 ? (
-            <p className="text-[15px] leading-[1.4]">No walls held yet. Log sends to take a wall.</p>
-          ) : (
-            <ul data-held-walls className="grid gap-x-6 lg:grid-cols-2">
-              {crew.heldWalls.map((h) => (
-                <li key={`${h.wall}:${h.tier}`} className="flex min-h-11 items-center justify-between gap-3 border-t border-hair text-[16px]">
-                  <span>
-                    {h.wall}, {sentenceCase(h.tier)}
-                  </span>
-                  <span className="text-fg-muted">{h.by}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-        <Section title="Recent" count={crew.feed.length}>
-          {crew.feed.length === 0 ? (
-            <p className="text-[15px] leading-[1.4]">Sends, banners and FA names from your crew show up here.</p>
-          ) : (
-            <ul data-feed className="grid gap-x-8 lg:grid-cols-2">
-              {crew.feed.map((i) => (
-                <li key={`${i.targetType}:${i.targetId}`} data-feed-item={i.targetId} className="flex flex-col border-t border-hair py-3">
-                  <p className="flex items-baseline justify-between gap-3">
-                    <span className="text-[20px] font-semibold">{i.who}</span>
-                    <span className={quiet}>{ago(i.at)}</span>
-                  </p>
-                  <p className="text-[16px]">{describe(i)}</p>
-                  <Reactions item={i} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+        <nav aria-label="Crew views" className="flex gap-5 overflow-x-auto border-b border-hair">
+          {(
+            [
+              ['overview', 'Overview'],
+              ['roster', `Roster (${crew.members.length})`],
+              ['walls', `Walls (${crew.heldWalls.length})`],
+              ['activity', `Activity (${crew.feed.length})`],
+            ] as const
+          ).map(([id, label]) => {
+            const on = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={on ? 'page' : undefined}
+                onClick={() => setTab(id)}
+                className={`vekt-press min-h-11 shrink-0 border-b-2 pb-2 text-[14px] whitespace-nowrap ${
+                  on ? 'border-indigo font-bold text-indigo' : 'border-transparent font-medium text-fg-muted hover:text-fg'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {showRoster && (
+          <Section title="Roster" count={crew.members.length}>
+            <Roster crew={crew} myLoadout={loadout} />
+          </Section>
+        )}
+        {showWalls && (
+          <Section title={`Walls your crew holds at ${info.name}`}>
+            {crew.heldWalls.length === 0 ? (
+              <p className="text-[15px] leading-[1.4]">No walls held yet. Log sends to take a wall.</p>
+            ) : (
+              <ul data-held-walls className="grid gap-x-6 lg:grid-cols-2">
+                {crew.heldWalls.map((h) => (
+                  <li key={`${h.wall}:${h.tier}`} className="flex min-h-11 items-center justify-between gap-3 border-t border-hair text-[16px]">
+                    <span>
+                      {h.wall}, {sentenceCase(h.tier)}
+                    </span>
+                    <span className="text-fg-muted">{h.by}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        )}
+        {showActivity && (
+          <Section title="Recent" count={crew.feed.length}>
+            {crew.feed.length === 0 ? (
+              <p className="text-[15px] leading-[1.4]">Sends, banners and FA names from your crew show up here.</p>
+            ) : (
+              <ul data-feed className="grid gap-x-8 lg:grid-cols-2">
+                {crew.feed.map((i) => (
+                  <li key={`${i.targetType}:${i.targetId}`} data-feed-item={i.targetId} className="flex flex-col border-t border-hair py-3">
+                    <p className="flex items-baseline justify-between gap-3">
+                      <span className="text-[20px] font-semibold">{i.who}</span>
+                      <span className={quiet}>{ago(i.at)}</span>
+                    </p>
+                    <p className="text-[16px]">{describe(i)}</p>
+                    <Reactions item={i} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        )}
       </div>
     </div>
   );

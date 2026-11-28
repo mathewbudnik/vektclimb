@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextChipState } from './sendState';
 import { haptic, isClickEnabled, setClickEnabled } from './haptics';
 import { LogButton } from './LogButton';
+import { Icon, iconPaths, VektGlyph, type VektGlyphName } from './icons';
+import { CardCustomizer, PlayerCard } from './PlayerCard';
+import { CARD_TRIMS, DEFAULT_LOADOUT, STARTER_BANNERS, STARTER_EMBLEMS, STARTER_TITLES } from './identityCatalog';
+import { starterLoadoutFor } from './useLoadout';
 import { isTabActive, themeForPath } from './TabBar';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -74,5 +78,104 @@ describe('springEase', async () => {
     expect(peak).toBeGreaterThan(1.02);
     expect(peak).toBeLessThan(1.1);
     expect(Math.abs(springEase(0.99) - 1)).toBeLessThan(0.01);
+  });
+});
+
+describe('Direction-A VektGlyph & adaptive icons', () => {
+  it.each(['bell', 'arrowLeft', 'caretDown', 'dotsThree'] as const)('plain icon %s draws its own paths, not the close X', (name) => {
+    const html = renderToStaticMarkup(<Icon name={name} />);
+    expect(html).toContain(iconPaths(name).line);
+    expect(html).not.toContain(iconPaths('close').line);
+  });
+
+  const GLYPHS: VektGlyphName[] = [
+    'map',
+    'divisions',
+    'crew',
+    'you',
+    'send',
+    'clean',
+    'respect',
+    'flash',
+    'attack',
+    'contested',
+    'fading',
+    'lead',
+    'shaka',
+    'skull',
+    'fox',
+    'bomb',
+    'dice',
+    'oni',
+    'rocket',
+    'heart',
+    'ghost',
+  ];
+
+  it('renders all 21 semantic CSS-variable glyphs with multi-part classes', () => {
+    for (const name of GLYPHS) {
+      const html = renderToStaticMarkup(<VektGlyph name={name} play />);
+      expect(html).toContain('vk-svg');
+      expect(html).toContain('vk-play');
+      expect(html).toContain('var(--vk-');
+      expect(html).toContain('vp-');
+    }
+  });
+
+  it('keeps unique clipPath ids when rendering crew and you multiple times', () => {
+    const html = renderToStaticMarkup(
+      <>
+        <VektGlyph name="crew" />
+        <VektGlyph name="crew" />
+      </>,
+    );
+    const ids = Array.from(html.matchAll(/<clipPath id="([^"]+)"/g), (m) => m[1]);
+    expect(ids.length).toBe(8);
+    expect(new Set(ids).size).toBe(8);
+  });
+
+  it('maps legacy Icon names cleanly and switches white fill hint to indigo surface', () => {
+    const masteredCheck = renderToStaticMarkup(<Icon name="check" fill="#ffffff" />);
+    expect(masteredCheck).toContain('data-surface="indigo"');
+    expect(masteredCheck).toContain('vp-chk');
+    expect(renderToStaticMarkup(<Icon name="close" />)).toContain('viewBox="0 0 256 256"');
+    expect(iconPaths('sword').line.length).toBeGreaterThan(10);
+  });
+});
+
+describe('Starter identity catalog & PlayerCard', () => {
+  it('ships 10 banners, 12 starter emblems, 16 titles, and 5 trims unlocked by default', () => {
+    expect(STARTER_EMBLEMS).toHaveLength(12);
+    expect(STARTER_BANNERS).toHaveLength(10);
+    expect(STARTER_TITLES).toHaveLength(16);
+    expect(STARTER_EMBLEMS.every((e) => e.unlockedByDefault)).toBe(true);
+    expect(STARTER_BANNERS.every((b) => b.unlockedByDefault)).toBe(true);
+    expect(STARTER_TITLES.every((t) => t.unlockedByDefault)).toBe(true);
+    expect(CARD_TRIMS).toHaveLength(5);
+  });
+
+  it('renders PlayerCard across all 10 banner colorways and CardCustomizer', () => {
+    for (const banner of STARTER_BANNERS) {
+      const html = renderToStaticMarkup(
+        <PlayerCard
+          name="Ada"
+          loadout={{ ...DEFAULT_LOADOUT, bannerId: banner.id, trimId: 'auto' }}
+          subtitle="Low Tide"
+        />,
+      );
+      expect(html).toContain('data-player-card');
+      expect(html).toContain(banner.bgHex);
+      expect(html).toContain('Ada');
+    }
+    const customizerHtml = renderToStaticMarkup(
+      <CardCustomizer name="Ada" loadout={DEFAULT_LOADOUT} onChange={() => {}} onClose={() => {}} />,
+    );
+    expect(customizerHtml).toContain('data-card-customizer');
+    expect(customizerHtml).toContain('Banner');
+  });
+
+  it('derives deterministic presets for fellow crew members', () => {
+    expect(starterLoadoutFor('Ada')).toEqual(starterLoadoutFor('Ada'));
+    expect(starterLoadoutFor('Ada')).not.toEqual(starterLoadoutFor('Rico'));
   });
 });

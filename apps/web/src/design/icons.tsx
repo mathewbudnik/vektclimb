@@ -1,8 +1,8 @@
-// Placeholder icons: Phosphor duotone (MIT, @phosphor-icons/core 2.1.1), inlined so the fill
-// layer can take its own colour. These stay until the art phase replaces them (DESIGN.md, Art).
+import { useId } from 'react';
 
 type Paths = { fill: string; line: string };
 
+/** Monochrome duotone path definitions kept for legacy vector iconPaths callers. */
 const ICONS = {
   map: {
     fill: 'M160,72V216L96,184V40Z',
@@ -32,12 +32,10 @@ const ICONS = {
     fill: 'M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z',
     line: 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
   },
-  /** Contested: someone is fighting for it. */
   sword: {
     fill: 'M141.66,201,129,213.66a8,8,0,0,1-11.32,0L92,188,58.35,221.66a8,8,0,0,1-11.32,0L34.34,209a8,8,0,0,1,0-11.31L68,164,42.34,138.36a8,8,0,0,1,0-11.32L55,114.34a8,8,0,0,1,11.32,0l75.3,75.3A8,8,0,0,1,141.66,201Z',
     line: 'M216,32H152a8,8,0,0,0-6.34,3.12l-64,83.21L72,108.69a16,16,0,0,0-22.64,0l-12.69,12.7a16,16,0,0,0,0,22.63l20,20-28,28a16,16,0,0,0,0,22.63l12.69,12.68a16,16,0,0,0,22.62,0l28-28,20,20a16,16,0,0,0,22.64,0l12.69-12.7a16,16,0,0,0,0-22.63l-9.64-9.64,83.21-64A8,8,0,0,0,224,104V40A8,8,0,0,0,216,32ZM52.69,216,40,203.32l28-28L80.68,188Zm70.61-8L48,132.71,60.7,120,136,195.31ZM208,100.06l-81.74,62.88L115.32,152l50.34-50.34a8,8,0,0,0-11.32-11.31L104,140.68,93.07,129.74,155.94,48H208Z',
   },
-  /** Fading: the hold is running out. */
   hourglass: {
     fill: 'M180.92,88,128,128,74.67,88Z',
     line: 'M200,75.64V40a16,16,0,0,0-16-16H72A16,16,0,0,0,56,40V76a16.07,16.07,0,0,0,6.4,12.8L114.67,128,62.4,167.2A16.07,16.07,0,0,0,56,180v36a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V180.36a16.09,16.09,0,0,0-6.35-12.77L141.27,128l52.38-39.59A16.09,16.09,0,0,0,200,75.64ZM72,40H184V75.64L178.23,80H77.33L72,76Zm56,78L98.67,96h58.4Zm56,98H72V180l48-36v24a8,8,0,0,0,16,0V144.08l48,36.28Z',
@@ -70,25 +68,472 @@ const ICONS = {
   },
 } satisfies Record<string, Paths>;
 
-/** An icon's two paths, for drawing it inside an SVG (on the map). */
-export const iconPaths = (name: IconName): Paths => ICONS[name];
+/** Direction-A 12 UI/Action glyphs + 9 high-personality chunky Starter Emblem tokens. */
+export type StarterEmblemName =
+  | 'shaka'
+  | 'skull'
+  | 'fox'
+  | 'bomb'
+  | 'dice'
+  | 'oni'
+  | 'rocket'
+  | 'heart'
+  | 'ghost';
 
-export type IconName = keyof typeof ICONS;
+export type VektGlyphName =
+  | 'map'
+  | 'divisions'
+  | 'crew'
+  | 'you'
+  | 'send'
+  | 'clean'
+  | 'respect'
+  | 'flash'
+  | 'attack'
+  | 'contested'
+  | 'fading'
+  | 'lead'
+  | StarterEmblemName;
+
+export type VektSurface = 'paper' | 'indigo' | 'aubergine' | 'coral';
+
+export type IconName = keyof typeof ICONS | VektGlyphName;
+
+const GLYPH_ALIAS: Partial<Record<IconName, VektGlyphName>> = {
+  map: 'map',
+  ranking: 'divisions',
+  divisions: 'divisions',
+  crew: 'crew',
+  you: 'you',
+  check: 'clean',
+  clean: 'clean',
+  flash: 'flash',
+  sword: 'contested',
+  contested: 'contested',
+  hourglass: 'fading',
+  fading: 'fading',
+  send: 'send',
+  respect: 'respect',
+  attack: 'attack',
+  lead: 'lead',
+  shaka: 'shaka',
+  skull: 'skull',
+  fox: 'fox',
+  bomb: 'bomb',
+  dice: 'dice',
+  oni: 'oni',
+  rocket: 'rocket',
+  heart: 'heart',
+  ghost: 'ghost',
+};
+
+const FALLBACK_PATHS: Record<VektGlyphName, Paths> = {
+  map: ICONS.map,
+  divisions: ICONS.ranking,
+  crew: ICONS.crew,
+  you: ICONS.you,
+  send: ICONS.check,
+  clean: ICONS.check,
+  respect: ICONS.check,
+  flash: ICONS.flash,
+  attack: ICONS.sword,
+  contested: ICONS.sword,
+  fading: ICONS.hourglass,
+  lead: ICONS.ranking,
+  shaka: ICONS.check,
+  skull: ICONS.sword,
+  fox: ICONS.ranking,
+  bomb: ICONS.flash,
+  dice: ICONS.ranking,
+  oni: ICONS.sword,
+  rocket: ICONS.flash,
+  heart: ICONS.check,
+  ghost: ICONS.you,
+};
+
+/** An icon's two paths, for drawing inside raw monochrome SVG helpers. */
+export const iconPaths = (name: IconName): Paths =>
+  name in ICONS ? ICONS[name as keyof typeof ICONS] : FALLBACK_PATHS[name as VektGlyphName];
+
+/** Pure inner `<svg>` layer content on a `0 0 48 48` viewBox so callers can embed inside SVG badges. */
+export function VektGlyphContent({ name }: { name: VektGlyphName }) {
+  const uid = useId().replace(/:/g, '');
+  switch (name) {
+    case 'map':
+      return (
+        <>
+          <g className="vp-fold">
+            <polygon points="5,19 17,12 17,36 5,43" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="17,12 31,20 31,44 17,36" fill="var(--vk-lit,#C3A8FF)" />
+            <polygon points="31,20 43,13 43,37 31,44" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-pin">
+            <polygon points="24,2 17,10 24,23" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="24,2 31,10 24,23" fill="var(--vk-rival,#F15060)" />
+          </g>
+        </>
+      );
+    case 'divisions':
+      return (
+        <>
+          <g className="vp-pod-2">
+            <polygon points="5,20.5 11,17 17,20.5 11,24" fill="var(--vk-lit,#C3A8FF)" />
+            <polygon points="5,20.5 11,24 11,42 5,38.5" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="11,24 17,20.5 17,38.5 11,42" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-pod-1">
+            <polygon points="17,9.5 24,5 31,9.5 24,14" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="17,9.5 24,14 24,42 17,38.5" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="24,14 31,9.5 31,38.5 24,42" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-pod-3">
+            <polygon points="31,26.5 37,23 43,26.5 37,30" fill="var(--vk-rival,#F15060)" />
+            <polygon points="31,26.5 37,30 37,42 31,38.5" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="37,30 43,26.5 43,38.5 37,42" fill="var(--vk-shadow,#171326)" />
+          </g>
+        </>
+      );
+    case 'crew':
+      return (
+        <>
+          <defs>
+            <clipPath id={`${uid}bh`}>
+              <circle cx="33.5" cy="12" r="5.8" />
+            </clipPath>
+            <clipPath id={`${uid}bb`}>
+              <path d="M23,36 C23,25.5 27.5,21.5 33.5,21.5 C39.5,21.5 44,25.5 44,36 Z" />
+            </clipPath>
+            <clipPath id={`${uid}fh`}>
+              <circle cx="16.5" cy="15.5" r="7" />
+            </clipPath>
+            <clipPath id={`${uid}fb`}>
+              <path d="M4,43 C4,30.5 9.5,26.5 16.5,26.5 C23.5,26.5 29,30.5 29,43 Z" />
+            </clipPath>
+          </defs>
+          <g className="vp-crew-b">
+            <g clipPath={`url(#${uid}bh)`}>
+              <rect x="27" y="5" width="14" height="14" fill="var(--vk-rival,#F15060)" />
+              <polygon points="27,5 36,5 30,19 27,19" fill="var(--vk-spark,#E5D849)" />
+            </g>
+            <g clipPath={`url(#${uid}bb)`}>
+              <rect x="22" y="21" width="23" height="16" fill="var(--vk-rival,#F15060)" />
+              <polygon points="22,21 36,21 28,37 22,37" fill="var(--vk-spark,#E5D849)" />
+              <polygon points="36,23 45,23 45,37 32,37" fill="var(--vk-shadow,#171326)" />
+            </g>
+          </g>
+          <g className="vp-crew-f">
+            <g clipPath={`url(#${uid}fh)`}>
+              <rect x="9" y="8" width="16" height="16" fill="var(--vk-mid,#6F00FF)" />
+              <polygon points="9,8 19,8 13,24 9,24" fill="var(--vk-lit,#C3A8FF)" />
+            </g>
+            <g clipPath={`url(#${uid}fb)`}>
+              <rect x="3" y="26" width="27" height="18" fill="var(--vk-mid,#6F00FF)" />
+              <polygon points="3,26 19,26 11,44 3,44" fill="var(--vk-lit,#C3A8FF)" />
+              <polygon points="20,28 30,28 30,44 16,44" fill="var(--vk-shadow,#171326)" />
+            </g>
+          </g>
+        </>
+      );
+    case 'you':
+      return (
+        <>
+          <defs>
+            <clipPath id={`${uid}h`}>
+              <circle cx="24" cy="14" r="8.2" />
+            </clipPath>
+            <clipPath id={`${uid}b`}>
+              <path d="M7,43 C7,30 14,25 24,25 C34,25 41,30 41,43 Z" />
+            </clipPath>
+          </defs>
+          <g className="vp-you-h" clipPath={`url(#${uid}h)`}>
+            <rect x="14" y="4" width="20" height="20" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="14,4 28,4 18,19 14,19" fill="var(--vk-lit,#C3A8FF)" />
+            <polygon points="27,9 34,9 34,24 21,24" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g clipPath={`url(#${uid}b)`}>
+            <rect x="6" y="24" width="36" height="20" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="6,24 30,24 16,36 6,36" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="26,25 42,25 42,44 21,44" fill="var(--vk-shadow,#171326)" />
+          </g>
+        </>
+      );
+    case 'send':
+      return (
+        <g className="vp-send">
+          <polygon points="6,19 27,19 20,11 30,11 42,24 30,37 20,37 27,29 6,29" fill="var(--vk-send,var(--vk-mid,#6F00FF))" />
+          <polygon points="6,19 27,19 23,24 6,24" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="20,37 30,37 42,24 34,24" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'attack':
+      return (
+        <g className="vp-swipe">
+          <polygon points="15,28 36,7 42,5 40,11 19,32" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="18,31 40,11 42,5 38,14 21,34" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="10,24 14,21 27,34 23,37" fill="var(--vk-shadow,#171326)" />
+          <polygon points="6,39 14,31 18,35 10,43" fill="var(--vk-rival,#F15060)" />
+          <polygon points="5,40 9,36 12,39 8,43" fill="var(--vk-spark,#E5D849)" />
+        </g>
+      );
+    case 'lead':
+      return (
+        <g className="vp-crown">
+          <polygon points="8,31 6,14 17,23" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="17,23 24,8 31,23" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="24,8 31,23 24,31" fill="var(--vk-gold-sh,var(--vk-rival,#F15060))" />
+          <polygon points="31,23 42,14 40,31" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="8,31 40,31 31,23 17,23" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="8,31 24,31 24,40 8,40" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="24,31 40,31 40,40 24,40" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'clean':
+      return (
+        <>
+          <g className="vp-chk">
+            <polygon points="5,26 10,21 19,29 19,35" fill="var(--vk-lit,#C3A8FF)" />
+            <polygon points="19,29 37,10 43,15 24,34" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="5,26 19,35 43,15 43,22 19,42 5,32" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="19,35 43,15 43,22 19,42" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-spark">
+            <polygon points="16,4 19,10 25,13 19,16 16,22 13,16 7,13 13,10" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="16,4 19,10 25,13 19,16 16,22" fill="var(--vk-spark-sh,var(--vk-rival,#F15060))" />
+          </g>
+        </>
+      );
+    case 'respect':
+      return (
+        <g className="vp-thumb">
+          <polygon points="5,22 12,19 15,21 8,24" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="5,22 8,24 8,41 5,39" fill="var(--vk-shadow,#171326)" />
+          <polygon points="8,24 14,21 14,39 8,41" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="17,20 22,6 27,6 23,20" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="27,6 30,9 26,20 23,20" fill="var(--vk-shadow,#171326)" />
+          <polygon points="17,20 39,20 43,24 17,24" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="17,24 38,24 35,41 17,41" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="38,24 43,24 41,30 39,30 40,35 38,35 38,41 35,41" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'flash':
+      return (
+        <g className="vp-zap">
+          <polygon points="25,4 10,25 22,25 18,44 37,20 25,20" fill="var(--vk-bolt-mid,var(--vk-mid,#6F00FF))" />
+          <polygon points="25,4 10,25 22,25 26,18" fill="var(--vk-bolt-hi,var(--vk-spark,#E5D849))" />
+          <polygon points="22,25 18,44 37,20 28,20" fill="var(--vk-bolt-sh,var(--vk-shadow,#171326))" />
+        </g>
+      );
+    case 'contested':
+      return (
+        <>
+          <g className="vp-clash-l">
+            <polygon points="14,29 33,10 39,6 37,11 18,30" fill="var(--vk-lit,#C3A8FF)" />
+            <polygon points="16,31 37,11 39,6 35,14 19,33" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="11,26 14,24 23,33 20,35" fill="var(--vk-shadow,#171326)" />
+            <polygon points="6,39 14,31 17,34 9,42" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-clash-r">
+            <polygon points="34,29 15,10 9,6 11,11 30,30" fill="var(--vk-rival,#F15060)" />
+            <polygon points="32,31 11,11 9,6 13,14 29,33" fill="var(--vk-rival-sh,var(--vk-shadow,#171326))" />
+            <polygon points="37,26 34,24 25,33 28,35" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="42,39 34,31 31,34 39,42" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-clash-spark">
+            <polygon points="24,12 26,18 32,20 26,22 24,28 22,22 16,20 22,18" fill="var(--vk-spark,#E5D849)" />
+          </g>
+        </>
+      );
+    case 'fading':
+      return (
+        <g className="vp-flip">
+          <polygon points="10,6 38,6 38,10 10,10" fill="var(--vk-shadow,#171326)" />
+          <polygon points="10,38 38,38 38,42 10,42" fill="var(--vk-shadow,#171326)" />
+          <polygon points="12,10 36,10 24,24" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="24,24 36,10 30,10" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="24,24 12,38 36,38" fill="var(--vk-rival,#F15060)" />
+          <polygon points="18,31 24,24 30,31" fill="var(--vk-spark,#E5D849)" />
+        </g>
+      );
+    case 'shaka':
+      return (
+        <g className="vp-thumb">
+          <polygon points="5,15 11,11 16,13 10,17" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="5,15 10,17 16,31 11,33" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="14,19 31,19 31,26 14,26" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="14,26 32,26 32,37 14,37" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="31,19 38,10 43,13 36,24" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="38,10 43,13 43,18 36,24" fill="var(--vk-shadow,#171326)" />
+          <polygon points="13,37 32,37 32,43 15,43" fill="var(--vk-shadow,#171326)" />
+          <polygon points="32,26 37,24 36,37 32,43" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'skull':
+      return (
+        <g className="vp-emblem">
+          <polygon points="10,14 24,6 24,33 10,27" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="24,6 38,14 38,27 24,33" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="15,31 24,31 24,42 16,42" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="24,31 33,31 32,42 24,42" fill="var(--vk-shadow,#171326)" />
+          <polygon points="14,20 20,18 21,25 14,25" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="28,18 34,20 34,25 27,25" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="24,25 26,30 22,30" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'fox':
+      return (
+        <g className="vp-emblem">
+          <polygon points="8,7 20,17 11,26" fill="var(--vk-rival,#F15060)" />
+          <polygon points="40,7 28,17 37,26" fill="var(--vk-shadow,#171326)" />
+          <polygon points="11,26 24,15 24,42" fill="var(--vk-rival,#F15060)" />
+          <polygon points="37,26 24,15 24,42" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="11,26 20,28 24,42" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="37,26 28,28 24,42" fill="var(--vk-shadow,#171326)" />
+          <polygon points="15,23 21,25 17,28" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="33,23 27,25 31,28" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="24,37 27,41 24,44 21,41" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'bomb':
+      return (
+        <>
+          <defs>
+            <clipPath id={`${uid}bm`}>
+              <circle cx="21" cy="29" r="14" />
+            </clipPath>
+          </defs>
+          <g className="vp-emblem">
+            <polygon points="25,13 33,17 29,21 21,17" fill="var(--vk-shadow,#171326)" />
+            <g clipPath={`url(#${uid}bm)`}>
+              <rect x="6" y="14" width="30" height="30" fill="var(--vk-mid,#6F00FF)" />
+              <polygon points="6,14 27,14 14,34 6,34" fill="var(--vk-lit,#C3A8FF)" />
+              <polygon points="25,21 36,21 36,44 16,44" fill="var(--vk-shadow,#171326)" />
+            </g>
+          </g>
+          <g className="vp-spark">
+            <polygon points="36,4 38,9 43,11 38,13 36,18 34,13 29,11 34,9" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="36,4 38,9 43,11 38,13 36,18" fill="var(--vk-rival,#F15060)" />
+          </g>
+        </>
+      );
+    case 'dice':
+      return (
+        <g className="vp-emblem">
+          <polygon points="24,5 41,14 24,23 7,14" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="7,14 24,23 24,43 7,34" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="24,23 41,14 41,34 24,43" fill="var(--vk-shadow,#171326)" />
+          <circle cx="24" cy="14" r="2.7" fill="var(--vk-spark,#E5D849)" />
+          <circle cx="13" cy="24" r="2.2" fill="var(--vk-spark,#E5D849)" />
+          <circle cx="18.5" cy="33" r="2.2" fill="var(--vk-spark,#E5D849)" />
+          <circle cx="29.5" cy="33" r="2.2" fill="var(--vk-rival,#F15060)" />
+          <circle cx="35.5" cy="24" r="2.2" fill="var(--vk-rival,#F15060)" />
+        </g>
+      );
+    case 'oni':
+      return (
+        <g className="vp-emblem">
+          <polygon points="10,4 18,15 10,19 7,10" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="38,4 30,15 38,19 41,10" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="10,16 24,13 24,42 11,34" fill="var(--vk-rival,#F15060)" />
+          <polygon points="24,13 38,16 37,34 24,42" fill="var(--vk-shadow,#171326)" />
+          <polygon points="14,22 21,25 15,28" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="34,22 27,25 33,28" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="16,33 24,36 32,33 30,38 24,40 18,38" fill="var(--vk-lit,#C3A8FF)" />
+        </g>
+      );
+    case 'rocket':
+      return (
+        <>
+          <g className="vp-dyno">
+            <polygon points="25,13 40,6 37,21 27,27" fill="var(--vk-rival,#F15060)" />
+            <polygon points="16,22 33,11 37,19 22,34" fill="var(--vk-lit,#C3A8FF)" />
+            <polygon points="20,26 37,15 37,21 24,35" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="11,23 19,21 15,31" fill="var(--vk-shadow,#171326)" />
+            <polygon points="25,37 27,29 17,33" fill="var(--vk-shadow,#171326)" />
+            <circle cx="30" cy="18" r="3" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-spark">
+            <polygon points="16,32 7,41 12,42 19,35" fill="var(--vk-spark,#E5D849)" />
+          </g>
+        </>
+      );
+    case 'heart':
+      return (
+        <g className="vp-emblem">
+          <polygon points="6,17 15,9 24,16 21,25 25,31 23,41 7,26" fill="var(--vk-rival,#F15060)" />
+          <polygon points="42,17 33,9 24,16 21,25 26,31 23,41 41,26" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="33,9 42,17 41,26 26,31" fill="var(--vk-shadow,#171326)" />
+          <polygon points="24,16 21,25 26,31 23,41 28,30 24,24" fill="var(--vk-spark,#E5D849)" />
+        </g>
+      );
+    case 'ghost':
+      return (
+        <g className="vp-emblem">
+          <polygon points="11,18 24,6 24,41 18,36 11,42" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="24,6 37,18 37,42 30,36 24,41" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="14,17 34,17 34,25 14,25" fill="var(--vk-shadow,#171326)" />
+          <rect x="17" y="19" width="4" height="4" fill="var(--vk-spark,#E5D849)" />
+          <rect x="27" y="19" width="4" height="4" fill="var(--vk-spark,#E5D849)" />
+        </g>
+      );
+  }
+}
+
+type VektGlyphProps = {
+  name: VektGlyphName;
+  size?: number;
+  className?: string;
+  /** Override inherited CSS [data-surface] contrast tokens when mounted directly on a colored badge/pill. */
+  surface?: VektSurface;
+  /** Play one-shot multi-part entrance animation (change numeric key or set true to trigger). */
+  play?: boolean | number;
+  /** Continuous subtle idle loop. */
+  loop?: boolean;
+};
+
+/** Direction-A 3D faceted icon with adaptive surface tokens and multi-part GPU choreography. */
+export function VektGlyph({ name, size = 22, className = 'shrink-0', surface, play = false, loop = false }: VektGlyphProps) {
+  const cls = ['vk-svg', play ? 'vk-play' : '', loop ? 'vk-loop' : '', className].filter(Boolean).join(' ');
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      className={cls}
+      data-surface={surface}
+      aria-hidden="true"
+    >
+      <VektGlyphContent name={name} />
+    </svg>
+  );
+}
 
 type Props = {
   name: IconName;
   className?: string;
-  /** Colour of the duotone fill layer; the line layer uses currentColor. */
+  /** Legacy duotone hint: a white fill hint switches Direction-A check/glyphs onto Indigo contrast tokens. */
   fill?: string;
-  /** Fill layer opacity (Phosphor's default is 0.2). */
   fillOpacity?: number;
+  surface?: VektSurface;
+  play?: boolean | number;
+  loop?: boolean;
 };
 
-export function Icon({ name, className = 'size-6', fill = 'currentColor', fillOpacity = 0.2 }: Props) {
-  const p = ICONS[name];
+/** Unified icon wrapper: Direction-A faceted glyphs for domain icons, crisp monochrome path for `close`. */
+export function Icon({ name, className = 'size-6', fill, surface, play, loop }: Props) {
+  const mapped = GLYPH_ALIAS[name];
+  if (mapped) {
+    const inferredSurface = surface ?? (fill && /^#fff/i.test(fill.trim()) ? 'indigo' : undefined);
+    const cls = ['vk-svg shrink-0', play ? 'vk-play' : '', loop ? 'vk-loop' : '', className].filter(Boolean).join(' ');
+    return (
+      <svg viewBox="0 0 48 48" className={cls} data-surface={inferredSurface} aria-hidden="true">
+        <VektGlyphContent name={mapped} />
+      </svg>
+    );
+  }
+  const p = iconPaths(name);
   return (
     <svg viewBox="0 0 256 256" className={className} aria-hidden="true" fill="currentColor">
-      <path d={p.fill} fill={fill} opacity={fillOpacity} />
+      <path d={p.fill} fill={fill ?? 'currentColor'} opacity={0.18} />
       <path d={p.line} />
     </svg>
   );

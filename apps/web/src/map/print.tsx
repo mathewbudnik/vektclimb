@@ -17,13 +17,14 @@ export function inkFor(layer: LayerStateDTO | undefined, viewer: Viewer): Inks {
 
 /** Same values as the --cobalt and --vermilion tokens (tokens.css): indigo is yours, red is a rival. */
 export const COLOR = { c: '#6F00FF', v: '#F15060', k: '#141414' } as const;
+const LIVE_INK = { c: 'var(--ink-cobalt)', v: 'var(--ink-vermilion)', k: 'var(--fg)' } as const;
 const ANGLE = { c: 15, v: 75, k: 45 } as const;
 const DENSE_R = { c: 1.25, v: 1.25, k: 0.85 } as const;
 
 /** A halftone cell: one dot at the centre and four quarter dots at the corners, so the tile repeats seamlessly. */
 function Halftone({ id, ink, r, grid, k }: { id: string; ink: Ink; r: number; grid: number; k: number }) {
   const q = r * 0.6;
-  const fill = COLOR[ink];
+  const fill = LIVE_INK[ink];
   return (
     <pattern id={id} width={grid} height={grid} patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k}) rotate(${ANGLE[ink]})`}>
       <circle cx={grid / 2} cy={grid / 2} r={r} fill={fill} />

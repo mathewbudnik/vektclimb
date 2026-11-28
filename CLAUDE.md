@@ -6,7 +6,7 @@
 - **Backend / Storage**: Cloudflare Workers + D1 (`apps/worker`)
 - **Shared Schemas**: TypeScript packages in `packages/shared/`
 
-**How it should look and feel:** `DESIGN.md`. Copy Strava's screen structure and Duolingo's celebrations, then apply VEKT's tokens. Those are preferences that get rewritten when the owner changes their mind.
+**How it should look and feel:** `DESIGN.md` (Strava × KAYA Climb × Duolingo fusion). Follow Strava's screen structure, KAYA's hold-color + fast-log gym clarity, and Duolingo's leagues, quests, and celebrations, then apply VEKT's tokens. Check `docs/DESIGN_HANDOFF.md` for recent structural bones and active agent coordination boundaries. Those are preferences that get rewritten when the owner changes their mind.
 
 **Where we are (2026-11-24 reset, `docs/reset-2026-11-24.md`):** executing, not planning. Finish one flow at a time to a shippable bar, starting with log a climb, then the tick moment, then profile and map update. Art comes last: use placeholders (Phosphor duotone) until the flows are done.
 
@@ -14,7 +14,7 @@
 
 ## Hard rules
 
-- Plastic is read-only. Never call Plastic's GraphQL.
+- Plastic is read-only. Reading its GraphQL with the owner's login (`PLASTIC_REFRESH_TOKEN` in `apps/worker/.dev.vars`) is fine; never write to it.
 - Never bypass Kaya cert pinning, and don't call Kaya endpoints without the owner's explicit yes.
 - No secrets in the repo or in reports.
 - No deploy, push, merge, remote D1 migration or `--apply` without the owner's yes.
