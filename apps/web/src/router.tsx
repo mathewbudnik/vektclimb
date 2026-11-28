@@ -24,6 +24,9 @@ const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding')
 const LinkKayaScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'LinkKayaScreen');
 const TvScreen = lazyRouteComponent(() => import('./tv/Tv'), 'TvScreen');
 const AdminReportsScreen = lazyRouteComponent(() => import('./screens/AdminReports'), 'AdminReportsScreen');
+const PrivacyScreen = lazyRouteComponent(() => import('./legal/Legal'), 'PrivacyScreen');
+const TermsScreen = lazyRouteComponent(() => import('./legal/Legal'), 'TermsScreen');
+const AgreeScreen = lazyRouteComponent(() => import('./legal/Legal'), 'AgreeScreen');
 
 const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
 
@@ -47,6 +50,17 @@ function NameResetGate({ pathname }: { pathname: string }) {
   const me = useMe();
   if (!me.data?.nameReset || me.data.deletedAt != null || pathname === '/onboarding') return null;
   return <Navigate to="/onboarding" replace />;
+}
+
+/** Paths a player who hasn't agreed to the current terms can still open (or that another gate owns). */
+const TERMS_FREE = new Set(['/agree', '/privacy', '/terms', '/onboarding', '/restore']);
+
+/** A player who hasn't agreed to the current terms and privacy policy goes to /agree first. */
+function TermsGate({ pathname }: { pathname: string }) {
+  const me = useMe();
+  const d = me.data;
+  if (!d || !d.profileComplete || d.termsAccepted || d.deletedAt != null || d.nameReset || TERMS_FREE.has(pathname)) return null;
+  return <Navigate to="/agree" replace />;
 }
 
 function Shell() {
@@ -73,6 +87,7 @@ function Shell() {
         <DitherDefs />
         <DeletedGate pathname={pathname} />
         <NameResetGate pathname={pathname} />
+        <TermsGate pathname={pathname} />
         <GymFirstRun />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
@@ -132,6 +147,9 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/admin/reports', component: AdminReportsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/agree', component: AgreeScreen }),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

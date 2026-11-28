@@ -66,8 +66,12 @@ export const previewSignIn = (key: string, name: string) => post('/api/auth/prev
 /** Remembers the gym the player climbs at, for their notifications. */
 export const postHomeGym = (gym: string) => post('/api/me/home-gym', { gym });
 
-export const saveProfile = (displayName: string, birthYear: number) =>
-  post('/api/me/profile', { displayName, birthYear });
+/** Saves the name and birth year; `acceptTerms` records agreement to the current terms (the onboarding checkbox). */
+export const saveProfile = (displayName: string, birthYear: number, acceptTerms?: boolean) =>
+  post('/api/me/profile', acceptTerms ? { displayName, birthYear, acceptTerms } : { displayName, birthYear });
+
+/** The one-time agree screen: agree to the current terms and privacy policy. */
+export const acceptTerms = () => post('/api/me/terms', { accept: true });
 
 export async function signOut(): Promise<unknown> {
   // This device stops getting this player's pushes. Best effort: it never holds up or blocks signing out.

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { CrewMine, GymPayload, LayerStateDTO, ReplayEvent } from '@vekt/shared';
 
-export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'BASE', provisional: false }, kaya: { linked: false }, crewId: null as string | null, grade: { consistent: null as number | null, hardest: null as number | null } };
+export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, termsAccepted: true, tier: { tier: 'BASE', provisional: false }, kaya: { linked: false }, crewId: null as string | null, grade: { consistent: null as number | null, hardest: null as number | null } };
 export const ME_IN_CREW = { ...ME, crewId: 'crew1' };
 
 const H = 3_600_000;

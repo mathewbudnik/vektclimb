@@ -13,7 +13,7 @@ async function mockApi(page: Page, failPrivacy = false) {
       id: 'u1',
       displayName: 'Moss Back',
       birthYear: 1990,
-      profileComplete: true,
+      profileComplete: true, termsAccepted: true,
       tier: { tier: 'BASE', provisional: true },
       kaya: { linked: false },
       crewId: null,

@@ -2,6 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { Icon, type IconName } from '../design/icons';
+import { LegalLinks } from '../legal/Legal';
 import { ApiError, googleSignIn, previewSignIn, saveProfile, useMe, useProviders, useRefreshMe } from '../session';
 
 // Kaya linking isn't open (KAYA_IMPORT_ENABLED is off), so onboarding doesn't offer it: no promise it can't keep.
@@ -152,6 +153,9 @@ function SignIn() {
         <p className={label}>Sign-in isn’t open yet.</p>
       )}
       {providers.isError && <p className={label}>Couldn’t reach sign-in. Reload to try again.</p>}
+      <p className={label}>
+        Read VEKT’s <LegalLinks />.
+      </p>
     </Panel>
   );
 }
@@ -160,29 +164,35 @@ function ProfileStep({
   initialName,
   initialYear,
   lede = 'Your name shows on walls you hold. We keep your birth year only, to check you’re 18 or older.',
+  askTerms = false,
   onDone,
 }: {
   initialName: string;
   initialYear?: number | null;
   lede?: string;
+  /** Show the required agree checkbox: the player hasn't agreed to the current terms yet. */
+  askTerms?: boolean;
   onDone: () => void;
 }) {
   const refresh = useRefreshMe();
   const [name, setName] = useState(initialName);
   const [year, setYear] = useState(initialYear == null ? '' : String(initialYear));
-  const [errors, setErrors] = useState<{ displayName?: string; birthYear?: string; form?: string }>({});
+  const [agreed, setAgreed] = useState(false);
+  const [errors, setErrors] = useState<{ displayName?: string; birthYear?: string; terms?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const nameErr = useId();
   const yearErr = useId();
+  const termsErr = useId();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const y = Number(year);
     if (!/^\d{4}$/.test(year)) return setErrors({ birthYear: 'Enter a four-digit year.' });
+    if (askTerms && !agreed) return setErrors({ terms: 'Agree to the Terms and Privacy Policy to continue.' });
     setBusy(true);
     setErrors({});
     try {
-      await saveProfile(name, y);
+      await saveProfile(name, y, askTerms ? true : undefined);
       await refresh();
       onDone();
     } catch (err) {
@@ -233,7 +243,26 @@ function ProfileStep({
             aria-describedby={yearErr}
           />
         </label>
-        <FieldError id={yearErr}>{errors.birthYear ?? errors.form}</FieldError>
+        <FieldError id={yearErr}>{errors.birthYear}</FieldError>
+        {askTerms && (
+          <>
+            <label className="flex min-h-11 items-start gap-3 text-[16px] leading-[1.4]">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                aria-invalid={Boolean(errors.terms)}
+                aria-describedby={termsErr}
+                className="mt-0.5 size-5 shrink-0 accent-indigo"
+              />
+              <span>
+                I’m 18 or older and agree to the <LegalLinks />, including no tolerance for abusive names or content.
+              </span>
+            </label>
+            <FieldError id={termsErr}>{errors.terms}</FieldError>
+          </>
+        )}
+        {errors.form && <FieldError id={`${yearErr}-form`}>{errors.form}</FieldError>}
         <button type="submit" disabled={busy} className={primary}>
           Save
         </button>
@@ -255,7 +284,7 @@ export function OnboardingScreen() {
     body = <SignIn />;
   } else if (!me.data.profileComplete) {
     // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
-    body = <ProfileStep initialName={me.data.displayName} onDone={() => setAfter('howto-1')} />;
+    body = <ProfileStep initialName={me.data.displayName} askTerms={!me.data.termsAccepted} onDone={() => setAfter('howto-1')} />;
   } else if (me.data.nameReset) {
     // The owner removed the name: start blank, keep the birth year, and go back to the map after.
     body = (

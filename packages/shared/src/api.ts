@@ -234,6 +234,9 @@ export type PushPrefs = z.infer<typeof PushPrefsSchema>;
 /** Matches the players column defaults (migration 0019). */
 export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true };
 
+/** The current terms and privacy policy version (its date). A change here asks every player to agree again. */
+export const TERMS_VERSION = '2026-11-28';
+
 export const MeSchema = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -257,6 +260,8 @@ export const MeSchema = z.object({
   gradeSeen: GradeBadgeSchema.nullable().default(null),
   /** Push switches and how many browsers have push on. Older servers send none: the defaults, no devices. */
   push: PushPrefsSchema.extend({ devices: z.number().int() }).default({ ...PUSH_DEFAULTS, devices: 0 }),
+  /** The player agreed to the current TERMS_VERSION. False until then; the app asks before anything else. */
+  termsAccepted: z.boolean().default(false),
 });
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */

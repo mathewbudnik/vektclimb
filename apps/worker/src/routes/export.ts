@@ -13,7 +13,10 @@ exportRoutes.get('/', async (c) => {
   const q = (sql: string) => db.prepare(sql).bind(player.id).all();
 
   const [me, ascents, xp, scouts, reactions, league, banners] = await Promise.all([
-    db.prepare('SELECT display_name, birth_year, created_at FROM players WHERE id = ?').bind(player.id).first<{ display_name: string; birth_year: number | null; created_at: number }>(),
+    db
+      .prepare('SELECT display_name, birth_year, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
+      .bind(player.id)
+      .first<{ display_name: string; birth_year: number | null; created_at: number; terms_version: string | null; terms_accepted_at: number | null }>(),
     q(`SELECT a.id, a.climb_id AS climbId, a.logged_at AS loggedAt, a.effective_at AS effectiveAt, a.source, a.is_flash AS isFlash,
               a.is_repeat AS isRepeat, a.tier_at_send AS tierAtSend, a.geo_status AS geoStatus, a.geo_json AS geoJson,
               a.hold_until AS holdUntil, a.counts_for_territory AS countsForTerritory, a.reason,
@@ -40,7 +43,13 @@ exportRoutes.get('/', async (c) => {
     JSON.stringify(
       {
         exportedAt: now,
-        player: { displayName: me?.display_name ?? player.displayName, birthYear: me?.birth_year ?? null, createdAt: me?.created_at ?? null },
+        player: {
+          displayName: me?.display_name ?? player.displayName,
+          birthYear: me?.birth_year ?? null,
+          createdAt: me?.created_at ?? null,
+          termsVersion: me?.terms_version ?? null,
+          termsAcceptedAt: me?.terms_accepted_at ?? null,
+        },
         ascents: ascents.results,
         xp: xp.results,
         scouts: scouts.results,

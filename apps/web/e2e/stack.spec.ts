@@ -6,7 +6,7 @@ import { board, rows } from './fixtures/league';
 // DIVISIONS: five league floors as 3D slabs of the gym, and the weekly league board. All data is mocked.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 
-const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } };
+const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, termsAccepted: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } };
 
 type Q = { floor: string | null; week: string | null };
 /** Serve the gym, /api/me and the league; `league` answers each board request from its query. */

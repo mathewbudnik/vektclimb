@@ -8,10 +8,10 @@ const gym = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'u
 const json = (r: Route, body: unknown, status = 200) =>
   r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-type Mock = { signedIn: boolean; name: string; birthYear: number | null };
+type Mock = { signedIn: boolean; name: string; birthYear: number | null; terms: boolean; extra?: Record<string, unknown> };
 
 async function mockApi(page: Page, providers = { google: false, magicLink: false, preview: true }) {
-  const s: Mock = { signedIn: false, name: '', birthYear: null };
+  const s: Mock = { signedIn: false, name: '', birthYear: null, terms: false };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gym }));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
   await page.route('**/api/auth/providers', (r) => json(r, providers));
@@ -26,6 +26,8 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
           kaya: { linked: false },
           crewId: null,
           grade: { consistent: null, hardest: null },
+          termsAccepted: s.terms,
+          ...s.extra,
         })
       : json(r, { error: 'unauthorized' }, 401),
   );
@@ -38,10 +40,15 @@ async function mockApi(page: Page, providers = { google: false, magicLink: false
   });
   await page.route('**/api/me/profile', (r) => {
     if (r.request().method() === 'GET') return json(r, ZERO_PROFILE);
-    const body = r.request().postDataJSON() as { displayName: string; birthYear: number };
+    const body = r.request().postDataJSON() as { displayName: string; birthYear: number; acceptTerms?: boolean };
     if (new Date().getUTCFullYear() - body.birthYear < 18) return json(r, { error: 'too_young', field: 'birthYear' }, 400);
     s.name = body.displayName;
     s.birthYear = body.birthYear;
+    if (body.acceptTerms === true) s.terms = true;
+    return json(r, { ok: true });
+  });
+  await page.route('**/api/me/terms', (r) => {
+    s.terms = true;
     return json(r, { ok: true });
   });
   await page.route('**/api/auth/sign-out', (r) => {
@@ -70,6 +77,13 @@ test('sign in → profile with 18+ gate → skip Kaya → 3 how-to panels → MA
   await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
   const profile = page.getByRole('form', { name: 'Profile' });
   await expect(profile.getByLabel('Display name')).toHaveValue('Moss Back');
+  // The terms box is required: saving without it says so and sends nothing.
+  await profile.getByLabel('Birth year').fill('1994');
+  await profile.getByRole('button', { name: 'Save' }).click();
+  await expect(profile.getByText('Agree to the Terms and Privacy Policy to continue.')).toBeVisible();
+  expect(s.birthYear).toBeNull();
+  await profile.getByRole('checkbox').check();
+
   await profile.getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 17));
   await profile.getByRole('button', { name: 'Save' }).click();
   await expect(profile.getByText('VEKT is for climbers 18 and up.')).toBeVisible();
@@ -77,6 +91,7 @@ test('sign in → profile with 18+ gate → skip Kaya → 3 how-to panels → MA
   await profile.getByLabel('Birth year').fill('1994');
   await profile.getByRole('button', { name: 'Save' }).click();
   expect(s.birthYear).toBe(1994);
+  expect(s.terms).toBe(true);
 
   // No Kaya step: linking isn't open, so onboarding goes straight to the how-to panels.
   await expect(page.getByRole('heading', { name: 'Kaya' })).toHaveCount(0);
@@ -97,7 +112,7 @@ test('sign in → profile with 18+ gate → skip Kaya → 3 how-to panels → MA
 
 test('the how-to panels can be skipped straight to the map', async ({ page }) => {
   const s = await mockApi(page);
-  Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994 });
+  Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: true });
   await page.goto('/onboarding');
   await expect(page.getByRole('heading', { name: 'Log your sends' })).toBeVisible();
   await page.getByRole('button', { name: 'Skip to the map' }).click();
@@ -126,7 +141,7 @@ test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed 
   await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
 
-  Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994 });
+  Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: true });
   await page.goto('/profile');
   await expect(page.getByText('Moss Back')).toBeVisible();
   await expect(page.getByText('Level 1 in Base, provisional.')).toBeVisible();
@@ -160,8 +175,9 @@ test('shots', async ({ page }) => {
   await page.goto('/onboarding');
   await page.getByRole('form', { name: 'Preview sign-in' }).waitFor();
   await shot('signin');
-  Object.assign(s, { signedIn: true, name: 'Moss Back' });
+  Object.assign(s, { signedIn: true, name: 'Moss Back', terms: true });
   await page.reload();
+  await page.getByRole('form', { name: 'Profile' }).getByRole('checkbox').check();
   await page.getByRole('form', { name: 'Profile' }).getByLabel('Birth year').fill(String(new Date().getUTCFullYear() - 17));
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByText('VEKT is for climbers 18 and up.').waitFor();
@@ -177,4 +193,48 @@ test('shots', async ({ page }) => {
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Sign out' }).waitFor();
   await shot('profile-tab');
+});
+
+test('a player who joined before the terms agrees once, then plays', async ({ page }) => {
+  const s = await mockApi(page);
+  Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: false });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/agree$/);
+  await expect(page.getByRole('heading', { name: 'New terms' })).toBeVisible();
+  // Both pages open from the agree screen without being sent back.
+  await page.getByRole('link', { name: 'Privacy Policy' }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole('heading', { name: 'What VEKT stores' })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Agree and continue' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(s.terms).toBe(true);
+});
+
+test('the terms and privacy pages open signed out', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { name: 'No tolerance for abuse' })).toBeVisible();
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { name: 'Who else handles it' })).toBeVisible();
+});
+
+test('another gate wins over the terms: a removed name goes to the name step, a deleted account to Restore', async ({ page }) => {
+  const s = await mockApi(page);
+  Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: false, extra: { nameReset: true } });
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByText('Pick a new name.')).toBeVisible();
+
+  s.extra = { deletedAt: Date.now() };
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/\/restore$/);
+});
+
+test('the agree screen sends a signed-out visitor to sign in', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/agree');
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Terms' })).toBeVisible();
 });

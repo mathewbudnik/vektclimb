@@ -278,6 +278,12 @@ export function SettingsScreen() {
           <Link to="/settings/delete" className={action}>
             Delete account
           </Link>
+          <Link to="/privacy" className={action}>
+            Privacy Policy
+          </Link>
+          <Link to="/terms" className={action}>
+            Terms of Use
+          </Link>
         </Section>
       </div>
     );

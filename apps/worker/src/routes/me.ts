@@ -7,6 +7,7 @@ import {
   isGymSlug,
   STYLE_IDS,
   STYLE_NAMES,
+  TERMS_VERSION,
   type Me,
   type Profile,
   type StyleId,
@@ -47,9 +48,16 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
     db
-      .prepare('SELECT show_name, name_reset, suspended_until, ink, home_gym_id FROM players WHERE id = ?')
+      .prepare('SELECT show_name, name_reset, suspended_until, ink, home_gym_id, terms_version FROM players WHERE id = ?')
       .bind(u.id)
-      .first<{ show_name: number; name_reset: number; suspended_until: number | null; ink: string | null; home_gym_id: string | null }>(),
+      .first<{
+        show_name: number;
+        name_reset: number;
+        suspended_until: number | null;
+        ink: string | null;
+        home_gym_id: string | null;
+        terms_version: string | null;
+      }>(),
     pushPrefsOf(db, u.id),
     db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').bind(u.id).first<{ n: number }>(),
   ]);
@@ -78,6 +86,7 @@ meRoutes.get('/', async (c) => {
     grade,
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
     push: { ...(pushPrefs ?? PUSH_DEFAULTS), devices: Number(devices?.n ?? 0) },
+    termsAccepted: privacy?.terms_version === TERMS_VERSION,
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);
@@ -105,6 +114,10 @@ meRoutes.post('/grade/seen', async (c) => {
 
 const MIN_AGE = 18;
 
+/** The player agreed to the current terms and privacy policy now. */
+export const recordTerms = (db: D1Database, userId: string) =>
+  db.prepare('UPDATE players SET terms_version = ?, terms_accepted_at = ? WHERE id = ?').bind(TERMS_VERSION, Date.now(), userId).run();
+
 const Profile = z.object({
   displayName: DisplayName,
   birthYear: z
@@ -112,6 +125,8 @@ const Profile = z.object({
     .int()
     .min(1900)
     .refine((y) => y <= new Date().getUTCFullYear()),
+  /** Ticked on the onboarding profile step: records agreement to the current TERMS_VERSION. */
+  acceptTerms: z.boolean().optional(),
 });
 
 meRoutes.post('/profile', async (c) => {
@@ -123,7 +138,7 @@ meRoutes.post('/profile', async (c) => {
     const field = String(parsed.error.issues[0]?.path[0] ?? 'body');
     return c.json({ error: 'invalid', field }, 400);
   }
-  const { displayName, birthYear } = parsed.data;
+  const { displayName, birthYear, acceptTerms } = parsed.data;
   // Age gate: anyone turning under 18 this year is refused. Only the year is stored.
   if (new Date().getUTCFullYear() - birthYear < MIN_AGE) return c.json({ error: 'too_young', field: 'birthYear' }, 400);
   await c.env.DB.prepare(
@@ -132,6 +147,7 @@ meRoutes.post('/profile', async (c) => {
   )
     .bind(u.id, displayName, birthYear)
     .run();
+  if (acceptTerms === true) await recordTerms(c.env.DB, u.id);
   return c.json({ ok: true });
 });
 

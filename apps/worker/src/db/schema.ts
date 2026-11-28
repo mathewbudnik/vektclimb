@@ -144,6 +144,9 @@ export const players = sqliteTable('players', {
   pushCrewSend: bool('push_crew_send').notNull().default(false),
   pushQuiet: bool('push_quiet').notNull().default(true),
   pushBaselineAt: integer('push_baseline_at'), // null = not baselined yet, so nothing old gets pushed
+  // Terms (0022): the TERMS_VERSION the player agreed to, and when; null = not yet.
+  termsVersion: text('terms_version'),
+  termsAcceptedAt: integer('terms_accepted_at'),
 });
 
 export const playerTiers = sqliteTable(

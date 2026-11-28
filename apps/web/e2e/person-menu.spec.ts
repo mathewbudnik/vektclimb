@@ -14,7 +14,7 @@ const ME = {
   id: 'me',
   displayName: 'Mat',
   birthYear: 1990,
-  profileComplete: true,
+  profileComplete: true, termsAccepted: true,
   tier: { tier: 'CORE', provisional: false },
   kaya: { linked: false },
   crewId: null as string | null,
