@@ -14,6 +14,8 @@ const json = (r: Route, body: unknown, status = 200) =>
 
 /** Signed-in, profile done, and a /api/log that marks sends without a position unverified. */
 async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
+  // The push ask is done, so no spec here depends on the browser's notification default (notifications.spec.ts covers the ask).
+  await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
   const posts: LogRequest[] = [];
   /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
   const net = {

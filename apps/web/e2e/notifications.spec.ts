@@ -215,6 +215,33 @@ test.describe('?wall= on the map', () => {
     expect(errors).toEqual([]);
   });
 
+  test('with a since-last-visit replay, the wall opens once the replay has ended, not under it', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => localStorage.setItem('vekt.lastVisit.sst', String(Date.now() - 3_600_000)));
+    await serveMap(page);
+    await page.route('**/api/replay**', (r) =>
+      r.fulfill(json({ events: [{ type: 'lost', wall: wall.name, layerKey: null, tier: 'BASE', at: Date.now() - 60_000, by: 'Ana' }] })),
+    );
+    await page.goto(`/?gym=sst&wall=${encodeURIComponent(wall.id)}`);
+    const replay = page.locator('[data-replay]');
+    await expect(replay).toBeVisible();
+    await expect.poll(() => page.url()).not.toContain('wall=');
+    await expect(page.getByRole('dialog')).toHaveCount(0); // held while the replay plays
+    await expect(replay).toHaveCount(0);
+    const sheet = page.getByRole('dialog', { name: wall.name });
+    const heading = sheet.getByRole('heading', { name: wall.name });
+    await expect(heading).toBeVisible();
+    // Not covered: the point at the heading's centre belongs to the sheet.
+    expect(
+      await heading.evaluate((h) => {
+        const r = h.getBoundingClientRect();
+        return Boolean(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[role="dialog"]'));
+      }),
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-wall-after-replay.png`) });
+    expect(errors).toEqual([]);
+  });
+
   test('an unknown ?wall= opens the map with nothing selected', async ({ page }) => {
     const errors = watchErrors(page);
     await serveMap(page);
@@ -224,6 +251,30 @@ test.describe('?wall= on the map', () => {
     expect(page.url()).toContain('gym=sst');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+});
+
+// The map saves a held subscription again for whoever is signed in, and never for nobody.
+test.describe('the map and a held subscription', () => {
+  test('signed out, the map posts no subscription', async ({ page }) => {
+    await fakePushBrowser(page, 'granted', true);
+    await serveMap(page, null as unknown as typeof ME);
+    const posts: unknown[] = [];
+    await page.route('**/api/push/subscribe', (r) => (posts.push(r.request().postDataJSON()), r.fulfill(json({ ok: true }))));
+    await page.goto('/?gym=sst');
+    await waitForMapReady(page);
+    await page.waitForTimeout(500);
+    expect(posts).toEqual([]);
+  });
+
+  test('signed in, the map saves it again', async ({ page }) => {
+    await fakePushBrowser(page, 'granted', true);
+    await serveMap(page);
+    const posts: unknown[] = [];
+    await page.route('**/api/push/subscribe', (r) => (posts.push(r.request().postDataJSON()), r.fulfill(json({ ok: true }))));
+    await page.goto('/?gym=sst');
+    await waitForMapReady(page);
+    await expect.poll(() => posts.length).toBe(1);
   });
 });
 
@@ -266,6 +317,18 @@ async function logAClimb(page: Page) {
   return moment;
 }
 
+/** Counts the page's calls to Notification.requestPermission; read them with permissionAsks. */
+async function countPermissionAsks(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { permissionAsks: number };
+    w.permissionAsks = 0;
+    const ask = Notification.requestPermission.bind(Notification);
+    Notification.requestPermission = () => (w.permissionAsks++, ask());
+  });
+}
+const permissionAsks = (page: Page) => page.evaluate(() => (window as unknown as { permissionAsks: number }).permissionAsks);
+const askRecord = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('vekt.pushAsk') ?? 'null') as unknown);
+
 /** Continue on the tick moment; it has left once this returns. */
 async function continueOn(moment: ReturnType<Page['locator']>) {
   await moment.getByRole('button', { name: 'Continue' }).click();
@@ -278,6 +341,7 @@ test.describe('the ask after the tick moment', () => {
   test('the ask opens after Continue, not before, and Turn on subscribes', async ({ page }) => {
     const errors = watchErrors(page);
     await fakePushBrowser(page);
+    await countPermissionAsks(page);
     const subscribed = await serveLog(page);
     await page.goto('/');
     const moment = await logAClimb(page);
@@ -286,6 +350,7 @@ test.describe('the ask after the tick moment', () => {
     const ask = page.getByRole('dialog', { name: ASK });
     await expect(ask).toBeVisible();
     await expect(ask.getByRole('button', { name: 'Turn on' })).toBeFocused();
+    expect(await permissionAsks(page)).toBe(0); // the browser is asked only on Turn on
     await ask.getByRole('button', { name: 'Turn on' }).click();
     await expect.poll(() => subscribed.length).toBeGreaterThan(0); // the refresh after it saves the same subscription again
     expect(subscribed[0]).toEqual({ endpoint: 'https://push.example/abc', keys: { p256dh: 'P', auth: 'A' } });
@@ -294,6 +359,48 @@ test.describe('the ask after the tick moment', () => {
     await continueOn(await logAClimb(page));
     await page.waitForTimeout(500);
     await expect(page.getByText(ASK)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a log the server refused brings no ask', async ({ page }) => {
+    const errors = watchErrors(page);
+    await fakePushBrowser(page);
+    await serveLog(page);
+    await page.route('**/api/log', (r) => {
+      const req = r.request().postDataJSON() as LogRequest;
+      const res: LogResponse = { accepted: [], rejected: req.sends.map((s) => ({ clientId: s.clientId, reason: 'unknown_climb' as const })), tier: { tier: 'BASE', provisional: true } };
+      return r.fulfill(json(res));
+    });
+    await page.goto('/');
+    const moment = await logAClimb(page);
+    await expect(moment.locator('[data-tick-status="failed"]')).toBeVisible();
+    await continueOn(moment);
+    await page.waitForTimeout(500);
+    await expect(page.getByText(ASK)).toHaveCount(0);
+    expect(await askRecord(page)).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  test('a Turn on that fails keeps the ask open, says so, and does not use it up', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await fakePushBrowser(page);
+    await countPermissionAsks(page);
+    await serveLog(page);
+    await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: null })));
+    await page.goto('/');
+    await continueOn(await logAClimb(page));
+    const ask = page.getByRole('dialog', { name: ASK });
+    await expect(ask).toBeVisible();
+    expect(await permissionAsks(page)).toBe(0);
+    await ask.getByRole('button', { name: 'Turn on' }).click();
+    await expect(ask.getByText("Couldn't turn it on. Try again, or use Settings.")).toBeVisible();
+    await expect(ask.getByRole('button', { name: 'Turn on' })).toBeEnabled();
+    expect(await askRecord(page)).toBeNull();
+    await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-ask-turn-on-failed.png`) });
+
+    await ask.getByRole('button', { name: 'Not now' }).click();
+    await expect(ask).toHaveCount(0);
+    expect(await askRecord(page)).toMatchObject({ notNow: 1, done: false });
     expect(errors).toEqual([]);
   });
 
@@ -318,6 +425,7 @@ test.describe('the ask after the tick moment', () => {
     await expect(ask).toBeVisible();
     await page.keyboard.press('Escape'); // Escape is Not now
     await expect(ask).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: arch.name })).toBeVisible(); // Escape closed the ask, not the wall sheet under it
 
     await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + WEEK); // the wall clock only: the map's animations keep their own time
     await continueOn(await logAClimb(page));
@@ -328,12 +436,14 @@ test.describe('the ask after the tick moment', () => {
   });
 
   test('a denied browser is never asked', async ({ page }) => {
+    const errors = watchErrors(page);
     await fakePushBrowser(page, 'denied');
     await serveLog(page);
     await page.goto('/');
     await continueOn(await logAClimb(page));
     await page.waitForTimeout(500);
     await expect(page.getByText(ASK)).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 
   test.describe('on an iPhone in Safari', () => {
