@@ -52,7 +52,7 @@ test('the board shows the rule line, the zone lines and your pass line', async (
   await page.goto('/stack');
   await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
   await expect(page.locator('[data-countdown]')).toHaveText('3 days left');
-  await expect(page.locator('[data-rule]')).toHaveText('Top 4 go up to Platinum');
+  await expect(page.locator('[data-rule]')).toHaveText('Top 4 go up to Platinum, bottom 3 drop to Silver. Ties go to whoever got there first.');
   await expect(page.locator('[data-row]')).toHaveCount(12);
   await expect(page.locator('[data-zone="up"]')).toHaveText('Top 4 go up to Platinum');
   await expect(page.locator('[data-zone="down"]')).toHaveText('Bottom 3 drop to Silver');
@@ -76,7 +76,7 @@ test("tapping a floor loads that floor's board", async ({ page }) => {
   await page.locator('[data-plane="3"] [data-hit]').click();
   await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
-  await expect(page.locator('[data-rule]')).toHaveText('Top 2 go up to Diamond');
+  await expect(page.locator('[data-rule]')).toHaveText('Top 2 go up to Diamond, bottom 2 drop to Gold. Ties go to whoever got there first.');
   await expect(page.locator('[data-me-row]')).toHaveCount(0);
 });
 
