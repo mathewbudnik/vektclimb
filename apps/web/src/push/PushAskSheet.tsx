@@ -3,9 +3,10 @@
 import { useEffect, useRef } from 'react';
 import { InstallSteps } from './InstallSteps';
 
-type Props = { state: 'ready' | 'install-needed'; busy: boolean; onTurnOn(): void; onNotNow(): void };
+/** `failed`: the last Turn on didn't end with push on. */
+type Props = { state: 'ready' | 'install-needed'; busy: boolean; failed?: boolean; onTurnOn(): void; onNotNow(): void };
 
-export function PushAskSheet({ state, busy, onTurnOn, onNotNow }: Props) {
+export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }: Props) {
   const sheet = useRef<HTMLElement>(null);
   const dismiss = useRef(onNotNow);
   dismiss.current = busy ? () => {} : onNotNow; // while the browser asks, Escape does nothing, like Not now
@@ -44,6 +45,11 @@ export function PushAskSheet({ state, busy, onTurnOn, onNotNow }: Props) {
         {state === 'ready' ? (
           <>
             <p className="mt-2 text-[15px] leading-[1.4] text-fg-muted">One ping when your wall flips, so you can go take it back. Change it any time in Settings.</p>
+            {failed && (
+              <p role="alert" className="mt-3 text-[15px] leading-[1.4] font-semibold">
+                Couldn't turn it on. Try again, or use Settings.
+              </p>
+            )}
             <button
               type="button"
               onClick={onTurnOn}

@@ -159,6 +159,7 @@ export function MapScreen() {
   const signedIn = Boolean(me.data);
   const push = usePush({ sync: signedIn }); // signed out, a held subscription is never saved for nobody
   const [ask, setAsk] = useState<'ready' | 'install-needed' | null>(null);
+  const [askFailed, setAskFailed] = useState(false);
   const askNext = useRef<'ready' | 'install-needed' | null>(null);
   const onContinue = useCallback(() => {
     if (tickNow.current) dismissed.current.add(tickNow.current.id);
@@ -170,18 +171,22 @@ export function MapScreen() {
   }, [signedIn, push.checked, push.state]);
   const onTickGone = useCallback(() => {
     if (tickNow.current) return; // another tick moment came up meanwhile: wait for that one to leave
-    if (askNext.current) setAsk(askNext.current);
+    if (askNext.current) (setAsk(askNext.current), setAskFailed(false));
     askNext.current = null;
   }, []);
   const { enable } = push;
   const turnOnPush = useCallback(async () => {
-    recordDone(); // whatever the browser answers, the ask is done: a denied permission is final, and Settings has the switch
+    let on = false;
     try {
-      await enable();
+      on = await enable();
     } catch {
-      // Settings → Notifications can try again.
+      // Said in the sheet; the climber can try again.
     }
-    setAsk(null);
+    // Done once it is on, or once the browser has said no for good (Settings has the switch). Anything else keeps the ask.
+    if (on || (typeof Notification !== 'undefined' && Notification.permission === 'denied')) {
+      recordDone();
+      setAsk(null);
+    } else setAskFailed(true);
   }, [enable]);
   const notNowPush = useCallback(() => {
     recordNotNow(Date.now());
@@ -452,7 +457,7 @@ export function MapScreen() {
           )}
         </AnimatePresence>
         <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} />}</AnimatePresence>
-        {ask && <PushAskSheet state={ask} busy={push.busy} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
+        {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
             {toast.lines.map((l) => (
