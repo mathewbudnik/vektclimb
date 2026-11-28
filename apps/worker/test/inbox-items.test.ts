@@ -110,4 +110,68 @@ describe('inboxItems', () => {
     });
     expect(got.map((i) => i.title)).toEqual(['Ana took Passed Wall']);
   });
+
+  describe('bounties', () => {
+    // NOW is Wednesday noon in Houston; this week opened Monday 00:00 there (06:00 UTC).
+    const THIS_WEEK = Date.UTC(2026, 10, 23, 6);
+    const LAST_WEEK = THIS_WEEK - 7 * DAY;
+    const bounty = (id: string, o: { week?: number; tier?: string; kind?: 'hold' | 'climb'; wall?: string; sealed?: number; void?: boolean } = {}) =>
+      f.db.exec(`insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, sealed, reward_xp, share_xp, void_at, created_at)
+        values ('${id}', 'sst', ${o.week ?? THIS_WEEK}, '${o.tier ?? 'CORE'}', '${o.kind ?? 'hold'}', '${id}', '${o.wall ?? 'w1'}', null, ${o.sealed ?? 0}, 45, 10, ${o.void ? NOW - HOUR : 'null'}, ${o.week ?? THIS_WEEK})`);
+    const paid = (ledgerId: string, user: string, bountyId: string, xp: number, at = THIS_WEEK - 1) =>
+      f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('${ledgerId}', '${user}', 'sst', ${xp}, 'bounty', '${bountyId}', ${at})`);
+    const tier = (user: string, t: string) =>
+      f.db.exec(`insert into player_tiers (user_id, gym_id, tier, provisional) values ('${user}', 'sst', '${t}', 0)`);
+    const bountyItems = async (playerId: string, now = NOW) =>
+      (await inboxItems(f.env.DB, playerId, { since: SINCE, now, selectedGym: 'sst', leagueGyms: 'selected', limit: 50 })).filter((i) => i.kind.startsWith('bount'));
+
+    it('collapses a week of hold payouts into one row at 08:00 after the close', async () => {
+      const me = await player('Mat');
+      addPlayer(f.db, 'sam', 'Sam');
+      bounty('h1', { week: LAST_WEEK, wall: 'w1' });
+      bounty('h2', { week: LAST_WEEK, wall: 'w2' });
+      bounty('c1', { week: LAST_WEEK, kind: 'climb' });
+      paid(`bounty:h1:${me.id}`, me.id, 'h1', 45);
+      paid(`bounty:h2:${me.id}`, me.id, 'h2', 45);
+      paid('bounty:c1', me.id, 'c1', 50, NOW - 3 * DAY); // a climb claim: the tick moment showed it already
+      paid('bounty:h1:sam', 'sam', 'h1', 45);
+      const got = await bountyItems(me.id);
+      expect(got.map((i) => [i.kind, i.at, i.title, i.detail])).toEqual([
+        ['bounty_paid', THIS_WEEK + 8 * HOUR, "You held 2 bounty walls to the week's end", 'Bounties +90'],
+      ]);
+    });
+
+    it('names the wall when one hold paid, and waits for 08:00', async () => {
+      const me = await player('Mat');
+      bounty('h1', { week: LAST_WEEK, wall: 'w2' });
+      paid(`bounty:h1:${me.id}`, me.id, 'h1', 45);
+      expect((await bountyItems(me.id, THIS_WEEK + 7 * HOUR)).length).toBe(0);
+      const [item] = await bountyItems(me.id);
+      expect([item?.title, item?.detail, item?.wall]).toEqual(["You held Cave to the week's end", 'Bounties +45', 'Cave']);
+    });
+
+    it("counts this week's live bounties in your own band, never an amount", async () => {
+      const me = await player('Mat');
+      tier(me.id, 'CORE');
+      bounty('a', { kind: 'hold' });
+      bounty('b', { kind: 'climb', sealed: 1 });
+      bounty('c', { tier: 'BASE' });
+      bounty('d', { void: true });
+      bounty('old', { week: LAST_WEEK });
+      const got = await bountyItems(me.id);
+      expect(got.map((i) => [i.kind, i.id, i.at, i.title, i.detail])).toEqual([
+        ['bounties_up', `bounties:sst:${THIS_WEEK}`, THIS_WEEK + 8 * HOUR, '2 bounties on the map this week', null],
+      ]);
+      expect(JSON.stringify(got)).not.toMatch(/45|\+/);
+    });
+
+    it('shows no bounties before 08:00, or to a player with no band yet', async () => {
+      const me = await player('Mat');
+      bounty('a');
+      expect(await bountyItems(me.id)).toEqual([]);
+      tier(me.id, 'CORE');
+      expect(await bountyItems(me.id, THIS_WEEK + 7 * HOUR)).toEqual([]);
+    });
+  });
 });
+

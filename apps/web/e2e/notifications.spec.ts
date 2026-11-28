@@ -81,7 +81,7 @@ test('turning push on shows the kind switches, and a switch saves', async ({ pag
 
   await master.click();
   await expect(master).toHaveAttribute('aria-checked', 'true');
-  for (const name of ['Someone takes my wall', 'New set at my gym', 'My league week ends'])
+  for (const name of ['Someone takes my wall', 'New sets and bounties at my gym', 'Week ends: league and bounties'])
     await expect(page.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'true');
   const crew = page.getByRole('switch', { name: 'A crewmate sends' });
   await expect(crew).toHaveAttribute('aria-checked', 'false');

@@ -511,7 +511,7 @@ export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
 
 // ---------- GET /api/me/inbox (in-app notifications, derived at read time) ----------
 
-export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send'] as const;
+export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send', 'bounty_paid', 'bounties_up'] as const;
 export const InboxItemSchema = z.object({
   /** Stable per source row, e.g. `lost:<layer_events id>`. */
   id: z.string(),

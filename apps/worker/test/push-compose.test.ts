@@ -35,6 +35,15 @@ describe('composePushes', () => {
     expect(composePushes(items.slice(0, 1), { gymNames })[0]!.payload.body).toBe('New set on The Arch');
   });
 
+  it('a bounty payout reads "<title> · <detail>"; new bounties read their title; both per gym, opening the map', () => {
+    const paid = item({ id: 'bountypaid:sst:1', kind: 'bounty_paid', title: "You held Cave to the week's end", detail: 'Bounties +45' });
+    const up = item({ id: 'bounties:sst:2', kind: 'bounties_up', title: '3 bounties on the map this week' });
+    expect(composePushes([paid, up], { gymNames }).map((p) => p.payload)).toEqual([
+      { title: 'VEKT', body: "You held Cave to the week's end · Bounties +45", url: '/?gym=sst', tag: 'bounty_paid:sst' },
+      { title: 'VEKT', body: '3 bounties on the map this week', url: '/?gym=sst', tag: 'bounties_up:sst' },
+    ]);
+  });
+
   it('a league item reads "<title> · <detail>" and opens /stack?gym=', () => {
     const league = item({ id: 'league:1', kind: 'league_week', title: 'Week ended at Memorial City', detail: 'Stayed in Bronze', gymSlug: 'memorial' });
     expect(composePushes([league], { gymNames })).toEqual([{
