@@ -44,6 +44,51 @@ recognisable climbing wall with holds, a reward object worth getting, light and 
 character drawn in a celebrating pose. Only once a still frame looks like a game reward screen does
 it get animated, from layered parts of that art. Hand-coded shapes are placeholders only.
 
+**Still tests (2026-11-28, owner).** Three take-a-wall stills from Gemini: A summit flag, B ink
+takeover, C trophy wall. The owner liked A best but called it over the top and AI-looking ("the
+climbing wall looks kind of ridiculous"). A restrained A swung to a plain poster. A strict Proun
+version (an indigo wedge through a red slab) was too abstract: "I can't really tell what's going
+on." The target sits between those two.
+
+### 1.2 Research: how proven apps make reward moments (2026-11-28)
+
+- **Built as rigs, not paintings.** Duolingo builds characters in Rive from modular poses and
+  state machines (8 head × 8 body animations combine into 64+ variations), and its motion team
+  owns lesson-complete screens. Spotify Wrapped moved its animation from engineers to motion
+  designers and used Rive for 2025. ([Rive on Duolingo](https://rive.app/blog/duolingo-s-ai-powered-video-call-brings-lily-to-life),
+  [Rive on Duolingo's creative technologists](https://rive.app/blog/creative-technologists-duolingo-s-solution-to-the-designer-to-developer-handoff),
+  [Spotify engineering on Wrapped 2023](https://engineering.atspotify.com/2024/1/exploring-the-animation-landscape-of-2023-wrapped),
+  [Rive on Wrapped 2025](https://rive.app/blog/spotify-used-rive-for-spotify-wrapped-2025))
+- **Abstract shapes carry energy; the text carries the meaning.** Wrapped is a toolkit: a shape
+  grammar, a palette and motion rules. The shapes never have to "say" anything, because big type and
+  the user's own data do. ([It's Nice That on Wrapped 2022](https://itsnicethat.com/features/spotify-wrapped-campaign-identity-2022-graphic-design-301122),
+  [Spotify Design on Wrapped 2022 motion](https://spotify.design/article/making-moves-designing-motion-for-2022-wrapped))
+- **One clear reward object.** Apple Fitness shows locked awards as flat monochrome and earned ones
+  as full-colour 3D medals; the change itself is the payoff. Clash Royale's chest hides the value
+  until the opening, and the build-up is the core of the moment.
+  ([iDownloadBlog on Apple's animated badges](https://www.idownloadblog.com/?p=349154),
+  [Deconstructing Clash Royale](https://mobilefreetoplay.com/?p=887),
+  [Rive chest animation](https://contra.com/p/cgBYLNQU-treasure-chest-opening-animation-in-rive))
+- **AI looks like AI when a single generation gets dropped in unedited.** Studios use the output
+  as raw material: keep the pose and idea, redraw clean vector, cut the extras, composite.
+  ([Fahrenheit](https://www.fahrenheitmarketing.com/services/strategy/why-your-ai-images-look-like-ai-and-how-to-fix-it/),
+  [UX Collective on de-slopifying](https://uxdesign.cc/how-to-de-slopify-your-designs-4c40c57c1dc9),
+  [Evil Martians on AI plus illustrators](https://evilmartians.com/chronicles/ai-vs-human-illustrators-ai-plus-human-illustrators))
+
+**What this means for VEKT (Claude's read, owner to confirm):** every still so far asked one
+picture to do everything (tell the story, look rich, be the reward) and got either a busy painting
+or an unreadable poster. Split the jobs:
+1. **The reward object is the wall itself, as a token.** Draw the real wall's silhouette from the
+   map geometry, extruded like a medal or badge. It flips from the rival's red to your indigo, the
+   way Apple's awards go from grey to colour. It's concrete (it's *your* wall, its real shape) and
+   graphic at the same time. It's vector from real data, so AI isn't needed for it.
+2. **Abstract Proun shapes are the energy behind it:** wedges and bars that burst out when it
+   flips. They don't have to explain anything.
+3. **The text does the telling:** "Arch is yours." is big and plain.
+4. **The climber is the character:** AI-made poses, redrawn as clean vector parts, react beside the
+   token.
+5. **Motion is built as a rig** (Rive, or SVG parts + `motion`), with the build-up as the core.
+
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**

@@ -22,6 +22,7 @@ A regular who's been on the wall for years: dry, understated and precise. The la
 - **Antistyle:** your weakest style.
 - **Overprint:** a contested wall, two inks on one wall (owner, 2026-11-23).
 - **Snag:** take a wall. "Snagged from Ana" (owner's word, 2026-11-23).
+  - The take-a-wall moment headline is **"Snagged."**, with the wall and rival as the label under it: "Arch, from Ana" (owner, 2026-11-28). "Vekted" was considered and not picked.
 - **Overprinted:** you lost a wall. "Zone 10, overprinted by Ana".
 - **Proof:** a crewmate who saw the tick. Optional; a proofed tick earns a bonus, an unproofed tick counts in full. "Get proof, +10", "Proofed by Sam".
 - **Press:** a crew. Crews are named like print studios: "Low Tide Press".
