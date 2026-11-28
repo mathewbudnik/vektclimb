@@ -266,3 +266,19 @@ test('opening Divisions asks for at most three floor boards', async ({ page }) =
   expect(floors.sort()).toEqual(['4', '6']); // floor 5 is the viewer's own board, asked with no floor
   expect(asked.size).toBeLessThanOrEqual(3);
 });
+
+test('the week result says Bounties +n only when bounties paid', async ({ page }) => {
+  const result = { fromFloor: 2, toFloor: 3, rank: 2, veks: 340, result: 'up' as const, podiums: [] };
+  await serve(page, true, () => board({ floor: 3, me: { floor: 3, maxFloor: 3, rank: 6 }, lastResult: { ...result, bountyXp: 90 } }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-week-bounties]')).toHaveText('Bounties +90');
+});
+
+test('the week result has no bounty line when none paid', async ({ page }) => {
+  const result = { fromFloor: 2, toFloor: 3, rank: 2, veks: 340, result: 'up' as const, podiums: [] };
+  await serve(page, true, () => board({ floor: 3, me: { floor: 3, maxFloor: 3, rank: 6 }, lastResult: result }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-week-result]')).toBeVisible();
+  await expect(page.locator('[data-week-bounties]')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('week-result.png') });
+});

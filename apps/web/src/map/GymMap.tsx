@@ -1,4 +1,4 @@
-import type { GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
+import type { Bounty, GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -34,6 +34,7 @@ import {
 import { freeRect, sheetRect } from './WallSheet';
 import { MapKey } from './MapKey';
 import { AreaMarkers, markerSize, type PlacedMarker } from './AreaMarkers';
+import { BountyMarkers, type BountyMarker } from './BountyMarkers';
 import { markerFor } from './areaMarker';
 import type { Sides } from './territoryCopy';
 import { placeAreaLabels, type AreaLabelInput } from './areaPlacement';
@@ -67,6 +68,8 @@ type Props = {
   onSelectArea?: (id: string | null) => void;
   /** No connection: the walls are the last map loaded, shown at 45 %. */
   stale?: boolean;
+  /** Bounties to mark, already narrowed to the viewer's tier and this map's tier. */
+  bounties?: Bounty[];
   /** The gym sheet is up over the map: the gym is fitted above it and area names keep clear of it. */
   sheetUp?: boolean;
 };
@@ -256,7 +259,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -635,6 +638,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     // layerFor reads layerOf, so listing layerOf covers it.
   }, [tv, committed, size, turning, territory, sides, viewer, areaWalls, layerOf, labels, selectedWallId, sheetUp]);
 
+  // Bounty badges sit at each wall's label anchor, over its tag and under the area names.
+  const bountyMarkers = useMemo<BountyMarker[]>(() => {
+    if (tv || !committed || turning || !bounties?.length) return [];
+    return allWalls.flatMap((w) => {
+      const here = bounties.filter((b) => b.wallId === w.id);
+      if (here.length === 0) return [];
+      const [x, y] = toScreen(committed, w.iso.labelAnchor);
+      return [{ wallId: w.id, at: [x, y - 14] as Pt, hold: here.some((b) => b.kind === 'hold'), climb: here.some((b) => b.kind === 'climb'), sealed: here.some((b) => b.sealed && b.rewardXp === null) }];
+    });
+  }, [tv, committed, turning, bounties, allWalls]);
+
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
   const emphasis = useMemo(
@@ -903,6 +917,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} />
+            {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}

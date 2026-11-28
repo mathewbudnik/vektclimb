@@ -1,4 +1,4 @@
-import { gymInfo, holdName, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
@@ -19,6 +19,8 @@ import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
 import type { Viewer } from './print';
+import { takeLine } from '../log/takeLine';
+import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
 import { useRecaps } from './useRecaps';
 
@@ -58,6 +60,12 @@ type Props = {
   layer: LayerStateDTO | undefined;
   /** The wall's area: its readable name, and the line on what this wall does for it. */
   area?: { name: string; line: string };
+  /** The wall's area as counts per side, for the take line (crew members only). */
+  takeArea?: { name: string; holder: string | null; counts: Record<string, number>; walls: number };
+  /** A side's display name by crew or player id, blank when unknown. */
+  sideName?: (id: string) => string;
+  /** This wall's bounties in the viewer's tier, only when the sheet shows that tier. */
+  bounties?: Bounty[];
   bands: GymPayload['gym']['config']['tierBands'];
   /** Points one at-tier send is worth: sends shown are live points over this. */
   perSend: number;
@@ -67,7 +75,7 @@ type Props = {
   onPick: (climbId: string | null) => void;
   onClose: () => void;
   /** LOG pressed: play the payoff and the map's reaction on this wall, from the locally predicted points and outcome. */
-  onPayoff: (wallId: string, points: number, prediction: Prediction) => void;
+  onPayoff: (wallId: string, points: number, prediction: Prediction, line: string | null) => void;
   /** The log's POST settled (any outcome): the map refetches the layers and retires a flood that was only a prediction. */
   onSettled?: (wallId: string, status: LogOutcome['status']) => void;
   /** LOG pressed: what the tick moment celebrates once the map's reaction has played. */
@@ -124,7 +132,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, takeArea, sideName, bounties, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -181,6 +189,9 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, ban
         inTier={inTier}
         layer={layer}
         area={area}
+        takeArea={takeArea}
+        sideName={sideName}
+        bounties={bounties}
         bands={bands}
         perSend={perSend}
         viewer={viewer}
@@ -262,6 +273,9 @@ function SheetContent({
   inTier,
   layer,
   area,
+  takeArea,
+  sideName,
+  bounties = [],
   bands,
   perSend,
   viewer,
@@ -286,6 +300,7 @@ function SheetContent({
   const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
   const [result, setResult] = useState<LogResult | null>(null);
   const me = useMe();
+  const nameFor = useNameFor();
   const { log } = useLogQueue();
   const { slug, info, setGym } = useGym();
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
@@ -302,6 +317,8 @@ function SheetContent({
   const standIn = me.data && tier === me.data.tier.tier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
   const mine = standIn ? climbs.filter((c) => tierOf(c.gradeNumeric, bands) === standIn) : climbs.filter(inTier);
   const others = climbs.length - mine.length;
+  const holdBounty = bounties.find((b) => b.kind === 'hold');
+  const climbBounty = (id: string) => bounties.find((b) => b.kind === 'climb' && b.climbId === id);
 
   /** `answered`: the climber already answered the wrong-gym prompt for this LOG. */
   async function onLog(answered = false) {
@@ -331,14 +348,22 @@ function SheetContent({
       layer,
       viewer,
     });
-    onPayoff(wall.id, points, prediction);
+    // Names you see: a side you reported reads hidden, and your own and your crew's stay real.
+    const shownName = (id: string) =>
+      sideName?.(id) || nameFor(id, [layer?.holder, ...(layer?.standings ?? [])].find((p) => p?.userId === id)?.displayName ?? '');
+    const line = takeLine({ prediction, wallName: wall.name, batch: points, layer, viewer, area: takeArea, mySide: viewer.sideId ?? null, sideName: shownName });
+    onPayoff(wall.id, points, prediction, line);
     const tickId = onLogged?.({
+      takeLine: line,
       wallId: wall.id,
       wallName: wall.name,
       tierLabel: tier.charAt(0) + tier.slice(1).toLowerCase(),
       sends: picks.length,
       flashes: picks.filter((x) => x.isFlash).length,
       startedAt: tappedAt,
+      // Still claimable by you: a bounty on a climb you have not yet been paid for. No number until the server answers.
+      bountyClimb: picks.some((p) => climbBounty(p.climb.id)?.youClaimed === null),
+      firstAscents: picks.filter((p) => faOpen(wall, p.climb)).map((p) => p.clientId),
       scoutables: picks.map(({ climb, clientId }) => ({
         clientId,
         climbId: climb.id,
@@ -411,6 +436,11 @@ function SheetContent({
             <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} area={area} />
             {wall.setStatus === 'turf' && layer?.holder && <HolderMenu holder={layer.holder} />}
           </div>
+          {holdBounty && (
+            <p data-bounty-hold className="mt-1 text-[13px] leading-[1.4] font-semibold text-indigo tabular-nums">
+              {holdLine(holdBounty)}
+            </p>
+          )}
           <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
             {area?.line}
           </div>
@@ -430,6 +460,8 @@ function SheetContent({
             const name = `${c.grade} ${holdName(c.holdColor)}`.trim();
             const scoutLine = scoutRowLabel(c.scout, c.grade);
             const setLine = wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date';
+            const bounty = climbBounty(c.id);
+            const fa = faOpen(wall, c);
             return (
               <li key={c.id} data-climb={c.id} className="grid grid-cols-[1fr_auto] items-center border-t border-hair">
                 <button
@@ -442,13 +474,27 @@ function SheetContent({
                   <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
                     {name}
                   </span>
-                  <span className="text-[13px] text-fg-muted">{scoutLine ? (
+                  <span className="text-[13px] text-fg-muted">
+                    {bounty && (
+                      <>
+                        <span data-climb-bounty={bounty.sealed && bounty.rewardXp === null ? 'sealed' : 'open'} className="font-semibold text-indigo">
+                          {climbFlag(bounty)}
+                        </span>{' · '}
+                      </>
+                    )}
+                    {fa && (
+                      <>
+                        <span data-climb-fa className="font-semibold">FA open</span>{' · '}
+                      </>
+                    )}
+                    {scoutLine ? (
                       <>
                         <span data-climb-scout>{scoutLine}</span> · {setLine}
                       </>
                     ) : (
                       setLine
-                    )}</span>
+                    )}
+                  </span>
                 </button>
                 {saved && state === 'idle' ? (
                   <span data-climb-sent={saved} className="px-2 text-[13px] text-fg-muted">

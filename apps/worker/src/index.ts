@@ -10,6 +10,7 @@ import { inboxRoutes } from './routes/inbox';
 import { exportRoutes } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
 import { leagueRoutes } from './routes/league';
+import { ensureBounties } from './bounties';
 import { ensureWeek } from './league';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
@@ -80,6 +81,12 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
   for (const g of results) {
     const room = env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug));
     try {
+      // One try, bounties first: a failed hold settle keeps the league week open (the payout lands before
+      // the close), and both retry next tick.
+      await ensureBounties(env.DB, g.id, controller.scheduledTime, {
+        layers: async () => (await room.getState(g.slug)).layers,
+        holdPay: (w, e, holds) => room.holdBountiesAt(w, e, holds, g.slug),
+      });
       await ensureWeek(env.DB, g.id, controller.scheduledTime, (w, e) => room.podiumAt(w, e, g.slug));
     } catch (err) {
       console.error(`league close failed for gym ${g.id}`, err); // the week stays open; the next tick retries

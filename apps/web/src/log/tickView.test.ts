@@ -1,6 +1,6 @@
 import type { LogAccepted } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { tickView } from './tickView';
+import { showsBountyClimb, showsTakeLine, tickView } from './tickView';
 
 const a = (over: Partial<LogAccepted> = {}): LogAccepted => ({
   clientId: 'c',
@@ -47,5 +47,61 @@ describe('tickView', () => {
 
   it('no XP shown when the server did not say', () => {
     expect(synced([a({ xp: undefined })])).toMatchObject({ points: 100, xp: null });
+  });
+});
+
+describe('showsTakeLine', () => {
+  it('shows while saving and when the server counted a send', () => {
+    expect(showsTakeLine(tickView(undefined, false))).toBe(true);
+    expect(showsTakeLine(synced([a()]))).toBe(true);
+    expect(showsTakeLine(synced([a(), a({ countsForTerritory: false, reason: 'unverified', points: 0 })]))).toBe(true);
+  });
+  it('hides when nothing counted: closed hours, unverified, repeat, held', () => {
+    for (const reason of ['outside_hours', 'unverified', 'held'] as const) {
+      expect(showsTakeLine(synced([a({ countsForTerritory: false, reason, points: 0 })]))).toBe(false);
+    }
+    expect(showsTakeLine(synced([a({ countsForTerritory: false, points: 0 })]))).toBe(false);
+  });
+  it('hides while queued (offline, or no answer in time) and when failed', () => {
+    expect(showsTakeLine(tickView({ status: 'queued' }, false))).toBe(false);
+    expect(showsTakeLine(tickView(undefined, true))).toBe(false);
+    expect(showsTakeLine(tickView({ status: 'failed' }, false))).toBe(false);
+  });
+});
+
+describe('the bounty beat', () => {
+  const answer = (accepted: LogAccepted[], bounties?: { bountyId: string; clientId: string; kind: 'full' | 'share'; xp: number; sealed: boolean }[]) =>
+    tickView({ status: 'synced', accepted, rejected: [], bounties }, false, ['c']);
+
+  it('carries what the server paid, and nothing before it answers', () => {
+    expect(tickView(undefined, false)).not.toHaveProperty('bounties');
+    expect(tickView({ status: 'queued' }, false)).not.toHaveProperty('bounties');
+    const v = answer([a({ clientId: 'c' })], [{ bountyId: 'b', clientId: 'c', kind: 'full', xp: 50, sealed: false }]);
+    expect(v).toMatchObject({ kind: 'synced', bounties: [{ kind: 'full', xp: 50, sealed: false }] });
+  });
+  it('the XP total includes the bounty XP, so the tile matches "Bounty! +25"', () => {
+    const v = answer([a({ clientId: 'c', xp: 10 })], [{ bountyId: 'b', clientId: 'c', kind: 'full', xp: 25, sealed: true }]);
+    expect(v).toMatchObject({ xp: 35, bounties: [{ kind: 'full', xp: 25, sealed: true }] });
+    expect(answer([a({ clientId: 'c', xp: 10 })])).toMatchObject({ xp: 10 });
+  });
+  it('an answer without bounties has none', () => {
+    expect(answer([a({ clientId: 'c' })])).not.toHaveProperty('bounties');
+  });
+  it('a sealed full reward keeps its flag so the reveal can count up', () => {
+    const v = answer([a({ clientId: 'c' })], [{ bountyId: 'b', clientId: 'c', kind: 'full', xp: 100, sealed: true }]);
+    expect(v).toMatchObject({ bounties: [{ kind: 'full', xp: 100, sealed: true }] });
+  });
+  it('First ascent: a first-ascent-open send the server counted', () => {
+    expect(answer([a({ clientId: 'c' })])).toMatchObject({ firstAscent: true });
+    expect(answer([a({ clientId: 'other' })])).not.toHaveProperty('firstAscent');
+    expect(answer([a({ clientId: 'c', countsForTerritory: false, reason: 'unverified', points: 0 })])).not.toHaveProperty('firstAscent');
+    expect(answer([a({ clientId: 'c', reason: 'held' })])).not.toHaveProperty('firstAscent');
+  });
+  it('"Bounty climb" shows only while there is no answer', () => {
+    expect(showsBountyClimb(tickView(undefined, false))).toBe(true);
+    expect(showsBountyClimb(tickView(undefined, true))).toBe(true);
+    expect(showsBountyClimb(tickView({ status: 'queued' }, false))).toBe(true);
+    expect(showsBountyClimb(answer([a()]))).toBe(false);
+    expect(showsBountyClimb(tickView({ status: 'failed' }, false))).toBe(false);
   });
 });

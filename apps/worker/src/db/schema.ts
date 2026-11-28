@@ -206,11 +206,33 @@ export const xpLedger = sqliteTable(
     userId: text('user_id').notNull().references(() => players.id),
     gymId: text('gym_id').notNull().references(() => gyms.id),
     xp: integer('xp').notNull(),
-    kind: text('kind', { enum: ['send', 'bank', 'podium', 'scout', 'scout_accurate'] }).notNull(),
+    kind: text('kind', { enum: ['send', 'bank', 'podium', 'scout', 'scout_accurate', 'bounty'] }).notNull(),
     refId: text('ref_id').notNull(), // ascent id, bank_event id or podium key
     createdAt: integer('created_at').notNull(),
   },
   (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt)],
+);
+
+/** A gym's weekly bounties (territory bounties spec). `rewardXp` of a sealed climb bounty is drawn at week open. */
+export const bounties = sqliteTable(
+  'bounties',
+  {
+    id: text('id').primaryKey(), // {gymId}:{weekStart}:{tier}:{slot}
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    weekStart: integer('week_start').notNull(),
+    tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    kind: text('kind', { enum: ['hold', 'climb'] }).notNull(),
+    slot: text('slot', { enum: ['h1', 'h2', 'c1', 'c2'] }).notNull(),
+    wallId: text('wall_id').notNull(),
+    climbId: text('climb_id'),
+    sealed: bool('sealed').notNull().default(false),
+    rewardXp: integer('reward_xp').notNull(),
+    shareXp: integer('share_xp').notNull(),
+    voidAt: integer('void_at'),
+    settledAt: integer('settled_at'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('bounties_gym_week_idx').on(t.gymId, t.weekStart)],
 );
 
 // ---------- social / progression ----------

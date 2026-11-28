@@ -25,6 +25,16 @@ export interface GymConfig {
   outlier: { tierJump: number; holdHours: number };
   resetRemovedPct: number;
   xpPerSend: number;
+  /** Weekly bounties (Territory bounties): picks per tier band, XP values, claim cap, sealed draw. */
+  bounties: {
+    holdPerTier: number;
+    climbPerTier: number;
+    holdXp: number;
+    climbXp: number;
+    shareXp: number;
+    claimCapPerWeek: number;
+    mysteryDraw: Array<{ xp: number; weight: number }>;
+  };
   regionThresholdPx: number;
   /** PROFILE style classification. Tag first, then wall. byWall stays empty until the owner confirms a map. */
   /** Weekly league (Divisions). Absent means DEFAULT_LEAGUE. */

@@ -31,6 +31,20 @@ export const DEFAULT_CONFIG: GymConfig = {
   outlier: { tierJump: 2, holdHours: 24 },
   resetRemovedPct: 0.5,
   xpPerSend: 10,
+  bounties: {
+    holdPerTier: 2,
+    climbPerTier: 2,
+    holdXp: 40,
+    climbXp: 50,
+    shareXp: 10,
+    claimCapPerWeek: 2,
+    mysteryDraw: [
+      { xp: 25, weight: 40 },
+      { xp: 50, weight: 35 },
+      { xp: 100, weight: 20 },
+      { xp: 150, weight: 5 },
+    ],
+  },
   regionThresholdPx: 40,
   league: DEFAULT_LEAGUE,
   styles: {

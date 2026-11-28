@@ -22,6 +22,7 @@ import {
 } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
+import { claimClimbBounties } from '../bounties';
 import type { Env } from '../index';
 import { applyFreshProgress } from '../sets/fresh';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
@@ -327,7 +328,25 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       console.error('applyFreshProgress failed', e);
     }
   }
-  return { accepted, rejected, tier };
+
+  // 7. Climb bounties: counting first sends that aren't held (a held send claims when its hold clears).
+  // The send is already saved, so a failure here is logged, not returned.
+  const clientIds = new Map(accepted.map((a) => [a.ascentId, a.clientId]));
+  const claimable = ledger.filter((l) => l.countsForTerritory && !l.isRepeat && l.holdUntil === null);
+  let bounties: LogResponse['bounties'];
+  try {
+    const paid = await claimClimbBounties(
+      db,
+      gym.id,
+      claimable.map((l) => ({ ascentId: l.id, clientId: clientIds.get(l.id)!, userId: l.userId, climbId: l.climbId, tierAtSend: l.tierAtSend, effectiveAt: l.effectiveAt })),
+      now,
+      cfg,
+    );
+    if (paid.length) bounties = paid;
+  } catch (e) {
+    console.error('claimClimbBounties failed', e);
+  }
+  return { accepted, rejected, tier, ...(bounties && { bounties }) };
 }
 
 export const logRoutes = new Hono<{ Bindings: Env }>();

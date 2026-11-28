@@ -517,3 +517,62 @@ describe('fresh-set bar (spec §5.5)', () => {
     expect(set3().fresh_progress).toBe(1);
   });
 });
+
+describe('climb bounties pay at the send', () => {
+  const WEEK = Date.UTC(2026, 10, 16, 6); // Mon 16 Nov 00:00 CST
+  const addBounty = (climb: string, o: { tier?: string; sealed?: number; reward?: number } = {}) => {
+    const id = `sst:${WEEK}:${o.tier ?? 'BASE'}:c-${climb}`;
+    db.prepare(
+      `insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, sealed, reward_xp, share_xp, created_at)
+       values (?, 'sst', ?, ?, 'climb', 'c1', 'w1', ?, ?, ?, 10, 1)`,
+    ).run(id, WEEK, o.tier ?? 'BASE', climb, o.sealed ?? 0, o.reward ?? 50);
+    return id;
+  };
+  const bountyRows = () => db.prepare(`select id, user_id, xp, created_at from xp_ledger where kind = 'bounty' order by id`).all();
+
+  it('the first counting send gets the full 50, the next player the 10 share, stamped like the send XP', async () => {
+    const id = addBounty('v1');
+    const a = await player('Ana');
+    const b = await player('Bo');
+    const sa = send('v1');
+    const ra = await log(a.cookie, [sa]);
+    expect(ra.bounties).toEqual([{ bountyId: id, clientId: sa.clientId, kind: 'full', xp: 50, sealed: false }]);
+    const sb = send('v1');
+    expect((await log(b.cookie, [sb])).bounties).toEqual([{ bountyId: id, clientId: sb.clientId, kind: 'share', xp: 10, sealed: false }]);
+    const sendXp = db.prepare(`select created_at from xp_ledger where kind = 'send' and user_id = ?`).get(a.id) as { created_at: number };
+    expect(bountyRows()).toEqual([
+      { id: `bounty:${id}`, user_id: a.id, xp: 50, created_at: sendXp.created_at },
+      { id: `bounty:${id}:${b.id}`, user_id: b.id, xp: 10, created_at: sendXp.created_at },
+    ]);
+  });
+
+  it('a sealed bounty pays its stored reward and returns sealed: true', async () => {
+    addBounty('v1', { sealed: 1, reward: 100 });
+    const { cookie } = await player();
+    expect((await log(cookie, [send('v1')])).bounties).toMatchObject([{ kind: 'full', xp: 100, sealed: true }]);
+  });
+
+  it('a repeat, an uncounted send and a send in another band pay nothing', async () => {
+    addBounty('v1b');
+    addBounty('v3a', { tier: 'CORE' });
+    const { cookie } = await player();
+    const first = await log(cookie, [send('v1')]);
+    expect(first.bounties).toBeUndefined();
+    const outside = await log(cookie, [send('v1b', { tappedAt: Date.UTC(2026, 10, 18, 11, 30) })]);
+    expect(outside.accepted[0]).toMatchObject({ reason: 'outside_hours' });
+    expect(outside.bounties).toBeUndefined();
+    const repeat = await log(cookie, [send('v1'), send('v1')]);
+    expect(repeat.bounties).toBeUndefined();
+    expect((await log(cookie, [send('v3a')])).bounties).toBeUndefined(); // BASE player, CORE bounty
+    expect(bountyRows()).toEqual([]);
+  });
+
+  it('a held send pays nothing at log time', async () => {
+    addBounty('v5');
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v5')]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'held' });
+    expect(body.bounties).toBeUndefined();
+    expect(bountyRows()).toEqual([]);
+  });
+});

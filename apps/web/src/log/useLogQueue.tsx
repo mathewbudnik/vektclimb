@@ -64,7 +64,7 @@ function askPosition(): Promise<GeoFix | null> {
 
 /** This LOG's answer from the server; `queued` when it couldn't reach it (yet); `failed` when nothing could keep it. */
 export type LogOutcome =
-  | { status: 'synced'; accepted: LogAccepted[]; rejected: LogResponse['rejected'] }
+  | { status: 'synced'; accepted: LogAccepted[]; rejected: LogResponse['rejected']; bounties?: LogResponse['bounties'] }
   | { status: 'queued' }
   | { status: 'failed' };
 
@@ -83,6 +83,8 @@ type Ctx = {
   log: (sends: Omit<LogSend, 'geo'>[], fix?: GeoFix | null) => Promise<LogOutcome>;
   discardOthers: () => Promise<void>;
   dismissDropped: () => void;
+  /** Bounty rewards from a flush that no live LOG was waiting on (background sync, reconnect, later open): each once. */
+  lateBounties: { seq: number; beats: NonNullable<LogResponse['bounties']> } | null;
 };
 
 const LogQueueContext = createContext<Ctx | null>(null);
@@ -96,6 +98,10 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   const [dropped, setDropped] = useState(0);
   const [authError, setAuthError] = useState<Blocked>(null);
   const attempt = useRef(0);
+  /** Client ids of LOG calls still waiting for their own answer: their bounties go through that call's outcome. */
+  const waitingLogs = useRef(new Set<string>());
+  const seenBounties = useRef(new Set<string>());
+  const [lateBounties, setLateBounties] = useState<Ctx['lateBounties']>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const refresh = useCallback(async () => {
@@ -109,6 +115,14 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   }, [queue, me.data]);
 
   useEffect(() => setAuthError(null), [userId]);
+
+  /** Bounties no live LOG will deliver go out as a toast, each once. `skipWaiting`: leave those of a LOG still waiting on its own answer. */
+  const publishLate = useCallback((list: LogResponse['bounties'], skipWaiting: boolean) => {
+    const fresh = (list ?? []).filter((b) => !(skipWaiting && waitingLogs.current.has(b.clientId)) && !seenBounties.current.has(`${b.bountyId}:${b.clientId}`));
+    if (fresh.length === 0) return;
+    for (const b of fresh) seenBounties.current.add(`${b.bountyId}:${b.clientId}`);
+    setLateBounties((l) => ({ seq: (l?.seq ?? 0) + 1, beats: fresh }));
+  }, []);
 
   /** One flush, then: more to send → go again now; only rate-limited or failed → back off. */
   const sync = useCallback(async (): Promise<FlushResult | null> => {
@@ -128,6 +142,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: PROFILE_KEY }); // XP, level and history on You
         qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
       }
+      if (res) publishLate(res.bounties, true);
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
       await refresh();
@@ -149,7 +164,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       retry();
       return null;
     }
-  }, [queue, qc, refresh, userId, authError]);
+  }, [queue, qc, refresh, userId, authError, publishLate]);
 
   useEffect(() => {
     void sync();
@@ -164,13 +179,13 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     };
   }, [sync]);
 
-  const log = useCallback(
+  const logInner = useCallback(
     async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null): Promise<LogOutcome> => {
       if (!userId) return { status: 'failed' };
       const fix = knownFix ? () => Promise.resolve(knownFix) : getFix;
       const saved = await submit(queue, sends, userId, gym, fix, postLog, () => void refresh());
       const ids = new Set(sends.map((s) => s.clientId));
-      let res: Pick<FlushResult, 'accepted' | 'rejected'> & { dropped?: string[] };
+      let res: Pick<FlushResult, 'accepted' | 'rejected' | 'bounties'> & { dropped?: string[] };
       if (!saved.stored) {
         // No IndexedDB: it was one direct post, with nothing to retry.
         if (!saved.res) return { status: 'failed' };
@@ -187,13 +202,29 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       const gone = (res.dropped ?? []).filter((id) => ids.has(id)).length;
       // Not all of this LOG answered yet (rate limited, or behind an older backlog): still queued.
       if (accepted.length + rejected.length + gone < ids.size || rejected.some((r) => r.reason === 'rate_limited')) {
+        // Only part of it answered: what was won in this flush has no other way to reach the climber.
+        publishLate(res.bounties?.filter((b) => ids.has(b.clientId)), false);
         return { status: 'queued' };
       }
-      return { status: 'synced', accepted, rejected };
+      const bounties = (res.bounties ?? []).filter((b) => ids.has(b.clientId));
+      return { status: 'synced', accepted, rejected, ...(bounties.length > 0 ? { bounties } : {}) };
     },
-    [queue, refresh, sync, userId, gym],
+    [queue, refresh, sync, userId, gym, publishLate],
   );
 
+  const log = useCallback(
+    async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null): Promise<LogOutcome> => {
+      if (!userId) return { status: 'failed' };
+      const mine = sends.map((s) => s.clientId);
+      for (const id of mine) waitingLogs.current.add(id);
+      try {
+        return await logInner(sends, knownFix);
+      } finally {
+        for (const id of mine) waitingLogs.current.delete(id);
+      }
+    },
+    [logInner],
+  );
   const discardOthers = useCallback(async () => {
     if (!me.data) return;
     await queue.discardOthers(me.data.id);
@@ -202,8 +233,8 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
 
   const blocked: Blocked = me.isPending ? null : !me.data ? 'signin' : !me.data.profileComplete ? 'profile' : authError;
   const value = useMemo(
-    () => ({ ...counts, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0) }),
-    [counts, dropped, blocked, log, discardOthers],
+    () => ({ ...counts, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0), lateBounties }),
+    [counts, dropped, blocked, log, discardOthers, lateBounties],
   );
   return <LogQueueContext.Provider value={value}>{children}</LogQueueContext.Provider>;
 }

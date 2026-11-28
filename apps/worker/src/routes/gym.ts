@@ -1,8 +1,11 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
 import { buildIsoPrism, isoProject, joinSeams, snapToParts, type IsoWall, type Pt } from '@vekt/geometry';
-import { SCOUT_CAP, GymSlugSchema, type ClimbScoutDTO, type GymClimb, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
+import { SCOUT_CAP, GymSlugSchema, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
 import { getAuth } from '../auth';
+import { weekOf } from '@vekt/engine';
+import { ensureBounties } from '../bounties';
+import { gymLeague } from '../league';
 import type { Env } from '../index';
 import { topCrews } from './crew';
 import { validFloorLines, validParts, validZone } from '../db/snapshot';
@@ -141,6 +144,56 @@ async function viewerScouting(db: D1Database, gymId: string, userId: string, now
   return { scouted: new Set(scouted.results.map((r) => r.climb_id)), sent: new Set(sent.results.map((r) => r.climb_id)) };
 }
 
+type BountyRow = {
+  id: string; tier: Bounty['tier']; kind: Bounty['kind']; wall_id: string; climb_id: string | null;
+  sealed: number; reward_xp: number; share_xp: number;
+};
+
+/**
+ * This week's live bounties. A sealed amount is sent only to a viewer with a ledger row for it, never because
+ * someone else claimed it. Hold bounties pay a flat reward under a per-player id, so a payout row reads as 'full'.
+ * Only the full-claim rows and the viewer's own rows are read, so nobody else's payouts reach the payload.
+ */
+async function loadBounties(db: D1Database, gymId: string, viewerId: string | null, now: number): Promise<Bounty[]> {
+  const g = await gymLeague(db, gymId);
+  if (!g) return [];
+  const [rows, ledger] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id, tier, kind, wall_id, climb_id, sealed, reward_xp, share_xp FROM bounties
+         WHERE gym_id = ? AND week_start = ? AND void_at IS NULL ORDER BY tier, slot`,
+      )
+      .bind(gymId, weekOf(now, g.tz).start)
+      .all<BountyRow>(),
+    db
+      .prepare(
+        `SELECT id, ref_id, user_id FROM xp_ledger
+         WHERE gym_id = ?1 AND kind = 'bounty' AND (id = 'bounty:' || ref_id OR user_id = ?2)
+           AND ref_id IN (SELECT id FROM bounties WHERE gym_id = ?1 AND week_start = ?3)`,
+      )
+      .bind(gymId, viewerId, weekOf(now, g.tz).start)
+      .all<{ id: string; ref_id: string; user_id: string }>(),
+  ]);
+  const fullTaken = new Set(ledger.results.filter((r) => r.id === `bounty:${r.ref_id}`).map((r) => r.ref_id));
+  const mine = new Map(ledger.results.filter((r) => r.user_id === viewerId).map((r) => [r.ref_id, r.id]));
+  return rows.results.map((b) => {
+    const myRow = mine.get(b.id);
+    const youClaimed = !myRow ? null : b.kind === 'hold' || myRow === `bounty:${b.id}` ? 'full' : 'share';
+    return {
+      id: b.id,
+      tier: b.tier,
+      kind: b.kind,
+      wallId: b.wall_id,
+      climbId: b.climb_id,
+      sealed: b.sealed === 1,
+      rewardXp: b.sealed === 1 && !myRow ? null : b.reward_xp,
+      shareXp: b.share_xp,
+      fullTaken: fullTaken.has(b.id),
+      youClaimed,
+    };
+  });
+}
+
 function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>> | null): ClimbScoutDTO {
   const locked = c.scout_locked_at !== null;
   const youScouted = viewer?.scouted.has(c.id) ?? false;
@@ -157,11 +210,16 @@ function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>>
 
 /** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`. */
 export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null): Promise<GymPayload> {
-  const [wallRows, climbRows, viewer] = await Promise.all([
+  const now = Date.now();
+  const [wallRows, climbRows, viewer, bounties] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
     // viewerId is only set for signed-in requests, which are served private and no-store, never from the public cache.
     db.prepare(CLIMBS_SQL).bind(gym.id, viewerId).all<ClimbRow>(),
-    viewerId ? viewerScouting(db, gym.id, viewerId, Date.now()) : null,
+    viewerId ? viewerScouting(db, gym.id, viewerId, now) : null,
+    loadBounties(db, gym.id, viewerId, now).catch((err) => {
+      console.error(`bounties unreadable for gym ${gym.id}`, err); // serve the map without them (migration 0018 not applied?)
+      return [] as Bounty[];
+    }),
   ]);
   const rows = wallRows.results.flatMap((w) => {
     const polyline = JSON.parse(w.polyline_json) as Pt[];
@@ -217,6 +275,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
           scout: scoutOf(c, viewer),
         }),
       ),
+    bounties,
   };
 }
 
@@ -240,6 +299,11 @@ gymRoutes.get('/:slug', async (c) => {
   const viewerId = c.req.header('cookie') ? await sessionUserId(c) : null;
   c.header('Vary', 'Cookie');
   c.header('Cache-Control', viewerId ? 'private, no-store' : 'public, max-age=60');
+  try {
+    await ensureBounties(c.env.DB, gym.id, Date.now(), { layers: async () => (await room(c.env, gym.slug).getState(gym.slug)).layers });
+  } catch (err) {
+    console.error(`bounties failed for gym ${gym.id}`, err); // serve the gym without them; the cron retries
+  }
   return c.json(await loadGymPayload(c.env.DB, gym, viewerId));
 });
 

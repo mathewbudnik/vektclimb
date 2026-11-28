@@ -1,6 +1,6 @@
 import type { GymPayload, GymSlug } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
@@ -10,7 +10,9 @@ import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
 import type { PayoffRun } from '../log/Payoff';
 import { TickMoment, type TickRun } from '../log/TickMoment';
-import type { LogOutcome } from '../log/useLogQueue';
+import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { showsTakeLine, tickView } from '../log/tickView';
+import { beatLine } from '../map/bountyCopy';
 import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
@@ -51,6 +53,7 @@ export const noRetryIfMissing = (failures: number, error: Error) => !(error inst
 
 export function MapScreen() {
   const { slug, info } = useGym();
+  const qc = useQueryClient();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
   const live = useGymLive(slug);
   const bundled = bundledFloorFor(slug);
@@ -112,10 +115,38 @@ export function MapScreen() {
   const onTickOutcome = useCallback((id: number, outcome: LogOutcome) => {
     if (pendingTick.current?.id === id) pendingTick.current = { ...pendingTick.current, outcome };
     setTick((t) => (t?.id === id ? { ...t, outcome } : t));
+    // The map's payoff is still up and the answer says the send didn't count: drop its predicted take line, as the tick moment does.
+    if (id === tickSeq.current && outcome.status === 'synced' && !showsTakeLine(tickView(outcome, false))) setPayoff((p) => (p?.line ? { ...p, line: null } : p));
+    // A claim changes what the gym says (a sealed bounty reads "Bounty +N" once it is yours): fetch it again.
+    if (outcome.status === 'synced' && outcome.bounties?.length) void qc.invalidateQueries({ queryKey: ['gym', slug] });
+    // The answer came after Continue: the same line, as a toast.
+    if (dismissed.current.has(id) && outcome.status === 'synced' && outcome.bounties?.length) {
+      setToast({ id, lines: outcome.bounties.map(beatLine) });
+    }
+  }, [qc, slug]);
+  /** Ticks the climber has dismissed: an answer for one of them is a toast, not a beat. */
+  const dismissed = useRef(new Set<number>());
+  const tickNow = useRef<TickRun | null>(null);
+  tickNow.current = tick;
+  const [toast, setToast] = useState<{ id: number; lines: string[] } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+  // A flush nobody was waiting on (offline, then back online; or a later app open) pays out as a toast too.
+  const { lateBounties } = useLogQueue();
+  useEffect(() => {
+    if (!lateBounties) return;
+    setToast({ id: -lateBounties.seq, lines: lateBounties.beats.map(beatLine) });
+    void qc.invalidateQueries({ queryKey: ['gym', slug] });
+  }, [lateBounties, qc, slug]);
+  const onContinue = useCallback(() => {
+    if (tickNow.current) dismissed.current.add(tickNow.current.id);
+    setTick(null);
   }, []);
-  const onContinue = useCallback(() => setTick(null), []);
   const startPayoff = useCallback(
-    (wallId: string, points: number, prediction: Prediction) => setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points }),
+    (wallId: string, points: number, prediction: Prediction, line: string | null) => setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points, line }),
     [],
   );
   const endPayoff = useCallback(() => {
@@ -135,6 +166,8 @@ export function MapScreen() {
     [refetch],
   );
   const wide = useWide();
+  // Bounties are shown for your own tier only, and only on that tier's map.
+  const myBounties = useMemo(() => (me.data && tier === me.data.tier.tier ? (gym.data?.bounties ?? []).filter((b) => b.tier === tier) : []), [gym.data, me.data, tier]);
 
   // Since-last-visit replay: it borrows the tier switch and the flip wipe, then puts the tier back.
   const [replayFlips, setReplayFlips] = useState<Map<string, number>>(() => new Map());
@@ -279,6 +312,7 @@ export function MapScreen() {
     const wallArea = wallAreaData
       ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
       : undefined;
+    const takeArea = wallAreaData ? { name: areaName(wallAreaData.name), holder: wallAreaData.holder, counts: wallAreaData.counts, walls: Object.values(wallAreaData.counts).reduce((n, c) => n + c, wallAreaData.open) } : undefined;
     body = (
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
@@ -302,6 +336,7 @@ export function MapScreen() {
           onSelectArea={setArea}
           stale={offline}
           sheetUp={zonesOpen && !wall}
+          bounties={myBounties}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">
@@ -336,6 +371,8 @@ export function MapScreen() {
               timeZone={live.territory?.timeZone}
               viewer={viewer}
               walls={payload.walls}
+              bounties={myBounties}
+              climbs={payload.climbs}
               layerFor={(w) => layers.find((l) => l.tier === tier && (l.unit === w.id || l.unit === w.regionId))}
               perSend={payload.gym.config.atTierPoints}
               areaId={area}
@@ -356,6 +393,9 @@ export function MapScreen() {
               inTier={inTier}
               layer={wallLayer}
               area={wallArea}
+              takeArea={takeArea}
+              sideName={(id) => sides?.[id]?.name ?? ''}
+              bounties={myBounties.filter((b) => b.wallId === wall.id)}
               bands={derived.bands}
               perSend={payload.gym.config.atTierPoints}
               viewer={viewer}
@@ -370,6 +410,15 @@ export function MapScreen() {
           )}
         </AnimatePresence>
         <AnimatePresence>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} />}</AnimatePresence>
+        {toast && (
+          <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
+            {toast.lines.map((l) => (
+              <p key={l} className="rounded-full border border-hair-strong bg-bg px-4 py-2 text-[16px] font-bold text-indigo tabular-nums">
+                {l}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
