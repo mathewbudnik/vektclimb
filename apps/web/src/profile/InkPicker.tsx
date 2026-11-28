@@ -1,7 +1,7 @@
 // Your ink: the colour other climbers see you in on the map's Individual view. You always see yourself in indigo.
 import { useQueryClient } from '@tanstack/react-query';
 import { INKS, type InkId } from '@vekt/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ME_KEY } from '../session';
 import { postInk } from './api';
 
@@ -9,24 +9,28 @@ export function InkPicker({ current }: { current: InkId }) {
   const qc = useQueryClient();
   const [checked, setChecked] = useState<InkId>(current);
   const [error, setError] = useState(false);
+  const latest = useRef(0); // only the newest tap may roll back or show the error
+  const saved = useRef<InkId>(current); // the last ink the server confirmed
 
   async function pick(ink: InkId) {
     if (ink === checked) return;
-    const before = checked;
+    const request = ++latest.current;
     setChecked(ink);
     setError(false);
     try {
       await postInk(ink);
+      if (request === latest.current) saved.current = ink;
       await qc.invalidateQueries({ queryKey: ME_KEY });
     } catch {
-      setChecked(before);
+      if (request !== latest.current) return;
+      setChecked(saved.current);
       setError(true);
     }
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="Your ink" className="flex flex-wrap gap-1">
+      <div role="radiogroup" aria-label="Your ink" className="flex flex-wrap">
         {INKS.map((ink) => (
           <button
             key={ink.id}
