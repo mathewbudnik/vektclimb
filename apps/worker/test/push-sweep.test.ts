@@ -1,6 +1,6 @@
 // pushSweep: the cron step that turns new inbox items into pushes (spec C2 push notifications).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pushSweep } from '../src/push/sweep';
+import { pushSweep, pushSweepFor } from '../src/push/sweep';
 import { DAY, HOUR, addMemorial, addPlayer, fixture, type Fixture } from './sets-fixture';
 
 const { sendPush } = vi.hoisted(() => ({ sendPush: vi.fn() }));
@@ -323,5 +323,46 @@ describe('pushSweep', () => {
     const sqls = prepare.mock.calls.map(([sql]) => String(sql));
     expect(sqls.filter((q) => q.includes('FROM gyms') && !q.includes('JOIN') && !q.includes('WHERE'))).toHaveLength(1);
     expect(sqls.filter((q) => q.includes('FROM walls WHERE gym_id'))).toHaveLength(2); // sst and memorial, once each
+  });
+
+  it('two sweeps racing over the same fresh item send it once', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    subscribe('me');
+    baselined('me');
+    lost('me', 'ana', NOW - MIN);
+    await Promise.all([pushSweep(f.env, NOW), pushSweepFor(f.env, ['me'], NOW)]);
+    expect(sendPush).toHaveBeenCalledOnce();
+  });
+
+  it('pushSweepFor sweeps only the named, subscribed players', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'sam', 'Sam');
+    subscribe('me');
+    subscribe('ana');
+    baselined('me');
+    baselined('ana');
+    lost('me', 'sam', NOW - MIN);
+    lost('ana', 'sam', NOW - MIN, 'w2');
+    expect(await pushSweepFor(f.env, ['me', 'sam'], NOW)).toBe(1);
+    expect(sentBodies()).toEqual([['https://push.example.invalid/me/phone', 'Sam took The Arch']]);
+  });
+
+  it('pushSweepFor respects quiet hours and the wall throttle', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'sam', 'Sam');
+    subscribe('me');
+    baselined('me');
+    // 23:00 in Chicago (UTC-6): quiet.
+    const night = Date.UTC(2026, 10, 25, 5);
+    lost('me', 'ana', night - MIN, 'w2');
+    await pushSweepFor(f.env, ['me'], night);
+    expect(sendPush).not.toHaveBeenCalled();
+
+    // 12:00: the first take pushes; a second take of the same wall 30 minutes later doesn't.
+    lost('me', 'ana', NOW - MIN);
+    await pushSweepFor(f.env, ['me'], NOW);
+    lost('me', 'sam', NOW + 29 * MIN);
+    await pushSweepFor(f.env, ['me'], NOW + 30 * MIN);
+    expect(bodies()).toEqual(['Ana took The Arch']);
   });
 });

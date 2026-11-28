@@ -1,5 +1,5 @@
 // The cron's push step (spec C2 push notifications): each player's new inbox items become at most one push
-// per kind. Ids are recorded before anything is sent, so a sweep that fails halfway never sends twice.
+// per kind. Ids are claimed before anything is sent, so a sweep that fails halfway never sends twice.
 import { DEFAULT_GYM, GYMS } from '@vekt/shared';
 import type { Env } from '../index';
 import { allUnitNames, inboxItems, type SourcedItem } from '../inbox/items';
@@ -30,17 +30,33 @@ type PlayerRow = {
   push_baseline_at: number | null;
 };
 
+const PLAYERS_SQL = `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
+         p.push_quiet, p.push_baseline_at
+  FROM players p LEFT JOIN gyms g ON g.slug = p.home_gym_id
+  WHERE p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)`;
+
 /** `sent` counts pushes that reached at least one of the player's devices. */
 export async function pushSweep(env: Env, now: number): Promise<{ players: number; sent: number }> {
+  const { results: players } = await env.DB.prepare(`${PLAYERS_SQL} ORDER BY p.id`).all<PlayerRow>();
+  const sent = await sweepPlayers(env, players, now);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM push_sent WHERE at < ?').bind(now - SENT_KEEP_MS),
+    env.DB.prepare('DELETE FROM push_throttle WHERE at < ?').bind(now - THROTTLE_KEEP_MS),
+  ]);
+  return { players: players.length, sent };
+}
+
+/** The cron's sweep for just these players (a wall was taken from them), right away. No pruning. */
+export async function pushSweepFor(env: Env, userIds: string[], now: number): Promise<number> {
+  if (userIds.length === 0) return 0;
   const { results: players } = await env.DB
-    .prepare(
-      `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
-              p.push_quiet, p.push_baseline_at
-       FROM players p LEFT JOIN gyms g ON g.slug = p.home_gym_id
-       WHERE p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)
-       ORDER BY p.id`,
-    )
+    .prepare(`${PLAYERS_SQL} AND p.id IN (${userIds.map(() => '?').join(', ')}) ORDER BY p.id`)
+    .bind(...userIds)
     .all<PlayerRow>();
+  return sweepPlayers(env, players, now);
+}
+
+async function sweepPlayers(env: Env, players: PlayerRow[], now: number): Promise<number> {
   // Every player's titles read from the same names, so they're loaded once for the whole sweep.
   const units = players.length > 0 ? await allUnitNames(env.DB) : new Map<string, string>();
   let sent = 0;
@@ -48,14 +64,10 @@ export async function pushSweep(env: Env, now: number): Promise<{ players: numbe
     try {
       sent += await sweepPlayer(env, player, now, units);
     } catch (err) {
-      console.error(`push sweep failed for player ${player.id}`, err); // its items are recorded; they won't resend
+      console.error(`push sweep failed for player ${player.id}`, err); // its items are claimed; they won't resend
     }
   }
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM push_sent WHERE at < ?').bind(now - SENT_KEEP_MS),
-    env.DB.prepare('DELETE FROM push_throttle WHERE at < ?').bind(now - THROTTLE_KEEP_MS),
-  ]);
-  return { players: players.length, sent };
+  return sent;
 }
 
 /** League ids repeat across gyms, so every sent id carries its gym. */
@@ -99,9 +111,13 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   const quiet = player.push_quiet === 1 && isQuiet(now, timeZone);
   // Weeks close at Monday 00:00, always inside quiet hours, so a league result waits (unrecorded) for 08:00
   // instead of being skipped. Every other kind that comes due in quiet hours is skipped (spec).
-  const fresh = items.filter((i) => !already.has(sentKey(i)) && !(quiet && i.kind === 'league_week'));
+  const unsent = items.filter((i) => !already.has(sentKey(i)) && !(quiet && i.kind === 'league_week'));
+  if (unsent.length === 0) return 0;
+  // Claimed, not just recorded: an item is this sweep's only if its insert landed, so the cron and a
+  // take's nudge running at once never both send it.
+  const claims = await db.batch(record(unsent));
+  const fresh = unsent.filter((_, n) => claims[n]!.meta.changes === 1);
   if (fresh.length === 0) return 0;
-  await db.batch(record(fresh));
 
   const { results: throttleRows } = await db.prepare('SELECT key, at FROM push_throttle WHERE user_id = ?').bind(player.id).all<{ key: string; at: number }>();
   const lastPushed = new Map(throttleRows.map((r) => [r.key, r.at]));

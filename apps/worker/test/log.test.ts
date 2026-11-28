@@ -7,6 +7,9 @@ import { app, type Env } from '../src/index';
 import { SEND_XP_SQL, isOpenAt, type OpenHours } from '../src/routes/log';
 import { d1, migratedDb } from './d1';
 
+const { sendPush } = vi.hoisted(() => ({ sendPush: vi.fn() }));
+vi.mock('../src/push/webpush', () => ({ sendPush }));
+
 const KEY = 'a'.repeat(32);
 const ORIGIN = 'http://localhost';
 const HOUR = 3_600_000;
@@ -574,5 +577,54 @@ describe('climb bounties pay at the send', () => {
     expect(body.accepted[0]).toMatchObject({ reason: 'held' });
     expect(body.bounties).toBeUndefined();
     expect(bountyRows()).toEqual([]);
+  });
+});
+
+describe('a taken wall nudges the loser\'s push', () => {
+  /** POST /api/log with an execution context whose waitUntil promises the test can await. */
+  async function logWithCtx(cookie: string, sends: LogSend[]) {
+    const waitUntil = vi.fn();
+    const req = new Request(`${ORIGIN}/api/log`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': `10.0.0.${++ipSeq}`, cookie },
+      body: JSON.stringify({ gym: 'sst', sends }),
+    });
+    const res = await app.fetch(req, env, { waitUntil, passThroughOnException: () => {} } as unknown as ExecutionContext);
+    expect(res.status).toBe(200);
+    return waitUntil;
+  }
+
+  beforeEach(() => {
+    sendPush.mockReset();
+    sendPush.mockResolvedValue('ok');
+  });
+
+  it("a take nudges the loser's push sweep", async () => {
+    const ana = await player('Ana');
+    const me = await player('Mat');
+    db.exec(`update players set home_gym_id = 'sst', push_baseline_at = 1, push_new_set = 0 where id = '${ana.id}'`);
+    db.exec(`insert into push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at)
+      values ('ps-ana', '${ana.id}', 'https://push.example.invalid/ana', 'key', 'secret', 0)`);
+    // GymRoom records the take while applyAscents runs, as the real one does.
+    const room = {
+      applyAscents: async () =>
+        void db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+          values ('take1', 'sst', 'w1:BASE', 'w1', 'wall', 'BASE', 'lost', '${ana.id}', '${me.id}', ${NOW})`),
+    };
+    env.GYM_ROOM = { idFromName: (n: string) => n, get: () => room } as unknown as Env['GYM_ROOM'];
+
+    const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await waitUntil.mock.calls[0]![0];
+    expect(sendPush.mock.calls.map(([, sub, payload]) => [sub.endpoint, payload.body])).toEqual([
+      ['https://push.example.invalid/ana', 'Mat took Arch'],
+    ]);
+  });
+
+  it('a log that takes nothing schedules no nudge', async () => {
+    const me = await player('Mat');
+    const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(sendPush).not.toHaveBeenCalled();
   });
 });
