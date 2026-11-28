@@ -1,6 +1,7 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
 import {
   DEFAULT_GYM,
+  PUSH_DEFAULTS,
   StyleConfigSchema,
   isGymSlug,
   STYLE_IDS,
@@ -18,6 +19,7 @@ import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
 import { gymFromQuery, type GymRow } from './gymParam';
+import { pushPrefsOf } from './push';
 
 type Tier = Me['tier']['tier'];
 
@@ -30,7 +32,7 @@ meRoutes.get('/', async (c) => {
   const slug = c.req.query('gym') ?? DEFAULT_GYM;
   if (!isGymSlug(slug)) return c.json({ error: 'gym_not_found' }, 404);
   const gym = await db.prepare('SELECT id, slug, timezone, config_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
-  const [tier, kaya, crew, privacy] = await Promise.all([
+  const [tier, kaya, crew, privacy, pushPrefs, devices] = await Promise.all([
     db
       .prepare(
         'SELECT t.tier, t.provisional FROM player_tiers t JOIN gyms g ON g.id = t.gym_id WHERE t.user_id = ? AND g.slug = ?',
@@ -46,6 +48,8 @@ meRoutes.get('/', async (c) => {
       .prepare('SELECT show_name, name_reset, suspended_until FROM players WHERE id = ?')
       .bind(u.id)
       .first<{ show_name: number; name_reset: number; suspended_until: number | null }>(),
+    pushPrefsOf(db, u.id),
+    db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').bind(u.id).first<{ n: number }>(),
   ]);
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
@@ -69,6 +73,7 @@ meRoutes.get('/', async (c) => {
     nameReset: privacy?.name_reset === 1 && !(privacy.suspended_until != null && privacy.suspended_until > Date.now()),
     grade,
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
+    push: { ...(pushPrefs ?? PUSH_DEFAULTS), devices: Number(devices?.n ?? 0) },
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);

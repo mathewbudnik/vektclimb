@@ -182,6 +182,18 @@ export type LiveMessage =
 /** A climber's grade badge (Kaya's Climbing Level): 4th-hardest send in 60 days, and hardest ever. */
 export const GradeBadgeSchema = z.object({ consistent: z.number().int().nullable(), hardest: z.number().int().nullable() });
 
+/** POST /api/push/prefs answer: which pushes the player wants, and quiet hours. */
+export const PushPrefsSchema = z.object({
+  wallTaken: z.boolean(),
+  newSet: z.boolean(),
+  league: z.boolean(),
+  crewSend: z.boolean(),
+  quiet: z.boolean(),
+});
+export type PushPrefs = z.infer<typeof PushPrefsSchema>;
+/** Matches the players column defaults (migration 0019). */
+export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true };
+
 export const MeSchema = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -199,6 +211,8 @@ export const MeSchema = z.object({
   grade: GradeBadgeSchema,
   /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
   gradeSeen: GradeBadgeSchema.nullable().default(null),
+  /** Push switches and how many browsers have push on. Older servers send none: the defaults, no devices. */
+  push: PushPrefsSchema.extend({ devices: z.number().int() }).default({ ...PUSH_DEFAULTS, devices: 0 }),
 });
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */
