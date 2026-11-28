@@ -136,6 +136,13 @@ export const players = sqliteTable('players', {
   suspendedUntil: integer('suspended_until'), // null = not suspended
   nameReset: bool('name_reset').notNull().default(false), // the owner removed their name; ask for a new one
   purgeFailedAt: integer('purge_failed_at'), // the last purge attempt failed; retried after the others (0017)
+  // Push switches (0019): which pushes the player wants, and quiet hours.
+  pushWallTaken: bool('push_wall_taken').notNull().default(true),
+  pushNewSet: bool('push_new_set').notNull().default(true),
+  pushLeague: bool('push_league').notNull().default(true),
+  pushCrewSend: bool('push_crew_send').notNull().default(false),
+  pushQuiet: bool('push_quiet').notNull().default(true),
+  pushBaselineAt: integer('push_baseline_at'), // null = not baselined yet, so nothing old gets pushed
 });
 
 export const playerTiers = sqliteTable(
@@ -502,4 +509,42 @@ export const moderationHolds = sqliteTable(
     reviewedAt: integer('reviewed_at'), // the owner's last review; only reporters first seen after it count again (0017)
   },
   (t) => [primaryKey({ columns: [t.targetType, t.targetId] })],
+);
+
+// ---------- push (0019) ----------
+
+/** One row per browser a player turned push on in. */
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+/** Items already pushed to a player, so none is sent twice. */
+export const pushSent = sqliteTable(
+  'push_sent',
+  {
+    userId: text('user_id').notNull(),
+    itemId: text('item_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
+);
+
+/** When a player was last pushed for a key, to space pushes out. */
+export const pushThrottle = sqliteTable(
+  'push_throttle',
+  {
+    userId: text('user_id').notNull(),
+    key: text('key').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );

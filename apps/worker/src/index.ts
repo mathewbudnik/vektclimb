@@ -39,6 +39,10 @@ export type Env = {
   PREVIEW_LOGIN_KEY?: string;
   /** Comma-separated sign-in emails allowed on /admin/reports. A server secret, never in the repo. */
   OWNER_EMAILS?: string;
+  /** Web push (VAPID) keys and contact. Server secrets, never in the repo. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 };
 
 export { GymRoom };
