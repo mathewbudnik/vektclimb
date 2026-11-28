@@ -479,8 +479,7 @@ const heldByRival = [
 const mapMarkup = (page: Page) =>
   page.evaluate(() => {
     const walls = document.querySelector('[data-layer="base"] [data-walls]')!.cloneNode(true) as Element;
-    walls.querySelectorAll('[data-band]').forEach((b) => b.remove());
-    // Attribute order depends on when the layers arrived, not on what is drawn.
+        // Attribute order depends on when the layers arrived, not on what is drawn.
     for (const e of walls.querySelectorAll('*')) {
       const attrs = [...e.attributes].map((x) => [x.name, x.value] as const).sort(([m], [n]) => m.localeCompare(n));
       for (const [n] of attrs) e.removeAttribute(n);
@@ -497,7 +496,7 @@ test.describe('the log reaction', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+    await expect(page.locator('[data-wave]').first()).toBeAttached(); // the reaction has started (plain walls: no face band any more)
     await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 }); // the reaction has ended
     await page.locator('[data-tick-moment]').getByRole('button', { name: 'Continue' }).click(); // then the celebration
     await sheet.getByRole('button', { name: 'Close wall' }).click(); // the sheet's wash is selection, not the reaction
@@ -509,7 +508,6 @@ test.describe('the log reaction', () => {
     await page.reload();
     await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
     await loadedIn(page);
-    await expect(page.locator('[data-band]')).toHaveCount(0);
     const fresh = await mapMarkup(page);
     const at = [...after].findIndex((c, i) => c !== fresh[i]);
     expect(at < 0 && after.length === fresh.length ? 'same' : `differs at ${at}: ${after.slice(Math.max(0, at - 120), at + 120)} <> ${fresh.slice(Math.max(0, at - 120), at + 120)}`).toBe('same');
@@ -526,7 +524,7 @@ test.describe('the log reaction', () => {
     await rows.first().click();
     await page.waitForTimeout(150);
     await log.click();
-    await expect(page.locator('[data-layer="base"] [data-band]')).toHaveCount(2); // the second reaction has started
+    await expect(page.locator('[data-wave]').first()).toBeAttached(); // the second reaction has started
     await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
     const offsets = await page.evaluate(() => {
       const moved = (e: Element) => e.getAttribute('transform') || e.getAttribute('data-svg-origin') || '';
@@ -538,7 +536,6 @@ test.describe('the log reaction', () => {
     expect(offsets.react.every((t) => t === '')).toBe(true);
     expect(offsets.walls.every((t) => t === '')).toBe(true);
     expect(offsets.waves).toBe(0);
-    expect(await page.locator('[data-layer="base"] [data-band]').count()).toBe(2);
   });
 
   test('the server answers: the sheet sentence shows the new truth and the predicted flood is gone', async ({ page }) => {
@@ -547,10 +544,10 @@ test.describe('the log reaction', () => {
     await mockApi(page, () => (logged ? youHold : [{ ...heldByRival[0]!, standings: [{ userId: 'rival', displayName: 'Ana', live: 150 }] }]));
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await expect(sheet.locator('[data-race]')).toContainText('Ana holds it');
+    await expect(sheet.locator('[data-race]')).toContainText('Ana holds Arch with 150');
     logged = true;
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(sheet.locator('[data-race]')).toContainText('You hold it with 2 sends');
+    await expect(sheet.locator('[data-race]')).toContainText('You hold Arch with 200');
     await expect(page.locator('[data-flood]')).toHaveCount(0, { timeout: 6000 }); // settled by the answer, before the 8 s fallback
   });
 
@@ -560,8 +557,8 @@ test.describe('the log reaction', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
-    // The band and the wave mount together; the wave leaving marks the end of the reaction.
+    // Reduced motion draws no wave: the tick moment is the first thing that shows the log landed.
+    await expect(page.locator('[data-tick-moment]')).toBeVisible();
     await expect(page.locator('[data-wave]')).toHaveCount(0);
     // Only then: no flood, and none arrives late.
     for (let i = 0; i < 5; i++) {
@@ -633,7 +630,7 @@ test('a log during the wall glide still ends framed on the wall', async ({ page 
     for (let i = 0; i < 20 && log.disabled; i++) await new Promise((r) => requestAnimationFrame(r));
     log.click();
   });
-  await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+  await expect(page.locator('[data-wave]').first()).toBeAttached();
   await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
   const after = await settledView(page);
   expect(scaleOf(after)).toBeCloseTo(scaleOf(framed), 3);
@@ -645,7 +642,7 @@ test('a log during the wall glide still ends framed on the wall', async ({ page 
 test('marks made in one tier are not logged from another', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1920, 'the sheet beside a live map, to switch tier with it open, is wide only');
   const { posts } = await mockApi(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await loadedIn(page);
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   const tierOfClimb = (id: string) => {
@@ -706,7 +703,7 @@ test.describe('bounties', () => {
       bounty({ id: 'sst:2026-11-23:CORE:c1', tier: 'CORE', wallId: portside.id, climbId: 'x', rewardXp: 50 }),
     ];
     net.territory = true;
-    await page.goto('/');
+    await page.goto('/?view=individual');
     await loadedIn(page);
     await expect(page.locator('[data-bounty-marker]')).toHaveCount(1);
     await expect(page.locator(`[data-bounty-marker="${arch.id}"]`)).toHaveAttribute('data-bounty-kinds', 'hold climb');
