@@ -156,10 +156,10 @@ export function MapScreen() {
     void qc.invalidateQueries({ queryKey: ['gym', slug] });
   }, [lateBounties, qc, slug]);
   // After Continue, maybe one ask to turn push on. It opens once the tick moment has finished leaving, never on top of it.
-  const push = usePush();
+  const signedIn = Boolean(me.data);
+  const push = usePush({ sync: signedIn }); // signed out, a held subscription is never saved for nobody
   const [ask, setAsk] = useState<'ready' | 'install-needed' | null>(null);
   const askNext = useRef<'ready' | 'install-needed' | null>(null);
-  const signedIn = Boolean(me.data);
   const onContinue = useCallback(() => {
     if (tickNow.current) dismissed.current.add(tickNow.current.id);
     const askable = push.state === 'ready' || push.state === 'install-needed' ? push.state : null;
