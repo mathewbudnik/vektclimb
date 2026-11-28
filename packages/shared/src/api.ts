@@ -250,6 +250,8 @@ export const MeSchema = z.object({
   deletedAt: z.number().int().nullable().default(null),
   /** The owner removed the name: the app asks for a new one ("Pick a new name."). False while suspended. */
   nameReset: z.boolean().default(false),
+  /** The gym the player told the first-run question (POST /api/me/home-gym); null until then. Older servers send none. */
+  homeGym: GymSlugSchema.nullable().default(null),
   grade: GradeBadgeSchema,
   /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
   gradeSeen: GradeBadgeSchema.nullable().default(null),

@@ -5,11 +5,11 @@ import { KEY_LINES, MapKeyRows } from './MapKey';
 const texts = (html: string) => [...html.matchAll(/data-key-row[^>]*>(.*?)<\/li>/gs)].map((m) => m[1]!.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").trim());
 
 describe('the map key', () => {
-  it('the crew key lists exactly 5 rows and the individual key 6', () => {
+  it('the crew key lists exactly 5 rows and the individual key 7', () => {
     expect(KEY_LINES.crew).toHaveLength(5);
-    expect(KEY_LINES.individual).toHaveLength(6);
+    expect(KEY_LINES.individual).toHaveLength(7);
     expect(texts(renderToStaticMarkup(<MapKeyRows view="crew" />))).toHaveLength(5);
-    expect(texts(renderToStaticMarkup(<MapKeyRows view="individual" />))).toHaveLength(6);
+    expect(texts(renderToStaticMarkup(<MapKeyRows view="individual" />))).toHaveLength(7);
   });
 
   it('says each signal in plain words, as the spec lists them', () => {
@@ -26,7 +26,8 @@ describe('the map key', () => {
       'Two inks and swords — someone is within one send of taking it',
       'Pins — the climbs, in their hold colour',
       "Yellow — what you've selected",
-      'Bounty — a wall worth extra XP this week',
+      "Trophy bounty — hold the wall at Monday's close for extra XP",
+      'Lightning bounty — send the marked climb for extra XP',
     ]);
   });
 

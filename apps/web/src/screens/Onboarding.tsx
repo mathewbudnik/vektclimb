@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
+import { Icon, type IconName } from '../design/icons';
 import { ApiError, googleSignIn, previewSignIn, saveProfile, useMe, useProviders, useRefreshMe } from '../session';
 
 // Kaya linking isn't open (KAYA_IMPORT_ENABLED is off), so onboarding doesn't offer it: no promise it can't keep.
@@ -8,38 +9,54 @@ type After = 'howto-1' | 'howto-2' | 'howto-3';
 type Step = 'signin' | 'profile' | After;
 const ORDER: Step[] = ['signin', 'profile', 'howto-1', 'howto-2', 'howto-3'];
 
-const HOWTO: Record<'howto-1' | 'howto-2' | 'howto-3', { head: string; body: string }> = {
+/** The game in three plain panels (playtest 27 Nov #8): what you do, what it wins, who you play with. */
+const HOWTO: Record<After, { head: string; body: string; icon: IconName }> = {
   'howto-1': {
-    head: 'Log',
-    body: 'Tap a wall on the map. Tap each climb you sent: once for a send, twice for a flash. Hit Log once for the session.',
+    head: 'Log your sends',
+    body: 'Tap a wall on the map, then tap each climb you sent: once for a send, twice for a flash. One Log saves the session.',
+    icon: 'send',
   },
   'howto-2': {
-    head: 'Held',
-    body: 'Sends in your tier push your share of a wall. Top share holds it: held. Someone close behind: contested. Gone quiet: fading.',
+    head: 'Take walls',
+    body: 'Your sends score on the wall. Score the most this month and the wall is yours, in your colour. Swords mean someone is one send from taking it.',
+    icon: 'map',
   },
   'howto-3': {
-    head: 'New set',
-    body: 'When a wall is reset, control banks into permanent XP and a set banner. Your tier starts as Base, provisional, until your climbs place you.',
+    head: 'Play every week',
+    body: 'Your sends earn veks in a weekly division: finish near the top to move up a floor. Join a crew to hold whole sections together. Bounties pay extra XP on marked walls.',
+    icon: 'divisions',
   },
 };
 
 const input =
   'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
-/** Plain text actions: underlined, no border, 44 px tall. */
+/** The step's one main action: the tactile primary button, full width on a phone. */
+const primary = 'vekt-cta min-h-12 w-full text-[17px] lg:w-auto lg:self-start lg:px-8';
+/** A quiet second action: underlined text, 44 px tall. */
 const action =
   'vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
 const label = 'text-[14px] text-fg-muted';
 
 /** Step counter, headline and plain copy, then the step's controls. */
-function Panel({ step, head, children, lede }: { step: Step; head: string; lede: ReactNode; children?: ReactNode }) {
+function Panel({ step, head, children, lede, icon }: { step: Step; head: string; lede: ReactNode; children?: ReactNode; icon?: IconName }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), [step]);
   const n = ORDER.indexOf(step) + 1;
   return (
     <div className="flex min-h-full flex-col justify-end gap-6 px-4 py-6 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
-      <p className="text-[14px] text-fg-muted">
-        Step {n} of {ORDER.length}
-      </p>
+      <div className="flex items-center gap-3">
+        <div data-onboarding-progress aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-hair lg:max-w-[320px]">
+          <div className="h-full rounded-full bg-indigo transition-[width] duration-300" style={{ width: `${(n / ORDER.length) * 100}%` }} />
+        </div>
+        <p className="shrink-0 text-[14px] text-fg-muted tabular-nums">
+          Step {n} of {ORDER.length}
+        </p>
+      </div>
+      {icon && (
+        <div aria-hidden className="flex size-20 items-center justify-center rounded-2xl bg-indigo/10 text-indigo">
+          <Icon name={icon} className="size-11" fillOpacity={0.3} />
+        </div>
+      )}
       <h2 ref={ref} tabIndex={-1} className="text-[44px] leading-[1] font-bold tracking-[-0.02em] outline-none lg:text-[72px]">
         {head}
       </h2>
@@ -93,7 +110,7 @@ function SignIn() {
     <Panel step="signin" head="Sign in" lede="Sign in to log climbs and hold walls.">
       {providers.isPending && <p className={label}>Checking sign-in</p>}
       {p?.google && (
-        <button type="button" className={action} onClick={() => void googleSignIn()}>
+        <button type="button" className={primary} onClick={() => void googleSignIn()}>
           Continue with Google
         </button>
       )}
@@ -126,7 +143,7 @@ function SignIn() {
             />
           </label>
           <FieldError id={errId}>{error}</FieldError>
-          <button type="submit" disabled={busy} className={action}>
+          <button type="submit" disabled={busy} className={primary}>
             Sign in
           </button>
         </form>
@@ -217,7 +234,7 @@ function ProfileStep({
           />
         </label>
         <FieldError id={yearErr}>{errors.birthYear ?? errors.form}</FieldError>
-        <button type="submit" disabled={busy} className={action}>
+        <button type="submit" disabled={busy} className={primary}>
           Save
         </button>
       </form>
@@ -254,13 +271,18 @@ export function OnboardingScreen() {
     const h = HOWTO[after];
     const next = ({ 'howto-1': 'howto-2', 'howto-2': 'howto-3' } as const)[after as 'howto-1' | 'howto-2'];
     body = (
-      <Panel step={after} head={h.head} lede={h.body}>
+      <Panel step={after} head={h.head} lede={h.body} icon={h.icon}>
         {next ? (
-          <button type="button" className={action} onClick={() => setAfter(next)}>
-            Next
-          </button>
+          <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-6">
+            <button type="button" className={primary} onClick={() => setAfter(next)}>
+              Next
+            </button>
+            <button type="button" className={`${action} max-lg:self-center`} onClick={() => void navigate({ to: '/' })}>
+              Skip to the map
+            </button>
+          </div>
         ) : (
-          <button type="button" className={action} onClick={() => void navigate({ to: '/' })}>
+          <button type="button" className={primary} onClick={() => void navigate({ to: '/' })}>
             Open the map
           </button>
         )}

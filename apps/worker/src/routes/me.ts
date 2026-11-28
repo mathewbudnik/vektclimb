@@ -47,9 +47,9 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
     db
-      .prepare('SELECT show_name, name_reset, suspended_until, ink FROM players WHERE id = ?')
+      .prepare('SELECT show_name, name_reset, suspended_until, ink, home_gym_id FROM players WHERE id = ?')
       .bind(u.id)
-      .first<{ show_name: number; name_reset: number; suspended_until: number | null; ink: string | null }>(),
+      .first<{ show_name: number; name_reset: number; suspended_until: number | null; ink: string | null; home_gym_id: string | null }>(),
     pushPrefsOf(db, u.id),
     db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').bind(u.id).first<{ n: number }>(),
   ]);
@@ -74,6 +74,7 @@ meRoutes.get('/', async (c) => {
     deletedAt: u.deletedAt,
     // Only asked for once the name can be saved: a suspended player keeps the generated name until then.
     nameReset: privacy?.name_reset === 1 && !(privacy.suspended_until != null && privacy.suspended_until > Date.now()),
+    homeGym: isGymSlug(privacy?.home_gym_id) ? privacy.home_gym_id : null,
     grade,
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
     push: { ...(pushPrefs ?? PUSH_DEFAULTS), devices: Number(devices?.n ?? 0) },

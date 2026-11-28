@@ -116,9 +116,10 @@ test.describe('Crew Map', () => {
     await page.keyboard.press('Escape');
     await page.getByRole('radio', { name: 'Individual' }).click();
     await page.locator('[data-open-key]').click();
-    await expect(key.locator('[data-key-row]')).toHaveCount(6);
+    await expect(key.locator('[data-key-row]')).toHaveCount(7);
     await expect(key).toContainText('Wall ink');
-    await expect(key).toContainText('Bounty');
+    await expect(key).toContainText('Trophy bounty');
+    await expect(key).toContainText('Lightning bounty');
     await expect(key).not.toContainText('Floor ink');
   });
 

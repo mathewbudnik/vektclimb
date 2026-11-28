@@ -2,7 +2,7 @@ import { HIDDEN_GREY, gymInfo, holdName, type Bounty, type GymClimb, type GymPay
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
 import { VektGlyph } from '../design/icons';
@@ -37,8 +37,9 @@ export function sheetRect([w, h]: [number, number]): Box {
 }
 
 /** The part of the map the sheet leaves visible (minus the tier selector strip). */
-export function freeRect([w, h]: [number, number]): Box {
-  return isWide() ? [0, 64, w - PANEL_W, h - 40] : [0, 64, w, h * (1 - SHEET_FRAC)];
+/** The part of the map a wall's sheet leaves free; `top` is where the map's controls end. */
+export function freeRect([w, h]: [number, number], top = 64): Box {
+  return isWide() ? [0, top, w - PANEL_W, h - 40] : [0, top, w, h * (1 - SHEET_FRAC)];
 }
 
 export function useWide() {
@@ -564,19 +565,17 @@ function SheetContent({
                     <span className="text-[13px] text-fg-muted">{setLine}</span>
                   </span>
                   <span className="text-[13px] text-fg-muted">
-                    {bounty && (
-                      <>
-                        <span data-climb-bounty={bounty.sealed && bounty.rewardXp === null ? 'sealed' : 'open'} className="font-semibold text-indigo">
+                    {[
+                      bounty && (
+                        <span key="bounty" data-climb-bounty={bounty.sealed && bounty.rewardXp === null ? 'sealed' : 'open'} className="font-semibold text-indigo">
                           {climbFlag(bounty)}
-                        </span>{' · '}
-                      </>
-                    )}
-                    {fa && (
-                      <>
-                        <span data-climb-fa className="font-semibold">FA open</span>{' · '}
-                      </>
-                    )}
-                    {scoutLine && <span data-climb-scout>{scoutLine}</span>}
+                        </span>
+                      ),
+                      fa && <span key="fa" data-climb-fa className="font-semibold">FA open</span>,
+                      scoutLine && <span key="scout" data-climb-scout>{scoutLine}</span>,
+                    ]
+                      .filter(Boolean)
+                      .map((part, i) => (i === 0 ? part : <Fragment key={i}>{' · '}{part}</Fragment>))}
                   </span>
                 </button>
                 {saved && state === 'idle' ? (
