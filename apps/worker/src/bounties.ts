@@ -33,12 +33,29 @@ async function voidGone(db: D1Database, gymId: string, weekStart: number, now: n
     .run();
 }
 
+/**
+ * One hold candidate per live wall and tier. A thin wall is scored as part of its region, so a wall with no layer of
+ * its own takes its region's (the same fallback holdBountiesAt uses when it pays out).
+ */
+function wallLayers(layers: LayerStateDTO[], walls: Array<{ id: string; region_id: string | null }>) {
+  const byKey = new Map(layers.map((l) => [`${l.unitKind}|${l.unit}|${l.tier}`, l]));
+  const tiers = [...new Set(layers.map((l) => l.tier))];
+  const regionOf = new Map(walls.map((w) => [w.id, w.region_id]));
+  return [...regionOf.keys()].flatMap((wallId) =>
+    tiers.flatMap((tier) => {
+      const region = regionOf.get(wallId);
+      const l = byKey.get(`wall|${wallId}|${tier}`) ?? (region ? byKey.get(`region|${region}|${tier}`) : undefined);
+      return l ? [{ wallId, tier, holder: l.holder?.userId ?? null, top: l.standings[0]?.live ?? 0, second: l.standings[1]?.live ?? 0 }] : [];
+    }),
+  );
+}
+
 async function createWeek(db: D1Database, gymId: string, weekStart: number, now: number, deps: { layers: LayersFn }, tz: string, cfg: GymConfig) {
   const [wallRows, climbRows, sendRows, lastRows, layers] = await Promise.all([
     db
-      .prepare(`SELECT DISTINCT w.id, s.status FROM walls w JOIN sets s ON s.wall_id = w.id WHERE w.gym_id = ? AND ${LIVE_SET}`)
+      .prepare(`SELECT DISTINCT w.id, w.region_id, s.status FROM walls w JOIN sets s ON s.wall_id = w.id WHERE w.gym_id = ? AND ${LIVE_SET}`)
       .bind(gymId)
-      .all<{ id: string; status: 'turf' | 'fresh' }>(),
+      .all<{ id: string; region_id: string | null; status: 'turf' | 'fresh' }>(),
     db
       .prepare(
         `SELECT c.id, s.wall_id, s.id AS set_id, s.started_at, c.grade_numeric, c.consensus_styles_json
@@ -66,7 +83,6 @@ async function createWeek(db: D1Database, gymId: string, weekStart: number, now:
       .all<{ wall_id: string; tier_at_send: Tier; n: number }>(),
     deps.layers(),
   ]);
-  const liveWalls = new Set(wallRows.results.map((w) => w.id));
   const sends = new Map(sendRows.results.map((r) => [r.climb_id, r.n]));
   const picks = pickBounties({
     gymId,
@@ -82,9 +98,7 @@ async function createWeek(db: D1Database, gymId: string, weekStart: number, now:
       sends: sends.get(c.id) ?? 0,
       styles: c.consensus_styles_json ? (JSON.parse(c.consensus_styles_json) as string[]) : [],
     })),
-    layers: layers
-      .filter((l) => l.unitKind === 'wall' && liveWalls.has(l.unit))
-      .map((l) => ({ wallId: l.unit, tier: l.tier, holder: l.holder?.userId ?? null, top: l.standings[0]?.live ?? 0, second: l.standings[1]?.live ?? 0 })),
+    layers: wallLayers(layers, wallRows.results),
     lastWeekSends: lastRows.results.map((r) => ({ wallId: r.wall_id, tier: r.tier_at_send, sends: r.n })),
   });
   if (!picks.length) return;

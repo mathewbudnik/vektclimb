@@ -165,6 +165,27 @@ describe('ensureBounties', () => {
     expect(t.rows().map((r) => [r.kind, r.wall_id])).toEqual([['hold', 'w1']]);
   });
 
+  it('walls scored as part of a region take the region layer when they have none of their own', async () => {
+    const t = seed({ climbs: [] });
+    t.f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json) values ('r1', 'sst', 'Zones', '["w1","w2"]')`);
+    t.f.db.exec(`update walls set region_id = 'r1' where id in ('w1', 'w2')`);
+    const region: LayerStateDTO = { ...layer('r1', 'BASE', [100, 10]), unitKind: 'region' };
+    await ensureBounties(t.db, 'sst', NOW, deps([region]));
+    expect(t.rows().filter((r) => r.kind === 'hold').map((r) => r.wall_id).sort()).toEqual(['w1', 'w2']);
+  });
+
+  it("a wall's own layer wins over its region's", async () => {
+    const t = seed({ climbs: [] });
+    t.f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('w3', 'sst', 'Third', '[]', '{}', 2)`);
+    t.f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s3', 'w3', 'turf', ${NOW - 10 * DAY})`);
+    t.f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json) values ('r1', 'sst', 'Zones', '["w1","w2"]')`);
+    t.f.db.exec(`update walls set region_id = 'r1' where id in ('w1', 'w2')`);
+    // The region is uncontested; w1's own layer and w3 are contested, so they rank first.
+    const region: LayerStateDTO = { ...layer('r1', 'BASE', [100, 10]), unitKind: 'region' };
+    await ensureBounties(t.db, 'sst', NOW, deps([region, layer('w1', 'BASE', [100, 90]), layer('w3', 'BASE', [100, 80])]));
+    expect(t.rows().filter((r) => r.kind === 'hold').map((r) => r.wall_id).sort()).toEqual(['w1', 'w3']);
+  });
+
   it('a contested layer is picked first (holder and top two standings reach the engine)', async () => {
     const t = seed({ climbs: [] });
     t.f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('w3', 'sst', 'Third', '[]', '{}', 2)`);
