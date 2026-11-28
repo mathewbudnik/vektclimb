@@ -69,26 +69,39 @@ export async function syncSubscription(): Promise<boolean> {
 
 const canRegister = () => typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator;
 
-/** `checked` turns true once the first look at this device's subscription is done, so 'ready' vs 'on' can be trusted. */
-export function usePush(): { state: PushState; checked: boolean; enable(): Promise<void>; disable(): Promise<void>; busy: boolean } {
+/**
+ * `checked` turns true once the first look at this device's subscription is done, so 'ready' vs 'on' can be trusted.
+ * `sync: false` (nobody signed in) never saves a held subscription to the server; the look runs again when it turns true.
+ */
+export function usePush({ sync = true }: { sync?: boolean } = {}): {
+  state: PushState;
+  checked: boolean;
+  /** Resolves true when this device ends up on. */
+  enable(): Promise<boolean>;
+  disable(): Promise<boolean>;
+  busy: boolean;
+} {
   const qc = useQueryClient();
   const [support, setSupport] = useState<PushState>(() => pushSupport(readPushEnv()));
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
 
-  const refresh = useCallback(async () => {
+  /** Whether this device is on now. */
+  const refresh = useCallback(async (): Promise<boolean> => {
     try {
       const next = pushSupport(readPushEnv());
       setSupport(next);
-      if (next !== 'ready') return setSubscribed(false);
-      setSubscribed(await syncSubscription());
+      const on = next === 'ready' && sync && (await syncSubscription());
+      setSubscribed(on);
+      return on;
     } finally {
       setChecked(true);
     }
-  }, []);
+  }, [sync]);
 
   useEffect(() => {
+    setChecked(false);
     if (!canRegister()) return setChecked(true);
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(refresh, () => setChecked(true)).catch(() => {});
   }, [refresh]);
@@ -96,13 +109,15 @@ export function usePush(): { state: PushState; checked: boolean; enable(): Promi
   const run = useCallback(
     async (action: () => Promise<void>) => {
       setBusy(true);
+      let on = false;
       try {
         await action();
       } finally {
-        await refresh().catch(() => {});
+        on = await refresh().catch(() => false);
         await qc.invalidateQueries({ queryKey: ME_KEY });
         setBusy(false);
       }
+      return on;
     },
     [qc, refresh],
   );

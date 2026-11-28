@@ -23,6 +23,7 @@ import { individualInks, type MapView, type Viewer } from './print';
 import { takeLine } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
+import { twinNumbers } from './twins';
 import { useRecaps } from './useRecaps';
 
 export const PANEL_W = 440;
@@ -381,6 +382,7 @@ function SheetContent({
   const standIn = me.data && tier === me.data.tier.tier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
   const mine = standIn ? climbs.filter((c) => tierOf(c.gradeNumeric, bands) === standIn) : climbs.filter(inTier);
   const others = climbs.length - mine.length;
+  const twins = twinNumbers(climbs);
   const holdBounty = bounties.find((b) => b.kind === 'hold');
   const climbBounty = (id: string) => bounties.find((b) => b.kind === 'climb' && b.climbId === id);
 
@@ -522,7 +524,9 @@ function SheetContent({
           {mine.map((c) => {
             const state = marks[c.id] ?? 'idle';
             const saved = done.get(c.id);
-            const name = `${c.grade} ${holdName(c.holdColor)}`.trim();
+            const twin = twins.get(c.id);
+            const looks = `${c.grade} ${holdName(c.holdColor)}`.trim();
+            const name = twin ? `${looks} #${twin}` : looks;
             const scoutLine = scoutRowLabel(c.scout, c.grade);
             const setLine = wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date';
             const bounty = climbBounty(c.id);
@@ -548,7 +552,12 @@ function SheetContent({
                   />
                   <span className="flex min-w-0 flex-col justify-center">
                     <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
-                      {name}
+                      {looks}
+                      {twin && (
+                        <span data-climb-twin={twin} className="text-fg-muted tabular-nums">
+                          {' '}#{twin}
+                        </span>
+                      )}
                     </span>
                     <span className="text-[13px] text-fg-muted">{setLine}</span>
                   </span>

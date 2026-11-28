@@ -48,10 +48,12 @@ type Props = {
   onFlip: (layerKey: string) => void;
   /** The replay is over (or skipped): put the map back. */
   onDone: () => void;
+  /** Nothing is or will be playing over this gym's map: none is coming, or it has ended. */
+  onQuiet?: (gym: GymSlug) => void;
   stepMs?: number;
 };
 
-export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Props) {
+export function SinceLastVisit({ onTier, onFlip, onDone, onQuiet, stepMs = STEP_MS }: Props) {
   const me = useMe();
   const { slug } = useGym();
   const slugRef = useRef(slug);
@@ -59,27 +61,43 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
   const reduced = useReducedMotion() ?? false;
   const [events, setEvents] = useState<ReplayEvent[] | null>(null);
   const [step, setStep] = useState(0);
+  const quiet = useRef(onQuiet);
+  quiet.current = onQuiet;
+  /** This instance's own replay: being fetched for a gym, or on screen. */
+  const fetching = useRef<GymSlug | null>(null);
+  const shown = useRef(false);
+  shown.current = events !== null;
 
   const ready = !me.isPending;
   const signedIn = me.data?.profileComplete === true;
   useEffect(() => {
-    if (started.has(slug) || !ready) return;
+    if (!ready) return;
+    if (started.has(slug)) {
+      if (fetching.current !== slug && !shown.current) quiet.current?.(slug);
+      return;
+    }
     const last = readLastVisit(slug);
     if (last === null) {
       // First ever visit to this gym: nothing to replay, just remember when.
       started.add(slug);
       writeLastVisit(slug, Date.now());
+      quiet.current?.(slug);
       return;
     }
-    if (!signedIn) return; // keep the old mark: the replay is waiting for them
+    if (!signedIn) return void quiet.current?.(slug); // keep the old mark: the replay is waiting for them
     started.add(slug);
+    fetching.current = slug;
     const asked = Date.now();
     fetchReplay(slug, last)
       .then((ev) => {
         writeLastVisit(slug, asked);
         if (ev.length > 0 && slugRef.current === slug) setEvents(ev); // not over another gym's map
+        else quiet.current?.(slug);
       })
-      .catch(() => {}); // try again on the next open: the mark stays
+      .catch(() => quiet.current?.(slug)) // try again on the next open: the mark stays
+      .finally(() => {
+        if (fetching.current === slug) fetching.current = null;
+      });
   }, [ready, signedIn, slug]);
 
   // Oldest first, so the replay reads as it happened.
@@ -107,6 +125,7 @@ export function SinceLastVisit({ onTier, onFlip, onDone, stepMs = STEP_MS }: Pro
   function finish() {
     setEvents(null);
     onDone();
+    quiet.current?.(slug);
   }
   if (!events) return null;
 

@@ -4,6 +4,7 @@ import type { GymPayload } from '@vekt/shared';
 import { CREW, ME_IN_CREW, blendLayers, layer, mockCrew, mockMap } from './crew.fixture';
 import { mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
 import { waitForMapReady } from './ready';
+import { twinNumbers } from '../src/map/twins';
 
 // The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -125,7 +126,12 @@ test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s
   const mine = gym.climbs
     .filter((c) => c.wallId === wall.id && c.gradeNumeric !== null && c.gradeNumeric >= band.min && (band.max === null || c.gradeNumeric <= band.max))
     .sort((a, b) => a.spatialIndex - b.spatialIndex);
-  await expect(sheet.locator('[data-climb-grade]')).toHaveText(mine.map((c) => new RegExp(`^${c.grade} [A-Z][a-z]+$`)));
+  // Twin climbs (same grade and holds) carry their pin's number.
+  const twins = twinNumbers(gym.climbs.filter((c) => c.wallId === wall.id).sort((a, b) => a.spatialIndex - b.spatialIndex));
+  await expect(sheet.locator('[data-climb-grade]')).toHaveText(
+    mine.map((c) => new RegExp(`^${c.grade} [A-Z][a-z]+${twins.has(c.id) ? ` #${twins.get(c.id)}` : ''}$`)),
+  );
+  expect(twins.size).toBeGreaterThan(0);
   const other = gym.climbs.filter((c) => c.wallId === wall.id).length - mine.length;
   if (other > 0) await expect(sheet.locator('[data-other-tiers]')).toHaveText(`${other} more in other tiers`);
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);

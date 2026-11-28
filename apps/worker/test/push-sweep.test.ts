@@ -1,6 +1,6 @@
 // pushSweep: the cron step that turns new inbox items into pushes (spec C2 push notifications).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pushSweep } from '../src/push/sweep';
+import { pushSweep, pushSweepFor } from '../src/push/sweep';
 import { DAY, HOUR, addMemorial, addPlayer, fixture, type Fixture } from './sets-fixture';
 
 const { sendPush } = vi.hoisted(() => ({ sendPush: vi.fn() }));
@@ -323,5 +323,92 @@ describe('pushSweep', () => {
     const sqls = prepare.mock.calls.map(([sql]) => String(sql));
     expect(sqls.filter((q) => q.includes('FROM gyms') && !q.includes('JOIN') && !q.includes('WHERE'))).toHaveLength(1);
     expect(sqls.filter((q) => q.includes('FROM walls WHERE gym_id'))).toHaveLength(2); // sst and memorial, once each
+  });
+
+  it('two sweeps racing over the same fresh item send it once', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    subscribe('me');
+    baselined('me');
+    lost('me', 'ana', NOW - MIN);
+    await Promise.all([pushSweep(f.env, NOW), pushSweepFor(f.env, ['me'], NOW)]);
+    expect(sendPush).toHaveBeenCalledOnce();
+  });
+
+  it('pushSweepFor sweeps only the named, subscribed players', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'sam', 'Sam');
+    subscribe('me');
+    subscribe('ana');
+    baselined('me');
+    baselined('ana');
+    lost('me', 'sam', NOW - MIN);
+    lost('ana', 'sam', NOW - MIN, 'w2');
+    expect(await pushSweepFor(f.env, ['me', 'sam'], NOW)).toBe(1);
+    expect(sentBodies()).toEqual([['https://push.example.invalid/me/phone', 'Sam took The Arch']]);
+  });
+
+  it('pushSweepFor respects quiet hours and the wall throttle', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'sam', 'Sam');
+    subscribe('me');
+    baselined('me');
+    // 23:00 in Chicago (UTC-6): quiet.
+    const night = Date.UTC(2026, 10, 25, 5);
+    lost('me', 'ana', night - MIN, 'w2');
+    await pushSweepFor(f.env, ['me'], night);
+    expect(sendPush).not.toHaveBeenCalled();
+
+    // 12:00: the first take pushes; a second take of the same wall 30 minutes later doesn't.
+    lost('me', 'ana', NOW - MIN);
+    await pushSweepFor(f.env, ['me'], NOW);
+    lost('me', 'sam', NOW + 29 * MIN);
+    await pushSweepFor(f.env, ['me'], NOW + 30 * MIN);
+    expect(bodies()).toEqual(['Ana took The Arch']);
+  });
+
+  it('five takes in five nudges within 10 minutes push once; the cron groups the rest', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
+      ('w3', 'sst', 'Slab', '[]', '{}', 2), ('w4', 'sst', 'Prow', '[]', '{}', 3), ('w5', 'sst', 'Roof', '[]', '{}', 4)`);
+    subscribe('me');
+    f.db.exec(`update players set push_baseline_at = 1, push_new_set = 0 where id = 'me'`);
+    const walls = ['w1', 'w2', 'w3', 'w4', 'w5'];
+    for (const [n, wall] of walls.entries()) {
+      lost('me', 'ana', NOW + n * MIN, wall);
+      await pushSweepFor(f.env, ['me'], NOW + n * MIN + 1000);
+    }
+    expect(bodies()).toEqual(['Ana took The Arch']);
+
+    await pushSweep(f.env, NOW + 5 * MIN);
+    expect(bodies()).toEqual(['Ana took The Arch', 'Ana took Roof and 3 more']);
+  });
+
+  it('a nudge leaves a player who was never swept to the cron', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    subscribe('me');
+    lost('me', 'ana', NOW - MIN);
+    expect(await pushSweepFor(f.env, ['me'], NOW)).toBe(0);
+    expect(f.db.prepare(`select push_baseline_at b from players where id = 'me'`).get()).toEqual({ b: null });
+    expect(f.db.prepare(`select count(*) n from push_sent`).get()).toEqual({ n: 0 });
+  });
+
+  it('a nudge leaves a fresh crew send and new set for the cron', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'sam', 'Sam');
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', 'me', 0)`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr1', 'me', 0), ('cr1', 'sam', 0)`);
+    subscribe('me');
+    f.db.exec(`update players set push_baseline_at = 1, push_crew_send = 1 where id = 'me'`);
+    newSet('s1', 'w2', NOW - 2 * MIN);
+    climb('c1', 's1');
+    ascent('a1', 'sam', 'c1', 's1', 'w2', 'sst', NOW - MIN);
+    lost('me', 'ana', NOW - MIN);
+
+    await pushSweepFor(f.env, ['me'], NOW);
+    expect(bodies()).toEqual(['Ana took The Arch']);
+    expect(f.db.prepare(`select item_id from push_sent where item_id not like '%lost:%'`).all()).toEqual([]);
+
+    await pushSweep(f.env, NOW + MIN);
+    expect(bodies().slice(1).sort()).toEqual(['New set on Cave', 'Sam sent V4 Purple on Cave'].sort());
   });
 });

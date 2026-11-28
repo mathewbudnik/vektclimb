@@ -19,9 +19,11 @@ const bodyOf = (kind: InboxItem['kind'], items: SourcedItem[], gymName: string):
   return `${first.title} and ${items.length - 1} more`;
 };
 
-const urlOf = (kind: InboxItem['kind'], gymSlug: string): string => {
+const urlOf = (kind: InboxItem['kind'], gymSlug: string, group: SourcedItem[]): string => {
   if (kind === 'crew_send') return '/inbox';
   if (kind === 'league_week') return `/stack?gym=${gymSlug}`;
+  const wallId = group[0]!.wallId;
+  if (kind === 'wall_taken' && group.length === 1 && wallId) return `/?gym=${gymSlug}&wall=${encodeURIComponent(wallId)}`;
   return `/?gym=${gymSlug}`;
 };
 
@@ -38,7 +40,7 @@ export const composePushes = (items: SourcedItem[], ctx: { gymNames: Map<string,
       payload: {
         title: 'VEKT',
         body: bodyOf(kind, group, ctx.gymNames.get(gymSlug) ?? gymSlug),
-        url: urlOf(kind, gymSlug),
+        url: urlOf(kind, gymSlug, group),
         tag: perGym ? `${kind}:${gymSlug}` : kind,
       },
     };

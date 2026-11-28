@@ -34,6 +34,12 @@ export function d1(db: DatabaseSync): D1Database {
         const r = db.prepare(sql).run(...norm(args));
         return { success: true, results: [], meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
       },
+      /** What `batch()` returns per statement: rows plus, like D1, the rows a write changed. */
+      batched: async () => {
+        const results = db.prepare(sql).all(...norm(args));
+        const changes = /^\s*select\b/i.test(sql) ? 0 : Number((db.prepare('SELECT changes() AS n').get() as { n: number }).n);
+        return { results, success: true, meta: { changes } };
+      },
       raw: async () => {
         const p = db.prepare(sql);
         p.setReturnArrays(true);
@@ -47,12 +53,12 @@ export function d1(db: DatabaseSync): D1Database {
     prepare: (sql: string) => stmt(sql),
     // Like D1, a batch is one transaction: any failing statement rolls the whole batch back.
     // Batches run one at a time, as D1 does, so two in flight never nest a transaction.
-    batch: (stmts: { run: () => Promise<unknown>; all: () => Promise<unknown> }[]) => {
+    batch: (stmts: { batched: () => Promise<unknown> }[]) => {
       const run = queue.then(async () => {
         const out = [];
         db.exec('BEGIN');
         try {
-          for (const s of stmts) out.push(await s.all());
+          for (const s of stmts) out.push(await s.batched());
           db.exec('COMMIT');
         } catch (e) {
           db.exec('ROLLBACK');

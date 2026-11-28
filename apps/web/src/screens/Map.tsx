@@ -3,12 +3,16 @@ import { TIERS } from '@vekt/shared/tiers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { GymPicker } from '../gym/GymPicker';
 import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
+import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy';
+import { PushAskSheet } from '../push/PushAskSheet';
+import { usePush } from '../push/usePush';
 import type { PayoffRun } from '../log/Payoff';
 import { TickMoment, type TickRun } from '../log/TickMoment';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
@@ -19,6 +23,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
+import { wallFromSearch, withoutWallParam } from '../map/wallParam';
 import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
@@ -106,6 +111,23 @@ export function MapScreen() {
     setTier(myTier);
   }, [myTier]);
   const [selected, setSelected] = useState<string | null>(null);
+  // A push about one wall opens the map at `?wall=<id>`: open that wall's sheet once, then take the param off the URL.
+  // A since-last-visit replay goes first: the sheet waits until it has ended, so the replay never plays over it.
+  const router = useRouter();
+  const wallParam = useRouterState({ select: (s) => wallFromSearch(s.location.search) });
+  const [heldWall, setHeldWall] = useState<string | null>(null);
+  const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
+  useEffect(() => {
+    if (!wallParam || !gym.data) return;
+    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall(wallParam);
+    const { pathname, search } = router.state.location;
+    void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
+  }, [wallParam, gym.data, router]);
+  useEffect(() => {
+    if (!heldWall || replayQuietFor !== slug) return;
+    setSelected(heldWall);
+    setHeldWall(null);
+  }, [heldWall, replayQuietFor, slug]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
   const [area, setAreaState] = useState<string | null>(null);
   // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
@@ -159,9 +181,42 @@ export function MapScreen() {
     setToast({ id: -lateBounties.seq, lines: lateBounties.beats.map(beatLine) });
     void qc.invalidateQueries({ queryKey: ['gym', slug] });
   }, [lateBounties, qc, slug]);
+  // After Continue, maybe one ask to turn push on. It opens once the tick moment has finished leaving, never on top of it.
+  const signedIn = Boolean(me.data);
+  const push = usePush({ sync: signedIn }); // signed out, a held subscription is never saved for nobody
+  const [ask, setAsk] = useState<'ready' | 'install-needed' | null>(null);
+  const [askFailed, setAskFailed] = useState(false);
+  const askNext = useRef<'ready' | 'install-needed' | null>(null);
   const onContinue = useCallback(() => {
     if (tickNow.current) dismissed.current.add(tickNow.current.id);
+    // Only after a real "Climb logged!": the server took the log. Not after "Not saved", or a log still waiting to sync.
+    const logged = tickView(tickNow.current?.outcome, true).kind === 'synced';
+    const askable = push.state === 'ready' || push.state === 'install-needed' ? push.state : null;
+    if (logged && signedIn && push.checked && askable && shouldAsk(readAsk(), Date.now())) askNext.current = askable;
     setTick(null);
+  }, [signedIn, push.checked, push.state]);
+  const onTickGone = useCallback(() => {
+    if (tickNow.current) return; // another tick moment came up meanwhile: wait for that one to leave
+    if (askNext.current) (setAsk(askNext.current), setAskFailed(false));
+    askNext.current = null;
+  }, []);
+  const { enable } = push;
+  const turnOnPush = useCallback(async () => {
+    let on = false;
+    try {
+      on = await enable();
+    } catch {
+      // Said in the sheet; the climber can try again.
+    }
+    // Done once it is on, or once the browser has said no for good (Settings has the switch). Anything else keeps the ask.
+    if (on || (typeof Notification !== 'undefined' && Notification.permission === 'denied')) {
+      recordDone();
+      setAsk(null);
+    } else setAskFailed(true);
+  }, [enable]);
+  const notNowPush = useCallback(() => {
+    recordNotNow(Date.now());
+    setAsk(null);
   }, []);
   const startPayoff = useCallback(
     (wallId: string, points: number, prediction: Prediction, line: string | null) => setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points, line }),
@@ -373,7 +428,7 @@ export function MapScreen() {
           </div>
         </div>
         </div>
-        <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} />
+        <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} onQuiet={setReplayQuietFor} />
         <AnimatePresence>
           {!wall && !zonesOpen && (live.territory || offline) && (
             <motion.button
@@ -439,7 +494,8 @@ export function MapScreen() {
             />
           )}
         </AnimatePresence>
-        <AnimatePresence>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} />}</AnimatePresence>
+        <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} />}</AnimatePresence>
+        {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
             {toast.lines.map((l) => (
