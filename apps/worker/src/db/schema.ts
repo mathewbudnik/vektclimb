@@ -24,6 +24,7 @@ export const gyms = sqliteTable('gyms', {
   openHoursJson: text('open_hours_json').notNull(),
   configJson: text('config_json').notNull(),
   floorLinesJson: text('floor_lines_json'),
+  rebuildDueAt: integer('rebuild_due_at'), // set by the purge until the territory rebuilds without the purged sends (0017)
 });
 
 export const regions = sqliteTable(
@@ -134,6 +135,7 @@ export const players = sqliteTable('players', {
   deletedAt: integer('deleted_at'), // null = active
   suspendedUntil: integer('suspended_until'), // null = not suspended
   nameReset: bool('name_reset').notNull().default(false), // the owner removed their name; ask for a new one
+  purgeFailedAt: integer('purge_failed_at'), // the last purge attempt failed; retried after the others (0017)
 });
 
 export const playerTiers = sqliteTable(
@@ -497,6 +499,7 @@ export const moderationHolds = sqliteTable(
     heldAt: integer('held_at').notNull(),
     resolvedAt: integer('resolved_at'),
     resolution: text('resolution', { enum: ['keep', 'remove', 'suspend7', 'suspend_forever'] }),
+    reviewedAt: integer('reviewed_at'), // the owner's last review; only reporters first seen after it count again (0017)
   },
   (t) => [primaryKey({ columns: [t.targetType, t.targetId] })],
 );
