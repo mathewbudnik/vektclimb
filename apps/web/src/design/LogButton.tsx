@@ -1,4 +1,5 @@
 import { pressFeedback } from './haptics';
+import { VektGlyph } from './icons';
 
 type LogButtonProps = {
   /** Climbs selected this session. */
@@ -7,7 +8,7 @@ type LogButtonProps = {
   onPress?: () => void;
 };
 
-/** A plain underlined text action, like the wall sheet's. */
+/** Tactile Duolingo-style primary log trigger (disabled until at least one climb is picked). */
 export function LogButton({ count, disabled = false, onPress }: LogButtonProps) {
   const off = disabled || count <= 0;
   return (
@@ -17,9 +18,10 @@ export function LogButton({ count, disabled = false, onPress }: LogButtonProps) 
       aria-label={count <= 0 ? 'Log, nothing selected' : off ? `Log ${count}, unavailable` : `Log ${count}`}
       onPointerDown={() => !off && pressFeedback('commit')}
       onClick={() => !off && onPress?.()}
-      className="vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-40"
+      className="vekt-cta min-w-[104px] text-[15px]"
     >
-      {count > 0 ? `Log ${count}` : 'Log'}
+      <VektGlyph name="send" size={18} />
+      <span>{count > 0 ? `Log ${count}` : 'Log'}</span>
     </button>
   );
 }

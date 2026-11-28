@@ -73,6 +73,10 @@ describe('league', () => {
     expect(MeSchema.safeParse({ ...me, grade }).success).toBe(true);
     expect(MeSchema.safeParse(me).success).toBe(false);
   });
+
+  it('a me without push gets the default switches and no devices', () => {
+    expect(MeSchema.parse({ ...me, grade }).push).toEqual({ wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, devices: 0 });
+  });
 });
 
 describe('bounties', () => {

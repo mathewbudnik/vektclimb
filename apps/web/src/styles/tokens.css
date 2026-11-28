@@ -48,6 +48,71 @@
   --ink-vermilion-text: var(--vermilion); /* on obsidian the fill is already light enough */
 }
 
+/* Adaptive Direction-A icon surface tokens (Paper default, Obsidian/Aubergine dark, Indigo CTA, Coral rival). */
+:root,
+:root[data-theme="paper"],
+[data-surface="paper"] {
+  --vk-lit: #C3A8FF;
+  --vk-mid: #6F00FF;
+  --vk-spark: #E5D849;
+  --vk-rival: #F15060;
+  --vk-rival-sh: #171326;
+  --vk-shadow: #171326;
+  --vk-send: #6F00FF;
+  --vk-gold-sh: #F15060;
+  --vk-spark-sh: #F15060;
+  --vk-bolt-hi: #E5D849;
+  --vk-bolt-mid: #6F00FF;
+  --vk-bolt-sh: #171326;
+}
+
+:root[data-theme="obsidian"],
+[data-surface="aubergine"] {
+  --vk-lit: #F4F3EE;
+  --vk-mid: #9D4DFF;
+  --vk-spark: #E5D849;
+  --vk-rival: #FF6B7B;
+  --vk-rival-sh: #3E2878;
+  --vk-shadow: #3E2878;
+  --vk-send: #9D4DFF;
+  --vk-gold-sh: #FF6B7B;
+  --vk-spark-sh: #FF6B7B;
+  --vk-bolt-hi: #E5D849;
+  --vk-bolt-mid: #9D4DFF;
+  --vk-bolt-sh: #3E2878;
+}
+
+[data-surface="indigo"],
+.vekt-cta:not(:disabled) {
+  --vk-lit: #FFFFFF;
+  --vk-mid: #C3A8FF;
+  --vk-spark: #E5D849;
+  --vk-rival: #FF7885;
+  --vk-rival-sh: #C9283D;
+  --vk-shadow: #171326;
+  --vk-send: #F4F3EE;
+  --vk-gold-sh: #D99B16;
+  --vk-spark-sh: #FFFFFF;
+  --vk-bolt-hi: #FFF7AD;
+  --vk-bolt-mid: #E5D849;
+  --vk-bolt-sh: #171326;
+}
+
+[data-surface="coral"] {
+  --vk-lit: #FFFFFF;
+  --vk-mid: #DDD4FF;
+  --vk-spark: #E5D849;
+  --vk-rival: #B392FF;
+  --vk-rival-sh: #6F45D8;
+  --vk-shadow: #171326;
+  --vk-send: #F4F3EE;
+  --vk-gold-sh: #D99B16;
+  --vk-spark-sh: #FFFFFF;
+  --vk-bolt-hi: #FFF7AD;
+  --vk-bolt-mid: #E5D849;
+  --vk-bolt-sh: #171326;
+}
+
 :root {
   --ink-vermilion: var(--vermilion);
   --ink-cobalt: var(--cobalt);
@@ -124,6 +189,80 @@
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 0.86;
+  }
+
+  /* Duolingo-style tactile 3D-lipped primary CTA & KAYA/Strava crisp pill chip (min 44px touch friendly). */
+  .vekt-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 12px;
+    background: var(--indigo);
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 3px 0 #4800a8;
+    touch-action: manipulation;
+    user-select: none;
+    transition:
+      transform var(--press-ms) linear,
+      box-shadow var(--press-ms) linear,
+      opacity 120ms ease;
+  }
+  .vekt-cta:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #4800a8;
+  }
+  .vekt-cta:disabled {
+    background: var(--hair);
+    color: var(--fg-muted);
+    box-shadow: none;
+    cursor: default;
+  }
+  .vekt-cta:disabled .vk-svg {
+    opacity: 0.5;
+  }
+
+  .vekt-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 0;
+    background: color-mix(in oklch, var(--fg) 4%, var(--bg));
+    color: var(--fg);
+    font-weight: 600;
+    box-shadow:
+      inset 0 0 0 1.5px var(--hair-strong),
+      0 2px 0 var(--hair);
+    touch-action: manipulation;
+    user-select: none;
+    transition:
+      transform var(--press-ms) linear,
+      box-shadow var(--press-ms) linear,
+      background-color 120ms ease;
+  }
+  .vekt-chip:active:not(:disabled) {
+    transform: translateY(1.5px);
+    box-shadow: inset 0 0 0 1.5px var(--hair-strong);
+  }
+  .vekt-chip[aria-pressed='true'],
+  .vekt-chip[data-active='true'] {
+    background: color-mix(in oklch, var(--indigo) 12%, var(--bg));
+    color: var(--indigo);
+    font-weight: 700;
+    box-shadow:
+      inset 0 0 0 1.5px var(--indigo),
+      0 2px 0 color-mix(in oklch, var(--indigo) 25%, transparent);
+  }
+  .vekt-chip:disabled {
+    opacity: 0.45;
+    box-shadow: none;
   }
 }
 
@@ -246,14 +385,101 @@
       opacity: 0.3;
     }
   }
+
+  /* Direction-A Multi-Part Icon Choreography (hover, click .vk-play, active nav [aria-current="page"], or .vk-loop) */
+  .vk-svg { overflow: visible; }
+  .vk-svg * { transform-box: view-box; transform-origin: 24px 24px; }
+  .vp-pod-1, .vp-pod-2, .vp-pod-3 { transform-origin: 24px 42px; }
+  .vp-crown { transform-origin: 24px 36px; }
+  .vp-thumb { transform-origin: 12px 32px; }
+  .vp-swipe { transform-origin: 12px 36px; }
+  .vp-clash-l { transform-origin: 14px 34px; }
+  .vp-clash-r { transform-origin: 34px 34px; }
+  .vp-clash-spark { transform-origin: 24px 20px; }
+  .vp-spark { transform-origin: 16px 13px; }
+  .vp-pin { transform-origin: 24px 18px; }
+  .vp-you-h { transform-origin: 24px 18px; }
+
+  @keyframes k-map-pin { 0%,100%{transform:translateY(0) scale(1)} 35%{transform:translateY(-6px) scale(1.06)} 72%{transform:translateY(1px) scale(0.96)} }
+  @keyframes k-map-fold { 0%,100%{transform:scaleY(1)} 35%{transform:scaleY(0.92)} 70%{transform:scaleY(1.03)} }
+  @keyframes k-pod { 0%{transform:scaleY(1)} 25%{transform:scaleY(0.55)} 65%{transform:scaleY(1.1)} 100%{transform:scaleY(1)} }
+  @keyframes k-crew-b { 0%,100%{transform:translate(0,0)} 45%{transform:translate(-3px,-2px)} }
+  @keyframes k-crew-f { 0%,100%{transform:translate(0,0)} 45%{transform:translate(2.5px,-1px)} }
+  @keyframes k-you-h { 0%,100%{transform:translateY(0) rotate(0)} 40%{transform:translateY(-2px) rotate(-7deg)} 75%{transform:translateY(0.5px) rotate(3deg)} }
+  @keyframes k-send { 0%{transform:translateX(0)} 28%{transform:translateX(-4px) scaleX(0.92)} 68%{transform:translateX(5px) scaleX(1.06)} 100%{transform:translateX(0)} }
+  @keyframes k-swipe { 0%{transform:translate(0,0) rotate(0)} 25%{transform:translate(-3px,3px) rotate(-18deg)} 62%{transform:translate(4px,-4px) rotate(14deg)} 100%{transform:translate(0,0) rotate(0)} }
+  @keyframes k-crown { 0%,100%{transform:translateY(0) scale(1,1)} 20%{transform:translateY(1px) scale(1.08,0.88)} 52%{transform:translateY(-6px) scale(0.95,1.08)} 80%{transform:translateY(1px) scale(1.03,0.96)} }
+  @keyframes k-chk { 0%,100%{transform:scale(1)} 40%{transform:scale(0.88) translateY(1.5px)} 72%{transform:scale(1.08)} }
+  @keyframes k-spark { 0%,100%{transform:rotate(0) scale(1)} 50%{transform:rotate(90deg) scale(1.42)} }
+  @keyframes k-thumb { 0%,100%{transform:rotate(0) translateY(0)} 38%{transform:rotate(-13deg) translateY(-2px)} 74%{transform:rotate(3deg)} }
+  @keyframes k-zap { 0%,100%{transform:translate(0,0) skewX(0); filter:brightness(1)} 25%{transform:translate(3px,-2px) skewX(-12deg) scale(1.1); filter:brightness(1.3)} 55%{transform:translate(-2px,2px) skewX(6deg); filter:brightness(1.15)} }
+  @keyframes k-clash-l { 0%,100%{transform:rotate(0)} 28%{transform:rotate(-13deg)} 60%{transform:rotate(8deg)} }
+  @keyframes k-clash-r { 0%,100%{transform:rotate(0)} 28%{transform:rotate(13deg)} 60%{transform:rotate(-8deg)} }
+  @keyframes k-cspark { 0%{transform:scale(1) rotate(0); opacity:1} 28%{transform:scale(0.2); opacity:0.2} 60%{transform:scale(1.55) rotate(24deg); opacity:1} 100%{transform:scale(1) rotate(0); opacity:1} }
+  @keyframes k-flip { 0%{transform:rotate(0)} 65%{transform:rotate(192deg)} 100%{transform:rotate(180deg)} }
+
+  button:not(:disabled):hover .vp-pin, a:hover .vp-pin, a[aria-current="page"] .vp-pin, .vk-play .vp-pin { animation: k-map-pin 520ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-fold, a:hover .vp-fold, a[aria-current="page"] .vp-fold, .vk-play .vp-fold { animation: k-map-fold 520ms ease-out; }
+  button:not(:disabled):hover .vp-pod-3, a:hover .vp-pod-3, a[aria-current="page"] .vp-pod-3, .vk-play .vp-pod-3 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 0ms; }
+  button:not(:disabled):hover .vp-pod-2, a:hover .vp-pod-2, a[aria-current="page"] .vp-pod-2, .vk-play .vp-pod-2 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 60ms; }
+  button:not(:disabled):hover .vp-pod-1, a:hover .vp-pod-1, a[aria-current="page"] .vp-pod-1, .vk-play .vp-pod-1 { animation: k-pod 480ms cubic-bezier(.22,1.2,.36,1) 120ms; }
+  button:not(:disabled):hover .vp-crew-b, a:hover .vp-crew-b, a[aria-current="page"] .vp-crew-b, .vk-play .vp-crew-b { animation: k-crew-b 420ms ease-out; }
+  button:not(:disabled):hover .vp-crew-f, a:hover .vp-crew-f, a[aria-current="page"] .vp-crew-f, .vk-play .vp-crew-f { animation: k-crew-f 420ms ease-out; }
+  button:not(:disabled):hover .vp-you-h, a:hover .vp-you-h, a[aria-current="page"] .vp-you-h, .vk-play .vp-you-h { animation: k-you-h 440ms ease-out; }
+  button:not(:disabled):hover .vp-send, a:hover .vp-send, .vk-play .vp-send { animation: k-send 380ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-swipe, a:hover .vp-swipe, .vk-play .vp-swipe { animation: k-swipe 380ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-crown, a:hover .vp-crown, .vk-play .vp-crown { animation: k-crown 520ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-chk, a:hover .vp-chk, .vk-play .vp-chk { animation: k-chk 420ms ease-out; }
+  button:not(:disabled):hover .vp-spark, a:hover .vp-spark, .vk-play .vp-spark { animation: k-spark 460ms ease-out; }
+  button:not(:disabled):hover .vp-thumb, a:hover .vp-thumb, .vk-play .vp-thumb { animation: k-thumb 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-zap, a:hover .vp-zap, .vk-play .vp-zap { animation: k-zap 340ms linear; }
+  button:not(:disabled):hover .vp-clash-l, a:hover .vp-clash-l, .vk-play .vp-clash-l { animation: k-clash-l 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-clash-r, a:hover .vp-clash-r, .vk-play .vp-clash-r { animation: k-clash-r 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-clash-spark, a:hover .vp-clash-spark, .vk-play .vp-clash-spark { animation: k-cspark 420ms ease-out; }
+  button:not(:disabled):hover .vp-flip, a:hover .vp-flip, .vk-play .vp-flip { animation: k-flip 560ms cubic-bezier(.22,1.2,.36,1); }
+
+  .vk-loop .vp-pin { animation: k-map-pin 1.8s ease-in-out infinite; }
+  .vk-loop .vp-fold { animation: k-map-fold 1.8s ease-in-out infinite; }
+  .vk-loop .vp-pod-3 { animation: k-pod 1.8s ease-in-out 0ms infinite; }
+  .vk-loop .vp-pod-2 { animation: k-pod 1.8s ease-in-out 100ms infinite; }
+  .vk-loop .vp-pod-1 { animation: k-pod 1.8s ease-in-out 200ms infinite; }
+  .vk-loop .vp-crew-b { animation: k-crew-b 1.8s ease-in-out infinite; }
+  .vk-loop .vp-crew-f { animation: k-crew-f 1.8s ease-in-out infinite; }
+  .vk-loop .vp-you-h { animation: k-you-h 1.8s ease-in-out infinite; }
+  .vk-loop .vp-send { animation: k-send 1.8s ease-in-out infinite; }
+  .vk-loop .vp-swipe { animation: k-swipe 1.8s ease-in-out infinite; }
+  .vk-loop .vp-crown { animation: k-crown 1.8s ease-in-out infinite; }
+  .vk-loop .vp-chk { animation: k-chk 1.8s ease-in-out infinite; }
+  .vk-loop .vp-spark { animation: k-spark 1.8s ease-in-out infinite; }
+  .vk-loop .vp-thumb { animation: k-thumb 1.8s ease-in-out infinite; }
+  .vk-loop .vp-zap { animation: k-zap 1.6s steps(1, end) infinite; }
+  .vk-loop .vp-clash-l { animation: k-clash-l 1.5s ease-in-out infinite; }
+  .vk-loop .vp-clash-r { animation: k-clash-r 1.5s ease-in-out infinite; }
+  .vk-loop .vp-clash-spark { animation: k-cspark 1.5s ease-in-out infinite; }
+  .vk-loop .vp-flip { animation: k-flip 2.2s ease-in-out infinite; }
+
+  @keyframes k-emblem-pop { 0%{transform:scale(1) translateY(0)} 38%{transform:scale(1.08) translateY(-2px)} 72%{transform:scale(0.97) translateY(0.5px)} 100%{transform:scale(1) translateY(0)} }
+  @keyframes k-dyno-rise { 0%,100%{transform:translateY(0)} 35%{transform:translateY(-4px) scale(1.04)} 72%{transform:translateY(1px)} }
+  button:not(:disabled):hover .vp-emblem, .vk-play .vp-emblem { animation: k-emblem-pop 420ms cubic-bezier(.22,1.2,.36,1); }
+  button:not(:disabled):hover .vp-dyno, .vk-play .vp-dyno { animation: k-dyno-rise 420ms cubic-bezier(.22,1.2,.36,1); }
+  .vk-loop .vp-emblem { animation: k-emblem-pop 2.2s ease-in-out infinite; }
+  .vk-loop .vp-dyno { animation: k-dyno-rise 1.9s ease-in-out infinite; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --fade-ms: 120ms;
   }
+  .vk-svg * {
+    animation: none !important;
+    transition: none !important;
+  }
   .vekt-press,
-  .vekt-press:active:not(:disabled) {
+  .vekt-press:active:not(:disabled),
+  .vekt-cta,
+  .vekt-cta:active:not(:disabled),
+  .vekt-chip,
+  .vekt-chip:active:not(:disabled) {
     transform: none;
     transition: none;
   }

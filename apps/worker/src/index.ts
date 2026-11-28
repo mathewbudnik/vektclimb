@@ -16,6 +16,8 @@ import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
 import { purgeDeleted } from './purge';
+import { pushSweep } from './push/sweep';
+import { pushRoutes } from './routes/push';
 import { reactionRoutes } from './routes/reactions';
 import { adminReportRoutes, reportRoutes } from './routes/reports';
 import { recapRoutes } from './routes/recap';
@@ -40,6 +42,10 @@ export type Env = {
   PREVIEW_LOGIN_KEY?: string;
   /** Comma-separated sign-in emails allowed on /admin/reports. A server secret, never in the repo. */
   OWNER_EMAILS?: string;
+  /** Web push (VAPID) keys and contact. Server secrets, never in the repo. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 };
 
 export { GymRoom };
@@ -62,6 +68,7 @@ app.route('/api/recap', recapRoutes);
 app.route('/api/crews', crewRoutes);
 app.route('/api/reactions', reactionRoutes);
 app.route('/api/blocks', blockRoutes);
+app.route('/api/push', pushRoutes);
 app.route('/api/reports', reportRoutes);
 app.route('/api/admin/reports', adminReportRoutes);
 app.route('/api/replay', replayRoutes);
@@ -101,6 +108,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await purgeDeleted(env, controller.scheduledTime);
   } catch (err) {
     console.error('account purge failed', err); // the next tick retries
+  }
+  try {
+    await pushSweep(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('push sweep failed', err);
   }
 };
 

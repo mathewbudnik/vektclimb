@@ -7,7 +7,7 @@ The loop closes the gap between what's built and a written bar (`bar.md`), one f
 ## Where it runs
 
 - **Branch:** `loop/harden-2026-11-26`, in the worktree `.claude/worktrees/loop`. Never touch `pilot` or the main checkout.
-- **Web:** `preview_start loop-web` serves http://localhost:5190. It proxies `/api` to the loop's own worker on 8797.
+- **Web:** `preview_start loop-web` serves http://loop.localhost:5190 (open that address, not `localhost:5190`: browsers share `localhost` cookies across ports, so another local VEKT app signing in on `localhost` would sign the loop out). It proxies `/api` to the loop's own worker on 8797.
 - **Worker:** `preview_start loop-worker`, which runs `wrangler dev --local`.
   - Local D1 only. You may run `wrangler d1 migrations apply --local` and load seeds from `apps/worker/seed/` into the **local** DB.
   - Remote D1 is forbidden.
@@ -17,14 +17,14 @@ The loop closes the gap between what's built and a written bar (`bar.md`), one f
 
 1. Copy the dev vars: `cp ../../../apps/worker/.dev.vars apps/worker/.dev.vars`. The file is gitignored; never commit it.
 2. Make two changes in that copy:
-   - Set `AUTH_URL="http://localhost:5190"`. Otherwise the origin check rejects sign-in from the loop web port.
+   - Set `AUTH_URL="http://loop.localhost:5190"`. Otherwise the origin check rejects sign-in from the loop web address.
    - Give `PREVIEW_LOGIN_KEY` a loop-only test value, kept in `.claude/loop-preview-key` (local only).
 3. Set up the local database:
    - `cd apps/worker && npx wrangler d1 migrations apply vektclimb-db --local`
    - then `npx wrangler d1 execute vektclimb-db --local --file seed/<f>.sql` for each of `sst`, `sst-map-flow`, `sst-zones` and `local-demo-league`.
 4. Run `npm run build -w apps/web` once. The worker's assets folder must exist before `wrangler dev` starts.
 5. Start `loop-worker` (port 8797), then `loop-web` (port 5190).
-6. Sign in at `/onboarding` with the preview key and the name "Loop Tester". Skip Kaya; that needs the owner's yes.
+6. Sign in at http://loop.localhost:5190/onboarding with the preview key and the name "Loop Tester". Skip Kaya; that needs the owner's yes.
 
 ## One lap
 

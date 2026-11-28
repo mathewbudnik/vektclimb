@@ -2,54 +2,46 @@
 
 How VEKT looks and feels. These are preferences, not laws. Each one carries the date it was set. When the owner changes their mind, rewrite the line and the date; don't pile new rules on top.
 
-Last rewritten: 2026-11-24 (reset, see `docs/reset-2026-11-24.md`).
+Last rewritten: 2026-11-26 (Strava × KAYA Climb × Duolingo bones; concurrent agent coordination in `docs/DESIGN_HANDOFF.md`).
 
 ## The formula
 
-VEKT is a gamified Strava for bouldering gyms. **Strava's screen structure, Duolingo's celebrations, VEKT's game.**
+VEKT is a gamified social territory game for bouldering gyms. **Strava's structure and social proof, KAYA Climb's gym-speed logging and hold/grade clarity, Duolingo's leagues, quests, and celebrations — VEKT's game.**
 
 For every screen:
-1. Name the proven screen it copies.
-2. Match its anatomy closely: header position, what's bold, alignment, spacing, where the main action sits.
-3. Apply VEKT's tokens.
-4. Use placeholders for every icon and image.
+1. Follow the proven anatomy from Strava, KAYA, or Duolingo rather than inventing generic card grids.
+2. Keep each screen uncluttered with distinct functional structure (no identical bento boxes repeated across tabs).
+3. Apply VEKT's tokens, halftone/isometric terrain, and V-Wing division crests.
+4. Keep icons inside one unified duotone set (`Phosphor duotone` placeholders until the final icon pass; zero system emojis).
 
-| VEKT screen | Copy from | What to copy |
+| VEKT screen | Primary inspiration | Exact structural bones |
 |---|---|---|
-| Map (home) | Strava Record (2025) / Maps tab | Map always behind; stats and detail ride on a sheet over it |
-| Log a climb | Strava kudos, Duolingo "one lesson counts" | One tap to log; optional details after, never a form first |
-| Tick moment | Duolingo lesson complete | Full-screen moment: what you earned, streak, then Continue |
-| Wall sheet | Strava segment page + club leaderboard | Header, your effort, top of the board, then you with the people just above and below; "N more to take it" |
-| Divisions | Duolingo leagues | Weekly league list, promotion and demotion zones, countdown |
-| Crew | Strava club page | Name with settings top-right, one Join action, recent activity, weekly stats |
-| Profile | Strava You tab | Progress summary first, then activity list; trophies behind the avatar |
-| Feed | Strava home feed | Who, where, one hero visual, three numbers, kudos |
+| Map (home) | **KAYA Gym Map** + **Strava Maps** | Full-bleed live isometric halftone gym map behind edge HUD controls (`TierSelector` pills, compact legend, live session status). Tapping a wall or zone highlights it and slides open the sheet without leaving the map. |
+| Wall sheet & log | **KAYA Climb List** + **Strava Segment** + **Duolingo CTA** | Header + territory race line + Strava Segment duel bar (`yours` vs `rivals`), followed by KAYA climb rows (**physical hold-color dot** beside bold grade label, set date, tap-to-highlight, fast **Log / Sent / Flash** chips). Footer primary `Log N` button uses Duolingo's tactile 3D-lipped `.vekt-cta`. Optional details/FA naming appear *after* logging, never as a blocking form. |
+| Tick moment | **Duolingo Lesson Complete** | Full-screen celebratory payoff: points earned, XP/streak progress, wall-flip callout, and a single `Continue` trigger. |
+| Divisions | **Duolingo Leagues** + **VEKT Elevation Spine** | Top 9-Crest badge strip (`Bronze` → `Terranova` → `Alphane`), dark prestige League Hero card with countdown, promotion/safe rows, and explicit drop band (`Bottom 5 drop to Terranova`), paired beside the interactive 3D slab stack (`Planes.tsx`). |
+| Crew | **Strava Club** + **Duolingo Friends Quest** + **KAYA Feed** | Strava Club header (`crew.name`, seat count, invite code `.vekt-chip`, `Leave` action), underlined Strava sub-tabs (`Overview`, `Roster`, `Walls`, `Activity`), a Duolingo-style **Weekly Crew Quest** strip (`Hold walls across tiers`), member standings with `DivisionCrest`s, held walls list, and KAYA/Strava activity rows with tactile `>= 44px` reaction pills (`Send`, `Burl`, `Clean`, `Respect`). |
+| Profile (You) | **Strava You Tab** + **KAYA Logbook** + **VEKT Helix** | Athlete summary + dark **Division Vault** (`DivisionIdentity`), centerpieces the 3D **Mastery Helix** (`Terrain / Holds / Movement` mix), followed by `FA names`, `Set banners`, and `History` rows. |
+| Nav rail / dock | **Strava TabBar** | Icon over small label (`Map`, `Divisions`, `Crew`, `You`); bottom bar on phones, left rail from `lg`. |
 
-If a proven pattern clashes with something below, the proven pattern wins and the owner hears about it.
+If a proven pattern clashes with a rule below, the proven pattern wins and `DESIGN.md` gets updated.
 
-## Tokens (2026-11-24)
+## Tokens & Surfaces (2026-11-26)
 
-- Type: Chivo.
-- Yours: indigo `#6F00FF`. Rivals: red `#F15060`. Background: paper `#F4F3EE`. Text: near-black.
-- The code in `apps/web/src/styles/tokens.css` still uses the older cobalt and vermilion. It moves to indigo and red as each screen is finished.
+- **Type:** `Chivo` (tabular numerals on all scores, grades, and counts).
+- **Primary Palette:** Paper `#F4F3EE` default daylight surface (`--paper`), Near-black ink `#141414` (`--ink`), Obsidian `#121214` for TV and high-prestige badge/league focal containers (`Alphane` / `Division Vault` / `Crew Quest`), Yours `#6F00FF` (`--indigo` / `--cobalt` aliases), Rivals `#F15060` (`--red` / `--vermilion`).
+- **Tactile Controls:** Primary triggers use `.vekt-cta` (Duolingo 3px bottom lip that depresses on `:active`); secondary triggers and filter/reaction pills use `.vekt-chip` with `min-h-11` (44px+) touch targets.
+- **Map Texture:** The isometric gym map (`IsoWall` / `Dither`) is the signature printed-halftone surface (`rgba` ink dot stipples over indigo/red wall faces).
 
-## Map (2026-11-24)
+## Keep out
 
-- Iso walls built from Plastic outlines, one height, with Plastic's floor zones underneath.
-- Pan, zoom and turn. Tapping a wall or its zone highlights it and fades the rest.
-- Indigo walls are yours, red walls are rivals'. The map is the one place with print texture (halftone faces).
+- Identical repetitive SaaS bento card stacks (`rounded-3xl` boxes repeated across every section).
+- System emojis anywhere in UI chrome (`👊`, `⚡`, `🔥`, `⚠`).
+- `//` separators and spaced uppercase monospace section headers (`01 // ...`).
+- Blocking modal forms before logging a climb.
+- Multiple mismatched icon libraries (use one duotone set everywhere).
 
-## Keep out (2026-11-24)
+## Agent Coordination
 
-- Narrated two-beat headlines ("4 walls in your ink. Ana's got 6.").
-- `//` separators and spaced uppercase mono labels.
-- Decoration that carries no information.
-
-Anything Strava or Duolingo actually does is allowed: chips, cards, centred titles, underlined tabs.
-
-## Art (2026-11-24)
-
-- No new icons, marks or illustrations until the flows are finished.
-- Placeholders: Phosphor duotone icons, one set everywhere.
-- When the flows are done, the list of placeholders in the working app becomes the art spec.
-- Earlier art work is parked, not deleted: `docs/brand/`, the Figma Marks page, `docs/ART_REQUESTS.md`.
+- A concurrent Claude agent may be actively modifying `Profile.tsx`, `MasteryProto.tsx`, `profile/helix/*`, `Stack.tsx`, `Board.tsx`, `Planes.tsx`, `WeekResult.tsx`, and `DivisionCrest.tsx`.
+- See `docs/DESIGN_HANDOFF.md` for what structural bones are already wired in `apps/web/src/` and the `data-*` / accessibility contracts to preserve.

@@ -128,6 +128,16 @@ describe('POST /api/me/delete and /api/me/restore', () => {
     expect(await board()).toEqual(['Mat']);
   });
 
+  it('restore clears the push baseline so old items are not pushed', async () => {
+    const me = await player('Mat');
+    f.db.prepare('update players set push_baseline_at = ? where id = ?').run(NOW - DAY, me.id);
+    await call('POST', '/api/me/delete', undefined, me.cookie);
+    vi.setSystemTime(NOW + DAY);
+    const cookie = await signIn('Mat');
+    expect((await call('POST', '/api/me/restore', undefined, cookie)).status).toBe(200);
+    expect(f.db.prepare('select push_baseline_at b from players where id = ?').get(me.id)).toEqual({ b: null });
+  });
+
   it('restore after 30 days is 410', async () => {
     const me = await player('Mat');
     await call('POST', '/api/me/delete', undefined, me.cookie);

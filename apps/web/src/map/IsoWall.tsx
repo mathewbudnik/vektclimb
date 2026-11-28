@@ -197,33 +197,24 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         const p = wall.iso.pins[i];
         if (!p) return null;
         const on = inTier(c);
-        // The picked climb's tick stands out: longer and heavier (a placeholder marker).
         const picked = c.id === pickedClimbId;
-        const t = picked ? TICK * 1.6 : TICK;
+        const r = picked ? 5.6 : 3.5;
         return on ? (
           <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} data-picked={picked || undefined} transform={`translate(${p[0]} ${p[1]})`}>
-            <line
-              x1={0}
-              x2={0}
-              y1={-t}
-              y2={t}
-              stroke="var(--fg)"
-              strokeWidth={picked ? 7.5 : 4.5}
-              vectorEffect="non-scaling-stroke"
-            />
-            <line
-              x1={0}
-              x2={0}
-              y1={-t + 1.5}
-              y2={t - 1.5}
-              stroke={c.holdColor}
-              strokeWidth={picked ? 4.5 : 2.5}
+            <circle cx={0} cy={0} r={r + 1.4} fill="#F4F3EE" />
+            <circle
+              cx={0}
+              cy={0}
+              r={r}
+              fill={c.holdColor}
+              stroke="#141414"
+              strokeWidth={picked ? 1.8 : 1.25}
               vectorEffect="non-scaling-stroke"
             />
           </g>
         ) : (
           <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} transform={`translate(${p[0]} ${p[1]})`}>
-            <line x1={0} x2={0} y1={-TICK / 2} y2={TICK / 2} stroke="var(--hair-strong)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            <line x1={0} x2={0} y1={-3.5} y2={3.5} stroke="var(--hair-strong)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           </g>
         );
       })}

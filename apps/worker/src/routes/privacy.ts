@@ -32,7 +32,8 @@ privacyRoutes.post('/delete', async (c) => {
 privacyRoutes.post('/restore', async (c) => {
   const u = await requireUser(c);
   if (u.deletedAt == null) return c.json({ ok: true }); // nothing to restore
-  const restored = await c.env.DB.prepare('UPDATE players SET deleted_at = NULL WHERE id = ? AND deleted_at > ?')
+  // The push baseline is cleared too, so the next sweep baselines afresh instead of pushing items from while deleted.
+  const restored = await c.env.DB.prepare('UPDATE players SET deleted_at = NULL, push_baseline_at = NULL WHERE id = ? AND deleted_at > ?')
     .bind(u.id, Date.now() - RESTORE_DAYS * 86_400_000)
     .run();
   if (restored.meta.changes === 0) return c.json({ error: 'gone' }, 410);

@@ -9,14 +9,14 @@ type Palette = { hi: string; mid: string; sh: string; dark: string; glow: string
 
 const RANK_PALETTE: readonly Palette[] = [
   { hi: '#E59D67', mid: '#AE6833', sh: '#6B3B16', dark: '#3E1F09', glow: '#B87333' }, // 0 Bronze
-  { hi: '#FFFFFF', mid: '#AEB8C2', sh: '#5C6670', dark: '#2F363D', glow: '#B8C2CC' }, // 1 Silver
-  { hi: '#FFF4AD', mid: '#E3A419', sh: '#935F00', dark: '#523200', glow: '#F5C442' }, // 2 Gold
-  { hi: '#FFFFFF', mid: '#A8CFD9', sh: '#3B6F80', dark: '#183C47', glow: '#9BE0F0' }, // 3 Platinum
-  { hi: '#F0FFFF', mid: '#48CBE6', sh: '#0E7CA1', dark: '#064059', glow: '#66E8FF' }, // 4 Diamond
+  { hi: '#D7E0E8', mid: '#929EA8', sh: '#4E5863', dark: '#2F363D', glow: '#B8C2CC' }, // 1 Silver
+  { hi: '#FFE88A', mid: '#E3A419', sh: '#935F00', dark: '#523200', glow: '#F5C442' }, // 2 Gold
+  { hi: '#D9EEF5', mid: '#7BB6C7', sh: '#3B6F80', dark: '#183C47', glow: '#9BE0F0' }, // 3 Platinum
+  { hi: '#C7F8FF', mid: '#2BBCE0', sh: '#0E7CA1', dark: '#064059', glow: '#66E8FF' }, // 4 Diamond
   { hi: '#FF9CD0', mid: '#E82C8A', sh: '#6B113F', dark: '#240818', glow: '#E82C8A' }, // 5 Spectre (Magenta)
   { hi: '#FBE082', mid: '#00C875', sh: '#095938', dark: '#042618', glow: '#00E088' }, // 6 Jade
   { hi: '#FFC778', mid: '#FF4E2A', sh: '#871022', dark: '#2B040D', glow: '#FF542E' }, // 7 Terranova
-  { hi: '#00E5FF', mid: '#FF2BD6', sh: '#FFC700', dark: '#8A007A', glow: '#FF2BD6' }, // 8 Alphane (prismatic: cyan, magenta, gold)
+  { hi: '#00E5FF', mid: '#FF2BD6', sh: '#FFC700', dark: '#2A0769', glow: '#FF2BD6' }, // 8 Alphane (prismatic: cyan, magenta, gold)
 ];
 
 type Props = {
@@ -314,16 +314,16 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
     // Alphane: Triple-tier prismatic cantilevered wings + towering summit prism
     art = (
       <>
-        <polygon points="4,14 48,30 40,46 10,32" fill={`url(#${id('c')})`} stroke="#FFFFFF" strokeWidth="0.9" />
-        <polygon points="136,14 92,30 100,46 130,32" fill={`url(#${id('c')})`} stroke="#FFFFFF" strokeWidth="0.9" />
-        <polygon points="10,40 54,50 48,68 16,58" fill={`url(#${id('l')})`} stroke="#FFFFFF" strokeWidth="1.8" />
-        <polygon points="130,40 86,50 92,68 124,58" fill={`url(#${id('l')})`} stroke="#FFFFFF" strokeWidth="1.8" />
+        <polygon points="4,14 48,30 40,46 10,32" fill={`url(#${id('c')})`} stroke="#2A0769" strokeWidth="1.2" />
+        <polygon points="136,14 92,30 100,46 130,32" fill={`url(#${id('c')})`} stroke="#2A0769" strokeWidth="1.2" />
+        <polygon points="10,40 54,50 48,68 16,58" fill={`url(#${id('l')})`} stroke="#2A0769" strokeWidth="1.6" />
+        <polygon points="130,40 86,50 92,68 124,58" fill={`url(#${id('l')})`} stroke="#2A0769" strokeWidth="1.6" />
         <polygon points="22,64 46,72 70,96 70,116" fill={`url(#${id('l')})`} />
         <polygon points="118,64 94,72 70,96 70,116" fill={`url(#${id('r')})`} />
-        <polygon points="70,4 92,42 70,88 48,42" fill={`url(#${id('r')})`} stroke="#FFFFFF" strokeWidth="1.6" />
-        <polygon points="70,12 84,42 70,78 56,42" fill={`url(#${id('c')})`} />
-        <polygon points="70,12 84,42 70,42" fill="#FFFFFF" opacity="0.55" />
-        <polygon points="70,26 76,42 70,64 64,42" fill="#FFFFFF" opacity="0.85" />
+        <polygon points="70,4 92,42 70,88 48,42" fill={`url(#${id('r')})`} stroke="#2A0769" strokeWidth="1.6" />
+        <polygon points="70,12 84,42 70,78 56,42" fill={`url(#${id('c')})`} stroke="none" />
+        <polygon points="70,12 84,42 70,42" fill="#FFFFFF" opacity="0.55" stroke="none" />
+        <polygon points="70,26 76,42 70,64 64,42" fill="#FFFFFF" opacity="0.85" stroke="none" />
       </>
     );
   }
@@ -359,7 +359,9 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
           <rect x="0" y="0" width="140" height="120" />
         </clipPath>
       </defs>
-      {art}
+      <g stroke={r.dark} strokeWidth={idx === 0 ? 1.5 : 2.1} strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
+        {art}
+      </g>
     </svg>
   );
 

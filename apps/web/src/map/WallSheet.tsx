@@ -5,6 +5,7 @@ import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { useEffect, useId, useRef, useState } from 'react';
 import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
+import { VektGlyph } from '../design/icons';
 import { predictPoints } from '../log/Payoff';
 import type { TickRun } from '../log/TickMoment';
 import { scoutRowLabel } from '../log/scout';
@@ -88,6 +89,31 @@ const fmtDate = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 const INK_CLASS = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]' } as const;
+
+function SegmentDuel({ layer, viewer }: { layer: LayerStateDTO | undefined; viewer: Viewer }) {
+  if (!layer || layer.standings.length === 0) return null;
+  let yours = 0;
+  let rivals = 0;
+  for (const s of layer.standings) {
+    if (viewer.sideId && (s.userId === viewer.sideId || viewer.crewUserIds.has(s.userId))) yours += s.live;
+    else rivals += s.live;
+  }
+  const total = yours + rivals;
+  if (total <= 0) return null;
+  const yoursPct = Math.round((yours / total) * 100);
+  return (
+    <div data-segment-duel className="mt-2.5 space-y-1">
+      <div className="flex justify-between text-[11px] font-semibold tabular-nums text-fg-muted">
+        <span className={yours > 0 ? 'text-indigo' : undefined}>{viewer.sideId ? `Yours · ${yours}` : `Leader · ${layer.standings[0]!.live}`}</span>
+        {rivals > 0 && <span>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
+      </div>
+      <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair">
+        <div className="h-full transition-[width] duration-300" style={{ width: `${yoursPct}%`, background: 'var(--indigo)' }} />
+        <div className="h-full transition-[width] duration-300" style={{ width: `${100 - yoursPct}%`, background: 'var(--vermilion)' }} />
+      </div>
+    </div>
+  );
+}
 
 /** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
 function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
@@ -444,6 +470,7 @@ function SheetContent({
           <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
             {area?.line}
           </div>
+          <SegmentDuel layer={layer} viewer={viewer} />
         </div>
       </header>
 
@@ -463,16 +490,29 @@ function SheetContent({
             const bounty = climbBounty(c.id);
             const fa = faOpen(wall, c);
             return (
-              <li key={c.id} data-climb={c.id} className="grid grid-cols-[1fr_auto] items-center border-t border-hair">
+              <li
+                key={c.id}
+                data-climb={c.id}
+                className={`grid grid-cols-[1fr_auto] items-center gap-3 border-t border-hair py-1 ${picked === c.id ? 'bg-indigo/5' : ''}`}
+              >
                 <button
                   type="button"
                   data-climb-row
                   aria-pressed={picked === c.id}
                   onClick={() => onPick(picked === c.id ? null : c.id)}
-                  className="vekt-press flex min-h-[52px] flex-col justify-center text-left"
+                  className="vekt-press flex min-h-[52px] items-center gap-3 text-left"
                 >
-                  <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
-                    {name}
+                  <span
+                    aria-hidden="true"
+                    data-hold-dot
+                    className="size-3 shrink-0 rounded-full ring-1 ring-fg/20"
+                    style={{ backgroundColor: c.holdColor }}
+                  />
+                  <span className="flex min-w-0 flex-col justify-center">
+                    <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
+                      {name}
+                    </span>
+                    <span className="text-[13px] text-fg-muted">{wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date'}</span>
                   </span>
                   <span className="text-[13px] text-fg-muted">
                     {bounty && (
@@ -504,12 +544,14 @@ function SheetContent({
                   <button
                     type="button"
                     data-state={state}
+                    data-active={state !== 'idle' || undefined}
                     aria-label={`${name}, ${state === 'idle' ? 'not sent' : state}`}
                     onPointerDown={() => pressFeedback('tick')}
                     onClick={() => setMarks((m) => ({ ...m, [c.id]: nextChipState(state) }))}
-                    className={`${TEXT_ACTION} -mr-2 ${state === 'idle' ? '' : 'font-semibold'}`}
+                    className="vekt-chip min-w-[82px] text-[14px]"
                   >
-                    {ACTION_TEXT[state]}
+                    {state !== 'idle' && <VektGlyph name={state === 'flash' ? 'flash' : 'send'} size={15} />}
+                    <span>{ACTION_TEXT[state]}</span>
                   </button>
                 )}
               </li>
@@ -590,9 +632,10 @@ function SheetContent({
           type="button"
           disabled={!canLog || count === 0 || wrongGym !== null}
           onClick={() => void onLog()}
-          className={`${TEXT_ACTION} -ml-2 disabled:no-underline disabled:opacity-40`}
+          className="vekt-cta min-w-[104px] text-[15px]"
         >
-          Log{count > 0 ? ` ${count}` : ''}
+          <VektGlyph name="send" size={18} />
+          <span>Log{count > 0 ? ` ${count}` : ''}</span>
         </button>
         {me.isPending ? null : !canLog ? (
           <SignInNote signedIn={Boolean(me.data)} />
