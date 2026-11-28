@@ -7,6 +7,7 @@ import { densityToLevel, type Ink } from '../design/patterns';
 import { layerMood, mutedOpacity, type TierName } from './model';
 import { bandQuad, type Band } from './logReaction';
 import { PrintFace, PrintTop, bandScreenId, faceStyle, inkFor, type Viewer } from './print';
+import { twinNumbers } from './twins';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -193,8 +194,12 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
           <polygon key={f.key} data-wk={f.key} display={f.hidden ? 'none' : undefined} points={pts(f)} fill="url(#ht-d-v)" />
         ))}
       </g>
-      {climbs.map((c, i) => {
+      {(() => {
+        // The selected wall numbers its twin pins, matching the "#n" on the wall sheet's rows.
+        const twins = mode === 'lift' ? twinNumbers(climbs) : null;
+        return climbs.map((c, i) => {
         const p = wall.iso.pins[i];
+        const twin = twins?.get(c.id);
         if (!p) return null;
         const on = inTier(c);
         const picked = c.id === pickedClimbId;
@@ -214,13 +219,30 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
               strokeWidth={picked ? 1.65 : 1.25}
               vectorEffect="non-scaling-stroke"
             />
+            {twin && (
+              <text
+                data-pin-twin={twin}
+                x={r + 2}
+                y={-r - 1}
+                fontSize={8}
+                fontWeight={700}
+                fill="#141414"
+                stroke="#F4F3EE"
+                strokeWidth={2.5}
+                paintOrder="stroke"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {twin}
+              </text>
+            )}
           </g>
         ) : (
           <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} transform={`translate(${p[0]} ${p[1]})`}>
             <line x1={0} x2={0} y1={-3.5} y2={3.5} stroke="var(--hair-strong)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           </g>
         );
-      })}
+        });
+      })()}
     </g>
   );
 });
