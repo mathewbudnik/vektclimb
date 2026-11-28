@@ -575,8 +575,9 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const wall = payload.walls.find((w) => w.id === selectedWallId);
     const target = wall && size ? frame([wall], freeRect(size)) : null;
     if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
-    // Only on selection change; later pans are the player's.
-  }, [selectedWallId]);
+    // Only on selection change, or when the map first gets its size (a push link selects the wall before the
+    // map has measured itself); later pans are the player's.
+  }, [selectedWallId, Boolean(size)]);
 
   // The camera glides to a tapped area (600 ms, ease-in-out), and back out to the whole gym when it is let go.
   // It also runs when a wall is let go with an area still selected (the camera goes back to the area), and when
