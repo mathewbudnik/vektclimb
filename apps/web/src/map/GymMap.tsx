@@ -657,10 +657,18 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
       return [{ id: a.regionId, text: marker.name, cluster: [x0, y0, x1, y1] as Box, size: markerSize(marker) }];
     });
+    const avoidWalls: Box[] = placed.flatMap((p) =>
+      p.faces.filter((f) => !f.hidden && f.pts.length > 0).map((f) => {
+        const scr = f.pts.map((pt) => toScreen(committed, pt));
+        const xs = scr.map((pt) => pt[0]);
+        const ys = scr.map((pt) => pt[1]);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Box;
+      }),
+    );
     const cover = selectedWallId ? [sheetRect(size)] : sheetUp ? [gymSheetRect(size)] : [];
-    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, marker: byId.get(p.id)! }));
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], avoidWalls, allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, marker: byId.get(p.id)! }));
     // layerFor reads layerOf, so listing layerOf covers it.
-  }, [tv, committed, size, turning, territory, sides, viewer, areaWalls, layerOf, labels, bountyMarkers, selectedWallId, sheetUp]);
+  }, [tv, committed, size, turning, territory, sides, viewer, areaWalls, layerOf, labels, bountyMarkers, selectedWallId, sheetUp, placed]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);

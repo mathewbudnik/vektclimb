@@ -201,6 +201,9 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         const r = picked ? 5.6 : 3.5;
         return on ? (
           <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} data-picked={picked || undefined} transform={`translate(${p[0]} ${p[1]})`}>
+            {picked && (
+              <circle cx={0} cy={0} r={r + 3.2} fill="none" stroke="var(--indigo)" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
+            )}
             <circle cx={0} cy={0} r={r + 1.4} fill="#F4F3EE" />
             <circle
               cx={0}
@@ -208,7 +211,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
               r={r}
               fill={c.holdColor}
               stroke="#141414"
-              strokeWidth={picked ? 1.8 : 1.25}
+              strokeWidth={picked ? 1.65 : 1.25}
               vectorEffect="non-scaling-stroke"
             />
           </g>

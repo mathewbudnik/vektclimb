@@ -29,7 +29,7 @@ export function TierSelector({ tier, onChange, bands }: Props) {
     radios.current[next]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label="Tier" className="flex gap-2 overflow-x-auto" onKeyDown={onKeyDown}>
+    <div role="radiogroup" aria-label="Tier" className="flex gap-1.5 overflow-x-auto sm:gap-2" onKeyDown={onKeyDown}>
       {TIERS.map((t, i) => {
         const on = t === tier;
         return (
@@ -48,7 +48,7 @@ export function TierSelector({ tier, onChange, bands }: Props) {
             }}
             onClick={() => onChange(t)}
             className={[
-              'vekt-press flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] shadow-sm',
+              'vekt-press flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12.5px] shadow-sm sm:gap-1.5 sm:px-3.5 sm:text-[14px]',
               on ? 'border-fg bg-fg text-bg' : 'border-hair-strong bg-bg text-fg',
             ].join(' ')}
           >

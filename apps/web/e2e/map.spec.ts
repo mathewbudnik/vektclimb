@@ -1142,7 +1142,7 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(111, 0, 255)');
   const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!;
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveText('Ana');
-  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(199, 53, 19)'); // the text vermilion
+  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(201, 40, 61)'); // the text coral-red
   const zone2 = gym.walls.find((w) => w.name === 'Zone 2')!;
   await expect(page.locator(`[data-area-wall="${zone2.id}"] [data-contested]`)).toHaveText('Contested: Ada 5, you 3');
   const zone3 = gym.walls.find((w) => w.name === 'Zone 3')!;
@@ -1172,7 +1172,7 @@ test('an area shows this week\'s podium: ranked sides in your ink and rival red,
   await expect(rows.nth(1)).toContainText('2nd');
   await expect(rows.nth(1)).toContainText('Ana');
   await expect(rows.nth(1)).toContainText('+20');
-  await expect(rows.nth(1)).toHaveCSS('color', 'rgb(199, 53, 19)');
+  await expect(rows.nth(1)).toHaveCSS('color', 'rgb(201, 40, 61)');
   const sheet = page.locator('[data-sheet-view="area"]');
   await expect(sheet).toContainText('Pays Monday: 1st +30, 2nd +20, 3rd +10');
   await expect(sheet).toContainText('Send here this week to collect');

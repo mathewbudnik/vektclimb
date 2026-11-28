@@ -56,4 +56,14 @@ describe('placeAreaLabels', () => {
     const [low] = placeAreaLabels([{ id: 'a', text: 'Arch', cluster: [100, 20, 200, 120], size: [60, 50] }], { bounds: [0, 0, 400, 400], taken: [] });
     expect(low!.box).toEqual([120, 45, 180, 95]);
   });
+  it('avoids neighbor wall faces above a cluster when sides/below are open', () => {
+    const neighbor: [number, number, number, number] = [90, 130, 210, 198];
+    const [m] = placeAreaLabels(
+      [{ id: 'arch', text: 'Arch', cluster: [100, 200, 200, 260], size: [60, 50] }],
+      { bounds: [0, 0, 400, 400], taken: [], avoidWalls: [neighbor], allowSidesAndBelow: true },
+    );
+    expect(m).toBeDefined();
+    const b = m!.box;
+    expect(b[0] < neighbor[2] && neighbor[0] < b[2] && b[1] < neighbor[3] && neighbor[1] < b[3]).toBe(false);
+  });
 });

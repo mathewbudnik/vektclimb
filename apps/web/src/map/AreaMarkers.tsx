@@ -116,9 +116,9 @@ export function AreaMarkers({ markers, selected, dimAll }: { markers: PlacedMark
                 y={holderY + Math.round(HOLDER_PX * 1.18)}
                 textAnchor="middle"
                 fontSize={10.5}
-                fontWeight={700}
-                letterSpacing="0.03em"
-                fill={m.status === 'contested' ? 'var(--ink-cobalt)' : 'var(--ink-vermilion-text)'}
+                fontWeight={600}
+                letterSpacing="0.02em"
+                fill="var(--fg-muted)"
                 {...halo}
               >
                 {STATUS_COPY[m.status]}

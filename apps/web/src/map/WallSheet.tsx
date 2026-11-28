@@ -493,7 +493,7 @@ function SheetContent({
               <li
                 key={c.id}
                 data-climb={c.id}
-                className={`grid grid-cols-[1fr_auto] items-center gap-3 border-t border-hair py-1 ${picked === c.id ? 'bg-indigo/5' : ''}`}
+                className={`grid grid-cols-[1fr_auto] items-center gap-3 border-t border-hair py-1 pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--indigo)]' : ''}`}
               >
                 <button
                   type="button"
