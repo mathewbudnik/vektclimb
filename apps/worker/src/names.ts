@@ -32,7 +32,10 @@ async function heldIds(db: D1Database, type: 'player' | 'crew', ids: string[]): 
   return new Set(rows.map((r) => r.target_id));
 }
 
-async function playerNames(db: D1Database, ids: string[], hideWhenPrivate: boolean): Promise<Map<string, string>> {
+/** How a viewer sees a player: a stranger, a crewmate (private names show), or themselves (held and private names show). */
+type View = 'public' | 'crew' | 'self';
+
+async function playerNames(db: D1Database, ids: string[], viewOf: (id: string) => View): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   const [rows, held] = await Promise.all([
     inChunks(unique, async (chunk) => {
@@ -48,17 +51,35 @@ async function playerNames(db: D1Database, ids: string[], hideWhenPrivate: boole
   return new Map(
     unique.map((id) => {
       const r = byId.get(id);
-      const hidden = !r || r.deleted_at != null || held.has(id) || (hideWhenPrivate && r.show_name === 0);
+      const view = viewOf(id);
+      const hidden =
+        !r || r.deleted_at != null || (view !== 'self' && held.has(id)) || (view === 'public' && r.show_name === 0);
       return [id, hidden ? HIDDEN_NAME : r.display_name];
     }),
   );
 }
 
 /** What a stranger sees: A climber for private, deleted, held or missing players. */
-export const publicNames = (db: D1Database, ids: string[]) => playerNames(db, ids, true);
+export const publicNames = (db: D1Database, ids: string[]) => playerNames(db, ids, () => 'public');
 
 /** What a crewmate sees: like publicNames, but a player with show_name off keeps their real name. */
-export const crewViewNames = (db: D1Database, ids: string[]) => playerNames(db, ids, false);
+export const crewViewNames = (db: D1Database, ids: string[]) => playerNames(db, ids, () => 'crew');
+
+/**
+ * What one signed-in viewer sees: their own real name (even while held, so a hold never tells them),
+ * crewmates as crewViewNames, everyone else as publicNames.
+ */
+export async function namesSeenBy(db: D1Database, viewerId: string, ids: string[]): Promise<Map<string, string>> {
+  const { results } = await db
+    .prepare('SELECT m.user_id FROM crew_members m JOIN crew_members mine ON mine.crew_id = m.crew_id WHERE mine.user_id = ?')
+    .bind(viewerId)
+    .all<{ user_id: string }>();
+  const crew = new Set(results.map((r) => r.user_id));
+  return playerNames(db, ids, (id) => (id === viewerId ? 'self' : crew.has(id) ? 'crew' : 'public'));
+}
+
+/** Each player's own name, for things only they see (their recap card): real unless deleted. */
+export const ownNames = (db: D1Database, ids: string[]) => playerNames(db, ids, () => 'self');
 
 export async function publicCrewNames(db: D1Database, crewIds: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(crewIds)];

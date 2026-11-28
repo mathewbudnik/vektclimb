@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   f = fixture();
-  const room = { getState: async () => ({ layers: [] as LayerStateDTO[], asOf: NOW, version: 1 }), crewChanged: vi.fn(async () => {}) };
+  const room = { getState: async () => ({ layers: [] as LayerStateDTO[], asOf: NOW, version: 1 }), crewChanged: vi.fn(async () => {}), forgetNames: async () => {} };
   (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
   f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 5 * DAY})`);
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature)
@@ -136,6 +136,28 @@ describe('blocks', () => {
     const list = await json<{ blocked: { userId: string; displayName: string }[] }>(await call('GET', '/api/blocks', undefined, a.cookie));
     expect(list).toEqual({ blocked: [{ userId: b.id, displayName: 'Bo' }] });
     expect(await blockedWith(f.env.DB, b.id)).toEqual(new Set([a.id]));
+  });
+
+  it('the blocked list names people as you would see them anywhere else: a private stranger reads A climber', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    const d = await player('Di');
+    await crewOf(a, c);
+    for (const p of [b, c]) expect((await call('POST', '/api/me/privacy', { showName: false }, p.cookie)).status).toBe(200);
+    for (const p of [b, c, d]) await block(a, p.id);
+    const list = await json<{ blocked: { userId: string; displayName: string }[] }>(await call('GET', '/api/blocks', undefined, a.cookie));
+    const byId = (x: { userId: string }, y: { userId: string }) => x.userId.localeCompare(y.userId);
+    expect([...list.blocked].sort(byId)).toEqual(
+      [
+        { userId: b.id, displayName: 'A climber' }, // private stranger
+        { userId: c.id, displayName: 'Cy' }, // private crewmate keeps their name
+        { userId: d.id, displayName: 'Di' },
+      ].sort(byId),
+    );
+    // Unblock still works on a hidden row.
+    expect((await unblock(a, b.id)).status).toBe(200);
+    expect(f.db.prepare('select count(*) as n from blocks where blocked_id = ?').get(b.id)).toEqual({ n: 0 });
   });
 
   it('blocking yourself is 400', async () => {

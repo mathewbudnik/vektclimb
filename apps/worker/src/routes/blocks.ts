@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import * as z from 'zod';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
-import { crewViewNames } from '../names';
+import { namesSeenBy } from '../names';
 
 const BlockSchema = z.object({ userId: z.string().min(1).max(64) });
 
@@ -16,8 +16,8 @@ blockRoutes.get('/', async (c) => {
   const { results } = await c.env.DB.prepare('SELECT blocked_id FROM blocks WHERE blocker_id = ? ORDER BY created_at, blocked_id')
     .bind(player.id)
     .all<{ blocked_id: string }>();
-  // You chose to block them, so their real name shows unless they deleted their account.
-  const names = await crewViewNames(c.env.DB, results.map((r) => r.blocked_id));
+  // Named as you'd see them anywhere else: a crewmate by name, a private, held or deleted stranger as A climber.
+  const names = await namesSeenBy(c.env.DB, player.id, results.map((r) => r.blocked_id));
   return c.json({ blocked: results.map((r) => ({ userId: r.blocked_id, displayName: names.get(r.blocked_id)! })) });
 });
 
