@@ -15,6 +15,7 @@ import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
 import { purgeDeleted } from './purge';
+import { pushSweep } from './push/sweep';
 import { reactionRoutes } from './routes/reactions';
 import { adminReportRoutes, reportRoutes } from './routes/reports';
 import { recapRoutes } from './routes/recap';
@@ -98,6 +99,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await purgeDeleted(env, controller.scheduledTime);
   } catch (err) {
     console.error('account purge failed', err); // the next tick retries
+  }
+  try {
+    await pushSweep(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('push sweep failed', err);
   }
 };
 
