@@ -1,6 +1,7 @@
 import { defaultInk, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { blendStops, individualInks, inkFor } from './print';
+import type { Face } from '@vekt/geometry';
+import { blendAxis, blendStops, individualInks, inkFor } from './print';
 
 const layer = (over: Partial<LayerStateDTO>): LayerStateDTO => ({
   key: 'w:BASE',
@@ -119,5 +120,32 @@ describe('blendStops', () => {
     expect(blendStops(0.1)[1]).toBeCloseTo(0.35);
     expect(blendStops(1)[0]).toBeCloseTo(0.75);
     expect(blendStops(1)[1]).toBe(1);
+  });
+});
+
+describe('blendAxis', () => {
+  const side = (key: string, x: number, extra: Partial<Face> = {}): Face => ({
+    key,
+    cap: false,
+    shade: 0,
+    depth: 0,
+    pts: [[x, 0], [x + 10, 0], [x + 10, -20], [x, -20]],
+    ...extra,
+  });
+  const run = [side('0.0', 0), side('0.1', 10), side('0.2', 20)];
+
+  it('runs between the outer base corners, starting at the first face', () => {
+    expect(blendAxis(run)).toEqual([[0, 0], [30, 0]]);
+  });
+  it('keeps the orientation when the faces arrive in another order', () => {
+    expect(blendAxis([...run].reverse())).toEqual([[0, 0], [30, 0]]);
+  });
+  it('ignores caps and floors', () => {
+    const cap = side('c', 500, { cap: true });
+    const floor = side('f', -500, { floor: true });
+    expect(blendAxis([cap, floor, ...run])).toEqual([[0, 0], [30, 0]]);
+  });
+  it('falls back to a unit run with no side faces', () => {
+    expect(blendAxis([])).toEqual([[0, 0], [1, 0]]);
   });
 });

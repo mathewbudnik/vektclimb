@@ -6,7 +6,7 @@ import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
 import { layerMood, mutedOpacity, type TierName } from './model';
 import { bandQuad, type Band } from './logReaction';
-import { IndividualFace, PrintFace, PrintTop, bandScreenId, blendId, faceStyle, individualInks, inkFor, type MapView, type Viewer } from './print';
+import { IndividualFace, PrintFace, PrintTop, bandScreenId, blendAxis, blendId, faceStyle, individualInks, inkFor, type MapView, type Viewer } from './print';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -125,6 +125,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
   const dash = stripped ? '3 3' : undefined;
   const inks = inkFor(wall.setStatus === 'turf' ? layer : undefined, viewer);
   const blend = view === 'individual' ? individualInks(wall.setStatus === 'turf' ? layer : undefined, viewer) : null;
+  const axis = blend ? blendAxis(faces) : null;
   const base = mode === 'base';
   // The lifted wall and the hovered wall draw their edges at 1.25 px: the dense layer has no headroom.
   const edge = mode === 'lift' || (base && emphasis === 'hover') ? 1.25 : 1;
@@ -182,7 +183,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
           ) : (
             <g key={f.key} data-fk={f.key} data-ink={blend ? undefined : inks.faces} display={f.hidden ? 'none' : undefined}>
               <polygon points={pts(f)} fill="var(--bg)" />
-              {blend ? <IndividualFace face={f} blend={blend} id={blendId(wall.id, f.key)} edge={edge} /> : <PrintFace face={f} ink={inks.faces} dash={dash} edge={edge} />}
+              {blend ? <IndividualFace face={f} blend={blend} axis={axis!} id={blendId(wall.id, f.key)} edge={edge} /> : <PrintFace face={f} ink={inks.faces} dash={dash} edge={edge} />}
               {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
               {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
               {showFading(wall, layer) && <polygon data-hatch points={pts(f)} fill={HATCH} pointerEvents="none" />}

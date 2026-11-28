@@ -1563,6 +1563,30 @@ test.describe('individual view', () => {
     for (const f of faces) expect(f).toEqual({ fill: expect.stringMatching(/^url\(#ig-/), mask: 'url(#ht-dots)', opacity: null });
   });
 
+  test('a multi-face wall blends along one axis, at rest and after a turn', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const axes = () =>
+      page.locator(`[data-layer="base"] [data-wall-id="${arch()}"] [data-blend]`).evaluateAll((els) =>
+        els.map((el) => ['x1', 'y1', 'x2', 'y2'].map((a) => el.getAttribute(a)).join(' ')),
+      );
+    const rest = await axes();
+    expect(rest.length).toBeGreaterThan(1);
+    expect(new Set(rest).size).toBe(1);
+    const vp = page.locator('[data-map-viewport]');
+    await vp.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(vp).toHaveAttribute('data-angle', '135');
+    await page.keyboard.press('ArrowLeft');
+    await expect(vp).toHaveAttribute('data-angle', '90');
+    const turned = await axes();
+    expect(turned.length).toBeGreaterThan(1);
+    expect(new Set(turned).size).toBe(1);
+    expect(turned[0]).not.toBe(rest[0]);
+  });
+
   test('a selected wall lifts in its holder\'s ink', async ({ page }) => {
     await mockMap(page, blendLayers());
     await page.goto('/?view=individual');

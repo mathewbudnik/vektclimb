@@ -2,9 +2,9 @@
 // the SVG elements React drew, instead of rendering a few thousand nodes 60 times a second. React draws
 // every side of every wall (the turned-away ones `display: none`) when a turn starts and again when it
 // settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
-import type { Face } from '@vekt/geometry';
+import type { Face, Pt } from '@vekt/geometry';
 import { bandQuad } from './logReaction';
-import { facesRight, faceStyle, flatStyle, type Inks } from './print';
+import { blendAxis, facesRight, faceStyle, flatStyle, type Inks } from './print';
 import type { PlacedWall } from './viewWalls';
 
 type FaceDom = {
@@ -113,6 +113,9 @@ const pointsOf = (f: Face) => f.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed
 
 function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, reorder: boolean): void {
   let order = '';
+  // One blend axis for the whole wall, found once per frame and only when it has individual faces.
+  let axis: [Pt, Pt] | undefined;
+  const wallAxis = () => (axis ??= blendAxis(faces));
   for (const f of faces) {
     const w = dom.wipe.get(f.key);
     if (w) {
@@ -126,7 +129,7 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
     const fd = dom.list.get(f.key);
     if (!fd) continue;
     // Hidden faces too, so none is left flat when the turn ends.
-    if (!f.cap && fd.ind) writeInd(fd, fd.ind, f, flat);
+    if (!f.cap && fd.ind) writeInd(fd, fd.ind, flat, wallAxis);
     if (f.hidden) {
       if (!fd.hidden) {
         fd.g.setAttribute('display', 'none');
@@ -183,9 +186,9 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
 
 /**
  * An individual-view face: flat frames fill the holder's ink at 77 % with no mask; the rest frame puts the
- * blend and the dot mask back, its gradient running along the face's new first edge.
+ * blend and the dot mask back, its gradient running along the wall's axis.
  */
-function writeInd(fd: FaceDom, ind: NonNullable<FaceDom['ind']>, f: Face, flat: boolean): void {
+function writeInd(fd: FaceDom, ind: NonNullable<FaceDom['ind']>, flat: boolean, wallAxis: () => [Pt, Pt]): void {
   if (flat) {
     if (fd.flat) return;
     fd.flat = true;
@@ -199,7 +202,7 @@ function writeInd(fd: FaceDom, ind: NonNullable<FaceDom['ind']>, f: Face, flat: 
   ind.el.removeAttribute('fill-opacity');
   ind.el.setAttribute('mask', 'url(#ht-dots)');
   if (ind.grad) {
-    const [[x1, y1], [x2, y2]] = [f.pts[0]!, f.pts[1]!];
+    const [[x1, y1], [x2, y2]] = wallAxis();
     ind.grad.setAttribute('x1', String(x1));
     ind.grad.setAttribute('y1', String(y1));
     ind.grad.setAttribute('x2', String(x2));

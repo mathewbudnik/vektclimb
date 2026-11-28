@@ -1,5 +1,5 @@
 import { defaultInk, HIDDEN_GREY, INDIGO, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
-import type { Face } from '@vekt/geometry';
+import type { Face, Pt } from '@vekt/geometry';
 
 export type Ink = 'c' | 'v' | 'k';
 /** `tv`: the wall TV has no viewer, so every holder prints cobalt. */
@@ -193,13 +193,37 @@ export function PrintFace({ face, ink, dash, edge = 1 }: FaceProps) {
 export const blendId = (wallId: string, faceKey: string) => `ig-${wallId}-${faceKey}`;
 
 /**
- * An individual-view side face: the holder's ink at the face's first corner running into the runner-up's at
- * its second, the change centred on the holder's share, cut into dots by `ht-dots`, then the 1 px edge.
+ * The wall's base run as drawn at this angle: the two farthest-apart base corners of its side faces, the
+ * first nearer the base edge of the face whose key sorts first, so "the first end" holds at every angle.
  */
-export function IndividualFace({ face, blend, id, edge = 1 }: { face: Face; blend: Blend; id: string; edge?: number }) {
+export function blendAxis(faces: Face[]): [Pt, Pt] {
+  const sides = faces.filter((f) => !f.cap && !f.floor);
+  if (!sides.length) return [[0, 0], [1, 0]];
+  const corners = sides.flatMap((f): Pt[] => [f.pts[0]!, f.pts[1]!]);
+  let best: [Pt, Pt] = [corners[0]!, corners[0]!];
+  let span = -1;
+  for (const p of corners)
+    for (const q of corners) {
+      const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+      if (d > span) {
+        span = d;
+        best = [p, q];
+      }
+    }
+  const first = sides.reduce((a, b) => (b.key < a.key ? b : a)).pts[0]!;
+  const dist = (p: Pt) => (p[0] - first[0]) ** 2 + (p[1] - first[1]) ** 2;
+  return dist(best[0]) <= dist(best[1]) ? best : [best[1], best[0]];
+}
+
+/**
+ * An individual-view side face: the holder's ink at the wall's first end running into the runner-up's at the
+ * far end, the change centred on the holder's share, cut into dots by `ht-dots`, then the 1 px edge. Every
+ * side face of a wall shares the wall's `axis`, so the fade reads as one across the whole wall.
+ */
+export function IndividualFace({ face, blend, id, axis, edge = 1 }: { face: Face; blend: Blend; id: string; axis: [Pt, Pt]; edge?: number }) {
   const p = pointsOf(face);
   const [s0, s1] = blendStops(blend.share);
-  const [[x1, y1], [x2, y2]] = [face.pts[0]!, face.pts[1]!];
+  const [[x1, y1], [x2, y2]] = axis;
   return (
     <>
       {blend.b && (
