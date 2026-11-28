@@ -93,6 +93,16 @@ describe('create, join, leave', () => {
     expect(me.crewId).toBeTruthy();
   });
 
+  it('refuses the reserved names A crew and A climber, as a filtered word', async () => {
+    const a = await player('Ada');
+    for (const name of ['A crew', 'a CREW', "A'crew", 'A Climber']) {
+      const res = await create(a, name);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'name_not_allowed' });
+    }
+    expect(f.db.prepare('select count(*) as n from crews').get()).toEqual({ n: 0 });
+  });
+
   it('refuses a short, a long and a filtered name without saying which word matched', async () => {
     const a = await player('Ada');
     expect((await create(a, 'ab')).status).toBe(400);

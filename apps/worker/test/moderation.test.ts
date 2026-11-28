@@ -65,3 +65,12 @@ describe('isClean modes', () => {
     expect(isClean('Scunthorpe')).toBe(true);
   });
 });
+
+describe('reserved names', () => {
+  it.each(['A climber', 'a climber', 'A  CLIMBER', 'A.Climber', 'A_climber', 'AClimber', 'A cl1mber', 'Α climber', 'A crew', 'A-CREW', "A'crew", 'acrew'])(
+    'refuses %s as a name',
+    (name) => expect(isClean(name)).toBe(false),
+  );
+  it.each(['A climbers crew', 'Climber', 'Crew Love', 'Acre', 'A Crewe'])('still allows %s', (name) => expect(isClean(name)).toBe(true));
+  it('does not apply to comments', () => expect(isClean('a climber did this', 'comment')).toBe(true));
+});

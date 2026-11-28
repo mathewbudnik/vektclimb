@@ -116,9 +116,14 @@ function rootCandidates(tokens: string[]): string[] {
   return out;
 }
 
-/** True when `text` contains no denylisted word. 'comment' mode checks only the NEVER list. */
+// What a hidden player or crew reads as (names.ts). A name that copies them would look private and hide its
+// "…" menu, so nobody could block or report it. Matched after folding, with spaces and punctuation dropped.
+const RESERVED = new Set(['aclimber', 'acrew']);
+
+/** True when `text` contains no denylisted word. 'comment' mode checks only the NEVER list; names also refuse RESERVED. */
 export function isClean(text: string, mode: FilterMode = 'name'): boolean {
   const tokens = fold(text).split(/[^a-z]+/).filter(Boolean);
+  if (mode === 'name' && RESERVED.has(tokens.join(''))) return false;
   const pieces = rootCandidates(tokens).flatMap((w) => w.replace(EXCEPTION_PARTS, ' ').split(' ').filter(Boolean));
   const roots = mode === 'name' ? [...NEVER, ...NAMES_ONLY] : NEVER;
   if (pieces.some((w) => hasRoot(w, roots))) return false;
