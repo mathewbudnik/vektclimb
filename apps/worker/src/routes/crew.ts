@@ -5,6 +5,7 @@ import {
   DEFAULT_GYM,
   isGymSlug,
   CreateCrewSchema,
+  InkIdSchema,
   JoinCrewSchema,
   REACTION_KINDS,
   TIERS,
@@ -15,11 +16,12 @@ import {
   type TvCrews,
 } from '@vekt/shared';
 import { Hono } from 'hono';
+import * as z from 'zod';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
-import { namesSeenBy, publicCrewNames } from '../names';
+import { forgetEverywhere, namesSeenBy, publicCrewNames } from '../names';
 import { isClean } from '../moderation';
 import { gymFromQuery } from './gymParam';
 
@@ -206,6 +208,23 @@ crewRoutes.post('/leave', async (c) => {
     db.prepare('DELETE FROM crews WHERE id = ? AND NOT EXISTS (SELECT 1 FROM crew_members WHERE crew_id = ?)').bind(m.crew_id, m.crew_id),
   ]);
   await crewChanged(c.env);
+  return c.json({ ok: true });
+});
+
+// The crew's ink: the colour its sections take on the Crew Map. Any member may set it.
+crewRoutes.post('/ink', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const parsed = z.object({ ink: InkIdSchema }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'ink' }, 400);
+  const m = await inCrew(c.env.DB, player.id);
+  if (!m) return c.json({ error: 'no_crew' }, 409);
+  await c.env.DB.prepare('UPDATE crews SET ink = ? WHERE id = ?').bind(parsed.data.ink, m.crew_id).run();
+  try {
+    await forgetEverywhere(c.env, [player.id]); // live maps re-read the crew's ink; the save is already committed
+  } catch (err) {
+    console.error('forgetEverywhere failed after crew ink save', err);
+  }
   return c.json({ ok: true });
 });
 

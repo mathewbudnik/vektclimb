@@ -427,7 +427,43 @@ describe('GymRoom territory', () => {
     await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
     const t = await base(r);
     expect(area(t)).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
-    expect((await r.getState()).sides!.c1).toEqual({ name: 'Low Tide', crew: true });
+    expect((await r.getState()).sides!.c1).toEqual({ name: 'Low Tide', crew: true, ink: null });
+  });
+
+  it('state carries a crewMap: a section held by a crew, with its name and the crew\'s ink in sides', async () => {
+    twoWallArea();
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at, ink) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0}, 'teal')`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    const state = await r.getState();
+    const sec = state.crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    expect(sec).toMatchObject({ name: 'Middle island', holder: 'c1', contested: false });
+    expect(sec.standings[0]).toMatchObject({ side: 'c1', held: 1 });
+    expect(sec.contributions.map((c) => c.displayName).sort()).toEqual(['Ada', 'Bo']);
+    expect(sec.contributions.every((c) => c.side === 'c1' && c.points > 0)).toBe(true);
+    expect(state.crewMap!.gym.holder).toBe('c1');
+    expect(state.sides!.c1).toEqual({ name: 'Low Tide', crew: true, ink: 'teal' });
+  });
+
+  it('a crew ink picked while the room is live reaches the territory through forgetNames', async () => {
+    twoWallArea();
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    const r = room();
+    await send(r, [asc('2', 'ua', 'a')]);
+    expect((await r.getState()).sides!.c1!.ink).toBeNull();
+    db.exec(`update crews set ink = 'orange' where id = 'c1'`);
+    await r.forgetNames(['ua'], 'sst');
+    expect((await r.getState()).sides!.c1!.ink).toBe('orange');
+  });
+
+  it('a crewless climber\'s side carries their own ink', async () => {
+    twoWallArea();
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
+    const r = room();
+    await send(r, [asc('2', 'ua', 'a')]);
+    expect((await r.getState()).sides!.ua).toMatchObject({ name: 'Ada', crew: false, ink: 'pink' });
   });
 
   it('counts a crew founded at another gym as one side here', async () => {

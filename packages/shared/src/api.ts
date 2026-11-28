@@ -160,11 +160,30 @@ export const TerritorySchema = z.object({
   gym: z.object({ holder: z.string().nullable(), counts: z.record(z.string(), z.number()), endsAt: z.number() }),
 });
 
+/** The Crew Map: whole-gym sections held by crews. Scores are rounded to 0.1; contributions are the top few per section. */
+export const CrewMapSchema = z.object({
+  sections: z.array(
+    z.object({
+      regionId: z.string(),
+      name: z.string(),
+      holder: z.string().nullable(),
+      contested: z.boolean(),
+      challenger: z.string().nullable(),
+      standings: z.array(z.object({ side: z.string(), raw: z.number(), repeat: z.number(), adjusted: z.number(), held: z.number() })),
+      contributions: z.array(z.object({ userId: z.string(), side: z.string(), displayName: z.string(), points: z.number() })),
+    }),
+  ),
+  gym: z.object({ holder: z.string().nullable(), counts: z.record(z.string(), z.number()), endsAt: z.number() }),
+});
+export type CrewMapDTO = z.infer<typeof CrewMapSchema>;
+
 /** Territory for every tier, the display name of every side in it, and the zone the gym's month runs in. */
 export const TerritoryStateSchema = z.object({
   territory: z.array(TerritorySchema),
-  /** Display names only: a crew's name, or a crewless player's. */
-  sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean() })),
+  /** Display names only: a crew's name, or a crewless player's. `ink` is the crew's (crews.ink) or the player's own; null = hidden or none. */
+  sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean(), ink: InkIdSchema.nullable().optional() })),
+  /** The Crew Map. Optional so older payloads parse. */
+  crewMap: CrewMapSchema.optional(),
   /** The gym's IANA zone (`gyms.timezone`). Optional so older payloads parse; the client then counts days in UTC. */
   timeZone: z.string().optional(),
 });

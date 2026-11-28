@@ -265,6 +265,7 @@ export const crews = sqliteTable('crews', {
   inviteCode: text('invite_code').notNull().unique(),
   createdBy: text('created_by').notNull().references(() => players.id),
   createdAt: integer('created_at').notNull(),
+  ink: text('ink'), // the crew's map colour (an InkId); null = no pick yet (0021)
 });
 
 export const crewMembers = sqliteTable(

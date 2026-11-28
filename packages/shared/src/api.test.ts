@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, MeSchema } from './api';
+import { TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, MeSchema } from './api';
 
 const wall = {
   id: 'w1',
@@ -99,5 +99,12 @@ describe('bounties', () => {
     expect(LogResponseSchema.parse(logBase).bounties).toBeUndefined();
     const b = { bountyId: 'g:1:CORE:c1', clientId: 'x', kind: 'full', xp: 50, sealed: false };
     expect(LogResponseSchema.parse({ ...logBase, bounties: [b] }).bounties).toEqual([b]);
+  });
+});
+
+describe('crew map', () => {
+  it('a territory payload without crewMap still parses', () => {
+    const t = TerritoryStateSchema.parse({ territory: [], sides: { u1: { name: 'Ada', crew: false } } });
+    expect(t.crewMap).toBeUndefined();
   });
 });
