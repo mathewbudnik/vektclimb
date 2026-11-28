@@ -29,6 +29,11 @@ export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }
     return () => document.removeEventListener('keydown', onKey, true);
   }, []);
 
+  // Turn on is disabled while the browser asks, which drops focus to the page; bring it back when the ask ends.
+  useEffect(() => {
+    if (!busy && !sheet.current?.contains(document.activeElement)) sheet.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }, [busy]);
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center">
       <section

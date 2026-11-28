@@ -9,8 +9,8 @@ export type PushEnv = {
   permission: NotificationPermission | 'unsupported';
 };
 
-/** 'on' is never returned here: the hook sets it when a subscription exists. */
-export type PushState = 'ready' | 'on' | 'denied' | 'install-needed' | 'unsupported';
+/** 'on' and 'off' are never returned here: the hook sets 'on' when a subscription exists and 'off' when the server has no push key. */
+export type PushState = 'ready' | 'on' | 'off' | 'denied' | 'install-needed' | 'unsupported';
 
 export function pushSupport(env: PushEnv): PushState {
   if (env.isIOS && !env.isStandalone) return 'install-needed'; // iOS only offers push to a home-screen app

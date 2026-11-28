@@ -53,6 +53,7 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  if (push.state === 'off') return <p className={note}>Notifications aren&apos;t switched on for VEKT yet.</p>;
   if (push.state === 'install-needed') return <InstallSteps />;
   if (push.state === 'denied') return <p className={note}>Notifications are blocked for VEKT. Allow them in your phone or browser settings.</p>;
   if (push.state === 'unsupported') return <p className={note}>This browser can&apos;t show notifications.</p>;

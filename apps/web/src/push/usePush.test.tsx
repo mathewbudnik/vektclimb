@@ -40,7 +40,17 @@ describe('enablePush / disablePush', () => {
     vi.stubGlobal('Notification', { permission: 'default', requestPermission: vi.fn(async () => 'denied') });
     await enablePush();
     expect(pushManager.subscribe).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/push/key']);
+  });
+
+  it('enable never asks the browser when the server has no key', async () => {
+    const { pushManager, fetch } = stubBrowser();
+    const requestPermission = vi.fn(async () => 'granted');
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission });
+    fetch.mockImplementation(async () => new Response(JSON.stringify({ publicKey: null }), { status: 200 }));
+    await expect(enablePush()).rejects.toThrow('push is not set up');
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
   });
 
   it('enable drops the browser subscription when the server refuses it', async () => {

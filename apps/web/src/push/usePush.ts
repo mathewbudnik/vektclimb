@@ -1,6 +1,6 @@
 // Turns this device's push on and off: the service worker, the browser subscription, and the server's copy.
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ME_KEY } from '../session';
 import { fetchPushKey, postSubscribe, postUnsubscribe } from './api';
 import { pushSupport, readPushEnv, type PushState } from './support';
@@ -12,9 +12,9 @@ function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
 
 /** Asks permission, subscribes with the server's key and saves the subscription. Does nothing if permission isn't granted; undoes the browser subscription if the save fails. */
 export async function enablePush(): Promise<void> {
-  if ((await Notification.requestPermission()) !== 'granted') return;
-  const key = await fetchPushKey();
+  const key = await fetchPushKey(); // before the browser asks, so nobody grants permission to a server that can't send
   if (!key) throw new Error('push is not set up on this server');
+  if ((await Notification.requestPermission()) !== 'granted') return;
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(key) });
   const { endpoint, keys } = subscription.toJSON();
@@ -67,6 +67,15 @@ export async function syncSubscription(): Promise<boolean> {
   }
 }
 
+/** Whether the server can send at all. If the check itself fails, assume it can: a blip shouldn't hide the switch. */
+async function serverCanSend(): Promise<boolean> {
+  try {
+    return (await fetchPushKey()) !== null;
+  } catch {
+    return true;
+  }
+}
+
 const canRegister = () => typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator;
 
 /**
@@ -86,17 +95,23 @@ export function usePush({ sync = true }: { sync?: boolean } = {}): {
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
+  const latest = useRef(0);
 
-  /** Whether this device is on now. */
+  /** Whether this device is on now. Only the newest look sets state, so a slow earlier one can't undo a later one. */
   const refresh = useCallback(async (): Promise<boolean> => {
+    const look = ++latest.current;
+    let on = false;
     try {
-      const next = pushSupport(readPushEnv());
-      setSupport(next);
-      const on = next === 'ready' && sync && (await syncSubscription());
-      setSubscribed(on);
+      const browser = pushSupport(readPushEnv());
+      const next = browser === 'ready' || browser === 'install-needed' ? ((await serverCanSend()) ? browser : 'off') : browser;
+      on = next === 'ready' && sync && (await syncSubscription());
+      if (look === latest.current) {
+        setSupport(next);
+        setSubscribed(on);
+      }
       return on;
     } finally {
-      setChecked(true);
+      if (look === latest.current) setChecked(true);
     }
   }, [sync]);
 

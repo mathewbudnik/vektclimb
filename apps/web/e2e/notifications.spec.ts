@@ -155,6 +155,15 @@ test('a kind switch keeps keyboard focus while it saves', async ({ page }) => {
   await expect(crew).toHaveAttribute('aria-checked', 'true');
 });
 
+test('a server with no push key says so and shows no switch', async ({ page }) => {
+  await fakePushBrowser(page);
+  await mockSettings(page);
+  await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: null })));
+  await page.goto('/settings');
+  await expect(page.getByText("Notifications aren't switched on for VEKT yet.")).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Push notifications' })).toHaveCount(0);
+});
+
 test('blocked permission shows the denied line', async ({ page }) => {
   await fakePushBrowser(page, 'denied');
   await mockSettings(page);
@@ -186,6 +195,7 @@ async function serveMap(page: Page, me: typeof ME = ME) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: [], asOf: Date.now() })));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+  await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: 'BAECAwQ' }))); // never the local worker's: its keys vary by checkout
   await mockProfile(page, me);
   await page.route('**/api/recap', (r) => r.fulfill(json({ items: [] })));
   await page.route('**/api/replay**', (r) => r.fulfill(json({ events: [] })));
@@ -386,7 +396,7 @@ test.describe('the ask after the tick moment', () => {
     await fakePushBrowser(page);
     await countPermissionAsks(page);
     await serveLog(page);
-    await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: null })));
+    await page.route('**/api/push/subscribe', (r) => r.fulfill(json({ error: 'boom' }, 500)));
     await page.goto('/');
     await continueOn(await logAClimb(page));
     const ask = page.getByRole('dialog', { name: ASK });
@@ -395,12 +405,28 @@ test.describe('the ask after the tick moment', () => {
     await ask.getByRole('button', { name: 'Turn on' }).click();
     await expect(ask.getByText("Couldn't turn it on. Try again, or use Settings.")).toBeVisible();
     await expect(ask.getByRole('button', { name: 'Turn on' })).toBeEnabled();
+    await expect(ask.getByRole('button', { name: 'Turn on' })).toBeFocused(); // focus comes back after the browser's ask
     expect(await askRecord(page)).toBeNull();
     await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-ask-turn-on-failed.png`) });
 
     await ask.getByRole('button', { name: 'Not now' }).click();
     await expect(ask).toHaveCount(0);
     expect(await askRecord(page)).toMatchObject({ notNow: 1, done: false });
+    expect(errors.filter((e) => !e.includes('Failed to load resource'))).toEqual([]); // the refused subscribe's 500
+  });
+
+  test('a server with no push key never asks, and the browser is never asked', async ({ page }) => {
+    const errors = watchErrors(page);
+    await fakePushBrowser(page);
+    await countPermissionAsks(page);
+    await serveLog(page);
+    await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: null })));
+    await page.goto('/');
+    await continueOn(await logAClimb(page));
+    await page.waitForTimeout(500);
+    await expect(page.getByText(ASK)).toHaveCount(0);
+    expect(await permissionAsks(page)).toBe(0);
+    expect(await askRecord(page)).toBeNull(); // not used up: it can ask once the server has a key
     expect(errors).toEqual([]);
   });
 
