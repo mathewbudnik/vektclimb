@@ -4,7 +4,7 @@ import type { Face, Pt } from '@vekt/geometry';
 export type Ink = 'c' | 'v' | 'k';
 /** `tv`: the wall TV has no viewer, so every holder prints cobalt. */
 /** `sideId`: the viewer's side in area and gym counts, their crew or themselves when crewless; null signed out. */
-export type Viewer = { userId: string | null; crewUserIds: Set<string>; tv?: boolean; sideId?: string | null; /** In a crew (from the crew store). */ crewed?: boolean };
+export type Viewer = { userId: string | null; crewUserIds: Set<string>; tv?: boolean; sideId?: string | null; /** In a crew (from the crew store). */ crewed?: boolean; /** Players hidden for you (reported, not you or a crewmate): the same ids `nameFor` reads "A climber". */ hiddenIds?: ReadonlySet<string> };
 export type Inks = { faces: Ink | 'both'; top: 'c' | 'v' | 'both' | null };
 /** Crew view prints walls by side (you or a rival); individual view prints each climber in their own ink. */
 export type MapView = 'crew' | 'individual';
@@ -23,7 +23,7 @@ export type Blend = { a: string; b: string | null; share: number; aUser: string;
 /** A climber's print colour: indigo for the viewer, grey when hidden (`null`), their default ink for an older server (`undefined`). */
 export function climberHex(userId: string, ink: InkId | null | undefined, viewer: Viewer): string {
   if (userId === viewer.userId) return INDIGO;
-  if (ink === null) return HIDDEN_GREY;
+  if (ink === null || viewer.hiddenIds?.has(userId)) return HIDDEN_GREY;
   return inkHex(ink ?? defaultInk(userId));
 }
 

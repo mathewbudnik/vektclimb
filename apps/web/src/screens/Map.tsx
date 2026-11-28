@@ -75,6 +75,7 @@ export function MapScreen() {
   const bundled = bundledFloorFor(slug);
   const me = useMe();
   const crew = useCrew(Boolean(me.data?.crewId));
+  const reported = useMyReports(Boolean(me.data));
   const viewer = useMemo(
     () => ({
       userId: me.data?.id ?? null,
@@ -82,10 +83,11 @@ export function MapScreen() {
       // Area and gym counts are per side: your crew, or you when you have none. Signed out, no side.
       sideId: me.data ? (me.data.crewId ?? me.data.id) : null,
       crewed: Boolean(me.data?.crewId),
+      // The ids nameFor reads "A climber": reported players, except you and your crewmates.
+      hiddenIds: new Set([...reported.player].filter((id) => id !== me.data?.id && !crew.data?.members.some((m) => m.userId === id))),
     }),
-    [me.data, crew.data],
+    [me.data, crew.data, reported.player],
   );
-  const reported = useMyReports(Boolean(me.data));
   // What you reported reads hidden for you; your own crew (never reportable by you) and your own name stay real.
   const sides = useMemo(
     () =>

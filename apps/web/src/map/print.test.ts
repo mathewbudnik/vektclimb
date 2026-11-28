@@ -1,7 +1,7 @@
 import { defaultInk, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import type { Face } from '@vekt/geometry';
-import { blendAxis, blendStops, individualInks, inkFor } from './print';
+import { blendAxis, blendStops, climberHex, individualInks, inkFor } from './print';
 
 const layer = (over: Partial<LayerStateDTO>): LayerStateDTO => ({
   key: 'w:BASE',
@@ -108,6 +108,16 @@ describe('individualInks', () => {
   it('a wall nobody holds (faded standings, not contested) stays open', () => {
     const l = layer({ standings: [st('ua', 0, 'pink'), st('ub', 0, 'sunflower')] });
     expect(individualInks(l, outsider)).toBeNull();
+  });
+  it('a climber hidden for the viewer prints grey even with a server ink', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink'), st('ub', 200, 'sunflower')] });
+    const b = individualInks(l, { ...outsider, hiddenIds: new Set(['ua', 'ub']) })!;
+    expect(b.a).toBe('#8C8A84');
+    expect(b.b).toBe(tint('#8C8A84'));
+    expect(climberHex('ua', 'pink', { ...outsider, hiddenIds: new Set(['ua']) })).toBe('#8C8A84');
+  });
+  it('the viewer never greys themselves', () => {
+    expect(climberHex('me', 'pink', { userId: 'me', crewUserIds: new Set(['me']), hiddenIds: new Set(['me']) })).toBe('#6F00FF');
   });
   it('no holder and no standings is null', () => {
     expect(individualInks(layer({}), outsider)).toBeNull();
