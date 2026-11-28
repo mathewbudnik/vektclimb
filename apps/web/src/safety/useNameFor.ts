@@ -1,13 +1,16 @@
 // Who sees whose name: you and your crew see real names; everyone else sees what the server sent (A climber when private).
-// A player you reported reads "A climber" for you at once, unless they're your crewmate (the roster shows them by name).
+// What you reported reads hidden for you at once: a player "A climber" (unless they're your crewmate, as the roster
+// shows them by name), a crew "A crew", an FA no name.
 import type { TerritoryState } from '@vekt/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useCrew } from '../crew/useCrew';
 import { useMe } from '../session';
-import { MY_REPORTS_KEY, fetchReportedPlayers } from './api';
+import { MY_REPORTS_KEY, fetchMyReports, type MyReportIds } from './api';
 
 export const HIDDEN_NAME = 'A climber';
+export const HIDDEN_CREW = 'A crew';
 const NONE: ReadonlySet<string> = new Set();
+const NO_REPORTS: MyReportIds = { player: NONE, crew: NONE, fa: NONE };
 
 export function nameFor(
   userId: string,
@@ -25,13 +28,23 @@ export function nameFor(
 export function useNameFor(): (userId: string, shown: string) => string {
   const me = useMe().data ?? null;
   const crew = useCrew(me?.crewId != null).data?.members ?? [];
-  const reported = useReportedPlayers(me !== null);
+  const reported = useMyReports(me !== null).player;
   return (userId, shown) => nameFor(userId, shown, me, crew, reported);
 }
 
-/** The players you reported; empty when signed out or while it loads. */
-export function useReportedPlayers(enabled: boolean): ReadonlySet<string> {
-  return useQuery({ queryKey: MY_REPORTS_KEY, queryFn: fetchReportedPlayers, enabled, retry: false, staleTime: 60_000 }).data ?? NONE;
+/** What you reported, by kind; empty when signed out, while it loads, or if it fails. */
+export function useMyReports(enabled: boolean): MyReportIds {
+  return useQuery({ queryKey: MY_REPORTS_KEY, queryFn: fetchMyReports, enabled, retry: false, staleTime: 60_000 }).data ?? NO_REPORTS;
+}
+
+/** Map sides you reported read hidden for you: a crew "A crew", a player "A climber". Compose before withOwnCrew. */
+export function withoutReported(sides: TerritoryState['sides'], reported: MyReportIds): TerritoryState['sides'] {
+  let out = sides;
+  for (const [id, side] of Object.entries(sides)) {
+    const name = side.crew ? (reported.crew.has(id) ? HIDDEN_CREW : null) : reported.player.has(id) ? HIDDEN_NAME : null;
+    if (name && side.name !== name) out = { ...out, [id]: { ...side, name } };
+  }
+  return out;
 }
 
 /**

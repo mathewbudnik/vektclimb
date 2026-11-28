@@ -13,9 +13,7 @@ import { useMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { BLOCKS_KEY, blockPlayer } from './api';
 import { ReportSheet, SHEET_ACTION, SHEET_ROW } from './ReportSheet';
-import { HIDDEN_NAME } from './useNameFor';
-
-const HIDDEN_CREW = 'A crew';
+import { HIDDEN_CREW, HIDDEN_NAME, useMyReports } from './useNameFor';
 
 type Target = { type: 'player' | 'crew' | 'fa'; id: string };
 
@@ -23,22 +21,30 @@ type Target = { type: 'player' | 'crew' | 'fa'; id: string };
 export function PersonMenu({ userId, name, className }: { userId: string; name: string; className?: string }) {
   const me = useMe().data ?? null;
   const crew = useCrew(me?.crewId != null).data?.members ?? [];
+  const reported = useMyReports(me !== null).player.has(userId);
   const crewmate = crew.some((m) => m.userId === userId && !m.you);
-  const offered = me !== null && userId !== me.id && (name !== HIDDEN_NAME || crewmate);
-  return <Menu offered={offered} target={{ type: 'player', id: userId }} name={name} className={className} />;
+  // "A climber" you made by reporting them keeps the menu, so you can still block them; anyone else's doesn't.
+  const offered = me !== null && userId !== me.id && (name !== HIDDEN_NAME || crewmate || reported);
+  return <Menu offered={offered} target={{ type: 'player', id: userId }} name={name} reported={reported} className={className} />;
 }
 
-/** The "…" for a crew name or an FA name: Report only. */
+/** The "…" for a crew name or an FA name: Report only, and gone once you've reported it. */
 export function ReportMenu({ target, name, className }: { target: { type: 'crew' | 'fa'; id: string }; name: string; className?: string }) {
   const me = useMe().data ?? null;
-  const profile = useProfile(target.type === 'fa' && me?.profileComplete === true).data;
-  const yours = target.type === 'crew' ? me?.crewId === target.id : profile === undefined || profile.faNames.some((f) => f.climbId === target.id);
+  const complete = me?.profileComplete === true;
+  const profile = useProfile(target.type === 'fa' && complete);
+  const reported = useMyReports(me !== null)[target.type].has(target.id);
+  // An FA you named: unknown while your profile loads. Without a finished profile you can't have named one.
+  const yours =
+    target.type === 'crew'
+      ? me?.crewId === target.id
+      : complete && !profile.isError && (profile.data === undefined || profile.data.faNames.some((f) => f.climbId === target.id));
   // A held crew reads "A crew": nothing nameable there to report.
   const hidden = target.type === 'crew' && name === HIDDEN_CREW;
-  return <Menu offered={me !== null && !yours && !hidden} target={target} name={name} className={className} />;
+  return <Menu offered={me !== null && !yours && !hidden && !reported} target={target} name={name} reported={false} className={className} />;
 }
 
-function Menu({ offered, target, name, className = '' }: { offered: boolean; target: Target; name: string; className?: string }) {
+function Menu({ offered, target, name, reported, className = '' }: { offered: boolean; target: Target; name: string; reported: boolean; className?: string }) {
   // The name at the moment of opening: a report turns it to "A climber" while the sheet is still up.
   const [openAs, setOpenAs] = useState<string | null>(null);
   if (!offered && openAs === null) return null;
@@ -60,14 +66,14 @@ function Menu({ offered, target, name, className = '' }: { offered: boolean; tar
           <Icon name="dotsThree" className="size-5" />
         </button>
       )}
-      {openAs !== null && <ActionSheet target={target} name={openAs} onClose={() => setOpenAs(null)} />}
+      {openAs !== null && <ActionSheet target={target} name={openAs} reported={reported} onClose={() => setOpenAs(null)} />}
     </>
   );
 }
 
 type Step = 'menu' | 'report' | 'block';
 
-function ActionSheet({ target, name, onClose }: { target: Target; name: string; onClose: () => void }) {
+function ActionSheet({ target, name, reported, onClose }: { target: Target; name: string; reported: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [step, setStep] = useState<Step>('menu');
   const [busy, setBusy] = useState(false);
@@ -92,9 +98,15 @@ function ActionSheet({ target, name, onClose }: { target: Target; name: string; 
     <Sheet title={title} onClose={onClose}>
       {step === 'menu' && (
         <div className="flex flex-col border-b border-hair">
-          <button type="button" onClick={() => setStep('report')} className={SHEET_ROW}>
-            Report
-          </button>
+          {reported ? (
+            <p data-reported className={`${SHEET_ROW} font-normal text-fg-muted`}>
+              Reported
+            </p>
+          ) : (
+            <button type="button" onClick={() => setStep('report')} className={SHEET_ROW}>
+              Report
+            </button>
+          )}
           {player && (
             <button type="button" onClick={() => setStep('block')} className={SHEET_ROW}>
               Block

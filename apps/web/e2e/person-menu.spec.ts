@@ -83,9 +83,29 @@ test('a league row: Report for harassment, the thanks line, then Block with its 
   await page.getByRole('button', { name: 'Block', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(calls.blocks).toEqual([{ userId: 'p1' }]);
-  // Reported: the name reads "A climber" for you now, and there's nobody nameable left to act on.
+  // Reported: the name reads "A climber" for you now, but the "…" stays, so you can still block them later.
   await expect(row).toContainText('A climber');
-  await expect(row.getByRole('button', { name: /^More for/ })).toHaveCount(0);
+  await row.getByRole('button', { name: 'More for A climber' }).click();
+  const again = page.getByRole('dialog', { name: 'A climber' });
+  await expect(again.locator('[data-reported]')).toHaveText('Reported');
+  await expect(again.getByRole('button', { name: 'Report' })).toHaveCount(0);
+  await expect(again.getByRole('button', { name: 'Block' })).toBeVisible();
+});
+
+test('report, Done, then the "…" still offers Block', async ({ page }) => {
+  const calls = await serve(page);
+  await page.goto('/stack');
+  const row = page.locator('[data-row="p1"]');
+  await row.getByRole('button', { name: 'More for Ana' }).click();
+  await page.getByRole('button', { name: 'Report' }).click();
+  await page.getByRole('radio', { name: 'Spam' }).click();
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(row).toContainText('A climber');
+  await row.getByRole('button', { name: 'More for A climber' }).click();
+  await page.getByRole('button', { name: 'Block' }).click();
+  await page.getByRole('button', { name: 'Block', exact: true }).click();
+  expect(calls.blocks).toEqual([{ userId: 'p1' }]);
 });
 
 test('Something else opens a 200-character note that is sent with the report', async ({ page }) => {
@@ -182,6 +202,10 @@ test('the wall sheet: "…" on the holder line, and Report only on an FA name yo
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-person-sheet]')).toHaveCount(0);
   await expect(wallSheet).toBeVisible();
+  // Reported: the FA name reads as no name for you, and its "…" is gone.
+  await expect(wallSheet.locator('[data-feature]')).toContainText('First ascent open');
+  await expect(wallSheet.locator('[data-feature]')).not.toContainText('Sunday Drive');
+  await expect(page.getByRole('button', { name: 'More for Sunday Drive' })).toHaveCount(0);
 
   await wallSheet.getByRole('button', { name: 'More for Bo' }).click();
   await expect(page.getByRole('dialog', { name: 'Bo' }).getByRole('button', { name: 'Block' })).toBeVisible();
@@ -189,6 +213,7 @@ test('the wall sheet: "…" on the holder line, and Report only on an FA name yo
 
   // An FA you named has no menu.
   profile = { ...ZERO_PROFILE, faNames: [{ climbId: fa.id, name: 'Sunday Drive', wall: 'Arch' }] };
+  await page.route('**/api/reports/mine', (r) => json(r, { items: [] })); // a fresh viewer: nothing reported
   await page.reload();
   await waitForMapReady(page);
   await page.mouse.click(face.x, face.y);
@@ -227,6 +252,10 @@ test('the Zones sheet: Report a crew from its area row; not your own crew, not "
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText("Thanks. We'll take a look.")).toBeVisible();
   expect(calls.reports).toEqual([{ targetType: 'crew', targetId: 'cX', reason: 'spam' }]);
+  // Reported: the crew reads "A crew" for you, and its "…" is gone.
+  await page.keyboard.press('Escape');
+  await expect(night.locator('[data-holder]')).toHaveText('A crew');
+  await expect(night.getByRole('button', { name: /^More for/ })).toHaveCount(0);
 });
 
 test('the reasons are one tab stop and the arrow keys move the choice', async ({ page }) => {

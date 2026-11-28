@@ -15,7 +15,7 @@ import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
 import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
-import { useNameFor } from '../safety/useNameFor';
+import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
 import type { Viewer } from './print';
@@ -295,6 +295,7 @@ function SheetContent({
   const features = climbs.filter((c) => c.isFeature);
   const profile = useProfile(canLog).data;
   const faRights = new Set(profile?.faRights.map((r) => r.climbId));
+  const reportedFa = useMyReports(Boolean(me.data)).fa;
   // Graded climbs on this wall's set: the stand-in rule reads them (spec 2026-11-25-tier-brackets).
   const wallGrades = climbs.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric]));
   // Only on your own tier's map: another tier's map is browsing and lists by the map's tier.
@@ -477,18 +478,23 @@ function SheetContent({
         )}
         {features.length > 0 && (
           <ul aria-label="Features" data-features className="mt-4 grid gap-1 border-t border-hair pt-3 text-[13px]">
-            {features.map((c) => (
+            {features.map((c) => {
+              // An FA name you reported reads as no name for you, as a held one does for everyone.
+              const faName = c.faName && !reportedFa.has(c.id) ? c.faName : null;
+              return (
               <li key={c.id} data-feature className="flex flex-col gap-2">
                 <div className="flex justify-between gap-3">
                   <span>Feature, {c.grade}</span>
-                  <span className={`flex items-center ${c.faName ? '' : 'text-fg-muted'}`}>
-                    {c.faName ? `First ascent ${c.faName}` : faRights.has(c.id) ? 'First ascent is yours' : 'First ascent open'}
+                  <span className={`flex items-center ${faName ? '' : 'text-fg-muted'}`}>
+                    {faName ? `First ascent ${faName}` : faRights.has(c.id) ? 'First ascent is yours' : 'First ascent open'}
+                    {/* Stays mounted after a report, so its thanks line can finish; its "…" goes. */}
                     {c.faName && <ReportMenu target={{ type: 'fa', id: c.id }} name={c.faName} className="-my-3 -mr-3" />}
                   </span>
                 </div>
                 {!c.faName && faRights.has(c.id) && <NameIt climbId={c.id} label={`${wall.name} ${c.grade}`} />}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         {recap && (

@@ -39,13 +39,16 @@ export async function fetchBlocks(): Promise<{ userId: string; displayName: stri
   return ((await res.json()) as { blocked: { userId: string; displayName: string }[] }).blocked;
 }
 
-/** The players you reported: their names read "A climber" for you at once. */
-export async function fetchReportedPlayers(): Promise<Set<string>> {
+/** What you reported, by kind: each reads hidden for you at once ("A climber", "A crew", no FA name). */
+export type MyReportIds = Record<ReportTarget, ReadonlySet<string>>;
+
+export async function fetchMyReports(): Promise<MyReportIds> {
   const res = await fetch('/api/reports/mine', { credentials: 'same-origin' });
   if (!res.ok) throw new Error(`/api/reports/mine → ${res.status}`);
   const { MyReportsSchema } = await import('@vekt/shared');
   const { items } = MyReportsSchema.parse(await res.json());
-  return new Set(items.filter((i) => i.targetType === 'player').map((i) => i.targetId));
+  const ids = (type: ReportTarget) => new Set(items.filter((i) => i.targetType === type).map((i) => i.targetId));
+  return { player: ids('player'), crew: ids('crew'), fa: ids('fa') };
 }
 
 async function postEmpty(url: string): Promise<void> {

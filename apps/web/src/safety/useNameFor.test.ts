@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameFor, withOwnCrew } from './useNameFor';
+import { nameFor, withOwnCrew, withoutReported } from './useNameFor';
 
 const me = { id: 'me', displayName: 'Mat' };
 const crew = [{ userId: 'ana', displayName: 'Ana' }];
@@ -35,5 +35,21 @@ describe('withOwnCrew', () => {
     expect(withOwnCrew(sides, null)).toBe(sides);
     expect(withOwnCrew(sides, { id: 'c9', name: 'Elsewhere' })).toBe(sides);
     expect(withOwnCrew(sides, { id: 'c1', name: 'Bad Crew' }).c2!.name).toBe('A crew');
+  });
+});
+
+describe('withoutReported', () => {
+  const sides = { c1: { name: 'Low Tide', crew: true }, c2: { name: 'Night Shift', crew: true }, bo: { name: 'Bo', crew: false } };
+  const none = new Set<string>();
+  it('shows a crew you reported as "A crew" and a player you reported as "A climber", to you', () => {
+    const out = withoutReported(sides, { player: new Set(['bo']), crew: new Set(['c2']), fa: none });
+    expect(out).toEqual({ ...sides, c2: { name: 'A crew', crew: true }, bo: { name: 'A climber', crew: false } });
+  });
+  it('leaves the sides alone when you reported none of them', () => {
+    expect(withoutReported(sides, { player: none, crew: new Set(['c9']), fa: none })).toBe(sides);
+  });
+  it('composes with withOwnCrew: your own crew keeps its name', () => {
+    const out = withOwnCrew(withoutReported(sides, { player: none, crew: new Set(['c1']), fa: none }), { id: 'c1', name: 'Low Tide' });
+    expect(out.c1!.name).toBe('Low Tide');
   });
 });

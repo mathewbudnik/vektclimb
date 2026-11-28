@@ -25,7 +25,7 @@ import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { TierSelector } from '../map/TierSelector';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
-import { withOwnCrew } from '../safety/useNameFor';
+import { useMyReports, withOwnCrew, withoutReported } from '../safety/useNameFor';
 import { useMe } from '../session';
 
 /** The gym is not in the database (404): not a connection problem, so no retry and no offline notice. */
@@ -66,9 +66,14 @@ export function MapScreen() {
     }),
     [me.data, crew.data],
   );
+  const reported = useMyReports(Boolean(me.data));
+  // What you reported reads hidden for you; your own crew (never reportable by you) keeps its real name.
   const sides = useMemo(
-    () => (live.territory ? withOwnCrew(live.territory.sides, crew.data ? { id: crew.data.id, name: crew.data.name } : null) : undefined),
-    [live.territory, crew.data],
+    () =>
+      live.territory
+        ? withOwnCrew(withoutReported(live.territory.sides, reported), crew.data ? { id: crew.data.id, name: crew.data.name } : null)
+        : undefined,
+    [live.territory, crew.data, reported],
   );
   const [tier, setTier] = useState<TierName>('BASE'); // until sign-in places the player
   // Open on the player's own tier once we know it; after that the pills are theirs to change.
