@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseSync } from 'node:sqlite';
 import { d1, migratedDb } from './d1';
-import { HIDDEN_CREW, HIDDEN_NAME, crewViewNames, isHeld, publicCrewNames, publicNames } from '../src/names';
+import { defaultInk } from '@vekt/shared';
+import { HIDDEN_CREW, HIDDEN_NAME, crewViewNames, isHeld, publicCrewNames, publicNames, publicPlayers } from '../src/names';
 
 let db: DatabaseSync;
 beforeEach(() => {
@@ -29,6 +30,22 @@ describe('publicNames', () => {
     const m = await publicNames(d1(db), ids);
     expect(m.size).toBe(200);
     expect(m.get('p199')).toBe('Np199');
+  });
+});
+
+describe('publicPlayers', () => {
+  it('publicPlayers gives the picked ink, the default before a pick, and null for a private player', async () => {
+    db.exec(`insert into players (id, display_name, created_at, ink) values ('inked', 'Inked', 1, 'pink')`);
+    db.exec(`update players set ink = 'green' where id in ('priv', 'gone', 'held')`);
+    const m = await publicPlayers(d1(db), ['inked', 'ok', 'priv', 'gone', 'held', 'nobody']);
+    expect(Object.fromEntries(m)).toEqual({
+      inked: { name: 'Inked', ink: 'pink' },
+      ok: { name: 'Okay', ink: defaultInk('ok') },
+      priv: { name: HIDDEN_NAME, ink: null },
+      gone: { name: HIDDEN_NAME, ink: null },
+      held: { name: HIDDEN_NAME, ink: null },
+      nobody: { name: HIDDEN_NAME, ink: null },
+    });
   });
 });
 

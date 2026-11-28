@@ -3,10 +3,10 @@
 // in its own storage (so getState survives eviction without a D1 read), and fans diffs out to sockets.
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, monthOf, scoreLayers, territorySummary, weekOf, zonePodium, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
-import { TIERS, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
+import { TIERS, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
 import type { Env } from './index';
-import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicNames } from './names';
+import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicPlayers } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
 
 const ALARM_MS = 15 * 60_000;
@@ -68,6 +68,8 @@ export class GymRoom extends DurableObject<Env> {
   private meta: Meta | null = null;
   private context: Ctx | null = null;
   private names = new Map<string, string>();
+  /** Each cached player's map ink, filled and dropped with `names`: null while their name is hidden. */
+  private inks = new Map<string, InkId | null>();
   /** Areas and the gym per tier, with the display name of each side. Derived from `layers` and the crews. */
   private territory: TerritoryState | null = null;
   /** Set by a recompute that changed `territory`; `announce` sends it on and clears it. */
@@ -231,7 +233,10 @@ export class GymRoom extends DurableObject<Env> {
     const missing = [...new Set(ids)].filter((id) => !this.names.has(id));
     for (let i = 0; i < missing.length; i += NAME_CHUNK) {
       const chunk = missing.slice(i, i + NAME_CHUNK);
-      for (const [id, name] of await publicNames(this.env.DB, chunk)) this.names.set(id, name);
+      for (const [id, p] of await publicPlayers(this.env.DB, chunk)) {
+        this.names.set(id, p.name);
+        this.inks.set(id, p.ink);
+      }
     }
   }
 
@@ -240,23 +245,28 @@ export class GymRoom extends DurableObject<Env> {
     return [...(l.holder ? [l.holder.userId] : []), ...l.standings.map((s) => s.userId)];
   }
 
-  /** `l` with the names in `this.names`; the same object when nothing in it changes. */
+  /** `l` with the names in `this.names` and inks in `this.inks`; the same object when nothing in it changes. */
   private withNames(l: LayerStateDTO): LayerStateDTO {
     const name = (id: string, was: string) => this.names.get(id) ?? was;
-    const holder = l.holder ? { ...l.holder, displayName: name(l.holder.userId, l.holder.displayName) } : null;
-    const standings = l.standings.map((s) => ({ ...s, displayName: name(s.userId, s.displayName) }));
+    // `has`, not `??`: a cached null (hidden) must replace the old ink, not fall back to it.
+    const ink = (id: string, was: InkId | null | undefined) => (this.inks.has(id) ? this.inks.get(id)! : was);
+    const holder = l.holder
+      ? { ...l.holder, displayName: name(l.holder.userId, l.holder.displayName), ink: ink(l.holder.userId, l.holder.ink) }
+      : null;
+    const standings = l.standings.map((s) => ({ ...s, displayName: name(s.userId, s.displayName), ink: ink(s.userId, s.ink) }));
     const next = { ...l, holder, standings };
     return dtoJson(next) === dtoJson(l) ? l : next;
   }
 
-  /** Fail closed: every shown name in memory becomes the hidden one. Nothing is saved; `names` stays empty. */
+  /** Fail closed: every shown name in memory becomes the hidden one, with no ink. Nothing is saved; `names` and `inks` stay empty. */
   private hideSavedNames() {
     this.names.clear();
+    this.inks.clear();
     for (const [k, l] of this.layers) {
       this.layers.set(k, {
         ...l,
-        holder: l.holder ? { ...l.holder, displayName: HIDDEN_NAME } : null,
-        standings: l.standings.map((s) => ({ ...s, displayName: HIDDEN_NAME })),
+        holder: l.holder ? { ...l.holder, displayName: HIDDEN_NAME, ink: null } : null,
+        standings: l.standings.map((s) => ({ ...s, displayName: HIDDEN_NAME, ink: null })),
       });
     }
     if (!this.territory) return;
@@ -266,10 +276,11 @@ export class GymRoom extends DurableObject<Env> {
     this.territory = { ...this.territory, sides };
   }
 
-  /** After a load from storage: the saved layers' names are re-read through publicNames and the layers corrected. */
+  /** After a load from storage: the saved layers' names and inks are re-read through publicPlayers and the layers corrected. */
   private async refreshSavedNames() {
     const ids = [...this.layers.values()].flatMap((l) => GymRoom.shownIds(l));
     this.names.clear();
+    this.inks.clear();
     await this.fillNames(ids);
     const fixed = [...this.layers].map(([k, l]) => [k, this.withNames(l)] as const);
     const changed = fixed.filter(([k, l]) => l !== this.layers.get(k));
@@ -289,7 +300,8 @@ export class GymRoom extends DurableObject<Env> {
 
   private toDto(l: LayerState, wallIds: Set<string>): LayerStateDTO {
     const name = (id: string) => this.names.get(id) ?? '';
-    const holder = l.holder ? { userId: l.holder, displayName: name(l.holder) } : null;
+    const ink = (id: string) => this.inks.get(id) ?? null;
+    const holder = l.holder ? { userId: l.holder, displayName: name(l.holder), ink: ink(l.holder) } : null;
     return {
       key: l.key,
       unit: l.unit,
@@ -301,7 +313,7 @@ export class GymRoom extends DurableObject<Env> {
       fading: l.fading,
       standings: l.standings
         .slice(0, STANDINGS_SHOWN)
-        .map((s) => ({ userId: s.userId, displayName: name(s.userId), live: Math.round(s.live * 10) / 10 })),
+        .map((s) => ({ userId: s.userId, displayName: name(s.userId), live: Math.round(s.live * 10) / 10, ink: ink(s.userId) })),
     };
   }
 
@@ -597,15 +609,18 @@ export class GymRoom extends DurableObject<Env> {
   }
 
   /**
-   * These players' visibility changed (private, deleted, held, or back): drop their cached names, read them
-   * again through publicNames, and re-send what shows them: the changed layers as a diff, then the territory.
+   * These players' visibility or ink changed (private, deleted, held, back, or a new ink): drop their cached
+   * names and inks, read them again through publicPlayers, and re-send what shows them: the changed layers as a diff, then the territory.
    */
   forgetNames(userIds: string[], slug?: string): Promise<void> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
       const ids = new Set(userIds);
-      for (const id of ids) this.names.delete(id);
+      for (const id of ids) {
+        this.names.delete(id);
+        this.inks.delete(id);
+      }
       await this.fillNames([...ids]);
       const diffs: LayerDiff[] = [];
       const changed: Array<[string, LayerStateDTO]> = [];

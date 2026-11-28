@@ -3,7 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
-import type { LiveMessage } from '@vekt/shared';
+import { defaultInk, type LiveMessage } from '@vekt/shared';
 import { GymRoom } from '../src/gym-room';
 import type { Env } from '../src/index';
 import { d1, migratedDb } from './d1';
@@ -723,6 +723,7 @@ describe('GymRoom podiumAt, late close (standings as at endsAt)', () => {
 
 describe('GymRoom names follow privacy', () => {
   it('forgetNames rebroadcasts a holder as A climber after they go private', async () => {
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
     const r = room();
     await send(r, [asc('1', 'ua', 'a')]);
     expect((await r.getState()).layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('Ada');
@@ -730,25 +731,27 @@ describe('GymRoom names follow privacy', () => {
     db.exec(`update players set show_name = 0 where id = 'ua'`);
     await r.forgetNames(['ua']);
     const diff = sockets[0]!.sent.find((m) => m.type === 'diff') as Extract<LiveMessage, { type: 'diff' }>;
-    expect(diff.diffs.find((d) => d.key === 'w1:BASE')?.after.holder?.displayName).toBe('A climber');
-    expect((await r.getState()).layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('A climber');
+    expect(diff.diffs.find((d) => d.key === 'w1:BASE')?.after.holder).toMatchObject({ displayName: 'A climber', ink: null });
+    expect((await r.getState()).layers.find((l) => l.key === 'w1:BASE')?.holder).toMatchObject({ displayName: 'A climber', ink: null });
     const t = sockets[0]!.sent.find((m) => m.type === 'territory') as Extract<LiveMessage, { type: 'territory' }>;
     expect(Object.values(t.sides).map((s) => s.name)).not.toContain('Ada');
   });
 
   it('a saved real name does not survive a restart', async () => {
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
     await send(room(), [asc('1', 'ua', 'a')]);
     db.exec(`update players set show_name = 0 where id = 'ua'`);
     const state = await room().getState();
-    expect(state.layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('A climber');
+    expect(state.layers.find((l) => l.key === 'w1:BASE')?.holder).toMatchObject({ displayName: 'A climber', ink: null });
   });
 
   it.each([
     ['null DB', null],
     ['throwing DB', { prepare: () => { throw new Error('d1 down'); } }],
   ])('a restart with a %s still serves saved scores, names hidden', async (_n, DB) => {
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
     const r = room();
-    await send(r, [asc('1', 'ua', 'a')]);
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ub', 'b')]);
     const before = await r.getState();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const cold = new GymRoom(
@@ -757,9 +760,54 @@ describe('GymRoom names follow privacy', () => {
     );
     const state = await cold.getState();
     const l = state.layers.find((x) => x.key === 'w1:BASE')!;
-    expect(l.holder).toMatchObject({ userId: 'ua', displayName: 'A climber' });
+    expect(l.holder).toMatchObject({ userId: 'ua', displayName: 'A climber', ink: null });
+    expect(l.standings.map((s) => s.ink)).toEqual(l.standings.map(() => null));
     expect(l.heldPct).toBe(before.layers.find((x) => x.key === 'w1:BASE')!.heldPct);
     expect(Object.values(state.sides ?? {}).map((s) => s.name)).not.toContain('Ada');
     expect((storage.data.get('l:w1:BASE') as { holder: { displayName: string } }).holder.displayName).toBe('Ada');
+  });
+});
+
+describe('GymRoom inks follow names', () => {
+  const w1 = (layers: { key: string }[]) => layers.find((l) => l.key === 'w1:BASE') as Extract<LiveMessage, { type: 'diff' }>['diffs'][number]['after'];
+
+  it("layers carry each shown climber's ink", async () => {
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ua', 'b'), asc('3', 'ub', 'c')]);
+    const l = w1((await r.getState()).layers);
+    expect(l.holder).toMatchObject({ userId: 'ua', ink: 'pink' });
+    expect(l.standings.find((s) => s.userId === 'ua')?.ink).toBe('pink');
+    expect(l.standings.find((s) => s.userId === 'ub')?.ink).toBe(defaultInk('ub'));
+  });
+
+  it('ink change reaches the room', async () => {
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    sockets = [new FakeSocket()];
+    db.exec(`update players set ink = 'green' where id = 'ua'`);
+    await r.forgetNames(['ua']);
+    const diff = sockets[0]!.sent.find((m) => m.type === 'diff') as Extract<LiveMessage, { type: 'diff' }>;
+    expect(w1(diff.diffs.map((d) => d.after)).holder?.ink).toBe('green');
+    expect(w1((await r.getState()).layers).holder?.ink).toBe('green');
+  });
+
+  it('layers saved before inks get them on the next load', async () => {
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
+    await send(room(), [asc('1', 'ua', 'a'), asc('2', 'ub', 'b')]);
+    for (const [k, v] of storage.data) {
+      if (!k.startsWith('l:')) continue;
+      const l = v as { holder: { ink?: unknown } | null; standings: { ink?: unknown }[] };
+      storage.data.set(k, {
+        ...l,
+        holder: l.holder ? (({ ink: _i, ...h }) => h)(l.holder) : null,
+        standings: l.standings.map(({ ink: _i, ...s }) => s),
+      });
+    }
+    const l = w1((await room().getState()).layers);
+    expect(l.holder?.ink).toBe('pink');
+    expect(l.standings.find((s) => s.userId === 'ub')?.ink).toBe(defaultInk('ub'));
+    expect((storage.data.get('l:w1:BASE') as { holder: { ink: string } }).holder.ink).toBe('pink');
   });
 });
