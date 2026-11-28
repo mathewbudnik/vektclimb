@@ -335,7 +335,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       .prepare(`SELECT DISTINCT user_id FROM layer_events WHERE gym_id = ? AND type = 'lost' AND prev_user_id = ? AND at >= ?`)
       .bind(gym.id, userId, now - MINUTE_MS)
       .all<{ user_id: string }>();
-    if (losers.length > 0) x.waitUntil(pushSweepFor(x.env, losers.map((r) => r.user_id), Date.now()));
+    if (losers.length > 0) {
+      x.waitUntil(pushSweepFor(x.env, losers.map((r) => r.user_id), Date.now()).catch((e) => console.error('take nudge failed', e)));
+    }
   } catch (e) {
     console.error('take nudge failed', e);
   }

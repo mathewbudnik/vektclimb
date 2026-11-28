@@ -621,6 +621,30 @@ describe('a taken wall nudges the loser\'s push', () => {
     ]);
   });
 
+  it('a nudge that fails is logged, never left to reject', async () => {
+    const ana = await player('Ana');
+    const me = await player('Mat');
+    const room = {
+      applyAscents: async () =>
+        void db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+          values ('take2', 'sst', 'w1:BASE', 'w1', 'wall', 'BASE', 'lost', '${ana.id}', '${me.id}', ${NOW})`),
+    };
+    env.GYM_ROOM = { idFromName: (n: string) => n, get: () => room } as unknown as Env['GYM_ROOM'];
+    const prepare = env.DB.prepare.bind(env.DB);
+    const spy = vi.spyOn(env.DB, 'prepare').mockImplementation((sql: string) => {
+      if (sql.includes('FROM push_subscriptions s')) throw new Error('db down');
+      return prepare(sql);
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledWith('take nudge failed', expect.any(Error));
+    spy.mockRestore();
+    error.mockRestore();
+  });
+
   it('a log that takes nothing schedules no nudge', async () => {
     const me = await player('Mat');
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
