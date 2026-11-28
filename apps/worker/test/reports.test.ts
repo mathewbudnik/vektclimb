@@ -193,16 +193,99 @@ describe('reports', () => {
     expect((await resolve(own, 'player', t.id, 'keep')).status).toBe(200);
     expect(await nameOf(t.id)).toBe('Troll');
     expect(held('player', t.id).n).toBe(0);
-    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 0 });
-    expect(f.db.prepare('select resolution from moderation_holds where target_id = ?').get(t.id)).toEqual({ resolution: 'keep' });
+    // The reports stay as history; the hold records the review.
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 3 });
+    expect(f.db.prepare('select resolution, resolved_at from moderation_holds where target_id = ?').get(t.id)).toEqual({ resolution: 'keep', resolved_at: NOW });
     expect(forgot).toEqual([[t.id]]);
     expect((await adminList(own)).items).toEqual([]);
 
     // A fresh three reports hide it again.
+    vi.setSystemTime(NOW + HOUR);
     await report(await player('Di'), 'player', t.id);
     await report(await player('Ed'), 'player', t.id);
     await report(await player('Flo'), 'player', t.id);
     expect(await nameOf(t.id)).toBe(HIDDEN_NAME);
+  });
+
+  it('keep sticks: the same three reporting again do not hide it', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    const reporters = await threeReports('player', t.id);
+    expect((await resolve(own, 'player', t.id, 'keep')).status).toBe(200);
+
+    vi.setSystemTime(NOW + HOUR);
+    for (const r of reporters) expect(await json(await report(r, 'player', t.id))).toEqual({ ok: true });
+    expect(await nameOf(t.id)).toBe('Troll');
+    expect(held('player', t.id).n).toBe(0);
+    expect((await adminList(own)).items).toEqual([]);
+    // Each still sees what they reported hidden, for them.
+    const mine = await json<{ items: { targetId: string }[] }>(await call('GET', '/api/reports/mine', undefined, reporters[0]!.cookie));
+    expect(mine.items).toEqual([{ targetType: 'player', targetId: t.id }]);
+  });
+
+  it('after a keep only new reporters count, three again, and the list shows only their reports', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    const [ada] = await threeReports('player', t.id);
+    expect((await resolve(own, 'player', t.id, 'keep')).status).toBe(200);
+
+    vi.setSystemTime(NOW + HOUR);
+    await report(await player('Di'), 'player', t.id, { reason: 'spam' });
+    await report(await player('Ed'), 'player', t.id, { reason: 'spam' });
+    await report(ada!, 'player', t.id);
+    expect(await nameOf(t.id)).toBe('Troll'); // two new reporters and one already reviewed
+    const open = (await adminList(own)).items;
+    expect(open.map((i) => [i.targetId, i.held, i.reports.map((r) => r.reason)])).toEqual([[t.id, false, ['spam', 'spam']]]);
+
+    await report(await player('Flo'), 'player', t.id, { reason: 'spam' });
+    expect(await nameOf(t.id)).toBe(HIDDEN_NAME);
+    expect((await adminList(own)).items.map((i) => [i.held, i.reports.length])).toEqual([[true, 3]]);
+
+    // A second keep: the three newer reporters are now reviewed too.
+    expect((await resolve(own, 'player', t.id, 'keep')).status).toBe(200);
+    expect(await nameOf(t.id)).toBe('Troll');
+    expect((await adminList(own)).items).toEqual([]);
+  });
+
+  it('keeping an item that was never hidden records the review and clears it from the list', async () => {
+    const t = await player('Troll');
+    const own = await owner(await player('Boss'));
+    await report(await player('Ada'), 'player', t.id);
+    expect((await adminList(own)).items).toHaveLength(1);
+    expect((await resolve(own, 'player', t.id, 'keep')).status).toBe(200);
+    expect((await adminList(own)).items).toEqual([]);
+    expect(held('player', t.id).n).toBe(0);
+    expect(await nameOf(t.id)).toBe('Troll');
+  });
+
+  it('a keep does not reset the daily report limit', async () => {
+    const a = await player('Ada');
+    const own = await owner(await player('Boss'));
+    for (let i = 0; i < 21; i++) addPlayer(f.db, `t${i}`);
+    for (let i = 0; i < 20; i++) {
+      f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('r${i}', '${a.id}', 'player', 't${i}', 'spam', ${NOW - HOUR})`);
+    }
+    for (let i = 0; i < 5; i++) expect((await resolve(own, 'player', `t${i}`, 'keep')).status).toBe(200);
+    expect((await report(a, 'player', 't20')).status).toBe(429);
+  });
+
+  it('remove and suspend keep the reports as history and close the item', async () => {
+    const t = await player('Troll');
+    const u = await player('Util');
+    const own = await owner(await player('Boss'));
+    const reporters = await threeReports('player', t.id);
+    for (const r of reporters) await report(r, 'player', u.id);
+    expect((await resolve(own, 'player', t.id, 'remove')).status).toBe(200);
+    expect((await resolve(own, 'player', u.id, 'suspend7')).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from reports').get()).toEqual({ n: 6 });
+    expect(f.db.prepare('select target_id, resolution from moderation_holds order by resolution').all()).toEqual([
+      { target_id: t.id, resolution: 'remove' },
+      { target_id: u.id, resolution: 'suspend7' },
+    ]);
+    expect((await adminList(own)).items).toEqual([]);
+    vi.setSystemTime(NOW + HOUR);
+    for (const r of reporters) await report(r, 'player', t.id);
+    expect(held('player', t.id).n).toBe(0);
   });
 
   it('remove resets the name and sets name_reset', async () => {

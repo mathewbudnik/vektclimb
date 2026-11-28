@@ -1,6 +1,8 @@
 // Report (spec C1 §4): a player, crew name or FA name. Three different reporters hide it for everyone
 // ("A climber", "A crew", no FA name) until the owner reviews it at /admin/reports. Nothing here ever
-// tells the reported person: a hold reads exactly like name privacy.
+// tells the reported person: a hold reads exactly like name privacy. A review keeps the reports as history and
+// stamps the hold's reviewed_at: after it, only reporters whose one report on the item is newer count, so the
+// same accounts can't hide it again, and the daily limit still counts every report filed.
 import { AdminResolveSchema, ReportSchema, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requireOwner, requirePlayer } from '../auth';
@@ -71,7 +73,7 @@ reportRoutes.post('/', async (c) => {
   const target = await ownerOf(db, targetType, targetId);
   if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
   if (target.owner === u.id) return c.json({ error: 'self' }, 400);
-  // One report per player per item: a repeat is thanked, and counts for nothing.
+  // One report per player per item, ever: a repeat is thanked, and counts for nothing, even after a review.
   if (await alreadyReported(db, u.id, targetType, targetId)) return c.json({ ok: true });
 
   // The rolling-day count and the insert are one statement, so parallel reports can't slip past the limit.
@@ -91,7 +93,11 @@ reportRoutes.post('/', async (c) => {
   }
 
   const reporters = await db
-    .prepare('SELECT count(DISTINCT reporter_id) AS n FROM reports WHERE target_type = ? AND target_id = ?')
+    .prepare(
+      `SELECT count(DISTINCT reporter_id) AS n FROM reports
+       WHERE target_type = ?1 AND target_id = ?2
+         AND created_at > COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = ?1 AND target_id = ?2), 0)`,
+    )
     .bind(targetType, targetId)
     .first<{ n: number }>();
   if ((reporters?.n ?? 0) >= HIDE_AT) {
@@ -138,8 +144,14 @@ adminReportRoutes.get('/', async (c) => {
   c.header('Cache-Control', 'no-store');
   const db = c.env.DB;
   const [{ results: reports }, { results: holds }] = await Promise.all([
+    // Open items only: reports newer than the item's last review, and holds not yet resolved.
     db
-      .prepare('SELECT target_type, target_id, reason, note, created_at FROM reports ORDER BY created_at DESC, id')
+      .prepare(
+        `SELECT r.target_type, r.target_id, r.reason, r.note, r.created_at FROM reports r
+         LEFT JOIN moderation_holds h ON h.target_type = r.target_type AND h.target_id = r.target_id
+         WHERE h.reviewed_at IS NULL OR r.created_at > h.reviewed_at
+         ORDER BY r.created_at DESC, r.id`,
+      )
       .all<{ target_type: ReportTarget; target_id: string; reason: AdminReports['items'][number]['reports'][number]['reason']; note: string | null; created_at: number }>(),
     db
       .prepare('SELECT target_type, target_id, held_at FROM moderation_holds WHERE resolved_at IS NULL')
@@ -201,9 +213,16 @@ adminReportRoutes.post('/resolve', async (c) => {
     const until = action === 'suspend7' ? now + SUSPEND_7_MS : SUSPENDED_FOREVER;
     if (owner) stmts.push(q('UPDATE players SET suspended_until = ? WHERE id = ?', until, owner));
   }
+  // Every action records the review on the hold (made here for an item that was never hidden) and keeps the reports.
   stmts.push(
-    q('UPDATE moderation_holds SET resolved_at = ?, resolution = ? WHERE target_type = ? AND target_id = ? AND resolved_at IS NULL', now, action, targetType, targetId),
-    q('DELETE FROM reports WHERE target_type = ? AND target_id = ?', targetType, targetId),
+    q(
+      `INSERT INTO moderation_holds (target_type, target_id, held_at, resolved_at, resolution, reviewed_at) VALUES (?1, ?2, ?3, ?3, ?4, ?3)
+       ON CONFLICT (target_type, target_id) DO UPDATE SET resolved_at = ?3, resolution = ?4, reviewed_at = ?3`,
+      targetType,
+      targetId,
+      now,
+      action,
+    ),
   );
   await db.batch(stmts);
   await refreshNames(c.env, targetType, targetId);
