@@ -151,6 +151,49 @@ describe('purgeDeleted', () => {
     expect(rebuilds).toEqual(['sst']);
   });
 
+  it('a failed rebuild after a purge is retried on the next run until it succeeds', async () => {
+    deleted('gone', 31);
+    ascent('a-gone', 'gone', 'c2');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail = true;
+    const room = {
+      rebuild: async (slug?: string) => {
+        rebuilds.push(slug ?? '');
+        if (fail) throw new Error('room down');
+      },
+      forgetNames: async () => {},
+    };
+    (f.env as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
+
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(rebuilds).toEqual(['sst']);
+    expect(errors).toHaveBeenCalled();
+    // Nobody left to purge, but the gym still owes a rebuild.
+    expect(await purgeDeleted(f.env, NOW + 10 * 60_000)).toEqual({ purged: 0 });
+    expect(rebuilds).toEqual(['sst', 'sst']);
+    fail = false;
+    await purgeDeleted(f.env, NOW + 20 * 60_000);
+    expect(rebuilds).toEqual(['sst', 'sst', 'sst']);
+    await purgeDeleted(f.env, NOW + 30 * 60_000);
+    expect(rebuilds).toEqual(['sst', 'sst', 'sst']); // done: no more rebuilds
+  });
+
+  it('players whose purge keeps failing go to the back of the queue, so the rest still go', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    f.db.exec(`create table extra (user_id text references players(id))`);
+    // A full run's worth of stuck accounts, all deleted before the one that would purge fine.
+    for (let i = 0; i < 50; i++) {
+      deleted(`stuck${i}`, 40);
+      f.db.exec(`insert into extra values ('stuck${i}')`);
+    }
+    deleted('gone', 31);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 0 });
+    expect(await purgeDeleted(f.env, NOW + 10 * 60_000)).toEqual({ purged: 1 });
+    expect(count('select count(*) n from players where id = ?', 'gone')).toBe(0);
+    expect((f.db.prepare("select count(*) n from players where id like 'stuck%'").get() as { n: number }).n).toBe(50);
+    expect(errors).toHaveBeenCalled();
+  });
+
   it('keeps finished league weeks and shows A climber on that board', async () => {
     deleted('gone', 31);
     f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no, result, final_rank, final_veks) values

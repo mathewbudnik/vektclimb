@@ -1,6 +1,8 @@
 // The purge (spec C1 safety and privacy): 30 days after a player deletes their account, every row of
 // theirs goes. Finished league weeks keep their row (shown as "A climber"); the gym's history keeps its
 // events with their id nulled. Runs from the cron; each player is one D1 batch, so one failure stops no one else.
+// A player whose purge failed goes to the back of the queue, and a gym's rebuild is owed (gyms.rebuild_due_at,
+// set in the same batch) until one succeeds, so both retry on the next tick.
 import { weekOf } from '@vekt/engine';
 import type { Env } from './index';
 
@@ -19,36 +21,50 @@ const OWN_TABLES = [
 export async function purgeDeleted(env: Env, now: number): Promise<{ purged: number }> {
   const db = env.DB;
   const { results: due } = await db
-    .prepare('SELECT id FROM players WHERE deleted_at IS NOT NULL AND deleted_at <= ? ORDER BY deleted_at LIMIT ?')
+    .prepare(
+      `SELECT id FROM players WHERE deleted_at IS NOT NULL AND deleted_at <= ?
+       ORDER BY purge_failed_at IS NOT NULL, purge_failed_at, deleted_at LIMIT ?`,
+    )
     .bind(now - RESTORE_DAYS * DAY_MS, PER_RUN)
     .all<{ id: string }>();
-  if (due.length === 0) return { purged: 0 };
-  const { results: gyms } = await db.prepare('SELECT id, slug, timezone FROM gyms').all<Gym>();
 
-  const affected = new Set<string>();
   let purged = 0;
-  for (const { id } of due) {
-    try {
-      for (const gymId of await purgeOne(env, id, gyms, now)) affected.add(gymId);
-      purged++;
-    } catch (err) {
-      console.error(`purge failed for player ${id}`, err); // still deleted and hidden; the next tick retries
+  if (due.length > 0) {
+    const { results: gyms } = await db.prepare('SELECT id, slug, timezone FROM gyms').all<Gym>();
+    for (const { id } of due) {
+      try {
+        await purgeOne(env, id, gyms, now);
+        purged++;
+      } catch (err) {
+        console.error(`purge failed for player ${id}`, err); // still deleted and hidden; retried after the others
+        await db.prepare('UPDATE players SET purge_failed_at = ? WHERE id = ?').bind(now, id).run().catch(() => {});
+      }
     }
   }
-  // Territory without their sends: one rebuild per gym, after every purge of the run.
-  for (const g of gyms) {
-    if (!affected.has(g.id)) continue;
-    try {
-      await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug)).rebuild(g.slug);
-    } catch (err) {
-      console.error(`rebuild after purge failed for gym ${g.id}`, err); // the other gyms still rebuild
-    }
-  }
+  await rebuildOwed(env);
   return { purged };
 }
 
-/** Purge one player; returns the gyms whose territory moved (their sends, or a crewmate's, since crews are sides). */
-async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise<string[]> {
+/** Territory without purged sends: one rebuild per gym that owes one, from this run or an earlier failed one. */
+async function rebuildOwed(env: Env): Promise<void> {
+  const { results: owed } = await env.DB.prepare('SELECT id, slug, rebuild_due_at FROM gyms WHERE rebuild_due_at IS NOT NULL').all<{
+    id: string;
+    slug: string;
+    rebuild_due_at: number;
+  }>();
+  for (const g of owed) {
+    try {
+      await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug)).rebuild(g.slug);
+      // A purge that marked the gym again meanwhile keeps its mark.
+      await env.DB.prepare('UPDATE gyms SET rebuild_due_at = NULL WHERE id = ? AND rebuild_due_at <= ?').bind(g.id, g.rebuild_due_at).run();
+    } catch (err) {
+      console.error(`rebuild after purge failed for gym ${g.id}`, err); // the other gyms still rebuild; this one retries next tick
+    }
+  }
+}
+
+/** Purge one player, and mark the gyms whose territory moved (their sends, or a crewmate's, since crews are sides). */
+async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise<void> {
   const db = env.DB;
   // Read what the batch is about to remove.
   const [touched, cards, crew] = await Promise.all([
@@ -109,6 +125,7 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     q('DELETE FROM session WHERE user_id = ?', id),
     q('DELETE FROM user WHERE id = ?', id),
     q('DELETE FROM players WHERE id = ?', id),
+    // In the same batch, so a committed purge always leaves its rebuild owed.
+    ...touched.results.map((r) => q('UPDATE gyms SET rebuild_due_at = ? WHERE id = ?', now, r.gym_id)),
   ]);
-  return touched.results.map((r) => r.gym_id);
 }
