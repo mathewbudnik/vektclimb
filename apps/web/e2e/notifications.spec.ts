@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { GymPayload } from '@vekt/shared';
+import type { GymPayload, LogRequest, LogResponse } from '@vekt/shared';
 import { ME, mockProfile } from './profile.fixture';
 import { waitForMapReady } from './ready';
 
@@ -178,23 +178,26 @@ test.describe('on an iPhone in Safari', () => {
   });
 });
 
+const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
+const arch = (JSON.parse(fixture) as GymPayload).walls.find((w) => w.name === 'Arch')!;
+
+/** The map, signed in as `me`, with nothing on the walls. */
+async function serveMap(page: Page, me: typeof ME = ME) {
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: [], asOf: Date.now() })));
+  await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+  await mockProfile(page, me);
+  await page.route('**/api/recap', (r) => r.fulfill(json({ items: [] })));
+  await page.route('**/api/replay**', (r) => r.fulfill(json({ events: [] })));
+  await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
+  await page.route('**/api/reports/mine', (r) => r.fulfill(json({ items: [] })));
+  await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
+  await page.route('**/api/me/inbox?gym=*', (r) => r.fulfill(json({ items: [], unread: 0 })));
+}
+
 // A push about one taken wall opens the map at /?gym=sst&wall=<id>.
 test.describe('?wall= on the map', () => {
-  const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
-  const wall = (JSON.parse(fixture) as GymPayload).walls.find((w) => w.name === 'Arch')!;
-
-  async function serveMap(page: Page) {
-    await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
-    await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: [], asOf: Date.now() })));
-    await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
-    await mockProfile(page, ME);
-    await page.route('**/api/recap', (r) => r.fulfill(json({ items: [] })));
-    await page.route('**/api/replay**', (r) => r.fulfill(json({ events: [] })));
-    await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
-    await page.route('**/api/reports/mine', (r) => r.fulfill(json({ items: [] })));
-    await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
-    await page.route('**/api/me/inbox?gym=*', (r) => r.fulfill(json({ items: [], unread: 0 })));
-  }
+  const wall = arch;
 
   test("?wall= opens that wall's sheet once and leaves the URL", async ({ page }) => {
     const errors = watchErrors(page);
@@ -224,6 +227,142 @@ test.describe('?wall= on the map', () => {
   });
 });
 
+// The ask after the tick moment's Continue. The log flow is log.spec.ts's: geolocation at the gym, two chips on the Arch, LOG.
+const SST = { latitude: 29.7712244, longitude: -95.3774621 };
+const ASK = 'Get told when someone takes your wall';
+const WEEK = 7 * 24 * 3_600_000;
+
+/** The map, a /api/log that counts every send, and the push API. Returns the subscribe POSTs. */
+async function serveLog(page: Page) {
+  await serveMap(page, { ...ME, tier: { tier: 'BASE', provisional: true } });
+  await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: 'BAECAwQ' })));
+  const subscribed: unknown[] = [];
+  await page.route('**/api/push/subscribe', (r) => (subscribed.push(r.request().postDataJSON()), r.fulfill(json({ ok: true }))));
+  await page.route('**/api/log', (r) => {
+    const req = r.request().postDataJSON() as LogRequest;
+    const res: LogResponse = {
+      accepted: req.sends.map((s) => ({ clientId: s.clientId, ascentId: `a-${s.clientId}`, points: 100, kind: 'at' as const, countsForTerritory: true, xp: 10 })),
+      rejected: [],
+      tier: { tier: 'BASE', provisional: true },
+    };
+    return r.fulfill(json(res));
+  });
+  return subscribed;
+}
+
+/** Opens the Arch, marks a climb, logs it, and waits for the tick moment. */
+async function logAClimb(page: Page) {
+  const sheet = page.getByRole('dialog', { name: arch.name });
+  if (!(await sheet.isVisible())) {
+    await waitForMapReady(page);
+    await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
+    await page.keyboard.press('Enter');
+    await expect(sheet).toBeVisible();
+  }
+  await sheet.locator('button[data-state="idle"]:not([aria-label*="ungraded"])').first().click();
+  await sheet.getByRole('button', { name: /^log/i }).click();
+  const moment = page.locator('[data-tick-moment]');
+  await expect(moment.getByRole('button', { name: 'Continue' })).toBeVisible({ timeout: 6000 });
+  return moment;
+}
+
+/** Continue on the tick moment; it has left once this returns. */
+async function continueOn(moment: ReturnType<Page['locator']>) {
+  await moment.getByRole('button', { name: 'Continue' }).click();
+  await expect(moment).toHaveCount(0);
+}
+
+test.describe('the ask after the tick moment', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+
+  test('the ask opens after Continue, not before, and Turn on subscribes', async ({ page }) => {
+    const errors = watchErrors(page);
+    await fakePushBrowser(page);
+    const subscribed = await serveLog(page);
+    await page.goto('/');
+    const moment = await logAClimb(page);
+    await expect(page.getByText(ASK)).toHaveCount(0);
+    await continueOn(moment);
+    const ask = page.getByRole('dialog', { name: ASK });
+    await expect(ask).toBeVisible();
+    await expect(ask.getByRole('button', { name: 'Turn on' })).toBeFocused();
+    await ask.getByRole('button', { name: 'Turn on' }).click();
+    await expect.poll(() => subscribed.length).toBeGreaterThan(0); // the refresh after it saves the same subscription again
+    expect(subscribed[0]).toEqual({ endpoint: 'https://push.example/abc', keys: { p256dh: 'P', auth: 'A' } });
+    await expect(ask).toHaveCount(0);
+
+    await continueOn(await logAClimb(page));
+    await page.waitForTimeout(500);
+    await expect(page.getByText(ASK)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('Not now hides it for 7 days, and a second Not now ends it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.clock.install({ time: new Date('2026-11-27T18:00:00Z') });
+    await fakePushBrowser(page);
+    await serveLog(page);
+    await page.goto('/');
+    const ask = page.getByRole('dialog', { name: ASK });
+
+    await continueOn(await logAClimb(page));
+    await ask.getByRole('button', { name: 'Not now' }).click();
+    await expect(ask).toHaveCount(0);
+
+    await continueOn(await logAClimb(page)); // the same day
+    await page.waitForTimeout(500);
+    await expect(ask).toHaveCount(0);
+
+    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + WEEK); // the wall clock only: the map's animations keep their own time
+    await continueOn(await logAClimb(page));
+    await expect(ask).toBeVisible();
+    await page.keyboard.press('Escape'); // Escape is Not now
+    await expect(ask).toHaveCount(0);
+
+    await page.clock.setSystemTime((await page.evaluate(() => Date.now())) + WEEK); // the wall clock only: the map's animations keep their own time
+    await continueOn(await logAClimb(page));
+    await page.waitForTimeout(500);
+    await expect(ask).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vekt.pushAsk') ?? 'null'))).toMatchObject({ notNow: 2, done: false });
+    expect(errors).toEqual([]);
+  });
+
+  test('a denied browser is never asked', async ({ page }) => {
+    await fakePushBrowser(page, 'denied');
+    await serveLog(page);
+    await page.goto('/');
+    await continueOn(await logAClimb(page));
+    await page.waitForTimeout(500);
+    await expect(page.getByText(ASK)).toHaveCount(0);
+  });
+
+  test.describe('on an iPhone in Safari', () => {
+    test.use({ userAgent: IPHONE_SAFARI });
+
+    test('the ask shows the Home Screen steps and never prompts', async ({ page }) => {
+      const errors = watchErrors(page);
+      await fakePushBrowser(page);
+      await page.addInitScript(() => {
+        const w = window as unknown as { permissionAsks: number };
+        w.permissionAsks = 0;
+        const ask = Notification.requestPermission.bind(Notification);
+        Notification.requestPermission = () => (w.permissionAsks++, ask());
+      });
+      await serveLog(page);
+      await page.goto('/');
+      await continueOn(await logAClimb(page));
+      const ask = page.getByRole('dialog', { name: ASK });
+      await expect(ask.getByRole('heading', { name: 'Add VEKT to your Home Screen' })).toBeVisible();
+      await expect(ask.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
+      await ask.getByRole('button', { name: 'Got it' }).click();
+      await expect(ask).toHaveCount(0);
+      expect(await page.evaluate(() => (window as unknown as { permissionAsks: number }).permissionAsks)).toBe(0);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vekt.pushAsk') ?? 'null'))).toMatchObject({ notNow: 1, done: false });
+      expect(errors).toEqual([]);
+    });
+  });
+});
+
 // Committed proof for the spec (docs/screenshots/c2). Opt-in: SHOTS=1 npx playwright test notifications
 test.describe('shots', () => {
   test.skip(!process.env.SHOTS, 'set SHOTS=1 to write the committed screenshots');
@@ -240,5 +379,38 @@ test.describe('shots', () => {
     await page.waitForTimeout(300);
     const size = testInfo.project.name === 'mobile' ? '390' : 'desktop';
     await page.screenshot({ path: `docs/screenshots/c2/settings-notifications-on-${size}.png` });
+  });
+
+  test.describe('the ask', () => {
+    test.use({ geolocation: SST, permissions: ['geolocation'] });
+
+    test('shot the ask after Continue', async ({ page }, testInfo) => {
+      const mobile = testInfo.project.name === 'mobile';
+      if (!mobile) await page.setViewportSize({ width: 1280, height: 800 });
+      await fakePushBrowser(page);
+      await serveLog(page);
+      await page.goto('/');
+      await continueOn(await logAClimb(page));
+      await expect(page.getByRole('dialog', { name: ASK })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `docs/screenshots/c2/half2-ask-${mobile ? '390' : '1280'}.png` });
+    });
+  });
+
+  test.describe('the ask on an iPhone', () => {
+    test.use({ geolocation: SST, permissions: ['geolocation'], userAgent: IPHONE_SAFARI });
+
+    test('shot the Home Screen ask', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'mobile', 'phone only');
+      await fakePushBrowser(page);
+      await serveLog(page);
+      await page.goto('/');
+      await continueOn(await logAClimb(page));
+      await expect(page.getByRole('heading', { name: 'Add VEKT to your Home Screen' })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: 'docs/screenshots/c2/half2-ask-install-390.png' });
+    });
   });
 });
