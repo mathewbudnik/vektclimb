@@ -1,16 +1,19 @@
 import { Link } from '@tanstack/react-router';
 import {
   DIVISION_META,
+  defaultInk,
   divisionMeta,
   divisionFrameStyle,
   divisionGradientCss,
   type DivisionProfile,
   type GradeBadge,
+  type InkId,
   type Profile,
 } from '@vekt/shared';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
+import { InkPicker } from '../profile/InkPicker';
 import { NameIt } from '../profile/NameIt';
 import { levelSentence, sentenceCase, titlesLine } from '../profile/copy';
 import { MasteryHelix } from '../profile/helix/MasteryHelix';
@@ -171,7 +174,7 @@ function DivisionIdentity({ div }: { div: DivisionProfile }) {
   );
 }
 
-function Signed({ name, tier, provisional, profile, grade }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge }) {
+function Signed({ name, tier, provisional, profile, grade, ink }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge; ink: InkId }) {
   const { level, xpToNext, titles, banners, faNames, faRights, history, division } = profile;
   const lvl = levelSentence(tier, provisional, level, xpToNext);
   const mastery = useMemo(() => helixFromProfile(profile), [profile]);
@@ -211,6 +214,12 @@ function Signed({ name, tier, provisional, profile, grade }: { name: string; tie
 
       <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
         <MasteryHelix mastery={mastery} />
+      </div>
+
+      <div className="flex flex-col gap-3 lg:col-span-12">
+        <Section title="Your ink">
+          <InkPicker current={ink} />
+        </Section>
       </div>
 
       {faRights.length > 0 && (
@@ -331,7 +340,7 @@ export function ProfileScreen() {
     );
   } else if (profile.isError) body = <Retry what="your profile" onRetry={() => void profile.refetch()} />;
   else if (!profile.data) body = <p className={`${note} p-4`} aria-busy="true">Reading your profile.</p>;
-  else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} />;
+  else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} ink={user.ink ?? defaultInk(user.id)} />;
 
   return (
     <Frame title="You" action={<InboxBell />}>
