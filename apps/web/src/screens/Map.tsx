@@ -22,9 +22,9 @@ import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
-import { areaName } from '../map/areaName';
+import { areaName, sectionName } from '../map/areaName';
 import { wallFromSearch, withoutWallParam } from '../map/wallParam';
-import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
+import { areaLine, bandPhrase, countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
@@ -386,9 +386,9 @@ export function MapScreen() {
     const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
     const heldByMine = Boolean(wallLayer?.holder && (wallLayer.holder.userId === viewer.userId || viewer.crewUserIds.has(wallLayer.holder.userId)));
     const wallArea = wallAreaData
-      ? { name: areaName(wallAreaData.name), line: areaLine(wallAreaData, { sides: sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
+      ? { name: areaName(wallAreaData.name), line: view === 'crew' ? countsTowardLine(wallAreaData.name) : areaLine(wallAreaData, { sides: sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
       : undefined;
-    const takeArea = wallAreaData ? { name: areaName(wallAreaData.name), holder: wallAreaData.holder, counts: wallAreaData.counts, walls: Object.values(wallAreaData.counts).reduce((n, c) => n + c, wallAreaData.open) } : undefined;
+    const takeArea = wallAreaData ? { name: sectionName(wallAreaData.name), holder: wallAreaData.holder, counts: wallAreaData.counts, walls: Object.values(wallAreaData.counts).reduce((n, c) => n + c, wallAreaData.open) } : undefined;
     body = (
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
@@ -467,7 +467,7 @@ export function MapScreen() {
               exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
               className="vekt-press absolute left-3 bottom-3 z-10 min-h-11 rounded-full border border-hair-strong bg-bg px-5 text-[15px] font-semibold lg:left-8 lg:bottom-6"
             >
-              Zones
+              Sections
             </motion.button>
           )}
           {!wall && zonesOpen && (live.territory || offline) && (
@@ -491,6 +491,8 @@ export function MapScreen() {
               offline={offline ? { since, onRetry: retry } : undefined}
               firstDay={firstDay}
               hold={intro === 'wait'}
+              view={view}
+              crewMap={live.territory?.crewMap}
             />
           )}
           {wall && (

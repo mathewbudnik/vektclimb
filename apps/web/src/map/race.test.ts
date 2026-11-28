@@ -29,79 +29,72 @@ describe('sendsToTake', () => {
 });
 
 describe('raceSentence', () => {
-  it('someone else holds and you have sends', () => {
-    const s = raceSentence(layer([who('ana', 'Ana', 500), who('me', 'Me', 300)]), ME, 100, 'CORE');
-    expect(s.text).toBe('Ana holds it with 5 sends. You have 3; three more takes it, since a tie stays with Ana.');
+  const race = (l: LayerStateDTO | undefined, v: Viewer = ME) => raceSentence(l, v, 100, 'Zone 8');
+
+  it('wall sentence: Ana holds Zone 8 with 300. You have 220, one send takes it.', () => {
+    const s = race(layer([who('ana', 'Ana', 300), who('me', 'Me', 220)]));
+    expect(s.text).toBe('Ana holds Zone 8 with 300. You have 220, one send takes it.');
     expect(s.parts.filter((p) => p.ink).map((p) => [p.t, p.ink])).toEqual([
       ['Ana', 'v'],
-      ['5', 'v'],
+      ['300', 'v'],
       ['You', 'c'],
-      ['3', 'c'],
-      ['Ana', 'v'],
+      ['220', 'c'],
     ]);
   });
 
-  it('you hold it', () => {
-    const s = raceSentence(layer([who('me', 'Me', 500), who('ana', 'Ana', 300)]), ME, 100, 'CORE');
-    expect(s.text).toBe('You hold it with 5 sends. Ana has 3.');
-    expect(s.parts.filter((p) => p.ink).map((p) => [p.t, p.ink])).toEqual([
-      ['You', 'c'],
-      ['5', 'c'],
-      ['Ana', 'v'],
-      ['3', 'v'],
-    ]);
+  it('sends to take it is ceil((holder - you + 1) / 100): a tie stays with the holder', () => {
+    const k = (holder: number, mine: number) => race(layer([who('ana', 'Ana', holder), who('me', 'Me', mine)])).text;
+    expect(k(300, 200)).toContain('You have 200, two sends takes it.');
+    expect(k(300, 300)).toContain('You have 300, one send takes it.');
+    expect(k(300, 299)).toContain('one send takes it.');
+    expect(k(300, 0)).toContain('You have 0, four sends takes it.');
+    expect(k(1500, 0)).toContain('16 sends takes it.');
   });
 
-  it('you hold it and nobody else has sends', () => {
-    expect(raceSentence(layer([who('me', 'Me', 500)]), ME, 100, 'CORE').text).toBe('You hold it with 5 sends.');
+  it('you hold it: the gap clause is dropped', () => {
+    const s = race(layer([who('me', 'Me', 500), who('ana', 'Ana', 300)]));
+    expect(s.text).toBe('You hold Zone 8 with 500. Ana has 300.');
+    expect(s.text).not.toMatch(/takes it/);
+    expect(race(layer([who('me', 'Me', 500)])).text).toBe('You hold Zone 8 with 500.');
   });
 
   it('nobody holds it', () => {
-    expect(raceSentence(undefined, ME, 100, 'CORE').text).toBe('Nobody holds it yet in Tier 2. One send takes it.');
-    expect(raceSentence(layer([]), ME, 100, 'CORE').text).toBe('Nobody holds it yet in Tier 2. One send takes it.');
+    expect(race(undefined).text).toBe('Open. One send takes it.');
+    expect(race(layer([])).text).toBe('Open. One send takes it.');
   });
 
   it('no wall sentence mentions its area, even for an old region-kind payload', () => {
-    const s = raceSentence(layer([who('ana', 'Ana', 500), who('me', 'Me', 300)], { unitKind: 'region' }), ME, 100, 'CORE');
+    const s = race(layer([who('ana', 'Ana', 500), who('me', 'Me', 300)], { unitKind: 'region' }));
     expect(s.text).not.toMatch(/part of|with its area|pooled/);
-    expect(s.text).toBe('Ana holds it with 5 sends. You have 3; three more takes it, since a tie stays with Ana.');
   });
 
-  it('1 to 12 are words in the "more" clause, 13 and up are digits, one send is singular', () => {
-    const more = (n: number) => raceSentence(layer([who('ana', 'Ana', 100 * n), who('me', 'Me', 100)]), ME, 100, 'CORE').text;
-    expect(more(12)).toContain('twelve more takes it');
-    expect(more(13)).toContain('13 more takes it');
-    expect(raceSentence(layer([who('ana', 'Ana', 100), who('me', 'Me', 0)]), ME, 100, 'CORE').text).toContain('Ana holds it with 1 send.');
-  });
-
-  it('a crewmate holding it prints in your ink', () => {
-    const s = raceSentence(layer([who('pal', 'Pal', 400), who('ana', 'Ana', 200)]), ME, 100, 'CORE');
+  it('a crewmate holding it prints in your ink; the gap clause is dropped only when you hold it yourself', () => {
+    const s = race(layer([who('pal', 'Pal', 400), who('ana', 'Ana', 200)]));
     expect(s.parts.find((p) => p.t === 'Pal')?.ink).toBe('c');
+    expect(s.text).toBe('Pal holds Zone 8 with 400. You have 0, five sends takes it.');
   });
 
-  it('you have no sends: it says so, with the count to take it', () => {
-    const s = raceSentence(layer([who('ana', 'Ana', 500)]), ME, 100, 'CORE');
-    expect(s.text).toBe('Ana holds it with 5 sends. You have none; six more takes it, since a tie stays with Ana.');
+  it('points print as whole numbers, though the server sends tenths', () => {
+    expect(race(layer([who('ana', 'Ana', 300.4), who('me', 'Me', 219.6)])).text).toBe('Ana holds Zone 8 with 300. You have 220, one send takes it.');
   });
 
   it('signed out the viewer is never "you": names only', () => {
-    const s = raceSentence(layer([who('ana', 'Ana', 500), who('ben', 'Ben', 300)]), OUT, 100, 'CORE');
-    expect(s.text).toBe('Ana holds it with 5 sends. Ben has 3.');
+    const s = race(layer([who('ana', 'Ana', 500), who('ben', 'Ben', 300)]), OUT);
+    expect(s.text).toBe('Ana holds Zone 8 with 500. Ben has 300.');
     expect(s.text).not.toMatch(/\byou\b/i);
-    expect(raceSentence(layer([who('ana', 'Ana', 500)]), OUT, 100, 'CORE').text).toBe('Ana holds it with 5 sends.');
+    expect(race(layer([who('ana', 'Ana', 500)]), OUT).text).toBe('Ana holds Zone 8 with 500.');
   });
 
   it('a holder with no display name is "Someone"', () => {
-    expect(raceSentence(layer([who('x', '', 500)]), OUT, 100, 'CORE').text).toBe('Someone holds it with 5 sends.');
+    expect(race(layer([who('x', '', 500)]), OUT).text).toBe('Someone holds Zone 8 with 500.');
   });
 
   it('never lists the holder again as their own challenger, by id', () => {
-    const l = layer([who('mat', 'Mat', 100), who('mat', 'Mat', 100)]);
-    expect(raceSentence(l, OUT, 100, 'CORE').text).toBe('Mat holds it with 1 send.');
+    expect(race(layer([who('mat', 'Mat', 100), who('mat', 'Mat', 100)]), OUT).text).toBe('Mat holds Zone 8 with 100.');
   });
 
   it('a different player with the same name and points is a challenger (two private players)', () => {
     const l = layer([who('p1', 'A climber', 100), who('p2', 'A climber', 100)]);
-    expect(raceSentence(l, OUT, 100, 'CORE').text).toBe('A climber holds it with 1 send. A climber has 1.');
+    expect(race(l, OUT).text).toBe('A climber holds Zone 8 with 100. A climber has 100.');
   });
 });

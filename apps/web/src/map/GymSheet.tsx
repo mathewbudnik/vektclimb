@@ -1,16 +1,15 @@
-import { holdName, type Bounty, type GymClimb, type GymWall, type LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
+import { holdName, type Bounty, type CrewMapDTO, type GymClimb, type GymWall, type LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { climbFlag, holdLine } from './bountyCopy';
-import { areaName } from './areaName';
-import { markerName } from './areaMarker';
+import { sectionName } from './areaName';
 import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box, TierName } from './model';
-import type { Viewer } from './print';
+import type { MapView, Viewer } from './print';
 import { PANEL_W, useWide } from './WallSheet';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
-import { areaRow, areaSentence, contestedLine, gymSentence, monthName, podiumRows, type Part, type Who } from './territoryCopy';
+import { areaRow, areaSentence, contestedLine, gymSentence, monthName, podiumRows, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -68,13 +67,16 @@ type Props = {
   hold?: boolean;
   /** Closes the sheet so the whole map shows; the screen offers a button to bring it back. */
   onClose?: () => void;
+  /** The Crew Map (the default) or the Individual Map: the Crew Map's section view adds crew standings and what your crew added. */
+  view?: MapView;
+  crewMap?: CrewMapDTO;
 };
 
 /** The sheet's X, the same mark as the wall sheet's. */
 function CloseSheet({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null;
   return (
-    <button type="button" aria-label="Close zones" data-close-zones onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">
+    <button type="button" aria-label="Close sections" data-close-zones onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">
       <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
         <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
       </svg>
@@ -110,7 +112,7 @@ export function GymSheet(p: Props) {
 
   return (
     <motion.section
-      aria-label={areaId ? 'Area' : 'Gym territory'}
+      aria-label={areaId ? 'Section' : 'Gym territory'}
       data-gym-sheet
       {...motionProps}
       className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-bg lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
@@ -194,7 +196,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
           ))}
         </ul>
       ) : (
-      <ul aria-label="Areas" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+      <ul aria-label="Sections" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
         {(territory?.areas ?? []).map((a) => {
           const r = areaRow(a, who);
           const crew = a.holder !== null && sides[a.holder]?.crew ? { id: a.holder, name: sides[a.holder]!.name } : null;
@@ -248,32 +250,82 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
   );
 }
 
-function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose }: Props & { areaId: string; reduced: boolean }) {
+function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
   const nameFor = useNameFor();
   const area = territory?.areas.find((a) => a.regionId === areaId);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const members = walls.filter((w) => w.regionId === areaId);
-  const podium = area ? podiumRows(area, who) : [];
+  // The Crew Map's section view; an older payload without `crewMap` falls back to the area view.
+  const section = view === 'crew' ? crewMap?.sections.find((x) => x.regionId === areaId) : undefined;
+  // `ranked` is sides by walls held, not a per-climber weekly podium: the Crew Map's section sheet shows none until a feed serves it.
+  const podium = area && !section ? podiumRows(area, who) : [];
+  const standings = section ? sectionStandings(section, who) : [];
+  const added = section && viewer.crewed ? sectionContributions(section, viewer.sideId ?? null, viewer.userId, nameFor) : null;
+  const name = section?.name ?? area?.name;
   return (
-    <>
+    <div className={section ? 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain' : 'contents'}>
       <header className="shrink-0 px-4 pt-1 pb-2 lg:px-6 lg:pt-4">
         <OfflineSlot>{offline && <OfflineNotice short since={offline.since} onRetry={offline.onRetry} />}</OfflineSlot>
         <div className="flex items-center justify-between">
           <button type="button" data-all-areas onClick={() => onArea(null)} className={`${TEXT_ACTION} -ml-2`}>
-            All areas
+            All sections
           </button>
           <CloseSheet onClose={onClose} />
         </div>
         <h2 ref={heading} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
-          {area ? `${markerName(area.name)}, ${members.length} ${members.length === 1 ? 'wall' : 'walls'}` : 'Area'}
+          {name ? `${sectionName(name)}, ${members.length} ${members.length === 1 ? 'wall' : 'walls'}` : 'Section'}
         </h2>
-        {area && (
+        {section ? (
           <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
             <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
-              <Parts parts={areaSentence(area, who)} />
+              <Parts parts={sectionLine(section, who)} />
             </p>
+          </Enter>
+        ) : (
+          area && (
+            <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
+              <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
+                <Parts parts={areaSentence(area, who)} />
+              </p>
+            </Enter>
+          )
+        )}
+        {standings.length > 0 && (
+          <Enter reduced={reduced} className="mt-3 max-w-[46ch]">
+            <ol data-section-standings aria-label="Crew standings" className="text-[15px] leading-[1.4] tabular-nums">
+              <li aria-hidden="true" className="flex justify-between gap-3 text-[12px] text-fg-muted">
+                <span>Crew</span>
+                <span>Raw · Adjusted · Held</span>
+              </li>
+              {standings.map((r) => (
+                <li key={r.side} data-standing-row={r.side} className={`flex items-baseline justify-between gap-3 py-0.5 font-semibold ${r.mine ? INK.c : INK.v}`}>
+                  <span className="min-w-0 truncate">{r.name}</span>
+                  <span className="shrink-0">
+                    {r.raw} · {r.adjusted} · {r.held}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p data-standing-note className="mt-1 text-[13px] leading-[1.4] text-fg-muted">Adjusted is raw divided by the sections a crew holds. A challenger counts the one it would win.</p>
+          </Enter>
+        )}
+        {added && (
+          <Enter reduced={reduced} className="mt-3 max-w-[46ch]">
+            <h3 className="text-[13px] font-semibold text-fg-muted">What your crew added this set</h3>
+            {added.length === 0 ? (
+              <p data-section-added className="text-[15px] leading-[1.4]">Nothing yet. Send here to add to it.</p>
+            ) : (
+              <ul data-section-added className="text-[15px] leading-[1.4] tabular-nums">
+                {added.map((c) => (
+                  <li key={c.userId} className={`flex items-baseline justify-between gap-3 py-0.5 font-semibold ${INK.c}`}>
+                    <span className="min-w-0 truncate">{c.name}</span>
+                    <span className="shrink-0">+{c.points}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Enter>
         )}
         {podium.length > 0 && (
@@ -294,7 +346,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           </Enter>
         )}
       </header>
-      <ul aria-label="Walls in this area" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+      <ul aria-label="Walls in this section" className={section ? 'shrink-0 px-4 pb-3 lg:px-6' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6'}>
         {members.map((w) => {
           const layer = w.setStatus === 'turf' ? layerFor(w) : undefined;
           const holder = layer?.holder;
@@ -316,6 +368,6 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           );
         })}
       </ul>
-    </>
+    </div>
   );
 }

@@ -1,11 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { CREW_MAX_MEMBERS, REACTION_KINDS, type CrewFeedItem, type CrewMine, type ReactionKind } from '@vekt/shared';
+import { CREW_MAX_MEMBERS, REACTION_KINDS, defaultInk, type CrewFeedItem, type CrewMine, type ReactionKind } from '@vekt/shared';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { heldSummary, openSeatsLine, wallCount, wallsHeldBy } from '../crew/copy';
 import { CREW_KEY, GymNotFoundError, crewKey, useCrew } from '../crew/useCrew';
 import { useGym } from '../gym/GymContext';
 import { sentenceCase } from '../profile/copy';
+import { postCrewInk } from '../profile/api';
+import { InkPicker } from '../profile/InkPicker';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
 import { PersonMenu } from '../safety/PersonMenu';
@@ -435,6 +437,16 @@ function Joined({ crew }: { crew: CrewMine }) {
           )}
         </div>
         <Code code={crew.inviteCode} />
+        <div className="flex flex-col gap-1">
+          <span className="text-[13px] font-semibold text-fg-muted">Crew ink</span>
+          <InkPicker
+            current={crew.ink ?? defaultInk(crew.id)}
+            label="Crew ink"
+            note="Your crew always looks indigo to you."
+            save={postCrewInk}
+            refresh={[CREW_KEY]}
+          />
+        </div>
         <div className="pt-1">
           <Leave />
         </div>

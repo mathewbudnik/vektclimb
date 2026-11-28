@@ -983,7 +983,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       {!tv && <Compass angle={angle} onReset={resetAngle} arrowRef={arrowRef} />}
       {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-end px-4 lg:px-8">
         <span className="mr-auto hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to turn · Shift-drag to move</span>
-        {territory && <MapKey />}
+        {territory && <MapKey view={view} />}
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}

@@ -90,7 +90,7 @@ export async function unitNames(db: D1Database, gymId: string): Promise<Map<stri
   return new Map([...r.results, ...w.results].map((x) => [x.id, x.name]));
 }
 
-type CrewRow = { id: string; name: string; invite_code: string };
+type CrewRow = { id: string; name: string; invite_code: string; ink: string | null };
 
 /** Public: the top crews by layers held, names and scores only. */
 export async function topCrews(env: Env, gym: { id: string; slug: string }): Promise<TvCrews> {
@@ -296,7 +296,7 @@ crewRoutes.get('/mine', async (c) => {
   const db = c.env.DB;
   c.header('Cache-Control', 'no-store');
   const crew = await db
-    .prepare('SELECT c.id, c.name, c.invite_code FROM crews c JOIN crew_members m ON m.crew_id = c.id WHERE m.user_id = ?')
+    .prepare('SELECT c.id, c.name, c.invite_code, c.ink FROM crews c JOIN crew_members m ON m.crew_id = c.id WHERE m.user_id = ?')
     .bind(player.id)
     .first<CrewRow>();
   if (!crew) return c.json({ error: 'not_in_crew' }, 404);
@@ -343,6 +343,7 @@ crewRoutes.get('/mine', async (c) => {
     id: crew.id,
     name: crew.name,
     inviteCode: crew.invite_code,
+    ink: InkIdSchema.safeParse(crew.ink).data ?? null,
     score: mine.length,
     members: people.map((p) => ({
       userId: p.user_id,

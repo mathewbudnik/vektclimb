@@ -456,6 +456,15 @@ describe('crew ink', () => {
     expect(room.forgetNames).toHaveBeenCalled();
   });
 
+  it('GET /api/crews/mine carries the picked ink, or null', async () => {
+    const a = await player('Ada');
+    await crewOf(a);
+    const mine = async () => (await (await call('GET', '/api/crews/mine', undefined, a.cookie)).json()) as { ink: string | null };
+    expect((await mine()).ink).toBeNull();
+    await setInk(a, 'teal');
+    expect((await mine()).ink).toBe('teal');
+  });
+
   it('an unknown ink is 400', async () => {
     const a = await player('Ada');
     await crewOf(a);

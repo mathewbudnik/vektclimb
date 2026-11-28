@@ -495,6 +495,8 @@ export const CrewMineSchema = z.object({
   id: z.string(),
   name: z.string(),
   inviteCode: z.string(),
+  /** The crew's picked ink on the Crew Map; null until a member picks. Optional so older payloads parse. */
+  ink: InkIdSchema.nullable().optional(),
   /** Layers held by members, summed across tiers. */
   score: z.number(),
   members: z.array(

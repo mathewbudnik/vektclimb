@@ -1,6 +1,6 @@
-import type { LayerStateDTO, Territory } from '@vekt/shared';
+import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, podiumRows, tiedNote, type Who } from './territoryCopy';
+import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, podiumRows, countsTowardLine, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -104,7 +104,7 @@ describe('gymSentence', () => {
 describe('area rows and sentences', () => {
   it('a row: holder and counts', () => {
     const a = area({ cMine: 3, cA: 2 }, 'cMine', 2);
-    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: null });
+    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island section', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: null });
     expect(areaRow(area({ cA: 2 }, 'cA', 1), MY_CREW)).toMatchObject({ holder: 'Ana', ink: 'v', counts: '2 theirs, 1 open' });
   });
   it('an open area', () => {
@@ -219,5 +219,54 @@ describe('first day and the week of new sets', () => {
   it('writes a time of day in lowercase', () => {
     expect(clockTime(Date.UTC(2026, 11, 1, 20, 14))).toMatch(/^\d{1,2}:14 (am|pm)$|^\d{2}:14$/);
     expect(clockTime(Date.now())).not.toMatch(/[AP]M/);
+  });
+});
+
+describe('the section sheet on the Crew Map', () => {
+  type Section = CrewMapDTO['sections'][number];
+  const section = (o: Partial<Section> = {}): Section => ({ regionId: 'r', name: 'Zone 6 / Zone 7', holder: 'cA', contested: false, challenger: null, standings: [], contributions: [], ...o });
+
+  it('standings: name, raw, adjusted and sections held, your crew as "Your crew"', () => {
+    const s = section({
+      standings: [
+        { side: 'cA', raw: 412.5, repeat: 0, adjusted: 206.3, held: 2 },
+        { side: 'cMine', raw: 300, repeat: 0, adjusted: 150, held: 1 },
+        { side: 'cB', raw: 90, repeat: 0, adjusted: 90, held: 0 },
+      ],
+    });
+    expect(sectionStandings(s, MY_CREW)).toEqual([
+      { side: 'cA', name: 'Ana', raw: '412.5', adjusted: '206.3', held: '2 sections', mine: false },
+      { side: 'cMine', name: 'Your crew', raw: '300', adjusted: '150', held: '1 section', mine: true },
+      { side: 'cB', name: 'Low Tide', raw: '90', adjusted: '90', held: '0 sections', mine: false },
+    ]);
+  });
+
+  it('contributions are your own side only, most points first', () => {
+    const s = section({
+      contributions: [
+        { userId: 'u1', side: 'cA', displayName: 'Xi', points: 500 },
+        { userId: 'u2', side: 'cMine', displayName: 'Pal', points: 120 },
+        { userId: 'me', side: 'cMine', displayName: 'Mat', points: 340 },
+      ],
+    });
+    expect(sectionContributions(s, 'cMine', 'me', (_id, shown) => shown)).toEqual([
+      { userId: 'me', name: 'You', points: 340 },
+      { userId: 'u2', name: 'Pal', points: 120 },
+    ]);
+    expect(sectionContributions(s, null, null, (_id, shown) => shown)).toEqual([]);
+  });
+
+  it('the line under the name says who holds it and who is close', () => {
+    expect(text(sectionLine(section(), MY_CREW))).toBe('Ana holds it.');
+    expect(text(sectionLine(section({ holder: 'cMine' }), MY_CREW))).toBe('Your crew holds it.');
+    expect(text(sectionLine(section({ contested: true, challenger: 'cMine' }), MY_CREW))).toBe('Ana holds it. Your crew is within one send of taking it.');
+    expect(text(sectionLine(section({ holder: null }), MY_CREW))).toBe('Nobody holds it yet.');
+  });
+});
+
+describe('the crew wall sheet line', () => {
+  it('crew wall sheet adds Counts toward the Zones 6–12 section.', () => {
+    expect(countsTowardLine('Zone 6 / Zone 9 / Zone 12')).toBe('Counts toward the Zones 6–12 section.');
+    expect(countsTowardLine('Arch / Zone 1 / Zone 2')).toBe('Counts toward the Arch section.');
   });
 });

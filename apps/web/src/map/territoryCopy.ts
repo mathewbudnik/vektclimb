@@ -1,7 +1,7 @@
 // The words for areas and the gym: who holds what, in sentences. Sides are crews (or a player with no
 // crew). Signed out, nobody is "you": names only. Pure, so the copy is tested without a screen.
-import type { LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
-import { areaName, word } from './areaName';
+import type { CrewMapDTO, LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
+import { areaName, sectionBase, sectionName, word } from './areaName';
 
 export type Sides = TerritoryState['sides'];
 export type Area = Territory['areas'][number];
@@ -110,7 +110,7 @@ export function tiedNote(holder: string, w: Who): string {
 /** A row on the gym sheet: who holds the area, and the counts. */
 export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: 'c' | 'v' | 'k'; counts: string; tied: string | null } {
   return {
-    name: areaName(a.name),
+    name: sectionName(a.name),
     holder: a.holder ? subject(a.holder, w) : 'Open',
     ink: a.holder ? inkOf(a.holder, w) : 'k',
     counts: countsText(a, w),
@@ -120,10 +120,46 @@ export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: '
 
 const PODIUM = [['1st', 30], ['2nd', 20], ['3rd', 10]] as const;
 
-/** This week's zone podium: the first three of `ranked` (already in payout order), as they would be paid Monday. */
+/** This week's section podium: the first three of `ranked` (already in payout order), as they would be paid Monday. */
 export function podiumRows(a: Area, w: Who): Array<{ place: string; name: string; xp: number; mine: boolean }> {
   return (a.ranked ?? []).slice(0, 3).map((id, i) => ({ place: PODIUM[i]![0], name: subject(id, w), xp: PODIUM[i]![1], mine: isMine(id, w) }));
 }
+
+export type CrewSection = CrewMapDTO['sections'][number];
+export type StandingRow = { side: string; name: string; raw: string; adjusted: string; held: string; mine: boolean };
+
+const sections = (n: number) => `${n} ${n === 1 ? 'section' : 'sections'}`;
+
+/** A section's crew standings, best first as the server sent them: raw score, adjusted score, sections held. */
+export function sectionStandings(s: CrewSection, w: Who): StandingRow[] {
+  return s.standings.map((r) => ({ side: r.side, name: subject(r.side, w), raw: String(r.raw), adjusted: String(r.adjusted), held: sections(r.held), mine: isMine(r.side, w) }));
+}
+
+/** What your side added to this section this set: your own side's contributions only, most points first. `nameFor` applies the privacy names. */
+export function sectionContributions(
+  s: CrewSection,
+  viewerSide: string | null,
+  viewerId: string | null,
+  nameFor: (userId: string, shown: string) => string,
+): { userId: string; name: string; points: number }[] {
+  if (viewerSide === null) return [];
+  return s.contributions
+    .filter((c) => c.side === viewerSide)
+    .sort((a, b) => b.points - a.points)
+    .map((c) => ({ userId: c.userId, name: viewerId !== null && c.userId === viewerId ? 'You' : nameFor(c.userId, c.displayName).trim() || 'Someone', points: c.points }));
+}
+
+/** The sentence under a section's name: "Ana holds it. Your crew is within one send of taking it." */
+export function sectionLine(s: CrewSection, w: Who): Part[] {
+  const ink = (id: string) => (w.mine ? inkOf(id, w) : undefined);
+  if (!s.holder) return parts('Nobody holds it yet.');
+  const out: (string | Part)[] = [{ t: subject(s.holder, w), ink: ink(s.holder) }, ' holds it.'];
+  if (s.contested && s.challenger) out.push(' ', { t: subject(s.challenger, w), ink: ink(s.challenger) }, ` ${verb(s.challenger, w, 'is', 'are')} within one send of taking it.`);
+  return parts(...out);
+}
+
+/** The wall sheet's line on the Crew Map: "Counts toward the Zones 6–12 section." `raw` is the region's stored name. */
+export const countsTowardLine = (raw: string): string => `Counts toward the ${sectionBase(raw)} section.`;
 
 /** The sentence under an area's name: "Your crew holds it with 3 of 7 walls. Ana has 2, and two are open." */
 export function areaSentence(a: Area, w: Who): Part[] {

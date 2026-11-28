@@ -60,7 +60,7 @@ type Props = {
   tier: TierName;
   inTier: (c: GymClimb) => boolean;
   layer: LayerStateDTO | undefined;
-  /** The wall's area: its readable name, and the line on what this wall does for it. */
+  /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
   area?: { name: string; line: string };
   /** The wall's area as counts per side, for the take line (crew members only). */
   takeArea?: { name: string; holder: string | null; counts: Record<string, number>; walls: number };
@@ -153,7 +153,7 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
 }
 
 /** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
-function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
+function Sentence({ wall, layer, viewer, perSend }: Pick<Props, 'wall' | 'layer' | 'viewer' | 'perSend'>) {
   const nameFor = useNameFor();
   /** Your own and your crew's real names, even when they're private to strangers. */
   const named = (l: Props['layer']) =>
@@ -170,7 +170,7 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
       </p>
     );
   }
-  const { parts } = raceSentence(named(layer), viewer, perSend, tier);
+  const { parts } = raceSentence(named(layer), viewer, perSend, wall.name);
   return (
     <p data-race className="text-[15px] leading-[1.4] tabular-nums">
       {parts.map((p, i) => (
@@ -499,7 +499,7 @@ function SheetContent({
         </div>
         <div className="mt-1 max-w-[46ch]">
           <div className="flex items-start justify-between gap-1">
-            <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} area={area} />
+            <Sentence wall={wall} layer={layer} viewer={viewer} perSend={perSend} />
             {wall.setStatus === 'turf' && layer?.holder && <HolderMenu holder={layer.holder} />}
           </div>
           {holdBounty && (
