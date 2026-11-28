@@ -62,8 +62,6 @@ type Props = {
   layer: LayerStateDTO | undefined;
   /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
   area?: { name: string; line: string };
-  /** The wall's area as counts per side, for the take line (crew members only). */
-  takeArea?: { name: string; holder: string | null; counts: Record<string, number>; walls: number };
   /** A side's display name by crew or player id, blank when unknown. */
   sideName?: (id: string) => string;
   /** This wall's bounties in the viewer's tier, only when the sheet shows that tier. */
@@ -201,7 +199,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, takeArea, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -258,7 +256,6 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, tak
         inTier={inTier}
         layer={layer}
         area={area}
-        takeArea={takeArea}
         sideName={sideName}
         bounties={bounties}
         bands={bands}
@@ -343,7 +340,6 @@ function SheetContent({
   inTier,
   layer,
   area,
-  takeArea,
   sideName,
   bounties = [],
   bands,
@@ -423,7 +419,7 @@ function SheetContent({
     // Names you see: a side you reported reads hidden, and your own and your crew's stay real.
     const shownName = (id: string) =>
       sideName?.(id) || nameFor(id, [layer?.holder, ...(layer?.standings ?? [])].find((p) => p?.userId === id)?.displayName ?? '');
-    const line = takeLine({ prediction, wallName: wall.name, batch: points, layer, viewer, area: takeArea, mySide: viewer.sideId ?? null, sideName: shownName });
+    const line = takeLine({ prediction, wallName: wall.name, batch: points, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
     onPayoff(wall.id, points, prediction, line);
     const tickId = onLogged?.({
       takeLine: line,

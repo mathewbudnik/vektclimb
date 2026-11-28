@@ -22,9 +22,9 @@ import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
-import { areaName, sectionName } from '../map/areaName';
+import { areaName } from '../map/areaName';
 import { wallFromSearch, withoutWallParam } from '../map/wallParam';
-import { areaLine, bandPhrase, countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
+import { bandPhrase, countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
@@ -384,11 +384,9 @@ export function MapScreen() {
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
     const wallLayer = wall ? layers.find((l) => l.tier === tier && l.unit === wall.id) : undefined;
     const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
-    const heldByMine = Boolean(wallLayer?.holder && (wallLayer.holder.userId === viewer.userId || viewer.crewUserIds.has(wallLayer.holder.userId)));
     const wallArea = wallAreaData
-      ? { name: areaName(wallAreaData.name), line: view === 'crew' ? countsTowardLine(wallAreaData.name) : areaLine(wallAreaData, { sides: sides ?? {}, mine: viewer.sideId, crewed: viewer.crewed }, heldByMine) }
+      ? { name: areaName(wallAreaData.name), line: view === 'crew' ? countsTowardLine(wallAreaData.name) : '' }
       : undefined;
-    const takeArea = wallAreaData ? { name: sectionName(wallAreaData.name), holder: wallAreaData.holder, counts: wallAreaData.counts, walls: Object.values(wallAreaData.counts).reduce((n, c) => n + c, wallAreaData.open) } : undefined;
     body = (
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
@@ -505,7 +503,6 @@ export function MapScreen() {
               inTier={inTier}
               layer={wallLayer}
               area={wallArea}
-              takeArea={takeArea}
               sideName={(id) => sides?.[id]?.name ?? ''}
               bounties={myBounties.filter((b) => b.wallId === wall.id)}
               bands={derived.bands}

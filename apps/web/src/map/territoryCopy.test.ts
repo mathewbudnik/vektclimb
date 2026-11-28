@@ -1,6 +1,6 @@
 import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
+import { bandHeldLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -53,7 +53,6 @@ describe('a viewer in a crew that holds nothing', () => {
   it('is still "your crew", never "you"', () => {
     expect(text(gymSentence(gym({ cA: 4 }, 'cA'), quiet, NOW))).toBe('Ana holds the gym with 4 walls. Five more walls takes it. 8 days left.');
     expect(text(areaSentence(area({ cA: 2 }, 'cA', 1), quiet))).not.toMatch(/\bYou\b/);
-    expect(areaLine(area({ cA: 2 }, 'cA', 1), quiet, false)).toBe('Middle island: your crew holds 0 of 3 walls. This one would make 1.');
   });
 });
 
@@ -127,25 +126,6 @@ describe('area rows and sentences', () => {
   });
   it('nobody holds it', () => {
     expect(text(areaSentence(area({}, null, 7), OUT))).toBe('Nobody holds it yet. All seven walls are open.');
-  });
-});
-
-describe('areaLine on the wall sheet', () => {
-  it('says what this wall would make it', () => {
-    expect(areaLine(area({ cMine: 2, cA: 1 }, 'cMine', 2), MY_CREW, false)).toBe('Middle island: your crew holds 2 of 5 walls. This one would make 3.');
-  });
-  it('a wall you already hold', () => {
-    expect(areaLine(area({ cMine: 2 }, 'cMine', 3), MY_CREW, true)).toBe('Middle island: your crew holds 2 of 5 walls. This one is one of them.');
-  });
-  it('crewless', () => {
-    expect(areaLine(area({ me: 1 }, 'me', 4), SOLO, false)).toBe('Middle island: you hold 1 of 5 walls. This one would make 2.');
-  });
-  it('signed out names the holder, never "you"', () => {
-    expect(areaLine(area({ cA: 2 }, 'cA', 3), OUT, false)).toBe('Middle island: Ana holds 2 of 5 walls.');
-    expect(areaLine(area({}, null, 5), OUT, false)).toBe('Middle island: nobody holds any of its 5 walls.');
-  });
-  it('uses the readable area name', () => {
-    expect(areaLine({ ...area({}, null, 3), name: 'Zone 6 / Zone 7 / Zone 8' }, OUT, false)).toContain('Zones 6–8:');
   });
 });
 
@@ -281,5 +261,18 @@ describe('the Crew Map gym sheet copy', () => {
     expect(crewSectionRow(sec({ holder: 'cA' }), inks).hex).toBeDefined();
     expect(crewSectionRow(sec({ holder: 'cMine' }), inks)).toMatchObject({ holder: 'Your crew', hex: '#6F00FF' });
     expect(crewSectionRow(sec({}), inks)).toMatchObject({ holder: 'Open', hex: null, contested: false });
+  });
+});
+
+describe('bandHeldLine on the Individual Map', () => {
+  it('names no one: how much of the band is held, and how much is open', () => {
+    expect(bandHeldLine(1, 4)).toBe('1 of 4 walls held on this band, 3 open.');
+    expect(bandHeldLine(0, 7)).toBe('All 7 walls are open.');
+    expect(bandHeldLine(5, 5)).toBe('All 5 walls held on this band.');
+  });
+  it('has singular forms for a one-wall band', () => {
+    expect(bandHeldLine(0, 1)).toBe('The one wall is open.');
+    expect(bandHeldLine(1, 1)).toBe('Its one wall is held on this band.');
+    expect(bandHeldLine(1, 2)).toBe('1 of 2 walls held on this band, 1 open.');
   });
 });

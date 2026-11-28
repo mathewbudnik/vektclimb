@@ -203,21 +203,6 @@ export function areaSentence(a: Area, w: Who): Part[] {
   return parts(...out);
 }
 
-/** The wall sheet's area line: "Middle island: your crew holds 2 of 5 walls. This one would make 3." */
-export function areaLine(a: Area | undefined, w: Who, wallHeldByMine: boolean): string {
-  if (!a) return '';
-  const name = areaName(a.name);
-  const n = total(a, a.open);
-  if (!w.mine) {
-    const top = a.holder;
-    return top ? `${name}: ${nameOf(top, w)} holds ${a.counts[top] ?? 0} of ${n} walls.` : `${name}: nobody holds any of its ${n} walls.`;
-  }
-  const mine = a.counts[w.mine] ?? 0;
-  const who = crewed(w) ? 'your crew holds' : 'you hold';
-  const base = `${name}: ${who} ${mine} of ${n} walls.`;
-  return wallHeldByMine ? `${base} This one is one of them.` : `${base} This one would make ${mine + 1}.`;
-}
-
 /** "Contested: Ana 5, you 3": the top two on a wall, in sends. */
 export function contestedLine(
   l: LayerStateDTO,
@@ -264,3 +249,10 @@ export function newThisWeek<W extends SetWall>(walls: W[], climbs: { wallId: str
 /** A time of day in the viewer's own zone and locale, with a lowercase am/pm: "8:14 pm". */
 export const clockTime = (ms: number): string =>
   new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(ms).replace(/[  ]/g, ' ').toLowerCase();
+
+/** Individual Map: how much of this band is held, naming no one. "1 of 4 walls held on this band, 3 open." */
+export function bandHeldLine(held: number, total: number): string {
+  if (held === 0) return total === 1 ? 'The one wall is open.' : `All ${total} walls are open.`;
+  if (held === total) return total === 1 ? 'Its one wall is held on this band.' : `All ${total} walls held on this band.`;
+  return `${held} of ${total} ${total === 1 ? 'wall' : 'walls'} held on this band, ${total - held} open.`;
+}

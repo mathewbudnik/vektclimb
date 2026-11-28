@@ -103,6 +103,7 @@ describe('GymSheet words', () => {
   it('the Individual gym sheet still reads the tier territory', () => {
     const html = plain(render(null, 'individual'));
     expect(html).toContain('Core');
-    expect(html).toContain('holds the gym with');
+    expect(html).toContain('2 of 3 walls held on this band, 1 open.');
+    expect(html).not.toContain('holds');
   });
 });

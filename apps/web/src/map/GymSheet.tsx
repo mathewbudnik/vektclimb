@@ -10,7 +10,7 @@ import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
-import { areaRow, areaSentence, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
+import { areaRow, areaSentence, bandHeldLine, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -26,6 +26,12 @@ export function gymSheetRect([w, h]: [number, number]): Box {
 export function gymFreeRect([w, h]: [number, number]): Box {
   return isWide() ? [0, 64, w - PANEL_W, h - 40] : [0, 64, w, h * (1 - GYM_SHEET_FRAC)];
 }
+
+/** Walls held and walls in all, across areas: the numbers behind the Individual Map's band line. */
+const heldOf = (areas: { counts: Record<string, number>; open: number }[]): [number, number] => {
+  const held = areas.reduce((n, a) => n + Object.values(a.counts).reduce((m, c) => m + c, 0), 0);
+  return [held, held + areas.reduce((n, a) => n + a.open, 0)];
+};
 
 const INK = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]', k: '' } as const;
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
@@ -228,7 +234,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
           territory && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-                {firstDay ? `${firstDay.month} starts today, so every wall in ${tierName} is open. Send any ${firstDay.band} to take its wall.` : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
+                {firstDay ? `${firstDay.month} starts today, so every wall in ${tierName} is open. Send any ${firstDay.band} to take its wall.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
               </p>
             </Enter>
           )
@@ -250,19 +256,23 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
       ) : (
       <ul aria-label="Sections" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
         {(territory?.areas ?? []).map((a) => {
-          const r = areaRow(a, who);
-          const crew = a.holder !== null && sides[a.holder]?.crew ? { id: a.holder, name: sides[a.holder]!.name } : null;
+          // The Individual Map has no section holder: name and counts only, the same for everyone.
+          const individual = view === 'individual';
+          const r = areaRow(a, individual ? { sides, mine: null } : who);
+          const crew = !individual && a.holder !== null && sides[a.holder]?.crew ? { id: a.holder, name: sides[a.holder]!.name } : null;
           return (
             <Enter as="li" reduced={reduced} key={a.regionId} className="flex items-start border-t border-hair">
               <button type="button" data-area-row={a.regionId} onClick={() => onArea(a.regionId)} className="vekt-press flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="text-[16px] font-medium">{r.name}</span>
-                  <span data-holder className={`text-[14px] font-semibold ${INK[r.ink]}`}>
-                    {r.holder}
-                  </span>
+                  {!individual && (
+                    <span data-holder className={`text-[14px] font-semibold ${INK[r.ink]}`}>
+                      {r.holder}
+                    </span>
+                  )}
                 </span>
                 <span className="text-[13px] text-fg-muted tabular-nums">{r.counts}</span>
-                {r.tied && <span data-tied className="text-[13px] text-fg-muted">{r.tied}</span>}
+                {!individual && r.tied && <span data-tied className="text-[13px] text-fg-muted">{r.tied}</span>}
               </button>
               {/* Its own 44 px target beside the row's button, level with the holder's name. */}
               {crew && <ReportMenu target={{ type: 'crew', id: crew.id }} name={crew.name} className="-mr-3 -mt-0.5" />}
@@ -337,7 +347,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           area && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
               <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
-                <Parts parts={areaSentence(area, who)} />
+                {view === 'individual' ? bandHeldLine(...heldOf([area])) : <Parts parts={areaSentence(area, who)} />}
               </p>
             </Enter>
           )

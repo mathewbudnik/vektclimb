@@ -999,16 +999,18 @@ test('the Zones button opens the gym sheet: the sentence, one row per area, in p
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading')).toHaveText(gym.gym.name);
   await expect(sheet.locator('[data-month]')).toHaveText(/^Base, [A-Z][a-z]+$/);
-  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^Ana holds the gym with 6 walls to your crew's 5\. Two more walls takes it\. (\d+ days? left|Last day)\.$/);
+  // The Individual Map names no gym holder: how much of the band is held, and nothing else.
+  await expect(sheet.locator('[data-gym-line]')).toHaveText('14 of 25 walls held on this band, 11 open.');
+  await expect(sheet).not.toContainText('holds');
   await expect(sheet.locator('[data-area-row]')).toHaveCount(regionIds.length);
   const row = (id: string) => sheet.locator(`[data-area-row="${id}"]`);
   await expect(row(BIG)).toContainText('Zones 6–12');
-  await expect(row(BIG)).toContainText('Ana');
-  await expect(row(BIG)).toContainText('1 yours, 4 theirs, 2 open');
+  await expect(row(BIG)).toContainText('5 held, 2 open');
+  await expect(row(BIG)).not.toContainText('Ana');
   await expect(row('sst-r4488')).toContainText('Arch section');
-  await expect(row('sst-r4488')).toContainText('Your crew');
-  await expect(row('sst-r4490')).toContainText('Open');
-  await expect(row('sst-r4503')).toContainText('Tied, so it stays with Ana, who held it first');
+  await expect(row('sst-r4488')).not.toContainText('Your crew');
+  await expect(row('sst-r4490')).toContainText('open');
+  await expect(sheet.locator('[data-holder], [data-tied]')).toHaveCount(0); // no section has a holder here
   // It leaves the map in view: well under the wall sheet's share of a phone, a side panel on desktop.
   const vp = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
@@ -1083,7 +1085,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   await expect(sheet.locator('[data-sheet-view="gym"]')).toHaveCount(0);
   await expect(sheet.locator('[data-area-row]')).toHaveCount(0);
   await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12 section, 7 walls');
-  await expect(sheet.locator('[data-area-line]')).toHaveText('Ana holds it with 4 of 7 walls. Your crew has 1, and two are open.');
+  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 walls held on this band, 2 open.');
   await expect(sheet.locator('[data-area-wall]')).toHaveCount(wallsIn(BIG).length);
   // The walls outside the area drop to 32 %, the ones inside stay whole.
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('opacity', /^0\.32/);
@@ -1138,7 +1140,7 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await page.locator(`[data-area-wall="${arch.id}"]`).click();
   const wall = page.getByRole('dialog', { name: 'Arch' });
   await expect(wall).toBeVisible();
-  await expect(wall.locator('[data-area-line]')).toHaveText('Arch and three more: your crew holds 2 of 4 walls. This one is one of them.');
+  await expect(wall.locator('[data-area-line]')).toHaveText(''); // no section line on the Individual Map
   await page.keyboard.press('Escape');
   await expect(wall).toBeHidden();
   await expect(page.locator('[data-sheet-view="area"]')).toBeVisible();
@@ -1167,7 +1169,7 @@ test('the wall sheet names the area in its area line, and its race sentence does
   const wall = page.getByRole('dialog');
   await expect(wall.locator('[data-race]')).not.toContainText(/Held as part of|pooled/);
   await expect(wall.locator('[data-race]')).toContainText('Ana holds Zone 6 with 140');
-  await expect(wall.locator('[data-area-line]')).toHaveText('Zones 6–12: your crew holds 1 of 7 walls. This one would make 2.');
+  await expect(wall.locator('[data-area-line]')).toHaveText(''); // no section line on the Individual Map
 });
 
 test('signed out, the gym and area sheets use names only', async ({ page }) => {
@@ -1176,12 +1178,12 @@ test('signed out, the gym and area sheets use names only', async ({ page }) => {
   await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
-  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^Ana holds the gym with 6 walls to Low Tide's 5\./);
+  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^14 of 25 walls held on this band, 11 open\./);
   await expect(sheet).not.toContainText(/\byou(r)?\b/i);
   await expect(page.locator(`[data-area-row="${BIG}"]`)).toContainText('6 held'.slice(0, 0) + '5 held, 2 open');
   await page.locator(`[data-area-row="${BIG}"]`).click();
-  await expect(sheet.locator('[data-area-line]')).toHaveText('Ana holds it with 4 of 7 walls. Low Tide has 1, and two are open.');
-  await expect(sheet).not.toContainText(/\byou(r)?\b/i);
+  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 walls held on this band, 2 open.');
+  await expect(sheet).not.toContainText(/\byou(r)?\b|holds/i);
 });
 
 test('each section gets one badge: holder initials in their ink, the short name, who holds it in words; no wall tags until a section is picked', async ({ page }) => {
@@ -1290,15 +1292,16 @@ test('a territory message on the live socket updates the gym sheet and the area 
   await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const line = page.locator('[data-gym-line]');
-  await expect(line).toContainText("Ana holds the gym with 6 walls to your crew's 5.");
+  await expect(line).toHaveText('14 of 25 walls held on this band, 11 open.');
   const { territoryState } = await import('./areas.fixture');
   const next = territoryState();
   const t = next.territory[0]!;
-  t.areas.find((a) => a.regionId === BIG)!.holder = 'crew1';
-  t.gym = { ...t.gym, holder: 'crew1', counts: { crew1: 8, cA: 6, cB: 3 } };
+  const big = t.areas.find((a) => a.regionId === BIG)!;
+  big.counts = { ...(big.counts as Record<string, number>), crew1: (big.counts as Record<string, number>)['crew1']! + 2 }; // two open walls in Zones 6–12 get held
+  big.open -= 2;
   expect(ws).toBeDefined();
   ws!.send(JSON.stringify({ type: 'territory', ...next }));
-  await expect(line).toHaveText(/^Your crew holds the gym with 8 walls to Ana's 6\./);
+  await expect(line).toHaveText('16 of 25 walls held on this band, 9 open.');
 });
 
 // ----- final review fixes -----
