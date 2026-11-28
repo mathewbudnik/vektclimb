@@ -225,8 +225,8 @@ test.describe('?wall= on the map', () => {
     await page.goto(`/?gym=sst&wall=${encodeURIComponent(wall.id)}`);
     const replay = page.locator('[data-replay]');
     await expect(replay).toBeVisible();
-    await expect.poll(() => page.url()).not.toContain('wall=');
     await expect(page.getByRole('dialog')).toHaveCount(0); // held while the replay plays
+    await expect.poll(() => page.url()).not.toContain('wall=');
     await expect(replay).toHaveCount(0);
     const sheet = page.getByRole('dialog', { name: wall.name });
     const heading = sheet.getByRole('heading', { name: wall.name });
