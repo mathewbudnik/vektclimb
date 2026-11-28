@@ -19,7 +19,7 @@ import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
-import type { Viewer } from './print';
+import { individualInks, type MapView, type Viewer } from './print';
 import { takeLine } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
@@ -71,6 +71,8 @@ type Props = {
   /** Points one at-tier send is worth: sends shown are live points over this. */
   perSend: number;
   viewer: Viewer;
+  /** Crew (the default) or individual: the duel bar's colours and names. */
+  view?: MapView;
   /** The climb picked on this sheet: its tick lights on the wall. */
   picked: string | null;
   onPick: (climbId: string | null) => void;
@@ -90,8 +92,42 @@ const fmtDate = (ms: number) =>
 
 const INK_CLASS = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]' } as const;
 
-function SegmentDuel({ layer, viewer }: { layer: LayerStateDTO | undefined; viewer: Viewer }) {
+/** Individual view: the holder against the runner-up, each in their own ink and by name. */
+function InkDuel({ layer, viewer }: { layer: LayerStateDTO; viewer: Viewer }) {
+  const nameFor = useNameFor();
+  const blend = individualInks(layer, viewer);
+  if (!blend) return null;
+  const side = (userId: string) => {
+    const s = layer.standings.find((x) => x.userId === userId);
+    const shown = s?.displayName ?? (layer.holder?.userId === userId ? layer.holder.displayName : '');
+    return { name: nameFor(userId, shown), live: s?.live ?? 0 };
+  };
+  const a = side(blend.aUser);
+  const b = blend.bUser ? side(blend.bUser) : null;
+  const pct = b ? Math.round(blend.share * 100) : 100;
+  const label = (p: { name: string; live: number }, hex: string) => (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full border border-hair-strong" style={{ background: hex }} />
+      <span className="truncate">{`${p.name} · ${p.live}`}</span>
+    </span>
+  );
+  return (
+    <div data-segment-duel className="mt-2.5 space-y-1">
+      <div className="flex justify-between gap-3 text-[11px] font-semibold tabular-nums">
+        {label(a, blend.a)}
+        {b && blend.b && label(b, blend.b)}
+      </div>
+      <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair">
+        <div className="h-full transition-[width] duration-300" style={{ width: `${pct}%`, background: blend.a }} />
+        {b && blend.b && <div className="h-full transition-[width] duration-300" style={{ width: `${100 - pct}%`, background: blend.b }} />}
+      </div>
+    </div>
+  );
+}
+
+function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined; viewer: Viewer; view: MapView }) {
   if (!layer || layer.standings.length === 0) return null;
+  if (view === 'individual') return <InkDuel layer={layer} viewer={viewer} />;
   let yours = 0;
   let rivals = 0;
   for (const s of layer.standings) {
@@ -158,7 +194,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, takeArea, sideName, bounties, bands, perSend, viewer, picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, takeArea, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -221,6 +257,7 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, tak
         bands={bands}
         perSend={perSend}
         viewer={viewer}
+        view={view}
         picked={picked}
         onPick={onPick}
         onClose={onClose}
@@ -305,6 +342,7 @@ function SheetContent({
   bands,
   perSend,
   viewer,
+  view = 'crew',
   picked,
   onPick,
   onClose,
@@ -470,7 +508,7 @@ function SheetContent({
           <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
             {area?.line}
           </div>
-          <SegmentDuel layer={layer} viewer={viewer} />
+          <SegmentDuel layer={layer} viewer={viewer} view={view} />
         </div>
       </header>
 

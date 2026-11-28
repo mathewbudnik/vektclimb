@@ -1,7 +1,7 @@
 import type { GymPayload, GymSlug } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
@@ -25,7 +25,11 @@ import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
+import { IndividualKey } from '../map/IndividualKey';
+import { readMapView, writeMapView } from '../map/mapViewStorage';
+import type { MapView } from '../map/print';
 import { TierSelector } from '../map/TierSelector';
+import { ViewSwitch } from '../map/ViewSwitch';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
@@ -54,7 +58,17 @@ export const noRetryIfMissing = (failures: number, error: Error) => !(error inst
 
 export function MapScreen() {
   const { slug, info } = useGym();
-  const { view = 'crew' } = useSearch({ from: '/' });
+  const search = useSearch({ from: '/' });
+  const navigate = useNavigate();
+  // The URL wins; without one the remembered choice holds. Crew is the bare URL.
+  const view: MapView = search.view ?? readMapView();
+  const setView = useCallback(
+    (next: MapView) => {
+      writeMapView(next);
+      void navigate({ to: '/', search: next === 'individual' ? { view: 'individual' } : {}, replace: true });
+    },
+    [navigate],
+  );
   const qc = useQueryClient();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
   const live = useGymLive(slug);
@@ -342,8 +356,18 @@ export function MapScreen() {
           view={view}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
-          <div className="pointer-events-auto lg:max-w-[680px]">
-            <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
+          <div className="flex flex-col gap-2 lg:max-w-[680px]">
+            <div className="pointer-events-auto">
+              <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
+            </div>
+            <div className="pointer-events-auto self-start">
+              <ViewSwitch view={view} onChange={setView} />
+            </div>
+            {view === 'individual' && (
+              <div className="pointer-events-auto self-start">
+                <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} />
+              </div>
+            )}
           </div>
         </div>
         </div>
@@ -402,6 +426,7 @@ export function MapScreen() {
               bands={derived.bands}
               perSend={payload.gym.config.atTierPoints}
               viewer={viewer}
+              view={view}
               picked={picked}
               onPick={setPicked}
               onClose={close}

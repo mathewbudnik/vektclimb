@@ -8,6 +8,7 @@ import { waitForMapReady } from './ready';
 // The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
+const gymFixtureText = () => fixture;
 
 async function serveGym(page: Page, body = fixture) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body }));
@@ -975,7 +976,7 @@ test('the map screen carries no drafting chrome: plain tier names, no // and no 
   const region = page.locator('[data-map-region]');
   await expect(region).not.toContainText('//');
   await expect(page.locator('[data-readout]')).toHaveCount(0);
-  await expect(page.getByRole('radio')).toHaveText([/^Base\s*V/, /^Core\s*V/, /^Prime\s*V/, /^Apex\s*V/]);
+  await expect(page.getByRole('radiogroup', { name: 'Tier' }).getByRole('radio')).toHaveText([/^Base\s*V/, /^Core\s*V/, /^Prime\s*V/, /^Apex\s*V/]);
   const mono = await page.evaluate(() =>
     [...document.querySelectorAll('[data-map-region], [data-map-region] *')].filter((el) => /mono/i.test(getComputedStyle(el).fontFamily)).length,
   );
@@ -1436,8 +1437,8 @@ test('the tier selector is one tab stop, and the arrow keys move and select', as
   await serveGym(page);
   await page.goto('/');
   await waitForMapReady(page);
-  const radios = page.getByRole('radio');
-  const name = (t: string) => page.getByRole('radio', { name: new RegExp(`^${t}`) });
+  const radios = page.getByRole('radiogroup', { name: 'Tier' }).getByRole('radio');
+  const name = (t: string) => radios.filter({ hasText: new RegExp(`^${t}`) });
   await expect(radios).toHaveCount(4);
   await expect(name('Base')).toHaveAttribute('tabindex', '0');
   for (const t of ['Core', 'Prime', 'Apex']) await expect(name(t)).toHaveAttribute('tabindex', '-1');
@@ -1460,7 +1461,7 @@ test('the tier selector is one tab stop, and the arrow keys move and select', as
   await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', angle!);
   // And Tab leaves the group in one step.
   await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe('radio');
+  expect(await page.evaluate(() => document.activeElement?.closest('[role=radiogroup]')?.getAttribute('aria-label'))).not.toBe('Tier');
 });
 
 test('wide: tapping an area name with a wall sheet open glides to the area, and closing the wall re-frames that area', async ({ page }) => {
@@ -1571,6 +1572,79 @@ test.describe('individual view', () => {
     const lifted = page.locator(`[data-layer="lift"] [data-wall-id="${arch()}"]`);
     await expect(lifted).toHaveAttribute('data-ink-a', '#FF48B0');
     await expect(lifted.locator('[data-p="ind"]').first()).toHaveAttribute('mask', 'url(#ht-dots)');
+  });
+
+  test('switch flips to individual and back', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Individual' }).click();
+    await expect(page).toHaveURL(/view=individual/);
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    const key = page.locator('[data-individual-key]');
+    await expect(key).toContainText('Climbers on this tier');
+    await expect(key).toContainText('Ada');
+    await expect(key).toContainText('Bo');
+    await page.getByRole('radio', { name: 'Crew' }).click();
+    await expect(page).not.toHaveURL(/view=/);
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+    await expect(page.locator('[data-individual-key]')).toHaveCount(0);
+  });
+
+  test('the switch targets are at least 44px', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    for (const name of ['Crew', 'Individual']) {
+      const box = await page.getByRole('radio', { name, exact: true }).boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('choice is remembered', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    await page.getByRole('radio', { name: 'Individual' }).click();
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await page.goto('/');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(page.getByRole('radio', { name: 'Individual' })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('radio', { name: 'Crew' }).click();
+    await page.goto('/');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+  });
+
+  test('duel bar names both climbers', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const p = (await wallHitPoint(page, arch()))!;
+    await page.mouse.click(p.x, p.y);
+    const duel = page.locator('[data-segment-duel]');
+    await expect(duel).toContainText('Ada · 300');
+    await expect(duel).toContainText('Bo · 200');
+  });
+
+  test('TV stays crew', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
+    await page.addInitScript(() => localStorage.setItem('vekt:mapView', 'individual'));
+    await mockMap(page, blendLayers());
+    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ crews: [] }) }));
+    await page.goto('/tv/sst?view=individual');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+  });
+
+  test('?gym=memorial&view=individual opens Memorial City in individual view', async ({ page }) => {
+    const memorial = JSON.stringify({ ...JSON.parse(gymFixtureText()), gym: { ...JSON.parse(gymFixtureText()).gym, slug: 'memorial', name: 'Memorial City' } });
+    await page.route('**/api/gyms/memorial', (r) => r.fulfill({ contentType: 'application/json', body: memorial }));
+    await page.route('**/api/gyms/memorial/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: blendLayers(), asOf: Date.now() }) }));
+    await page.routeWebSocket('**/api/gyms/memorial/live', (ws) => ws.close());
+    await page.goto('/?gym=memorial&view=individual');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Memorial City');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
   });
 
   test('crew view is unchanged', async ({ page }) => {
