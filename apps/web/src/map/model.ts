@@ -66,8 +66,7 @@ export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO 
   if (wall.setStatus === 'stripped') return `${name}, stripped`;
   if (wall.setStatus === 'fresh') return `${name}, fresh set${wall.freshTarget ? `, ${wall.freshProgress} of ${wall.freshTarget}` : ''}`;
   if (!layer) return name;
-  const pooled = layer.unitKind === 'region' ? ' with its area' : '';
-  return `${name}, ${tier.toLowerCase()} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}${pooled}`;
+  return `${name}, ${tier.toLowerCase()} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}`;
 }
 
 /** Plan point (z = 0) under a map point: inverse of `projector` at the map's fixed angle. */

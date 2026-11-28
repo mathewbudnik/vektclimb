@@ -71,13 +71,12 @@ describe('territorySummary', () => {
     expect(run(layers, new Map([['gym:BASE:2026-10', 'crewA']])).gym.holder).toBe('crewB');
   });
 
-  it('a pooled wall counts for its region layer holder', () => {
+  it('a region layer holds nothing: walls count only for their own layer', () => {
     const t = run([layer('R1', 'ana')]);
     const a = t.areas.find((x) => x.regionId === 'R1')!;
-    expect(a.counts).toEqual({ crewA: 3 });
-    expect(a.holder).toBe('crewA');
-    expect(a.open).toBe(0);
-    expect(t.gym.counts).toEqual({ crewA: 3 });
+    expect(a.counts).toEqual({});
+    expect(a.holder).toBeNull();
+    expect(a.open).toBe(3);
   });
 
   it('a crewless player is a side of one', () => {

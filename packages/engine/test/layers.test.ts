@@ -215,7 +215,7 @@ describe('scoreLayers: stand-in tier', () => {
   const apexLayer = (ls: ReturnType<typeof run>) => [...ls.values()].find((l) => l.tier === 'APEX')!;
   it('an Apex player on an all-Prime wall: 100 a send, no warm-up cap', () => {
     const prime = [1, 2, 3, 4].map((i) => climb(`p${i}`, 'A', 6));
-    // No Apex climbs on A, so its Apex layer pools into area R (unchanged pooling).
+    // No Apex climbs on A, so A:APEX is its own layer, scored on the Prime climbs standing in.
     const l = run(prime.map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, prime).get('A:APEX')!;
     expect(l.standings[0]!.raw).toBe(400);
   });

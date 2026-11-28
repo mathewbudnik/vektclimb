@@ -170,7 +170,7 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
       </p>
     );
   }
-  const { parts } = raceSentence(named(layer), viewer, perSend, tier, area?.name);
+  const { parts } = raceSentence(named(layer), viewer, perSend, tier);
   return (
     <p data-race className="text-[15px] leading-[1.4] tabular-nums">
       {parts.map((p, i) => (

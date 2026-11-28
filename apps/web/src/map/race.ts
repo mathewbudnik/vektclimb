@@ -18,18 +18,15 @@ const plural = (n: number) => `${n} ${n === 1 ? 'send' : 'sends'}`;
 /**
  * The race in one sentence, as text and as parts: names and counts carry the ink of whoever they
  * belong to (cobalt you and your crew, vermilion anyone else). Signed out, the copy uses names only.
- * `region` names the pool when this layer stands in for a region.
  */
 export function raceSentence(
   layer: LayerStateDTO | undefined,
   viewer: Viewer,
   perSend: number,
   tier: TierName,
-  region?: string,
 ): { text: string; parts: RacePart[] } {
   const parts: RacePart[] = [];
   const add = (t: string, ink?: 'c' | 'v') => parts.push(ink ? { t, ink } : { t });
-  if (layer?.unitKind === 'region') add(`Held as part of ${region ?? 'its area'}. `);
 
   const holder = layer?.holder;
   if (!layer || !holder) {

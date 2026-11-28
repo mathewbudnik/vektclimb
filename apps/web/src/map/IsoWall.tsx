@@ -150,7 +150,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       {...(base && {
         role: 'button',
         tabIndex: 0,
-        'aria-label': `${wall.name}, ${live} ${tier} climbs${wall.setStatus === 'turf' && layer ? `, ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}${layer.unitKind === 'region' ? ', pooled with its region' : ''}` : ''}`,
+        'aria-label': `${wall.name}, ${live} ${tier} climbs${wall.setStatus === 'turf' && layer ? `, ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}` : ''}`,
       })}
       className={base ? 'map-wall' : undefined}
     >

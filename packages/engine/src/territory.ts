@@ -51,10 +51,9 @@ export function territorySummary(args: {
 }): Territory {
   const { layers, walls, regions, sideOf, prev, tier, month, monthEndsAt } = args;
   const layerOf = new Map(layers.filter((l) => l.tier === tier).map((l) => [l.unit, l]));
-  const regionOf = new Map(walls.map((w) => [w.id, w.regionId]));
 
   const heldBy = (wallId: string): Held | null => {
-    const l = layerOf.get(wallId) ?? (regionOf.get(wallId) ? layerOf.get(regionOf.get(wallId)!) : undefined);
+    const l = layerOf.get(wallId);
     if (!l?.holder) return null;
     const at = l.standings.find((s) => s.userId === l.holder)?.reachedAt ?? Infinity;
     return { side: sideOf(l.holder), at };

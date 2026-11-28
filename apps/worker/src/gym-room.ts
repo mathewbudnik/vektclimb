@@ -11,7 +11,7 @@ import { currentPlacement, nextPlacement, placementSends } from './placement';
 
 const ALARM_MS = 15 * 60_000;
 /** Bump when the saved territory's shape changes (2: areas carry `ranked`), so old saves rebuild on load. */
-const TERRITORY_FORMAT = 2;
+const TERRITORY_FORMAT = 3;
 const MAX_SOCKETS = 500;
 const STANDINGS_SHOWN = 5;
 const CREWS_TTL_MS = 60_000;
@@ -298,14 +298,14 @@ export class GymRoom extends DurableObject<Env> {
     await this.storage.put('t', this.territory);
   }
 
-  private toDto(l: LayerState, wallIds: Set<string>): LayerStateDTO {
+  private toDto(l: LayerState): LayerStateDTO {
     const name = (id: string) => this.names.get(id) ?? '';
     const ink = (id: string) => this.inks.get(id) ?? null;
     const holder = l.holder ? { userId: l.holder, displayName: name(l.holder), ink: ink(l.holder) } : null;
     return {
       key: l.key,
       unit: l.unit,
-      unitKind: wallIds.has(l.unit) ? 'wall' : 'region',
+      unitKind: 'wall',
       tier: l.tier,
       holder,
       heldPct: Math.round(l.heldPct * 1000) / 1000,
@@ -386,8 +386,7 @@ export class GymRoom extends DurableObject<Env> {
     if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null; // expired: cold, so the recount below isn't skipped
     const scored = scoreLayers({ ascents: [...x.ascents.values()], climbs: x.climbs, walls: x.walls, cfg: x.cfg, now, turfStartAt: x.turfStartAt });
     await this.fillNames([...scored.values()].flatMap((l) => l.standings.slice(0, STANDINGS_SHOWN).map((s) => s.userId)));
-    const wallIds = new Set(x.walls.map((w) => w.id));
-    const next = new Map([...scored.values()].map((l) => [l.key as string, this.toDto(l, wallIds)]));
+    const next = new Map([...scored.values()].map((l) => [l.key as string, this.toDto(l)]));
 
     const diffs: LayerDiff[] = [];
     for (const [key, after] of next) {
@@ -565,11 +564,9 @@ export class GymRoom extends DurableObject<Env> {
       await this.load();
       const { x, ascents, scored, crewOf, sideOf } = await this.standingsAt(endsAt);
       const layerOf = new Map([...scored.values()].map((l) => [`${l.unit}|${l.tier}`, l]));
-      const regionOf = new Map(x.walls.map((w) => [w.id, w.regionId]));
       const out: Array<{ bountyId: string; userId: string }> = [];
       for (const h of holds) {
-        // A thin wall is scored as part of its region, as territorySummary reads it.
-        const holder = (layerOf.get(`${h.wallId}|${h.tier}`) ?? layerOf.get(`${regionOf.get(h.wallId)}|${h.tier}`))?.holder;
+        const holder = layerOf.get(`${h.wallId}|${h.tier}`)?.holder;
         if (!holder) continue;
         const sent = new Set(
           ascents.filter((a) => a.wallId === h.wallId && a.tierAtSend === h.tier && a.effectiveAt >= weekStart).map((a) => a.userId),

@@ -409,6 +409,16 @@ describe('GymRoom territory', () => {
     expect((a as unknown as { ranked: string[] }).ranked).toEqual(want);
   });
 
+  it('a saved territory with tf 2 is rebuilt on load', async () => {
+    twoWallArea();
+    const first = room();
+    await send(first, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    // What a room saved while layers were still pooled by region looks like.
+    storage.data.set('tf', 2);
+    await base(room());
+    expect(storage.data.get('tf')).toBe(3);
+  });
+
   it('counts a crew as one side, named by the crew', async () => {
     twoWallArea();
     db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);

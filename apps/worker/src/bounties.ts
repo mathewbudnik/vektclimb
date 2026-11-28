@@ -33,18 +33,14 @@ async function voidGone(db: D1Database, gymId: string, weekStart: number, now: n
     .run();
 }
 
-/**
- * One hold candidate per live wall and tier. A thin wall is scored as part of its region, so a wall with no layer of
- * its own takes its region's (the same fallback holdBountiesAt uses when it pays out).
- */
+/** One hold candidate per live wall and tier, from the wall's own layer. */
 function wallLayers(layers: LayerStateDTO[], walls: Array<{ id: string; region_id: string | null }>) {
-  const byKey = new Map(layers.map((l) => [`${l.unitKind}|${l.unit}|${l.tier}`, l]));
+  const byKey = new Map(layers.map((l) => [`${l.unit}|${l.tier}`, l]));
   const tiers = [...new Set(layers.map((l) => l.tier))];
   const regionOf = new Map(walls.map((w) => [w.id, w.region_id]));
   return [...regionOf.keys()].flatMap((wallId) =>
     tiers.flatMap((tier) => {
-      const region = regionOf.get(wallId);
-      const l = byKey.get(`wall|${wallId}|${tier}`) ?? (region ? byKey.get(`region|${region}|${tier}`) : undefined);
+      const l = byKey.get(`${wallId}|${tier}`);
       return l ? [{ wallId, tier, holder: l.holder?.userId ?? null, top: l.standings[0]?.live ?? 0, second: l.standings[1]?.live ?? 0 }] : [];
     }),
   );

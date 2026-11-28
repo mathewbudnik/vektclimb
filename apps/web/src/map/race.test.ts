@@ -61,9 +61,10 @@ describe('raceSentence', () => {
     expect(raceSentence(layer([]), ME, 100, 'CORE').text).toBe('Nobody holds it yet in Tier 2. One send takes it.');
   });
 
-  it('a pooled wall says whose pool it is in, and uses the region layer', () => {
-    const s = raceSentence(layer([who('ana', 'Ana', 500), who('me', 'Me', 300)], { unitKind: 'region' }), ME, 100, 'CORE', 'Middle island');
-    expect(s.text).toBe('Held as part of Middle island. Ana holds it with 5 sends. You have 3; three more takes it, since a tie stays with Ana.');
+  it('no wall sentence mentions its area, even for an old region-kind payload', () => {
+    const s = raceSentence(layer([who('ana', 'Ana', 500), who('me', 'Me', 300)], { unitKind: 'region' }), ME, 100, 'CORE');
+    expect(s.text).not.toMatch(/part of|with its area|pooled/);
+    expect(s.text).toBe('Ana holds it with 5 sends. You have 3; three more takes it, since a tie stays with Ana.');
   });
 
   it('1 to 12 are words in the "more" clause, 13 and up are digits, one send is singular', () => {

@@ -143,9 +143,9 @@ describe('what the labels say', () => {
     expect(out.filter((l) => l.mode === 'tag').every((l) => l.text.length <= 5)).toBe(true);
   });
 
-  it('a selected pooled member reads as pooled, beside the region tag', () => {
+  it('a selected wall in an old region-kind layer reads without any pooled copy', () => {
     const out = place([1920, 1080], false, wallId('Zone 9'));
-    expect(out.filter((l) => l.mode === 'focus').map((l) => l.text)).toEqual(['Zone 9, base 60% held with its area']);
+    expect(out.filter((l) => l.mode === 'focus').map((l) => l.text)).toEqual(['Zone 9, base 60% held']);
   });
 });
 
