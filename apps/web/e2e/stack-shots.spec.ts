@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload, LayerStateDTO } from '@vekt/shared';
+import { board, rows } from './fixtures/league';
 
 // STACK checkpoint screenshots from mocked data. Opt-in: SHOTS=1 npx playwright test stack-shots
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -23,9 +24,15 @@ const LAYERS = [
 async function open(page: Page, signedIn: boolean) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: LAYERS, asOf: Date.now() }) }));
+  await page.route('**/api/gyms/sst/league*', (r) => {
+    const floor = new URL(r.request().url()).searchParams.get('floor');
+    const b = floor === '3' ? board({ floor: 3, rows: rows(8, null), up: 2, down: 2 }) : board();
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify(b) });
+  });
   await page.route('**/api/me?gym=*', (r) => signedIn ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }) : r.fulfill({ status: 401, body: '{}' }));
   await page.goto('/stack');
   await page.locator('[data-plane]').first().waitFor();
+  await page.locator('[data-board] [data-row]').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(700);
 }
@@ -36,11 +43,10 @@ const shot = async (page: Page, name: string) => {
 
 test('shot signed in with layers', async ({ page }) => { await open(page, true); await shot(page, 'signed-in'); });
 test('shot signed out', async ({ page }) => { await open(page, false); await shot(page, 'signed-out'); });
-test('shot CORE focused', async ({ page }) => {
+test('shot another floor picked', async ({ page }) => {
   await open(page, true);
-  await page.locator('[data-plane="BASE"] [data-hit]').click();
-  await page.waitForTimeout(500);
-  await page.locator('[data-plane="CORE"] [data-hit]').click();
+  await page.locator('[data-plane="3"] [data-hit]').click();
+  await page.getByRole('heading', { name: 'Platinum', exact: true }).waitFor();
   await page.waitForTimeout(600);
-  await shot(page, 'core-focused');
+  await shot(page, 'floor-picked');
 });
