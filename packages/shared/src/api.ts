@@ -1,6 +1,7 @@
 // API contracts shared by the worker (validation) and the web app (types).
 import { z } from 'zod';
 import { isGymSlug, type GymSlug } from './gyms';
+import { InkIdSchema } from './inks';
 import { LOG_MAX_SENDS } from './limits';
 import { SCOUT_CAP } from './scout';
 import { STYLE_IDS } from './styles';
@@ -127,12 +128,15 @@ export const LayerStateSchema = z.object({
   unit: z.string(),
   unitKind: z.enum(['wall', 'region']),
   tier: TierSchema,
-  holder: z.object({ userId: z.string(), displayName: z.string() }).nullable(),
+  /** `ink`: missing = an older server sent none; null = the climber is hidden. */
+  holder: z.object({ userId: z.string(), displayName: z.string(), ink: InkIdSchema.nullable().optional() }).nullable(),
   heldPct: z.number(),
   contested: z.boolean(),
   fading: z.boolean(),
   /** Top 5 by live points. */
-  standings: z.array(z.object({ userId: z.string(), displayName: z.string(), live: z.number() })),
+  standings: z.array(
+    z.object({ userId: z.string(), displayName: z.string(), live: z.number(), ink: InkIdSchema.nullable().optional() }),
+  ),
 });
 
 /**
@@ -219,6 +223,8 @@ export const MeSchema = z.object({
   tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
   kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
   crewId: z.string().nullable(),
+  /** The ink the climber picked for the map; null if not picked. */
+  ink: InkIdSchema.nullable().default(null),
   /** false = private mode: strangers see "A climber" instead of the display name. */
   showName: z.boolean().default(true),
   /** Set while a deleted account can still be restored (30 days); the app then shows only the Restore screen. */

@@ -67,6 +67,7 @@ meRoutes.get('/', async (c) => {
     tier: tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE', provisional: true },
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
+    ink: null, // no ink is stored yet
     showName: privacy?.show_name !== 0,
     deletedAt: u.deletedAt,
     // Only asked for once the name can be saved: a suspended player keeps the generated name until then.
