@@ -108,13 +108,14 @@ Rejected earlier in this conversation:
   - This is the 11-23 simulation's chosen rule. It lets a small, keen crew keep contributing after ticking everything at its grade.
 - **A crew's raw score in a section** = the sum of every member's live points (fade applied) on the current sets of that section's walls, across all bands, plus their repeat points.
   - A climber who changed band mid-set has points under two bands on the same wall. Both count, because each send still counts once. *Claude's call.*
-- **The adjusted score** comes from two passes, computed fresh each time. It uses no stored history, so a rebuild, a replay of a past week and the simulation all give the same answer. *Claude's call.*
-  1. Rank every section by raw score. That gives each crew a provisional count of sections, n.
-  2. Adjusted score = raw ÷ n, with n at least 1. Rank again on adjusted scores.
-  - The holder is the crew with the highest adjusted score.
+- **The adjusted score** is handed out one section at a time, computed fresh each time. It uses no stored history, so a rebuild, a replay of a past week and the simulation all give the same answer. *Claude's call, revised 2026-11-28.*
+  1. Every crew starts holding 0 sections. A crew's quotient in a section = raw ÷ (sections it holds so far + 1).
+  2. Of the sections still open, the crew with the highest quotient anywhere takes that section. Repeat until no open section has a crew with raw above 0.
+  - The holder is the crew that took the section. Its adjusted score there is raw ÷ the sections it ends up holding; a challenger's is raw ÷ (its sections + 1), what it would score if it took this one.
   - Ties stay with the holder from the previous recompute, the one piece of state, as walls already do.
+  - Why not two passes (the first draft): the crew leading everywhere got the biggest divisor and lost every section. With 8 climbers against two crews of 3 at even output, it held 0 of 6. One-at-a-time gives it 4 of 6, so it's trimmed, not inverted. The 11-23 simulation's lagged divisor (yesterday's count) flips the whole board between recomputes in that case, because GymRoom recomputes on every send.
 - **Climbers without a crew** count as a crew of one, as they do today.
-- **Contested section:** the runner-up crew's adjusted score is within 100 points of the holder's, and that crew sent in the section in the last 48 hours. Same idea as a contested wall.
+- **Contested section:** the runner-up crew's adjusted score (raw ÷ its sections + 1) is within 100 points of the holder's, and that crew sent in the section in the last 48 hours. Same idea as a contested wall.
 - **The gym title:** the crew holding the most sections at the end of the calendar month holds the gym for the next month. Ties stay with the holder.
   - This is the only monthly clock left.
   - It drops the rules spec's "4 of 6": with a divisor in place, "most sections" can always be decided. *Claude's call.*
