@@ -1,0 +1,155 @@
+// The player's inbox items, derived at read time from tables that already exist (lost walls, new sets,
+// finished league weeks, crewmates' counting sends). Shared by GET /api/me/inbox and the push sweep,
+// so a push always reads exactly like its inbox row.
+// Lost walls, new sets and crew sends span every gym; league weeks follow `leagueGyms`.
+import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, type InboxItem } from '@vekt/shared';
+import { namesSeenBy } from '../names';
+import { unitNames } from '../routes/crew';
+
+const DAY_MS = 86_400_000;
+
+/** An inbox item plus what the push sweep needs: its gym, the lost unit (wall_taken only) and whether someone took it. */
+export type SourcedItem = InboxItem & { gymSlug: string; wallId: string | null; hasTaker: boolean };
+
+export type InboxOptions = {
+  since: number;
+  now: number;
+  /** Titles name any gym other than this one. */
+  selectedGym: string;
+  /** 'selected': league weeks at `selectedGym` only (the route); 'all': every gym (the push sweep). */
+  leagueGyms: 'selected' | 'all';
+  limit: number;
+};
+
+const ordinal = (n: number) => {
+  const r = n % 100;
+  if (r >= 11 && r <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+};
+const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+
+type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
+type SetRow = { id: string; wall: string; at: number; open: number; slug: string };
+type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null; slug: string };
+type SendRow = { id: string; who_id: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
+
+/** " at Memorial City" for a gym other than the selected one; nothing for the selected gym. */
+const atGym = (slug: string, selected: string) => (slug === selected || !isGymSlug(slug) ? '' : ` at ${gymInfo(slug).name}`);
+
+/** Newest first, at most `limit`. */
+export async function inboxItems(db: D1Database, playerId: string, opts: InboxOptions): Promise<SourcedItem[]> {
+  const { since, now, selectedGym, leagueGyms, limit } = opts;
+  const { results: gymRows } = await db.prepare('SELECT id FROM gyms').all<{ id: string }>();
+
+  const [lost, sets, league, sends, units] = await Promise.all([
+    db
+      .prepare(
+        `SELECT e.id, e.unit, e.tier, e.at, e.prev_user_id, g.slug AS slug
+         FROM layer_events e JOIN gyms g ON g.id = e.gym_id
+         WHERE e.user_id = ? AND e.type = 'lost' AND e.at > ? ORDER BY e.at DESC LIMIT ?`,
+      )
+      .bind(playerId, since, limit)
+      .all<LostRow>(),
+    db
+      .prepare(
+        `SELECT s.id, w.name AS wall, s.started_at AS at, g.slug AS slug,
+           (SELECT count(*) FROM climbs c
+            WHERE c.set_id = s.id AND c.removed_at IS NULL AND c.scout_locked_at IS NULL
+              AND (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) < ?
+              AND NOT EXISTS (SELECT 1 FROM climb_scouts mine WHERE mine.climb_id = c.id AND mine.user_id = ?)) AS open
+         FROM sets s JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
+         WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ? UNION SELECT id FROM gyms WHERE slug = COALESCE((SELECT home_gym_id FROM players WHERE id = ?), ?)) AND s.ended_at IS NULL AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
+      )
+      .bind(SCOUT_CAP, playerId, playerId, playerId, DEFAULT_GYM, since, now, limit)
+      .all<SetRow>(),
+    // A week row closes 7 days after it starts; only rows closed inside the window count.
+    db
+      .prepare(
+        `SELECT lm.week_start, lm.floor, lm.result, lm.final_rank, g.slug AS slug
+         FROM league_members lm JOIN gyms g ON g.id = lm.gym_id
+         WHERE (?1 = 'all' OR g.slug = ?2) AND lm.user_id = ?3 AND lm.result IS NOT NULL AND lm.week_start + ?4 > ?5
+         ORDER BY lm.week_start DESC LIMIT ?6`,
+      )
+      .bind(leagueGyms, selectedGym, playerId, 7 * DAY_MS, since, limit)
+      .all<LeagueRow>(),
+    db
+      .prepare(
+        `SELECT a.id, m.user_id AS who_id, c.grade_label AS label, c.hold_color AS color, a.logged_at AS at,
+                a.is_flash AS flash, w.name AS wall, g.slug AS slug
+         FROM crew_members mine
+         JOIN crew_members m ON m.crew_id = mine.crew_id AND m.user_id != mine.user_id
+         JOIN players p ON p.id = m.user_id
+         JOIN ascents a ON a.user_id = m.user_id
+         JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
+         WHERE mine.user_id = ?1 AND a.is_repeat = 0 AND a.counts_for_territory = 1
+           AND (a.hold_until IS NULL OR a.hold_until <= ?2) AND a.logged_at > ?3 AND a.logged_at <= ?2
+           -- A crewmate either one blocked stays in the crew, but their sends leave this inbox.
+           AND m.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+         ORDER BY a.logged_at DESC LIMIT ?4`,
+      )
+      .bind(playerId, now, since, limit)
+      .all<SendRow>(),
+    Promise.all(gymRows.map((g) => unitNames(db, g.id))).then((maps) => new Map(maps.flatMap((m) => [...m]))),
+  ]);
+
+  // Crewmates' sends and takes read their real name even when private; strangers read as in public.
+  const names = await namesSeenBy(db, playerId, [
+    ...lost.results.flatMap((r) => (r.prev_user_id ? [r.prev_user_id] : [])),
+    ...sends.results.map((r) => r.who_id),
+  ]);
+  const plain = { wallId: null, hasTaker: false };
+  const items: SourcedItem[] = [
+    ...lost.results.flatMap((r): SourcedItem[] => {
+      const wall = units.get(r.unit);
+      const tier = TierSchema.safeParse(r.tier);
+      if (!wall) return [];
+      return [{
+        id: `lost:${r.id}`,
+        kind: 'wall_taken',
+        at: r.at,
+        title: `${r.prev_user_id ? `${names.get(r.prev_user_id)} took ${wall}` : `You lost ${wall}`}${atGym(r.slug, selectedGym)}`,
+        detail: tier.success ? cap(tier.data) : null,
+        wall,
+        gymSlug: r.slug,
+        wallId: r.unit,
+        hasTaker: r.prev_user_id != null,
+      }];
+    }),
+    ...sets.results.map((r): SourcedItem => ({
+      id: `set:${r.id}`,
+      kind: 'new_set',
+      at: r.at,
+      title: `New set on ${r.wall}`,
+      detail: r.open > 0 ? `${r.open} ${r.open === 1 ? 'climb' : 'climbs'} to scout` : null,
+      wall: r.wall,
+      gymSlug: r.slug,
+      ...plain,
+    })),
+    ...league.results.map((r): SourcedItem => {
+      const to = divisionMeta(r.floor + (r.result === 'up' ? 1 : r.result === 'down' ? -1 : 0)).name;
+      return {
+        id: `league:${r.week_start}`,
+        kind: 'league_week',
+        at: r.week_start + 7 * DAY_MS,
+        title: `${r.final_rank ? `Week ended: you finished ${ordinal(r.final_rank)}` : 'Week ended'}${atGym(r.slug, selectedGym)}`,
+        detail: r.result === 'up' ? `Promoted to ${to}` : r.result === 'down' ? `Moved down to ${to}` : `Stayed in ${to}`,
+        gymSlug: r.slug,
+        ...plain,
+      };
+    }),
+    ...sends.results.map((r): SourcedItem => {
+      const what = [r.label, holdName(r.color)].filter(Boolean).join(' ');
+      return {
+        id: `send:${r.id}`,
+        kind: 'crew_send',
+        at: r.at,
+        title: `${names.get(r.who_id)} ${r.flash ? 'flashed' : 'sent'} ${what} on ${r.wall}${atGym(r.slug, selectedGym)}`,
+        detail: null,
+        wall: r.wall,
+        gymSlug: r.slug,
+        ...plain,
+      };
+    }),
+  ];
+  return items.sort((a, b) => b.at - a.at).slice(0, limit);
+}
