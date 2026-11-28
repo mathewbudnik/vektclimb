@@ -107,7 +107,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
   return (
     <div className="flex flex-col gap-3" data-board>
       <div
-        className="flex items-center justify-between gap-3 rounded-2xl p-3.5"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl p-3.5"
         style={{
           ...divisionFrameStyle(meta, 1.5),
           color: meta.dark ? '#F5F4FA' : 'var(--fg)',
@@ -123,7 +123,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
           </div>
         </div>
         {week === 'this' && (
-          <span data-countdown className="shrink-0 text-[14px] font-semibold tabular-nums" style={{ opacity: 0.88 }}>
+          <span data-countdown className="ml-auto shrink-0 text-[14px] font-semibold tabular-nums" style={{ opacity: 0.88 }}>
             {countdown(left)}
           </span>
         )}
