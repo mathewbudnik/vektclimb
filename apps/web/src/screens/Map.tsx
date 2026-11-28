@@ -94,14 +94,22 @@ export function MapScreen() {
   }, [myTier]);
   const [selected, setSelected] = useState<string | null>(null);
   // A push about one wall opens the map at `?wall=<id>`: open that wall's sheet once, then take the param off the URL.
+  // A since-last-visit replay goes first: the sheet waits until it has ended, so the replay never plays over it.
   const router = useRouter();
   const wallParam = useRouterState({ select: (s) => wallFromSearch(s.location.search) });
+  const [heldWall, setHeldWall] = useState<string | null>(null);
+  const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
     if (!wallParam || !gym.data) return;
-    if (gym.data.walls.some((w) => w.id === wallParam)) setSelected(wallParam);
+    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall(wallParam);
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
   }, [wallParam, gym.data, router]);
+  useEffect(() => {
+    if (!heldWall || replayQuietFor !== slug) return;
+    setSelected(heldWall);
+    setHeldWall(null);
+  }, [heldWall, replayQuietFor, slug]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
   const [area, setAreaState] = useState<string | null>(null);
   // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
@@ -391,7 +399,7 @@ export function MapScreen() {
           </div>
         </div>
         </div>
-        <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} />
+        <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} onQuiet={setReplayQuietFor} />
         <AnimatePresence>
           {!wall && !zonesOpen && (live.territory || offline) && (
             <motion.button
