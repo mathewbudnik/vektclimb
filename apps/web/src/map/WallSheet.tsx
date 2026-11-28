@@ -512,7 +512,7 @@ function SheetContent({
                     <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
                       {name}
                     </span>
-                    <span className="text-[13px] text-fg-muted">{wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date'}</span>
+                    <span className="text-[13px] text-fg-muted">{setLine}</span>
                   </span>
                   <span className="text-[13px] text-fg-muted">
                     {bounty && (
@@ -527,13 +527,7 @@ function SheetContent({
                         <span data-climb-fa className="font-semibold">FA open</span>{' · '}
                       </>
                     )}
-                    {scoutLine ? (
-                      <>
-                        <span data-climb-scout>{scoutLine}</span> · {setLine}
-                      </>
-                    ) : (
-                      setLine
-                    )}
+                    {scoutLine && <span data-climb-scout>{scoutLine}</span>}
                   </span>
                 </button>
                 {saved && state === 'idle' ? (
