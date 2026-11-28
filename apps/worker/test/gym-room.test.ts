@@ -3,7 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
-import { defaultInk, type LiveMessage } from '@vekt/shared';
+import { CREW_MAX_MEMBERS, defaultInk, type LiveMessage } from '@vekt/shared';
 import { GymRoom } from '../src/gym-room';
 import type { Env } from '../src/index';
 import { d1, migratedDb } from './d1';
@@ -409,6 +409,16 @@ describe('GymRoom territory', () => {
     expect((a as unknown as { ranked: string[] }).ranked).toEqual(want);
   });
 
+  it('a saved territory with tf 2 is rebuilt on load', async () => {
+    twoWallArea();
+    const first = room();
+    await send(first, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    // What a room saved while layers were still pooled by region looks like.
+    storage.data.set('tf', 2);
+    await base(room());
+    expect(storage.data.get('tf')).toBe(3);
+  });
+
   it('counts a crew as one side, named by the crew', async () => {
     twoWallArea();
     db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
@@ -417,7 +427,111 @@ describe('GymRoom territory', () => {
     await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
     const t = await base(r);
     expect(area(t)).toMatchObject({ holder: 'c1', counts: { c1: 2 } });
-    expect((await r.getState()).sides!.c1).toEqual({ name: 'Low Tide', crew: true });
+    expect((await r.getState()).sides!.c1).toEqual({ name: 'Low Tide', crew: true, ink: null });
+  });
+
+  it('state carries a crewMap: a section held by a crew, with its name and the crew\'s ink in sides', async () => {
+    twoWallArea();
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at, ink) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0}, 'teal')`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    const r = room();
+    await send(r, [asc('1', 'ub', 'x', 's3', 'w3'), asc('2', 'ua', 'a')]);
+    const state = await r.getState();
+    const sec = state.crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    expect(sec).toMatchObject({ name: 'Middle island', holder: 'c1', contested: false });
+    expect(sec.standings[0]).toMatchObject({ side: 'c1', held: 1 });
+    expect(sec.contributions.map((c) => c.displayName).sort()).toEqual(['Ada', 'Bo']);
+    expect(sec.contributions.every((c) => c.side === 'c1' && c.points > 0)).toBe(true);
+    expect(state.crewMap!.gym.holder).toBe('c1');
+    expect(state.sides!.c1).toEqual({ name: 'Low Tide', crew: true, ink: 'teal' });
+  });
+
+  it('a crew ink picked while the room is live reaches the territory through forgetNames', async () => {
+    twoWallArea();
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0})`);
+    const r = room();
+    await send(r, [asc('2', 'ua', 'a')]);
+    expect((await r.getState()).sides!.c1!.ink).toBeNull();
+    db.exec(`update crews set ink = 'orange' where id = 'c1'`);
+    await r.forgetNames(['ua'], 'sst');
+    expect((await r.getState()).sides!.c1!.ink).toBe('orange');
+  });
+
+  it('a section with more sides than STANDINGS_SHOWN sends only the top rows, holder first', async () => {
+    twoWallArea();
+    const ids = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'];
+    for (const id of ids) db.exec(`insert into players (id, display_name) values ('${id}', '${id}')`);
+    const r = room();
+    // u1 sends one climb, u2 two, ... u7 seven distinct sends on the same wall: more sides than rows shown.
+    const climbs = ['a', 'b', 'c', 'd'];
+    let n = 0;
+    const list = ids.flatMap((id, i) => Array.from({ length: Math.min(i + 1, 4) }, (_, k) => asc(`m${++n}`, id, climbs[k]!)));
+    await send(r, list);
+    const sec = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    expect(sec.standings).toHaveLength(5);
+    expect(sec.holder).toBe(sec.standings[0]!.side);
+    const adj = sec.standings.map((s) => s.adjusted);
+    expect(adj).toEqual([...adj].sort((a, b) => b - a));
+    expect(Object.keys((await r.getState()).crewMap!.gym.counts).length).toBeGreaterThan(0);
+  });
+
+  it('sides holds only the sides the capped standings show', async () => {
+    twoWallArea();
+    const ids = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'];
+    for (const id of ids) db.exec(`insert into players (id, display_name) values ('${id}', '${id}')`);
+    const r = room();
+    const climbs = ['a', 'b', 'c', 'd'];
+    let n = 0;
+    await send(r, ids.flatMap((id, i) => Array.from({ length: Math.min(i + 1, 4) }, (_, k) => asc(`m${++n}`, id, climbs[k]!))));
+    const state = await r.getState();
+    const sec = state.crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    const shown = new Set(sec.standings.map((s) => s.side));
+    expect(shown.size).toBe(5);
+    expect(['u1', 'u2'].filter((u) => state.sides![u] !== undefined && !shown.has(u))).toEqual([]);
+    for (const u of ids.filter((u) => !shown.has(u))) expect(state.sides![u]).toBeUndefined();
+  });
+
+  it('contributions are capped per crew: a crew behind the leader still lists its members', async () => {
+    twoWallArea();
+    const mem = (c: string, n: number) => Array.from({ length: n }, (_, i) => `${c}${i}`);
+    const lead = mem('L', CREW_MAX_MEMBERS + 2);
+    const back = mem('B', 2);
+    for (const id of [...lead, ...back]) db.exec(`insert into players (id, display_name) values ('${id}', '${id}')`);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cL', 'sst', 'Lead', 'LLL234', 'L0', ${T0}), ('cB', 'sst', 'Back', 'BBB234', 'B0', ${T0})`);
+    for (const id of lead) db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cL', '${id}', ${T0})`);
+    for (const id of back) db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cB', '${id}', ${T0})`);
+    const r = room();
+    const climbs = ['a', 'b', 'c', 'd'];
+    let n = 0;
+    // Everyone sends all four climbs on the same wall; the lead crew's members each send more first-send points via spread over wall w3 too.
+    const list = [...lead.flatMap((id) => climbs.map((c) => asc(`m${++n}`, id, c))), ...back.map((id) => asc(`m${++n}`, id, 'a'))];
+    await send(r, list);
+    const sec = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    expect(sec.contributions.filter((c) => c.side === 'cL')).toHaveLength(CREW_MAX_MEMBERS);
+    expect(sec.contributions.filter((c) => c.side === 'cB').length).toBeGreaterThan(0);
+  });
+
+  it('logging only a repeat updates the crew map\'s repeat score', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const before = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!.standings.find((s) => s.side === 'ua')!;
+    expect(before.repeat).toBe(0);
+    const rep = { ...asc('2', 'ua', 'a'), isRepeat: true, effectiveAt: Date.now() - HOUR / 2 };
+    insertAscent(rep);
+    db.exec(`update ascents set is_repeat = 1 where id = '2'`);
+    await r.applyAscents([rep]);
+    const after = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!.standings.find((s) => s.side === 'ua')!;
+    expect(after.repeat).toBeGreaterThan(0);
+  });
+
+  it('a crewless climber\'s side carries their own ink', async () => {
+    twoWallArea();
+    db.exec(`update players set ink = 'pink' where id = 'ua'`);
+    const r = room();
+    await send(r, [asc('2', 'ua', 'a')]);
+    expect((await r.getState()).sides!.ua).toMatchObject({ name: 'Ada', crew: false, ink: 'pink' });
   });
 
   it('counts a crew founded at another gym as one side here', async () => {
@@ -525,7 +639,7 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
   ];
   const pay = (p: Array<{ userId: string; place: number; xp: number }>) => p.map(({ userId, place, xp }) => ({ userId, place, xp }));
 
-  it('pays 30/20/10 to the three sides holding walls in an area at the week\'s end', async () => {
+  it('pays 30/20/10 to the three climbers with the most points that week in a section', async () => {
     threeWallArea();
     const r = room();
     await send(r, threeSends());
@@ -552,30 +666,36 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
     expect(await r.podiumAt(WEEK_START, T0)).toEqual(before);
   });
 
-  it('a side that placed but whose player sent there only last week is not paid, and 3rd is not passed down', async () => {
+  it('a climber whose only send in the section was before the week does not place, and the rest move up', async () => {
     threeWallArea();
     const r = room();
-    await send(r, threeSends(T0 - 72 * HOUR)); // Cy's only send in the area is before the week, and reached first: Cy places 1st
+    await send(r, threeSends(T0 - 72 * HOUR)); // Cy's only send is before the week: no points that week
     const got = await r.podiumAt(WEEK_START, T0);
     expect(pay(got.filter((p) => p.tier === 'BASE'))).toEqual([
-      { userId: 'ua', place: 2, xp: 20 },
-      { userId: 'ub', place: 3, xp: 10 },
+      { userId: 'ua', place: 1, xp: 30 },
+      { userId: 'ub', place: 2, xp: 20 },
     ]);
   });
 
-  it('a crew placing 1st pays each member who sent there that week, and not a member who didn\'t', async () => {
+  it('crews are irrelevant: each climber places on their own points, and a member who did not send is not paid', async () => {
     threeWallArea();
     db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
     db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ud', ${T0}), ('c1', 'ub', ${T0})`);
     const r = room();
-    // Ada and Bo (same crew) send; Di is in the crew but never sent. Cy stands alone.
-    await send(r, threeSends());
+    await send(r, threeSends()); // Di is in the crew but never sent
     const got = await r.podiumAt(WEEK_START, T0);
     expect(pay(got.filter((p) => p.tier === 'BASE'))).toEqual([
       { userId: 'ua', place: 1, xp: 30 },
-      { userId: 'ub', place: 1, xp: 30 },
-      { userId: 'uc', place: 2, xp: 20 },
+      { userId: 'ub', place: 2, xp: 20 },
+      { userId: 'uc', place: 3, xp: 10 },
     ]);
+  });
+
+  it('a repeat never places a climber', async () => {
+    threeWallArea();
+    const r = room();
+    await send(r, [{ ...asc('1', 'ua', 'a'), effectiveAt: WEEK_START - HOUR }, { ...asc('2', 'ua', 'a'), effectiveAt: at(5), isRepeat: true }]);
+    expect(await r.podiumAt(WEEK_START, T0)).toEqual([]);
   });
 
   it('standings use fade at endsAt, not at call time', async () => {
@@ -589,7 +709,7 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
     ]);
     const week = T0 - 7 * 24 * HOUR;
     const atEnd = await r.podiumAt(week, T0);
-    expect(pay(atEnd.filter((p) => p.tier === 'BASE'))).toEqual([{ userId: 'ua', place: 1, xp: 30 }]);
+    expect(pay(atEnd.filter((p) => p.tier === 'BASE'))).toEqual([{ userId: 'ua', place: 1, xp: 30 }, { userId: 'ub', place: 2, xp: 20 }]);
     vi.setSystemTime(T0 + 10 * 24 * HOUR);
     expect(await r.podiumAt(week, T0)).toEqual(atEnd);
   });
@@ -693,7 +813,7 @@ describe('GymRoom holdBountiesAt (who is paid for the wall hold bounties)', () =
 });
 
 describe('GymRoom podiumAt, late close (standings as at endsAt)', () => {
-  it('a tie for 1st goes to the holder before endsAt, even when a later recompute flipped the stored holder', async () => {
+  it('a late close counts only the week: sends after endsAt do not move anyone on the podium', async () => {
     db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Middle island', '["w1","w3"]', 0)`);
     db.exec(`update walls set region_id = 'r1' where id = 'w1'`);
     db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, region_id) values ('w3', 'sst', 'Zone 3', '[]', '{}', 2, 'r1')`);
@@ -703,21 +823,18 @@ describe('GymRoom podiumAt, late close (standings as at endsAt)', () => {
     const weekStart = Date.UTC(2026, 10, 16, 6); // Monday 00:00 in Chicago
     const endsAt = weekStart + 7 * 24 * HOUR;
     const r = room();
-    // In the week: Bo reaches his wall first, Ada hers later. One wall each: a tie, held by Bo.
+    // In the week: Bo one send, Ada one send. Whoever scores more places 1st.
     await send(r, [{ ...asc('1', 'ub', 'x', 's3', 'w3'), effectiveAt: T0 - 3 * HOUR }]);
     await send(r, [{ ...asc('2', 'ua', 'a'), effectiveAt: T0 - 2 * HOUR }]);
-    // Late close: hours after endsAt Ada takes Bo's wall, so the stored holder flips to her.
+    const inWeek = (await r.podiumAt(weekStart, endsAt)).filter((p) => p.tier === 'BASE').map(({ userId, place }) => ({ userId, place }));
+    expect(inWeek).toHaveLength(2);
+    // Late close: hours after endsAt Ada piles on two more sends.
     vi.setSystemTime(endsAt + 5 * HOUR);
     await send(r, [
       { ...asc('3', 'ua', 'x', 's3', 'w3'), effectiveAt: endsAt + HOUR },
       { ...asc('4', 'ua', 'y', 's3', 'w3'), effectiveAt: endsAt + 2 * HOUR },
     ]);
-    expect(((await r.getState()).territory!.find((t) => t.tier === 'BASE')!.areas.find((a) => a.regionId === 'r1') as never as { holder: string }).holder).toBe('ua');
-    const got = (await r.podiumAt(weekStart, endsAt)).filter((p) => p.tier === 'BASE');
-    expect(got.map(({ userId, place }) => ({ userId, place }))).toEqual([
-      { userId: 'ub', place: 1 },
-      { userId: 'ua', place: 2 },
-    ]);
+    expect((await r.podiumAt(weekStart, endsAt)).filter((p) => p.tier === 'BASE').map(({ userId, place }) => ({ userId, place }))).toEqual(inWeek);
   });
 });
 

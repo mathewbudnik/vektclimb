@@ -20,7 +20,7 @@ const LAYERS = [
   layer('Zone 1', 'Cy', { heldPct: 0.8, fading: true }),
   layer('Zone 2', 'Di', { heldPct: 0.6 }),
   layer('Zone 3', 'Ed', { heldPct: 0.35 }),
-  { ...layer('Starboard', 'Fay', { heldPct: 0.6 }), key: 'sst-r4503:BASE', unit: 'sst-r4503', unitKind: 'region' as const },
+  layer('Starboard', 'Fay', { heldPct: 0.6 }),
 ];
 
 async function setup(page: Page) {

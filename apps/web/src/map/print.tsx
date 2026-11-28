@@ -27,6 +27,21 @@ export function climberHex(userId: string, ink: InkId | null | undefined, viewer
   return inkHex(ink ?? defaultInk(userId));
 }
 
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+};
+const PAPER_LUM = lum('#F4F3EE');
+
+/** An ink as body text on paper: the ink itself when it clears 4.5:1, else darkened toward black until it does (Sunflower, Aqua). */
+export function readableInk(hex: string): string {
+  let out = hex.toUpperCase();
+  for (let i = 0; i < 12 && (PAPER_LUM + 0.05) / (lum(out) + 0.05) < 4.5; i++) {
+    out = '#' + [1, 3, 5].map((at) => Math.round(parseInt(out.slice(at, at + 2), 16) * 0.85).toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  return out;
+}
+
 /** The holder (or the top standing when nobody holds) against the best other climber. Null when the wall has neither. */
 export function individualInks(layer: LayerStateDTO | undefined, viewer: Viewer): Blend | null {
   if (!layer) return null;
@@ -65,25 +80,6 @@ function Halftone({ id, ink, r, grid, k }: { id: string; ink: Ink; r: number; gr
       <circle cx={grid / 2} cy={grid / 2} r={r} fill={fill} />
       {[0, grid].flatMap((x) => [0, grid].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r={q} fill={fill} />))}
     </pattern>
-  );
-}
-
-/** A climb's hold colour as a halftone band screen (r 1.3, grid 2.2, 45°), one per colour. */
-export const bandScreenId = (color: string) => `ht-band-${color.replace(/[^0-9a-z]/gi, '')}`;
-export function BandScreens({ colors, k }: { colors: string[]; k: number }) {
-  return (
-    <defs>
-      {colors.map((c) => {
-        const grid = 2.2;
-        const r = 1.3;
-        return (
-          <pattern key={c} id={bandScreenId(c)} width={grid} height={grid} patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k}) rotate(45)`}>
-            <circle cx={grid / 2} cy={grid / 2} r={r} fill={c} />
-            {[0, grid].flatMap((x) => [0, grid].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r * 0.6} fill={c} />))}
-          </pattern>
-        );
-      })}
-    </defs>
   );
 }
 

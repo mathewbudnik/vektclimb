@@ -1,48 +1,102 @@
-// The map's key: a small card over the map that says what the area markers mean. Opens from the Key
+// The map's key: a small card over the map that says what each signal on this view means. Opens from the Key
 // button beside Fit; a second tap, Escape, or a tap anywhere else closes it.
 import { useEffect, useRef, useState } from 'react';
-import { VektGlyphContent, type IconName, type VektGlyphName, type VektSurface } from '../design/icons';
+import { VektGlyphContent, iconPaths } from '../design/icons';
+import { CITRON } from './IsoWall';
+import type { MapView } from './print';
 
-const KEY_GLYPH: Partial<Record<IconName, VektGlyphName>> = {
-  sword: 'contested',
-  contested: 'contested',
-  hourglass: 'fading',
-  fading: 'fading',
-};
+const COBALT = 'var(--ink-cobalt)';
+// Red is never a crew colour: the key's second ink is a palette ink (Teal).
+const RIVAL = '#00838A';
 
-const BADGE_SURFACE: Record<'c' | 'v' | 'open', VektSurface | undefined> = {
-  c: 'indigo',
-  v: 'coral',
-  open: undefined,
-};
+type Swatch = 'ink' | 'dots' | 'swords' | 'badge' | 'pin' | 'citron' | 'bounty';
 
-function Badge({ ink, icon }: { ink: 'c' | 'v' | 'open'; icon?: IconName }) {
-  const glyph = icon ? KEY_GLYPH[icon] : undefined;
+/** One small picture per signal, 32 px square, drawn with the map's own inks. */
+function SwatchArt({ kind }: { kind: Swatch }) {
+  const trophy = iconPaths('trophy');
   return (
     <svg viewBox="-16 -16 32 32" className="size-8 shrink-0" aria-hidden="true">
-      {ink === 'open' ? (
-        <circle r={12} fill="var(--bg)" stroke="var(--fg)" strokeWidth={1.5} strokeDasharray="3 3" />
-      ) : (
-        <circle r={13} fill={ink === 'c' ? 'var(--ink-cobalt)' : 'var(--ink-vermilion)'} />
+      {kind === 'ink' && (
+        <>
+          <rect x={-13} y={-9} width={14} height={18} rx={3} fill={COBALT} />
+          <rect x={-1} y={-9} width={14} height={18} rx={3} fill={RIVAL} />
+        </>
       )}
-      {glyph && (
-        <svg x={-9} y={-9} width={18} height={18} viewBox="0 0 48 48" className="vk-svg" data-surface={BADGE_SURFACE[ink]}>
-          <VektGlyphContent name={glyph} />
-        </svg>
+      {kind === 'dots' && (
+        <>
+          <rect x={-13} y={-10} width={26} height={20} rx={3} fill={COBALT} opacity={0.35} />
+          {[-8, 0, 8].flatMap((x) => [-5, 5].map((y) => <circle key={`${x}:${y}`} cx={x} cy={y} r={x === -8 ? 3 : x === 0 ? 2 : 1} fill={COBALT} />))}
+        </>
+      )}
+      {kind === 'swords' && (
+        <>
+          <path d="M0-13a13 13 0 0 0 0 26z" fill={COBALT} />
+          <path d="M0-13a13 13 0 0 1 0 26z" fill={RIVAL} />
+          <svg x={-9} y={-9} width={18} height={18} viewBox="0 0 48 48" className="vk-svg" data-surface="indigo">
+            <VektGlyphContent name="contested" />
+          </svg>
+        </>
+      )}
+      {kind === 'badge' && (
+        <>
+          <circle r={13} fill={COBALT} />
+          <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill="#fff">
+            LT
+          </text>
+        </>
+      )}
+      {kind === 'pin' && (
+        <>
+          <circle r={7} fill="var(--bg)" stroke="var(--fg)" strokeWidth={1.5} />
+          <circle r={3} fill="var(--fg)" />
+        </>
+      )}
+      {kind === 'citron' && <circle r={11} fill={CITRON} />}
+      {kind === 'bounty' && (
+        <g transform="translate(-10 -10) scale(0.078)" fill="var(--indigo)">
+          <path d={trophy.fill} opacity={0.25} />
+          <path d={trophy.line} />
+        </g>
       )}
     </svg>
   );
 }
 
-const ROWS: { badge: Parameters<typeof Badge>[0]; title: string; text: string }[] = [
-  { badge: { ink: 'c' }, title: 'Indigo', text: 'You or your crew hold it' },
-  { badge: { ink: 'v' }, title: 'Red', text: 'A rival holds it' },
-  { badge: { ink: 'open' }, title: 'Dashed', text: 'Nobody holds it yet' },
-  { badge: { ink: 'open', icon: 'sword' }, title: 'Contested battle', text: 'Rivals are actively fighting to take it' },
-  { badge: { ink: 'open', icon: 'hourglass' }, title: 'Fading timer', text: 'Hold strength is draining — open to attack' },
-];
+/** The key lists exactly the signals the view draws, in plain words (spec "Signals per view"). */
+export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: string }[]> = {
+  individual: [
+    { swatch: 'ink', title: 'Wall ink', text: 'who holds the wall' },
+    { swatch: 'dots', title: 'Darker dots', text: 'held more strongly; it thins as the holder fades' },
+    { swatch: 'swords', title: 'Two inks and swords', text: 'someone is within one send of taking it' },
+    { swatch: 'pin', title: 'Pins', text: 'the climbs, in their hold colour' },
+    { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
+    { swatch: 'bounty', title: 'Bounty', text: 'a wall worth extra XP this week' },
+  ],
+  crew: [
+    { swatch: 'ink', title: 'Floor ink', text: 'the crew holding that section' },
+    { swatch: 'badge', title: 'Badge', text: 'who holds the section, or Open' },
+    { swatch: 'swords', title: 'Two inks and swords', text: 'another crew is within one send of taking it' },
+    { swatch: 'pin', title: 'Pins', text: 'the climbs, in their hold colour' },
+    { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
+  ],
+};
 
-export function MapKey() {
+export function MapKeyRows({ view }: { view: MapView }) {
+  return (
+    <ul className="flex flex-col gap-2.5">
+      {KEY_LINES[view].map((r) => (
+        <li key={r.title} data-key-row className="flex items-center gap-3">
+          <SwatchArt kind={r.swatch} />
+          <span className="min-w-0 text-[13px] leading-snug text-fg-muted">
+            <span className="text-[14px] font-semibold text-fg">{r.title}</span> — {r.text}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function MapKey({ view }: { view: MapView }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -65,17 +119,9 @@ export function MapKey() {
           role="dialog"
           aria-label="Map key"
           data-map-key
-          className="absolute right-0 bottom-12 z-20 flex w-[264px] flex-col gap-2.5 rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+          className="absolute right-0 bottom-12 z-20 flex w-[288px] flex-col rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
         >
-          {ROWS.map((r) => (
-            <div key={r.title} className="flex items-center gap-3">
-              <Badge {...r.badge} />
-              <div className="flex min-w-0 flex-col">
-                <span className="text-[14px] font-semibold leading-tight">{r.title}</span>
-                <span className="text-[13px] leading-snug text-fg-muted">{r.text}</span>
-              </div>
-            </div>
-          ))}
+          <MapKeyRows view={view} />
         </div>
       )}
       <button

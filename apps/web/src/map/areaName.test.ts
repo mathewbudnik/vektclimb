@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaName } from './areaName';
+import { areaName, sectionBase, sectionName } from './areaName';
 
 describe('areaName', () => {
   it('keeps a name someone set', () => {
@@ -21,5 +21,16 @@ describe('areaName', () => {
   it('switches to digits past twelve', () => {
     const many = ['Arch', ...Array.from({ length: 13 }, (_, i) => `Wall ${i}`)].join(' / ');
     expect(areaName(many)).toBe('Arch and 13 more');
+  });
+});
+
+describe('sectionName', () => {
+  it("areaName formats a region as 'Zones 6–12 section'", () => {
+    expect(sectionName('Zone 12 / Zone 6 / Zone 9')).toBe('Zones 6–12 section');
+    expect(sectionName('Portside')).toBe('Portside section');
+  });
+  it('a mixed group is named by its first wall', () => {
+    expect(sectionBase('Arch / Zone 1 / Zone 2 / Zone 3')).toBe('Arch');
+    expect(sectionName('Arch / Zone 1 / Zone 2 / Zone 3')).toBe('Arch section');
   });
 });

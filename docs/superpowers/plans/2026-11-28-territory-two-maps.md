@@ -252,10 +252,8 @@ Rules to implement (from the spec):
   - n is the user's 0-based repeat count on that wall that gym-day (a day starts at `localMidnight` in `timeZone`).
   - The result is multiplied by the user's fade multiplier on that wall's layer at that tier (1 if there's no standing).
 - **raw** = live + repeat.
-- **Pass 1:** the provisional holder of each section is the side with the highest raw > 0. n = the number of sections that side holds provisionally.
-- **Pass 2:** `adjusted = raw / max(n, 1)`.
-  - Rank by adjusted. Ties go to `prev.get('crew:'+id)` if it's tied for the top, then the earliest `reachedAt` among the side's standings, then the lower id.
-  - `held` in standings = the pass-2 count.
+- **Allocation (ruled 2026-11-28, replaces the two-pass rule):** every side starts at held 0. Repeatedly, over all open sections and every side with raw > 0 there, take the pair with the highest `raw / (held[side] + 1)`; that side holds that section and `held[side]++`. Ties on the quotient: the side matching `prev.get('crew:'+id)` for that section, then the earliest `reachedAt` among the side's standings in that section, then the lower side id, then the lower regionId.
+  - `adjusted`: the holder's = raw / held[holder] (final count); every other side's = raw / (held[side] + 1). `held` in standings = the final count. Standings sort: holder first, then adjusted descending.
 - **Contested:** the runner-up's `holder.adjusted - runnerUp.adjusted <= cfg.contestedWithinPoints`, and some member of the runner-up side has a send (first or repeat) in the section with `now - at <= contestedWindowHours`.
 - **Edge cases:** walls with `regionId` null are skipped. A section with no raw > 0 is `holder: null` and adds nothing to n.
 - **Gym:** counts = sections held per side. holder = the most sections; a tie keeps `prev.get('crewgym:'+month)`, then the earliest reachedAt.
@@ -280,13 +278,14 @@ test('the taper restarts after local midnight in the gym time zone', () => {
   expect(section.standings[0]!.repeat).toBeCloseTo(60);
 });
 test('holding more costs more: raw / sections held', () => {
-  // crewBig raw 900 in s1, 800 in s2, 300 in s3; crewSmall raw 250 in s3 → pass 1 n(big)=3
-  // s3 adjusted: big 100, small 250 → small holds s3
+  // crewBig raw 900 in s1, 800 in s2, 300 in s3; crewSmall raw 250 in s3
+  // big takes s1 (900), s2 (800/2=400); s3: big 300/3=100 < small 250/1 → small holds s3
   expect(map.sections.find((s) => s.regionId === 's3')!.holder).toBe('crewSmall');
 });
 test('a big crew does not sweep the gym on headcount (11-23 simulation)', () => {
   // 6 sections, crew of 8 vs two crews of 3, even per-climber output (fixture from the simulation)
-  expect(map.gym.counts.big ?? 0).toBeLessThanOrEqual(3);
+  expect(map.gym.counts.big).toBe(4); // trimmed, not inverted (two-pass gave 0) and not a sweep
+  expect(Object.values(map.gym.counts).reduce((a, b) => a + b, 0)).toBe(6);
 });
 test('contested section: runner-up within 100 adjusted and sent there in 48h', () => {
   expect(section).toMatchObject({ contested: true, challenger: 'crewB' });

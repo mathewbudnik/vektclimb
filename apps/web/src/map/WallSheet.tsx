@@ -1,4 +1,4 @@
-import { gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { HIDDEN_GREY, gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
@@ -19,7 +19,7 @@ import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
-import { individualInks, type MapView, type Viewer } from './print';
+import { climberHex, individualInks, readableInk, type MapView, type Viewer } from './print';
 import { takeLine } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
@@ -60,10 +60,8 @@ type Props = {
   tier: TierName;
   inTier: (c: GymClimb) => boolean;
   layer: LayerStateDTO | undefined;
-  /** The wall's area: its readable name, and the line on what this wall does for it. */
+  /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
   area?: { name: string; line: string };
-  /** The wall's area as counts per side, for the take line (crew members only). */
-  takeArea?: { name: string; holder: string | null; counts: Record<string, number>; walls: number };
   /** A side's display name by crew or player id, blank when unknown. */
   sideName?: (id: string) => string;
   /** This wall's bounties in the viewer's tier, only when the sheet shows that tier. */
@@ -91,7 +89,7 @@ type Props = {
 const fmtDate = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-const INK_CLASS = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]' } as const;
+const INK_CLASS = { c: 'text-cobalt' } as const;
 
 /** Individual view: the holder against the runner-up, each in their own ink and by name. */
 function InkDuel({ layer, viewer }: { layer: LayerStateDTO; viewer: Viewer }) {
@@ -131,10 +129,16 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
   if (view === 'individual') return <InkDuel layer={layer} viewer={viewer} />;
   let yours = 0;
   let rivals = 0;
+  let topRival: (typeof layer.standings)[number] | null = null;
   for (const s of layer.standings) {
     if (viewer.sideId && (s.userId === viewer.sideId || viewer.crewUserIds.has(s.userId))) yours += s.live;
-    else rivals += s.live;
+    else {
+      rivals += s.live;
+      if (!topRival || s.live > topRival.live) topRival = s;
+    }
   }
+  // The rivals' bar is the strongest rival's own ink, never red.
+  const rivalHex = topRival ? climberHex(topRival.userId, topRival.ink, viewer) : HIDDEN_GREY;
   const total = yours + rivals;
   if (total <= 0) return null;
   const yoursPct = Math.round((yours / total) * 100);
@@ -142,18 +146,18 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
     <div data-segment-duel className="mt-2.5 space-y-1">
       <div className="flex justify-between text-[11px] font-semibold tabular-nums text-fg-muted">
         <span className={yours > 0 ? 'text-indigo' : undefined}>{viewer.sideId ? `Yours · ${yours}` : `Leader · ${layer.standings[0]!.live}`}</span>
-        {rivals > 0 && <span>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
+        {rivals > 0 && <span data-rivals style={viewer.sideId ? { color: readableInk(rivalHex) } : undefined}>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
       </div>
       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair">
         <div className="h-full transition-[width] duration-300" style={{ width: `${yoursPct}%`, background: 'var(--indigo)' }} />
-        <div className="h-full transition-[width] duration-300" style={{ width: `${100 - yoursPct}%`, background: 'var(--vermilion)' }} />
+        <div className="h-full transition-[width] duration-300" style={{ width: `${100 - yoursPct}%`, background: rivalHex }} />
       </div>
     </div>
   );
 }
 
 /** The one sentence on the wall: the race for held walls, a line of status for fresh and stripped ones. */
-function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wall' | 'layer' | 'tier' | 'viewer' | 'perSend' | 'area'>) {
+function Sentence({ wall, layer, viewer, perSend }: Pick<Props, 'wall' | 'layer' | 'viewer' | 'perSend'>) {
   const nameFor = useNameFor();
   /** Your own and your crew's real names, even when they're private to strangers. */
   const named = (l: Props['layer']) =>
@@ -170,11 +174,11 @@ function Sentence({ wall, layer, tier, viewer, perSend, area }: Pick<Props, 'wal
       </p>
     );
   }
-  const { parts } = raceSentence(named(layer), viewer, perSend, tier, area?.name);
+  const { parts } = raceSentence(named(layer), viewer, perSend, wall.name);
   return (
     <p data-race className="text-[15px] leading-[1.4] tabular-nums">
       {parts.map((p, i) => (
-        <span key={i} className={p.ink ? `${INK_CLASS[p.ink]} font-semibold` : undefined}>
+        <span key={i} className={p.ink ? `${INK_CLASS[p.ink]} font-semibold` : p.hex ? 'font-semibold' : undefined} style={p.hex ? { color: p.hex } : undefined}>
           {p.t}
         </span>
       ))}
@@ -195,7 +199,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, takeArea, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -252,7 +256,6 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, tak
         inTier={inTier}
         layer={layer}
         area={area}
-        takeArea={takeArea}
         sideName={sideName}
         bounties={bounties}
         bands={bands}
@@ -337,7 +340,6 @@ function SheetContent({
   inTier,
   layer,
   area,
-  takeArea,
   sideName,
   bounties = [],
   bands,
@@ -417,7 +419,7 @@ function SheetContent({
     // Names you see: a side you reported reads hidden, and your own and your crew's stay real.
     const shownName = (id: string) =>
       sideName?.(id) || nameFor(id, [layer?.holder, ...(layer?.standings ?? [])].find((p) => p?.userId === id)?.displayName ?? '');
-    const line = takeLine({ prediction, wallName: wall.name, batch: points, layer, viewer, area: takeArea, mySide: viewer.sideId ?? null, sideName: shownName });
+    const line = takeLine({ prediction, wallName: wall.name, batch: points, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
     onPayoff(wall.id, points, prediction, line);
     const tickId = onLogged?.({
       takeLine: line,
@@ -499,7 +501,7 @@ function SheetContent({
         </div>
         <div className="mt-1 max-w-[46ch]">
           <div className="flex items-start justify-between gap-1">
-            <Sentence wall={wall} layer={layer} tier={tier} viewer={viewer} perSend={perSend} area={area} />
+            <Sentence wall={wall} layer={layer} viewer={viewer} perSend={perSend} />
             {wall.setStatus === 'turf' && layer?.holder && <HolderMenu holder={layer.holder} />}
           </div>
           {holdBounty && (

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { LayerStateDTO, Territory } from '@vekt/shared';
+import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { gym, gymFixture, layer } from './crew.fixture';
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -54,8 +54,37 @@ export const areaLayers = (): LayerStateDTO[] => [
 ];
 
 /** The map with layers and a territory summary. */
-export async function mockAreas(page: Page, layers: LayerStateDTO[] = areaLayers(), state = territoryState()) {
+export async function mockAreas(page: Page, layers: LayerStateDTO[] = areaLayers(), state: Record<string, unknown> = territoryState()) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers, asOf: Date.now(), ...state })));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
 }
+
+/** Crew Map sides: you ('Low Tide', crew1), Granite (cA) and Driftwood (cB), all crews. */
+export const CREW_SIDES = { crew1: { name: 'Low Tide', crew: true }, cA: { name: 'Granite', crew: true }, cB: { name: 'Driftwood', crew: true } };
+
+/** Six sections: Arch is contested (Low Tide holds, Granite within 100), Zones 4–5 is open, the rest are held. */
+export function crewMapBase(): CrewMapDTO {
+  const [arch, port, z45, big, six, four] = ['sst-r4488', 'sst-r4503', 'sst-r4490', 'sst-r4487', 'sst-r4500', 'sst-r4507'];
+  const std = (side: string, raw: number, held = 1) => ({ side, raw, repeat: 0, adjusted: raw / held, held });
+  const section = (regionId: string, holder: string | null, standings: ReturnType<typeof std>[], contested = false, challenger: string | null = null) => ({
+    regionId, name: rawName(regionId), holder, contested, challenger, standings,
+    contributions: holder === 'crew1' ? [{ userId: 'me', side: 'crew1', displayName: 'Mat', points: 120 }, { userId: 'u2', side: 'crew1', displayName: 'Ada', points: 60 }] : [],
+  });
+  const sections = [
+    section(arch!, 'crew1', [std('crew1', 480, 2), std('cA', 420)], true, 'cA'),
+    section(port!, 'cA', [std('cA', 300, 2)]),
+    section(z45!, null, []),
+    section(big!, 'cA', [std('cA', 600, 2), std('cB', 100)]),
+    section(six!, 'crew1', [std('crew1', 250, 2)]),
+    section(four!, 'cB', [std('cB', 200)]),
+  ];
+  return { sections, gym: { holder: 'crew1', counts: { crew1: 2, cA: 2, cB: 1 }, endsAt: endsAt() } };
+}
+
+/** The territory state with a Crew Map and three crews. `ink` sets Low Tide's picked ink, as the server would send it. */
+export const crewMapState = (inks: Record<string, string | null> = {}) => {
+  const base = territoryState();
+  const sides = Object.fromEntries(Object.entries(CREW_SIDES).map(([k, v]) => [k, { ...v, ink: inks[k] ?? null }]));
+  return { ...base, sides, crewMap: crewMapBase() };
+};

@@ -2,7 +2,8 @@
 // A wall counts for the side of its layer's holder (a pooled wall for its region layer's holder).
 // The most walls holds. A tie for first stays with whoever held it (`prev`), otherwise it goes to the side
 // whose earliest-held wall was reached first: ties never take territory (owner decision, 2026-11-22).
-import type { LayerState, Tier, Wall } from './types';
+import type { ScoredSend } from './layers';
+import type { LayerKey, LayerState, Tier, Wall } from './types';
 
 export type Territory = {
   tier: Tier;
@@ -31,11 +32,45 @@ function rank(counts: Record<string, number>, earliest: Map<string, number>, pre
   );
 }
 
-/** Weekly XP for the first three sides of an area's ranking. */
-const ZONE_PODIUM_XP = [30, 20, 10] as const;
+/** Weekly XP for the first three climbers of a section. */
+const SECTION_PODIUM_XP = [30, 20, 10] as const;
 
-export function zonePodium(area: { ranked: string[] }): Array<{ side: string; place: 1 | 2 | 3; xp: 30 | 20 | 10 }> {
-  return area.ranked.slice(0, 3).map((side, i) => ({ side, place: (i + 1) as 1 | 2 | 3, xp: ZONE_PODIUM_XP[i]! }));
+/**
+ * The weekly podium of each section at one tier: climbers ranked by the points of their first sends in
+ * [weekStart, endsAt) on the section's walls, each scaled by their fade multiplier on that wall's layer at
+ * `endsAt`. Points above zero are needed to place, so a repeat or an idle climber never does. Ties go to the
+ * earlier last scoring send, then the lower userId.
+ */
+export function sectionPodium(args: {
+  sends: ScoredSend[];
+  layers: Map<LayerKey, LayerState>;
+  regions: Array<{ id: string; wallIds: string[] }>;
+  tier: Tier;
+  weekStart: number;
+  endsAt: number;
+}): Array<{ regionId: string; userId: string; place: 1 | 2 | 3; xp: 30 | 20 | 10; points: number }> {
+  const { sends, layers, regions, tier, weekStart, endsAt } = args;
+  const out: Array<{ regionId: string; userId: string; place: 1 | 2 | 3; xp: 30 | 20 | 10; points: number }> = [];
+  for (const region of regions) {
+    const walls = new Set(region.wallIds);
+    const scored = new Map<string, { points: number; lastAt: number }>();
+    for (const s of sends) {
+      const sentAt = s.ascent.effectiveAt;
+      if (s.kind !== 'first' || s.points <= 0 || s.tier !== tier || !walls.has(s.wallId) || sentAt < weekStart || sentAt >= endsAt) continue;
+      const userId = s.ascent.userId;
+      const multiplier = layers.get(`${s.wallId}:${tier}`)?.standings.find((st) => st.userId === userId)?.multiplier ?? 1;
+      const acc = scored.get(userId) ?? { points: 0, lastAt: -Infinity };
+      acc.points += s.points * multiplier;
+      acc.lastAt = Math.max(acc.lastAt, s.at);
+      scored.set(userId, acc);
+    }
+    [...scored]
+      .filter(([, v]) => v.points > 0)
+      .sort(([ua, a], [ub, b]) => b.points - a.points || a.lastAt - b.lastAt || (ua < ub ? -1 : ua > ub ? 1 : 0))
+      .slice(0, 3)
+      .forEach(([userId, v], i) => out.push({ regionId: region.id, userId, place: (i + 1) as 1 | 2 | 3, xp: SECTION_PODIUM_XP[i]!, points: v.points }));
+  }
+  return out;
 }
 
 export function territorySummary(args: {
@@ -51,10 +86,9 @@ export function territorySummary(args: {
 }): Territory {
   const { layers, walls, regions, sideOf, prev, tier, month, monthEndsAt } = args;
   const layerOf = new Map(layers.filter((l) => l.tier === tier).map((l) => [l.unit, l]));
-  const regionOf = new Map(walls.map((w) => [w.id, w.regionId]));
 
   const heldBy = (wallId: string): Held | null => {
-    const l = layerOf.get(wallId) ?? (regionOf.get(wallId) ? layerOf.get(regionOf.get(wallId)!) : undefined);
+    const l = layerOf.get(wallId);
     if (!l?.holder) return null;
     const at = l.standings.find((s) => s.userId === l.holder)?.reachedAt ?? Infinity;
     return { side: sideOf(l.holder), at };
@@ -86,8 +120,13 @@ export function territorySummary(args: {
 }
 
 /** Wall-clock parts of an instant in a zone. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
 export function partsIn(ms: number, timeZone: string) {
-  const f = new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    formatters.set(timeZone, f);
+  }
   const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, Number(x.value)]));
   return { y: p.year!, m: p.month!, d: p.day!, h: p.hour!, mi: p.minute!, s: p.second! };
 }

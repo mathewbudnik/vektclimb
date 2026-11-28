@@ -2,7 +2,6 @@
 // Task 17's Plastic sync calls these three functions.
 import {
   bankWall,
-  layerUnitFor,
   scoreLayers,
   type Ascent,
   type BankEvent,
@@ -127,7 +126,7 @@ async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
     for (const userId of userIds) {
       const mine = r.events.filter((e) => e.userId === userId);
       const tier = mine.reduce((t, e) => (TIER_ORDER.indexOf(e.tier) > TIER_ORDER.indexOf(t) ? e.tier : t), mine[0]!.tier);
-      const key = `${layerUnitFor(r.wallId, tier, r.setId, r.climbs, r.walls, r.cfg)}:${tier}` as LayerKey;
+      const key = `${r.wallId}:${tier}` as LayerKey;
       const standings = scored.get(key)?.standings ?? [];
       const total = standings.reduce((s, p) => s + p.live, 0);
       const live = standings.find((p) => p.userId === userId)?.live ?? 0;

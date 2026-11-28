@@ -9,7 +9,7 @@ const ORIGIN = 'http://localhost';
 let f: Fixture;
 let ip = 0;
 let layers: LayerStateDTO[];
-let room: { getState: () => Promise<unknown>; crewChanged: ReturnType<typeof vi.fn> };
+let room: { getState: () => Promise<unknown>; crewChanged: ReturnType<typeof vi.fn>; forgetNames: ReturnType<typeof vi.fn> };
 
 const layer = (unit: string, tier: LayerStateDTO['tier'], holder: string | null): LayerStateDTO => ({
   key: `${unit}:${tier}`, unit, unitKind: 'wall', tier, holder: holder ? { userId: holder, displayName: holder } : null,
@@ -22,7 +22,7 @@ beforeEach(() => {
   f = fixture();
   layers = [];
   // The fixture's room spy has no state; crews read it for scores.
-  room = { getState: async () => ({ layers, asOf: NOW, version: 1 }), crewChanged: vi.fn(async () => {}) };
+  room = { getState: async () => ({ layers, asOf: NOW, version: 1 }), crewChanged: vi.fn(async () => {}), forgetNames: vi.fn(async () => {}) };
   (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
   f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 5 * DAY})`);
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature)
@@ -438,5 +438,61 @@ describe('crews span gyms', () => {
   it('creating a crew does not depend on the selected gym', async () => {
     const a = await player('Ada');
     expect((await call('POST', '/api/crews?gym=katy', { name: 'Crux Club' }, a.cookie)).status).toBe(200);
+  });
+});
+
+describe('crew ink', () => {
+  const setInk = (p: P, ink: unknown) => call('POST', '/api/crews/ink', { ink }, p.cookie);
+
+  it('a member sets the crew ink', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { id, inviteCode } = await crewOf(a);
+    await join(b, inviteCode);
+    const res = await setInk(b, 'teal');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(f.db.prepare('select ink from crews where id = ?').get(id)).toEqual({ ink: 'teal' });
+    expect(room.forgetNames).toHaveBeenCalled();
+  });
+
+  it('GET /api/crews/mine carries the picked ink, or null', async () => {
+    const a = await player('Ada');
+    await crewOf(a);
+    const mine = async () => (await (await call('GET', '/api/crews/mine', undefined, a.cookie)).json()) as { ink: string | null };
+    expect((await mine()).ink).toBeNull();
+    await setInk(a, 'teal');
+    expect((await mine()).ink).toBe('teal');
+  });
+
+  it('an unknown ink is 400', async () => {
+    const a = await player('Ada');
+    await crewOf(a);
+    const res = await setInk(a, 'chartreuse');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid', field: 'ink' });
+  });
+
+  it('indigo is not an ink', async () => {
+    const a = await player('Ada');
+    await crewOf(a);
+    expect((await setInk(a, 'indigo')).status).toBe(400);
+  });
+
+  it('a suspended member is refused, as /api/me/ink does', async () => {
+    const a = await player('Ada');
+    const { id } = await crewOf(a);
+    f.db.exec(`update players set suspended_until = ${NOW + DAY} where id = '${a.id}'`);
+    const res = await setInk(a, 'teal');
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'suspended' });
+    expect(f.db.prepare('select ink from crews where id = ?').get(id)).toEqual({ ink: null });
+  });
+
+  it('no crew is 409', async () => {
+    const a = await player('Ada');
+    const res = await setInk(a, 'teal');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'no_crew' });
   });
 });

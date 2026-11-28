@@ -1,14 +1,17 @@
 // The words for areas and the gym: who holds what, in sentences. Sides are crews (or a player with no
 // crew). Signed out, nobody is "you": names only. Pure, so the copy is tested without a screen.
-import type { LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
-import { areaName, word } from './areaName';
+import type { CrewMapDTO, LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
+import { areaName, sectionBase, sectionName, word } from './areaName';
+import { sectionInk } from './crewMapView';
+import { readableInk } from './print';
 
 export type Sides = TerritoryState['sides'];
 export type Area = Territory['areas'][number];
 /** `mine`: the viewer's side (their crew, or themselves when crewless); null when signed out. */
 /** `crewed`: whether the viewer is in a crew, from the crew store (their crew may hold nothing, so `sides` can lack it). */
 export type Who = { sides: Sides; mine: string | null; crewed?: boolean };
-export type Part = { t: string; ink?: 'c' | 'v' };
+/** `ink` is indigo (you) or the legacy rival red; `hex` is a side's own ink as readable text. */
+export type Part = { t: string; ink?: 'c' | 'v'; hex?: string };
 
 const DAY_MS = 86_400_000;
 
@@ -110,7 +113,7 @@ export function tiedNote(holder: string, w: Who): string {
 /** A row on the gym sheet: who holds the area, and the counts. */
 export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: 'c' | 'v' | 'k'; counts: string; tied: string | null } {
   return {
-    name: areaName(a.name),
+    name: sectionName(a.name),
     holder: a.holder ? subject(a.holder, w) : 'Open',
     ink: a.holder ? inkOf(a.holder, w) : 'k',
     counts: countsText(a, w),
@@ -118,12 +121,62 @@ export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: '
   };
 }
 
-const PODIUM = [['1st', 30], ['2nd', 20], ['3rd', 10]] as const;
+export type CrewSection = CrewMapDTO['sections'][number];
+export type StandingRow = { side: string; name: string; raw: string; adjusted: string; held: string; mine: boolean };
 
-/** This week's zone podium: the first three of `ranked` (already in payout order), as they would be paid Monday. */
-export function podiumRows(a: Area, w: Who): Array<{ place: string; name: string; xp: number; mine: boolean }> {
-  return (a.ranked ?? []).slice(0, 3).map((id, i) => ({ place: PODIUM[i]![0], name: subject(id, w), xp: PODIUM[i]![1], mine: isMine(id, w) }));
+const sections = (n: number) => `${n} ${n === 1 ? 'section' : 'sections'}`;
+
+/** A section's crew standings, best first as the server sent them: raw score, adjusted score, sections held. */
+export function sectionStandings(s: CrewSection, w: Who): StandingRow[] {
+  return s.standings.map((r) => ({ side: r.side, name: subject(r.side, w), raw: String(r.raw), adjusted: String(r.adjusted), held: sections(r.held), mine: isMine(r.side, w) }));
 }
+
+/** What your side added to this section this set: your own side's contributions only, most points first. `nameFor` applies the privacy names. */
+export function sectionContributions(
+  s: CrewSection,
+  viewerSide: string | null,
+  viewerId: string | null,
+  nameFor: (userId: string, shown: string) => string,
+): { userId: string; name: string; points: number }[] {
+  if (viewerSide === null) return [];
+  return s.contributions
+    .filter((c) => c.side === viewerSide)
+    .sort((a, b) => b.points - a.points)
+    .map((c) => ({ userId: c.userId, name: viewerId !== null && c.userId === viewerId ? 'You' : nameFor(c.userId, c.displayName).trim() || 'Someone', points: c.points }));
+}
+
+/** The sentence under a section's name: "Ana holds it. Your crew is within one send of taking it." */
+export function sectionLine(s: CrewSection, w: Who): Part[] {
+  // Your side is indigo; every other crew prints in its own ink, never red.
+  const paint = (id: string): Part => ({ t: subject(id, w), ...(isMine(id, w) ? { ink: 'c' as const } : { hex: readableInk(sectionInk(id, w.mine, w.sides)!) }) });
+  if (!s.holder) return parts('Nobody holds it yet.');
+  const out: (string | Part)[] = [paint(s.holder), ' holds it.'];
+  if (s.contested && s.challenger) out.push(' ', paint(s.challenger), ` ${verb(s.challenger, w, 'is', 'are')} within one send of taking it.`);
+  return parts(...out);
+}
+
+/** The Crew Map gym line: "Low Tide holds the gym in November. 8 days left." */
+export function crewGymLine(gym: CrewMapDTO['gym'], w: Who, now: number, timeZone?: string): Part[] {
+  const days = daysLeftText(gym.endsAt, now, timeZone);
+  if (!gym.holder) return parts('Nobody holds the gym yet. ', days);
+  const holder = gym.holder;
+  const who: Part = { t: subject(holder, w), ...(isMine(holder, w) ? { ink: 'c' as const } : { hex: readableInk(sectionInk(holder, w.mine, w.sides)!) }) };
+  return parts(who, ` ${verb(holder, w, 'holds', 'hold')} the gym in ${monthName(gym.endsAt, timeZone)}. `, days);
+}
+
+/** A row on the Crew Map gym sheet: the section, who holds it (name in its ink), and whether it is contested. */
+export function crewSectionRow(s: CrewSection, w: Who): { regionId: string; name: string; holder: string; hex: string | null; contested: boolean } {
+  return {
+    regionId: s.regionId,
+    name: sectionName(s.name),
+    holder: s.holder ? subject(s.holder, w) : 'Open',
+    hex: s.holder ? sectionInk(s.holder, w.mine, w.sides) : null,
+    contested: s.contested,
+  };
+}
+
+/** The wall sheet's line on the Crew Map: "Counts toward the Zones 6–12 section." `raw` is the region's stored name. */
+export const countsTowardLine = (raw: string): string => `Counts toward the ${sectionBase(raw)} section.`;
 
 /** The sentence under an area's name: "Your crew holds it with 3 of 7 walls. Ana has 2, and two are open." */
 export function areaSentence(a: Area, w: Who): Part[] {
@@ -148,21 +201,6 @@ export function areaSentence(a: Area, w: Who): Part[] {
   if (a.open > 0) tail.push(others.length ? `, and ${open}` : open[0]!.toUpperCase() + open.slice(1));
   if (tail.length) out.push(' ', ...tail, '.');
   return parts(...out);
-}
-
-/** The wall sheet's area line: "Middle island: your crew holds 2 of 5 walls. This one would make 3." */
-export function areaLine(a: Area | undefined, w: Who, wallHeldByMine: boolean): string {
-  if (!a) return '';
-  const name = areaName(a.name);
-  const n = total(a, a.open);
-  if (!w.mine) {
-    const top = a.holder;
-    return top ? `${name}: ${nameOf(top, w)} holds ${a.counts[top] ?? 0} of ${n} walls.` : `${name}: nobody holds any of its ${n} walls.`;
-  }
-  const mine = a.counts[w.mine] ?? 0;
-  const who = crewed(w) ? 'your crew holds' : 'you hold';
-  const base = `${name}: ${who} ${mine} of ${n} walls.`;
-  return wallHeldByMine ? `${base} This one is one of them.` : `${base} This one would make ${mine + 1}.`;
 }
 
 /** "Contested: Ana 5, you 3": the top two on a wall, in sends. */
@@ -211,3 +249,10 @@ export function newThisWeek<W extends SetWall>(walls: W[], climbs: { wallId: str
 /** A time of day in the viewer's own zone and locale, with a lowercase am/pm: "8:14 pm". */
 export const clockTime = (ms: number): string =>
   new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(ms).replace(/[  ]/g, ' ').toLowerCase();
+
+/** Individual Map: how much of this band is held, naming no one. "1 of 4 walls held on this band, 3 open." */
+export function bandHeldLine(held: number, total: number): string {
+  if (held === 0) return total === 1 ? 'The one wall is open.' : `All ${total} walls are open.`;
+  if (held === total) return total === 1 ? 'Its one wall is held on this band.' : `All ${total} walls held on this band.`;
+  return `${held} of ${total} ${total === 1 ? 'wall' : 'walls'} held on this band, ${total - held} open.`;
+}

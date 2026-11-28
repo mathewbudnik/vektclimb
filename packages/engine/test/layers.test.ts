@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG as cfg, fadeMultiplier, layerUnitFor, scoreLayers } from '../src/index';
+import { DEFAULT_CONFIG as cfg, fadeMultiplier, scoreLayers, scoreSends } from '../src/index';
 import type { Ascent, Climb, Wall, Tier } from '../src/index';
 
 const H = 3_600_000;
@@ -87,13 +87,21 @@ describe('scoreLayers', () => {
     expect(l.standings[0].lastActivityAt).toBe(T0 + 2);
   });
 
-  it('thin layers pool into the region', () => {
-    const apex = [climb('a1', 'A', 8), climb('a2', 'A', 9)];
-    expect(layerUnitFor('A', 'APEX', 's1', [...core, ...apex], walls, cfg)).toBe('R');
-    expect(layerUnitFor('A', 'CORE', 's1', [...core, ...apex], walls, cfg)).toBe('A');
-    expect(layerUnitFor('A', 'APEX', 's1', apex, [{ id: 'A', regionId: null }], cfg)).toBe('A');
-    const out = run([asc('1', 'u', apex[0], 'APEX', T0), asc('2', 'u', core[0], 'CORE', T0)], T0 + H, [...core, ...apex]);
-    expect([...out.keys()].sort()).toEqual(['A:CORE', 'R:APEX']);
+  it('no pooling: a wall with 1 climb at a tier is its own layer', () => {
+    const apex = climb('a1', 'A', 8);
+    const out = run([asc('1', 'u', apex, 'APEX', T0), asc('2', 'u', core[0], 'CORE', T0)], T0 + H, [...core, apex]);
+    expect([...out.keys()].sort()).toEqual(['A:APEX', 'A:CORE']);
+    expect(out.get('A:APEX')!.unit).toBe('A');
+  });
+
+  it('one send never takes more than one wall', () => {
+    const wallsR = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'].map((id) => ({ id, regionId: 'r1' }));
+    const baseClimbs = wallsR.map((w) => climb(`b-${w.id}`, w.id, 1));
+    const out = scoreLayers({
+      ascents: [asc('1', 'u1', baseClimbs[0], 'BASE', T0)],
+      climbs: baseClimbs, walls: wallsR, cfg, now: T0 + H, turfStartAt: {},
+    });
+    expect([...out.values()].filter((l) => l.holder === 'u1')).toHaveLength(1);
   });
 
   it('fresh set is excluded until flipped, then activity is max(effectiveAt, flip)', () => {
@@ -149,24 +157,44 @@ describe('scoreLayers', () => {
     expect(a).toEqual(b);
   });
 
-  it('thin-layer counts are per set: old-set climbs do not inflate', () => {
-    const cur = [climb('a1', 'A', 8), climb('a2', 'A', 9)];
-    const old = [3, 4, 5].map((i) => climb(`o${i}`, 'A', 8, 'old'));
-    const out = run([asc('1', 'u', cur[0], 'APEX', T0)], T0 + H, [...core, ...cur, ...old]);
-    expect([...out.keys()]).toEqual(['R:APEX']);
+  describe('contested: within 100 live points and a scoring send in the last 48h', () => {
+    // u scores 300 (3 sends at tier); v scores 100 + a warm-up of w points on a Base climb
+    const contested = (w: number, vAt: number, now: number, extra: Ascent[] = []) => {
+      const cfg2 = { ...cfg, points: { ...cfg.points, warmup: w } };
+      const base = climb('b1', 'A', 1);
+      return scoreLayers({
+        ascents: [
+          asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0), asc('3', 'u', core[2], 'CORE', T0),
+          asc('4', 'v', core[3], 'CORE', T0), asc('5', 'v', base, 'CORE', vAt),
+          ...extra,
+        ],
+        climbs: [...core, base], walls, cfg: cfg2, now, turfStartAt: {},
+      }).get('A:CORE')!;
+    };
+
+    it('challenger within 100 who scored 47h ago', () => {
+      expect(contested(100, T0 + 1 * H, T0 + 48 * H).contested).toBe(true);
+    });
+    it.each([[100, true], [99, false]])('gap boundary: 300 vs 100+%i', (w, expected) => {
+      expect(contested(w, T0, T0 + H).contested).toBe(expected);
+    });
+    it('not contested once 48h pass since the challenger\'s last scoring send', () => {
+      expect(contested(100, T0 + 1 * H, T0 + 50 * H).contested).toBe(false);
+    });
+    it('a repeat does not keep a wall contested', () => {
+      const repeat = asc('6', 'v', core[3], 'CORE', T0 + 49 * H, { isRepeat: true });
+      const l = contested(100, T0 + 1 * H, T0 + 50 * H, [repeat]);
+      expect(l.standings.find((s) => s.userId === 'v')!.lastActivityAt).toBe(T0 + 49 * H);
+      expect(l.contested).toBe(false);
+    });
   });
 
-  it.each([[80, true], [79, false]])('contested boundary: 200 vs 100+%i', (w, expected) => {
-    const cfg2 = { ...cfg, points: { ...cfg.points, warmup: w } };
-    const base = climb('b1', 'A', 1);
-    const l = scoreLayers({
-      ascents: [
-        asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0),
-        asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', base, 'CORE', T0),
-      ],
-      climbs: [...core, base], walls, cfg: cfg2, now: T0 + H, turfStartAt: {},
-    }).get('A:CORE')!;
-    expect(l.contested).toBe(expected);
+  it('a repeat refreshes fade at most once per 7 days', () => {
+    const first = asc('1', 'u', core[0], 'CORE', T0);
+    const r5 = asc('2', 'u', core[0], 'CORE', T0 + 5 * D, { isRepeat: true });
+    const r8 = asc('3', 'u', core[0], 'CORE', T0 + 8 * D, { isRepeat: true });
+    const standing = run([first, r5, r8], T0 + 12 * D).get('A:CORE')!.standings[0];
+    expect(standing.lastActivityAt).toBe(T0 + 5 * D);
   });
 
   it('heldPct is top live over the sum', () => {
@@ -187,8 +215,8 @@ describe('scoreLayers: stand-in tier', () => {
   const apexLayer = (ls: ReturnType<typeof run>) => [...ls.values()].find((l) => l.tier === 'APEX')!;
   it('an Apex player on an all-Prime wall: 100 a send, no warm-up cap', () => {
     const prime = [1, 2, 3, 4].map((i) => climb(`p${i}`, 'A', 6));
-    // No Apex climbs on A, so its Apex layer pools into area R (unchanged pooling).
-    const l = run(prime.map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, prime).get('R:APEX')!;
+    // No Apex climbs on A, so A:APEX is its own layer, scored on the Prime climbs standing in.
+    const l = run(prime.map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, prime).get('A:APEX')!;
     expect(l.standings[0]!.raw).toBe(400);
   });
   it('a stripped Apex climb does not count as one on the wall: Prime still stands in', () => {
@@ -212,5 +240,15 @@ describe('scoreLayers: stand-in tier', () => {
   it('the stand-in is per set: an old set\'s Apex climb does not block a new set', () => {
     const cs = [climb('old', 'A', 9, 's0'), climb('p1', 'A', 6, 's1')];
     expect(apexLayer(run([asc('1', 'u', cs[1]!, 'APEX', T0)], T0 + H, cs)).standings[0]!.raw).toBe(100);
+  });
+});
+
+describe('scoreSends', () => {
+  it('a repeat carries the first send\'s points', () => {
+    const sends = scoreSends({
+      ascents: [asc('1', 'u', core[0], 'CORE', T0, { isFlash: true }), asc('2', 'u', core[0], 'CORE', T0 + D, { isRepeat: true })],
+      climbs: core, cfg, turfStartAt: {},
+    });
+    expect(sends.map((s) => [s.kind, s.points, s.firstPoints])).toEqual([['first', 120, 120], ['repeat', 0, 120]]);
   });
 });

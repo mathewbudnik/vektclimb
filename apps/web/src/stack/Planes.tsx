@@ -511,11 +511,10 @@ const PlaneArt = memo(function PlaneArt({ floor, on, reached, geo, layers = EMPT
       <g transform={inPlate}>
         {(() => {
           const tier = tierForFloor(floor);
-          const layerFor = (wallId: string, regionId: string | null) =>
-            layers.get(`${wallId}:${tier}`) ?? (regionId ? layers.get(`${regionId}:${tier}`) : undefined);
+          const layerFor = (wallId: string) => layers.get(`${wallId}:${tier}`);
           const zoneInk = new Map<string, ZoneInk>();
           for (const { wall } of placed) {
-            const l = layerFor(wall.id, wall.regionId);
+            const l = layerFor(wall.id);
             const { top } = inkFor(wall.setStatus === 'turf' ? l : undefined, viewer);
             if (top) zoneInk.set(wall.id, top);
           }
@@ -530,7 +529,7 @@ const PlaneArt = memo(function PlaneArt({ floor, on, reached, geo, layers = EMPT
               <g opacity={on ? 1 : 0.85}>
                 {placed.map(({ wall, faces }) => (
                   <g key={wall.id} data-wall={wall.id}>
-                    <IsoWall wall={wall} faces={faces} viewer={viewer} climbs={NO_CLIMBS} inTier={NO_TIER} tier={tier} layer={layerFor(wall.id, wall.regionId)} mode="lift" />
+                    <IsoWall wall={wall} faces={faces} viewer={viewer} climbs={NO_CLIMBS} inTier={NO_TIER} tier={tier} layer={layerFor(wall.id)} mode="lift" />
                   </g>
                 ))}
               </g>

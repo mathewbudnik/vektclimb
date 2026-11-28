@@ -29,4 +29,11 @@ describe('applyLive', () => {
     expect(s.territory?.territory[0]!.gym.holder).toBe('b');
     expect(applyLive(emptyLive(), { type: 'diff', diffs: [] }).territory).toBeNull();
   });
+
+  it('carries the crew map from a snapshot and from a territory message', () => {
+    const crewMap = { sections: [], gym: { holder: null, counts: {}, endsAt: 9 } };
+    const t = { territory: [], sides: {}, crewMap };
+    expect(applyLive(emptyLive(), { type: 'snapshot', layers: [], asOf: 1, ...t }).territory?.crewMap).toEqual(crewMap);
+    expect(applyLive(emptyLive(), { type: 'territory', ...t }).territory?.crewMap).toEqual(crewMap);
+  });
 });

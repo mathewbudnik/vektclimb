@@ -283,6 +283,16 @@
   .map-wall:focus-visible {
     outline: none;
   }
+  /* Section badges: the focus ring is a dashed circle, shown for the keyboard only. */
+  .area-badge:focus {
+    outline: none;
+  }
+  .area-badge [data-focus-ring] {
+    visibility: hidden;
+  }
+  .area-badge:focus-visible [data-focus-ring] {
+    visibility: visible;
+  }
   .map-wall:focus-visible > path[data-face] {
     stroke-width: 2.5;
   }
