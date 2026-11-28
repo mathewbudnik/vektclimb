@@ -19,7 +19,7 @@ Not deployed (per controller). Run locally: `npm run build -w apps/web && npm ru
 
 ## Screenshots (`docs/checkpoints/shots/`, mocked data)
 
-`09-stack-signed-in-*`, `09-stack-signed-out-*`, `09-stack-core-focused-*` at 390x844 and 1920x1080. Regenerate: `SHOTS=1 npx playwright test stack-shots`.
+`09-stack-signed-in-*`, `09-stack-signed-out-*`, `09-stack-floor-picked-*` at 390x844 and 1920x1080. Regenerate: `SHOTS=1 npx playwright test stack-shots`.
 
 ## Known gaps
 

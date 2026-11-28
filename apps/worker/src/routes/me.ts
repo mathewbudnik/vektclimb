@@ -1,10 +1,13 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
 import {
   DEFAULT_GYM,
+  InkIdSchema,
+  PUSH_DEFAULTS,
   StyleConfigSchema,
   isGymSlug,
   STYLE_IDS,
   STYLE_NAMES,
+  TERMS_VERSION,
   type Me,
   type Profile,
   type StyleId,
@@ -13,11 +16,13 @@ import {
 import { rank, weekOf } from '@vekt/engine';
 import { Hono } from 'hono';
 import * as z from 'zod';
-import { DisplayName, requirePlayer, requireUser } from '../auth';
+import { DisplayName, deletedError, refuseIfSuspended, requirePlayer, requireUser } from '../auth';
 import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
+import { forgetEverywhere } from '../names';
 import { gymFromQuery, type GymRow } from './gymParam';
+import { pushPrefsOf } from './push';
 
 type Tier = Me['tier']['tier'];
 
@@ -30,7 +35,7 @@ meRoutes.get('/', async (c) => {
   const slug = c.req.query('gym') ?? DEFAULT_GYM;
   if (!isGymSlug(slug)) return c.json({ error: 'gym_not_found' }, 404);
   const gym = await db.prepare('SELECT id, slug, timezone, config_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
-  const [tier, kaya, crew] = await Promise.all([
+  const [tier, kaya, crew, privacy, pushPrefs, devices] = await Promise.all([
     db
       .prepare(
         'SELECT t.tier, t.provisional FROM player_tiers t JOIN gyms g ON g.id = t.gym_id WHERE t.user_id = ? AND g.slug = ?',
@@ -42,6 +47,19 @@ meRoutes.get('/', async (c) => {
       .bind(u.id)
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
+    db
+      .prepare('SELECT show_name, name_reset, suspended_until, ink, home_gym_id, terms_version FROM players WHERE id = ?')
+      .bind(u.id)
+      .first<{
+        show_name: number;
+        name_reset: number;
+        suspended_until: number | null;
+        ink: string | null;
+        home_gym_id: string | null;
+        terms_version: string | null;
+      }>(),
+    pushPrefsOf(db, u.id),
+    db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').bind(u.id).first<{ n: number }>(),
   ]);
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };
@@ -59,8 +77,16 @@ meRoutes.get('/', async (c) => {
     tier: tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE', provisional: true },
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
+    ink: InkIdSchema.safeParse(privacy?.ink).data ?? null,
+    showName: privacy?.show_name !== 0,
+    deletedAt: u.deletedAt,
+    // Only asked for once the name can be saved: a suspended player keeps the generated name until then.
+    nameReset: privacy?.name_reset === 1 && !(privacy.suspended_until != null && privacy.suspended_until > Date.now()),
+    homeGym: isGymSlug(privacy?.home_gym_id) ? privacy.home_gym_id : null,
     grade,
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
+    push: { ...(pushPrefs ?? PUSH_DEFAULTS), devices: Number(devices?.n ?? 0) },
+    termsAccepted: privacy?.terms_version === TERMS_VERSION,
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);
@@ -86,7 +112,11 @@ meRoutes.post('/grade/seen', async (c) => {
   return c.json({ ok: true });
 });
 
-const MIN_AGE = 13;
+const MIN_AGE = 18;
+
+/** The player agreed to the current terms and privacy policy now. */
+export const recordTerms = (db: D1Database, userId: string) =>
+  db.prepare('UPDATE players SET terms_version = ?, terms_accepted_at = ? WHERE id = ?').bind(TERMS_VERSION, Date.now(), userId).run();
 
 const Profile = z.object({
   displayName: DisplayName,
@@ -95,30 +125,53 @@ const Profile = z.object({
     .int()
     .min(1900)
     .refine((y) => y <= new Date().getUTCFullYear()),
+  /** Ticked on the onboarding profile step: records agreement to the current TERMS_VERSION. */
+  acceptTerms: z.boolean().optional(),
 });
 
 meRoutes.post('/profile', async (c) => {
   const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
+  await refuseIfSuspended(c, u.id);
   const parsed = Profile.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? 'body');
     return c.json({ error: 'invalid', field }, 400);
   }
-  const { displayName, birthYear } = parsed.data;
-  // Age gate: anyone turning under 13 this year is refused. Only the year is stored.
+  const { displayName, birthYear, acceptTerms } = parsed.data;
+  // Age gate: anyone turning under 18 this year is refused. Only the year is stored.
   if (new Date().getUTCFullYear() - birthYear < MIN_AGE) return c.json({ error: 'too_young', field: 'birthYear' }, 400);
   await c.env.DB.prepare(
     `INSERT INTO players (id, display_name, birth_year) VALUES (?, ?, ?)
-     ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year`,
+     ON CONFLICT (id) DO UPDATE SET display_name = excluded.display_name, birth_year = excluded.birth_year, name_reset = 0`,
   )
     .bind(u.id, displayName, birthYear)
     .run();
+  if (acceptTerms === true) await recordTerms(c.env.DB, u.id);
+  return c.json({ ok: true });
+});
+
+// The player's personal ink: the colour their walls take on their own map.
+meRoutes.post('/ink', async (c) => {
+  const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
+  await refuseIfSuspended(c, u.id);
+  const parsed = z.object({ ink: InkIdSchema }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'ink' }, 400);
+  const res = await c.env.DB.prepare('UPDATE players SET ink = ? WHERE id = ?').bind(parsed.data.ink, u.id).run();
+  if (res.meta.changes === 0) return c.json({ error: 'no_profile' }, 409);
+  try {
+    await forgetEverywhere(c.env, [u.id]); // live maps re-read the ink; the save is already committed
+  } catch (err) {
+    console.error('forgetEverywhere failed after ink save', err);
+  }
   return c.json({ ok: true });
 });
 
 // The gym the player climbs at: the first-run question's answer. Drives the inbox's new-set source.
 meRoutes.post('/home-gym', async (c) => {
   const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
   const body = (await c.req.json().catch(() => null)) as { gym?: unknown } | null;
   if (typeof body?.gym !== 'string' || !isGymSlug(body.gym)) return c.json({ error: 'invalid', field: 'gym' }, 400);
   await c.env.DB.prepare('UPDATE players SET home_gym_id = ? WHERE id = ?').bind(body.gym, u.id).run();

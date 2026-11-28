@@ -3,9 +3,11 @@ import { moves, rank, weekOf } from '@vekt/engine';
 import { GymSlugSchema, type LeagueBoard, type LeagueRow } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { requirePlayer } from '../auth';
+import { ensureBounties } from '../bounties';
 import { gradeBadges } from '../grade';
 import type { Env } from '../index';
 import { ensureWeek, gymLeague, standings } from '../league';
+import { HIDDEN_NAME, publicNames } from '../names';
 import { gymBySlug } from './gym';
 
 export const leagueRoutes = new Hono<{ Bindings: Env }>();
@@ -31,6 +33,11 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const now = Date.now();
   const room = c.env.GYM_ROOM.get(c.env.GYM_ROOM.idFromName(gym.slug));
   try {
+    // One try, bounties first, as in the cron: a failed hold settle keeps the league week open.
+    await ensureBounties(db, gym.id, now, {
+      layers: async () => (await room.getState(gym.slug)).layers,
+      holdPay: (w, e, holds) => room.holdBountiesAt(w, e, holds, gym.slug),
+    });
     await ensureWeek(db, gym.id, now, (w, e) => room.podiumAt(w, e, gym.slug));
   } catch (err) {
     console.error(`league close failed for gym ${gym.id}`, err); // serve what is stored; the cron retries
@@ -76,14 +83,15 @@ leagueRoutes.get('/:slug/league', async (c) => {
 
   const { results: members } =
     groupNo == null
-      ? { results: [] as (MemberRow & { display_name: string })[] }
+      ? { results: [] as MemberRow[] }
       : await db
-          .prepare(`SELECT m.user_id, m.floor, m.group_no, m.result, m.final_rank, m.final_veks, m.seen_at, p.display_name
-                    FROM league_members m JOIN players p ON p.id = m.user_id
+          .prepare(`SELECT m.user_id, m.floor, m.group_no, m.result, m.final_rank, m.final_veks, m.seen_at
+                    FROM league_members m
                     WHERE m.gym_id = ? AND m.week_start = ? AND m.floor = ? AND m.group_no = ?`)
           .bind(gym.id, week.start, floor, groupNo)
-          .all<MemberRow & { display_name: string }>();
+          .all<MemberRow>();
   const ids = members.map((m) => m.user_id);
+  const names = await publicNames(db, ids);
   const [scores, grades, peaks, floorCounts] = await Promise.all([
     standings(db, gym.id, week.start, week.endsAt, ids),
     gradeBadges(db, gym.id, ids, now, g.cfg),
@@ -116,7 +124,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
     return {
       rank: last ? (m.final_rank ?? i + 1) : i + 1,
       userId: id,
-      displayName: m.display_name,
+      displayName: names.get(id) ?? HIDDEN_NAME,
       grade: grades.get(id)!,
       sends: scores.get(id)?.sends ?? 0,
       veks: last ? (m.final_veks ?? 0) : (scores.get(id)?.veks ?? 0),
@@ -128,14 +136,20 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const myRank = user ? (rows.find((r) => r.userId === user.id)?.rank ?? null) : null;
 
   const podiums: { place: 1 | 2 | 3; area: string; xp: number }[] = [];
+  let bountyXp = 0;
   if (user && minePrev?.result && minePrev.seen_at == null) {
-    const [rows, names] = await Promise.all([
+    const [rows, names, bounty] = await Promise.all([
       db
         .prepare(`SELECT ref_id, xp FROM xp_ledger WHERE gym_id = ? AND user_id = ? AND kind = 'podium' AND created_at >= ? AND created_at < ?`)
         .bind(gym.id, user.id, prev.start, prev.endsAt)
         .all<{ ref_id: string; xp: number }>(),
       db.prepare('SELECT id, name FROM regions WHERE gym_id = ?').bind(gym.id).all<{ id: string; name: string }>(),
+      db
+        .prepare(`SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE gym_id = ? AND user_id = ? AND kind = 'bounty' AND created_at >= ? AND created_at < ?`)
+        .bind(gym.id, user.id, prev.start, prev.endsAt)
+        .first<{ xp: number }>(),
     ]);
+    bountyXp = bounty?.xp ?? 0;
     const name = new Map(names.results.map((r) => [r.id, r.name]));
     for (const r of rows.results) {
       const parts = r.ref_id.split(':'); // podium:{gym}:{week}:{region}:{tier}:{place}
@@ -158,7 +172,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
     me: user && myFloor != null ? { floor: myFloor, maxFloor: Math.max(myFloor, Math.min(top, stats?.max_floor ?? 0)), rank: myRank } : null,
     lastResult:
       minePrev?.result && minePrev.seen_at == null
-        ? { fromFloor: minePrev.floor, toFloor: after(minePrev), rank: minePrev.final_rank ?? 0, veks: minePrev.final_veks ?? 0, result: minePrev.result, podiums }
+        ? { fromFloor: minePrev.floor, toFloor: after(minePrev), rank: minePrev.final_rank ?? 0, veks: minePrev.final_veks ?? 0, result: minePrev.result, podiums, ...(bountyXp > 0 ? { bountyXp } : {}) }
         : null,
   };
   c.header('Cache-Control', 'no-store');

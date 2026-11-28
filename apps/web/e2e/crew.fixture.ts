@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import type { CrewMine, GymPayload, LayerStateDTO, ReplayEvent } from '@vekt/shared';
 
-export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'BASE', provisional: false }, kaya: { linked: false }, crewId: null as string | null, grade: { consistent: null as number | null, hardest: null as number | null } };
+export const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, termsAccepted: true, tier: { tier: 'BASE', provisional: false }, kaya: { linked: false }, crewId: null as string | null, grade: { consistent: null as number | null, hardest: null as number | null } };
 export const ME_IN_CREW = { ...ME, crewId: 'crew1' };
 
 const H = 3_600_000;
@@ -21,13 +21,13 @@ export const CREW: CrewMine = {
     { userId: 'u4', displayName: 'Cy', held: 0, you: false },
   ],
   heldWalls: [
-    { wall: 'Arch', tier: 'BASE', by: 'Mat' },
-    { wall: 'Zone 1', tier: 'BASE', by: 'Ada' },
-    { wall: 'Portside', tier: 'BASE', by: 'Bo' },
-    { wall: 'Arch', tier: 'CORE', by: 'Mat' },
-    { wall: 'Zone 4', tier: 'CORE', by: 'Ada' },
-    { wall: 'Zone 2', tier: 'PRIME', by: 'Bo' },
-    { wall: 'Starboard', tier: 'PRIME', by: 'Mat' },
+    { wall: 'Arch', tier: 'BASE', by: 'Mat', userId: 'me' },
+    { wall: 'Zone 1', tier: 'BASE', by: 'Ada', userId: 'u2' },
+    { wall: 'Portside', tier: 'BASE', by: 'Bo', userId: 'u3' },
+    { wall: 'Arch', tier: 'CORE', by: 'Mat', userId: 'me' },
+    { wall: 'Zone 4', tier: 'CORE', by: 'Ada', userId: 'u2' },
+    { wall: 'Zone 2', tier: 'PRIME', by: 'Bo', userId: 'u3' },
+    { wall: 'Starboard', tier: 'PRIME', by: 'Mat', userId: 'me' },
   ],
   feed: [
     { targetType: 'ascent', targetId: 'as1', who: 'Ada', own: false, wall: 'Zone 4', label: 'V4', at: T - 2 * H, counts: { ...zero, SEND: 2, RESPECT: 1 }, mine: ['SEND'] },
@@ -76,3 +76,14 @@ export async function mockMap(page: Page, layers: LayerStateDTO[]) {
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers, asOf: Date.now() })));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
 }
+
+/** One Arch layer at BASE: Ada (pink) holds with 300 live over Bo (sunflower) on 200, a 0.60 share. */
+export const blendLayers = (): LayerStateDTO[] => [
+  layer('Arch', 'BASE', 'Ada', {
+    holder: { userId: 'ua', displayName: 'Ada', ink: 'pink' },
+    standings: [
+      { userId: 'ua', displayName: 'Ada', live: 300, ink: 'pink' },
+      { userId: 'ub', displayName: 'Bo', live: 200, ink: 'sunflower' },
+    ],
+  }),
+];

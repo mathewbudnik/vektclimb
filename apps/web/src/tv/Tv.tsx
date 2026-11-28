@@ -52,15 +52,14 @@ export type TvWallRow = { id: string; tag: string; name: string; state: string; 
 /** The tier's wall readouts for the right column, replacing the long callouts on the map: contested first, then fading, then held, strongest first. */
 export function wallRows(walls: GymWall[], layers: LayerStateDTO[], tier: TierName): TvWallRow[] {
   const inTier = new Map(layers.filter((l) => l.tier === tier).map((l) => [l.unit, l]));
-  const layerFor = (id: string, regionId: string | null) => inTier.get(id) ?? (regionId ? inTier.get(regionId) : undefined);
+  const layerFor = (id: string) => inTier.get(id);
   const rank = { CONTESTED: 0, FADING: 1, HELD: 2 } as const;
   return buildTags(walls, layerFor, TV_VIEWER)
     .flatMap((t) => {
-      const l = layerFor(t.id, walls.find((w) => w.id === t.id)?.regionId ?? null);
+      const l = layerFor(t.id);
       if (!l || !t.glyph) return [];
       const wall = walls.find((w) => w.id === t.id)!;
-      const pooled = t.wallIds.length > 1;
-      return [{ id: t.id, tag: t.text, name: pooled ? 'Pooled' : wall.name, state: `${Math.round(l.heldPct * 100)}% ${layerMood(l).toLowerCase()}`, glyph: t.glyph, rank: rank[layerMood(l)], pct: l.heldPct }];
+      return [{ id: t.id, tag: t.text, name: wall.name, state: `${Math.round(l.heldPct * 100)}% ${layerMood(l).toLowerCase()}`, glyph: t.glyph, rank: rank[layerMood(l)], pct: l.heldPct }];
     })
     .sort((a, b) => a.rank - b.rank || b.pct - a.pct || a.name.localeCompare(b.name))
     .map(({ rank: _r, pct: _p, ...row }) => row);

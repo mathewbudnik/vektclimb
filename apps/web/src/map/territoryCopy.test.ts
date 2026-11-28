@@ -1,6 +1,6 @@
-import type { LayerStateDTO, Territory } from '@vekt/shared';
+import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, podiumRows, tiedNote, type Who } from './territoryCopy';
+import { bandHeldLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -53,7 +53,6 @@ describe('a viewer in a crew that holds nothing', () => {
   it('is still "your crew", never "you"', () => {
     expect(text(gymSentence(gym({ cA: 4 }, 'cA'), quiet, NOW))).toBe('Ana holds the gym with 4 walls. Five more walls takes it. 8 days left.');
     expect(text(areaSentence(area({ cA: 2 }, 'cA', 1), quiet))).not.toMatch(/\bYou\b/);
-    expect(areaLine(area({ cA: 2 }, 'cA', 1), quiet, false)).toBe('Middle island: your crew holds 0 of 3 walls. This one would make 1.');
   });
 });
 
@@ -104,7 +103,7 @@ describe('gymSentence', () => {
 describe('area rows and sentences', () => {
   it('a row: holder and counts', () => {
     const a = area({ cMine: 3, cA: 2 }, 'cMine', 2);
-    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: null });
+    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island section', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: null });
     expect(areaRow(area({ cA: 2 }, 'cA', 1), MY_CREW)).toMatchObject({ holder: 'Ana', ink: 'v', counts: '2 theirs, 1 open' });
   });
   it('an open area', () => {
@@ -130,40 +129,6 @@ describe('area rows and sentences', () => {
   });
 });
 
-describe('podiumRows', () => {
-  const ranked = (ids: string[]) => ({ ...area({}, null, 0), ranked: ids });
-  it('names the first three sides with their Monday XP and marks the viewer', () => {
-    expect(podiumRows(ranked(['cA', 'cMine', 'cB', 'me']), MY_CREW)).toEqual([
-      { place: '1st', name: 'Ana', xp: 30, mine: false },
-      { place: '2nd', name: 'Your crew', xp: 20, mine: true },
-      { place: '3rd', name: 'Low Tide', xp: 10, mine: false },
-    ]);
-  });
-  it('is empty when ranked is empty or missing', () => {
-    expect(podiumRows(ranked([]), MY_CREW)).toEqual([]);
-    expect(podiumRows(area({ cA: 1 }, 'cA', 0), MY_CREW)).toEqual([]);
-  });
-});
-
-describe('areaLine on the wall sheet', () => {
-  it('says what this wall would make it', () => {
-    expect(areaLine(area({ cMine: 2, cA: 1 }, 'cMine', 2), MY_CREW, false)).toBe('Middle island: your crew holds 2 of 5 walls. This one would make 3.');
-  });
-  it('a wall you already hold', () => {
-    expect(areaLine(area({ cMine: 2 }, 'cMine', 3), MY_CREW, true)).toBe('Middle island: your crew holds 2 of 5 walls. This one is one of them.');
-  });
-  it('crewless', () => {
-    expect(areaLine(area({ me: 1 }, 'me', 4), SOLO, false)).toBe('Middle island: you hold 1 of 5 walls. This one would make 2.');
-  });
-  it('signed out names the holder, never "you"', () => {
-    expect(areaLine(area({ cA: 2 }, 'cA', 3), OUT, false)).toBe('Middle island: Ana holds 2 of 5 walls.');
-    expect(areaLine(area({}, null, 5), OUT, false)).toBe('Middle island: nobody holds any of its 5 walls.');
-  });
-  it('uses the readable area name', () => {
-    expect(areaLine({ ...area({}, null, 3), name: 'Zone 6 / Zone 7 / Zone 8' }, OUT, false)).toContain('Zones 6–8:');
-  });
-});
-
 describe('contestedLine', () => {
   const l = (standings: [string, string, number][]) =>
     ({ standings: standings.map(([userId, displayName, live]) => ({ userId, displayName, live })) }) as LayerStateDTO;
@@ -171,6 +136,10 @@ describe('contestedLine', () => {
     expect(contestedLine(l([['a', 'Ana', 500], ['me', 'Mat', 300]]), 'me', 100)).toBe('Contested: Ana 5, you 3');
     expect(contestedLine(l([['me', 'Mat', 500], ['a', 'Ana', 400]]), 'me', 100)).toBe('Contested: You 5, Ana 4');
     expect(contestedLine(l([['a', 'Ana', 500], ['b', '', 300]]), null, 100)).toBe('Contested: Ana 5, Someone 3');
+  });
+  it('shows a private crewmate\'s real name through nameFor', () => {
+    const nameFor = (id: string, shown: string) => (id === 'ana' ? 'Ana' : shown);
+    expect(contestedLine(l([['ana', 'A climber', 500], ['bo', 'A climber', 300]]), 'me', 100, nameFor)).toBe('Contested: Ana 5, A climber 3');
   });
 });
 
@@ -215,5 +184,95 @@ describe('first day and the week of new sets', () => {
   it('writes a time of day in lowercase', () => {
     expect(clockTime(Date.UTC(2026, 11, 1, 20, 14))).toMatch(/^\d{1,2}:14 (am|pm)$|^\d{2}:14$/);
     expect(clockTime(Date.now())).not.toMatch(/[AP]M/);
+  });
+});
+
+describe('the section sheet on the Crew Map', () => {
+  type Section = CrewMapDTO['sections'][number];
+  const section = (o: Partial<Section> = {}): Section => ({ regionId: 'r', name: 'Zone 6 / Zone 7', holder: 'cA', contested: false, challenger: null, standings: [], contributions: [], ...o });
+
+  it('standings: name, raw, adjusted and sections held, your crew as "Your crew"', () => {
+    const s = section({
+      standings: [
+        { side: 'cA', raw: 412.5, repeat: 0, adjusted: 206.3, held: 2 },
+        { side: 'cMine', raw: 300, repeat: 0, adjusted: 150, held: 1 },
+        { side: 'cB', raw: 90, repeat: 0, adjusted: 90, held: 0 },
+      ],
+    });
+    expect(sectionStandings(s, MY_CREW)).toEqual([
+      { side: 'cA', name: 'Ana', raw: '412.5', adjusted: '206.3', held: '2 sections', mine: false },
+      { side: 'cMine', name: 'Your crew', raw: '300', adjusted: '150', held: '1 section', mine: true },
+      { side: 'cB', name: 'Low Tide', raw: '90', adjusted: '90', held: '0 sections', mine: false },
+    ]);
+  });
+
+  it('contributions are your own side only, most points first', () => {
+    const s = section({
+      contributions: [
+        { userId: 'u1', side: 'cA', displayName: 'Xi', points: 500 },
+        { userId: 'u2', side: 'cMine', displayName: 'Pal', points: 120 },
+        { userId: 'me', side: 'cMine', displayName: 'Mat', points: 340 },
+      ],
+    });
+    expect(sectionContributions(s, 'cMine', 'me', (_id, shown) => shown)).toEqual([
+      { userId: 'me', name: 'You', points: 340 },
+      { userId: 'u2', name: 'Pal', points: 120 },
+    ]);
+    expect(sectionContributions(s, null, null, (_id, shown) => shown)).toEqual([]);
+  });
+
+  it('the line under the name says who holds it and who is close', () => {
+    expect(text(sectionLine(section(), MY_CREW))).toBe('Ana holds it.');
+    expect(text(sectionLine(section({ holder: 'cMine' }), MY_CREW))).toBe('Your crew holds it.');
+    expect(text(sectionLine(section({ contested: true, challenger: 'cMine' }), MY_CREW))).toBe('Ana holds it. Your crew is within one send of taking it.');
+    expect(text(sectionLine(section({ holder: null }), MY_CREW))).toBe('Nobody holds it yet.');
+  });
+});
+
+describe('the crew wall sheet line', () => {
+  it('crew wall sheet adds Counts toward the Zones 6–12 section.', () => {
+    expect(countsTowardLine('Zone 6 / Zone 9 / Zone 12')).toBe('Counts toward the Zones 6–12 section.');
+    expect(countsTowardLine('Arch / Zone 1 / Zone 2')).toBe('Counts toward the Arch section.');
+  });
+});
+
+describe('the Crew Map gym sheet copy', () => {
+  type Section = CrewMapDTO['sections'][number];
+  const sec = (o: Partial<Section>): Section => ({ regionId: 'r', name: 'Zone 6 / Zone 7', holder: null, contested: false, challenger: null, standings: [], contributions: [], ...o });
+  const inks: Who = { sides: { cA: { name: 'Ana', crew: true, ink: 'orange' }, cMine: { name: 'Mine', crew: true, ink: null } }, mine: 'cMine', crewed: true };
+
+  it('a rival crew prints in its own ink, never red; your crew is indigo', () => {
+    const rival = sectionLine(sec({ holder: 'cA' }), inks)[0]!;
+    expect(rival.hex).toBeDefined();
+    expect(rival.hex!.toUpperCase()).not.toBe('#F15060');
+    expect(rival.ink).toBeUndefined();
+    expect(sectionLine(sec({ holder: 'cMine' }), inks)[0]).toMatchObject({ t: 'Your crew', ink: 'c' });
+  });
+
+  it('the gym line says who holds the gym this month', () => {
+    const gym = { holder: 'cA', counts: { cA: 3 }, endsAt: END };
+    expect(text(crewGymLine(gym, inks, NOW))).toBe('Ana holds the gym in November. 8 days left.');
+    expect(text(crewGymLine({ ...gym, holder: 'cMine' }, inks, NOW))).toBe('Your crew holds the gym in November. 8 days left.');
+    expect(text(crewGymLine({ ...gym, holder: null }, inks, NOW))).toBe('Nobody holds the gym yet. 8 days left.');
+  });
+
+  it('a section row: holder name in its ink, or Open, with Contested noted', () => {
+    expect(crewSectionRow(sec({ holder: 'cA', contested: true, challenger: 'cMine' }), inks)).toMatchObject({ name: 'Zones 6–7 section', holder: 'Ana', contested: true });
+    expect(crewSectionRow(sec({ holder: 'cA' }), inks).hex).toBeDefined();
+    expect(crewSectionRow(sec({ holder: 'cMine' }), inks)).toMatchObject({ holder: 'Your crew', hex: '#6F00FF' });
+    expect(crewSectionRow(sec({}), inks)).toMatchObject({ holder: 'Open', hex: null, contested: false });
+  });
+});
+
+describe('bandHeldLine on the Individual Map', () => {
+  it('names no one: how much of the band is held, and how much is open', () => {
+    expect(bandHeldLine(1, 4)).toBe('1 of 4 walls held on this band, 3 open.');
+    expect(bandHeldLine(0, 7)).toBe('All 7 walls are open.');
+    expect(bandHeldLine(5, 5)).toBe('All 5 walls held on this band.');
+  });
+  it('has singular forms for a one-wall band', () => {
+    expect(bandHeldLine(0, 1)).toBe('The one wall is open.');
+    expect(bandHeldLine(1, 1)).toBe('Its one wall is held on this band.');
+    expect(bandHeldLine(1, 2)).toBe('1 of 2 walls held on this band, 1 open.');
   });
 });

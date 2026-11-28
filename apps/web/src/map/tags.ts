@@ -1,12 +1,11 @@
-// What the map labels say. One short tag per wall, except pooled walls: a pooled region
-// (one layer standing in for several thin walls) is labelled once, on its largest member.
+// What the map labels say. One short tag per wall.
 import type { GymWall, LayerStateDTO } from '@vekt/shared';
 import { layoutLabels, metricsFor, type Glyph, type GlyphInk, type LabelInput, type PlacedLabel, type WallBox } from './labels';
 import { inkFor, type Viewer } from './print';
 import { layerMood, toScreen, wallKey, wallReadout, type Box, type TierName, type View } from './model';
 
 export type Tag = {
-  /** Wall a tap selects (a pooled tag's largest member). */
+  /** Wall a tap selects. */
   id: string;
   wallIds: string[];
   text: string;
@@ -30,37 +29,11 @@ export function glyphInkOf(layer: LayerStateDTO | undefined, viewer: Viewer): Gl
   return f === 'both' ? 'k' : f;
 }
 
-const area = (w: GymWall) => (w.iso.bbox[2] - w.iso.bbox[0]) * (w.iso.bbox[3] - w.iso.bbox[1]);
-
-/** Keys of a pooled region's members: a numeric range ("06–12") or the first codes ("PO+ST"). */
-export function regionKey(walls: GymWall[]): string {
-  const keys = walls.map((w) => wallKey(w.name));
-  const nums = keys.filter((k) => /^\d+$/.test(k)).map(Number);
-  if (nums.length === keys.length) {
-    const [lo, hi] = [Math.min(...nums), Math.max(...nums)];
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return lo === hi ? pad(lo) : `${pad(lo)}–${pad(hi)}`;
-  }
-  return keys.slice(0, 2).join('+') + (keys.length > 2 ? '+' : '');
-}
-
 export function buildTags(walls: GymWall[], layerFor: LayerFor, viewer: Viewer): Tag[] {
-  const tags: Tag[] = [];
-  const pools = new Map<string, GymWall[]>();
-  for (const w of walls) {
+  return walls.map((w) => {
     const layer = layerFor(w.id, w.regionId);
-    if (layer?.unitKind === 'region' && w.setStatus === 'turf') {
-      pools.set(layer.unit, [...(pools.get(layer.unit) ?? []), w]);
-    } else {
-      tags.push({ id: w.id, wallIds: [w.id], text: wallKey(w.name), glyph: glyphOf(w, layer), glyphInk: glyphInkOf(layer, viewer) });
-    }
-  }
-  for (const members of pools.values()) {
-    const big = [...members].sort((a, b) => area(b) - area(a) || (a.id < b.id ? -1 : 1))[0]!;
-    const layer = layerFor(big.id, big.regionId);
-    tags.push({ id: big.id, wallIds: members.map((w) => w.id), text: regionKey(members), glyph: glyphOf(big, layer), glyphInk: glyphInkOf(layer, viewer) });
-  }
-  return tags;
+    return { id: w.id, wallIds: [w.id], text: wallKey(w.name), glyph: glyphOf(w, layer), glyphInk: glyphInkOf(layer, viewer) };
+  });
 }
 
 export type PlaceArgs = {

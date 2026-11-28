@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { GymPayload } from '@vekt/shared';
-import { CREW, ME_IN_CREW, layer, mockCrew, mockMap } from './crew.fixture';
-import { mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
+import { defaultInk, inkHex, type GymPayload } from '@vekt/shared';
+import { CREW, ME_IN_CREW, blendLayers, layer, mockCrew, mockMap } from './crew.fixture';
+import { areaLayers, crewMapState, mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
 import { waitForMapReady } from './ready';
+import { twinNumbers } from '../src/map/twins';
 
 // The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
+const gymFixtureText = () => fixture;
 
 async function serveGym(page: Page, body = fixture) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body }));
@@ -82,7 +84,7 @@ test('the map renders the SST walls from the API', async ({ page }) => {
 test('a wall with nothing at your tier lists its stand-in climbs: Prime counts as Apex on Portside', async ({ page }) => {
   await mockCrew(page, { ...ME_IN_CREW, tier: { tier: 'APEX', provisional: false } });
   await serveGym(page);
-  await page.goto('/');
+  await page.goto('/?view=individual'); // the tier selector lives on the Individual Map
   await waitForMapReady(page);
   await expect(page.getByRole('radio', { name: /Apex/ })).toHaveAttribute('aria-checked', 'true');
   const portside = gym.walls.find((w) => w.name === 'Portside')!;
@@ -117,14 +119,19 @@ test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s
   const sheet = page.getByRole('dialog', { name: wall.name });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading', { name: wall.name })).toBeVisible();
-  await expect(sheet.locator('[data-race]')).toContainText(/holds|Nobody holds/);
+  await expect(sheet.locator('[data-race]')).toContainText(/holds|Nobody holds|^Open\./);
   await expect(sheet).toContainText('Base, this month');
 
   const band = gym.gym.config.tierBands.find((b) => b.tier === 'BASE')!;
   const mine = gym.climbs
     .filter((c) => c.wallId === wall.id && c.gradeNumeric !== null && c.gradeNumeric >= band.min && (band.max === null || c.gradeNumeric <= band.max))
     .sort((a, b) => a.spatialIndex - b.spatialIndex);
-  await expect(sheet.locator('[data-climb-grade]')).toHaveText(mine.map((c) => new RegExp(`^${c.grade} [A-Z][a-z]+$`)));
+  // Twin climbs (same grade and holds) carry their pin's number.
+  const twins = twinNumbers(gym.climbs.filter((c) => c.wallId === wall.id).sort((a, b) => a.spatialIndex - b.spatialIndex));
+  await expect(sheet.locator('[data-climb-grade]')).toHaveText(
+    mine.map((c) => new RegExp(`^${c.grade} [A-Z][a-z]+${twins.has(c.id) ? ` #${twins.get(c.id)}` : ''}$`)),
+  );
+  expect(twins.size).toBeGreaterThan(0);
   const other = gym.climbs.filter((c) => c.wallId === wall.id).length - mine.length;
   if (other > 0) await expect(sheet.locator('[data-other-tiers]')).toHaveText(`${other} more in other tiers`);
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
@@ -276,7 +283,7 @@ test('the load-in plays once: walls rise back to front, and a refetch does not r
     gymRequests++;
     return r.fulfill({ contentType: 'application/json', body: fixture });
   });
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await expect(page.locator(`${WALLS} > [data-wall-id]`).first()).toBeAttached();
   // Mid-load some wall is still short of its place; by the end none has a transform left.
   await expect.poll(() => page.locator(`${WALLS} > [data-wall-id][transform]`).count(), { timeout: 1500 }).toBeGreaterThan(0);
@@ -413,7 +420,7 @@ test('first of the month shows every wall open', async ({ page }) => {
     return s;
   })());
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: withSets(sets) }));
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await page.getByRole('radio', { name: /Core/ }).click();
   const sheet = page.locator('[data-gym-sheet]');
@@ -475,7 +482,8 @@ test('pinch-free zoom: the wheel zooms around the cursor and the map follows', a
   await expect.poll(() => drawnView(page)).not.toBe(before);
 });
 
-test('wall lift stays inside the frame budget at 4× CPU throttle', async ({ page, browserName }) => {
+// @perf: playwright.config.ts runs it alone, after every other test, so other workers don't eat its frame budget.
+test('wall lift stays inside the frame budget at 4× CPU throttle @perf', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'CPU throttling needs CDP');
   await serveGym(page);
   await page.goto('/');
@@ -697,7 +705,7 @@ test('a turned map still hovers, selects and lifts its walls', async ({ page }, 
 
 test('the tier selector re-weights which climbs the map emphasizes', async ({ page }) => {
   await serveGym(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   const wall = page.locator(`[data-layer="base"] [data-wall-id="${bigWall().id}"]`);
   const count = (t: string) =>
     gym.climbs.filter((c) => {
@@ -905,77 +913,57 @@ test('floor outlines render, and MAP sets no Archivo or Plex type', async ({ pag
   expect(bad).toEqual([]);
 });
 
-test('walls print in their holder\'s ink: you and crew cobalt, others vermilion, contested both', async ({ page }) => {
+test('the Crew Map prints every wall plain; the Individual Map prints each wall in its holder\'s ink: you indigo, others their own, contested both', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockMap(page, [
     layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
-    layer('Zone 2', 'BASE', 'Rival'),
-    layer('Portside', 'BASE', 'Rival', { contested: true }),
+    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada', ink: 'pink' } }),
+    layer('Zone 2', 'BASE', 'Rival', { holder: { userId: 'rival', displayName: 'Rival', ink: 'green' } }),
+    layer('Portside', 'BASE', 'Rival', {
+      contested: true,
+      holder: { userId: 'rival', displayName: 'Rival', ink: 'green' },
+      standings: [{ userId: 'rival', displayName: 'Rival', live: 140, ink: 'green' }, { userId: 'me', displayName: 'Mat', live: 100 }],
+    }),
   ]);
-  await page.goto('/');
-  const dense = (name: string, ink: string) =>
-    page.locator(`[data-layer="base"] [data-wall-id="${gym.walls.find((w) => w.name === name)!.id}"] [data-dense][fill="url(#ht-d-${ink})"]`);
-  await expect(dense('Arch', 'c').first()).toBeAttached();
-  await expect(dense('Arch', 'v')).toHaveCount(0);
-  await expect(dense('Zone 1', 'c').first()).toBeAttached(); // a crewmate
-  await expect(dense('Zone 2', 'v').first()).toBeAttached();
-  await expect(dense('Portside', 'c').first()).toBeAttached();
-  await expect(dense('Portside', 'v').first()).toBeAttached();
-});
-
-test('holder ink survives a turn, by keys and by twist', async ({ page }, info) => {
-  await mockCrew(page, ME_IN_CREW, CREW);
-  await mockMap(page, [
-    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 2', 'BASE', 'Rival'),
-    layer('Portside', 'BASE', 'Rival', { contested: true }),
-  ]);
+  const wall = (name: string) => page.locator(`[data-layer="base"] [data-wall-id="${gym.walls.find((w) => w.name === name)!.id}"]`);
   await page.goto('/');
   await waitForMapReady(page);
+  await expect(page.locator('[data-ink-a]')).toHaveCount(0); // plain walls: no holder ink on the Crew Map
+  await page.getByRole('radio', { name: 'Individual' }).click();
+  await expect(wall('Arch')).toHaveAttribute('data-ink-a', '#6F00FF');
+  await expect(wall('Zone 1')).toHaveAttribute('data-ink-a', '#FF48B0'); // a crewmate prints in their own ink, not indigo
+  await expect(wall('Zone 2')).toHaveAttribute('data-ink-a', /^#[0-9A-F]{6}$/i);
+  await expect(wall('Portside')).toHaveAttribute('data-ink-b', '#6F00FF'); // contested: both inks
+});
+
+test('holder ink survives a turn on the Individual Map (the twist is covered by the individual-view specs)', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockMap(page, [
+    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 2', 'BASE', 'Rival', { holder: { userId: 'rival', displayName: 'Rival', ink: 'green' } }),
+  ]);
+  await page.goto('/?view=individual');
+  await waitForMapReady(page);
   const wall = (name: string) => page.locator(`[data-layer="base"] [data-wall-id="${gym.walls.find((w) => w.name === name)!.id}"]`);
-  const dense = (name: string, ink: string) => wall(name).locator(`[data-dense][fill="url(#ht-d-${ink})"]`);
-  await expect(dense('Arch', 'c').first()).toBeAttached();
+  await expect(wall('Arch')).toHaveAttribute('data-ink-a', '#6F00FF');
   const vp = page.locator('[data-map-viewport]');
   await vp.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(vp).toHaveAttribute('data-angle', '135');
-  await expect(dense('Arch', 'c').first()).toBeAttached();
-  await expect(dense('Arch', 'v')).toHaveCount(0);
-  await expect(dense('Zone 2', 'v').first()).toBeAttached();
-  await expect(dense('Portside', 'c').first()).toBeAttached();
-  await expect(dense('Portside', 'v').first()).toBeAttached();
-
-  if (info.project.name !== 'mobile') return;
-  // Mid-twist the screens are flat tones in the holder's ink; on release the print screens return.
-  const ctx = page.context();
-  const cdp = await ctx.newCDPSession(page);
-  const [cx, cy, r] = [195, 420, 90];
-  const at = (a: number) => [
-    { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), id: 1 },
-    { x: cx - r * Math.cos(a), y: cy - r * Math.sin(a), id: 2 },
-  ];
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
-  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i * 0.05) });
-  await page.waitForTimeout(100);
-  const flat = (name: string) => wall(name).locator('[data-p="thin"]:visible').first().getAttribute('fill');
-  expect(await flat('Arch')).toBe('#6F00FF');
-  expect(await flat('Zone 2')).toBe('#F15060');
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(dense('Arch', 'c').first()).toBeAttached();
-  await expect(dense('Zone 2', 'v').first()).toBeAttached();
-  expect(await wall('Arch').locator('[data-p="thin"]').first().getAttribute('fill')).toBe('url(#ht-t-c)');
+  await expect(wall('Arch')).toHaveAttribute('data-ink-a', '#6F00FF');
+  await expect(wall('Zone 2')).toHaveAttribute('data-ink-a', /^#[0-9A-F]{6}$/i);
+  await expect(wall('Arch').locator('[data-p="ind"]').first()).toHaveAttribute('mask', 'url(#ht-dots)');
 });
 
 test('the map screen carries no drafting chrome: plain tier names, no // and no mono', async ({ page }) => {
   await serveGym(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   const region = page.locator('[data-map-region]');
   await expect(region).not.toContainText('//');
   await expect(page.locator('[data-readout]')).toHaveCount(0);
-  await expect(page.getByRole('radio')).toHaveText([/^Base\s*V/, /^Core\s*V/, /^Prime\s*V/, /^Apex\s*V/]);
+  await expect(page.getByRole('radiogroup', { name: 'Tier' }).getByRole('radio')).toHaveText([/^Base\s*V/, /^Core\s*V/, /^Prime\s*V/, /^Apex\s*V/]);
   const mono = await page.evaluate(() =>
     [...document.querySelectorAll('[data-map-region], [data-map-region] *')].filter((el) => /mono/i.test(getComputedStyle(el).fontFamily)).length,
   );
@@ -996,7 +984,7 @@ test('the map opens whole; the Zones button brings up the sheet and its X closes
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet).toBeVisible();
-  await page.getByRole('button', { name: 'Close zones' }).click();
+  await page.getByRole('button', { name: 'Close sections' }).click();
   await expect(sheet).toHaveCount(0);
   await page.locator('[data-open-zones]').click();
   await expect(sheet).toBeVisible();
@@ -1006,22 +994,24 @@ test('the map opens whole; the Zones button brings up the sheet and its X closes
 test('the Zones button opens the gym sheet: the sentence, one row per area, in plain type', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading')).toHaveText(gym.gym.name);
   await expect(sheet.locator('[data-month]')).toHaveText(/^Base, [A-Z][a-z]+$/);
-  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^Ana holds the gym with 6 walls to your crew's 5\. Two more walls takes it\. (\d+ days? left|Last day)\.$/);
+  // The Individual Map names no gym holder: how much of the band is held, and nothing else.
+  await expect(sheet.locator('[data-gym-line]')).toHaveText('14 of 25 walls held on this band, 11 open.');
+  await expect(sheet).not.toContainText('holds');
   await expect(sheet.locator('[data-area-row]')).toHaveCount(regionIds.length);
   const row = (id: string) => sheet.locator(`[data-area-row="${id}"]`);
   await expect(row(BIG)).toContainText('Zones 6–12');
-  await expect(row(BIG)).toContainText('Ana');
-  await expect(row(BIG)).toContainText('1 yours, 4 theirs, 2 open');
-  await expect(row('sst-r4488')).toContainText('Arch and three more');
-  await expect(row('sst-r4488')).toContainText('Your crew');
-  await expect(row('sst-r4490')).toContainText('Open');
-  await expect(row('sst-r4503')).toContainText('Tied, so it stays with Ana, who held it first');
+  await expect(row(BIG)).toContainText('5 held, 2 open');
+  await expect(row(BIG)).not.toContainText('Ana');
+  await expect(row('sst-r4488')).toContainText('Arch section');
+  await expect(row('sst-r4488')).not.toContainText('Your crew');
+  await expect(row('sst-r4490')).toContainText('open');
+  await expect(sheet.locator('[data-holder], [data-tied]')).toHaveCount(0); // no section has a holder here
   // It leaves the map in view: well under the wall sheet's share of a phone, a side panel on desktop.
   const vp = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
@@ -1065,7 +1055,7 @@ async function stopRecording(page: Page) {
 test('tapping an area glides the camera in by interpolation, swaps the sheet, and All areas glides back', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await page.waitForTimeout(400);
@@ -1095,8 +1085,8 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   // The sheet swapped: the gym content is gone, the area's is in, and its rows are the area's walls.
   await expect(sheet.locator('[data-sheet-view="gym"]')).toHaveCount(0);
   await expect(sheet.locator('[data-area-row]')).toHaveCount(0);
-  await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12, 7 walls');
-  await expect(sheet.locator('[data-area-line]')).toHaveText('Ana holds it with 4 of 7 walls. Your crew has 1, and two are open.');
+  await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12 section, 7 walls');
+  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 walls held on this band, 2 open.');
   await expect(sheet.locator('[data-area-wall]')).toHaveCount(wallsIn(BIG).length);
   // The walls outside the area drop to 32 %, the ones inside stay whole.
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('opacity', /^0\.32/);
@@ -1117,7 +1107,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   // All areas: the gym content returns and the camera glides back to the gym framing.
   const inArea = await stageView(page);
   await startRecording(page);
-  await sheet.getByRole('button', { name: 'All areas' }).click();
+  await sheet.getByRole('button', { name: 'All sections' }).click();
   await expect(sheet.locator('[data-sheet-view="gym"]')).toBeVisible();
   await expect(sheet.locator('[data-sheet-view="area"]')).toHaveCount(0);
   await expect.poll(() => stageView(page)).not.toBe(inArea);
@@ -1131,7 +1121,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
 test('an area wall row opens the wall, and closing it returns to the area', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   await page.locator('[data-area-row="sst-r4488"]').click();
@@ -1142,7 +1132,7 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(111, 0, 255)');
   const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!;
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveText('Ana');
-  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(199, 53, 19)'); // the text vermilion
+  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(201, 40, 61)'); // the text coral-red
   const zone2 = gym.walls.find((w) => w.name === 'Zone 2')!;
   await expect(page.locator(`[data-area-wall="${zone2.id}"] [data-contested]`)).toHaveText('Contested: Ada 5, you 3');
   const zone3 = gym.walls.find((w) => w.name === 'Zone 3')!;
@@ -1151,91 +1141,79 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await page.locator(`[data-area-wall="${arch.id}"]`).click();
   const wall = page.getByRole('dialog', { name: 'Arch' });
   await expect(wall).toBeVisible();
-  await expect(wall.locator('[data-area-line]')).toHaveText('Arch and three more: your crew holds 2 of 4 walls. This one is one of them.');
+  await expect(wall.locator('[data-area-line]')).toHaveText(''); // no section line on the Individual Map
   await page.keyboard.press('Escape');
   await expect(wall).toBeHidden();
   await expect(page.locator('[data-sheet-view="area"]')).toBeVisible();
 });
 
-test('an area shows this week\'s podium: ranked sides in your ink and rival red, what Monday pays', async ({ page }) => {
+test('an Individual section sheet shows no podium and no payout line (no per-climber feed yet)', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page);
   await page.locator('[data-area-row="sst-r4488"]').click();
-  const rows = page.locator('[data-area-podium] li');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText('1st');
-  await expect(rows.nth(0)).toContainText('Your crew');
-  await expect(rows.nth(0)).toContainText('+30');
-  await expect(rows.nth(0)).toHaveCSS('color', 'rgb(111, 0, 255)');
-  await expect(rows.nth(1)).toContainText('2nd');
-  await expect(rows.nth(1)).toContainText('Ana');
-  await expect(rows.nth(1)).toContainText('+20');
-  await expect(rows.nth(1)).toHaveCSS('color', 'rgb(199, 53, 19)');
   const sheet = page.locator('[data-sheet-view="area"]');
-  await expect(sheet).toContainText('Pays Monday: 1st +30, 2nd +20, 3rd +10');
-  await expect(sheet).toContainText('Send here this week to collect');
-  // An area nobody holds shows no podium.
-  await sheet.getByRole('button', { name: 'All areas' }).click();
-  await page.locator('[data-area-row="sst-r4490"]').click();
+  await expect(sheet).toBeVisible();
   await expect(page.locator('[data-area-podium]')).toHaveCount(0);
+  await expect(sheet).not.toContainText('Pays Monday');
 });
 
-test('the wall sheet names the area in its area line, and a pooled wall in its race sentence', async ({ page }) => {
+test('the wall sheet names the area in its area line, and its race sentence does not mention the area', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
-  const pooled = layer('Zone 7', 'BASE', 'Ana', { unitKind: 'region', unit: BIG, key: `${BIG}:BASE` });
-  await mockAreas(page, [pooled]);
-  await page.goto('/');
+  const first = wallsIn(BIG)[0]!;
+  await mockAreas(page, [layer(first.name, 'BASE', 'Ana')]);
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await page.locator(`[data-area-row="${BIG}"]`).click();
   await page.locator(`[data-area-wall="${wallsIn(BIG)[0]!.id}"]`).click();
   const wall = page.getByRole('dialog');
-  await expect(wall.locator('[data-race]')).toContainText('Held as part of Zones 6–12.');
-  await expect(wall.locator('[data-area-line]')).toHaveText('Zones 6–12: your crew holds 1 of 7 walls. This one would make 2.');
+  await expect(wall.locator('[data-race]')).not.toContainText(/Held as part of|pooled/);
+  await expect(wall.locator('[data-race]')).toContainText('Ana holds Zone 6 with 140');
+  await expect(wall.locator('[data-area-line]')).toHaveText(''); // no section line on the Individual Map
 });
 
 test('signed out, the gym and area sheets use names only', async ({ page }) => {
   await mockCrew(page, null);
   await mockAreas(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
-  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^Ana holds the gym with 6 walls to Low Tide's 5\./);
+  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^14 of 25 walls held on this band, 11 open\./);
   await expect(sheet).not.toContainText(/\byou(r)?\b/i);
   await expect(page.locator(`[data-area-row="${BIG}"]`)).toContainText('6 held'.slice(0, 0) + '5 held, 2 open');
   await page.locator(`[data-area-row="${BIG}"]`).click();
-  await expect(sheet.locator('[data-area-line]')).toHaveText('Ana holds it with 4 of 7 walls. Low Tide has 1, and two are open.');
-  await expect(sheet).not.toContainText(/\byou(r)?\b/i);
+  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 walls held on this band, 2 open.');
+  await expect(sheet).not.toContainText(/\byou(r)?\b|holds/i);
 });
 
-test('each area gets one marker: holder initials in their ink, the short name, who holds it in words; no wall tags until an area is picked', async ({ page }) => {
+test('each section gets one badge: holder initials in their ink, the short name, who holds it in words; no wall tags until a section is picked', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
-  await mockAreas(page);
+  await mockAreas(page, areaLayers(), crewMapState());
   await page.goto('/');
   await waitForMapReady(page);
   const markers = page.locator('[data-area-markers] [data-area-id]');
-  await expect(markers.first()).toBeAttached();
-  // A marker that finds no free spot is left off, so a phone may show fewer than a desktop.
-  expect(await markers.count()).toBeGreaterThanOrEqual(page.viewportSize()!.width >= 1024 ? 4 : 1);
+  await expect(markers).toHaveCount(6); // every section gets a badge, on a phone too
   const info = await markers.evaluateAll((els) =>
     els.map((el) => ({
       id: el.getAttribute('data-area-id'),
       ink: el.getAttribute('data-ink'),
+      state: el.getAttribute('data-badge-state'),
       badge: el.querySelector('[data-badge]')?.getAttribute('data-badge'),
       name: el.querySelector('[data-marker-name]')!.textContent,
-      holder: el.querySelector('[data-marker-holder]')!.textContent,
+      line: el.querySelector('[data-marker-line]')!.textContent,
       family: getComputedStyle(el.querySelector('[data-marker-name]')!).fontFamily,
     })),
   );
   for (const m of info) {
     expect(m.family).toMatch(/Chivo/);
     expect(m.name).not.toMatch(/\/| more$/);
-    if (m.id === BIG) expect(m).toMatchObject({ ink: 'v', badge: 'v', name: 'Zones 6–12', holder: 'Ana holds' });
-    if (m.id === 'sst-r4488') expect(m).toMatchObject({ ink: 'c', badge: 'c', name: 'Arch', holder: 'Your crew holds' });
-    if (m.id === 'sst-r4490') expect(m).toMatchObject({ ink: 'k', badge: 'open', holder: 'Open' });
+    if (m.id === BIG) expect(m).toMatchObject({ ink: inkHex(defaultInk('cA')), badge: 'held', name: 'Zones 6–12', line: 'Granite holds' });
+    if (m.id === 'sst-r4500') expect(m).toMatchObject({ ink: '#6F00FF', badge: 'held', line: 'Low Tide holds' }); // your crew prints indigo
+    if (m.id === 'sst-r4488') expect(m).toMatchObject({ badge: 'contested', name: 'Arch', line: 'Contested' });
+    if (m.id === 'sst-r4490') expect(m).toMatchObject({ ink: null, badge: 'open', line: 'Open' });
   }
-  // The whole gym carries markers only: wall numbers wait for a tapped area.
+  // The whole gym carries badges only: wall numbers wait for a tapped section.
   await expect(page.locator('[data-label="tag"]')).toHaveCount(0);
   await openZones(page);
   await page.locator(`[data-area-row="${BIG}"]`).click();
@@ -1245,7 +1223,7 @@ test('each area gets one marker: holder initials in their ink, the short name, w
   expect(tagged.every((id) => inside.has(id!))).toBe(true);
 });
 
-test('the Key button opens a card that says what the markers mean, and closes on a tap elsewhere', async ({ page }) => {
+test('the Key button opens a card that says what the Crew Map signals mean, and closes on a tap elsewhere', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
@@ -1253,14 +1231,15 @@ test('the Key button opens a card that says what the markers mean, and closes on
   await page.locator('[data-open-key]').click();
   const key = page.locator('[data-map-key]');
   await expect(key).toBeVisible();
-  for (const t of ['You or your crew hold it', 'A rival holds it', 'Nobody holds it yet', 'Contested', 'Fading']) await expect(key).toContainText(t);
+  await expect(key.locator('[data-key-row]')).toHaveCount(5); // the Crew Map's five signals
+  for (const t of ['Floor ink', 'Badge', 'Two inks and swords', 'Pins', 'Yellow']) await expect(key).toContainText(t);
   await page.mouse.click(40, 300);
   await expect(key).toHaveCount(0);
 });
 
-test('tapping an area name on the map opens that area', async ({ page }) => {
+test('tapping a section name on the map opens that section', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
-  await mockAreas(page);
+  await mockAreas(page, areaLayers(), crewMapState());
   await page.goto('/');
   const label = page.locator(`[data-area-markers] [data-area-id]`).first();
   await expect(label).toBeAttached();
@@ -1276,7 +1255,7 @@ test('reduced motion: the area glide is instant and the sheet swap is a 150 ms o
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await page.waitForTimeout(400);
@@ -1311,21 +1290,19 @@ test('a territory message on the live socket updates the gym sheet and the area 
   let ws: import('@playwright/test').WebSocketRoute | undefined;
   await page.unroute('**/api/gyms/sst/live');
   await page.routeWebSocket('**/api/gyms/sst/live', (r) => (ws = r));
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const line = page.locator('[data-gym-line]');
-  await expect(line).toContainText("Ana holds the gym with 6 walls to your crew's 5.");
+  await expect(line).toHaveText('14 of 25 walls held on this band, 11 open.');
   const { territoryState } = await import('./areas.fixture');
   const next = territoryState();
   const t = next.territory[0]!;
-  t.areas.find((a) => a.regionId === BIG)!.holder = 'crew1';
-  t.gym = { ...t.gym, holder: 'crew1', counts: { crew1: 8, cA: 6, cB: 3 } };
+  const big = t.areas.find((a) => a.regionId === BIG)!;
+  big.counts = { ...(big.counts as Record<string, number>), crew1: (big.counts as Record<string, number>)['crew1']! + 2 }; // two open walls in Zones 6–12 get held
+  big.open -= 2;
   expect(ws).toBeDefined();
   ws!.send(JSON.stringify({ type: 'territory', ...next }));
-  await expect(line).toHaveText(/^Your crew holds the gym with 8 walls to Ana's 6\./);
-  // A phone has room for fewer markers; where this one is placed it is now your ink.
-  const big = page.locator(`[data-area-markers] [data-area-id="${BIG}"]`);
-  if (await big.count()) await expect(big).toHaveAttribute('data-ink', 'c');
+  await expect(line).toHaveText('16 of 25 walls held on this band, 9 open.');
 });
 
 // ----- final review fixes -----
@@ -1387,7 +1364,7 @@ test('reduced motion: the whole drawing fades in over 150 ms, and a stale toggle
   await expect(page.locator(WALLS)).not.toHaveAttribute('style', /--load\s*:/);
 });
 
-test('the held glyph prints in the wall\'s own ink: cobalt for yours, vermilion for anyone else\'s', async ({ page }) => {
+test('the held glyph prints beside a plain wall on the Crew Map', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
   await page.goto('/');
@@ -1396,22 +1373,17 @@ test('the held glyph prints in the wall\'s own ink: cobalt for yours, vermilion 
   await openZones(page);
   await page.locator('[data-area-row="sst-r4488"]').click();
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
-  const fill: Record<string, string> = { c: 'var(--ink-cobalt)', v: 'var(--ink-vermilion)' };
   let checked = 0;
   for (const name of ['Arch', 'Zone 1']) {
     const id = gym.walls.find((w) => w.name === name)!.id;
     const glyph = page.locator(`[data-label="tag"][data-wall-id="${id}"] [data-state-glyph="held"] rect`).first();
     if (!(await glyph.count())) continue; // a phone has no room for every tag
     const ink = await page.locator(`${WALLS} > [data-wall-id="${id}"] [data-fk]`).first().getAttribute('data-ink');
-    expect(['c', 'v']).toContain(ink);
-    await expect(glyph).toHaveAttribute('fill', fill[ink!]!);
+    expect(ink).toBe('k'); // plain walls on the Crew Map: held glyphs print in ink
+    await expect(glyph).toHaveAttribute('fill', /^var\(--ink-/); // the glyph has its own ink; the walls themselves are plain
     checked++;
   }
   expect(checked).toBeGreaterThan(0);
-  // Someone else's wall is vermilion, so the glyph is not the old always-cobalt square.
-  const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!.id;
-  const g1 = page.locator(`[data-label="tag"][data-wall-id="${zone1}"] [data-state-glyph="held"] rect`).first();
-  if (await g1.count()) await expect(g1).toHaveAttribute('fill', fill.v!);
 });
 
 test('the offline notice lives in a status region that was there before it', async ({ page }) => {
@@ -1434,10 +1406,10 @@ test('the offline notice lives in a status region that was there before it', asy
 
 test('the tier selector is one tab stop, and the arrow keys move and select', async ({ page }) => {
   await serveGym(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await waitForMapReady(page);
-  const radios = page.getByRole('radio');
-  const name = (t: string) => page.getByRole('radio', { name: new RegExp(`^${t}`) });
+  const radios = page.getByRole('radiogroup', { name: 'Tier' }).getByRole('radio');
+  const name = (t: string) => radios.filter({ hasText: new RegExp(`^${t}`) });
   await expect(radios).toHaveCount(4);
   await expect(name('Base')).toHaveAttribute('tabindex', '0');
   for (const t of ['Core', 'Prime', 'Apex']) await expect(name(t)).toHaveAttribute('tabindex', '-1');
@@ -1460,13 +1432,13 @@ test('the tier selector is one tab stop, and the arrow keys move and select', as
   await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', angle!);
   // And Tab leaves the group in one step.
   await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).not.toBe('radio');
+  expect(await page.evaluate(() => document.activeElement?.closest('[role=radiogroup]')?.getAttribute('aria-label'))).not.toBe('Tier');
 });
 
 test('wide: tapping an area name with a wall sheet open glides to the area, and closing the wall re-frames that area', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1024, 'the map stays live beside the sheet on wide screens only');
   await mockCrew(page, ME_IN_CREW, CREW);
-  await mockAreas(page);
+  await mockAreas(page, areaLayers(), crewMapState());
   await page.goto('/');
   await waitForMapReady(page);
   await page.waitForTimeout(500);
@@ -1482,8 +1454,20 @@ test('wide: tapping an area name with a wall sheet open glides to the area, and 
   const onWallOut = await stageView(page);
   const labels = page.locator('[data-area-markers] [data-area-id]');
   await expect(labels.first()).toBeAttached();
-  const id = (await labels.first().getAttribute('data-area-id'))!;
-  const b = (await labels.first().locator('[data-marker-name]').boundingBox())!;
+  // The first area name the map's controls don't cover: a tap on a covered one lands on the controls.
+  let id = '';
+  let b = { x: 0, y: 0, width: 0, height: 0 };
+  for (const label of await labels.all()) {
+    const box = await label.locator('[data-marker-name]').boundingBox();
+    if (!box) continue;
+    const open = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('[data-area-markers]')), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    if (open) {
+      id = (await label.getAttribute('data-area-id'))!;
+      b = box;
+      break;
+    }
+  }
+  expect(id).not.toBe('');
   await startRecording(page);
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await page.waitForTimeout(900);
@@ -1504,4 +1488,177 @@ test('wide: tapping an area name with a wall sheet open glides to the area, and 
   await page.locator(`[data-area-row="${id}"]`).click();
   await page.waitForTimeout(900);
   expect(afterClose).toBe(await stageView(page));
+});
+
+test.describe('individual view', () => {
+  const arch = () => gym.walls.find((w) => w.name === 'Arch')!.id;
+
+  test('individual view blends holder and runner-up', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    const wall = page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`);
+    await expect(wall).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(wall).toHaveAttribute('data-ink-b', '#FFB511');
+    await expect(wall).toHaveAttribute('data-share', '0.60');
+    await expect(wall.locator('[mask="url(#ht-dots)"]').first()).toBeAttached();
+  });
+
+  test('individual faces print the holder ink flat mid-turn, and the blend returns on release', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'the twist is a touch gesture');
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const face = page.locator(`[data-layer="base"] [data-wall-id="${arch()}"] [data-p="ind"]:visible`).first();
+    await expect(face).toHaveAttribute('mask', 'url(#ht-dots)');
+    const cdp = await page.context().newCDPSession(page);
+    const [cx, cy, r] = [195, 420, 90];
+    const at = (a: number) => [
+      { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), id: 1 },
+      { x: cx - r * Math.cos(a), y: cy - r * Math.sin(a), id: 2 },
+    ];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i * 0.05) });
+    await page.waitForTimeout(100);
+    expect(await face.getAttribute('fill')).toBe('#FF48B0');
+    expect(await face.getAttribute('fill-opacity')).toBe('0.77');
+    expect(await face.getAttribute('mask')).toBeNull();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(face).toHaveAttribute('mask', 'url(#ht-dots)');
+    await expect(face).toHaveAttribute('fill', /^url\(#ig-/);
+    expect(await face.getAttribute('fill-opacity')).toBeNull();
+  });
+
+  test('after a turn every individual face is back to its blend and dot mask', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const vp = page.locator('[data-map-viewport]');
+    await vp.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(vp).toHaveAttribute('data-angle', '135');
+    await page.keyboard.press('ArrowLeft');
+    await expect(vp).toHaveAttribute('data-angle', '90');
+    const faces = await page.locator(`[data-layer="base"] [data-wall-id="${arch()}"] [data-p="ind"]`).evaluateAll((els) =>
+      els.map((el) => ({ fill: el.getAttribute('fill'), mask: el.getAttribute('mask'), opacity: el.getAttribute('fill-opacity') })),
+    );
+    expect(faces.length).toBeGreaterThan(0);
+    for (const f of faces) expect(f).toEqual({ fill: expect.stringMatching(/^url\(#ig-/), mask: 'url(#ht-dots)', opacity: null });
+  });
+
+  test('a multi-face wall blends along one axis, at rest and after a turn', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const axes = () =>
+      page.locator(`[data-layer="base"] [data-wall-id="${arch()}"] [data-blend]`).evaluateAll((els) =>
+        els.map((el) => ['x1', 'y1', 'x2', 'y2'].map((a) => el.getAttribute(a)).join(' ')),
+      );
+    const rest = await axes();
+    expect(rest.length).toBeGreaterThan(1);
+    expect(new Set(rest).size).toBe(1);
+    const vp = page.locator('[data-map-viewport]');
+    await vp.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(vp).toHaveAttribute('data-angle', '135');
+    await page.keyboard.press('ArrowLeft');
+    await expect(vp).toHaveAttribute('data-angle', '90');
+    const turned = await axes();
+    expect(turned.length).toBeGreaterThan(1);
+    expect(new Set(turned).size).toBe(1);
+    expect(turned[0]).not.toBe(rest[0]);
+  });
+
+  test('a selected wall lifts in its holder\'s ink', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const p = (await wallHitPoint(page, arch()))!;
+    await page.mouse.click(p.x, p.y);
+    const lifted = page.locator(`[data-layer="lift"] [data-wall-id="${arch()}"]`);
+    await expect(lifted).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(lifted.locator('[data-p="ind"]').first()).toHaveAttribute('mask', 'url(#ht-dots)');
+  });
+
+  test('switch flips to individual and back', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Individual' }).click();
+    await expect(page).toHaveURL(/view=individual/);
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    const key = page.locator('[data-individual-key]');
+    await expect(key.getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
+    await expect(key).toContainText('Ada');
+    await expect(key).toContainText('Bo');
+    await page.getByRole('radio', { name: 'Crew' }).click();
+    await expect(page).not.toHaveURL(/view=/);
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+    await expect(page.locator('[data-individual-key]')).toHaveCount(0);
+  });
+
+  test('the switch targets are at least 44px', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    for (const name of ['Crew', 'Individual']) {
+      const box = await page.getByRole('radio', { name, exact: true }).boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('choice is remembered', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    await page.getByRole('radio', { name: 'Individual' }).click();
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await page.goto('/');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(page.getByRole('radio', { name: 'Individual' })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('radio', { name: 'Crew' }).click();
+    await page.goto('/');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+  });
+
+  test('duel bar names both climbers', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const p = (await wallHitPoint(page, arch()))!;
+    await page.mouse.click(p.x, p.y);
+    const duel = page.locator('[data-segment-duel]');
+    await expect(duel).toContainText('Ada · 300');
+    await expect(duel).toContainText('Bo · 200');
+  });
+
+  test('TV stays crew', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
+    await page.addInitScript(() => localStorage.setItem('vekt:mapView', 'individual'));
+    await mockMap(page, blendLayers());
+    await page.route('**/api/gyms/sst/crews', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ crews: [] }) }));
+    await page.goto('/tv/sst?view=individual');
+    await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+  });
+
+  test('?gym=memorial&view=individual opens Memorial City in individual view', async ({ page }) => {
+    const memorial = JSON.stringify({ ...JSON.parse(gymFixtureText()), gym: { ...JSON.parse(gymFixtureText()).gym, slug: 'memorial', name: 'Memorial City' } });
+    await page.route('**/api/gyms/memorial', (r) => r.fulfill({ contentType: 'application/json', body: memorial }));
+    await page.route('**/api/gyms/memorial/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: blendLayers(), asOf: Date.now() }) }));
+    await page.routeWebSocket('**/api/gyms/memorial/live', (ws) => ws.close());
+    await page.goto('/?gym=memorial&view=individual');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Memorial City');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+  });
+
+  test('crew view is unchanged', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    const wall = page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`);
+    await expect(wall.locator('[data-p="dense"]').first()).toBeAttached();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+  });
 });

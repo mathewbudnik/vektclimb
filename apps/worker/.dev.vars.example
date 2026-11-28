@@ -1,0 +1,7 @@
+# Comma-separated sign-in emails allowed on /admin/reports. Set the real list in .dev.vars or as a worker secret, never here.
+OWNER_EMAILS=
+# Web push (VAPID). Generate a key pair locally and set it in .dev.vars or as worker secrets, never here.
+# VAPID_SUBJECT is a contact, e.g. mailto:you@example.com.
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=

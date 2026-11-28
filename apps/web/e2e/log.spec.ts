@@ -1,6 +1,8 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { ClimbScoutDTO, GymClimb, GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import type { Bounty, ClimbScoutDTO, GymClimb, GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import { layer } from './crew.fixture';
+import { territoryState } from './areas.fixture';
 import { waitForMapReady } from './ready';
 
 // LOG end to end against a mocked API: geolocation granted, denied, and offline.
@@ -12,6 +14,8 @@ const json = (r: Route, body: unknown, status = 200) =>
 
 /** Signed-in, profile done, and a /api/log that marks sends without a position unverified. */
 async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
+  // The push ask is done, so no spec here depends on the browser's notification default (notifications.spec.ts covers the ask).
+  await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
   const posts: LogRequest[] = [];
   /** `offline` drops /api/log; `user` is who /api/me says is signed in; `status` forces an error answer. */
   const net = {
@@ -21,33 +25,52 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
     closed: false,
     /** Adds scouting state to the gym's climbs, by their order on the wall. */
     scout: null as null | ((c: GymClimb, i: number) => ClimbScoutDTO | undefined),
+    /** Weekly bounties in the gym payload. */
+    bounties: null as null | Bounty[],
+    /** The Arch is a fresh set (a first ascent can still be open). */
+    freshArch: false,
+    /** Bounty rewards the /api/log answer carries, by request. */
+    logBounties: null as null | ((req: LogRequest) => LogResponse['bounties']),
+    /** The first /api/log answer takes only the first send; the rest are rate limited (a partly answered LOG). */
+    partialFirst: false,
+    /** The state answer carries a territory, so the Zones sheet exists. */
+    territory: false,
+    /** How long /api/log takes to answer, ms. */
+    logDelayMs: 0,
   };
   await page.route('**/api/gyms/sst', (r) => {
-    if (!net.scout) return r.fulfill({ contentType: 'application/json', body: fixture });
-    const withScout: GymPayload = { ...gym, climbs: gym.climbs.map((c, i) => ({ ...c, scout: net.scout!(c, i) })) };
-    return json(r, withScout);
+    if (!net.scout && !net.bounties && !net.freshArch) return r.fulfill({ contentType: 'application/json', body: fixture });
+    const withExtras: GymPayload = {
+      ...gym,
+      walls: net.freshArch ? gym.walls.map((w) => (w.name === 'Arch' ? { ...w, setStatus: 'fresh' as const, freshProgress: 0, freshTarget: 5 } : w)) : gym.walls,
+      climbs: net.scout ? gym.climbs.map((c, i) => ({ ...c, scout: net.scout!(c, i) })) : gym.climbs,
+      ...(net.bounties ? { bounties: net.bounties } : {}),
+    };
+    return json(r, withExtras);
   });
-  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1 }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1, ...(net.territory ? territoryState() : {}) }));
   await page.route('**/api/me?gym=*', (r) =>
     json(r, {
       id: net.user,
       displayName: 'Moss Back',
       birthYear: 1990,
-      profileComplete: true,
+      profileComplete: true, termsAccepted: true,
       tier: { tier: 'BASE', provisional: true },
       kaya: { linked: false },
       crewId: null,
       grade: { consistent: null, hardest: null },
     }),
   );
-  await page.route('**/api/log', (r) => {
+  await page.route('**/api/log', async (r) => {
+    if (net.logDelayMs) await new Promise((done) => setTimeout(done, net.logDelayMs));
     // Routed requests skip Playwright's offline emulation, so the mock drops them itself.
     if (net.offline) return r.abort('internetdisconnected');
     if (net.status !== 200) return json(r, { error: 'unauthorized' }, net.status);
     const req = r.request().postDataJSON() as LogRequest;
     posts.push(req);
+    const limited = net.partialFirst && posts.length === 1 ? req.sends.slice(1) : [];
     const res: LogResponse = {
-      accepted: req.sends.map((s) => {
+      accepted: req.sends.filter((s) => !limited.includes(s)).map((s) => {
         const counts = Boolean(s.geo) && !net.closed;
         return {
           clientId: s.clientId,
@@ -59,8 +82,9 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
           ...(counts ? {} : { reason: net.closed ? ('outside_hours' as const) : ('unverified' as const) }),
         };
       }),
-      rejected: [],
+      rejected: limited.map((s) => ({ clientId: s.clientId, reason: 'rate_limited' as const })),
       tier: { tier: 'BASE', provisional: true },
+      ...(net.logBounties ? { bounties: net.logBounties(req) } : {}),
     };
     return json(r, res);
   });
@@ -177,6 +201,57 @@ test.describe('the tick moment is honest about the outcome', () => {
     await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20');
     await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
     await expect(moment(page).locator('[data-tick-note]')).toHaveCount(0);
+  });
+
+  test('an open wall: "The Arch is yours" with the tally and under the headline', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-payoff-line]')).toHaveText('The Arch is yours');
+    await expect(moment(page).locator('[data-tick-take]')).toHaveText('The Arch is yours', { timeout: 6000 });
+  });
+
+  test('short of the holder: "100 from taking the Arch"', async ({ page }) => {
+    const ana = { userId: 'ana', displayName: 'Ana' };
+    await mockApi(page, [layer('Arch', 'BASE', 'Ana', { standings: [{ ...ana, live: 300 }, { userId: 'u1', displayName: 'Moss Back', live: 0 }] })]);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-take]')).toHaveText('100 from taking the Arch', { timeout: 6000 });
+  });
+
+  test('outside hours: the take line is dropped once the server says it did not count', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.closed = true;
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-note]')).toBeVisible({ timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-take]')).toHaveCount(0);
+  });
+
+  test('outside hours: the map payoff drops its take line once the answer says it did not count', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.closed = true;
+    net.logDelayMs = 250;
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-payoff-line]')).toHaveText('The Arch is yours'); // predicted while the answer is pending
+    // Some moment while the payoff is still up has no line.
+    await page.waitForFunction(() => document.querySelector('[data-payoff]') && !document.querySelector('[data-payoff-line]'), null, { timeout: 1500 });
+  });
+
+  test('queued offline: no take line', async ({ page, context }) => {
+    const { net } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await context.setOffline(true);
+    net.offline = true;
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-status="queued"]')).toBeVisible({ timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-take]')).toHaveCount(0);
   });
 
   test('outside hours: no points, the reason, still celebrates the log', async ({ page }) => {
@@ -404,8 +479,7 @@ const heldByRival = [
 const mapMarkup = (page: Page) =>
   page.evaluate(() => {
     const walls = document.querySelector('[data-layer="base"] [data-walls]')!.cloneNode(true) as Element;
-    walls.querySelectorAll('[data-band]').forEach((b) => b.remove());
-    // Attribute order depends on when the layers arrived, not on what is drawn.
+        // Attribute order depends on when the layers arrived, not on what is drawn.
     for (const e of walls.querySelectorAll('*')) {
       const attrs = [...e.attributes].map((x) => [x.name, x.value] as const).sort(([m], [n]) => m.localeCompare(n));
       for (const [n] of attrs) e.removeAttribute(n);
@@ -422,7 +496,7 @@ test.describe('the log reaction', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+    await expect(page.locator('[data-wave]').first()).toBeAttached(); // the reaction has started (plain walls: no face band any more)
     await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 }); // the reaction has ended
     await page.locator('[data-tick-moment]').getByRole('button', { name: 'Continue' }).click(); // then the celebration
     await sheet.getByRole('button', { name: 'Close wall' }).click(); // the sheet's wash is selection, not the reaction
@@ -434,7 +508,6 @@ test.describe('the log reaction', () => {
     await page.reload();
     await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
     await loadedIn(page);
-    await expect(page.locator('[data-band]')).toHaveCount(0);
     const fresh = await mapMarkup(page);
     const at = [...after].findIndex((c, i) => c !== fresh[i]);
     expect(at < 0 && after.length === fresh.length ? 'same' : `differs at ${at}: ${after.slice(Math.max(0, at - 120), at + 120)} <> ${fresh.slice(Math.max(0, at - 120), at + 120)}`).toBe('same');
@@ -451,7 +524,7 @@ test.describe('the log reaction', () => {
     await rows.first().click();
     await page.waitForTimeout(150);
     await log.click();
-    await expect(page.locator('[data-layer="base"] [data-band]')).toHaveCount(2); // the second reaction has started
+    await expect(page.locator('[data-wave]').first()).toBeAttached(); // the second reaction has started
     await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
     const offsets = await page.evaluate(() => {
       const moved = (e: Element) => e.getAttribute('transform') || e.getAttribute('data-svg-origin') || '';
@@ -463,7 +536,6 @@ test.describe('the log reaction', () => {
     expect(offsets.react.every((t) => t === '')).toBe(true);
     expect(offsets.walls.every((t) => t === '')).toBe(true);
     expect(offsets.waves).toBe(0);
-    expect(await page.locator('[data-layer="base"] [data-band]').count()).toBe(2);
   });
 
   test('the server answers: the sheet sentence shows the new truth and the predicted flood is gone', async ({ page }) => {
@@ -472,10 +544,10 @@ test.describe('the log reaction', () => {
     await mockApi(page, () => (logged ? youHold : [{ ...heldByRival[0]!, standings: [{ userId: 'rival', displayName: 'Ana', live: 150 }] }]));
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await expect(sheet.locator('[data-race]')).toContainText('Ana holds it');
+    await expect(sheet.locator('[data-race]')).toContainText('Ana holds Arch with 150');
     logged = true;
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(sheet.locator('[data-race]')).toContainText('You hold it with 2 sends');
+    await expect(sheet.locator('[data-race]')).toContainText('You hold Arch with 200');
     await expect(page.locator('[data-flood]')).toHaveCount(0, { timeout: 6000 }); // settled by the answer, before the 8 s fallback
   });
 
@@ -485,8 +557,8 @@ test.describe('the log reaction', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
-    // The band and the wave mount together; the wave leaving marks the end of the reaction.
+    // Reduced motion draws no wave: the tick moment is the first thing that shows the log landed.
+    await expect(page.locator('[data-tick-moment]')).toBeVisible();
     await expect(page.locator('[data-wave]')).toHaveCount(0);
     // Only then: no flood, and none arrives late.
     for (let i = 0; i < 5; i++) {
@@ -558,7 +630,7 @@ test('a log during the wall glide still ends framed on the wall', async ({ page 
     for (let i = 0; i < 20 && log.disabled; i++) await new Promise((r) => requestAnimationFrame(r));
     log.click();
   });
-  await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+  await expect(page.locator('[data-wave]').first()).toBeAttached();
   await expect(page.locator('[data-wave]')).toHaveCount(0, { timeout: 6000 });
   const after = await settledView(page);
   expect(scaleOf(after)).toBeCloseTo(scaleOf(framed), 3);
@@ -570,7 +642,7 @@ test('a log during the wall glide still ends framed on the wall', async ({ page 
 test('marks made in one tier are not logged from another', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1920, 'the sheet beside a live map, to switch tier with it open, is wide only');
   const { posts } = await mockApi(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await loadedIn(page);
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   const tierOfClimb = (id: string) => {
@@ -596,4 +668,220 @@ test('marks made in one tier are not logged from another', async ({ page }) => {
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]!.sends).toHaveLength(1);
   expect(tierOfClimb(posts[0]!.sends[0]!.climbId)).toBe('CORE');
+});
+
+// Territory bounties on the phone. Mocked gym payload and log answers; the viewer is a BASE climber.
+// (These live here, not in map.spec.ts, because this file owns the log mocks.)
+test.describe('bounties', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+  const moment = (page: Page) => page.locator('[data-tick-moment]');
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  const portside = gym.walls.find((w) => w.name === 'Portside')!;
+  const baseClimbs = gym.climbs.filter((c) => c.wallId === arch.id && c.gradeNumeric !== null && c.gradeNumeric <= 2);
+  const target = baseClimbs[0]!;
+  const bounty = (over: Partial<Bounty>): Bounty => ({
+    id: 'sst:2026-11-23:BASE:c1',
+    tier: 'BASE',
+    kind: 'climb',
+    wallId: arch.id,
+    climbId: target.id,
+    sealed: false,
+    rewardXp: 50,
+    shareXp: 10,
+    fullTaken: false,
+    youClaimed: null,
+    ...over,
+  });
+  const answers = (kind: 'full' | 'share', xp: number, sealed = false) => (req: LogRequest) =>
+    req.sends.filter((s) => s.climbId === target.id).map((s) => ({ bountyId: 'sst:2026-11-23:BASE:c1', clientId: s.clientId, kind, xp, sealed }));
+
+  test('markers and lists show your tier only; sealed shows no number', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.bounties = [
+      bounty({ id: 'sst:2026-11-23:BASE:h1', kind: 'hold', climbId: null, rewardXp: 40 }),
+      bounty({ id: 'sst:2026-11-23:BASE:c1', sealed: true, rewardXp: null }),
+      bounty({ id: 'sst:2026-11-23:CORE:c1', tier: 'CORE', wallId: portside.id, climbId: 'x', rewardXp: 50 }),
+    ];
+    net.territory = true;
+    await page.goto('/?view=individual');
+    await loadedIn(page);
+    await expect(page.locator('[data-bounty-marker]')).toHaveCount(1);
+    await expect(page.locator(`[data-bounty-marker="${arch.id}"]`)).toHaveAttribute('data-bounty-kinds', 'hold climb');
+    await expect(page.locator(`[data-bounty-marker="${portside.id}"]`)).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath('bounty-marker.png') });
+
+    // Zones sheet: a Bounties row with this tier's two, and the sealed one shows no number.
+    await page.locator('[data-open-zones]').click();
+    await page.locator('[data-bounties-row]').click();
+    await expect(page.locator('[data-bounties-row]')).toContainText('2 this week');
+    await expect(page.locator('[data-bounty-row]')).toHaveCount(2);
+    await expect(page.locator('[data-bounty-flag]')).toHaveText('Sealed');
+    await expect(page.locator('[data-bounties-list]')).toContainText("Hold this at Monday's close: +40");
+    await page.locator('[data-bounty-row]').first().click();
+
+    // Wall sheet: the hold line and the climb row's flag.
+    const sheet = page.getByRole('dialog', { name: arch.name });
+    await expect(sheet.locator('[data-bounty-hold]')).toHaveText("Hold this at Monday's close: +40");
+    await expect(sheet.locator(`[data-climb="${target.id}"] [data-climb-bounty]`)).toHaveText('Sealed');
+    expect(await sheet.innerText()).not.toMatch(/Bounty \+/);
+    await page.screenshot({ path: test.info().outputPath('bounty-sheet.png') });
+  });
+
+  test('an open climb bounty reads "Bounty +50" on its row', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.bounties = [bounty({})];
+    await page.goto('/');
+    await loadedIn(page);
+    await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: arch.name });
+    await expect(sheet.locator(`[data-climb="${target.id}"] [data-climb-bounty]`)).toHaveText('Bounty +50');
+    await expect(sheet.locator('[data-bounty-hold]')).toHaveCount(0);
+  });
+
+  test('log a bounty climb: "Bounty climb" with no number, then the answer plays "Bounty! +50"', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.bounties = [bounty({})];
+    net.logBounties = answers('full', 50);
+    net.logDelayMs = 3000; // the tick moment opens after the payoff, so the answer must come later than that
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const beat = moment(page).locator('[data-tick-bounty="climb"]');
+    await expect(beat).toHaveText('Bounty climb', { timeout: 6000 });
+    expect(await moment(page).innerText()).not.toMatch(/Bounty! \+/);
+    await expect(moment(page).locator('[data-tick-bounty="full"]')).toHaveText('Bounty! +50', { timeout: 6000 });
+    await expect(beat).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath('bounty-beat.png') });
+  });
+
+  test('a sealed reward counts up to its number after the answer, never before', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.bounties = [bounty({ sealed: true, rewardXp: null })];
+    net.logBounties = answers('full', 100, true);
+    net.logDelayMs = 3000; // the tick moment opens after the payoff, so the answer must come later than that
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-bounty="climb"]')).toBeVisible({ timeout: 6000 });
+    expect(await moment(page).innerText()).not.toMatch(/100/);
+    const line = moment(page).locator('[data-tick-bounty="full"]');
+    await expect(line).toHaveAttribute('data-sealed', '', { timeout: 6000 });
+    await expect(line).toHaveText('Bounty! +100', { timeout: 6000 });
+  });
+
+  test('claiming a sealed bounty refreshes the gym: its row stops saying "Sealed" without a reload', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.bounties = [bounty({ sealed: true, rewardXp: null })];
+    // The server's answer also changes what the next gym payload says.
+    net.logBounties = (req) => {
+      net.bounties = [bounty({ sealed: true, rewardXp: 100, fullTaken: true, youClaimed: 'full' })];
+      return answers('full', 100, true)(req);
+    };
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await expect(sheet.locator(`[data-climb="${target.id}"] [data-climb-bounty]`)).toHaveText('Sealed');
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-bounty="full"]')).toHaveText('Bounty! +100', { timeout: 6000 });
+    await moment(page).getByRole('button', { name: 'Continue' }).click();
+    await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: arch.name }).locator(`[data-climb="${target.id}"] [data-climb-bounty]`)).toHaveText('Bounty +100');
+  });
+
+  test('a late sender gets "+10 bounty share"', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.bounties = [bounty({ fullTaken: true })];
+    net.logBounties = answers('share', 10);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-bounty="share"]')).toHaveText('+10 bounty share', { timeout: 6000 });
+  });
+
+  test('the answer after Continue arrives as a toast with the same line', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.bounties = [bounty({})];
+    net.logBounties = answers('full', 50);
+    net.logDelayMs = 5000;
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-bounty="climb"]')).toBeVisible({ timeout: 6000 });
+    await moment(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(moment(page)).toHaveCount(0);
+    await expect(page.locator('[data-bounty-toast]')).toHaveText('Bounty! +50', { timeout: 10_000 });
+  });
+
+  test('logged offline: "Bounty climb", then back online the flush pays out as a toast, once', async ({ page, context }) => {
+    const { net, posts } = await mockApi(page);
+    net.bounties = [bounty({})];
+    net.logBounties = answers('full', 50);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await context.setOffline(true);
+    net.offline = true;
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-bounty="climb"]')).toHaveText('Bounty climb', { timeout: 6000 });
+    await moment(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('[data-bounty-toast]')).toHaveCount(0);
+    await context.setOffline(false);
+    net.offline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    const toast = page.locator('[data-bounty-toast]');
+    await expect(toast).toHaveText('Bounty! +50', { timeout: 8000 });
+    expect(posts).toHaveLength(1);
+    await expect(toast).toHaveCount(0, { timeout: 8000 }); // it goes away and does not come back
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForTimeout(1000);
+    await expect(toast).toHaveCount(0);
+  });
+
+  test('a partly answered LOG (second send rate limited): the bounty won in that flush still toasts, once', async ({ page }) => {
+    const { net, posts } = await mockApi(page);
+    net.bounties = [bounty({})];
+    net.logBounties = answers('full', 50);
+    net.partialFirst = true;
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const toast = page.locator('[data-bounty-toast]');
+    await expect(toast).toHaveText('Bounty! +50', { timeout: 10_000 });
+    await expect.poll(() => posts.length).toBe(2); // the limited send retried
+    await expect(toast).toHaveCount(0, { timeout: 8000 });
+    await page.waitForTimeout(1500);
+    await expect(toast).toHaveCount(0);
+  });
+
+  test('no bounty: no bounty line at all', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-tiles]')).toBeVisible({ timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-bounty]')).toHaveCount(0);
+  });
+
+  test('a first-ascent-open climb says "FA open", then "First ascent!" once the server counts it', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.freshArch = true;
+    net.scout = () => scoutState({ scouts: 0 });
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await expect(sheet.locator(`[data-climb="${target.id}"] [data-climb-fa]`)).toHaveText('FA open');
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-fa]')).toHaveText('First ascent!', { timeout: 6000 });
+  });
+
+  test('a first ascent is not claimed when the send did not count', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.freshArch = true;
+    net.closed = true;
+    net.scout = () => scoutState({ scouts: 0 });
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-note]')).toBeVisible({ timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-fa]')).toHaveCount(0);
+  });
 });

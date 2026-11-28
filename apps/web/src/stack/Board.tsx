@@ -5,6 +5,8 @@ import { countdown } from '@vekt/engine';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { DivisionCrest } from './DivisionCrest';
+import { PersonMenu } from '../safety/PersonMenu';
+import { useNameFor } from '../safety/useNameFor';
 import { zoneOf } from './model';
 
 type Props = {
@@ -23,7 +25,7 @@ const OUTCOME = { up: 'Up', stay: 'Stayed', down: 'Down' } as const;
 function Grade({ grade }: { grade: GradeBadge }) {
   return (
     <span className="flex items-baseline gap-2 text-[13px]">
-      <span data-grade className="rounded-sm border border-hair-strong px-1.5 font-semibold tabular-nums">
+      <span data-grade title="Grade they send consistently" className="rounded-sm border border-hair-strong px-1.5 font-semibold tabular-nums">
         {grade.consistent == null ? 'New' : `V${grade.consistent}`}
       </span>
       {grade.hardest != null && <span className="text-fg-muted">Hardest V{grade.hardest}</span>}
@@ -32,6 +34,7 @@ function Grade({ grade }: { grade: GradeBadge }) {
 }
 
 function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: boolean; week: 'this' | 'last' }) {
+  const nameFor = useNameFor();
   const medal = row.rank <= 3 ? MEDAL[row.rank - 1] : undefined;
   const badgeFloor = row.maxFloor ?? floor;
   return (
@@ -48,7 +51,9 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
           <DivisionCrest floor={badgeFloor} size={26} animated={false} />
-          <span className="truncate text-[16px] font-semibold">{me ? `${row.displayName} (you)` : row.displayName}</span>
+          <span className="truncate text-[16px] font-semibold">{me ? `${nameFor(row.userId, row.displayName)} (you)` : nameFor(row.userId, row.displayName)}</span>
+          {/* 44 px to tap, overhanging the name line so the row keeps its height. */}
+          {!me && <PersonMenu userId={row.userId} name={nameFor(row.userId, row.displayName)} className="-my-2.5 -ml-2.5" />}
         </span>
         <span className="flex flex-wrap items-baseline gap-x-3">
           <Grade grade={row.grade} />
@@ -85,6 +90,7 @@ function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string })
 }
 
 export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Props) {
+  const nameFor = useNameFor();
   const { floors, floor, rows, up, down, tierCounts } = board;
   const meta = divisionMeta(floor);
   const floorPop = tierCounts?.[floor];
@@ -101,7 +107,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
   return (
     <div className="flex flex-col gap-3" data-board>
       <div
-        className="flex items-center justify-between gap-3 rounded-2xl p-3.5"
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl p-3.5"
         style={{
           ...divisionFrameStyle(meta, 1.5),
           color: meta.dark ? '#F5F4FA' : 'var(--fg)',
@@ -117,7 +123,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
           </div>
         </div>
         {week === 'this' && (
-          <span data-countdown className="shrink-0 text-[14px] font-semibold tabular-nums" style={{ opacity: 0.88 }}>
+          <span data-countdown className="ml-auto shrink-0 text-[14px] font-semibold tabular-nums" style={{ opacity: 0.88 }}>
             {countdown(left)}
           </span>
         )}
@@ -125,6 +131,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
       {week === 'this' && up > 0 && next && !alone && (
         <p data-rule className="text-[15px] text-fg-muted">
           Top {up} go up to {next}
+          {down > 0 && below ? `, bottom ${down} drop to ${below}` : ''}. Ties go to whoever got there first.
         </p>
       )}
 
@@ -176,7 +183,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
                 <Row row={r} floor={floor} me={me} week={week} />
                 {me && week === 'this' && ahead && (
                   <p data-pass className="-mt-1.5 pb-2 pl-12 text-[13px] text-fg-muted">
-                    {ahead.veks - r.veks + 1} veks to pass {ahead.displayName}
+                    {ahead.veks - r.veks + 1} {ahead.veks - r.veks + 1 === 1 ? 'vek' : 'veks'} to pass {nameFor(ahead.userId, ahead.displayName)}
                   </p>
                 )}
               </li>

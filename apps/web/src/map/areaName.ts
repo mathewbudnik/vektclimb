@@ -18,3 +18,9 @@ export function areaName(raw: string): string {
   }
   return `${parts[0]} and ${word(parts.length - 1)} more`;
 }
+
+/** The section's short name: a mixed group goes by its first wall ("Arch"), a zone range as it is ("Zones 6–12"). */
+export const sectionBase = (raw: string): string => areaName(raw).replace(/ and \S+ more$/, '');
+
+/** What the sheets call an area: "Zones 6–12 section", "Portside section". A single wall keeps its Plastic name. */
+export const sectionName = (raw: string): string => `${sectionBase(raw)} section`;

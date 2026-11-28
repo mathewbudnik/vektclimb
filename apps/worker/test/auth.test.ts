@@ -171,18 +171,28 @@ describe('POST /api/me/profile', () => {
     expect(res.status).toBe(401);
   });
 
-  it('rejects a birth year implying age 12 with 400', async () => {
+  it('rejects a birth year implying age 17 with 400', async () => {
     const cookie = await signIn();
-    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: thisYear - 12 }, { cookie });
+    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: thisYear - 17 }, { cookie });
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ field: 'birthYear' });
   });
 
-  it('accepts a birth year implying age 13', async () => {
+  it('accepts a birth year implying age 18', async () => {
     const cookie = await signIn();
-    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: thisYear - 13 }, { cookie });
+    const res = await post('/api/me/profile', { displayName: 'Climber', birthYear: thisYear - 18 }, { cookie });
     expect(res.status).toBe(200);
   });
+
+  it.each(['A climber', 'a  CLIMBER', 'A.Climber', 'aclimber', 'A cl1mber', 'A crew', 'A-Crew'])(
+    'refuses the reserved name %s as a display name, like a filtered word',
+    async (displayName) => {
+      const cookie = await signIn();
+      const res = await post('/api/me/profile', { displayName, birthYear: 1990 }, { cookie });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ field: 'displayName' });
+    },
+  );
 
   it('rejects a display name containing a filtered word with 400', async () => {
     const cookie = await signIn();

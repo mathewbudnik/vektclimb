@@ -24,6 +24,7 @@ export const gyms = sqliteTable('gyms', {
   openHoursJson: text('open_hours_json').notNull(),
   configJson: text('config_json').notNull(),
   floorLinesJson: text('floor_lines_json'),
+  rebuildDueAt: integer('rebuild_due_at'), // set by the purge until the territory rebuilds without the purged sends (0017)
 });
 
 export const regions = sqliteTable(
@@ -130,6 +131,22 @@ export const players = sqliteTable('players', {
   createdAt: integer('created_at').notNull().default(now),
   inboxSeenAt: integer('inbox_seen_at'), // the notifications inbox was last opened; null = never
   homeGymId: text('home_gym_id'), // the gym the player said they climb at; null = not asked yet
+  showName: bool('show_name').notNull().default(true), // false = others see "Climber" instead of the display name
+  deletedAt: integer('deleted_at'), // null = active
+  suspendedUntil: integer('suspended_until'), // null = not suspended
+  nameReset: bool('name_reset').notNull().default(false), // the owner removed their name; ask for a new one
+  ink: text('ink'), // the player's personal map colour (an InkId); null = no pick yet (0020)
+  purgeFailedAt: integer('purge_failed_at'), // the last purge attempt failed; retried after the others (0017)
+  // Push switches (0019): which pushes the player wants, and quiet hours.
+  pushWallTaken: bool('push_wall_taken').notNull().default(true),
+  pushNewSet: bool('push_new_set').notNull().default(true),
+  pushLeague: bool('push_league').notNull().default(true),
+  pushCrewSend: bool('push_crew_send').notNull().default(false),
+  pushQuiet: bool('push_quiet').notNull().default(true),
+  pushBaselineAt: integer('push_baseline_at'), // null = not baselined yet, so nothing old gets pushed
+  // Terms (0022): the TERMS_VERSION the player agreed to, and when; null = not yet.
+  termsVersion: text('terms_version'),
+  termsAcceptedAt: integer('terms_accepted_at'),
 });
 
 export const playerTiers = sqliteTable(
@@ -200,11 +217,33 @@ export const xpLedger = sqliteTable(
     userId: text('user_id').notNull().references(() => players.id),
     gymId: text('gym_id').notNull().references(() => gyms.id),
     xp: integer('xp').notNull(),
-    kind: text('kind', { enum: ['send', 'bank', 'podium', 'scout', 'scout_accurate'] }).notNull(),
+    kind: text('kind', { enum: ['send', 'bank', 'podium', 'scout', 'scout_accurate', 'bounty'] }).notNull(),
     refId: text('ref_id').notNull(), // ascent id, bank_event id or podium key
     createdAt: integer('created_at').notNull(),
   },
   (t) => [index('xp_ledger_user_idx').on(t.userId), index('xp_ledger_gym_time_idx').on(t.gymId, t.createdAt)],
+);
+
+/** A gym's weekly bounties (territory bounties spec). `rewardXp` of a sealed climb bounty is drawn at week open. */
+export const bounties = sqliteTable(
+  'bounties',
+  {
+    id: text('id').primaryKey(), // {gymId}:{weekStart}:{tier}:{slot}
+    gymId: text('gym_id').notNull().references(() => gyms.id),
+    weekStart: integer('week_start').notNull(),
+    tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    kind: text('kind', { enum: ['hold', 'climb'] }).notNull(),
+    slot: text('slot', { enum: ['h1', 'h2', 'c1', 'c2'] }).notNull(),
+    wallId: text('wall_id').notNull(),
+    climbId: text('climb_id'),
+    sealed: bool('sealed').notNull().default(false),
+    rewardXp: integer('reward_xp').notNull(),
+    shareXp: integer('share_xp').notNull(),
+    voidAt: integer('void_at'),
+    settledAt: integer('settled_at'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('bounties_gym_week_idx').on(t.gymId, t.weekStart)],
 );
 
 // ---------- social / progression ----------
@@ -229,6 +268,7 @@ export const crews = sqliteTable('crews', {
   inviteCode: text('invite_code').notNull().unique(),
   createdBy: text('created_by').notNull().references(() => players.id),
   createdAt: integer('created_at').notNull(),
+  ink: text('ink'), // the crew's map colour (an InkId); null = no pick yet (0021)
 });
 
 export const crewMembers = sqliteTable(
@@ -410,7 +450,7 @@ export const layerEvents = sqliteTable(
     unitKind: text('unit_kind', { enum: ['wall', 'region'] }).notNull(),
     tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
     type: text('type', { enum: ['held', 'lost', 'contested'] }).notNull(),
-    userId: text('user_id').notNull(),
+    userId: text('user_id'), // null once the player is purged (0016)
     prevUserId: text('prev_user_id'),
     at: integer('at').notNull(),
   },
@@ -424,7 +464,7 @@ export const leagueMembers = sqliteTable(
   {
     gymId: text('gym_id').notNull().references(() => gyms.id),
     weekStart: integer('week_start').notNull(),
-    userId: text('user_id').notNull().references(() => players.id),
+    userId: text('user_id').notNull(), // no FK: a purged player's finished weeks stay (0016)
     floor: integer('floor').notNull(),
     groupNo: integer('group_no').notNull(),
     result: text('result', { enum: ['up', 'stay', 'down'] }),
@@ -451,4 +491,87 @@ export const playerGrades = sqliteTable(
     seenAt: integer('seen_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
+);
+
+// ---------- safety ----------
+
+export const blocks = sqliteTable(
+  'blocks',
+  {
+    blockerId: text('blocker_id').notNull(),
+    blockedId: text('blocked_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index('blocks_blocked_idx').on(t.blockedId),
+  ],
+);
+
+export const reports = sqliteTable(
+  'reports',
+  {
+    id: text('id').primaryKey(),
+    reporterId: text('reporter_id').notNull(),
+    targetType: text('target_type', { enum: ['player', 'crew', 'fa'] }).notNull(),
+    targetId: text('target_id').notNull(),
+    reason: text('reason').notNull(),
+    note: text('note'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('reports_uq').on(t.reporterId, t.targetType, t.targetId),
+    index('reports_target_idx').on(t.targetType, t.targetId),
+  ],
+);
+
+export const moderationHolds = sqliteTable(
+  'moderation_holds',
+  {
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    heldAt: integer('held_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+    resolution: text('resolution', { enum: ['keep', 'remove', 'suspend7', 'suspend_forever'] }),
+    reviewedAt: integer('reviewed_at'), // the owner's last review; only reporters first seen after it count again (0017)
+  },
+  (t) => [primaryKey({ columns: [t.targetType, t.targetId] })],
+);
+
+// ---------- push (0019) ----------
+
+/** One row per browser a player turned push on in. */
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+/** Items already pushed to a player, so none is sent twice. */
+export const pushSent = sqliteTable(
+  'push_sent',
+  {
+    userId: text('user_id').notNull(),
+    itemId: text('item_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
+);
+
+/** When a player was last pushed for a key, to space pushes out. */
+export const pushThrottle = sqliteTable(
+  'push_throttle',
+  {
+    userId: text('user_id').notNull(),
+    key: text('key').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );

@@ -9,3 +9,5 @@ export * from './sets';
 export * from './bank';
 export * from './territory';
 export * from './league';
+export * from './bounties';
+export * from './crewMap';

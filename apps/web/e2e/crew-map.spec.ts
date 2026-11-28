@@ -1,0 +1,195 @@
+import { expect, test, type Page } from '@playwright/test';
+import { INKS, TvCrewsSchema, defaultInk } from '@vekt/shared';
+import { CREW, ME, ME_IN_CREW, mockCrew } from './crew.fixture';
+import { areaLayers, crewMapState, wallsIn } from './areas.fixture';
+import { gym, gymFixture } from './crew.fixture';
+import { waitForMapReady } from './ready';
+
+// The Crew Map: sections held by crews, one badge per section, no tier selector. Fixture: Low Tide (you), Granite, Driftwood;
+// six sections: Arch is contested (Low Tide holds, Granite within 100), Zones 4–5 is open, the rest are held.
+const ARCH = 'sst-r4488';
+const OPEN = 'sst-r4490';
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+async function serve(page: Page, state = crewMapState()) {
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: areaLayers(), asOf: Date.now(), ...state })));
+  await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+}
+
+const badge = (page: Page, id: string) => page.locator(`[data-area-markers] [data-area-id="${id}"]`);
+
+/** A screen point where the wall itself is the hit target (a badge or a neighbour can cover its centre). */
+async function wallHitPoint(page: Page, wallId: string) {
+  return page.evaluate((id) => {
+    for (const face of document.querySelectorAll(`[data-layer="base"] [data-wall-id="${id}"] [data-face]`)) {
+      const r = face.getBoundingClientRect();
+      for (let i = 1; i < 8; i++)
+        for (let j = 1; j < 8; j++) {
+          const x = r.x + (r.width * i) / 8;
+          const y = r.y + (r.height * j) / 8;
+          if (document.elementFromPoint(x, y)?.closest('[data-wall-id]')?.getAttribute('data-wall-id') === id) return { x, y };
+        }
+    }
+    return null;
+  }, wallId);
+}
+
+test.describe('Crew Map', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await serve(page);
+  });
+
+  test('the Crew Map opens by default with no tier selector and the crew header', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.getByRole('radio', { name: 'Crew' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radiogroup', { name: 'Tier' })).toHaveCount(0);
+    await expect(page.locator('[data-map-header]')).toHaveText('Low Tide holds 2 of 6 sections');
+    await expect(page.locator('[data-crew-legend] li')).toHaveCount(3);
+    await expect(page.locator('[data-area-markers] [data-area-id]')).toHaveCount(6);
+  });
+
+  test('an open section shows a dashed badge reading Open', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    const b = badge(page, OPEN);
+    await expect(b.locator('[data-badge="open"]')).toBeAttached();
+    await expect(b.locator('[data-marker-line]')).toHaveText('Open');
+    await expect(b).toHaveAttribute('aria-label', /section, open$/);
+  });
+
+  test('a contested section badge has swords and reads Contested', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    const b = badge(page, ARCH);
+    await expect(b.locator('[data-badge="contested"]')).toBeAttached();
+    await expect(b.locator('[data-marker-line]')).toHaveText('Contested');
+    await expect(b).toHaveAttribute('aria-label', 'Arch section, contested, Low Tide and Granite');
+    await expect(b).toHaveAttribute('data-badge-state', 'Contested');
+  });
+
+  test('tapping a section badge rings it citron and opens the section sheet with crew standings', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await badge(page, ARCH).click();
+    await expect(badge(page, ARCH).locator('[data-selected-ring]')).toBeAttached();
+    const sheet = page.locator('[data-gym-sheet]');
+    await expect(sheet.getByRole('heading', { level: 2 })).toContainText('Arch');
+    const standings = sheet.locator('[data-section-standings]');
+    await expect(standings.locator('[data-standing-row]')).toHaveCount(2);
+    await expect(standings).toContainText('Your crew');
+    await expect(standings).toContainText('Granite');
+    await expect(sheet.locator('[data-section-added]')).toContainText('You');
+  });
+
+  test('tapping a wall on the Crew Map says which section it counts toward', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    const arch = gym.walls.find((w) => w.name === 'Arch')!;
+    const p = (await wallHitPoint(page, arch.id))!;
+    await page.mouse.click(p.x, p.y);
+    await expect(page.locator('[data-area-line]')).toHaveText(/^Counts toward the Arch section\.$/);
+    expect(wallsIn(ARCH).length).toBeGreaterThan(0);
+  });
+
+  test('switching to Individual shows the tier selector and no section badges', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await page.getByRole('radio', { name: 'Individual' }).click();
+    await expect(page.getByRole('radiogroup', { name: 'Tier' })).toBeVisible();
+    await expect(page.locator('[data-area-markers] [data-area-id]')).toHaveCount(0);
+    await expect(page.locator('[data-crew-legend]')).toHaveCount(0);
+    await expect(page.locator('[data-map-header]')).toHaveText(/^\d+ held( · \d+ contested)?$/);
+  });
+
+  test('the map key lists the crew signals on Crew and the individual signals on Individual', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await page.locator('[data-open-key]').click();
+    const key = page.locator('[data-map-key]');
+    await expect(key.locator('[data-key-row]')).toHaveCount(5);
+    await expect(key).toContainText('Floor ink');
+    await expect(key).toContainText('Badge');
+    await expect(key).not.toContainText('Bounty');
+    await page.keyboard.press('Escape');
+    await page.getByRole('radio', { name: 'Individual' }).click();
+    await page.locator('[data-open-key]').click();
+    await expect(key.locator('[data-key-row]')).toHaveCount(7);
+    await expect(key).toContainText('Wall ink');
+    await expect(key).toContainText('Trophy bounty');
+    await expect(key).toContainText('Lightning bounty');
+    await expect(key).not.toContainText('Floor ink');
+  });
+
+  test('the Sections button opens the gym sheet with a row per section', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await page.locator('[data-open-zones]').click();
+    await expect(page.locator('[data-gym-sheet]')).toBeVisible();
+    await expect(page.locator('[data-gym-sheet] [data-area-row]')).toHaveCount(6);
+  });
+});
+
+test('picking a crew ink in Crew recolours that crew\'s sections for other viewers', async ({ browser, page }, info) => {
+  const picked = INKS.find((i) => i.id !== defaultInk('crew1') && i.id !== defaultInk('cA'))!;
+  const server = { ink: null as string | null }; // what the "server" has stored for Low Tide
+  const state = () => crewMapState({ crew1: server.ink });
+
+  // Member A: on the Crew screen, picks the ink.
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await page.unroute('**/api/crews/mine*');
+  await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ ...CREW, ink: server.ink })));
+  await page.route('**/api/crews/ink', (r) => ((server.ink = (r.request().postDataJSON() as { ink: string }).ink), r.fulfill(json({ ok: true }))));
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: areaLayers(), asOf: Date.now(), ...state() })));
+  await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+
+  // Viewer B: another climber in a different crew, in their own context.
+  const other = await browser.newContext({
+    ...info.project.use,
+    baseURL: 'http://localhost:4173',
+    storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] },
+  });
+  const b = await other.newPage();
+  await mockCrew(b, { ...ME, id: 'u9', crewId: 'cB' }, { ...CREW, id: 'cB', name: 'Driftwood' });
+  await b.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
+  await b.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: areaLayers(), asOf: Date.now(), ...state() })));
+  await b.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+
+  await b.goto('/');
+  await waitForMapReady(b);
+  await expect(b.locator(`[data-floor-ink="${picked.hex}"]`)).toHaveCount(0);
+
+  await page.goto('/crew');
+  await page.getByRole('radiogroup', { name: 'Crew ink' }).getByRole('radio', { name: picked.name }).click();
+  await expect.poll(() => server.ink).toBe(picked.id);
+
+  await b.reload();
+  await waitForMapReady(b);
+  // Low Tide holds Arch (contested) and Zones 6 area: B sees them in the picked ink.
+  await expect(b.locator(`[data-floor-ink="${picked.hex}"]`).first()).toBeAttached();
+  await expect(b.locator(`[data-area-markers] [data-area-id="sst-r4500"]`)).toHaveAttribute('data-ink', picked.hex);
+  await other.close();
+});
+
+test('the TV still shows the per-band crew view', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
+  await mockCrew(page, null);
+  await serve(page);
+  await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(TvCrewsSchema.parse({ crews: [{ id: 'crew1', name: 'Low Tide', points: 7, walls: 3 }, { id: 'cA', name: 'Granite', points: 5, walls: 2 }] }))));
+  await page.goto('/tv/sst');
+  await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
+  await expect(page.getByTestId('tv-tier')).toHaveText('Base');
+  await expect(page.locator('[data-area-markers] [data-area-id]')).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Map view' })).toHaveCount(0);
+  // The per-band crew view: the crews panel, the band's holder, and the walls print the holding side's ink.
+  const crews = page.getByRole('heading', { name: 'Crews' }).locator('xpath=ancestor::*[self::section or self::div][1]');
+  await expect(crews).toContainText('Low Tide');
+  await expect(crews).toContainText('Granite');
+  await expect(page.getByTestId('tv-holder-BASE')).toBeVisible();
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`)).toHaveAttribute('data-mood', 'held');
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]`).first()).toHaveAttribute('data-ink', 'c'); // the TV forces "mine": every held wall prints in c
+});

@@ -1,18 +1,24 @@
-// Settings: change your display name, download everything VEKT stores about you.
+// Settings: change your display name, hide it from strangers, choose your pushes, download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { Icon } from '../design/icons';
+import { INBOX_KEY } from '../inbox/useInbox';
+import { NotificationSettings } from '../push/NotificationSettings';
+import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
+import { LEAGUE_KEY } from '../stack/useLeague';
 import { Lede } from './Stage';
 
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 const input =
   'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
-const action =
+export const action =
   'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
 
-function BackButton() {
+export function BackButton() {
   const router = useRouter();
   return (
     <button
@@ -43,7 +49,13 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
       await refresh();
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError && err.field === 'displayName' ? NAME_RULE : 'Couldn’t save. Try again.');
+      setError(
+        err instanceof ApiError && err.field === 'displayName'
+          ? NAME_RULE
+          : err instanceof ApiError && err.code === 'suspended'
+            ? 'You can’t change your name right now.'
+            : 'Couldn’t save. Try again.',
+      );
     } finally {
       setBusy(false);
     }
@@ -77,7 +89,118 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
   );
 }
 
-function Download() {
+function PrivacyToggle({ showName }: { showName: boolean }) {
+  const refresh = useRefreshMe();
+  const [on, setOn] = useState(showName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function toggle() {
+    const next = !on;
+    setOn(next); // optimistic
+    setBusy(true);
+    setError('');
+    try {
+      await postPrivacy(next);
+      await refresh();
+    } catch {
+      setOn(!next);
+      setError('Couldn’t save. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <span id="privacy-label" className="text-[17px] font-medium">
+          Show my name to everyone
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-labelledby="privacy-label"
+          disabled={busy}
+          onClick={() => void toggle()}
+          className={`vekt-press relative h-7 w-12 shrink-0 rounded-full border border-fg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-fg' : 'bg-transparent'}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute top-0.5 left-0.5 size-5 rounded-full transition-transform ${on ? 'translate-x-5 bg-bg' : 'bg-fg'}`}
+          />
+        </button>
+      </div>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">
+        When off, people outside your crew see &quot;A climber&quot;. Your sends count the same.
+      </p>
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {error}
+      </p>
+    </div>
+  );
+}
+
+function BlockedList() {
+  const qc = useQueryClient();
+  const blocks = useQuery({ queryKey: BLOCKS_KEY, queryFn: fetchBlocks, retry: false });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  async function unblock(userId: string) {
+    setBusy(userId);
+    setError('');
+    try {
+      await unblockPlayer(userId);
+      await Promise.all([BLOCKS_KEY, CREW_KEY, INBOX_KEY, LEAGUE_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+    } catch {
+      setError('Couldn’t unblock. Try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const list = blocks.data ?? [];
+  return (
+    <div className="flex flex-col gap-1 pt-2">
+      <h3 id="blocked-label" className="text-[17px] font-medium">
+        Blocked climbers
+      </h3>
+      {blocks.isPending ? (
+        <p className="text-[15px] text-fg-muted" aria-busy="true">Loading</p>
+      ) : blocks.isError ? (
+        <button type="button" onClick={() => void blocks.refetch()} className={action}>
+          Couldn’t load. Try again
+        </button>
+      ) : list.length === 0 ? (
+        <p className="text-[15px] text-fg-muted">Nobody blocked.</p>
+      ) : (
+        <ul aria-labelledby="blocked-label" data-blocked className="flex flex-col">
+          {list.map((b) => (
+            <li key={b.userId} className="flex min-h-12 items-center justify-between gap-4 border-t border-hair">
+              <span className="truncate text-[16px]">{b.displayName}</span>
+              <button
+                type="button"
+                aria-label={`Unblock ${b.displayName}`}
+                disabled={busy === b.userId}
+                onClick={() => void unblock(b.userId)}
+                className={`${action} self-center`}
+              >
+                Unblock
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {error}
+      </p>
+    </div>
+  );
+}
+
+export function Download({ label = 'Download my data', blurb = true }: { label?: string; blurb?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -85,17 +208,7 @@ function Download() {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/me/export', { credentials: 'same-origin' });
-      if (!res.ok) throw new Error(String(res.status));
-      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'vekt-export.json';
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      await downloadMyData();
     } catch {
       setError('Couldn’t download. Try again.');
     } finally {
@@ -105,9 +218,9 @@ function Download() {
 
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-[17px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>
+      {blurb && <p className="text-[17px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>}
       <button type="button" disabled={busy} onClick={() => void download()} className={action}>
-        Download my data
+        {label}
       </button>
       <p role="alert" className="min-h-5 text-[15px] font-medium">
         {error}
@@ -153,8 +266,24 @@ export function SettingsScreen() {
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
         </Section>
+        <Section title="Privacy">
+          <PrivacyToggle showName={me.data.showName} />
+          <BlockedList />
+        </Section>
+        <Section title="Notifications">
+          <NotificationSettings prefs={me.data.push} />
+        </Section>
         <Section title="Your data">
           <Download />
+          <Link to="/settings/delete" className={action}>
+            Delete account
+          </Link>
+          <Link to="/privacy" className={action}>
+            Privacy Policy
+          </Link>
+          <Link to="/terms" className={action}>
+            Terms of Use
+          </Link>
         </Section>
       </div>
     );

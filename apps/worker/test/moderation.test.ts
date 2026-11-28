@@ -50,3 +50,27 @@ describe('mixesScripts', () => {
   it.each(['Mоss', 'fυck', 'Анна Smith'])('flags %s', (s) => expect(mixesScripts(s)).toBe(true));
   it.each(['Moss Back', 'Анна', 'Σοφία', 'Zoë_2'])('allows %s', (s) => expect(mixesScripts(s)).toBe(false));
 });
+
+describe('isClean modes', () => {
+  it('comment mode allows ordinary swearing', () => {
+    expect(isClean('that crimp is fucking sharp', 'comment')).toBe(true);
+    expect(isClean('shit beta', 'comment')).toBe(true);
+  });
+  it('comment mode still blocks slurs and hate', () => {
+    expect(isClean('you f a g g o t', 'comment')).toBe(false);
+    expect(isClean('heil hitler', 'comment')).toBe(false);
+  });
+  it('name mode is unchanged', () => {
+    expect(isClean('BigShit')).toBe(false);
+    expect(isClean('Scunthorpe')).toBe(true);
+  });
+});
+
+describe('reserved names', () => {
+  it.each(['A climber', 'a climber', 'A  CLIMBER', 'A.Climber', 'A_climber', 'AClimber', 'A cl1mber', 'Α climber', 'A crew', 'A-CREW', "A'crew", 'acrew'])(
+    'refuses %s as a name',
+    (name) => expect(isClean(name)).toBe(false),
+  );
+  it.each(['A climbers crew', 'Climber', 'Crew Love', 'Acre', 'A Crewe'])('still allows %s', (name) => expect(isClean(name)).toBe(true));
+  it('does not apply to comments', () => expect(isClean('a climber did this', 'comment')).toBe(true));
+});

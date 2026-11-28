@@ -2,7 +2,6 @@
 // Task 17's Plastic sync calls these three functions.
 import {
   bankWall,
-  layerUnitFor,
   scoreLayers,
   type Ascent,
   type BankEvent,
@@ -12,6 +11,7 @@ import {
   type Wall,
 } from '@vekt/engine';
 import type { Env } from '../index';
+import { ownNames } from '../names';
 import { renderRecapCard } from '../recap/card';
 import { loadWall, notifyRoom } from './fresh';
 
@@ -120,17 +120,13 @@ async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
   try {
     const wall = await env.DB.prepare('SELECT name FROM walls WHERE id = ?').bind(r.wallId).first<{ name: string }>();
     const userIds = [...new Set(r.events.map((e) => e.userId))];
-    const { results } = await env.DB
-      .prepare(`SELECT id, display_name FROM players WHERE id IN (${userIds.map(() => '?').join(', ')})`)
-      .bind(...userIds)
-      .all<{ id: string; display_name: string }>();
-    const names = new Map(results.map((p) => [p.id, p.display_name]));
+    const names = await ownNames(env.DB, userIds); // each card is its player's own: real name, even while held or private
     const scored = scoreLayers({ ascents: r.ascents, climbs: r.climbs, walls: r.walls, cfg: r.cfg, now: r.at, turfStartAt: r.turfStartAt });
 
     for (const userId of userIds) {
       const mine = r.events.filter((e) => e.userId === userId);
       const tier = mine.reduce((t, e) => (TIER_ORDER.indexOf(e.tier) > TIER_ORDER.indexOf(t) ? e.tier : t), mine[0]!.tier);
-      const key = `${layerUnitFor(r.wallId, tier, r.setId, r.climbs, r.walls, r.cfg)}:${tier}` as LayerKey;
+      const key = `${r.wallId}:${tier}` as LayerKey;
       const standings = scored.get(key)?.standings ?? [];
       const total = standings.reduce((s, p) => s + p.live, 0);
       const live = standings.find((p) => p.userId === userId)?.live ?? 0;

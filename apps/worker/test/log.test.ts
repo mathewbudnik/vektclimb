@@ -7,6 +7,9 @@ import { app, type Env } from '../src/index';
 import { SEND_XP_SQL, isOpenAt, type OpenHours } from '../src/routes/log';
 import { d1, migratedDb } from './d1';
 
+const { sendPush } = vi.hoisted(() => ({ sendPush: vi.fn() }));
+vi.mock('../src/push/webpush', () => ({ sendPush }));
+
 const KEY = 'a'.repeat(32);
 const ORIGIN = 'http://localhost';
 const HOUR = 3_600_000;
@@ -96,7 +99,7 @@ const post = (path: string, body: unknown, cookie?: string) =>
     env,
   );
 
-/** A signed-in player who has passed the 13+ gate; returns the cookie header and user id. */
+/** A signed-in player who has passed the 18+ gate; returns the cookie header and user id. */
 async function player(name = 'Test Climber') {
   const res = await post('/api/auth/preview', { key: KEY, name });
   expect(res.status).toBe(200);
@@ -515,5 +518,137 @@ describe('fresh-set bar (spec §5.5)', () => {
     await log(cookie, [send('f1')]);
     await log(cookie, [send('f1')]); // repeat of a counted send
     expect(set3().fresh_progress).toBe(1);
+  });
+});
+
+describe('climb bounties pay at the send', () => {
+  const WEEK = Date.UTC(2026, 10, 16, 6); // Mon 16 Nov 00:00 CST
+  const addBounty = (climb: string, o: { tier?: string; sealed?: number; reward?: number } = {}) => {
+    const id = `sst:${WEEK}:${o.tier ?? 'BASE'}:c-${climb}`;
+    db.prepare(
+      `insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, sealed, reward_xp, share_xp, created_at)
+       values (?, 'sst', ?, ?, 'climb', 'c1', 'w1', ?, ?, ?, 10, 1)`,
+    ).run(id, WEEK, o.tier ?? 'BASE', climb, o.sealed ?? 0, o.reward ?? 50);
+    return id;
+  };
+  const bountyRows = () => db.prepare(`select id, user_id, xp, created_at from xp_ledger where kind = 'bounty' order by id`).all();
+
+  it('the first counting send gets the full 50, the next player the 10 share, stamped like the send XP', async () => {
+    const id = addBounty('v1');
+    const a = await player('Ana');
+    const b = await player('Bo');
+    const sa = send('v1');
+    const ra = await log(a.cookie, [sa]);
+    expect(ra.bounties).toEqual([{ bountyId: id, clientId: sa.clientId, kind: 'full', xp: 50, sealed: false }]);
+    const sb = send('v1');
+    expect((await log(b.cookie, [sb])).bounties).toEqual([{ bountyId: id, clientId: sb.clientId, kind: 'share', xp: 10, sealed: false }]);
+    const sendXp = db.prepare(`select created_at from xp_ledger where kind = 'send' and user_id = ?`).get(a.id) as { created_at: number };
+    expect(bountyRows()).toEqual([
+      { id: `bounty:${id}`, user_id: a.id, xp: 50, created_at: sendXp.created_at },
+      { id: `bounty:${id}:${b.id}`, user_id: b.id, xp: 10, created_at: sendXp.created_at },
+    ]);
+  });
+
+  it('a sealed bounty pays its stored reward and returns sealed: true', async () => {
+    addBounty('v1', { sealed: 1, reward: 100 });
+    const { cookie } = await player();
+    expect((await log(cookie, [send('v1')])).bounties).toMatchObject([{ kind: 'full', xp: 100, sealed: true }]);
+  });
+
+  it('a repeat, an uncounted send and a send in another band pay nothing', async () => {
+    addBounty('v1b');
+    addBounty('v3a', { tier: 'CORE' });
+    const { cookie } = await player();
+    const first = await log(cookie, [send('v1')]);
+    expect(first.bounties).toBeUndefined();
+    const outside = await log(cookie, [send('v1b', { tappedAt: Date.UTC(2026, 10, 18, 11, 30) })]);
+    expect(outside.accepted[0]).toMatchObject({ reason: 'outside_hours' });
+    expect(outside.bounties).toBeUndefined();
+    const repeat = await log(cookie, [send('v1'), send('v1')]);
+    expect(repeat.bounties).toBeUndefined();
+    expect((await log(cookie, [send('v3a')])).bounties).toBeUndefined(); // BASE player, CORE bounty
+    expect(bountyRows()).toEqual([]);
+  });
+
+  it('a held send pays nothing at log time', async () => {
+    addBounty('v5');
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v5')]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'held' });
+    expect(body.bounties).toBeUndefined();
+    expect(bountyRows()).toEqual([]);
+  });
+});
+
+describe('a taken wall nudges the loser\'s push', () => {
+  /** POST /api/log with an execution context whose waitUntil promises the test can await. */
+  async function logWithCtx(cookie: string, sends: LogSend[]) {
+    const waitUntil = vi.fn();
+    const req = new Request(`${ORIGIN}/api/log`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': `10.0.0.${++ipSeq}`, cookie },
+      body: JSON.stringify({ gym: 'sst', sends }),
+    });
+    const res = await app.fetch(req, env, { waitUntil, passThroughOnException: () => {} } as unknown as ExecutionContext);
+    expect(res.status).toBe(200);
+    return waitUntil;
+  }
+
+  beforeEach(() => {
+    sendPush.mockReset();
+    sendPush.mockResolvedValue('ok');
+  });
+
+  it("a take nudges the loser's push sweep", async () => {
+    const ana = await player('Ana');
+    const me = await player('Mat');
+    db.exec(`update players set home_gym_id = 'sst', push_baseline_at = 1, push_new_set = 0 where id = '${ana.id}'`);
+    db.exec(`insert into push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at)
+      values ('ps-ana', '${ana.id}', 'https://push.example.invalid/ana', 'key', 'secret', 0)`);
+    // GymRoom records the take while applyAscents runs, as the real one does.
+    const room = {
+      applyAscents: async () =>
+        void db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+          values ('take1', 'sst', 'w1:BASE', 'w1', 'wall', 'BASE', 'lost', '${ana.id}', '${me.id}', ${NOW})`),
+    };
+    env.GYM_ROOM = { idFromName: (n: string) => n, get: () => room } as unknown as Env['GYM_ROOM'];
+
+    const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await waitUntil.mock.calls[0]![0];
+    expect(sendPush.mock.calls.map(([, sub, payload]) => [sub.endpoint, payload.body])).toEqual([
+      ['https://push.example.invalid/ana', 'Mat took Arch'],
+    ]);
+  });
+
+  it('a nudge that fails is logged, never left to reject', async () => {
+    const ana = await player('Ana');
+    const me = await player('Mat');
+    const room = {
+      applyAscents: async () =>
+        void db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+          values ('take2', 'sst', 'w1:BASE', 'w1', 'wall', 'BASE', 'lost', '${ana.id}', '${me.id}', ${NOW})`),
+    };
+    env.GYM_ROOM = { idFromName: (n: string) => n, get: () => room } as unknown as Env['GYM_ROOM'];
+    const prepare = env.DB.prepare.bind(env.DB);
+    const spy = vi.spyOn(env.DB, 'prepare').mockImplementation((sql: string) => {
+      if (sql.includes('FROM push_subscriptions s')) throw new Error('db down');
+      return prepare(sql);
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledWith('take nudge failed', expect.any(Error));
+    spy.mockRestore();
+    error.mockRestore();
+  });
+
+  it('a log that takes nothing schedules no nudge', async () => {
+    const me = await player('Mat');
+    const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(sendPush).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GymPayloadSchema, GymWallSchema, LeagueBoardSchema, MeSchema } from './api';
+import { TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, MeSchema } from './api';
 
 const wall = {
   id: 'w1',
@@ -72,5 +72,39 @@ describe('league', () => {
     expect(LeagueBoardSchema.safeParse(board).success).toBe(true);
     expect(MeSchema.safeParse({ ...me, grade }).success).toBe(true);
     expect(MeSchema.safeParse(me).success).toBe(false);
+  });
+
+  it('a me without push gets the default switches and no devices', () => {
+    expect(MeSchema.parse({ ...me, grade }).push).toEqual({ wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, devices: 0 });
+  });
+});
+
+describe('bounties', () => {
+  const sealed = { id: 'g:1:CORE:c2', tier: 'CORE', kind: 'climb', wallId: 'w1', climbId: 'c1', sealed: true, rewardXp: null, shareXp: 10, fullTaken: false, youClaimed: null };
+  const gymBase = { gym: { slug: 'sst', name: 'SST', config: { tierBands: [] } }, walls: [], climbs: [] };
+
+  it('a sealed bounty parses with rewardXp null', () => {
+    expect(BountySchema.parse(sealed).rewardXp).toBeNull();
+    expect(GymPayloadSchema.parse({ ...gymBase, bounties: [sealed] }).bounties).toHaveLength(1);
+  });
+  it('an old payload without bounties still parses', () => {
+    expect(GymPayloadSchema.parse(gymBase).bounties).toBeUndefined();
+  });
+  it('rejects an unknown bounty kind', () => {
+    expect(BountySchema.safeParse({ ...sealed, kind: 'lap' }).success).toBe(false);
+  });
+
+  const logBase = { accepted: [], rejected: [], tier: { tier: 'CORE', provisional: false } };
+  it('a log response parses with and without bounties', () => {
+    expect(LogResponseSchema.parse(logBase).bounties).toBeUndefined();
+    const b = { bountyId: 'g:1:CORE:c1', clientId: 'x', kind: 'full', xp: 50, sealed: false };
+    expect(LogResponseSchema.parse({ ...logBase, bounties: [b] }).bounties).toEqual([b]);
+  });
+});
+
+describe('crew map', () => {
+  it('a territory payload without crewMap still parses', () => {
+    const t = TerritoryStateSchema.parse({ territory: [], sides: { u1: { name: 'Ada', crew: false } } });
+    expect(t.crewMap).toBeUndefined();
   });
 });

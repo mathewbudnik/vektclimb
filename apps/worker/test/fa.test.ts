@@ -91,6 +91,17 @@ describe('POST /api/fa-name', () => {
     expect(f.db.prepare('select fa_name from climbs where id = ?').get('feat')).toEqual({ fa_name: null });
   });
 
+  it('refuses the reserved names A climber and A crew, as a filtered word', async () => {
+    const a = await player('Ada');
+    send(a.id, 'feat', NOW - HOUR);
+    for (const name of ['A climber', 'A_CREW']) {
+      const res = await call('POST', '/api/fa-name', { climbId: 'feat', name }, a.cookie);
+      expect(res!.status).toBe(400);
+      expect(await res!.json()).toEqual({ error: 'name_not_allowed' });
+    }
+    expect(f.db.prepare('select fa_name from climbs where id = ?').get('feat')).toEqual({ fa_name: null });
+  });
+
   it('is 401 without a session', async () => {
     expect((await call('POST', '/api/fa-name', { climbId: 'feat', name: 'Anon Anon' }))!.status).toBe(401);
   });

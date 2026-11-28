@@ -1,6 +1,6 @@
 import type { Ascent, Climb, GymConfig, LayerKey, Tier, Wall } from './types';
 import { tierForGrade } from './tiers';
-import { layerUnitFor, scoreLayers } from './layers';
+import { scoreLayers } from './layers';
 
 const HOUR_MS = 3_600_000;
 const TIERS: Tier[] = ['BASE', 'CORE', 'PRIME', 'APEX'];
@@ -74,39 +74,17 @@ export function bankWall(args: {
       .sort(byId);
 
     // champion
-    const unit = layerUnitFor(wallId, tier, setId, climbs, walls, cfg);
-    const key = `${unit}:${tier}` as LayerKey;
+    const key = `${wallId}:${tier}` as LayerKey;
     let champion: string | null = null;
-    if (unit !== wallId) {
-      const wallAscents = setAscents.filter((a) => climbById.get(a.climbId)!.wallId === wallId);
-      const score = (list: Ascent[], now: number) =>
-        scoreLayers({ ascents: list, climbs, walls, cfg, now, turfStartAt }).get(key)?.standings ?? [];
-      const totals = score(wallAscents, endedAt).filter((s) => s.raw > 0);
-      if (totals.length > 0) {
-        const max = Math.max(...totals.map((s) => s.raw));
-        const tied = totals.filter((s) => s.raw === max).map((s) => s.userId);
-        const reachedAt = (userId: string): number => {
-          const mine = wallAscents.filter((a) => a.userId === userId).sort((a, b) => a.effectiveAt - b.effectiveAt);
-          for (const a of mine) {
-            const prefix = mine.filter((m) => m.effectiveAt <= a.effectiveAt);
-            const raw = score(prefix, endedAt).find((s) => s.userId === userId)?.raw ?? 0;
-            if (raw >= max) return a.effectiveAt;
-          }
-          return Infinity;
-        };
-        champion = tied.map((u) => ({ u, at: reachedAt(u) })).sort((x, y) => x.at - y.at || byId(x.u, y.u))[0]!.u;
-      }
-    } else {
-      integral ??= controlIntegral({
-        ascents: setAscents, climbs, walls, cfg, now: endedAt, turfStartAt, from: turfStart, to: endedAt,
-      });
-      const users = integral.get(key);
-      let best = 0;
-      for (const [u, ms] of [...(users ?? [])].sort(([a], [b]) => byId(a, b))) {
-        if (ms > best) {
-          best = ms;
-          champion = u;
-        }
+    integral ??= controlIntegral({
+      ascents: setAscents, climbs, walls, cfg, now: endedAt, turfStartAt, from: turfStart, to: endedAt,
+    });
+    const users = integral.get(key);
+    let best = 0;
+    for (const [u, ms] of [...(users ?? [])].sort(([a], [b]) => byId(a, b))) {
+      if (ms > best) {
+        best = ms;
+        champion = u;
       }
     }
 

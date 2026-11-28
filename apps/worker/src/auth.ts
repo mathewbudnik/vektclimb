@@ -159,12 +159,12 @@ export function getAuth(c: C): Auth {
 // ---------- requireUser / requirePlayer ----------
 
 export type SessionUser = { id: string; displayName: string };
-type PlayerRow = { display_name: string; birth_year: number | null };
+type PlayerRow = { display_name: string; birth_year: number | null; deleted_at: number | null };
 
 async function sessionAndPlayer(c: C) {
   const s = await getAuth(c).api.getSession({ headers: c.req.raw.headers });
   if (!s) throw new HTTPException(401, { res: c.json({ error: 'unauthorized' }, 401) });
-  const p = await c.env.DB.prepare('SELECT display_name, birth_year FROM players WHERE id = ?')
+  const p = await c.env.DB.prepare('SELECT display_name, birth_year, deleted_at FROM players WHERE id = ?')
     .bind(s.user.id)
     .first<PlayerRow>();
   return { id: s.user.id, player: p };
@@ -172,29 +172,69 @@ async function sessionAndPlayer(c: C) {
 
 /**
  * Any signed-in user, profile done or not; 401 `{error:'unauthorized'}` otherwise. Only for
- * /api/me and /api/me/profile. `displayName` is the moderated players name, or '' before the
- * profile exists (never Better Auth's `user.name`, which comes unfiltered from the provider).
+ * /api/me, /api/me/profile, /api/me/home-gym and /api/me/restore. `displayName` is the moderated
+ * players name, or '' before the profile exists (never Better Auth's `user.name`, which comes
+ * unfiltered from the provider). `deletedAt` is set while a deleted account waits out its 30 days.
  */
-export async function requireUser(c: C): Promise<SessionUser & { profileComplete: boolean; birthYear: number | null }> {
+export async function requireUser(
+  c: C,
+): Promise<SessionUser & { profileComplete: boolean; birthYear: number | null; deletedAt: number | null }> {
   const { id, player } = await sessionAndPlayer(c);
   return {
     id,
     displayName: player?.display_name ?? '',
     birthYear: player?.birth_year ?? null,
     profileComplete: player?.birth_year != null,
+    deletedAt: player?.deleted_at ?? null,
   };
 }
 
+/** 403 `{error:'deleted'}`: a deleted account can only read /api/me and restore itself. */
+export function deletedError(c: C): never {
+  throw new HTTPException(403, { res: c.json({ error: 'deleted' }, 403) });
+}
+
 /**
- * A player who has passed the 13+ gate: 401 without a session, 403
- * `{error:'profile_incomplete'}` without a players row or birth year. Every other route uses this.
+ * A player who has passed the 18+ gate: 401 without a session, 403
+ * `{error:'profile_incomplete'}` without a players row or birth year, 403 `{error:'deleted'}`
+ * while the account is deleted. Every other route uses this.
  */
 export async function requirePlayer(c: C): Promise<SessionUser> {
   const { id, player } = await sessionAndPlayer(c);
   if (!player || player.birth_year == null) {
     throw new HTTPException(403, { res: c.json({ error: 'profile_incomplete' }, 403) });
   }
+  if (player.deleted_at != null) deletedError(c);
   return { id, displayName: player.display_name };
+}
+
+/**
+ * 403 `{error:'suspended'}` while the owner's suspension runs: no new display, crew or FA name.
+ * Suspension only stops naming; the player still climbs and scores.
+ */
+export async function refuseIfSuspended(c: C, userId: string, now = Date.now()): Promise<void> {
+  const row = await c.env.DB.prepare('SELECT suspended_until FROM players WHERE id = ?').bind(userId).first<{ suspended_until: number | null }>();
+  if (row?.suspended_until != null && row.suspended_until > now) {
+    throw new HTTPException(403, { res: c.json({ error: 'suspended' }, 403) });
+  }
+}
+
+// ---------- requireOwner: the owner list in the OWNER_EMAILS server setting ----------
+
+/** Lower-cased, trimmed addresses from the comma-separated OWNER_EMAILS; empty when unset. */
+export const ownerEmails = (env: Env): Set<string> =>
+  new Set((env.OWNER_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean));
+
+/**
+ * The session user, only when their sign-in email is on the owner list. Anyone else, signed out or
+ * not, gets the same 404 `{error:'not_found'}` an unknown route gets, so the page doesn't show it exists.
+ */
+export async function requireOwner(c: C): Promise<{ id: string; email: string }> {
+  const owners = ownerEmails(c.env);
+  const s = owners.size ? await getAuth(c).api.getSession({ headers: c.req.raw.headers }) : null;
+  const email = s?.user.email?.trim().toLowerCase();
+  if (!s || !email || !owners.has(email)) throw new HTTPException(404, { res: c.json({ error: 'not_found' }, 404) });
+  return { id: s.user.id, email };
 }
 
 // ---------- CSRF: Origin check on state-changing /api/* requests ----------

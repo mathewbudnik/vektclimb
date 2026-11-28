@@ -9,7 +9,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { haptic } from '../design/haptics';
 import { PROFILE_KEY } from '../profile/useProfile';
 import { likelyStyles, scoutTarget, styleName, stylesByPillar, type Scoutable } from './scout';
-import { TICK_WAIT_MS, tickView } from './tickView';
+import { beatParts, type BountyBeat } from '../map/bountyCopy';
+import { TICK_WAIT_MS, showsBountyClimb, showsTakeLine, tickView } from './tickView';
 import type { LogOutcome } from './useLogQueue';
 
 export type TickRun = {
@@ -25,6 +26,12 @@ export type TickRun = {
   outcome?: LogOutcome;
   /** The logged climbs, so a counting send can offer the scout step. */
   scoutables?: Scoutable[];
+  /** What this log did to the wall or area, predicted on the phone (log/takeLine). */
+  takeLine?: string | null;
+  /** A logged climb carries a bounty for you: "Bounty climb" stands, with no number, until the server answers. */
+  bountyClimb?: boolean;
+  /** Client ids of sends on climbs whose first ascent was still open: "First ascent!" if the server counts one. */
+  firstAscents?: string[];
   /** Level and XP before this log, when the profile is loaded. */
   level?: { level: number; xp: number; xpToNext: number };
 };
@@ -41,6 +48,25 @@ function CountUp({ to, prefix = '', run }: { to: number; prefix?: string; run: b
       {prefix}
       {n}
     </>
+  );
+}
+
+/** One bounty the server paid: "Bounty! +50", the sealed reveal counting up, or "+10 bounty share". Reduced motion: the plain number. */
+function BountyBeatLine({ beat, reduced }: { beat: BountyBeat; reduced: boolean }) {
+  const { before, xp, after } = beatParts(beat);
+  return (
+    <motion.p
+      data-tick-bounty={beat.kind}
+      data-sealed={beat.sealed ? '' : undefined}
+      initial={reduced ? false : { scale: 0.7, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.4, delay: reduced ? 0 : 0.3 }}
+      className="text-center text-[20px] leading-snug font-extrabold text-indigo tabular-nums"
+    >
+      {before}
+      <CountUp to={xp} run={!reduced && beat.sealed} />
+      {after}
+    </motion.p>
   );
 }
 
@@ -178,7 +204,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
     const t = setTimeout(() => setWaited(true), Math.max(0, TICK_WAIT_MS - (Date.now() - run.startedAt)));
     return () => clearTimeout(t);
   }, [run.outcome, run.startedAt]);
-  const view = tickView(run.outcome, waited);
+  const view = tickView(run.outcome, waited, run.firstAscents);
   const synced = view.kind === 'synced' ? view : null;
 
   const headline = view.kind === 'failed' ? 'Not saved' : run.flashes === run.sends ? (run.sends === 1 ? 'Flashed it!' : 'All flashed!') : run.sends === 1 ? 'Climb logged!' : 'Climbs logged!';
@@ -223,6 +249,30 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
             {run.flashes > 0 && run.flashes < run.sends ? ` · ${run.flashes} flash${run.flashes > 1 ? 'es' : ''}` : ''}
           </p>
         </div>
+
+        {run.takeLine && showsTakeLine(view) && (
+          <motion.p
+            data-tick-take
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reduced ? 0.15 : 0.25, delay: reduced ? 0 : 0.2 }}
+            className="-mt-2 text-center text-[18px] leading-snug font-semibold text-fg"
+          >
+            {run.takeLine}
+          </motion.p>
+        )}
+
+        {synced?.firstAscent && (
+          <p data-tick-fa className="-mt-2 text-center text-[18px] leading-snug font-bold text-indigo">
+            First ascent!
+          </p>
+        )}
+        {run.bountyClimb && showsBountyClimb(view) && (
+          <p data-tick-bounty="climb" className="-mt-2 text-center text-[16px] font-semibold text-fg">
+            Bounty climb
+          </p>
+        )}
+        {synced?.bounties?.map((beat, i) => <BountyBeatLine key={i} beat={beat} reduced={reduced} />)}
 
         {view.kind === 'saving' && (
           <p data-tick-status="saving" role="status" className="h-[88px] pt-8 text-[16px] text-fg-muted">

@@ -1,6 +1,7 @@
 // API contracts shared by the worker (validation) and the web app (types).
 import { z } from 'zod';
 import { isGymSlug, type GymSlug } from './gyms';
+import { InkIdSchema } from './inks';
 import { LOG_MAX_SENDS } from './limits';
 import { SCOUT_CAP } from './scout';
 import { STYLE_IDS } from './styles';
@@ -91,6 +92,20 @@ export const GymClimbSchema = z.object({
 
 export const TierBandSchema = z.object({ tier: TierSchema, min: z.number(), max: z.number().nullable() });
 
+/** A weekly bounty as a phone sees it. `rewardXp` is null while sealed and not yet claimed by the viewer. */
+export const BountySchema = z.object({
+  id: z.string(),
+  tier: TierSchema,
+  kind: z.enum(['hold', 'climb']),
+  wallId: z.string(),
+  climbId: z.string().nullable(),
+  sealed: z.boolean(),
+  rewardXp: z.number().nullable(),
+  shareXp: z.number(),
+  fullTaken: z.boolean(),
+  youClaimed: z.enum(['full', 'share']).nullable(),
+});
+
 export const GymPayloadSchema = z.object({
   gym: z.object({
     slug: z.string(),
@@ -102,6 +117,8 @@ export const GymPayloadSchema = z.object({
   }),
   walls: z.array(GymWallSchema),
   climbs: z.array(GymClimbSchema),
+  /** Optional so payloads from before bounties still parse. */
+  bounties: z.array(BountySchema).optional(),
 });
 
 /** One contest layer's live state (spec §5). Display names only: never email or birth year. */
@@ -111,12 +128,15 @@ export const LayerStateSchema = z.object({
   unit: z.string(),
   unitKind: z.enum(['wall', 'region']),
   tier: TierSchema,
-  holder: z.object({ userId: z.string(), displayName: z.string() }).nullable(),
+  /** `ink`: missing = an older server sent none; null = the climber is hidden. */
+  holder: z.object({ userId: z.string(), displayName: z.string(), ink: InkIdSchema.nullable().optional() }).nullable(),
   heldPct: z.number(),
   contested: z.boolean(),
   fading: z.boolean(),
   /** Top 5 by live points. */
-  standings: z.array(z.object({ userId: z.string(), displayName: z.string(), live: z.number() })),
+  standings: z.array(
+    z.object({ userId: z.string(), displayName: z.string(), live: z.number(), ink: InkIdSchema.nullable().optional() }),
+  ),
 });
 
 /**
@@ -140,11 +160,30 @@ export const TerritorySchema = z.object({
   gym: z.object({ holder: z.string().nullable(), counts: z.record(z.string(), z.number()), endsAt: z.number() }),
 });
 
+/** The Crew Map: whole-gym sections held by crews. Scores are rounded to 0.1; contributions are the top few per section. */
+export const CrewMapSchema = z.object({
+  sections: z.array(
+    z.object({
+      regionId: z.string(),
+      name: z.string(),
+      holder: z.string().nullable(),
+      contested: z.boolean(),
+      challenger: z.string().nullable(),
+      standings: z.array(z.object({ side: z.string(), raw: z.number(), repeat: z.number(), adjusted: z.number(), held: z.number() })),
+      contributions: z.array(z.object({ userId: z.string(), side: z.string(), displayName: z.string(), points: z.number() })),
+    }),
+  ),
+  gym: z.object({ holder: z.string().nullable(), counts: z.record(z.string(), z.number()), endsAt: z.number() }),
+});
+export type CrewMapDTO = z.infer<typeof CrewMapSchema>;
+
 /** Territory for every tier, the display name of every side in it, and the zone the gym's month runs in. */
 export const TerritoryStateSchema = z.object({
   territory: z.array(TerritorySchema),
-  /** Display names only: a crew's name, or a crewless player's. */
-  sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean() })),
+  /** Display names only: a crew's name, or a crewless player's. `ink` is the crew's (crews.ink) or the player's own; null = hidden or none. */
+  sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean(), ink: InkIdSchema.nullable().optional() })),
+  /** The Crew Map. Optional so older payloads parse. */
+  crewMap: CrewMapSchema.optional(),
   /** The gym's IANA zone (`gyms.timezone`). Optional so older payloads parse; the client then counts days in UTC. */
   timeZone: z.string().optional(),
 });
@@ -158,6 +197,7 @@ export type IsoPrism = z.infer<typeof IsoPrismSchema>;
 export type GymWall = z.infer<typeof GymWallSchema>;
 export type GymClimb = z.infer<typeof GymClimbSchema>;
 export type ClimbScoutDTO = z.infer<typeof ClimbScoutSchema>;
+export type Bounty = z.infer<typeof BountySchema>;
 export type GymPayload = z.infer<typeof GymPayloadSchema>;
 export type LayerStateDTO = z.infer<typeof LayerStateSchema>;
 export type GymState = z.infer<typeof GymStateSchema>;
@@ -177,10 +217,25 @@ export type LiveMessage =
 
 /**
  * GET /api/me: the signed-in user. `profileComplete` false means onboarding hasn't saved a
- * display name and birth year (13+) yet; `displayName` is then '' or the preview name.
+ * display name and birth year (18+) yet; `displayName` is then '' or the preview name.
  */
 /** A climber's grade badge (Kaya's Climbing Level): 4th-hardest send in 60 days, and hardest ever. */
 export const GradeBadgeSchema = z.object({ consistent: z.number().int().nullable(), hardest: z.number().int().nullable() });
+
+/** POST /api/push/prefs answer: which pushes the player wants, and quiet hours. */
+export const PushPrefsSchema = z.object({
+  wallTaken: z.boolean(),
+  newSet: z.boolean(),
+  league: z.boolean(),
+  crewSend: z.boolean(),
+  quiet: z.boolean(),
+});
+export type PushPrefs = z.infer<typeof PushPrefsSchema>;
+/** Matches the players column defaults (migration 0019). */
+export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true };
+
+/** The current terms and privacy policy version (its date). A change here asks every player to agree again. */
+export const TERMS_VERSION = '2026-11-28';
 
 export const MeSchema = z.object({
   id: z.string(),
@@ -190,9 +245,23 @@ export const MeSchema = z.object({
   tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
   kaya: z.object({ linked: z.boolean(), username: z.string().optional() }),
   crewId: z.string().nullable(),
+  /** The ink the climber picked for the map; null if not picked. */
+  ink: InkIdSchema.nullable().default(null),
+  /** false = private mode: strangers see "A climber" instead of the display name. */
+  showName: z.boolean().default(true),
+  /** Set while a deleted account can still be restored (30 days); the app then shows only the Restore screen. */
+  deletedAt: z.number().int().nullable().default(null),
+  /** The owner removed the name: the app asks for a new one ("Pick a new name."). False while suspended. */
+  nameReset: z.boolean().default(false),
+  /** The gym the player told the first-run question (POST /api/me/home-gym); null until then. Older servers send none. */
+  homeGym: GymSlugSchema.nullable().default(null),
   grade: GradeBadgeSchema,
   /** The badge as last seen (POST /api/me/grade/seen); null before the first time. Moments compare it with `grade`. */
   gradeSeen: GradeBadgeSchema.nullable().default(null),
+  /** Push switches and how many browsers have push on. Older servers send none: the defaults, no devices. */
+  push: PushPrefsSchema.extend({ devices: z.number().int() }).default({ ...PUSH_DEFAULTS, devices: 0 }),
+  /** The player agreed to the current TERMS_VERSION. False until then; the app asks before anything else. */
+  termsAccepted: z.boolean().default(false),
 });
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */
@@ -241,6 +310,8 @@ export const LeagueBoardSchema = z.object({
       result: LeagueResultSchema,
       /** Your zone podiums that week, best place first. */
       podiums: z.array(z.object({ place: z.union([z.literal(1), z.literal(2), z.literal(3)]), area: z.string(), xp: z.number().int() })),
+      /** Hold-bounty XP paid at that week's close. */
+      bountyXp: z.number().int().optional(),
     })
     .nullable(),
 });
@@ -296,6 +367,10 @@ export const LogResponseSchema = z.object({
   /** Not saved. `rate_limited` sends stay queued on the client and retry later. */
   rejected: z.array(z.object({ clientId: z.string(), reason: z.enum(LOG_REJECT_REASONS) })),
   tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
+  /** Bounty rewards this batch won. Optional so older answers still parse. */
+  bounties: z
+    .array(z.object({ bountyId: z.string(), clientId: z.string(), kind: z.enum(['full', 'share']), xp: z.number(), sealed: z.boolean() }))
+    .optional(),
 });
 
 export type GeoFix = z.infer<typeof GeoFixSchema>;
@@ -427,6 +502,8 @@ export const CrewMineSchema = z.object({
   id: z.string(),
   name: z.string(),
   inviteCode: z.string(),
+  /** The crew's picked ink on the Crew Map; null until a member picks. Optional so older payloads parse. */
+  ink: InkIdSchema.nullable().optional(),
   /** Layers held by members, summed across tiers. */
   score: z.number(),
   members: z.array(
@@ -439,7 +516,7 @@ export const CrewMineSchema = z.object({
       maxFloor: z.number().int().optional(),
     }),
   ),
-  heldWalls: z.array(z.object({ wall: z.string(), tier: TierSchema, by: z.string() })),
+  heldWalls: z.array(z.object({ wall: z.string(), tier: TierSchema, by: z.string(), userId: z.string() })),
   feed: z.array(CrewFeedItemSchema),
 });
 
@@ -468,7 +545,7 @@ export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
 
 // ---------- GET /api/me/inbox (in-app notifications, derived at read time) ----------
 
-export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send'] as const;
+export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send', 'bounty_paid', 'bounties_up'] as const;
 export const InboxItemSchema = z.object({
   /** Stable per source row, e.g. `lost:<layer_events id>`. */
   id: z.string(),
@@ -539,3 +616,49 @@ export const ScoutResponseSchema = z.object({
 
 export type ScoutVote = z.infer<typeof ScoutVoteSchema>;
 export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
+
+// ---------- Report (C1 safety): /api/reports and the owner's /api/admin/reports ----------
+
+/** In the order the report sheet lists them. */
+export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa'] as const;
+export const REPORT_NOTE_MAX = 200;
+
+export const ReportSchema = z.object({
+  targetType: z.enum(REPORT_TARGETS),
+  targetId: z.string().min(1).max(64),
+  reason: z.enum(REPORT_REASONS),
+  note: z.string().trim().max(REPORT_NOTE_MAX).optional(),
+});
+
+export const MyReportsSchema = z.object({
+  items: z.array(z.object({ targetType: z.enum(REPORT_TARGETS), targetId: z.string() })),
+});
+
+export const ADMIN_ACTIONS = ['keep', 'remove', 'suspend7', 'suspend_forever'] as const;
+
+export const AdminResolveSchema = z.object({
+  targetType: z.enum(REPORT_TARGETS),
+  targetId: z.string().min(1).max(64),
+  action: z.enum(ADMIN_ACTIONS),
+});
+
+export const AdminReportsSchema = z.object({
+  items: z.array(
+    z.object({
+      targetType: z.enum(REPORT_TARGETS),
+      targetId: z.string(),
+      /** The current real name ('' when the target is gone). */
+      label: z.string(),
+      held: z.boolean(),
+      reports: z.array(z.object({ reason: z.enum(REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
+    }),
+  ),
+});
+
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export type ReportTarget = (typeof REPORT_TARGETS)[number];
+export type AdminAction = (typeof ADMIN_ACTIONS)[number];
+export type Report = z.infer<typeof ReportSchema>;
+export type MyReports = z.infer<typeof MyReportsSchema>;
+export type AdminReports = z.infer<typeof AdminReportsSchema>;

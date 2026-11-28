@@ -5,51 +5,35 @@ import { sendPoints, standInTier } from './points';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
-export function layerUnitFor(
-  wallId: string,
-  tier: Tier,
-  setId: string,
-  climbs: Climb[],
-  walls: Wall[],
-  cfg: GymConfig,
-): string {
-  const n = climbs.filter((c) => c.wallId === wallId && c.setId === setId && tierForGrade(c.grade, cfg) === tier).length;
-  if (n >= cfg.thinLayerMin) return wallId;
-  return walls.find((w) => w.id === wallId)?.regionId ?? wallId;
-}
-
 export function fadeMultiplier(lastActivityAt: number, now: number, cfg: GymConfig): number {
   const past = now - lastActivityAt - cfg.shieldHours * HOUR_MS;
   if (past <= 0) return 1;
   return Math.max(0, 1 - (cfg.fadePerDay * past) / DAY_MS);
 }
 
-interface Acc {
-  raw: number;
-  last: number;
-  reachedAt: number;
-}
+export type ScoredSend = {
+  ascent: Ascent;
+  wallId: string;
+  setId: string;
+  tier: Tier; // the ascent's tierAtSend
+  kind: 'first' | 'repeat';
+  /** first: sendPoints after the warm-up cap; repeat: 0 */
+  points: number;
+  /** repeat: the points this user's first send of the climb scored; first: same as points */
+  firstPoints: number;
+  /** effectiveAt, clamped to the turf flip */
+  at: number;
+};
 
-export function scoreLayers(args: {
+/** One row per eligible ascent, in send order: the per-send points every territory rule reads. */
+export function scoreSends(args: {
   ascents: Ascent[];
   climbs: Climb[];
-  walls: Wall[];
   cfg: GymConfig;
-  now: number;
   turfStartAt: Record<string, number | null>;
-}): Map<LayerKey, LayerState> {
-  const { ascents, climbs, walls, cfg, now, turfStartAt } = args;
+}): ScoredSend[] {
+  const { ascents, climbs, cfg, turfStartAt } = args;
   const climbById = new Map(climbs.map((c) => [c.id, c]));
-  const unitCache = new Map<string, string>();
-  const unitFor = (wallId: string, tier: Tier, setId: string): string => {
-    const k = `${wallId}|${tier}|${setId}`;
-    let u = unitCache.get(k);
-    if (u === undefined) {
-      u = layerUnitFor(wallId, tier, setId, climbs, walls, cfg);
-      unitCache.set(k, u);
-    }
-    return u;
-  };
 
   // The stand-in tier per wall, set and player tier: climbs below a tier the wall lacks score as at-tier.
   const gradesBySet = new Map<string, number[]>();
@@ -66,7 +50,7 @@ export function scoreLayers(args: {
   };
 
   const eligible = ascents
-    .filter((a) => a.countsForTerritory && a.effectiveAt <= now && climbById.has(a.climbId))
+    .filter((a) => a.countsForTerritory && climbById.has(a.climbId))
     .filter((a) => turfStartAt[climbById.get(a.climbId)!.setId] !== null)
     .sort((a, b) => a.effectiveAt - b.effectiveAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
@@ -75,34 +59,18 @@ export function scoreLayers(args: {
     return flip === undefined || flip === null ? a.effectiveAt : Math.max(a.effectiveAt, flip);
   };
 
-  // layerKey -> userId -> accumulator
-  const layers = new Map<LayerKey, { unit: string; tier: Tier; users: Map<string, Acc> }>();
-  const touch = (key: LayerKey, unit: string, tier: Tier, userId: string, pts: number, at: number) => {
-    let l = layers.get(key);
-    if (!l) layers.set(key, (l = { unit, tier, users: new Map() }));
-    const acc = l.users.get(userId);
-    if (!acc) l.users.set(userId, { raw: pts, last: at, reachedAt: at });
-    else {
-      acc.raw += pts;
-      if (at > acc.last) acc.last = at;
-      if (pts > 0) acc.reachedAt = at;
-    }
-  };
-
-  const scored = new Set<string>();
+  const firstPointsByClimb = new Map<string, number>(); // user|climb|set -> what the first send scored
   const warmups = new Map<string, number>();
-  const repeats: { a: Ascent; wallId: string; setId: string }[] = [];
+  const sends: ScoredSend[] = [];
 
   for (const a of eligible) {
     const c = climbById.get(a.climbId)!;
     const dupKey = `${a.userId}|${c.id}|${c.setId}`;
-    if (a.isRepeat || scored.has(dupKey)) {
-      repeats.push({ a, wallId: c.wallId, setId: c.setId });
+    const base = { ascent: a, wallId: c.wallId, setId: c.setId, tier: a.tierAtSend, at: activityAt(a, c.setId) };
+    if (a.isRepeat || firstPointsByClimb.has(dupKey)) {
+      sends.push({ ...base, kind: 'repeat', points: 0, firstPoints: firstPointsByClimb.get(dupKey) ?? 0 });
       continue;
     }
-    scored.add(dupKey);
-    const unit = unitFor(c.wallId, a.tierAtSend, c.setId);
-    const key = `${unit}:${a.tierAtSend}` as LayerKey;
     const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, a.isFlash, cfg, standInFor(c.wallId, c.setId, a.tierAtSend));
     let pts = points;
     if (kind === 'warmup') {
@@ -111,15 +79,49 @@ export function scoreLayers(args: {
       warmups.set(wk, n + 1);
       if (n >= cfg.points.warmupCapPerWall) pts = 0;
     }
-    touch(key, unit, a.tierAtSend, a.userId, pts, activityAt(a, c.setId));
+    firstPointsByClimb.set(dupKey, pts);
+    sends.push({ ...base, kind: 'first', points: pts, firstPoints: pts });
   }
+  return sends;
+}
 
-  // Repeats: 0 points, activity only where the user already has a standing.
-  for (const { a, wallId, setId } of repeats) {
-    const unit = unitFor(wallId, a.tierAtSend, setId);
-    const key = `${unit}:${a.tierAtSend}` as LayerKey;
-    if (layers.get(key)?.users.has(a.userId)) {
-      touch(key, unit, a.tierAtSend, a.userId, 0, activityAt(a, setId));
+interface Acc {
+  raw: number;
+  last: number;
+  reachedAt: number;
+  lastRepeatRefresh: number;
+}
+
+export function scoreLayers(args: {
+  ascents: Ascent[];
+  climbs: Climb[];
+  walls: Wall[];
+  cfg: GymConfig;
+  now: number;
+  turfStartAt: Record<string, number | null>;
+}): Map<LayerKey, LayerState> {
+  const { ascents, climbs, cfg, now, turfStartAt } = args;
+  const sends = scoreSends({ ascents: ascents.filter((a) => a.effectiveAt <= now), climbs, cfg, turfStartAt });
+
+  // layerKey -> userId -> accumulator
+  const layers = new Map<LayerKey, { unit: string; tier: Tier; users: Map<string, Acc> }>();
+  for (const s of sends) {
+    const key = `${s.wallId}:${s.tier}` as LayerKey;
+    const userId = s.ascent.userId;
+    let l = layers.get(key);
+    const acc = l?.users.get(userId);
+    if (s.kind === 'first') {
+      if (!l) layers.set(key, (l = { unit: s.wallId, tier: s.tier, users: new Map() }));
+      if (!acc) l.users.set(userId, { raw: s.points, last: s.at, reachedAt: s.at, lastRepeatRefresh: -Infinity });
+      else {
+        acc.raw += s.points;
+        if (s.at > acc.last) acc.last = s.at;
+        if (s.points > 0) acc.reachedAt = s.at;
+      }
+    } else if (acc && s.at - acc.lastRepeatRefresh >= cfg.crew.repeatRefreshDays * DAY_MS) {
+      // A repeat is 0 points and only refreshes fade, at most once per refresh window.
+      acc.lastRepeatRefresh = s.at;
+      if (s.at > acc.last) acc.last = s.at;
     }
   }
 
@@ -138,7 +140,6 @@ export function scoreLayers(args: {
     const top = standings[0];
     if (!top) continue;
     const sum = standings.reduce((s, x) => s + x.live, 0);
-    const second = standings[1];
     out.set(key, {
       key,
       unit: l.unit,
@@ -146,7 +147,14 @@ export function scoreLayers(args: {
       standings,
       holder: top.live > 0 ? top.userId : null,
       heldPct: sum > 0 ? top.live / sum : 0,
-      contested: top.live > 0 && !!second && second.live >= (1 - cfg.contestedWithin) * top.live,
+      contested:
+        top.live > 0 &&
+        standings.slice(1).some(
+          (s) =>
+            s.live > 0 &&
+            top.live - s.live <= cfg.contestedWithinPoints &&
+            now - s.reachedAt <= cfg.contestedWindowHours * HOUR_MS,
+        ),
       fading: top.live > 0 && top.multiplier < 1,
     });
   }

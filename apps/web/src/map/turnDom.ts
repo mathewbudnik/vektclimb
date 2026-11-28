@@ -2,9 +2,9 @@
 // the SVG elements React drew, instead of rendering a few thousand nodes 60 times a second. React draws
 // every side of every wall (the turned-away ones `display: none`) when a turn starts and again when it
 // settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
-import type { Face } from '@vekt/geometry';
+import type { Face, Pt } from '@vekt/geometry';
 import { bandQuad } from './logReaction';
-import { facesRight, faceStyle, flatStyle, type Inks } from './print';
+import { blendAxis, facesRight, faceStyle, flatStyle, type Inks } from './print';
 import type { PlacedWall } from './viewWalls';
 
 type FaceDom = {
@@ -16,6 +16,8 @@ type FaceDom = {
   dense: Element | null;
   other: Element | null;
   ink: Inks['faces'] | null;
+  /** Individual view: the blend polygon, its rest fill, its flat ink, and its gradient when it has a runner-up. */
+  ind: { el: Element; fill: string; flat: string; grad: Element | null } | null;
   right: boolean | null;
   hidden: boolean;
   /** Drawn as flat tones, not print screens. */
@@ -46,6 +48,15 @@ export type TurnIndex = {
   flat: boolean;
 };
 
+function indOf(fg: Element): FaceDom['ind'] {
+  const el = fg.querySelector('[data-p="ind"]');
+  if (!el) return null;
+  const flat = el.getAttribute('data-flat')!;
+  const grad = fg.querySelector('[data-blend]');
+  // The rest fill comes from the markup, not the live fill: a face that ended a turn hidden is still flat.
+  return { el, fill: grad ? `url(#${grad.id})` : flat, flat, grad };
+}
+
 function indexWall(g: Element): Entry {
   const faces = g.querySelector(':scope > [data-faces]');
   const list = new Map<string, FaceDom>();
@@ -61,6 +72,7 @@ function indexWall(g: Element): Entry {
       dense: fg.querySelector('[data-p="dense"]'),
       other: fg.querySelector('[data-p="other"]'),
       ink: fg.getAttribute('data-ink') as Inks['faces'] | null,
+      ind: indOf(fg),
       right: null,
       hidden: fg.getAttribute('display') === 'none',
       flat: false,
@@ -101,6 +113,9 @@ const pointsOf = (f: Face) => f.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed
 
 function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, reorder: boolean): void {
   let order = '';
+  // One blend axis for the whole wall, found once per frame and only when it has individual faces.
+  let axis: [Pt, Pt] | undefined;
+  const wallAxis = () => (axis ??= blendAxis(faces));
   for (const f of faces) {
     const w = dom.wipe.get(f.key);
     if (w) {
@@ -113,6 +128,8 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
     }
     const fd = dom.list.get(f.key);
     if (!fd) continue;
+    // Hidden faces too, so none is left flat when the turn ends.
+    if (!f.cap && fd.ind) writeInd(fd, fd.ind, flat, wallAxis);
     if (f.hidden) {
       if (!fd.hidden) {
         fd.g.setAttribute('display', 'none');
@@ -165,6 +182,32 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
   }
   dom.hit?.setAttribute('d', wall.prism.cap);
   wall.iso.pins.forEach((p, i) => dom.pins.get(i)?.setAttribute('transform', `translate(${p[0]} ${p[1]})`));
+}
+
+/**
+ * An individual-view face: flat frames fill the holder's ink at 77 % with no mask; the rest frame puts the
+ * blend and the dot mask back, its gradient running along the wall's axis.
+ */
+function writeInd(fd: FaceDom, ind: NonNullable<FaceDom['ind']>, flat: boolean, wallAxis: () => [Pt, Pt]): void {
+  if (flat) {
+    if (fd.flat) return;
+    fd.flat = true;
+    ind.el.setAttribute('fill', ind.flat);
+    ind.el.setAttribute('fill-opacity', '0.77');
+    ind.el.removeAttribute('mask');
+    return;
+  }
+  fd.flat = false;
+  ind.el.setAttribute('fill', ind.fill);
+  ind.el.removeAttribute('fill-opacity');
+  ind.el.setAttribute('mask', 'url(#ht-dots)');
+  if (ind.grad) {
+    const [[x1, y1], [x2, y2]] = wallAxis();
+    ind.grad.setAttribute('x1', String(x1));
+    ind.grad.setAttribute('y1', String(y1));
+    ind.grad.setAttribute('x2', String(x2));
+    ind.grad.setAttribute('y2', String(y2));
+  }
 }
 
 /** Write a frame: `placed` must come from `placeWall(w, view, { all: true })`. `reorder: false` leaves the DOM order alone. */

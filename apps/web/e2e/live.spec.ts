@@ -48,12 +48,12 @@ async function socket(page: Page, snapshot: LayerStateDTO[]): Promise<() => WebS
 
 test('held, contested and fading layers show on the walls and in the sheet', async ({ page }) => {
   await serve(page);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   const base = (n: string) => page.locator(`[data-layer="base"] [data-wall-id="${wallId(n)}"]`);
   await expect(base('Arch')).toHaveAttribute('data-mood', 'held');
   await expect(base('Portside')).toHaveAttribute('data-mood', 'contested');
   await expect(base('Zone 1')).toHaveAttribute('data-mood', 'fading');
-  await expect(base('Zone 1').locator('[data-hatch]').first()).toBeAttached();
+  // Plain walls: a fading wall is no longer hatched; the mood and the tag glyph below carry it.
   // Every wall carries a short tag with a state glyph (shape, not colour); no long readout until a wall is focused.
   const tag = (n: string) => page.locator(`[data-label="tag"][data-wall-id="${wallId(n)}"]`);
   await expect(tag('Arch')).toHaveText('AR');
@@ -71,7 +71,7 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   const sheet = page.getByRole('dialog', { name: 'Portside' });
   await expect(sheet).toBeVisible();
   // One quiet sentence, signed out: names only, never "you".
-  await expect(sheet.locator('[data-race]')).toHaveText('Bo Climber holds it with 1 send. Zed Second has 1.');
+  await expect(sheet.locator('[data-race]')).toHaveText('Bo Climber holds Portside with 120. Zed Second has 70.');
   // The full readout belongs to the selected wall alone (Portside is small enough on screen for the full label to fit; larger walls fall back to the tag).
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
   await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
@@ -106,7 +106,7 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
 test('switching tier does not replay an old flip', async ({ page }) => {
   await serve(page);
   const ws = await socket(page, LAYERS);
-  await page.goto('/');
+  await page.goto('/?view=individual');
   await waitForMapReady(page);
   const arch = page.locator(`[data-layer="base"] [data-wall-id="${wallId('Arch')}"]`);
   await expect(arch).toHaveAttribute('data-mood', 'held');

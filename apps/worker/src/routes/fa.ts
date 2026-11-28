@@ -1,7 +1,7 @@
 // POST /api/fa-name: the first ascent of a Feature earns the right to name it (spec §5.6).
 import { FaNameSchema } from '@vekt/shared';
 import { Hono } from 'hono';
-import { requirePlayer } from '../auth';
+import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { isClean } from '../moderation';
 
@@ -13,6 +13,7 @@ faRoutes.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path.join('.') || 'body') }, 400);
   const { climbId, name } = parsed.data;
   const db = c.env.DB;
+  await refuseIfSuspended(c, player.id);
 
   // Only a Feature of a live set can be named; the name lasts until NEW SET.
   const climb = await db

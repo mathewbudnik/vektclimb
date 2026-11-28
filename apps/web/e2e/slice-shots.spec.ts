@@ -74,9 +74,9 @@ test('log two climbs, celebrate, then the wall and You update', async ({ page })
   await expect(sheet.getByRole('button', { name: 'LOG 2' })).toBeEnabled();
   await shot(page, '3-picked');
 
-  // LOG: the map reacts first (band, flood, wave), then the tick moment celebrates it.
+  // LOG: the map reacts first (flood, wave), then the tick moment celebrates it.
   await sheet.getByRole('button', { name: 'LOG 2' }).click();
-  await expect(page.locator('[data-layer="base"] [data-band]').first()).toBeAttached();
+  await expect(page.locator('[data-wave]').first()).toBeAttached();
   await page.waitForTimeout(400);
   await shot(page, '4-reaction');
   const moment = page.locator('[data-tick-moment]');

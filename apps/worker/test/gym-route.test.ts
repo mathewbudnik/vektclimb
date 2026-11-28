@@ -3,10 +3,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { weekOf } from '@vekt/engine';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { GymPayloadSchema, GymStateSchema, type GymPayload } from '@vekt/shared';
 import { app, type Env } from '../src/index';
 import { buildSeedSql, type Snapshot } from '../src/db/snapshot';
+import { gymBySlug, loadGymPayload } from '../src/routes/gym';
 import mini from './fixtures/mini-snapshot.json';
 
 const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
@@ -166,6 +168,39 @@ describe('GET /api/gyms/:slug', () => {
     }
   });
 
+  it('a held FA name reads as no name until the hold is resolved', async () => {
+    db.exec(`update climbs set fa_name = 'Rude Line' where id = 'sst-c2234295'`);
+    db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('fa', 'sst-c2234295', 1)`);
+    try {
+      const faName = async () =>
+        GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json()).climbs.find((c) => c.id === 'sst-c2234295')!.faName;
+      expect(await faName()).toBeNull();
+      db.exec(`update moderation_holds set resolved_at = 2, resolution = 'keep'`);
+      expect(await faName()).toBe('Rude Line');
+    } finally {
+      db.exec(`delete from moderation_holds`);
+      db.exec(`update climbs set fa_name = null where id = 'sst-c2234295'`);
+    }
+  });
+
+  it('a held FA name still shows to its namer, and to no one else', async () => {
+    db.exec(`insert into players (id, display_name, birth_year) values ('u-namer', 'Namer', 1990)`);
+    db.exec(`update climbs set fa_name = 'Rude Line', fa_user_id = 'u-namer' where id = 'sst-c2234295'`);
+    db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('fa', 'sst-c2234295', 1)`);
+    try {
+      const gym = (await gymBySlug(env.DB, 'sst'))!;
+      const faName = async (viewer: string | null) =>
+        (await loadGymPayload(env.DB, gym, viewer)).climbs.find((c) => c.id === 'sst-c2234295')!.faName;
+      expect(await faName('u-namer')).toBe('Rude Line');
+      expect(await faName('u-stranger')).toBeNull();
+      expect(await faName(null)).toBeNull();
+    } finally {
+      db.exec(`delete from moderation_holds`);
+      db.exec(`update climbs set fa_name = null, fa_user_id = null where id = 'sst-c2234295'`);
+      db.exec(`delete from players where id = 'u-namer'`);
+    }
+  });
+
   it('returns 404 JSON for an unknown slug', async () => {
     const res = await app.request('/api/gyms/nope', {}, env);
     expect(res.status).toBe(404);
@@ -188,7 +223,92 @@ describe('GET /api/gyms/:slug/state', () => {
     expect(body.asOf).toBeGreaterThan(0);
   });
 
+  it('carries the room\'s crewMap through', async () => {
+    const crewMap = { sections: [{ regionId: 'r1', name: 'Arch', holder: 'c1', contested: false, challenger: null, standings: [], contributions: [] }], gym: { holder: 'c1', counts: { c1: 1 }, endsAt: 1 } };
+    const room = { getState: async () => ({ layers: [], asOf: 5, version: 1, crewMap }) };
+    const withCrewMap = { ...env, GYM_ROOM: { idFromName: (n: string) => n, get: () => room } } as unknown as Env;
+    const body = GymStateSchema.parse(await (await app.request('/api/gyms/sst/state', {}, withCrewMap)).json());
+    expect(body.crewMap).toEqual(crewMap);
+  });
+
   it('returns 404 for an unknown slug', async () => {
     expect((await app.request('/api/gyms/nope/state', {}, env)).status).toBe(404);
+  });
+});
+
+describe('this week\'s bounties in the gym payload', () => {
+  let week = 0;
+  const bounty = (id: string, over: { kind?: string; tier?: string; sealed?: number; reward?: number; share?: number; void?: boolean; week?: number } = {}) =>
+    db.exec(`insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, sealed, reward_xp, share_xp, void_at, created_at)
+      values ('${id}', 'sst', ${over.week ?? week}, '${over.tier ?? 'CORE'}', '${over.kind ?? 'climb'}', '${id}', 'sst-w1', null, ${over.sealed ?? 0}, ${over.reward ?? 50}, ${over.share ?? 10}, ${over.void ? 1 : 'null'}, ${week})`);
+  const ledger = (id: string, user: string, bountyId: string, xp: number) =>
+    db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('${id}', '${user}', 'sst', ${xp}, 'bounty', '${bountyId}', ${Date.now()})`);
+  const payload = async (viewer: string | null) => loadGymPayload(d1(db), (await gymBySlug(d1(db), 'sst'))!, viewer);
+  const find = async (viewer: string | null, id: string) => (await payload(viewer)).bounties!.find((b) => b.id === id);
+
+  beforeAll(async () => {
+    const tz = (db.prepare("select timezone from gyms where id = 'sst'").get() as { timezone: string }).timezone;
+    week = weekOf(Date.now(), tz).start;
+    for (const u of ['b-ana', 'b-bo', 'b-cy']) db.exec(`insert into players (id, display_name, birth_year) values ('${u}', '${u}', 1990)`);
+  });
+
+  it('lists this week\'s bounties, never void ones or other weeks\'', async () => {
+    bounty('open1');
+    bounty('gone1', { void: true });
+    bounty('old1', { week: week - 7 * 86_400_000 });
+    const ids = (await payload(null)).bounties!.map((b) => b.id);
+    expect(ids).toContain('open1');
+    expect(ids).not.toContain('gone1');
+    expect(ids).not.toContain('old1');
+    expect(await find(null, 'open1')).toEqual({
+      id: 'open1', tier: 'CORE', kind: 'climb', wallId: 'sst-w1', climbId: null, sealed: false, rewardXp: 50, shareXp: 10, fullTaken: false, youClaimed: null,
+    });
+  });
+
+  it('a sealed amount is null signed out and for a viewer who has not claimed it, before and after someone else claims', async () => {
+    bounty('seal1', { sealed: 1, reward: 150 });
+    expect((await find(null, 'seal1'))?.rewardXp).toBeNull();
+    expect((await find('b-bo', 'seal1'))?.rewardXp).toBeNull();
+    ledger('bounty:seal1', 'b-ana', 'seal1', 150); // Ana wins the full reward
+    expect(await find(null, 'seal1')).toMatchObject({ rewardXp: null, fullTaken: true, youClaimed: null });
+    expect(await find('b-bo', 'seal1')).toMatchObject({ rewardXp: null, fullTaken: true, youClaimed: null });
+    expect(await find('b-ana', 'seal1')).toMatchObject({ rewardXp: 150, fullTaken: true, youClaimed: 'full' });
+    expect(JSON.stringify(await payload(null))).not.toContain('150');
+  });
+
+  it('a late sender who took the share sees the sealed amount and youClaimed share', async () => {
+    bounty('seal2', { sealed: 1, reward: 100 });
+    ledger('bounty:seal2', 'b-ana', 'seal2', 100);
+    ledger('bounty:seal2:b-bo', 'b-bo', 'seal2', 10);
+    expect(await find('b-bo', 'seal2')).toMatchObject({ rewardXp: 100, fullTaken: true, youClaimed: 'share' });
+    expect(await find('b-cy', 'seal2')).toMatchObject({ rewardXp: null, youClaimed: null });
+  });
+
+  it('a hold bounty paid under the per-user id reads as full for its holder', async () => {
+    bounty('hold1', { kind: 'hold', reward: 40, share: 0 });
+    ledger('bounty:hold1:b-ana', 'b-ana', 'hold1', 40);
+    expect(await find('b-ana', 'hold1')).toMatchObject({ fullTaken: false, youClaimed: 'full' });
+    expect(await find('b-bo', 'hold1')).toMatchObject({ fullTaken: false, youClaimed: null });
+  });
+
+  it('serves a signed-out payload publicly (no viewer data in it) and keeps signed-in ones off shared caches', async () => {
+    const res = await app.request('/api/gyms/sst', {}, env);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+    expect(res.headers.get('vary')).toContain('Cookie');
+    const body = GymPayloadSchema.parse(await res.json());
+    expect(body.bounties!.every((b) => b.youClaimed === null && (!b.sealed || b.rewardXp === null))).toBe(true);
+  });
+});
+
+describe('deploy before migration 0018 (no bounties table)', () => {
+  it('the gym payload still serves, with no bounties', async () => {
+    db.exec('drop table bounties');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await app.request('/api/gyms/sst', {}, env);
+    err.mockRestore();
+    expect(res.status).toBe(200);
+    const body = GymPayloadSchema.parse(await res.json()) as GymPayload;
+    expect(body.bounties ?? []).toEqual([]);
+    expect(body.walls.length).toBeGreaterThan(0);
   });
 });

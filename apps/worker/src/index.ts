@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import pkg from '../package.json';
 import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
 import { GymRoom } from './gym-room';
+import { blockRoutes } from './routes/blocks';
 import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
@@ -9,10 +10,16 @@ import { inboxRoutes } from './routes/inbox';
 import { exportRoutes } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
 import { leagueRoutes } from './routes/league';
+import { ensureBounties } from './bounties';
 import { ensureWeek } from './league';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
+import { privacyRoutes } from './routes/privacy';
+import { purgeDeleted } from './purge';
+import { pushSweep } from './push/sweep';
+import { pushRoutes } from './routes/push';
 import { reactionRoutes } from './routes/reactions';
+import { adminReportRoutes, reportRoutes } from './routes/reports';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
@@ -33,6 +40,12 @@ export type Env = {
   /** Email sending binding for magic links; not configured yet. */
   EMAIL?: { send(msg: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   PREVIEW_LOGIN_KEY?: string;
+  /** Comma-separated sign-in emails allowed on /admin/reports. A server secret, never in the repo. */
+  OWNER_EMAILS?: string;
+  /** Web push (VAPID) keys and contact. Server secrets, never in the repo. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 };
 
 export { GymRoom };
@@ -47,12 +60,17 @@ app.route('/api/gyms', leagueRoutes);
 app.route('/api/me/inbox', inboxRoutes);
 app.route('/api/me/export', exportRoutes);
 app.route('/api/me/sessions', sessionsRoutes);
+app.route('/api/me', privacyRoutes);
 app.route('/api/me', meRoutes);
 app.route('/api/log', logRoutes);
 app.route('/api/fa-name', faRoutes);
 app.route('/api/recap', recapRoutes);
 app.route('/api/crews', crewRoutes);
 app.route('/api/reactions', reactionRoutes);
+app.route('/api/blocks', blockRoutes);
+app.route('/api/push', pushRoutes);
+app.route('/api/reports', reportRoutes);
+app.route('/api/admin/reports', adminReportRoutes);
 app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
 
@@ -63,12 +81,19 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? getAuth(c).handler(c.req.raw) : c.json({ error: 'not_found' }, 404),
 );
 
-// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), then lock scouted climbs that timed out.
+// Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), lock scouted climbs
+// that timed out, then purge accounts deleted more than 30 days ago.
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
   const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
   for (const g of results) {
     const room = env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug));
     try {
+      // One try, bounties first: a failed hold settle keeps the league week open (the payout lands before
+      // the close), and both retry next tick.
+      await ensureBounties(env.DB, g.id, controller.scheduledTime, {
+        layers: async () => (await room.getState(g.slug)).layers,
+        holdPay: (w, e, holds) => room.holdBountiesAt(w, e, holds, g.slug),
+      });
       await ensureWeek(env.DB, g.id, controller.scheduledTime, (w, e) => room.podiumAt(w, e, g.slug));
     } catch (err) {
       console.error(`league close failed for gym ${g.id}`, err); // the week stays open; the next tick retries
@@ -78,6 +103,16 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await lockDueScouts(env.DB, controller.scheduledTime);
   } catch (err) {
     console.error('scout timeout lock failed', err); // the next tick retries
+  }
+  try {
+    await purgeDeleted(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('account purge failed', err); // the next tick retries
+  }
+  try {
+    await pushSweep(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('push sweep failed', err);
   }
 };
 

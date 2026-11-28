@@ -1,8 +1,8 @@
-// Placeholder icons: Phosphor duotone (MIT, @phosphor-icons/core 2.1.1), inlined so the fill
-// layer can take its own colour. These stay until the art phase replaces them (DESIGN.md, Art).
+import { useId } from 'react';
 
 type Paths = { fill: string; line: string };
 
+/** Unified Phosphor duotone 256×256 vector paths rendered in `currentColor` (zero background color clash). */
 const ICONS = {
   map: {
     fill: 'M160,72V216L96,184V40Z',
@@ -32,12 +32,10 @@ const ICONS = {
     fill: 'M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z',
     line: 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
   },
-  /** Contested: someone is fighting for it. */
   sword: {
     fill: 'M141.66,201,129,213.66a8,8,0,0,1-11.32,0L92,188,58.35,221.66a8,8,0,0,1-11.32,0L34.34,209a8,8,0,0,1,0-11.31L68,164,42.34,138.36a8,8,0,0,1,0-11.32L55,114.34a8,8,0,0,1,11.32,0l75.3,75.3A8,8,0,0,1,141.66,201Z',
     line: 'M216,32H152a8,8,0,0,0-6.34,3.12l-64,83.21L72,108.69a16,16,0,0,0-22.64,0l-12.69,12.7a16,16,0,0,0,0,22.63l20,20-28,28a16,16,0,0,0,0,22.63l12.69,12.68a16,16,0,0,0,22.62,0l28-28,20,20a16,16,0,0,0,22.64,0l12.69-12.7a16,16,0,0,0,0-22.63l-9.64-9.64,83.21-64A8,8,0,0,0,224,104V40A8,8,0,0,0,216,32ZM52.69,216,40,203.32l28-28L80.68,188Zm70.61-8L48,132.71,60.7,120,136,195.31ZM208,100.06l-81.74,62.88L115.32,152l50.34-50.34a8,8,0,0,0-11.32-11.31L104,140.68,93.07,129.74,155.94,48H208Z',
   },
-  /** Fading: the hold is running out. */
   hourglass: {
     fill: 'M180.92,88,128,128,74.67,88Z',
     line: 'M200,75.64V40a16,16,0,0,0-16-16H72A16,16,0,0,0,56,40V76a16.07,16.07,0,0,0,6.4,12.8L114.67,128,62.4,167.2A16.07,16.07,0,0,0,56,180v36a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V180.36a16.09,16.09,0,0,0-6.35-12.77L141.27,128l52.38-39.59A16.09,16.09,0,0,0,200,75.64ZM72,40H184V75.64L178.23,80H77.33L72,76Zm56,78L98.67,96h58.4Zm56,98H72V180l48-36v24a8,8,0,0,0,16,0V144.08l48,36.28Z',
@@ -63,28 +61,354 @@ const ICONS = {
     fill: 'M208,96l-80,80L48,96Z',
     line: 'M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z',
   },
+  /** The person menu's "…". */
+  dotsThree: {
+    fill: 'M68,128a20,20,0,1,1-20-20A20,20,0,0,1,68,128Zm60-20a20,20,0,1,0,20,20A20,20,0,0,0,128,108Zm80,0a20,20,0,1,0,20,20A20,20,0,0,0,208,108Z',
+    line: 'M128,96a32,32,0,1,0,32,32A32,32,0,0,0,128,96Zm0,48a16,16,0,1,1,16-16A16,16,0,0,1,128,144ZM48,96a32,32,0,1,0,32,32A32,32,0,0,0,48,96Zm0,48a16,16,0,1,1,16-16A16,16,0,0,1,48,144Zm160-48a32,32,0,1,0,32,32A32,32,0,0,0,208,96Zm0,48a16,16,0,1,1,16-16A16,16,0,0,1,208,144Z',
+  },
+  send: {
+    fill: 'M231.4,120.89,54.84,33.14A8,8,0,0,0,44.1,43.1L76,128,44.1,212.9a8,8,0,0,0,10.74,10L231.4,135.11a8,8,0,0,0,0-14.22Z',
+    line: 'M231.87,114l-168-95.89A16,16,0,0,0,40.92,37.34L71.55,121H144a8,8,0,0,1,0,16H71.55L40.92,218.66a16,16,0,0,0,22.95,19.22L231.87,142a16,16,0,0,0,0-28ZM56,220.47,85.29,136H144a8,8,0,0,0,0-16H85.29L56,35.53,223.94,128Z',
+  },
+  respect: {
+    fill: 'M234,80H152V56a32,32,0,0,0-32-32L80,104V208H206.4a16,16,0,0,0,15.84-13.76l16-96A16,16,0,0,0,234,80Z',
+    line: 'M234,80.11A24,24,0,0,0,216,72H160V56a40,40,0,0,0-40-40,8,8,0,0,0-7.16,4.42L75.06,96H32a16,16,0,0,0-16,16v88a16,16,0,0,0,16,16H204a24,24,0,0,0,23.82-21l12-96A24,24,0,0,0,234,80.11ZM32,112H72v88H32ZM223.94,97l-12,96a8,8,0,0,1-7.94,7H88V105.89l36.71-73.43A24,24,0,0,1,144,56V80a8,8,0,0,0,8,8h64a8,8,0,0,1,7.94,9Z',
+  },
+  lead: {
+    fill: 'M45.13,196.49,24.8,84.42a8,8,0,0,1,13-7.61L86.4,116l34.51-60.41a8,8,0,0,1,14.18,0L169.6,116l48.61-39.19a8,8,0,0,1,13,7.61L210.87,196.49a8,8,0,0,1-7.87,6.51H53A8,8,0,0,1,45.13,196.49Z',
+    line: 'M228.59,68.67a16,16,0,0,0-18.35,1.89l-44.2,35.63L136.4,54.34a16,16,0,0,0-27.8,0L79,106.19,34.76,70.56A16,16,0,0,0,8.22,85.44l28.55,112A16,16,0,0,0,52.27,208H203.73a16,16,0,0,0,15.5-10.56l28.55-112A16,16,0,0,0,228.59,68.67ZM198.18,192H57.82L34.71,101.29l39.67,32a8,8,0,0,0,12-2.29L122.5,67.79,158.66,131a8,8,0,0,0,12,2.29l39.67-32Z',
+  },
 } satisfies Record<string, Paths>;
 
-/** An icon's two paths, for drawing it inside an SVG (on the map). */
-export const iconPaths = (name: IconName): Paths => ICONS[name];
+/** 9 high-contrast collectible Starter Emblem tokens (mounted on Calling Card). */
+export type StarterEmblemName =
+  | 'shaka'
+  | 'skull'
+  | 'fox'
+  | 'bomb'
+  | 'dice'
+  | 'oni'
+  | 'rocket'
+  | 'heart'
+  | 'ghost';
 
-export type IconName = keyof typeof ICONS;
+/** 12 unified UI/Action icons + 9 collectible Starter Emblem tokens. */
+export type VektGlyphName =
+  | 'map'
+  | 'divisions'
+  | 'crew'
+  | 'you'
+  | 'send'
+  | 'clean'
+  | 'respect'
+  | 'flash'
+  | 'attack'
+  | 'contested'
+  | 'fading'
+  | 'lead'
+  | StarterEmblemName;
+
+export type VektSurface = 'paper' | 'indigo' | 'aubergine' | 'coral';
+
+export type IconName = keyof typeof ICONS | VektGlyphName;
+
+const UI_PATH_MAP: Record<Exclude<VektGlyphName, StarterEmblemName>, keyof typeof ICONS> = {
+  map: 'map',
+  divisions: 'ranking',
+  crew: 'crew',
+  you: 'you',
+  send: 'send',
+  clean: 'check',
+  respect: 'respect',
+  flash: 'flash',
+  attack: 'sword',
+  contested: 'sword',
+  fading: 'hourglass',
+  lead: 'lead',
+};
+
+const GLYPH_ALIAS: Partial<Record<IconName, VektGlyphName>> = {
+  map: 'map',
+  ranking: 'divisions',
+  divisions: 'divisions',
+  crew: 'crew',
+  you: 'you',
+  check: 'clean',
+  clean: 'clean',
+  flash: 'flash',
+  sword: 'contested',
+  contested: 'contested',
+  hourglass: 'fading',
+  fading: 'fading',
+  send: 'send',
+  respect: 'respect',
+  attack: 'attack',
+  lead: 'lead',
+  shaka: 'shaka',
+  skull: 'skull',
+  fox: 'fox',
+  bomb: 'bomb',
+  dice: 'dice',
+  oni: 'oni',
+  rocket: 'rocket',
+  heart: 'heart',
+  ghost: 'ghost',
+};
+
+const FALLBACK_PATHS: Record<VektGlyphName, Paths> = {
+  map: ICONS.map,
+  divisions: ICONS.ranking,
+  crew: ICONS.crew,
+  you: ICONS.you,
+  send: ICONS.send,
+  clean: ICONS.check,
+  respect: ICONS.respect,
+  flash: ICONS.flash,
+  attack: ICONS.sword,
+  contested: ICONS.sword,
+  fading: ICONS.hourglass,
+  lead: ICONS.lead,
+  shaka: ICONS.check,
+  skull: ICONS.sword,
+  fox: ICONS.ranking,
+  bomb: ICONS.flash,
+  dice: ICONS.ranking,
+  oni: ICONS.sword,
+  rocket: ICONS.flash,
+  heart: ICONS.check,
+  ghost: ICONS.you,
+};
+
+/** An icon's two paths, for drawing inside raw monochrome SVG helpers. */
+export const iconPaths = (name: IconName): Paths =>
+  name in ICONS ? ICONS[name as keyof typeof ICONS] : FALLBACK_PATHS[name as VektGlyphName];
+
+/** Pure inner `<svg>` layer content on a `0 0 48 48` viewBox (UI icons scale Phosphor duotone cleanly in `currentColor`). */
+export function VektGlyphContent({ name }: { name: VektGlyphName }) {
+  const uid = useId().replace(/:/g, '');
+  if (name in UI_PATH_MAP) {
+    const p = ICONS[UI_PATH_MAP[name as Exclude<VektGlyphName, StarterEmblemName>]];
+    return (
+      <g transform="scale(0.1875)" fill="currentColor">
+        <path d={p.fill} opacity={0.22} />
+        <path d={p.line} />
+      </g>
+    );
+  }
+  switch (name as StarterEmblemName) {
+    case 'shaka':
+      return (
+        <g className="vp-thumb">
+          <polygon points="5,15 11,11 16,13 10,17" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="5,15 10,17 16,31 11,33" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="14,19 31,19 31,26 14,26" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="14,26 32,26 32,37 14,37" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="31,19 38,10 43,13 36,24" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="38,10 43,13 43,18 36,24" fill="var(--vk-shadow,#171326)" />
+          <polygon points="13,37 32,37 32,43 15,43" fill="var(--vk-shadow,#171326)" />
+          <polygon points="32,26 37,24 36,37 32,43" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'skull':
+      return (
+        <g className="vp-emblem">
+          <polygon points="10,14 24,6 24,33 10,27" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="24,6 38,14 38,27 24,33" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="15,31 24,31 24,42 16,42" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="24,31 33,31 32,42 24,42" fill="var(--vk-shadow,#171326)" />
+          <polygon points="14,20 20,18 21,25 14,25" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="28,18 34,20 34,25 27,25" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="24,25 26,30 22,30" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'fox':
+      return (
+        <g className="vp-emblem">
+          <polygon points="8,7 20,17 11,26" fill="var(--vk-rival,#F15060)" />
+          <polygon points="40,7 28,17 37,26" fill="var(--vk-shadow,#171326)" />
+          <polygon points="11,26 24,15 24,42" fill="var(--vk-rival,#F15060)" />
+          <polygon points="37,26 24,15 24,42" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="11,26 20,28 24,42" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="37,26 28,28 24,42" fill="var(--vk-shadow,#171326)" />
+          <polygon points="15,23 21,25 17,28" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="33,23 27,25 31,28" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="24,37 27,41 24,44 21,41" fill="var(--vk-shadow,#171326)" />
+        </g>
+      );
+    case 'bomb':
+      return (
+        <>
+          <defs>
+            <clipPath id={`${uid}bm`}>
+              <circle cx="21" cy="29" r="14" />
+            </clipPath>
+          </defs>
+          <g className="vp-emblem">
+            <polygon points="25,13 33,17 29,21 21,17" fill="var(--vk-shadow,#171326)" />
+            <g clipPath={`url(#${uid}bm)`}>
+              <rect x="6" y="14" width="30" height="30" fill="var(--vk-mid,#6F00FF)" />
+              <polygon points="6,14 27,14 14,34 6,34" fill="var(--vk-lit,#C3A8FF)" />
+              <polygon points="25,21 36,21 36,44 16,44" fill="var(--vk-shadow,#171326)" />
+            </g>
+          </g>
+          <g className="vp-spark">
+            <polygon points="36,4 38,9 43,11 38,13 36,18 34,13 29,11 34,9" fill="var(--vk-spark,#E5D849)" />
+            <polygon points="36,4 38,9 43,11 38,13 36,18" fill="var(--vk-rival,#F15060)" />
+          </g>
+        </>
+      );
+    case 'dice':
+      return (
+        <g className="vp-emblem">
+          <polygon points="24,5 41,14 24,23 7,14" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="7,14 24,23 24,43 7,34" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="24,23 41,14 41,34 24,43" fill="var(--vk-shadow,#171326)" />
+          <circle cx="24" cy="14" r="2.7" fill="var(--vk-spark,#E5D849)" />
+          <circle cx="13" cy="24" r="2.2" fill="var(--vk-spark,#E5D849)" />
+          <circle cx="18.5" cy="33" r="2.2" fill="var(--vk-spark,#E5D849)" />
+          <circle cx="29.5" cy="33" r="2.2" fill="var(--vk-rival,#F15060)" />
+          <circle cx="35.5" cy="24" r="2.2" fill="var(--vk-rival,#F15060)" />
+        </g>
+      );
+    case 'oni':
+      return (
+        <g className="vp-emblem">
+          <polygon points="10,4 18,15 10,19 7,10" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="38,4 30,15 38,19 41,10" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="10,16 24,13 24,42 11,34" fill="var(--vk-rival,#F15060)" />
+          <polygon points="24,13 38,16 37,34 24,42" fill="var(--vk-shadow,#171326)" />
+          <polygon points="14,22 21,25 15,28" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="34,22 27,25 33,28" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="16,33 24,36 32,33 30,38 24,40 18,38" fill="var(--vk-lit,#C3A8FF)" />
+        </g>
+      );
+    case 'rocket':
+      return (
+        <>
+          <g className="vp-dyno">
+            <polygon points="25,13 40,6 37,21 27,27" fill="var(--vk-rival,#F15060)" />
+            <polygon points="16,22 33,11 37,19 22,34" fill="var(--vk-lit,#C3A8FF)" />
+            <polygon points="20,26 37,15 37,21 24,35" fill="var(--vk-mid,#6F00FF)" />
+            <polygon points="11,23 19,21 15,31" fill="var(--vk-shadow,#171326)" />
+            <polygon points="25,37 27,29 17,33" fill="var(--vk-shadow,#171326)" />
+            <circle cx="30" cy="18" r="3" fill="var(--vk-shadow,#171326)" />
+          </g>
+          <g className="vp-spark">
+            <polygon points="16,32 7,41 12,42 19,35" fill="var(--vk-spark,#E5D849)" />
+          </g>
+        </>
+      );
+    case 'heart':
+      return (
+        <g className="vp-emblem">
+          <polygon points="6,17 15,9 24,16 21,25 25,31 23,41 7,26" fill="var(--vk-rival,#F15060)" />
+          <polygon points="42,17 33,9 24,16 21,25 26,31 23,41 41,26" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="33,9 42,17 41,26 26,31" fill="var(--vk-shadow,#171326)" />
+          <polygon points="24,16 21,25 26,31 23,41 28,30 24,24" fill="var(--vk-spark,#E5D849)" />
+        </g>
+      );
+    case 'ghost':
+      return (
+        <g className="vp-emblem">
+          <polygon points="11,18 24,6 24,41 18,36 11,42" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="24,6 37,18 37,42 30,36 24,41" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="14,17 34,17 34,25 14,25" fill="var(--vk-shadow,#171326)" />
+          <rect x="17" y="19" width="4" height="4" fill="var(--vk-spark,#E5D849)" />
+          <rect x="27" y="19" width="4" height="4" fill="var(--vk-spark,#E5D849)" />
+        </g>
+      );
+  }
+}
+
+type VektGlyphProps = {
+  name: VektGlyphName;
+  size?: number;
+  className?: string;
+  /** Override inherited CSS [data-surface] contrast tokens when mounted directly on a colored badge/pill. */
+  surface?: VektSurface;
+  /** Play one-shot multi-part entrance animation (change numeric key or set true to trigger). */
+  play?: boolean | number;
+  /** Continuous subtle idle loop. */
+  loop?: boolean;
+};
+
+/**
+ * UI & Action icons render as crisp unified Phosphor duotone in `currentColor` (`viewBox="0 0 256 256"`),
+ * guaranteeing sharp contrast on every button, chip, nav, and badge.
+ * Collectible Starter Emblems render crisp dark-stroked tokens (`viewBox="0 0 48 48"`).
+ */
+export function VektGlyph({ name, size = 22, className = 'shrink-0', surface, play = false, loop = false }: VektGlyphProps) {
+  if (name in UI_PATH_MAP) {
+    const p = ICONS[UI_PATH_MAP[name as Exclude<VektGlyphName, StarterEmblemName>]];
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 256 256"
+        fill="currentColor"
+        className={['vk-svg', className].filter(Boolean).join(' ')}
+        aria-hidden="true"
+      >
+        <path d={p.fill} opacity={0.22} />
+        <path d={p.line} />
+      </svg>
+    );
+  }
+  const cls = ['vk-svg', play ? 'vk-play' : '', loop ? 'vk-loop' : '', className].filter(Boolean).join(' ');
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      className={cls}
+      data-surface={surface}
+      aria-hidden="true"
+    >
+      <g stroke="#141414" strokeWidth={1.6} strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
+        <VektGlyphContent name={name} />
+      </g>
+    </svg>
+  );
+}
 
 type Props = {
   name: IconName;
   className?: string;
-  /** Colour of the duotone fill layer; the line layer uses currentColor. */
+  /** Duotone fill color override (defaults to currentColor). */
   fill?: string;
-  /** Fill layer opacity (Phosphor's default is 0.2). */
   fillOpacity?: number;
+  surface?: VektSurface;
+  play?: boolean | number;
+  loop?: boolean;
 };
 
-export function Icon({ name, className = 'size-6', fill = 'currentColor', fillOpacity = 0.2 }: Props) {
-  const p = ICONS[name];
+/** Unified icon wrapper: Phosphor duotone paths in `currentColor` for all UI/nav/action icons, dark-rimmed tokens for card pins. */
+export function Icon({ name, className = 'size-6', fill, fillOpacity = 0.22, surface, play, loop }: Props) {
+  if (name in ICONS) {
+    const p = ICONS[name as keyof typeof ICONS];
+    return (
+      <svg viewBox="0 0 256 256" className={className} aria-hidden="true" fill="currentColor">
+        <path d={p.fill} fill={fill ?? 'currentColor'} opacity={fillOpacity} />
+        <path d={p.line} />
+      </svg>
+    );
+  }
+  const mapped = GLYPH_ALIAS[name];
+  if (mapped && mapped in UI_PATH_MAP) {
+    const p = ICONS[UI_PATH_MAP[mapped as Exclude<VektGlyphName, StarterEmblemName>]];
+    return (
+      <svg viewBox="0 0 256 256" className={className} aria-hidden="true" fill="currentColor">
+        <path d={p.fill} fill={fill ?? 'currentColor'} opacity={fillOpacity} />
+        <path d={p.line} />
+      </svg>
+    );
+  }
+  const cls = ['vk-svg shrink-0', play ? 'vk-play' : '', loop ? 'vk-loop' : '', className].filter(Boolean).join(' ');
   return (
-    <svg viewBox="0 0 256 256" className={className} aria-hidden="true" fill="currentColor">
-      <path d={p.fill} fill={fill} opacity={fillOpacity} />
-      <path d={p.line} />
+    <svg viewBox="0 0 48 48" className={cls} data-surface={surface} aria-hidden="true">
+      <g stroke="#141414" strokeWidth={1.6} strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
+        <VektGlyphContent name={mapped ?? 'shaka'} />
+      </g>
     </svg>
   );
 }

@@ -17,7 +17,7 @@ export const PAYOFF_MS = 900;
 const MIN_TOP = RESERVE_TOP + 34;
 
 /** One LOG on a wall: the points, and what the reaction on the map needs (the band's climb and colour, and what the log does to the wall). */
-export type PayoffRun = Prediction & { id: number; wallId: string; points: number };
+export type PayoffRun = Prediction & { id: number; wallId: string; points: number; /** The take line: what this log did, shown with the tally. */ line?: string | null };
 
 /**
  * The local engine pass: nominal points for this LOG at the player's tier, so the payoff plays
@@ -105,6 +105,15 @@ export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
         >
           +0
         </span>
+        {run.line && (
+          <span
+            data-payoff-line
+            className="mt-1 block max-w-[240px] text-center text-[15px] leading-tight font-semibold text-fg"
+            style={{ WebkitTextStroke: '4px var(--bg)', paintOrder: 'stroke fill' }}
+          >
+            {run.line}
+          </span>
+        )}
       </div>
     </div>
   );

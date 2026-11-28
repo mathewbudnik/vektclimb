@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { monthOf, territorySummary, zonePodium } from '../src/index';
-import type { LayerState, Tier, Wall } from '../src/index';
+import { monthOf, sectionPodium, territorySummary } from '../src/index';
+import type { Ascent, LayerState, ScoredSend, Tier, Wall } from '../src/index';
 
 const T0 = Date.UTC(2026, 10, 1, 12);
 const END = Date.UTC(2026, 11, 1);
@@ -71,13 +71,12 @@ describe('territorySummary', () => {
     expect(run(layers, new Map([['gym:BASE:2026-10', 'crewA']])).gym.holder).toBe('crewB');
   });
 
-  it('a pooled wall counts for its region layer holder', () => {
+  it('a region layer holds nothing: walls count only for their own layer', () => {
     const t = run([layer('R1', 'ana')]);
     const a = t.areas.find((x) => x.regionId === 'R1')!;
-    expect(a.counts).toEqual({ crewA: 3 });
-    expect(a.holder).toBe('crewA');
-    expect(a.open).toBe(0);
-    expect(t.gym.counts).toEqual({ crewA: 3 });
+    expect(a.counts).toEqual({});
+    expect(a.holder).toBeNull();
+    expect(a.open).toBe(3);
   });
 
   it('a crewless player is a side of one', () => {
@@ -152,15 +151,47 @@ describe('territorySummary: ranked', () => {
   });
 });
 
-describe('zonePodium', () => {
-  it('pays 30, 20, 10 to the first three', () =>
-    expect(zonePodium({ ranked: ['a', 'b', 'c', 'd'] })).toEqual([
-      { side: 'a', place: 1, xp: 30 },
-      { side: 'b', place: 2, xp: 20 },
-      { side: 'c', place: 3, xp: 10 },
-    ]));
-  it('with one side pays only 1st', () => expect(zonePodium({ ranked: ['a'] })).toHaveLength(1));
-  it('with none pays nothing', () => expect(zonePodium({ ranked: [] })).toEqual([]));
+describe('sectionPodium', () => {
+  const WEEK = Date.UTC(2026, 10, 16);
+  const ENDS = WEEK + 7 * 86_400_000;
+  const sections = [{ id: 'r1', wallIds: ['w1', 'w2'] }];
+  const send = (id: string, userId: string, wallId: string, points: number, at: number, kind: 'first' | 'repeat' = 'first', tier: Tier = 'CORE'): ScoredSend => ({
+    ascent: { id, userId, climbId: id, wallId, setId: 's', tierAtSend: tier, isFlash: false, isRepeat: kind === 'repeat', effectiveAt: at, countsForTerritory: true } as Ascent,
+    wallId, setId: 's', tier, kind, points, firstPoints: points, at,
+  });
+  const run = (sends: ScoredSend[], layers = new Map()) => sectionPodium({ sends, layers, regions: sections, tier: 'CORE', weekStart: WEEK, endsAt: ENDS });
+  const day = (n: number) => WEEK + n * 86_400_000;
+
+  it('ranks climbers by points that week, not crews by walls', () => {
+    // Ann 100 + 130 across two walls, Bo 100, Cy 25. Ann and Cy share a crew: irrelevant.
+    const podium = run([send('1', 'ann', 'w1', 100, day(1)), send('2', 'ann', 'w2', 130, day(2)), send('3', 'bo', 'w1', 100, day(1)), send('4', 'cy', 'w2', 25, day(1))]);
+    expect(podium.map((p) => [p.userId, p.place, p.xp])).toEqual([['ann', 1, 30], ['bo', 2, 20], ['cy', 3, 10]]);
+    expect(podium[0]).toMatchObject({ regionId: 'r1', points: 230 });
+  });
+  it('sends before weekStart do not count toward the podium', () => {
+    const podium = run([send('1', 'old', 'w1', 500, WEEK - 1000), send('2', 'bo', 'w1', 10, day(1))]);
+    expect(podium.find((p) => p.userId === 'old')).toBeUndefined();
+    expect(podium.map((p) => p.userId)).toEqual(['bo']);
+  });
+  it('repeats never place a climber on the podium', () => {
+    expect(run([send('1', 'ann', 'w1', 0, day(1), 'repeat')])).toEqual([]);
+  });
+  it('a send at or after endsAt, another tier or another section does not count', () => {
+    expect(run([send('1', 'a', 'w1', 50, ENDS), send('2', 'b', 'w1', 50, day(1), 'first', 'BASE'), send('3', 'c', 'w9', 50, day(1))])).toEqual([]);
+  });
+  it('scales each send by the climber\'s fade multiplier on that wall at endsAt', () => {
+    const standing = (userId: string, multiplier: number) => ({ userId, raw: 100, live: 100 * multiplier, multiplier, lastActivityAt: day(1), reachedAt: day(1) });
+    const layers = new Map([['w1:CORE', { standings: [standing('ann', 0.5), standing('bo', 1)] }]]) as never;
+    const podium = run([send('1', 'ann', 'w1', 100, day(1)), send('2', 'bo', 'w1', 60, day(1))], layers);
+    expect(podium.map((p) => [p.userId, p.points])).toEqual([['bo', 60], ['ann', 50]]);
+  });
+  it('breaks a points tie by the earlier last scoring send, then the lower userId', () => {
+    expect(run([send('1', 'zed', 'w1', 40, day(1)), send('2', 'amy', 'w1', 40, day(2)), send('3', 'bob', 'w1', 40, day(2))]).map((p) => p.userId)).toEqual(['zed', 'amy', 'bob']);
+  });
+  it('a climber with zero points does not place; at most three place', () => {
+    const podium = run([send('1', 'a', 'w1', 0, day(1)), ...['b', 'c', 'd', 'e'].map((u, i) => send(`x${i}`, u, 'w1', 10 + i, day(1)))]);
+    expect(podium.map((p) => p.userId)).toEqual(['e', 'd', 'c']);
+  });
 });
 
 describe('monthOf', () => {

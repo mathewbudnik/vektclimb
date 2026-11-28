@@ -11,6 +11,9 @@ test.describe('Division ranks', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/me/inbox?gym=*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [], unread: 0 }) }));
     await page.route('**/api/me/sessions', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sessions: [], weeks: [] }) }));
+    // Safety (C1): what you reported, and who you blocked.
+    await page.route('**/api/reports/mine', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+    await page.route('**/api/blocks', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ blocked: [] }) }));
   });
 
   test('Divisions stack upgrades slabs Bronze->Alphane, shows crests and Alphane promotion reveal', async ({ page }, testInfo) => {

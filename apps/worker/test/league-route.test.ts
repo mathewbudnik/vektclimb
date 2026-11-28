@@ -72,6 +72,15 @@ describe('league route', () => {
     expect((await board()).floor).toBe(0);
   });
 
+  it('shows a player with show_name off as A climber and keeps their row', async () => {
+    addPlayer(f.db, 'p1', 'Ada'); addPlayer(f.db, 'p2', 'Bo');
+    f.db.exec(`update players set show_name = 0 where id = 'p2'`);
+    row('p1', THIS_MON, 0); row('p2', THIS_MON, 0);
+    xp('p1', 10); xp('p2', 20);
+    const b = await board();
+    expect(b.rows.map((r) => [r.userId, r.displayName])).toEqual([['p2', 'A climber'], ['p1', 'Ada']]);
+  });
+
   it('signed in defaults to your floor and marks your rank', async () => {
     const me = await player('Mat');
     addPlayer(f.db, 'sam', 'Sam');
@@ -122,6 +131,21 @@ describe('league route', () => {
     expect(b.lastResult?.podiums).toEqual([{ place: 1, area: 'Arch', xp: 30 }, { place: 2, area: 'Portside', xp: 20 }]);
   });
 
+  it('lastResult sums your bounty XP from last week: hold payout and climb rewards, not other weeks or players', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    row(me.id, LAST_MON, 1, { result: 'stay', rank: 2, veks: 80 });
+    row(me.id, THIS_MON, 1);
+    const b = (id: string, user: string, n: number, at: number, ref = id) =>
+      f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('${id}', '${user}', 'sst', ${n}, 'bounty', '${ref}', ${at})`);
+    b('bounty:h:me', me.id, 40, THIS_MON - 1, 'h'); // hold payout at the close
+    b('bounty:c', me.id, 50, LAST_MON + DAY, 'c');
+    b('bounty:c2:me', me.id, 10, LAST_MON + DAY, 'c2');
+    b('bounty:old', me.id, 50, LAST_MON - 1, 'old'); // the week before
+    b('bounty:c3', 'sam', 50, LAST_MON + DAY, 'c3'); // someone else's
+    expect((await board('', me.cookie)).lastResult?.bountyXp).toBe(100);
+  });
+
   it('rows carry grade badges: 4th-hardest in 60 days and hardest ever', async () => {
     for (const p of ['p1', 'p2']) addPlayer(f.db, p);
     row('p1', THIS_MON, 0); row('p2', THIS_MON, 0);
@@ -160,12 +184,83 @@ describe('league route', () => {
     await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
     expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
   });
+  it('a failing bounty step (layers throws) does not stop the cron or the board from rolling the league week', async () => {
+    const u = await player('Ada');
+    row(u.id, LAST_MON, 0);
+    xp(u.id, 10, LAST_MON + DAY);
+    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => { throw new Error('room down'); }, podiumAt: async () => [] });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
+    expect(err).toHaveBeenCalled();
+    expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
+    f.db.exec(`delete from league_members where week_start = ${THIS_MON}`);
+    expect((await call('GET', '/api/gyms/sst/league')).status).toBe(200);
+    expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
+    err.mockRestore();
+  });
+
+  it('without the bounties table (worker deployed before migration 0018) the cron and the board still close the league week', async () => {
+    const u = await player('Ada');
+    row(u.id, LAST_MON, 0);
+    xp(u.id, 10, LAST_MON + DAY);
+    f.db.exec('drop table bounties');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => [], holdBountiesAt: async () => [] });
+    await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
+    err.mockRestore();
+    expect(f.db.prepare('select result from league_members where week_start = ? and user_id = ?').get(LAST_MON, u.id)).not.toEqual({ result: null });
+    expect(f.db.prepare('select count(*) as n from league_members where week_start = ?').get(THIS_MON)).toEqual({ n: 1 });
+  });
+
+  describe('hold bounty payout at the close', () => {
+    const BOUNTY = `sst:${LAST_MON}:CORE:h1`;
+    const tick = (at = NOW) => worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: at } as ScheduledController, f.env, {} as ExecutionContext);
+    const results = () => f.db.prepare('select user_id, result from league_members where week_start = ? order by user_id').all(LAST_MON);
+    /** Ana leads Bo by 30 veks; Bo's hold bounty pays 40, which should put him on top. */
+    function twoPlayers() {
+      addPlayer(f.db, 'ana');
+      addPlayer(f.db, 'bo');
+      row('ana', LAST_MON, 0);
+      row('bo', LAST_MON, 0);
+      xp('ana', 100, LAST_MON + DAY);
+      xp('bo', 70, LAST_MON + DAY);
+      f.db.exec(`insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, reward_xp, share_xp, created_at)
+        values ('${BOUNTY}', 'sst', ${LAST_MON}, 'CORE', 'hold', 'h1', 'w1', 40, 0, ${LAST_MON})`);
+    }
+    const room = (holdBountiesAt: () => Promise<unknown>) => {
+      (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => [], holdBountiesAt });
+    };
+
+    it('lands before the league close, so it changes who goes up', async () => {
+      twoPlayers();
+      room(async () => [{ bountyId: BOUNTY, userId: 'bo' }]);
+      await tick();
+      expect(results()).toEqual([{ user_id: 'ana', result: 'stay' }, { user_id: 'bo', result: 'up' }]);
+      expect(f.db.prepare("select xp, created_at from xp_ledger where id = ?").get(`bounty:${BOUNTY}:bo`)).toEqual({ xp: 40, created_at: THIS_MON - 1 });
+    });
+
+    it('a failing hold payout keeps the league week open; a later tick pays it, then closes', async () => {
+      twoPlayers();
+      room(async () => { throw new Error('room down'); });
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await tick();
+      expect(err).toHaveBeenCalled();
+      err.mockRestore();
+      expect(results()).toEqual([{ user_id: 'ana', result: null }, { user_id: 'bo', result: null }]);
+      expect(f.db.prepare("select count(*) as n from xp_ledger where kind = 'bounty'").get()).toEqual({ n: 0 });
+      room(async () => [{ bountyId: BOUNTY, userId: 'bo' }]);
+      await tick(NOW + 600_000);
+      expect(results()).toEqual([{ user_id: 'ana', result: 'stay' }, { user_id: 'bo', result: 'up' }]);
+      expect(f.db.prepare("select count(*) as n from xp_ledger where kind = 'bounty'").get()).toEqual({ n: 1 });
+    });
+  });
+
   it('a failing podium payout does not 500 the board; the finished week stays open', async () => {
     const u = await player('Ada');
     row(u.id, LAST_MON, 0);
     xp(u.id, 10, LAST_MON + DAY);
     xp(u.id, 5);
-    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ podiumAt: async () => { throw new Error('room down'); } });
+    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => { throw new Error('room down'); } });
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await call('GET', '/api/gyms/sst/league');
     expect(res.status).toBe(200);
@@ -182,6 +277,7 @@ describe('league route', () => {
     xp(u.id, 10, LAST_MON + DAY);
     f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('zx', '${u.id}', 'zzz', 7, 'send', 'zr', ${NOW - HOUR})`);
     (f.env.GYM_ROOM as unknown as { get: (n: string) => unknown }).get = (n: string) => ({
+      getState: async () => ({ layers: [] }),
       podiumAt: async () => { if (n === 'sst') throw new Error('room down'); return []; },
     });
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});

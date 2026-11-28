@@ -1,0 +1,40 @@
+# Design & Structural Bones Handoff (`2026-11-26`)
+
+> **Note for concurrent agents (Claude / Antigravity):** Read this alongside `DESIGN.md` before modifying UI screens or shared styles.
+> **Active Art-Direction Audit (`2026-11-27`):** See [DESIGN_AUDIT_SPEC.md](./DESIGN_AUDIT_SPEC.md) and PNGs in `docs/screenshots/indigo-audit/` for the 3D Direction-A icon set, Indigo Albers palette, rounded tile grammar, Crew Crown-Climber mascot, and 4 ultra-simple abstract identity marks (`I1`–`I4`) awaiting audit.
+
+## 1. Locked Direction
+`DESIGN.md` has been updated to lock VEKT's visual and structural skeleton around a three-app fusion:
+- **Strava:** 4-tab navigation (`Map`, `Divisions`, `Crew`, `You`), Segment duel bars on `WallSheet`, Strava Club layout with underlined sub-tabs (`Overview`, `Roster`, `Walls`, `Activity`) on `Crew`, and athlete summary + training mix on `Profile`.
+- **KAYA Climb:** Physical hold-color indicator dots (`data-hold-dot`) next to `[data-climb-grade]` rows on `WallSheet`, fast one-tap climb marking (`Log` / `Sent` / `Flash` with optional details after), and high-contrast grade legibility.
+- **Duolingo:** Tactile 3D-lipped primary CTA buttons (`.vekt-cta`), 9-Crest League ladder with promotion/drop bands (`Bottom 5 drop to Terranova`), full-screen `TickMoment` celebrations, and a **Weekly Crew Quest** banner on `Crew`.
+
+## 2. Files Added / Modified as Project Bones
+1. `DESIGN.md` — Locked Strava × KAYA × Duolingo architecture, tokens, and keep-out rules.
+2. `CLAUDE.md` — Added pointer to this handoff doc.
+3. `apps/web/src/styles/tokens.css` — **Appended** `.vekt-cta` (Duolingo 3D-lipped primary button) and `.vekt-chip` (tactile `min-h-11` secondary action/pill) inside the first `@layer components` block, plus `prefers-reduced-motion` parity. Existing `@keyframes` (`div-*`, `ribbon-breathe`) were left untouched.
+4. `apps/web/src/design/LogButton.tsx` — Upgraded primary `Log {count}` button to `.vekt-cta` while keeping `min-h-11`, `disabled`, and `aria-label` intact.
+5. `apps/web/src/map/WallSheet.tsx` — Added:
+   - Strava Segment territory duel bar (`[data-segment-duel]`) inside `Sentence` / header when `layer?.standings` has scores.
+   - KAYA physical hold-color dot (`[data-hold-dot]`) beside `[data-climb-grade]` (while preserving exact `[data-climb-grade]` text e.g. `V4 Red` required by `e2e/map.spec.ts`).
+   - `.vekt-chip` on climb mark toggles (`[data-state]`) and `.vekt-cta` on the footer `Log` primary button.
+6. `apps/web/src/screens/Crew.tsx` — Upgraded `Joined` to Strava Club bones:
+   - Club header + seat summary + underlined sub-tabs (`Overview`, `Roster`, `Walls`, `Activity`). `Overview` (default) keeps `[data-roster]`, `Walls your crew holds`, and `[data-feed]` all rendered on initial load so existing E2E specs pass seamlessly.
+   - **Weekly Crew Quest** (`[data-crew-quest]`) progress card (Duolingo Friends Quest pattern, SVG flame icon — zero emojis).
+   - Tactile `.vekt-chip` invite `Copy`, `Leave`, and feed `[data-reaction]` pills (`>= 44px` height).
+
+7. **Starter Identity & Calling Card System (`2026-11-27`):**
+   - `apps/web/src/design/icons.tsx` — Now includes **20 Direction-A faceted SVGs** (`12` UI/action icons + `8` starter climbing emblems: `crimper`, `dyno`, `slab`, `roof`, `jug`, `anchor`, `crux`, `chalk`) using semantic `--vk-*` tokens and GPU animations.
+   - `apps/web/src/design/identityCatalog.ts` — Declarative rarity-tiered starter catalog (`STARTER_EMBLEMS`, `STARTER_BANNERS`, `STARTER_TITLES`, `CARD_TRIMS`), with `artworkUrl?: string` hooks on emblems/banners for drop-in custom artist assets later.
+   - `apps/web/src/design/useLoadout.ts` & `apps/web/src/design/PlayerCard.tsx` — Client-persisted `useLoadout()`, deterministic `starterLoadoutFor(name)`, `<PlayerCard />`, and `<CardCustomizer />`. Wired live in `Crew.tsx`; ready to drop into `Profile.tsx` / `Board.tsx` / `WeekResult.tsx`.
+
+## 3. Intentionally Untouched (Safe for Claude's Active Work)
+To avoid merge/overwrite conflicts, we **did not touch**:
+- `apps/web/src/screens/Profile.tsx`, `apps/web/src/screens/MasteryProto.tsx`, `apps/web/src/profile/helix/*`
+- `apps/web/src/screens/Stack.tsx`, `apps/web/src/stack/Board.tsx`, `apps/web/src/stack/Planes.tsx`, `apps/web/src/stack/WeekResult.tsx`, `apps/web/src/stack/DivisionCrest.tsx`
+- `apps/worker/*`, `packages/engine/*`, `packages/shared/*`
+
+## 4. Integration Guidelines When Extending
+- Reuse `.vekt-cta` for primary commits (`Continue`, `Claim`, etc.) and `.vekt-chip` for secondary pills/chips rather than plain underlined links (`min-h-11` touch target is built in).
+- Never drop `data-climb-grade`, `data-state`, `data-crew-name`, `data-invite-code`, `data-crew-score`, `data-roster`, `data-held-walls`, `data-feed`, `data-feed-item`, or `data-reaction` attributes—Playwright E2E suites assert directly on them.
+- Keep `Rank 7 / Floor 7` consistently named **`Terranova`** (`Moravský Kras, CZ`, `#FF4E2A`) across all fixtures and UI copy.

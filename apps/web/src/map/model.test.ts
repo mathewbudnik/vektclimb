@@ -36,11 +36,11 @@ describe('model', () => {
     expect(wallReadout(w, 'CORE', layer())).toBe('Zone 12, core 64% held');
   });
 
-  it('reads CONTESTED over FADING, and marks pooled layers', () => {
+  it('reads CONTESTED over FADING, and never says a layer is pooled', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
     expect(wallReadout(w, 'CORE', layer({ fading: true }))).toBe('Zone 12, core 64% fading');
     expect(wallReadout(w, 'CORE', layer({ fading: true, contested: true }))).toBe('Zone 12, core 64% contested');
-    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('Zone 12, core 64% held with its area');
+    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('Zone 12, core 64% held');
   });
 
   it('encodes HELD % as ink density, thinner when fading', () => {

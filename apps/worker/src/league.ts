@@ -113,7 +113,8 @@ export async function ensureWeek(db: D1Database, gymId: string, now: number, pod
     }
     const { results: past } = await db
       .prepare(`SELECT user_id, week_start, floor, group_no, result, final_veks FROM league_members
-                WHERE gym_id = ? AND week_start IN (SELECT value FROM json_each(?))`)
+                WHERE gym_id = ? AND week_start IN (SELECT value FROM json_each(?))
+                  AND user_id IN (SELECT id FROM players)`) // a purged player's finished week stays, but they don't move on
       .bind(gymId, JSON.stringify(weeks))
       .all<Row>();
     const byUser = new Map<string, Row[]>();

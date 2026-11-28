@@ -5,6 +5,7 @@ import {
   DEFAULT_GYM,
   isGymSlug,
   CreateCrewSchema,
+  InkIdSchema,
   JoinCrewSchema,
   REACTION_KINDS,
   TIERS,
@@ -15,9 +16,12 @@ import {
   type TvCrews,
 } from '@vekt/shared';
 import { Hono } from 'hono';
-import { requirePlayer } from '../auth';
+import * as z from 'zod';
+import { refuseIfSuspended, requirePlayer } from '../auth';
+import { blockedWith } from '../blocks';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
+import { forgetEverywhere, namesSeenBy, publicCrewNames } from '../names';
 import { isClean } from '../moderation';
 import { gymFromQuery } from './gymParam';
 
@@ -59,7 +63,7 @@ const liveLayers = async (env: Env, slug: string): Promise<LayerStateDTO[]> =>
   (await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug)).getState(slug)).layers;
 
 /** Tell every gym room the crews changed, so each recounts areas and the gym. Best effort: if it fails, the cached membership expires after 60 s, but only the next recompute notices: that may be as late as the 15-minute alarm. */
-async function crewChanged(env: Env): Promise<void> {
+export async function crewChanged(env: Env): Promise<void> {
   try {
     const { results } = await env.DB.prepare('SELECT slug FROM gyms').all<{ slug: string }>();
     // Crews span gyms, so every seeded gym's room recounts.
@@ -86,7 +90,7 @@ export async function unitNames(db: D1Database, gymId: string): Promise<Map<stri
   return new Map([...r.results, ...w.results].map((x) => [x.id, x.name]));
 }
 
-type CrewRow = { id: string; name: string; invite_code: string };
+type CrewRow = { id: string; name: string; invite_code: string; ink: string | null };
 
 /** Public: the top crews by layers held, names and scores only. */
 export async function topCrews(env: Env, gym: { id: string; slug: string }): Promise<TvCrews> {
@@ -106,9 +110,10 @@ export async function topCrews(env: Env, gym: { id: string; slug: string }): Pro
     const crewId = l.holder && crewOf.get(l.holder.userId);
     if (crewId) walls.set(crewId, (walls.get(crewId) ?? new Set()).add(l.unit));
   }
+  const crewNames = await publicCrewNames(db, crews.map((c) => c.id));
   return {
     crews: crews
-      .map((c) => ({ id: c.id, name: c.name, points: score.get(c.id) ?? 0, walls: walls.get(c.id)?.size ?? 0 }))
+      .map((c) => ({ id: c.id, name: crewNames.get(c.id) ?? c.name, points: score.get(c.id) ?? 0, walls: walls.get(c.id)?.size ?? 0 }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
       .slice(0, TOP_CREWS),
   };
@@ -125,6 +130,7 @@ crewRoutes.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid', field: 'name' }, 400);
   const db = c.env.DB;
   c.header('Cache-Control', 'no-store');
+  await refuseIfSuspended(c, player.id);
   if (await inCrew(db, player.id)) return c.json({ error: 'already_in_crew' }, 409);
   if (!(await takeAttempt(db, player.id, Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   // Never say which word matched.
@@ -166,6 +172,12 @@ crewRoutes.post('/join', async (c) => {
   if (!(await takeAttempt(db, player.id, Date.now()))) return c.json({ error: 'rate_limited' }, 429);
   const crew = await db.prepare('SELECT id FROM crews WHERE invite_code = ?').bind(parsed.data.inviteCode).first<{ id: string }>();
   if (!crew) return c.json({ error: 'invite_not_found' }, 404);
+  const blocked = await blockedWith(db, player.id);
+  if (blocked.size > 0) {
+    const { results: members } = await db.prepare('SELECT user_id FROM crew_members WHERE crew_id = ?').bind(crew.id).all<{ user_id: string }>();
+    // A block is never told: it reads exactly like a code that doesn't exist.
+    if (members.some((m) => blocked.has(m.user_id))) return c.json({ error: 'invite_not_found' }, 404);
+  }
   // The count and the insert are one statement, so two joins can't both take the last seat.
   try {
     const r = await db
@@ -199,9 +211,30 @@ crewRoutes.post('/leave', async (c) => {
   return c.json({ ok: true });
 });
 
+// The crew's ink: the colour its sections take on the Crew Map. Any member may set it.
+crewRoutes.post('/ink', async (c) => {
+  const player = await requirePlayer(c);
+  await refuseIfSuspended(c, player.id);
+  c.header('Cache-Control', 'no-store');
+  const parsed = z.object({ ink: InkIdSchema }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'ink' }, 400);
+  const m = await inCrew(c.env.DB, player.id);
+  if (!m) return c.json({ error: 'no_crew' }, 409);
+  await c.env.DB.prepare('UPDATE crews SET ink = ? WHERE id = ?').bind(parsed.data.ink, m.crew_id).run();
+  try {
+    await forgetEverywhere(c.env, [player.id]); // live maps re-read the crew's ink; the save is already committed
+  } catch (err) {
+    console.error('forgetEverywhere failed after crew ink save', err);
+  }
+  return c.json({ ok: true });
+});
+
 type FeedRow = { id: string; user_id: string; label: string; at: number; wall: string };
 
+/** Sends, banners and FAs of these members, with reactions. Anyone blockedWith `me` is left out, as author and as reactor. */
 async function feedFor(db: D1Database, memberIds: string[], names: Map<string, string>, me: string, now: number): Promise<CrewFeedItem[]> {
+  const blocked = await blockedWith(db, me);
+  memberIds = memberIds.filter((id) => !blocked.has(id));
   const since = now - FEED_DAYS * DAY_MS;
   const ids = placeholders(memberIds.length);
   const [asc, ban, fa] = await Promise.all([
@@ -227,9 +260,10 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
         `SELECT c.id, c.fa_user_id AS user_id, c.fa_name AS label, c.fa_at AS at, w.name AS wall
          FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
          WHERE c.fa_user_id IN (${ids}) AND c.fa_name IS NOT NULL AND s.status != 'archived' AND s.ended_at IS NULL
+           AND (c.fa_user_id = ? OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL))
          ORDER BY c.fa_at DESC LIMIT ?`,
       )
-      .bind(...memberIds, FEED_MAX)
+      .bind(...memberIds, me, FEED_MAX)
       .all<FeedRow>(),
   ]);
   const items = [
@@ -249,7 +283,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
     const counts = Object.fromEntries(REACTION_KINDS.map((k) => [k, 0])) as Record<ReactionKind, number>;
     const mine: ReactionKind[] = [];
     for (const r of rx) {
-      if (r.target_type !== i.targetType || r.target_id !== i.id) continue;
+      if (r.target_type !== i.targetType || r.target_id !== i.id || blocked.has(r.user_id)) continue;
       counts[r.kind]++;
       if (r.user_id === me) mine.push(r.kind);
     }
@@ -262,7 +296,7 @@ crewRoutes.get('/mine', async (c) => {
   const db = c.env.DB;
   c.header('Cache-Control', 'no-store');
   const crew = await db
-    .prepare('SELECT c.id, c.name, c.invite_code FROM crews c JOIN crew_members m ON m.crew_id = c.id WHERE m.user_id = ?')
+    .prepare('SELECT c.id, c.name, c.invite_code, c.ink FROM crews c JOIN crew_members m ON m.crew_id = c.id WHERE m.user_id = ?')
     .bind(player.id)
     .first<CrewRow>();
   if (!crew) return c.json({ error: 'not_in_crew' }, 404);
@@ -271,10 +305,11 @@ crewRoutes.get('/mine', async (c) => {
   if (gym instanceof Response) return gym;
 
   const { results: people } = await db
-    .prepare('SELECT m.user_id, p.display_name FROM crew_members m JOIN players p ON p.id = m.user_id WHERE m.crew_id = ? ORDER BY m.joined_at, m.user_id')
+    .prepare('SELECT m.user_id FROM crew_members m JOIN players p ON p.id = m.user_id WHERE m.crew_id = ? ORDER BY m.joined_at, m.user_id')
     .bind(crew.id)
-    .all<{ user_id: string; display_name: string }>();
-  const names = new Map(people.map((p) => [p.user_id, p.display_name]));
+    .all<{ user_id: string }>();
+  // Crewmates see private names; you see your own name even while it's held, so a hold never tells you.
+  const names = await namesSeenBy(db, player.id, people.map((p) => p.user_id));
   const ids = [...names.keys()];
   const [layers, units, leagueRanks] = await Promise.all([
     liveLayers(c.env, gym.slug),
@@ -308,17 +343,18 @@ crewRoutes.get('/mine', async (c) => {
     id: crew.id,
     name: crew.name,
     inviteCode: crew.invite_code,
+    ink: InkIdSchema.safeParse(crew.ink).data ?? null,
     score: mine.length,
     members: people.map((p) => ({
       userId: p.user_id,
-      displayName: p.display_name,
+      displayName: names.get(p.user_id)!,
       held: held.get(p.user_id) ?? 0,
       you: p.user_id === player.id,
       floor: memberRank.get(p.user_id)?.floor,
       maxFloor: memberRank.get(p.user_id)?.maxFloor,
     })),
     heldWalls: mine
-      .map((l) => ({ wall: units.get(l.unit) ?? '', tier: l.tier, by: l.holder!.displayName }))
+      .map((l) => ({ wall: units.get(l.unit) ?? '', tier: l.tier, by: names.get(l.holder!.userId)!, userId: l.holder!.userId }))
       .filter((h) => h.wall)
       .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.wall.localeCompare(b.wall)),
     feed: await feedFor(db, [...names.keys()], names, player.id, Date.now()),

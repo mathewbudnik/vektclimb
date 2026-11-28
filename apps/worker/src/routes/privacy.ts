@@ -1,0 +1,53 @@
+// POST /api/me/privacy: private mode. With showName off, strangers see "A climber"; the player and their crew still see the name.
+// POST /api/me/delete and /api/me/restore: a deleted account is hidden at once and purged after 30 days (purge.ts).
+// POST /api/me/terms: agree to the current terms and privacy policy (the one-time agree screen).
+import { Hono } from 'hono';
+import { requirePlayer, requireUser } from '../auth';
+import type { Env } from '../index';
+import { forgetEverywhere } from '../names';
+import { RESTORE_DAYS } from '../purge';
+import { recordTerms } from './me';
+
+export const privacyRoutes = new Hono<{ Bindings: Env }>();
+
+privacyRoutes.post('/privacy', async (c) => {
+  const u = await requirePlayer(c);
+  const body = (await c.req.json().catch(() => null)) as { showName?: unknown } | null;
+  if (typeof body?.showName !== 'boolean') return c.json({ error: 'invalid', field: 'showName' }, 400);
+  await c.env.DB.prepare('UPDATE players SET show_name = ? WHERE id = ?').bind(body.showName ? 1 : 0, u.id).run();
+  await forgetEverywhere(c.env, [u.id]);
+  return c.json({ ok: true });
+});
+
+// The one-time agree screen: a player who joined before the current terms agrees to them.
+privacyRoutes.post('/terms', async (c) => {
+  const u = await requirePlayer(c);
+  const body = (await c.req.json().catch(() => null)) as { accept?: unknown } | null;
+  if (body?.accept !== true) return c.json({ error: 'invalid', field: 'accept' }, 400);
+  await recordTerms(c.env.DB, u.id);
+  return c.json({ ok: true });
+});
+
+privacyRoutes.post('/delete', async (c) => {
+  const u = await requirePlayer(c);
+  const db = c.env.DB;
+  // Signing out everywhere: every session row goes, so this browser's cookie stops working too.
+  await db.batch([
+    db.prepare('UPDATE players SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), u.id),
+    db.prepare('DELETE FROM session WHERE user_id = ?').bind(u.id),
+  ]);
+  await forgetEverywhere(c.env, [u.id]);
+  return c.json({ ok: true });
+});
+
+privacyRoutes.post('/restore', async (c) => {
+  const u = await requireUser(c);
+  if (u.deletedAt == null) return c.json({ ok: true }); // nothing to restore
+  // The push baseline is cleared too, so the next sweep baselines afresh instead of pushing items from while deleted.
+  const restored = await c.env.DB.prepare('UPDATE players SET deleted_at = NULL, push_baseline_at = NULL WHERE id = ? AND deleted_at > ?')
+    .bind(u.id, Date.now() - RESTORE_DAYS * 86_400_000)
+    .run();
+  if (restored.meta.changes === 0) return c.json({ error: 'gone' }, 410);
+  await forgetEverywhere(c.env, [u.id]);
+  return c.json({ ok: true });
+});

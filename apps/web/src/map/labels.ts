@@ -1,4 +1,4 @@
-// Label placement in screen space. Every wall (or pooled region) gets one short tag with a
+// Label placement in screen space. Every wall gets one short tag with a
 // state glyph; only the focused wall carries its full readout. Placement is greedy, highest
 // priority first: each tag tries its own anchor, then a few spots around it, and is rejected
 // where it would touch another tag, a reserved box, the selected wall, or (first pass) the

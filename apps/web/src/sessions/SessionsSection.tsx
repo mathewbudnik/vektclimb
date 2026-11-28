@@ -1,6 +1,8 @@
-// Profile > Sessions: sends per week (8 points) and one card per gym-day that opens to its climbs.
+// Profile: the "This week" summary (three numbers over the 8-week sends line) and the session list,
+// one card per gym-day that opens to its climbs.
 import { gymInfo, type LogReason, type PlayerSession, type SessionClimb, type Sessions } from '@vekt/shared';
 import { useState } from 'react';
+import { thisWeek } from './thisWeek';
 import { useSessions } from './useSessions';
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -43,7 +45,7 @@ function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
         {weeks.length - 1} weeks ago
       </text>
       <text x={W - left} y={H - 4} fontSize="12" fill="currentColor" textAnchor="end" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {weeks[weeks.length - 1]?.sends ?? 0} this week
+        {weeks[weeks.length - 1]?.sends ?? 0} sends this week
       </text>
     </svg>
   );
@@ -96,13 +98,38 @@ export function SessionsSection({ enabled }: { enabled: boolean }) {
   if (!q.data) return <p className={note} aria-busy="true">Reading your sessions.</p>;
   if (q.data.sessions.length === 0) return <p className="text-[15px] leading-[1.4]">No sessions yet. Log a climb and it shows up here.</p>;
   return (
-    <>
-      <WeeklyLine weeks={q.data.weeks} />
-      <ul data-sessions>
-        {q.data.sessions.map((s) => (
-          <SessionCard key={sessionKey(s)} s={s} />
+    <ul data-sessions>
+      {q.data.sessions.map((s) => (
+        <SessionCard key={sessionKey(s)} s={s} />
+      ))}
+    </ul>
+  );
+}
+
+/** Strava's "This week": three numbers, then the weekly line. Quiet while loading; the list below shows any error. */
+export function WeekSummary({ enabled }: { enabled: boolean }) {
+  const q = useSessions(enabled);
+  if (!q.data) return null;
+  const t = thisWeek(q.data);
+  const stats = [
+    ['Sends', t.sends],
+    ['Flashes', t.flashes],
+    ['Sessions', t.sessions],
+  ] as const;
+  return (
+    <section data-week-summary aria-label="This week" className="flex flex-col gap-2 border-t border-hair-strong pt-3">
+      <h2 className="text-[17px] font-semibold">This week</h2>
+      <dl className="grid grid-cols-3 gap-3">
+        {stats.map(([label, n]) => (
+          <div key={label} className="flex flex-col">
+            <dt className="text-[13px] text-fg-muted">{label}</dt>
+            <dd data-week-stat={label.toLowerCase()} className="text-[24px] leading-tight font-semibold tabular-nums">
+              {n}
+            </dd>
+          </div>
         ))}
-      </ul>
-    </>
+      </dl>
+      <WeeklyLine weeks={q.data.weeks} />
+    </section>
   );
 }

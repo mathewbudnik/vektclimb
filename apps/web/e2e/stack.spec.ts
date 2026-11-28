@@ -6,7 +6,7 @@ import { board, rows } from './fixtures/league';
 // DIVISIONS: five league floors as 3D slabs of the gym, and the weekly league board. All data is mocked.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 
-const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } };
+const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: true, termsAccepted: true, tier: { tier: 'CORE', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } };
 
 type Q = { floor: string | null; week: string | null };
 /** Serve the gym, /api/me and the league; `league` answers each board request from its query. */
@@ -52,7 +52,7 @@ test('the board shows the rule line, the zone lines and your pass line', async (
   await page.goto('/stack');
   await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
   await expect(page.locator('[data-countdown]')).toHaveText('3 days left');
-  await expect(page.locator('[data-rule]')).toHaveText('Top 4 go up to Platinum');
+  await expect(page.locator('[data-rule]')).toHaveText('Top 4 go up to Platinum, bottom 3 drop to Silver. Ties go to whoever got there first.');
   await expect(page.locator('[data-row]')).toHaveCount(12);
   await expect(page.locator('[data-zone="up"]')).toHaveText('Top 4 go up to Platinum');
   await expect(page.locator('[data-zone="down"]')).toHaveText('Bottom 3 drop to Silver');
@@ -76,7 +76,7 @@ test("tapping a floor loads that floor's board", async ({ page }) => {
   await page.locator('[data-plane="3"] [data-hit]').click();
   await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
-  await expect(page.locator('[data-rule]')).toHaveText('Top 2 go up to Diamond');
+  await expect(page.locator('[data-rule]')).toHaveText('Top 2 go up to Diamond, bottom 2 drop to Gold. Ties go to whoever got there first.');
   await expect(page.locator('[data-me-row]')).toHaveCount(0);
 });
 
@@ -265,4 +265,20 @@ test('opening Divisions asks for at most three floor boards', async ({ page }) =
   const floors = [...asked].filter((f) => f !== 'viewer');
   expect(floors.sort()).toEqual(['4', '6']); // floor 5 is the viewer's own board, asked with no floor
   expect(asked.size).toBeLessThanOrEqual(3);
+});
+
+test('the week result says Bounties +n only when bounties paid', async ({ page }) => {
+  const result = { fromFloor: 2, toFloor: 3, rank: 2, veks: 340, result: 'up' as const, podiums: [] };
+  await serve(page, true, () => board({ floor: 3, me: { floor: 3, maxFloor: 3, rank: 6 }, lastResult: { ...result, bountyXp: 90 } }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-week-bounties]')).toHaveText('Bounties +90');
+});
+
+test('the week result has no bounty line when none paid', async ({ page }) => {
+  const result = { fromFloor: 2, toFloor: 3, rank: 2, veks: 340, result: 'up' as const, podiums: [] };
+  await serve(page, true, () => board({ floor: 3, me: { floor: 3, maxFloor: 3, rank: 6 }, lastResult: result }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-week-result]')).toBeVisible();
+  await expect(page.locator('[data-week-bounties]')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('week-result.png') });
 });

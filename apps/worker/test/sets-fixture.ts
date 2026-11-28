@@ -20,6 +20,7 @@ export function fixture(): Fixture {
   const events: SetEvent[] = [];
   const kv = new Map<string, string>();
   const room = {
+    getState: async () => ({ layers: [] }),
     onSetEvent: async (e: SetEvent) => void events.push(e),
     rebuild: async () => [],
   };
@@ -28,6 +29,7 @@ export function fixture(): Fixture {
     BLOBS: {
       put: async (k: string, v: string) => void kv.set(k, v),
       get: async (k: string) => kv.get(k) ?? null,
+      delete: async (k: string) => void kv.delete(k),
     },
     GYM_ROOM: { idFromName: (n: string) => n, get: () => room },
     ENVIRONMENT: 'preview',
