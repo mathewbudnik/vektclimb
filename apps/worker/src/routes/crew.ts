@@ -19,7 +19,7 @@ import { refuseIfSuspended, requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import type { Env } from '../index';
 import { gymLeague } from '../league';
-import { crewViewNames, publicCrewNames } from '../names';
+import { namesSeenBy, publicCrewNames } from '../names';
 import { isClean } from '../moderation';
 import { gymFromQuery } from './gymParam';
 
@@ -288,7 +288,8 @@ crewRoutes.get('/mine', async (c) => {
     .prepare('SELECT m.user_id FROM crew_members m JOIN players p ON p.id = m.user_id WHERE m.crew_id = ? ORDER BY m.joined_at, m.user_id')
     .bind(crew.id)
     .all<{ user_id: string }>();
-  const names = await crewViewNames(db, people.map((p) => p.user_id));
+  // Crewmates see private names; you see your own name even while it's held, so a hold never tells you.
+  const names = await namesSeenBy(db, player.id, people.map((p) => p.user_id));
   const ids = [...names.keys()];
   const [layers, units, leagueRanks] = await Promise.all([
     liveLayers(c.env, gym.slug),
@@ -332,7 +333,7 @@ crewRoutes.get('/mine', async (c) => {
       maxFloor: memberRank.get(p.user_id)?.maxFloor,
     })),
     heldWalls: mine
-      .map((l) => ({ wall: units.get(l.unit) ?? '', tier: l.tier, by: l.holder!.displayName }))
+      .map((l) => ({ wall: units.get(l.unit) ?? '', tier: l.tier, by: names.get(l.holder!.userId)!, userId: l.holder!.userId }))
       .filter((h) => h.wall)
       .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.wall.localeCompare(b.wall)),
     feed: await feedFor(db, [...names.keys()], names, player.id, Date.now()),

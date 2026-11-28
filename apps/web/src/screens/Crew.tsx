@@ -297,7 +297,7 @@ function Roster({ crew }: { crew: CrewMine }) {
     <>
       <ul data-roster>
         {crew.members.map((m) => {
-          const walls = wallsHeldBy(crew.heldWalls, m.displayName);
+          const walls = wallsHeldBy(crew.heldWalls, m.userId);
           const crestFloor = m.maxFloor ?? m.floor;
           return (
           <li key={m.userId} className="flex min-h-12 items-center justify-between gap-3 border-t border-hair py-1.5">

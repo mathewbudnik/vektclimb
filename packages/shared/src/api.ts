@@ -445,7 +445,7 @@ export const CrewMineSchema = z.object({
       maxFloor: z.number().int().optional(),
     }),
   ),
-  heldWalls: z.array(z.object({ wall: z.string(), tier: TierSchema, by: z.string() })),
+  heldWalls: z.array(z.object({ wall: z.string(), tier: TierSchema, by: z.string(), userId: z.string() })),
   feed: z.array(CrewFeedItemSchema),
 });
 

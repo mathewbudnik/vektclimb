@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import * as z from 'zod';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
-import { publicNames } from '../names';
+import { namesSeenBy } from '../names';
 import { unitNames } from './crew';
 import { gymFromQuery } from './gymParam';
 
@@ -63,7 +63,7 @@ replayRoutes.get('/', async (c) => {
 
   // `by`: the other player a held/lost event names.
   const others = [...new Set(layers.results.map((r) => r.prev_user_id).filter((x): x is string => x !== null))];
-  const names = await publicNames(db, others);
+  const names = await namesSeenBy(db, player.id, others); // a private crewmate keeps their name
 
   // A row with a tier the schema doesn't know is skipped, not a 500 for the whole replay.
   const tierOf = (t: unknown) => {

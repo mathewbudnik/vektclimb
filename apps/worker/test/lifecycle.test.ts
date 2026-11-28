@@ -126,6 +126,17 @@ describe('endSetAndBank', () => {
     expect(n("sets where wall_id = 'w1' and status != 'archived'")).toBe(0);
   });
 
+  it("a held or private player's own recap card carries their real name", async () => {
+    seedTurf();
+    f.db.exec(`update players set display_name = 'Ada' where id = 'A'`);
+    f.db.exec(`update players set display_name = 'Bo', show_name = 0 where id = 'B'`);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('player', 'A', ${NOW - HOUR})`);
+    await endSetAndBank(f.env, 'w1', NOW);
+    expect(f.kv.get('recap/s1/A.svg')).toContain('>ADA<');
+    expect(f.kv.get('recap/s1/B.svg')).toContain('>BO<');
+    expect(f.kv.get('recap/s1/A.svg')).not.toContain('A CLIMBER');
+  });
+
   it('banks a set with zero eligible players: archives, writes nothing else', async () => {
     addPlayer(f.db, 'A');
     seedSet('s1', 'w1', 'turf', NOW - DAY, [3, 3, 3, 3]);

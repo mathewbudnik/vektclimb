@@ -25,17 +25,22 @@ import { heldSummary, wallsHeldBy } from './copy';
 
 describe('held list counts', () => {
   const held = [
-    { wall: 'Arch', tier: 'BASE', by: 'Mat' },
-    { wall: 'Arch', tier: 'CORE', by: 'Mat' },
-    { wall: 'Zone 4', tier: 'CORE', by: 'Ada' },
+    { wall: 'Arch', tier: 'BASE', by: 'Mat', userId: 'u-mat' },
+    { wall: 'Arch', tier: 'CORE', by: 'Mat', userId: 'u-mat' },
+    { wall: 'Zone 4', tier: 'CORE', by: 'Ada', userId: 'u-ada' },
+    { wall: 'Slab', tier: 'BASE', by: 'Ada', userId: 'u-ada2' }, // another member with the same name
   ];
   it('counts a wall held in two tiers once', () => {
-    expect(heldSummary(held)).toEqual({ walls: 2, tiers: 2 });
+    expect(heldSummary(held)).toEqual({ walls: 3, tiers: 2 });
     expect(heldSummary([])).toEqual({ walls: 0, tiers: 0 });
   });
   it('counts each member\'s distinct walls', () => {
-    expect(wallsHeldBy(held, 'Mat')).toBe(1);
-    expect(wallsHeldBy(held, 'Ada')).toBe(1);
-    expect(wallsHeldBy(held, 'Cy')).toBe(0);
+    expect(wallsHeldBy(held, 'u-mat')).toBe(1);
+    expect(wallsHeldBy(held, 'u-ada')).toBe(1);
+    expect(wallsHeldBy(held, 'u-ada2')).toBe(1);
+    expect(wallsHeldBy(held, 'u-cy')).toBe(0);
+  });
+  it('matches by id, so a private or held member whose walls read "A climber" still counts', () => {
+    expect(wallsHeldBy([{ wall: 'Arch', tier: 'BASE', by: 'A climber', userId: 'u-mat' }], 'u-mat')).toBe(1);
   });
 });

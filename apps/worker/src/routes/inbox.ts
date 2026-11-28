@@ -6,7 +6,7 @@ import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, is
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
-import { publicNames } from '../names';
+import { namesSeenBy } from '../names';
 import { unitNames } from './crew';
 import { gymFromQuery } from './gymParam';
 
@@ -92,7 +92,8 @@ inboxRoutes.get('/', async (c) => {
     Promise.all(gymRows.map((g) => unitNames(db, g.id))).then((maps) => new Map(maps.flatMap((m) => [...m]))),
   ]);
 
-  const names = await publicNames(db, [
+  // Crewmates' sends and takes read their real name even when private; strangers read as in public.
+  const names = await namesSeenBy(db, player.id, [
     ...lost.results.flatMap((r) => (r.prev_user_id ? [r.prev_user_id] : [])),
     ...sends.results.map((r) => r.who_id),
   ]);

@@ -12,7 +12,7 @@ import {
   type Wall,
 } from '@vekt/engine';
 import type { Env } from '../index';
-import { publicNames } from '../names';
+import { ownNames } from '../names';
 import { renderRecapCard } from '../recap/card';
 import { loadWall, notifyRoom } from './fresh';
 
@@ -121,7 +121,7 @@ async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
   try {
     const wall = await env.DB.prepare('SELECT name FROM walls WHERE id = ?').bind(r.wallId).first<{ name: string }>();
     const userIds = [...new Set(r.events.map((e) => e.userId))];
-    const names = await publicNames(env.DB, userIds);
+    const names = await ownNames(env.DB, userIds); // each card is its player's own: real name, even while held or private
     const scored = scoreLayers({ ascents: r.ascents, climbs: r.climbs, walls: r.walls, cfg: r.cfg, now: r.at, turfStartAt: r.turfStartAt });
 
     for (const userId of userIds) {

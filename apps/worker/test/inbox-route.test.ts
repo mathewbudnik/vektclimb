@@ -165,6 +165,20 @@ describe('inbox route', () => {
     expect((await inbox(me.cookie)).unread).toBe(1);
   });
 
+  it("a private crewmate's sends and takes read their real name; a private stranger's take reads A climber", async () => {
+    const me = await player('Mat');
+    const mate = await player('Sam');
+    const stranger = await player('Zed');
+    crew(me.id, mate.id);
+    f.db.exec(`update players set show_name = 0 where id in ('${mate.id}', '${stranger.id}')`);
+    set('s1', NOW - 20 * DAY);
+    send(mate.id, climb('s1'), NOW - 2 * HOUR, { flash: true });
+    lost(me.id, mate.id, NOW - 3 * HOUR);
+    lost(me.id, stranger.id, NOW - 4 * HOUR);
+    const titles = (await inbox(me.cookie)).items.filter((i) => i.kind !== 'new_set').map((i) => i.title);
+    expect(titles).toEqual(['Sam flashed V4 Purple on The Arch', 'Sam took The Arch', 'A climber took The Arch']);
+  });
+
   it('caps at 50 items', async () => {
     const me = await player('Mat');
     for (let i = 0; i < 60; i++) lost(me.id, null, NOW - i * 1000 - 1000);

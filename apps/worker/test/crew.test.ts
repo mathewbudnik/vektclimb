@@ -172,7 +172,10 @@ describe('score and the public crews list', () => {
     );
     expect(mine.score).toBe(2);
     expect(mine.members.map((m) => m.held)).toEqual([1, 1]);
-    expect(mine.heldWalls).toEqual([{ wall: 'The Arch', tier: 'BASE', by: a.id }, { wall: 'The Arch', tier: 'CORE', by: b.id }]);
+    expect(mine.heldWalls).toEqual([
+      { wall: 'The Arch', tier: 'BASE', by: 'Ada', userId: a.id },
+      { wall: 'The Arch', tier: 'CORE', by: 'Bo', userId: b.id },
+    ]);
 
     const res = await call('GET', '/api/gyms/sst/crews');
     expect(res.status).toBe(200);
@@ -192,6 +195,47 @@ describe('score and the public crews list', () => {
   it('returns at most 5 crews', async () => {
     for (let i = 0; i < 7; i++) await crewOf(await player(`Z${i}`), `Crew ${i}`);
     expect((await json<{ crews: unknown[] }>(await call('GET', '/api/gyms/sst/crews'))).crews).toHaveLength(5);
+  });
+});
+
+describe('names on your own crew screen (C1 privacy)', () => {
+  type Mine = {
+    members: { userId: string; displayName: string; you: boolean }[];
+    heldWalls: { wall: string; tier: string; by: string; userId: string }[];
+    feed: { targetId: string; who: string; own: boolean }[];
+  };
+  const mine = async (p: P) => json<Mine>(await call('GET', '/api/crews/mine', undefined, p.cookie));
+  const send = (id: string, user: string) =>
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('${id}', 'cl-${id}', '${user}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 1)`);
+
+  it('a held player reads their own name on the you row and their own feed items', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode } = await crewOf(a);
+    await join(b, inviteCode);
+    send('as-a', a.id);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('player', '${a.id}', ${NOW})`);
+    const own = await mine(a);
+    expect(own.members.find((m) => m.you)).toMatchObject({ userId: a.id, displayName: 'Ada' });
+    expect(own.feed.find((i) => i.targetId === 'as-a')).toMatchObject({ who: 'Ada', own: true });
+    // Everyone else still reads the hold.
+    expect((await mine(b)).members.find((m) => m.userId === a.id)?.displayName).toBe('A climber');
+  });
+
+  it("a private crewmate's walls read their real name and carry their id", async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode } = await crewOf(a);
+    await join(b, inviteCode);
+    expect((await call('POST', '/api/me/privacy', { showName: false }, b.cookie)).status).toBe(200);
+    // The gym room broadcasts the public name.
+    layers = [{ ...layer('w1', 'BASE', b.id), holder: { userId: b.id, displayName: 'A climber' } }];
+    for (const viewer of [a, b]) {
+      const body = await mine(viewer);
+      expect(body.heldWalls).toEqual([{ wall: 'The Arch', tier: 'BASE', by: 'Bo', userId: b.id }]);
+      expect(body.members.find((m) => m.userId === b.id)?.displayName).toBe('Bo');
+    }
   });
 });
 
@@ -257,6 +301,19 @@ describe('GET /api/replay', () => {
     f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
       values ('e${++ip}', 'sst', '${o.unit ?? 'w1'}:${o.tier ?? 'BASE'}', '${o.unit ?? 'w1'}', 'wall', '${o.tier ?? 'BASE'}', '${o.type}', '${o.user}', ${o.prev ? `'${o.prev}'` : 'null'}, ${o.at})`);
   const replay = async (p: P, since: number) => json<{ events: { type: string; wall: string; tier: string | null; at: number; by?: string; name?: string }[] }>(await call('GET', `/api/replay?since=${since}`, undefined, p.cookie));
+
+  it('a private crewmate who took your wall is named; a private stranger reads A climber', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    const { inviteCode } = await crewOf(a);
+    await join(b, inviteCode);
+    f.db.exec(`update players set show_name = 0 where id in ('${b.id}', '${c.id}')`);
+    event({ user: a.id, type: 'lost', prev: b.id, at: NOW - 2 * HOUR, unit: 'w1' });
+    event({ user: a.id, type: 'lost', prev: c.id, at: NOW - HOUR, unit: 'w2' });
+    const { events } = await replay(a, NOW - DAY);
+    expect(events.map((e) => e.by)).toEqual(['A climber', 'Bo']);
+  });
 
   it('returns lost, with who took it, after another player overtakes', async () => {
     const a = await player('Ada');
