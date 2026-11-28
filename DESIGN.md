@@ -32,6 +32,7 @@ If a proven pattern clashes with a rule below, the proven pattern wins and `DESI
 - **Primary Palette:** Paper `#F4F3EE` default daylight surface (`--paper`), Near-black ink `#141414` (`--ink`), Obsidian `#121214` for TV and high-prestige badge/league focal containers (`Alphane` / `Division Vault` / `Crew Quest`), Yours `#6F00FF` (`--indigo` / `--cobalt` aliases), Rivals `#F15060` (`--red` / `--vermilion`).
 - **Tactile Controls:** Primary triggers use `.vekt-cta` (Duolingo 3px bottom lip that depresses on `:active`); secondary triggers and filter/reaction pills use `.vekt-chip` with `min-h-11` (44px+) touch targets.
 - **Map Texture:** The isometric gym map (`IsoWall` / `Dither`) is the signature printed-halftone surface (`rgba` ink dot stipples over indigo/red wall faces).
+- **Climbs on the map (owner, 2026-11-28):** Walls carry no climb marks by default: no dots, chips, edge lines or coloured tops. Tapping a wall lifts it (its shadow drops, its top stays its own colour: no yellow cap) and pops a tile above it, built like the `IndividualKey` card (paper, hairline, `rounded-xl`, small shadow, 12.5px rows), with the wall name, the climb count, and its climbs grouped by hold colour ("● Purple 5"). The tile flips below the wall when there's no room above. Mock: `art/spikes/climb-markers.html`. Tried and dropped: per-climb dots, tape on the face, colour on the top lip or base, little hold shapes, and per-wall chips at rest.
 
 ## Keep out
 

@@ -50,11 +50,9 @@ type Props = {
   view?: MapView;
   /** The Crew Map's walls: outline and paper, no territory ink. The prize there is the section floor. */
   plain?: boolean;
-  /** The map's selected wall: its top prints citron. Stack's planes lift walls too, and are not selections. */
-  selected?: boolean;
 };
 
-/** Selection: the lifted wall's top, and the picked climb's ring. Never indigo, which only ever means you or your crew. */
+/** Selection: the picked climb's ring (the selected wall itself lifts, with no coloured top: DESIGN.md, 2026-11-28). Never indigo, which only ever means you or your crew. */
 export const CITRON = '#E5D849';
 const PAPER = '#F4F3EE';
 
@@ -77,7 +75,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, selected = false }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -170,8 +168,6 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
           ) : f.cap ? (
             <g key={f.key} data-fk={f.key} display={f.hidden ? 'none' : undefined}>
               <PrintTop face={f} top={inks.top} edge={edge} hex={blend?.a} />
-              {selected && <polygon data-selected-top points={pts(f)} fill={CITRON} />}
-              {selected && <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
             </g>
           ) : (
             <g key={f.key} data-fk={f.key} data-ink={blend ? undefined : inks.faces} display={f.hidden ? 'none' : undefined}>
@@ -192,20 +188,17 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         ))}
       </g>
       {(() => {
-        // The selected wall numbers its twin pins, matching the "#n" on the wall sheet's rows.
+        // Walls carry no climb marks (DESIGN.md, 2026-11-28): the selected wall's tile lists its climbs.
+        // The one mark left is the climb picked in the sheet, so a row can still be found on the wall.
         const twins = mode === 'lift' ? twinNumbers(climbs) : null;
         return climbs.map((c, i) => {
         const p = wall.iso.pins[i];
         const twin = twins?.get(c.id);
-        if (!p) return null;
-        const on = inTier(c);
-        const picked = c.id === pickedClimbId;
-        const r = picked ? 5.6 : 3.5;
-        return on ? (
-          <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} data-picked={picked || undefined} transform={`translate(${p[0]} ${p[1]})`}>
-            {picked && (
-              <circle cx={0} cy={0} r={r + 3.2} fill="none" stroke={CITRON} strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
-            )}
+        if (!p || c.id !== pickedClimbId || !inTier(c)) return null;
+        const r = 5.6;
+        return (
+          <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} data-picked transform={`translate(${p[0]} ${p[1]})`}>
+            <circle cx={0} cy={0} r={r + 3.2} fill="none" stroke={CITRON} strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
             <circle cx={0} cy={0} r={r} fill={c.holdColor} stroke={PAPER} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
             {twin && (
               <text
@@ -223,10 +216,6 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
                 {twin}
               </text>
             )}
-          </g>
-        ) : (
-          <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} transform={`translate(${p[0]} ${p[1]})`}>
-            <line x1={0} x2={0} y1={-3.5} y2={3.5} stroke="var(--hair-strong)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           </g>
         );
         });

@@ -32,6 +32,8 @@ import {
   type View,
 } from './model';
 import { freeRect, sheetRect } from './WallSheet';
+import { ClimbTile } from './ClimbTile';
+import { holdGroups, placeTile, tileRoom, tileSize } from './tilePlacement';
 import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
@@ -516,6 +518,10 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // ----- selection: lift, shadow, wash -----
 
   const [liftId, setLiftId] = useState<string | null>(selectedWallId);
+  // The view the map was drawn at when a wall was tapped: the tile shows once the glide draws a new one.
+  const [tileFrom, setTileFrom] = useState<View | null>(null);
+  const committedRef = useRef(committed);
+  committedRef.current = committed;
   useEffect(() => {
     if (selectedWallId) setLiftId(selectedWallId);
   }, [selectedWallId]);
@@ -597,8 +603,13 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       return;
     }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
-    const target = wall && size ? frame([wall], freeRect(size, top)) : null;
+    // Frame the wall below room for its climb tile, so the tile sits above it.
+    const free = size ? freeRect(size, top) : null;
+    const room = tv || !wall || !free ? 0 : tileRoom(holdGroups((byWall.get(wall.id) ?? []).filter(inTier)).length, free);
+    const target = wall && free ? frame([wall], [free[0], free[1] + room, free[2], free[3]]) : null;
     if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
+    // The climb tile waits for the camera to land: placed mid-glide it can flash and then not fit.
+    setTileFrom(target ? committedRef.current : null);
     // Only on selection change, or when the map first gets its size (a push link selects the wall before the
     // map has measured itself); later pans are the player's.
   }, [selectedWallId, Boolean(size)]);
@@ -717,6 +728,23 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const tag = labels.find((l) => l.id === hoverId);
     return { text: w.name, at: tag ? tag.box : null, anchor: toScreen(committed, w.iso.labelAnchor) };
   }, [hoverId, selectedWallId, tv, allWalls, labels, committed, tier, layerOf]);
+
+  // The selected wall's climbs by hold colour, in a tile over the lifted wall (walls carry no climb marks).
+  const climbTile = useMemo(() => {
+    if (tv || !selectedWallId || !committed || !size || turning || committed === tileFrom) return null;
+    const w = allWalls.find((x) => x.id === selectedWallId);
+    if (!w) return null;
+    const here = (byWall.get(w.id) ?? []).filter(inTier);
+    const groups = holdGroups(here);
+    const [bx0, by0] = toScreen(committed, [w.iso.bbox[0], w.iso.bbox[1]]);
+    const [bx1, by1] = toScreen(committed, [w.iso.bbox[2], w.iso.bbox[3]]);
+    const wallBox: Box = [bx0, by0 + LIFT_PX, bx1, by1 + LIFT_PX];
+    const label = labels.find((l) => l.id === w.id && l.mode === 'focus')?.box ?? null;
+    const at = placeTile(wallBox, label, tileSize(groups.length), freeRect(size, top));
+    if (!at) return null;
+    const { box, stem } = at;
+    return { name: w.name, total: here.length, tierLabel: tier[0]! + tier.slice(1).toLowerCase(), groups, box, stem };
+  }, [tv, selectedWallId, committed, size, turning, tileFrom, allWalls, byWall, inTier, labels, tier, top]);
 
   // ----- the log reaction -----
 
@@ -951,7 +979,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     tier={tier}
                     layer={layerFor(liftWall.id)}
                     mode="lift"
-                    selected
                     pickedClimbId={pickedClimbId}
                     flood={rx.flood.includes(liftWall.id)}
                     view={view}
@@ -965,6 +992,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
+            {climbTile && <ClimbTile {...climbTile} />}
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}
