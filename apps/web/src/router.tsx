@@ -7,6 +7,7 @@ import { GymFirstRun } from './gym/GymFirstRun';
 import { GymProvider } from './gym/GymContext';
 import { TabBar, themeForPath } from './design/TabBar';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
+import type { MapView } from './map/print';
 import { MapScreen } from './screens/Map';
 import { useMe } from './session';
 
@@ -111,7 +112,13 @@ function Root() {
 const rootRoute = createRootRoute({ component: Root, notFoundComponent: NotFound });
 
 const routeTree = rootRoute.addChildren([
-  createRoute({ getParentRoute: () => rootRoute, path: '/', component: MapScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/',
+    component: MapScreen,
+    // `?view=individual` prints each climber's own ink; anything else (or nothing) is the crew view.
+    validateSearch: (search: Record<string, unknown>): { view?: MapView } => (search.view === 'individual' ? { view: 'individual' } : {}),
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: CrewScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),

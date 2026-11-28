@@ -6,6 +6,8 @@ export type Ink = 'c' | 'v' | 'k';
 /** `sideId`: the viewer's side in area and gym counts, their crew or themselves when crewless; null signed out. */
 export type Viewer = { userId: string | null; crewUserIds: Set<string>; tv?: boolean; sideId?: string | null; /** In a crew (from the crew store). */ crewed?: boolean };
 export type Inks = { faces: Ink | 'both'; top: 'c' | 'v' | 'both' | null };
+/** Crew view prints walls by side (you or a rival); individual view prints each climber in their own ink. */
+export type MapView = 'crew' | 'individual';
 
 /** Ink by holder, relative to the viewer: you or your crew cobalt, anyone else vermilion, contested both, open ink. */
 export function inkFor(layer: LayerStateDTO | undefined, viewer: Viewer): Inks {
@@ -93,7 +95,8 @@ const MASKS = [
 
 /** Halftone screens and the four gradient masks that fade them across a face. Mount once per map. */
 /** `k` is the camera zoom: the screens counter-scale so dots stay the same size on screen. */
-export function PrintPatterns({ k }: { k: number }) {
+/** `dots` adds the individual view's `ht-dots` mask, a white dense screen that cuts each wall's blend into dots. */
+export function PrintPatterns({ k, dots = false }: { k: number; dots?: boolean }) {
   return (
     <defs>
       {(['c', 'v', 'k'] as const).map((ink) => (
@@ -116,7 +119,25 @@ export function PrintPatterns({ k }: { k: number }) {
           </mask>
         </g>
       ))}
+      {dots && <DotsMask k={k} />}
     </defs>
+  );
+}
+
+/** The dense screen's cell (grid 2.4, r 1.25) in white, as a mask laid in user space so the dots keep one size across faces. */
+function DotsMask({ k }: { k: number }) {
+  const grid = 2.4;
+  const r = 1.25;
+  return (
+    <>
+      <pattern id="ht-dots-p" width={grid} height={grid} patternUnits="userSpaceOnUse" patternTransform={`scale(${1 / k}) rotate(45)`}>
+        <circle cx={grid / 2} cy={grid / 2} r={r} fill="#fff" />
+        {[0, grid].flatMap((x) => [0, grid].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r * 0.6} fill="#fff" />))}
+      </pattern>
+      <mask id="ht-dots">
+        <rect x={-1e5} y={-1e5} width={2e5} height={2e5} fill="url(#ht-dots-p)" />
+      </mask>
+    </>
   );
 }
 
@@ -168,13 +189,43 @@ export function PrintFace({ face, ink, dash, edge = 1 }: FaceProps) {
   );
 }
 
-/** A top: paper underlay, the tint of the wall's own ink (contested splits both), then the edge. */
-export function PrintTop({ face, top, edge = 1 }: { face: Face; top: Inks['top']; edge?: number }) {
+/** The gradient id of a wall face's blend. */
+export const blendId = (wallId: string, faceKey: string) => `ig-${wallId}-${faceKey}`;
+
+/**
+ * An individual-view side face: the holder's ink at the face's first corner running into the runner-up's at
+ * its second, the change centred on the holder's share, cut into dots by `ht-dots`, then the 1 px edge.
+ */
+export function IndividualFace({ face, blend, id, edge = 1 }: { face: Face; blend: Blend; id: string; edge?: number }) {
+  const p = pointsOf(face);
+  const [s0, s1] = blendStops(blend.share);
+  const [[x1, y1], [x2, y2]] = [face.pts[0]!, face.pts[1]!];
+  return (
+    <>
+      {blend.b && (
+        <linearGradient data-blend id={id} gradientUnits="userSpaceOnUse" x1={x1} y1={y1} x2={x2} y2={y2}>
+          <stop offset={s0} stopColor={blend.a} />
+          <stop offset={s1} stopColor={blend.b} />
+        </linearGradient>
+      )}
+      <polygon data-p="ind" data-flat={blend.a} points={p} fill={blend.b ? `url(#${id})` : blend.a} mask="url(#ht-dots)" />
+      <polygon data-face points={p} fill="none" {...EDGE} strokeWidth={edge} />
+    </>
+  );
+}
+
+/**
+ * A top: paper underlay, the tint of the wall's own ink (contested splits both), then the edge.
+ * `hex` is the individual view's top: the holder's ink at 35 % in place of the crew screens.
+ */
+export function PrintTop({ face, top, edge = 1, hex }: { face: Face; top: Inks['top']; edge?: number; hex?: string }) {
   const p = pointsOf(face);
   return (
     <>
       <polygon points={p} fill="#F4F3EE" />
-      {top === 'both' ? (
+      {hex ? (
+        <polygon points={p} fill={hex} fillOpacity={0.35} />
+      ) : top === 'both' ? (
         <>
           <polygon points={p} fill="url(#ht-top-v)" mask="url(#mR)" />
           <polygon points={p} fill="url(#ht-top-c)" mask="url(#mL)" />

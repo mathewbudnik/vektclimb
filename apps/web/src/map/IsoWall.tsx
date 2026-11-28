@@ -6,7 +6,7 @@ import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
 import { layerMood, mutedOpacity, type TierName } from './model';
 import { bandQuad, type Band } from './logReaction';
-import { PrintFace, PrintTop, bandScreenId, faceStyle, inkFor, type Viewer } from './print';
+import { IndividualFace, PrintFace, PrintTop, bandScreenId, blendId, faceStyle, individualInks, inkFor, type MapView, type Viewer } from './print';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -49,6 +49,8 @@ type Props = {
   flood?: boolean;
   /** The server flipped this wall unpredicted just after a log here: a 150 ms cross-fade, not the wipe. */
   quietFlip?: boolean;
+  /** Individual view: each held wall prints its holder's ink blending into the runner-up's. */
+  view?: MapView;
 };
 
 /** The clip the flood sweeps up: a rect over the wall's faces, moved by transform. */
@@ -85,7 +87,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, bands, flood = false, quietFlip = false }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, bands, flood = false, quietFlip = false, view = 'crew' }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -122,6 +124,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
   const stripped = wall.setStatus === 'stripped';
   const dash = stripped ? '3 3' : undefined;
   const inks = inkFor(wall.setStatus === 'turf' ? layer : undefined, viewer);
+  const blend = view === 'individual' ? individualInks(wall.setStatus === 'turf' ? layer : undefined, viewer) : null;
   const base = mode === 'base';
   // The lifted wall and the hovered wall draw their edges at 1.25 px: the dense layer has no headroom.
   const edge = mode === 'lift' || (base && emphasis === 'hover') ? 1.25 : 1;
@@ -132,6 +135,9 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       data-wall-id={wall.id}
       data-tier-climbs={live}
       data-mood={mood}
+      data-ink-a={blend?.a}
+      data-ink-b={blend?.b ?? undefined}
+      data-share={blend?.share.toFixed(2)}
       // Walls with nothing in this tier recede; the drawing stays whole.
       data-emphasis={base ? emphasis : undefined}
       style={{
@@ -166,17 +172,17 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
             // of the arch (and takes the holder's ink), not as the floor below.
             <g key={f.key} data-fk={f.key} data-floor>
               <polygon points={pts(f)} fill="#F4F3EE" />
-              <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />
+              {blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
               <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </g>
           ) : f.cap ? (
             <g key={f.key} data-fk={f.key} display={f.hidden ? 'none' : undefined}>
-              <PrintTop face={f} top={inks.top} edge={edge} />
+              <PrintTop face={f} top={inks.top} edge={edge} hex={blend?.a} />
             </g>
           ) : (
-            <g key={f.key} data-fk={f.key} data-ink={inks.faces} display={f.hidden ? 'none' : undefined}>
+            <g key={f.key} data-fk={f.key} data-ink={blend ? undefined : inks.faces} display={f.hidden ? 'none' : undefined}>
               <polygon points={pts(f)} fill="var(--bg)" />
-              <PrintFace face={f} ink={inks.faces} dash={dash} edge={edge} />
+              {blend ? <IndividualFace face={f} blend={blend} id={blendId(wall.id, f.key)} edge={edge} /> : <PrintFace face={f} ink={inks.faces} dash={dash} edge={edge} />}
               {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
               {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
               {showFading(wall, layer) && <polygon data-hatch points={pts(f)} fill={HATCH} pointerEvents="none" />}

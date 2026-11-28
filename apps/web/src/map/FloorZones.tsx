@@ -2,9 +2,10 @@ import type { GymWall } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
 import { mutedOpacity, type Pt } from './model';
 
-export type ZoneInk = 'c' | 'v' | 'both';
+/** A side's ink in crew view, or a climber's own colour in individual view. */
+export type ZoneInk = 'c' | 'v' | 'both' | { hex: string };
 
-const ZONE_FILL: Record<ZoneInk, string> = {
+const ZONE_FILL: Record<'c' | 'v' | 'both', string> = {
   c: 'var(--ink-cobalt)',
   v: 'var(--ink-vermilion)',
   both: 'var(--ink-vermilion)',
@@ -37,16 +38,17 @@ export function FloorZones({
           .map(([x, y]) => at(x, y))
           .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
           .join(' ');
-        const fill = ink ? ZONE_FILL[ink] : e === 'hover' ? 'url(#map-ink-3)' : 'url(#map-ink-1)';
+        const hex = typeof ink === 'object' ? ink.hex : undefined;
+        const fill = hex ?? (typeof ink === 'string' ? ZONE_FILL[ink] : e === 'hover' ? 'url(#map-ink-3)' : 'url(#map-ink-1)');
         const fillOpacity = ink === 'both' ? 0.16 : ink ? 0.11 : 0.55;
-        const stroke = ink === 'c' || ink === 'both' ? 'var(--ink-cobalt)' : ink === 'v' ? 'var(--ink-vermilion)' : 'var(--fg)';
+        const stroke = hex ?? (ink === 'c' || ink === 'both' ? 'var(--ink-cobalt)' : ink === 'v' ? 'var(--ink-vermilion)' : 'var(--fg)');
         const strokeOpacity = ink === 'both' ? 0.85 : ink ? 0.45 : 0.2;
         return (
           <polygon
             key={w.id}
             data-zone-of={w.id}
             data-emphasis={e}
-            data-zone-ink={ink}
+            data-zone-ink={hex ?? ink}
             points={points}
             fill={fill}
             fillOpacity={fillOpacity}

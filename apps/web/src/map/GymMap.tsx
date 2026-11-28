@@ -13,7 +13,7 @@ import { FloorZones, type ZoneInk } from './FloorZones';
 import { IsoWall } from './IsoWall';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
-import { BandScreens, COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type Viewer } from './print';
+import { BandScreens, COLOR, PrintPatterns as PrintPatternsRaw, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { useCamera } from './useCamera';
@@ -72,6 +72,8 @@ type Props = {
   bounties?: Bounty[];
   /** The gym sheet is up over the map: the gym is fitted above it and area names keep clear of it. */
   sheetUp?: boolean;
+  /** Crew (the default) prints walls by side; individual prints each holder's own ink. The TV is always crew. */
+  view?: MapView;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -261,8 +263,9 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew' }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
+  const view: MapView = tv ? 'crew' : viewProp;
   const reduced = useReducedMotion() ?? false;
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageA = useRef<HTMLDivElement>(null);
@@ -308,12 +311,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const zoneInk = useMemo(() => {
     const m = new Map<string, ZoneInk>();
     for (const w of allWalls) {
-      const layer = layerFor(w.id, w.regionId);
-      const { top } = inkFor(w.setStatus === 'turf' ? layer : undefined, viewer);
+      const layer = w.setStatus === 'turf' ? layerFor(w.id, w.regionId) : undefined;
+      if (view === 'individual') {
+        const blend = individualInks(layer, viewer);
+        if (blend) m.set(w.id, { hex: blend.a });
+        continue;
+      }
+      const { top } = inkFor(layer, viewer);
       if (top) m.set(w.id, top);
     }
     return m;
-  }, [allWalls, layerFor, viewer]);
+  }, [allWalls, layerFor, viewer, view]);
 
   // ----- view plumbing -----
 
@@ -866,7 +874,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           <div ref={stageA} data-stage className="absolute inset-0 origin-top-left will-change-transform">
             <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
               <MapPatterns k={k} />
-              <PrintPatterns k={k} />
+              <PrintPatterns k={k} dots={view === 'individual'} />
               <BandScreens colors={bandColors} k={k} />
               <g transform={transformOf(committed)}>
                 <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} angle={angle} liveRef={floorLive} />
@@ -891,6 +899,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     quietFlip={Date.now() - (reactedAt.current.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0) < 10_000}
                     bands={bandsOf.get(w.id)}
                     flood={rx.flood.includes(w.id)}
+                    view={view}
                   />
                 ))}
                 </g>
@@ -930,6 +939,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     pickedClimbId={pickedClimbId}
                     bands={bandsOf.get(liftWall.id)}
                     flood={rx.flood.includes(liftWall.id)}
+                    view={view}
                   />
                 )}
               </g>

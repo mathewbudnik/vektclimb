@@ -76,3 +76,14 @@ export async function mockMap(page: Page, layers: LayerStateDTO[]) {
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers, asOf: Date.now() })));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
 }
+
+/** One Arch layer at BASE: Ada (pink) holds with 300 live over Bo (sunflower) on 200, a 0.60 share. */
+export const blendLayers = (): LayerStateDTO[] => [
+  layer('Arch', 'BASE', 'Ada', {
+    holder: { userId: 'ua', displayName: 'Ada', ink: 'pink' },
+    standings: [
+      { userId: 'ua', displayName: 'Ada', live: 300, ink: 'pink' },
+      { userId: 'ub', displayName: 'Bo', live: 200, ink: 'sunflower' },
+    ],
+  }),
+];

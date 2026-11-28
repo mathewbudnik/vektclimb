@@ -1,6 +1,7 @@
 import type { GymPayload, GymSlug } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearch } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
@@ -53,6 +54,7 @@ export const noRetryIfMissing = (failures: number, error: Error) => !(error inst
 
 export function MapScreen() {
   const { slug, info } = useGym();
+  const { view = 'crew' } = useSearch({ from: '/' });
   const qc = useQueryClient();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
   const live = useGymLive(slug);
@@ -337,6 +339,7 @@ export function MapScreen() {
           stale={offline}
           sheetUp={zonesOpen && !wall}
           bounties={myBounties}
+          view={view}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="pointer-events-auto lg:max-w-[680px]">

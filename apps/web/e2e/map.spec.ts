@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
-import { CREW, ME_IN_CREW, layer, mockCrew, mockMap } from './crew.fixture';
+import { CREW, ME_IN_CREW, blendLayers, layer, mockCrew, mockMap } from './crew.fixture';
 import { mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
 import { waitForMapReady } from './ready';
 
@@ -1504,4 +1504,80 @@ test('wide: tapping an area name with a wall sheet open glides to the area, and 
   await page.locator(`[data-area-row="${id}"]`).click();
   await page.waitForTimeout(900);
   expect(afterClose).toBe(await stageView(page));
+});
+
+test.describe('individual view', () => {
+  const arch = () => gym.walls.find((w) => w.name === 'Arch')!.id;
+
+  test('individual view blends holder and runner-up', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    const wall = page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`);
+    await expect(wall).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(wall).toHaveAttribute('data-ink-b', '#FFB511');
+    await expect(wall).toHaveAttribute('data-share', '0.60');
+    await expect(wall.locator('[mask="url(#ht-dots)"]').first()).toBeAttached();
+  });
+
+  test('individual faces print the holder ink flat mid-turn, and the blend returns on release', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'the twist is a touch gesture');
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const face = page.locator(`[data-layer="base"] [data-wall-id="${arch()}"] [data-p="ind"]:visible`).first();
+    await expect(face).toHaveAttribute('mask', 'url(#ht-dots)');
+    const cdp = await page.context().newCDPSession(page);
+    const [cx, cy, r] = [195, 420, 90];
+    const at = (a: number) => [
+      { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), id: 1 },
+      { x: cx - r * Math.cos(a), y: cy - r * Math.sin(a), id: 2 },
+    ];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i * 0.05) });
+    await page.waitForTimeout(100);
+    expect(await face.getAttribute('fill')).toBe('#FF48B0');
+    expect(await face.getAttribute('fill-opacity')).toBe('0.77');
+    expect(await face.getAttribute('mask')).toBeNull();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(face).toHaveAttribute('mask', 'url(#ht-dots)');
+    await expect(face).toHaveAttribute('fill', /^url\(#ig-/);
+    expect(await face.getAttribute('fill-opacity')).toBeNull();
+  });
+
+  test('after a turn every individual face is back to its blend and dot mask', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const vp = page.locator('[data-map-viewport]');
+    await vp.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(vp).toHaveAttribute('data-angle', '135');
+    await page.keyboard.press('ArrowLeft');
+    await expect(vp).toHaveAttribute('data-angle', '90');
+    const faces = await page.locator(`[data-layer="base"] [data-wall-id="${arch()}"] [data-p="ind"]`).evaluateAll((els) =>
+      els.map((el) => ({ fill: el.getAttribute('fill'), mask: el.getAttribute('mask'), opacity: el.getAttribute('fill-opacity') })),
+    );
+    expect(faces.length).toBeGreaterThan(0);
+    for (const f of faces) expect(f).toEqual({ fill: expect.stringMatching(/^url\(#ig-/), mask: 'url(#ht-dots)', opacity: null });
+  });
+
+  test('a selected wall lifts in its holder\'s ink', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    const p = (await wallHitPoint(page, arch()))!;
+    await page.mouse.click(p.x, p.y);
+    const lifted = page.locator(`[data-layer="lift"] [data-wall-id="${arch()}"]`);
+    await expect(lifted).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(lifted.locator('[data-p="ind"]').first()).toHaveAttribute('mask', 'url(#ht-dots)');
+  });
+
+  test('crew view is unchanged', async ({ page }) => {
+    await mockMap(page, blendLayers());
+    await page.goto('/');
+    const wall = page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`);
+    await expect(wall.locator('[data-p="dense"]').first()).toBeAttached();
+    await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+  });
 });
