@@ -15,8 +15,11 @@ export interface GymConfig {
   points: { atTier: number; flash: number; stretch: number; warmup: number; warmupCapPerWall: number };
   shieldHours: number;
   fadePerDay: number;
-  contestedWithin: number;
-  thinLayerMin: number;
+  /** A wall is contested when a challenger is within this many live points and scored in the window. */
+  contestedWithinPoints: number;
+  contestedWindowHours: number;
+  /** Crew rules: repeats share a slice of the first send's points, tapered, and refresh fade at most this often. */
+  crew: { repeatShare: number; repeatTaper: number[]; repeatRefreshDays: number };
   placement: { nth: number; windowDays: number; demotionLockDays: number };
   fresh: { minTarget: number; medianFactor: number; autoCompleteHours: number };
   bank: { poolPerClimb: number; sharedPct: number; champPct: number; eligibilityPct: number };
