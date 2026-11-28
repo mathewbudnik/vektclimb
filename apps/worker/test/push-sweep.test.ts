@@ -365,4 +365,50 @@ describe('pushSweep', () => {
     await pushSweepFor(f.env, ['me'], NOW + 30 * MIN);
     expect(bodies()).toEqual(['Ana took The Arch']);
   });
+
+  it('five takes in five nudges within 10 minutes push once; the cron groups the rest', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
+      ('w3', 'sst', 'Slab', '[]', '{}', 2), ('w4', 'sst', 'Prow', '[]', '{}', 3), ('w5', 'sst', 'Roof', '[]', '{}', 4)`);
+    subscribe('me');
+    f.db.exec(`update players set push_baseline_at = 1, push_new_set = 0 where id = 'me'`);
+    const walls = ['w1', 'w2', 'w3', 'w4', 'w5'];
+    for (const [n, wall] of walls.entries()) {
+      lost('me', 'ana', NOW + n * MIN, wall);
+      await pushSweepFor(f.env, ['me'], NOW + n * MIN + 1000);
+    }
+    expect(bodies()).toEqual(['Ana took The Arch']);
+
+    await pushSweep(f.env, NOW + 5 * MIN);
+    expect(bodies()).toEqual(['Ana took The Arch', 'Ana took Roof and 3 more']);
+  });
+
+  it('a nudge leaves a player who was never swept to the cron', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    subscribe('me');
+    lost('me', 'ana', NOW - MIN);
+    expect(await pushSweepFor(f.env, ['me'], NOW)).toBe(0);
+    expect(f.db.prepare(`select push_baseline_at b from players where id = 'me'`).get()).toEqual({ b: null });
+    expect(f.db.prepare(`select count(*) n from push_sent`).get()).toEqual({ n: 0 });
+  });
+
+  it('a nudge leaves a fresh crew send and new set for the cron', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'sam', 'Sam');
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', 'me', 0)`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr1', 'me', 0), ('cr1', 'sam', 0)`);
+    subscribe('me');
+    f.db.exec(`update players set push_baseline_at = 1, push_crew_send = 1 where id = 'me'`);
+    newSet('s1', 'w2', NOW - 2 * MIN);
+    climb('c1', 's1');
+    ascent('a1', 'sam', 'c1', 's1', 'w2', 'sst', NOW - MIN);
+    lost('me', 'ana', NOW - MIN);
+
+    await pushSweepFor(f.env, ['me'], NOW);
+    expect(bodies()).toEqual(['Ana took The Arch']);
+    expect(f.db.prepare(`select item_id from push_sent where item_id not like '%lost:%'`).all()).toEqual([]);
+
+    await pushSweep(f.env, NOW + MIN);
+    expect(bodies().slice(1).sort()).toEqual(['New set on Cave', 'Sam sent V4 Purple on Cave'].sort());
+  });
 });

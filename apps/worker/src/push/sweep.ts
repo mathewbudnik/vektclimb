@@ -13,6 +13,8 @@ const SENT_KEEP_MS = 14 * DAY;
 /** Longer than any throttle window (60 minutes, one local day). */
 const THROTTLE_KEEP_MS = 2 * DAY;
 const WALL_THROTTLE_MS = 60 * MINUTE;
+/** A take's nudge waits this long after the player's last wall push; the cron groups what came meanwhile. */
+const NUDGE_QUIET_MS = 10 * MINUTE;
 /** Comfortably more than one player's items in the lookback, so none is cut. */
 const ITEM_LIMIT = 200;
 const FALLBACK_TIME_ZONE = 'America/Chicago';
@@ -46,23 +48,27 @@ export async function pushSweep(env: Env, now: number): Promise<{ players: numbe
   return { players: players.length, sent };
 }
 
-/** The cron's sweep for just these players (a wall was taken from them), right away. No pruning. */
+/**
+ * A take's nudge: just these players' wall takes, right away. Other kinds stay for the cron, and so does a
+ * player who had a wall push in the last 10 minutes, so a run of takes is one push, then one grouped push.
+ * No pruning.
+ */
 export async function pushSweepFor(env: Env, userIds: string[], now: number): Promise<number> {
   if (userIds.length === 0) return 0;
   const { results: players } = await env.DB
     .prepare(`${PLAYERS_SQL} AND p.id IN (${userIds.map(() => '?').join(', ')}) ORDER BY p.id`)
     .bind(...userIds)
     .all<PlayerRow>();
-  return sweepPlayers(env, players, now);
+  return sweepPlayers(env, players, now, true);
 }
 
-async function sweepPlayers(env: Env, players: PlayerRow[], now: number): Promise<number> {
+async function sweepPlayers(env: Env, players: PlayerRow[], now: number, nudge = false): Promise<number> {
   // Every player's titles read from the same names, so they're loaded once for the whole sweep.
   const units = players.length > 0 ? await allUnitNames(env.DB) : new Map<string, string>();
   let sent = 0;
   for (const player of players) {
     try {
-      sent += await sweepPlayer(env, player, now, units);
+      sent += await sweepPlayer(env, player, now, units, nudge);
     } catch (err) {
       console.error(`push sweep failed for player ${player.id}`, err); // its items are claimed; they won't resend
     }
@@ -87,9 +93,18 @@ const newestPerWall = (items: SourcedItem[]): SourcedItem[] => {
   });
 };
 
-async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<string, string>): Promise<number> {
+async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<string, string>, nudge: boolean): Promise<number> {
   const db = env.DB;
-  const items = await inboxItems(db, player.id, {
+  if (nudge) {
+    // Never subscribed-and-swept yet: the cron sets the baseline over every kind.
+    if (player.push_baseline_at == null) return 0;
+    const last = await db
+      .prepare(`SELECT MAX(at) AS at FROM push_throttle WHERE user_id = ? AND key LIKE 'wall:%'`)
+      .bind(player.id)
+      .first<{ at: number | null }>();
+    if (last?.at != null && last.at > now - NUDGE_QUIET_MS) return 0;
+  }
+  const inbox = await inboxItems(db, player.id, {
     since: now - LOOKBACK_MS,
     now,
     selectedGym: player.home_gym_id ?? DEFAULT_GYM,
@@ -97,6 +112,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
     limit: ITEM_LIMIT,
     unitNames: units,
   });
+  const items = nudge ? inbox.filter((i) => i.kind === 'wall_taken') : inbox;
   const record = (list: SourcedItem[]) =>
     list.map((i) => db.prepare('INSERT OR IGNORE INTO push_sent (user_id, item_id, at) VALUES (?, ?, ?)').bind(player.id, sentKey(i), now));
 
