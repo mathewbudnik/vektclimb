@@ -106,6 +106,7 @@ describe('crewMap holding', () => {
     expect(map.sections.find((s) => s.regionId === 's1')!.holder).toBe('crewBig');
     expect(s3.standings[0]!.held).toBe(1);
     expect(s3.standings[1]!.held).toBe(2);
+    expect(map.sections.find((s) => s.regionId === 's2')!.standings[0]).toMatchObject({ side: 'crewBig', adjusted: 400 });
     expect(map.gym.counts).toEqual({ crewBig: 2, crewSmall: 1 });
     expect(map.gym.holder).toBe('crewBig');
   });
@@ -125,8 +126,12 @@ describe('crewMap holding', () => {
       }
     }
     const { map } = build({ ascents, regions, side });
-    expect(map.gym.counts.big ?? 0).toBeLessThanOrEqual(3);
-    expect(map.gym.holder).not.toBeNull();
+    expect(map.gym.counts.big).toBe(3); // trimmed, not a sweep and not inverted
+    expect(Object.values(map.gym.counts).reduce((a, b) => a + b, 0)).toBe(map.sections.filter((x) => x.holder !== null).length);
+    for (const sec of map.sections) {
+      const h = sec.standings[0]!;
+      expect(h.adjusted * h.held).toBeCloseTo(h.raw, 9);
+    }
   });
 
   it('a tie on adjusted keeps the previous holder', () => {

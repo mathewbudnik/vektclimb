@@ -1,6 +1,6 @@
 // The Crew Map: whole-gym sections held by crews, every grade band counted together (spec 2026-11-27 two maps).
 // A section's raw score is its crews' live points plus a repeat-points stream; holding more sections divides
-// a crew's score (two passes, no stored history). Ties never flip a section: prev, then earliest reachedAt, then id.
+// a crew's score (sections allocated one at a time, no stored history). Ties never flip a section: prev, then earliest reachedAt, then id.
 import type { ScoredSend } from './layers';
 import { localMidnight, partsIn } from './territory';
 import type { GymConfig, LayerKey, LayerState, Wall } from './types';
@@ -111,20 +111,41 @@ export function crewMap(args: {
     return { region, sides, users, lastSendAt, raw, reachedAt, prevHolder: prev.get(`crew:${region.id}`) };
   });
 
-  // Pass 1: provisional holders give each side its count n.
-  const provisional = new Map<string, number>();
-  for (const sec of perSection) {
-    const first = rankSides(sec.raw, sec.reachedAt, sec.prevHolder, sideOf)[0];
-    if (first !== undefined) provisional.set(first, (provisional.get(first) ?? 0) + 1);
+  // Allocation: sections are handed out one at a time to the (section, side) pair with the highest
+  // raw / (held + 1), so a side that already holds more pays more for the next one.
+  const held = new Map<string, number>();
+  const holderOf = new Map<number, string>();
+  const prevSide = (i: number) => {
+    const p = perSection[i]!.prevHolder;
+    return p === undefined ? undefined : perSection[i]!.raw.has(p) ? p : sideOf(p);
+  };
+  for (;;) {
+    let best: { i: number; side: string; q: number } | null = null;
+    const better = (c: { i: number; side: string; q: number }, b: { i: number; side: string; q: number }) =>
+      c.q - b.q ||
+      Number(prevSide(c.i) === c.side) - Number(prevSide(b.i) === b.side) ||
+      (perSection[b.i]!.reachedAt.get(b.side) ?? Infinity) - (perSection[c.i]!.reachedAt.get(c.side) ?? Infinity) ||
+      byId(b.side, c.side) ||
+      byId(perSection[b.i]!.region.id, perSection[c.i]!.region.id);
+    perSection.forEach((sec, i) => {
+      if (holderOf.has(i)) return;
+      for (const [side, raw] of sec.raw) {
+        const cand = { i, side, q: raw / ((held.get(side) ?? 0) + 1) };
+        if (best === null || better(cand, best) > 0) best = cand;
+      }
+    });
+    if (best === null) break;
+    const won: { i: number; side: string } = best;
+    holderOf.set(won.i, won.side);
+    held.set(won.side, (held.get(won.side) ?? 0) + 1);
   }
 
-  // Pass 2: adjusted = raw / n, ranked again.
-  const ranked = perSection.map((sec) => {
-    const adjusted = new Map([...sec.raw].map(([side, r]) => [side, r / Math.max(provisional.get(side) ?? 0, 1)]));
-    return { sec, adjusted, order: rankSides(adjusted, sec.reachedAt, sec.prevHolder, sideOf) };
+  const ranked = perSection.map((sec, i) => {
+    const holder = holderOf.get(i);
+    const adjusted = new Map([...sec.raw].map(([side, r]) => [side, r / (side === holder ? held.get(side)! : (held.get(side) ?? 0) + 1)]));
+    const rest = [...adjusted.keys()].filter((side) => side !== holder).sort((x, y) => adjusted.get(y)! - adjusted.get(x)! || (sec.reachedAt.get(x) ?? Infinity) - (sec.reachedAt.get(y) ?? Infinity) || byId(x, y));
+    return { sec, adjusted, order: holder === undefined ? [] : [holder, ...rest] };
   });
-  const held = new Map<string, number>();
-  for (const { order } of ranked) if (order[0] !== undefined) held.set(order[0], (held.get(order[0]) ?? 0) + 1);
 
   const sections: CrewSection[] = ranked.map(({ sec, adjusted, order }) => {
     const holder = order[0] ?? null;
