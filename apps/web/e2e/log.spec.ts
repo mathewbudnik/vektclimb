@@ -574,9 +574,12 @@ const drawn = (page: Page) => page.locator('[data-layer="base"] > g').getAttribu
 /** The drawn view once it has stopped moving. */
 async function settledView(page: Page) {
   let last = '';
+  let same = 0;
   for (let i = 0; i < 40; i++) {
     const now = (await drawn(page)) ?? '';
-    if (now === last && !(await page.locator('[data-stage]').first().evaluate((el) => (el as HTMLElement).style.transform))) return now;
+    same = now === last ? same + 1 : 0;
+    // Three equal readings in a row (450 ms): one stalled frame can make two match mid-move.
+    if (same >= 2 && !(await page.locator('[data-stage]').first().evaluate((el) => (el as HTMLElement).style.transform))) return now;
     last = now;
     await page.waitForTimeout(150);
   }
@@ -585,7 +588,8 @@ async function settledView(page: Page) {
 const scaleOf = (t: string) => Number(/scale\(([\d.]+)\)/.exec(t)![1]);
 const translateOf = (t: string) => /translate\(([-\d.]+) ([-\d.]+)\)/.exec(t)!.slice(1).map(Number) as [number, number];
 
-test('two logs in quick succession leave the camera at its rest zoom', async ({ page }) => {
+// @perf: it times a second LOG into the first one's camera ride, so it runs alone, after the rest (playwright.config.ts).
+test('two logs in quick succession leave the camera at its rest zoom @perf', async ({ page }) => {
   await mockApi(page, heldByRival);
   await page.goto('/');
   const sheet = await tapTwo(page);
