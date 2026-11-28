@@ -162,8 +162,10 @@ export function MapScreen() {
   const askNext = useRef<'ready' | 'install-needed' | null>(null);
   const onContinue = useCallback(() => {
     if (tickNow.current) dismissed.current.add(tickNow.current.id);
+    // Only after a real "Climb logged!": the server took the log. Not after "Not saved", or a log still waiting to sync.
+    const logged = tickView(tickNow.current?.outcome, true).kind === 'synced';
     const askable = push.state === 'ready' || push.state === 'install-needed' ? push.state : null;
-    if (signedIn && push.checked && askable && shouldAsk(readAsk(), Date.now())) askNext.current = askable;
+    if (logged && signedIn && push.checked && askable && shouldAsk(readAsk(), Date.now())) askNext.current = askable;
     setTick(null);
   }, [signedIn, push.checked, push.state]);
   const onTickGone = useCallback(() => {
