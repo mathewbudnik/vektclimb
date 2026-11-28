@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameFor, withOwnCrew, withoutReported } from './useNameFor';
+import { mapSides, nameFor, withOwnCrew, withoutReported } from './useNameFor';
 
 const me = { id: 'me', displayName: 'Mat' };
 const crew = [{ userId: 'ana', displayName: 'Ana' }];
@@ -51,5 +51,28 @@ describe('withoutReported', () => {
   it('composes with withOwnCrew: your own crew keeps its name', () => {
     const out = withOwnCrew(withoutReported(sides, { player: none, crew: new Set(['c1']), fa: none }), { id: 'c1', name: 'Low Tide' });
     expect(out.c1!.name).toBe('Low Tide');
+  });
+});
+
+describe('mapSides', () => {
+  const none = { player: new Set<string>(), crew: new Set<string>(), fa: new Set<string>() };
+  const sides = { me: { name: 'A climber', crew: false }, c1: { name: 'A crew', crew: true }, bo: { name: 'A climber', crew: false } };
+  it('shows you your own solo side by your real name, even while it is held or private', () => {
+    const out = mapSides(sides, none, { id: 'me', displayName: 'Mat', crewId: null }, null);
+    expect(out.me!.name).toBe('Mat');
+    expect(out.bo!.name).toBe('A climber');
+  });
+  it('shows your own crew by its real name only while you are still in it', () => {
+    const crew = { id: 'c1', name: 'Bad Crew' };
+    expect(mapSides(sides, none, { id: 'me', displayName: 'Mat', crewId: 'c1' }, crew).c1!.name).toBe('Bad Crew');
+    // Signed out, or left: the cached crew is stale and must not name a held crew.
+    expect(mapSides(sides, none, null, crew).c1!.name).toBe('A crew');
+    expect(mapSides(sides, none, { id: 'me', displayName: 'Mat', crewId: null }, crew).c1!.name).toBe('A crew');
+    expect(mapSides(sides, none, { id: 'me', displayName: 'Mat', crewId: 'c2' }, crew).c1!.name).toBe('A crew');
+  });
+  it('still hides what you reported', () => {
+    expect(mapSides(sides, { ...none, player: new Set(['bo']) }, null, null).bo!.name).toBe('A climber');
+    const named = { ...sides, bo: { name: 'Bo', crew: false } };
+    expect(mapSides(named, { ...none, player: new Set(['bo']) }, { id: 'me', displayName: 'Mat', crewId: null }, null).bo!.name).toBe('A climber');
   });
 });

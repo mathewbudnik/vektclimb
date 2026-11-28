@@ -56,3 +56,25 @@ export function withOwnCrew(sides: TerritoryState['sides'], crew: { id: string; 
   if (!side || side.name === crew.name) return sides;
   return { ...sides, [crew.id]: { ...side, name: crew.name } };
 }
+
+/** Your own solo side reads your real name: the room broadcasts "A climber" while you're private or held. */
+export function withSelf(sides: TerritoryState['sides'], me: { id: string; displayName: string } | null): TerritoryState['sides'] {
+  const side = me && sides[me.id];
+  if (!side || side.crew || !me.displayName || side.name === me.displayName) return sides;
+  return { ...sides, [me.id]: { ...side, name: me.displayName } };
+}
+
+/**
+ * The map's sides as this viewer should read them: what you reported hidden, your own crew and your own name real.
+ * The crew override applies only while `me` is still in that crew, so cached crew data after a sign-out or a
+ * leave never names a held crew.
+ */
+export function mapSides(
+  sides: TerritoryState['sides'],
+  reported: MyReportIds,
+  me: { id: string; displayName: string; crewId: string | null } | null,
+  crew: { id: string; name: string } | null,
+): TerritoryState['sides'] {
+  const ownCrew = me && crew && me.crewId === crew.id ? crew : null;
+  return withSelf(withOwnCrew(withoutReported(sides, reported), ownCrew), me);
+}
