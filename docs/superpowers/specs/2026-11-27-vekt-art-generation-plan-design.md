@@ -15,6 +15,35 @@ fixes: it came out in a Swiss-poster navy/orange/yellow style that doesn't match
 with labels like `[01 MAP` baked into the pixels and opaque paper backgrounds. Without one locked
 anchor and a pipeline, every batch drifts.
 
+### 1.1 What "alive" means (owner, 2026-11-27, after two test rounds)
+
+The owner's references for personality are **Duolingo and Clash Royale**: their celebrations feel
+alive. Keep VEKT's current style (the indigo palette and the faceted cube-head climber, which the
+owner liked); take the *aliveness* from those two, not their look.
+
+What makes them alive is mostly motion and reaction, not still images:
+- **A character who reacts to you** (Duolingo): the climber cheers, slumps, gloats, gets knocked
+  off. Squash on landing, overshoot, settle.
+- **The reward is the show** (Clash Royale): anticipation before the reveal (wobble, crack, burst),
+  pieces arriving one at a time, things slamming down, a small screen shake.
+- Numbers count up, the run flame flares, and haptics land on the same beat as the art.
+
+What this changes in the plan:
+- Nano Banana's main job is the **cast and props**: the climber in key poses and the objects that
+  get opened, flipped or slammed. Section 6.5 moments come before the icon families.
+- The icon tests (sheet 1 swords/person, then the 4×3 You/Contested/Flash/Bounty grid) didn't land
+  with the owner, and the coin didn't read as a bounty at all. Icons stay on Phosphor until the
+  moments are working; revisit them after.
+- Motion gets its own pass per moment (8.4), checked by feel in a running prototype, not on a sheet.
+
+**Spike result (2026-11-27, owner: rejected).** `art/spikes/take-wall.html` animated code-drawn
+primitives (a plain cube for the wall, the climber as one still image, faint shards on a flat indigo
+field). It read as nothing: the cube isn't a wall, nothing is a reward, and motion on empty shapes
+isn't a celebration. Lesson: **the look comes first and has to be real illustration**: a
+recognisable climbing wall with holds, a reward object worth getting, light and depth behind it, a
+character drawn in a celebrating pose. Only once a still frame looks like a game reward screen does
+it get animated, from layered parts of that art. Hand-coded shapes are placeholders only.
+
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
@@ -507,7 +536,9 @@ Raw PNGs are untrusted downloads: keep them in `art/raw/`, run any Python on the
 
 ## 11. Open for the owner
 
-1. **Faces.** Faceless cube-head figures (as in the crew render) or human faces with skin tones and
+1. **Faces. Decided 2026-11-27 (owner): faceless cube heads**, as in the crew render. Avatars vary by
+   head colour planes, hair/beanie/helmet shapes, chalk marks and props, never by skin tone or facial
+   features; AV-01 subjects follow that. Original question: faceless cube-head figures (as in the crew render) or human faces with skin tones and
    hair? Every character, avatar, mascot and moment inherits this, and it's the first thing the
    character sheet locks.
 2. **Paid cosmetics.** Will any emblem, banner or crew banner ever sit behind the climber tier? If yes,
