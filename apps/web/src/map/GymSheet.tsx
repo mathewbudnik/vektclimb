@@ -5,11 +5,12 @@ import { climbFlag, holdLine } from './bountyCopy';
 import { sectionName } from './areaName';
 import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box, TierName } from './model';
-import type { MapView, Viewer } from './print';
+import { readableInk, type MapView, type Viewer } from './print';
+import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
-import { areaRow, areaSentence, contestedLine, gymSentence, monthName, podiumRows, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
+import { areaRow, areaSentence, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, podiumRows, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -33,7 +34,7 @@ function Parts({ parts }: { parts: Part[] }) {
   return (
     <>
       {parts.map((p, i) => (
-        <span key={i} className={p.ink ? `${INK[p.ink]} font-semibold` : undefined}>
+        <span key={i} className={p.ink ? `${INK[p.ink]} font-semibold` : p.hex ? 'font-semibold' : undefined} style={p.hex ? { color: p.hex } : undefined}>
           {p.t}
         </span>
       ))}
@@ -146,11 +147,62 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose }: Props & { reduced: boolean }) {
+function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
   const tierName = tier.charAt(0) + tier.slice(1).toLowerCase(); // BASE → Base, as on the map's chips
+  // The Crew Map's gym sheet reads the whole-gym sections, with no tier; an older payload without `crewMap` keeps the tier view.
+  if (view === 'crew' && crewMap) {
+    return (
+      <>
+        <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
+            <div className="flex shrink-0 items-start">
+              <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">{monthName(crewMap.gym.endsAt, timeZone)}</p>
+              <CloseSheet onClose={onClose} />
+            </div>
+          </div>
+          <OfflineSlot>
+            {offline && (
+              <Enter reduced={reduced}>
+                <OfflineNotice since={offline.since} onRetry={offline.onRetry} />
+              </Enter>
+            )}
+          </OfflineSlot>
+          {offline ? null : (
+            <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
+              <p data-crew-header className="text-[15px] leading-[1.4] font-semibold tabular-nums">{crewHeader(crewMap, viewer.sideId ?? null, sides)}</p>
+              <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
+                <Parts parts={crewGymLine(crewMap.gym, who, now, timeZone)} />
+              </p>
+            </Enter>
+          )}
+        </header>
+        {offline ? null : (
+          <ul aria-label="Sections" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+            {crewMap.sections.map((sec) => {
+              const r = crewSectionRow(sec, who);
+              return (
+                <Enter as="li" reduced={reduced} key={r.regionId} className="border-t border-hair">
+                  <button type="button" data-area-row={r.regionId} onClick={() => onArea(r.regionId)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-[16px] font-medium">{r.name}</span>
+                      <span data-holder className={`text-[14px] font-semibold ${r.hex ? '' : 'font-normal text-fg-muted'}`} style={r.hex ? { color: readableInk(r.hex) } : undefined}>
+                        {r.holder}
+                      </span>
+                    </span>
+                    {r.contested && <span data-contested className="text-[13px] text-fg-muted">Contested</span>}
+                  </button>
+                </Enter>
+              );
+            })}
+          </ul>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
@@ -299,14 +351,17 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
                 <span>Crew</span>
                 <span>Raw · Adjusted · Held</span>
               </li>
-              {standings.map((r) => (
-                <li key={r.side} data-standing-row={r.side} className={`flex items-baseline justify-between gap-3 py-0.5 font-semibold ${r.mine ? INK.c : INK.v}`}>
+              {standings.map((r) => {
+                const ink = sectionInk(r.side, viewer.sideId ?? null, sides) ?? '#8C8A84';
+                return (
+                <li key={r.side} data-standing-row={r.side} data-ink={ink} style={{ color: readableInk(ink) }} className="flex items-baseline justify-between gap-3 py-0.5 font-semibold">
                   <span className="min-w-0 truncate">{r.name}</span>
                   <span className="shrink-0">
                     {r.raw} · {r.adjusted} · {r.held}
                   </span>
                 </li>
-              ))}
+                );
+              })}
             </ol>
             <p data-standing-note className="mt-1 text-[13px] leading-[1.4] text-fg-muted">Adjusted is raw divided by the sections a crew holds. A challenger counts the one it would win.</p>
           </Enter>

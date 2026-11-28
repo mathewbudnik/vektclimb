@@ -1,6 +1,6 @@
 import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, podiumRows, countsTowardLine, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
+import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, podiumRows, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -268,5 +268,33 @@ describe('the crew wall sheet line', () => {
   it('crew wall sheet adds Counts toward the Zones 6–12 section.', () => {
     expect(countsTowardLine('Zone 6 / Zone 9 / Zone 12')).toBe('Counts toward the Zones 6–12 section.');
     expect(countsTowardLine('Arch / Zone 1 / Zone 2')).toBe('Counts toward the Arch section.');
+  });
+});
+
+describe('the Crew Map gym sheet copy', () => {
+  type Section = CrewMapDTO['sections'][number];
+  const sec = (o: Partial<Section>): Section => ({ regionId: 'r', name: 'Zone 6 / Zone 7', holder: null, contested: false, challenger: null, standings: [], contributions: [], ...o });
+  const inks: Who = { sides: { cA: { name: 'Ana', crew: true, ink: 'orange' }, cMine: { name: 'Mine', crew: true, ink: null } }, mine: 'cMine', crewed: true };
+
+  it('a rival crew prints in its own ink, never red; your crew is indigo', () => {
+    const rival = sectionLine(sec({ holder: 'cA' }), inks)[0]!;
+    expect(rival.hex).toBeDefined();
+    expect(rival.hex!.toUpperCase()).not.toBe('#F15060');
+    expect(rival.ink).toBeUndefined();
+    expect(sectionLine(sec({ holder: 'cMine' }), inks)[0]).toMatchObject({ t: 'Your crew', ink: 'c' });
+  });
+
+  it('the gym line says who holds the gym this month', () => {
+    const gym = { holder: 'cA', counts: { cA: 3 }, endsAt: END };
+    expect(text(crewGymLine(gym, inks, NOW))).toBe('Ana holds the gym in November. 8 days left.');
+    expect(text(crewGymLine({ ...gym, holder: 'cMine' }, inks, NOW))).toBe('Your crew holds the gym in November. 8 days left.');
+    expect(text(crewGymLine({ ...gym, holder: null }, inks, NOW))).toBe('Nobody holds the gym yet. 8 days left.');
+  });
+
+  it('a section row: holder name in its ink, or Open, with Contested noted', () => {
+    expect(crewSectionRow(sec({ holder: 'cA', contested: true, challenger: 'cMine' }), inks)).toMatchObject({ name: 'Zones 6–7 section', holder: 'Ana', contested: true });
+    expect(crewSectionRow(sec({ holder: 'cA' }), inks).hex).toBeDefined();
+    expect(crewSectionRow(sec({ holder: 'cMine' }), inks)).toMatchObject({ holder: 'Your crew', hex: '#6F00FF' });
+    expect(crewSectionRow(sec({}), inks)).toMatchObject({ holder: 'Open', hex: null, contested: false });
   });
 });

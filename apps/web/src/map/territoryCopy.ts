@@ -2,13 +2,16 @@
 // crew). Signed out, nobody is "you": names only. Pure, so the copy is tested without a screen.
 import type { CrewMapDTO, LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
 import { areaName, sectionBase, sectionName, word } from './areaName';
+import { sectionInk } from './crewMapView';
+import { readableInk } from './print';
 
 export type Sides = TerritoryState['sides'];
 export type Area = Territory['areas'][number];
 /** `mine`: the viewer's side (their crew, or themselves when crewless); null when signed out. */
 /** `crewed`: whether the viewer is in a crew, from the crew store (their crew may hold nothing, so `sides` can lack it). */
 export type Who = { sides: Sides; mine: string | null; crewed?: boolean };
-export type Part = { t: string; ink?: 'c' | 'v' };
+/** `ink` is indigo (you) or the legacy rival red; `hex` is a side's own ink as readable text. */
+export type Part = { t: string; ink?: 'c' | 'v'; hex?: string };
 
 const DAY_MS = 86_400_000;
 
@@ -151,11 +154,32 @@ export function sectionContributions(
 
 /** The sentence under a section's name: "Ana holds it. Your crew is within one send of taking it." */
 export function sectionLine(s: CrewSection, w: Who): Part[] {
-  const ink = (id: string) => (w.mine ? inkOf(id, w) : undefined);
+  // Your side is indigo; every other crew prints in its own ink, never red.
+  const paint = (id: string): Part => ({ t: subject(id, w), ...(isMine(id, w) ? { ink: 'c' as const } : { hex: readableInk(sectionInk(id, w.mine, w.sides)!) }) });
   if (!s.holder) return parts('Nobody holds it yet.');
-  const out: (string | Part)[] = [{ t: subject(s.holder, w), ink: ink(s.holder) }, ' holds it.'];
-  if (s.contested && s.challenger) out.push(' ', { t: subject(s.challenger, w), ink: ink(s.challenger) }, ` ${verb(s.challenger, w, 'is', 'are')} within one send of taking it.`);
+  const out: (string | Part)[] = [paint(s.holder), ' holds it.'];
+  if (s.contested && s.challenger) out.push(' ', paint(s.challenger), ` ${verb(s.challenger, w, 'is', 'are')} within one send of taking it.`);
   return parts(...out);
+}
+
+/** The Crew Map gym line: "Low Tide holds the gym in November. 8 days left." */
+export function crewGymLine(gym: CrewMapDTO['gym'], w: Who, now: number, timeZone?: string): Part[] {
+  const days = daysLeftText(gym.endsAt, now, timeZone);
+  if (!gym.holder) return parts('Nobody holds the gym yet. ', days);
+  const holder = gym.holder;
+  const who: Part = { t: subject(holder, w), ...(isMine(holder, w) ? { ink: 'c' as const } : { hex: readableInk(sectionInk(holder, w.mine, w.sides)!) }) };
+  return parts(who, ` ${verb(holder, w, 'holds', 'hold')} the gym in ${monthName(gym.endsAt, timeZone)}. `, days);
+}
+
+/** A row on the Crew Map gym sheet: the section, who holds it (name in its ink), and whether it is contested. */
+export function crewSectionRow(s: CrewSection, w: Who): { regionId: string; name: string; holder: string; hex: string | null; contested: boolean } {
+  return {
+    regionId: s.regionId,
+    name: sectionName(s.name),
+    holder: s.holder ? subject(s.holder, w) : 'Open',
+    hex: s.holder ? sectionInk(s.holder, w.mine, w.sides) : null,
+    contested: s.contested,
+  };
 }
 
 /** The wall sheet's line on the Crew Map: "Counts toward the Zones 6–12 section." `raw` is the region's stored name. */

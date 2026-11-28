@@ -29,7 +29,7 @@ const crewMap: CrewMapDTO = {
 };
 const viewer = { userId: 'me', crewUserIds: new Set(['me']), sideId: 'cMine', crewed: true };
 
-const render = (areaId: string | null, view: 'crew' | 'individual') =>
+const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapDTO | undefined = crewMap) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <GymSheet
@@ -46,7 +46,7 @@ const render = (areaId: string | null, view: 'crew' | 'individual') =>
         onWall={() => {}}
         onClose={() => {}}
         view={view}
-        crewMap={crewMap}
+        crewMap={cm}
       />
     </QueryClientProvider>,
   );
@@ -77,5 +77,29 @@ describe('GymSheet words', () => {
   it('the Individual Map area sheet has no crew blocks', () => {
     const html = plain(render('r1', 'individual'));
     expect(html).not.toContain('What your crew added this set');
+  });
+
+  it("a rival crew's standing row uses its crew ink, not vermilion", () => {
+    const html = render('r1', 'crew');
+    const row = /<li[^>]*data-standing-row="cA"[^>]*>/.exec(html)![0];
+    expect(row).toContain('data-ink="#FF6C2F"'); // Granite's orange
+    expect(row.toLowerCase()).not.toContain('vermilion');
+    expect(row).not.toContain('F15060');
+    expect(/<li[^>]*data-standing-row="cMine"[^>]*>/.exec(html)![0]).toContain('data-ink="#6F00FF"');
+  });
+
+  it('the Crew Map gym sheet shows the crew header, the gym holder this month and a row per section, with no tier wording', () => {
+    const html = plain(render(null, 'crew'));
+    expect(html).toContain('Granite holds 1 of 1 sections');
+    expect(html).toContain('Granite holds the gym in December'.replace('December', new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(Date.UTC(2026, 11, 1) - 1)));
+    expect(html).toContain('Zones 6–12 section');
+    expect(html).toContain('Contested');
+    expect(html).not.toMatch(/\b(Base|Core|Prime|Apex|CORE|tier)\b/);
+  });
+
+  it('the Individual gym sheet still reads the tier territory', () => {
+    const html = plain(render(null, 'individual'));
+    expect(html).toContain('Core');
+    expect(html).toContain('holds the gym with');
   });
 });

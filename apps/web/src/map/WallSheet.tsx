@@ -1,4 +1,4 @@
-import { gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { HIDDEN_GREY, gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
@@ -19,7 +19,7 @@ import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
-import { individualInks, type MapView, type Viewer } from './print';
+import { climberHex, individualInks, readableInk, type MapView, type Viewer } from './print';
 import { takeLine } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
@@ -91,7 +91,7 @@ type Props = {
 const fmtDate = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-const INK_CLASS = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]' } as const;
+const INK_CLASS = { c: 'text-cobalt' } as const;
 
 /** Individual view: the holder against the runner-up, each in their own ink and by name. */
 function InkDuel({ layer, viewer }: { layer: LayerStateDTO; viewer: Viewer }) {
@@ -131,10 +131,16 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
   if (view === 'individual') return <InkDuel layer={layer} viewer={viewer} />;
   let yours = 0;
   let rivals = 0;
+  let topRival: (typeof layer.standings)[number] | null = null;
   for (const s of layer.standings) {
     if (viewer.sideId && (s.userId === viewer.sideId || viewer.crewUserIds.has(s.userId))) yours += s.live;
-    else rivals += s.live;
+    else {
+      rivals += s.live;
+      if (!topRival || s.live > topRival.live) topRival = s;
+    }
   }
+  // The rivals' bar is the strongest rival's own ink, never red.
+  const rivalHex = topRival ? climberHex(topRival.userId, topRival.ink, viewer) : HIDDEN_GREY;
   const total = yours + rivals;
   if (total <= 0) return null;
   const yoursPct = Math.round((yours / total) * 100);
@@ -142,11 +148,11 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
     <div data-segment-duel className="mt-2.5 space-y-1">
       <div className="flex justify-between text-[11px] font-semibold tabular-nums text-fg-muted">
         <span className={yours > 0 ? 'text-indigo' : undefined}>{viewer.sideId ? `Yours · ${yours}` : `Leader · ${layer.standings[0]!.live}`}</span>
-        {rivals > 0 && <span>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
+        {rivals > 0 && <span data-rivals style={viewer.sideId ? { color: readableInk(rivalHex) } : undefined}>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
       </div>
       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair">
         <div className="h-full transition-[width] duration-300" style={{ width: `${yoursPct}%`, background: 'var(--indigo)' }} />
-        <div className="h-full transition-[width] duration-300" style={{ width: `${100 - yoursPct}%`, background: 'var(--vermilion)' }} />
+        <div className="h-full transition-[width] duration-300" style={{ width: `${100 - yoursPct}%`, background: rivalHex }} />
       </div>
     </div>
   );
@@ -174,7 +180,7 @@ function Sentence({ wall, layer, viewer, perSend }: Pick<Props, 'wall' | 'layer'
   return (
     <p data-race className="text-[15px] leading-[1.4] tabular-nums">
       {parts.map((p, i) => (
-        <span key={i} className={p.ink ? `${INK_CLASS[p.ink]} font-semibold` : undefined}>
+        <span key={i} className={p.ink ? `${INK_CLASS[p.ink]} font-semibold` : p.hex ? 'font-semibold' : undefined} style={p.hex ? { color: p.hex } : undefined}>
           {p.t}
         </span>
       ))}

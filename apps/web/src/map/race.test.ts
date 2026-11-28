@@ -1,11 +1,13 @@
-import type { LayerStateDTO } from '@vekt/shared';
+import type { InkId, LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
+import { defaultInk, inkHex } from '@vekt/shared';
 import { raceSentence, sendsToTake } from './race';
+import { readableInk } from './print';
 import type { Viewer } from './print';
 
 const ME: Viewer = { userId: 'me', crewUserIds: new Set(['me', 'pal']) };
 const OUT: Viewer = { userId: null, crewUserIds: new Set() };
-const who = (userId: string, displayName: string, live: number) => ({ userId, displayName, live });
+const who = (userId: string, displayName: string, live: number): { userId: string; displayName: string; live: number; ink?: InkId } => ({ userId, displayName, live });
 
 const layer = (standings: ReturnType<typeof who>[], o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
   key: 'w:CORE',
@@ -34,21 +36,26 @@ describe('raceSentence', () => {
   it('wall sentence: Ana holds Zone 8 with 300. You have 220, one send takes it.', () => {
     const s = race(layer([who('ana', 'Ana', 300), who('me', 'Me', 220)]));
     expect(s.text).toBe('Ana holds Zone 8 with 300. You have 220, one send takes it.');
-    expect(s.parts.filter((p) => p.ink).map((p) => [p.t, p.ink])).toEqual([
-      ['Ana', 'v'],
-      ['300', 'v'],
+    // A rival prints in its own ink (here the default for 'ana', as the sheet has no picked ink), never red.
+    const rival = readableInk(inkHex(defaultInk('ana')));
+    expect(s.parts.filter((p) => p.ink || p.hex).map((p) => [p.t, p.ink ?? p.hex])).toEqual([
+      ['Ana', rival],
+      ['300', rival],
       ['You', 'c'],
       ['220', 'c'],
     ]);
+    expect(s.parts.some((p) => p.hex?.toUpperCase() === '#F15060')).toBe(false);
+    expect(race(layer([{ ...who('ana', 'Ana', 300), ink: 'teal' as const }, who('me', 'Me', 0)]), ME).parts[0]).toEqual({ t: 'Ana', hex: readableInk('#00838A') });
+    expect(readableInk('#FFB511')).not.toBe('#FFB511'); // Sunflower is too light for body text
   });
 
   it('sends to take it is ceil((holder - you + 1) / 100): a tie stays with the holder', () => {
     const k = (holder: number, mine: number) => race(layer([who('ana', 'Ana', holder), who('me', 'Me', mine)])).text;
-    expect(k(300, 200)).toContain('You have 200, two sends takes it.');
+    expect(k(300, 200)).toContain('You have 200, two sends take it.');
     expect(k(300, 300)).toContain('You have 300, one send takes it.');
     expect(k(300, 299)).toContain('one send takes it.');
-    expect(k(300, 0)).toContain('You have 0, four sends takes it.');
-    expect(k(1500, 0)).toContain('16 sends takes it.');
+    expect(k(300, 0)).toContain('You have 0, four sends take it.');
+    expect(k(1500, 0)).toContain('16 sends take it.');
   });
 
   it('you hold it: the gap clause is dropped', () => {
@@ -71,7 +78,7 @@ describe('raceSentence', () => {
   it('a crewmate holding it prints in your ink; the gap clause is dropped only when you hold it yourself', () => {
     const s = race(layer([who('pal', 'Pal', 400), who('ana', 'Ana', 200)]));
     expect(s.parts.find((p) => p.t === 'Pal')?.ink).toBe('c');
-    expect(s.text).toBe('Pal holds Zone 8 with 400. You have 0, five sends takes it.');
+    expect(s.text).toBe('Pal holds Zone 8 with 400. You have 0, five sends take it.');
   });
 
   it('points print as whole numbers, though the server sends tenths', () => {
