@@ -21,7 +21,7 @@ export type AreaLabelInput = {
   own?: Box[];
 };
 
-export type PlacedArea = { id: string; text: string; box: Box; /** text start and baseline */ x: number; y: number };
+export type PlacedArea = { id: string; text: string; box: Box; /** text start and baseline */ x: number; y: number; /** 1, or the shrink a crowded badge took to fit (the box is already the smaller size). */ scale: number };
 
 export const AREA_FONT = 11;
 /** Hanken 600 is a little wider than 500: an average slightly generous. */
@@ -60,6 +60,10 @@ function floorSpots(floor: Pt[][]): Pt[] {
   return on(mid) ? [mid, ...grid] : grid;
 }
 
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+/** A crowded section badge shrinks to this, before it would sit over another section's walls. */
+export const CROWDED_SCALE = 0.75;
+
 const hit = (a: Box, b: Box, m = 0) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
 
 export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken: Box[]; avoidWalls?: Box[]; fontSize?: number; allowSidesAndBelow?: boolean }): PlacedArea[] {
@@ -72,23 +76,29 @@ export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken
   const order = [...items].sort((a, b) => (b.cluster[2] - b.cluster[0]) * (b.cluster[3] - b.cluster[1]) - (a.cluster[2] - a.cluster[0]) * (a.cluster[3] - a.cluster[1]) || (a.id < b.id ? -1 : 1));
   for (const it of order) {
     const [w, h] = it.size ?? [areaLabelWidth(it.text, f), line];
-    if (it.floor && it.floor.length > 0) {
-      const ay = it.anchorY ?? h / 2;
-      const own = it.own ?? [];
-      const others = walls.filter((wb) => !own.some((ob) => ob[0] === wb[0] && ob[1] === wb[1] && ob[2] === wb[2] && ob[3] === wb[3]));
-      const boxes = floorSpots(it.floor).flatMap(([x, y]): Box[] => {
-        const box: Box = [x - w / 2, y - ay, x + w / 2, y - ay + h];
-        const inside = box[0] >= o.bounds[0] && box[2] <= o.bounds[2] && box[1] >= o.bounds[1] && box[3] <= o.bounds[3];
-        return inside && !taken.some((t) => hit(t, box, GAP)) ? [box] : [];
-      });
-      // On open floor if there is any; else over the section's own walls (never another's).
-      const box = boxes.find((b) => !walls.some((wb) => hit(wb, b, 2))) ?? boxes.find((b) => !others.some((wb) => hit(wb, b, 2))) ?? null;
-      if (box) {
-        taken.push(box);
-        out.push({ id: it.id, text: it.text, box, x: box[0], y: box[3] - Math.round(f * 0.3) });
-        continue;
+    const put = (box: Box, scale = 1) => {
+      taken.push(box);
+      out.push({ id: it.id, text: it.text, box, x: box[0], y: box[3] - Math.round(f * 0.3), scale });
+    };
+    const inBounds = (b: Box) => b[0] >= o.bounds[0] && b[2] <= o.bounds[2] && b[1] >= o.bounds[1] && b[3] <= o.bounds[3];
+    const own = it.own ?? [];
+    const others = walls.filter((wb) => !own.some((ob) => ob[0] === wb[0] && ob[1] === wb[1] && ob[2] === wb[2] && ob[3] === wb[3]));
+    const ay = it.anchorY ?? h / 2;
+    const onFloor = it.floor && it.floor.length > 0 ? floorSpots(it.floor) : [];
+    const floorBoxes = (sc: number): Box[] => onFloor.map(([x, y]): Box => [x - (w * sc) / 2, y - ay * sc, x + (w * sc) / 2, y - ay * sc + h * sc]).filter(inBounds);
+    if (onFloor.length > 0) {
+      // A clear spot on its own floor; else over its own walls; then the same two, smaller. Never over another section's walls.
+      let placed = false;
+      for (const sc of [1, CROWDED_SCALE]) {
+        const boxes = floorBoxes(sc).filter((b) => !taken.some((t) => hit(t, b, GAP)));
+        const box = boxes.find((b) => !walls.some((wb) => hit(wb, b, 2))) ?? boxes.find((b) => !others.some((wb) => hit(wb, b, 2)));
+        if (box) {
+          put(box, sc);
+          placed = true;
+          break;
+        }
       }
-      // No room on its own floor: the nearest air around the section, still never over another section's walls.
+      if (placed) continue;
     }
     const cx = (it.cluster[0] + it.cluster[2]) / 2;
     const cy = (it.cluster[1] + it.cluster[3]) / 2;
@@ -117,8 +127,15 @@ export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken
     const clear = spots.map(valid).find((b) => b && !walls.some((wb) => hit(wb, b, 2))) ?? null;
     const box = clear ?? (it.size && !it.floor?.length ? spots.map(valid).find(Boolean) ?? null : null);
     if (box) {
-      taken.push(box);
-      out.push({ id: it.id, text: it.text, box, x: box[0], y: box[3] - Math.round(f * 0.3) });
+      put(box);
+    } else if (it.size) {
+      // Last resort: a section always gets its badge. The small one, where it covers the least of other sections' walls.
+      const sc = CROWDED_SCALE;
+      const small = (x: number, bottom: number): Box => [x - (w * sc) / 2, bottom - h * sc, x + (w * sc) / 2, bottom];
+      const cands = [...floorBoxes(sc), ...spots.map(([x, bottom]) => small(x, bottom)).filter(inBounds)];
+      const cost = (b: Box) => others.reduce((n, wb) => n + overlap(wb, b), 0) + (taken.some((t) => hit(t, b, GAP)) ? 1e6 : 0);
+      const best = cands.reduce<Box | null>((m, b) => (!m || cost(b) < cost(m) ? b : m), null);
+      if (best) put(best, sc);
     }
   }
   return out;

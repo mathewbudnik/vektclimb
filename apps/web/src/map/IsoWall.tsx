@@ -50,6 +50,8 @@ type Props = {
   view?: MapView;
   /** The Crew Map's walls: outline and paper, no territory ink. The prize there is the section floor. */
   plain?: boolean;
+  /** The map's selected wall: its top prints citron. Stack's planes lift walls too, and are not selections. */
+  selected?: boolean;
 };
 
 /** Selection: the lifted wall's top, and the picked climb's ring. Never indigo, which only ever means you or your crew. */
@@ -75,7 +77,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, selected = false }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -168,8 +170,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
           ) : f.cap ? (
             <g key={f.key} data-fk={f.key} display={f.hidden ? 'none' : undefined}>
               <PrintTop face={f} top={inks.top} edge={edge} hex={blend?.a} />
-              {mode === 'lift' && <polygon data-selected-top points={pts(f)} fill={CITRON} />}
-              {mode === 'lift' && <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
+              {selected && <polygon data-selected-top points={pts(f)} fill={CITRON} />}
+              {selected && <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
             </g>
           ) : (
             <g key={f.key} data-fk={f.key} data-ink={blend ? undefined : inks.faces} display={f.hidden ? 'none' : undefined}>

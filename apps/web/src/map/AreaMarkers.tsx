@@ -3,7 +3,7 @@
 // one is ringed in citron. Under the circle: the section's name, then one line ("Low Tide holds", "Contested", "Open").
 import { iconPaths } from '../design/icons';
 import { CITRON } from './IsoWall';
-import { badgeLine, type SectionBadge } from './crewMapView';
+import { badgeAriaLabel, badgeLine, type SectionBadge } from './crewMapView';
 import type { Box } from './model';
 
 export const BADGE = 30;
@@ -24,7 +24,7 @@ export function markerSize(b: SectionBadge): [number, number] {
   return [Math.ceil(w), TOP + BADGE + GAP + Math.round(NAME_PX * 1.3) + Math.round(LINE_PX * 1.3)];
 }
 
-export type PlacedBadge = { id: string; box: Box; badge: SectionBadge };
+export type PlacedBadge = { id: string; box: Box; badge: SectionBadge; /** 1, or the shrink a crowded badge took. */ scale: number };
 
 const SWORD = iconPaths('sword').line;
 const SWORD_PX = 21;
@@ -37,11 +37,11 @@ function Sword({ ink, flip }: { ink: string; flip: boolean }) {
   );
 }
 
-export function AreaMarkers({ markers, selected, dimAll }: { markers: PlacedBadge[]; selected: string | null; dimAll: boolean }) {
+export function AreaMarkers({ markers, selected, dimAll, onActivate }: { markers: PlacedBadge[]; selected: string | null; dimAll: boolean; onActivate?: (id: string) => void }) {
   const r = BADGE / 2;
   return (
-    <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible" data-area-markers>
-      {markers.map(({ id, box, badge: b }) => {
+    <svg className="absolute inset-0 size-full overflow-visible" data-area-markers>
+      {markers.map(({ id, box, badge: b, scale }) => {
         const dim = dimAll || (selected !== null && selected !== id);
         const cx = (box[0] + box[2]) / 2;
         const cy = box[1] + TOP + r;
@@ -54,15 +54,27 @@ export function AreaMarkers({ markers, selected, dimAll }: { markers: PlacedBadg
           <g
             key={id}
             data-area-id={id}
+            role="button"
+            tabIndex={0}
+            aria-label={badgeAriaLabel(b)}
+            aria-pressed={selected === id}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              e.stopPropagation();
+              onActivate?.(id);
+            }}
+            transform={scale === 1 ? undefined : `translate(${(box[0] + box[2]) / 2} ${box[1]}) scale(${scale}) translate(${-(box[0] + box[2]) / 2} ${-box[1]})`}
             data-badge-state={b.line}
             data-ink={b.ink ?? undefined}
             data-challenger-ink={b.challengerInk ?? undefined}
             opacity={dim ? 0.3 : 1}
-            className="pointer-events-auto cursor-pointer"
+            className="area-badge pointer-events-auto cursor-pointer"
             style={{ transition: 'opacity var(--fade-ms) linear' }}
           >
             {/* Invisible touch target over the whole badge, at least 44 px wide. */}
             <rect x={Math.min(box[0], cx - 22)} y={box[1]} width={Math.max(box[2] - box[0], 44)} height={box[3] - box[1]} fill="transparent" />
+            <circle data-focus-ring cx={cx} cy={cy} r={r + 6} fill="none" stroke="var(--fg)" strokeWidth={2} strokeDasharray="4 3" />
             {selected === id && <circle data-selected-ring cx={cx} cy={cy} r={r + 4} fill="none" stroke={CITRON} strokeWidth={3} />}
             <circle cx={cx} cy={cy} r={r + 2.5} fill="var(--bg)" />
             {b.ink === null ? (

@@ -1,7 +1,7 @@
 import type { CrewMapDTO, LayerStateDTO, TerritoryState } from '@vekt/shared';
 import { defaultInk, inkHex } from '@vekt/shared';
 import { describe, expect, test } from 'vitest';
-import { badgeLine, crewHeader, crewLegend, individualHeader, sectionBadge, sectionInk } from './crewMapView';
+import { badgeAriaLabel, badgeLine, crewHeader, crewLegend, individualHeader, sectionBadge, sectionInk } from './crewMapView';
 
 type Sides = TerritoryState['sides'];
 const sides: Sides = {
@@ -71,4 +71,9 @@ test('the line under a badge name', () => {
   expect(badgeLine(sectionBadge(section({ regionId: 'r', holder: 'c2' }), 'c1', sides))).toBe('Low Tide holds');
   expect(badgeLine(sectionBadge(fight, 'c1', sides))).toBe('Contested');
   expect(badgeLine(sectionBadge(open, 'c1', sides))).toBe('Open');
+});
+test('a badge reads aloud as a section and its state', () => {
+  expect(badgeAriaLabel(sectionBadge({ ...fight, name: 'Arch' }, 'c1', sides))).toBe('Arch section, contested, Granite and Low Tide');
+  expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Zones 6–12', holder: 'c1' }), 'c2', sides))).toBe('Zones 6–12 section, Granite holds');
+  expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Zones 4–5' }), 'c2', sides))).toBe('Zones 4–5 section, open');
 });

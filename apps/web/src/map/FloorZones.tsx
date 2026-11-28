@@ -15,6 +15,8 @@ const ZONE_FILL: Record<'c' | 'v' | 'both', string> = {
 /** A section floor's ink on the Crew Map: the holder's, plus the challenger's when the section is contested. */
 export type FloorFill = { ink: string; challengerInk?: string };
 
+/** A section's floor is mostly hidden under its own walls: its ink also shows this far (screen px) outside the footprint. */
+export const FLOOR_OUTSET = 6;
 const GRID = 3;
 const DOT = 1.15;
 const hexKey = (hex: string) => hex.replace(/[^0-9a-z]/gi, '');
@@ -79,6 +81,8 @@ export function FloorZones({
           const style = { opacity: e === 'muted' ? mutedOpacity(dimmed) : 1, transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms` };
           return (
             <g key={w.id} data-zone-of={w.id} data-emphasis={e} data-floor-ink={f.ink} data-floor-challenger={f.challengerInk} style={style}>
+              {/* The outset: a wide stroke of the ink, so a floor the walls cover still shows its holder around them. */}
+              <polygon data-floor-outset points={pts} fill="none" stroke={f.challengerInk ? `url(#${floorBlendId(w.regionId!)})` : f.ink} strokeOpacity={0.45} strokeWidth={FLOOR_OUTSET * 2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               {f.challengerInk ? (
                 <polygon points={pts} fill={`url(#${floorBlendId(w.regionId!)})`} fillOpacity={0.5} />
               ) : (

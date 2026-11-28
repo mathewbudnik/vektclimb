@@ -20,6 +20,8 @@ export type SectionBadge = {
   name: string;
   /** The holding crew's name: the line "<holder> holds". Null for an open section. */
   holder: string | null;
+  /** The challenging crew's name when contested. */
+  challenger: string | null;
   /** `holds` reads "<name> holds"; the other two read as they are. */
   line: 'holds' | 'Contested' | 'Open';
   ink: string | null;
@@ -31,12 +33,17 @@ export function sectionBadge(s: Section, viewerSide: string | null, sides: Sides
   const ink = sectionInk(s.holder, viewerSide, sides);
   const challengerInk = s.contested ? sectionInk(s.challenger, viewerSide, sides) : null;
   const holder = s.holder === null ? null : (sides[s.holder]?.name ?? 'A crew');
-  if (s.holder === null) return { initials: null, name, holder, line: 'Open', ink: null, challengerInk };
-  return { initials: initials(holder!), name, holder, line: s.contested ? 'Contested' : 'holds', ink, challengerInk };
+  const challenger = s.contested && s.challenger ? (sides[s.challenger]?.name ?? 'A crew') : null;
+  if (s.holder === null) return { initials: null, name, holder, challenger, line: 'Open', ink: null, challengerInk };
+  return { initials: initials(holder!), name, holder, challenger, line: s.contested ? 'Contested' : 'holds', ink, challengerInk };
 }
 
 /** The one line under a badge's name: "Low Tide holds", "Contested" or "Open". */
 export const badgeLine = (b: SectionBadge): string => (b.line === 'holds' ? `${b.holder} holds` : b.line);
+
+/** What a screen reader says for a badge: "Arch section, contested, Low Tide and Granite". */
+export const badgeAriaLabel = (b: SectionBadge): string =>
+  b.line === 'Contested' ? `${b.name} section, contested, ${[b.holder, b.challenger].filter(Boolean).join(' and ')}` : b.line === 'holds' ? `${b.name} section, ${b.holder} holds` : `${b.name} section, open`;
 
 const heldBy = (map: CrewMapDTO, side: string) => map.sections.filter((s) => s.holder === side).length;
 

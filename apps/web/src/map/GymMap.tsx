@@ -694,7 +694,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       }];
     });
     const cover = selectedWallId ? [sheetRect(size)] : sheetUp ? [gymSheetRect(size)] : [];
-    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], avoidWalls: wallBoxes.map((b) => b.box), allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, badge: byId.get(p.id)! }));
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], avoidWalls: wallBoxes.map((b) => b.box), allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, badge: byId.get(p.id)!, scale: p.scale }));
   }, [tv, view, committed, size, turning, crewMap, sides, viewer, areaWalls, angle, labels, bountyMarkers, selectedWallId, sheetUp, placed]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
@@ -952,6 +952,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     tier={tier}
                     layer={layerFor(liftWall.id)}
                     mode="lift"
+                    selected
                     pickedClimbId={pickedClimbId}
                     flood={rx.flood.includes(liftWall.id)}
                     view={view}
@@ -963,7 +964,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             </svg>
             <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
-            <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} />
+            <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
             {payoffWall && payoff && (
               <Payoff
