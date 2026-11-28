@@ -1453,8 +1453,20 @@ test('wide: tapping an area name with a wall sheet open glides to the area, and 
   const onWallOut = await stageView(page);
   const labels = page.locator('[data-area-markers] [data-area-id]');
   await expect(labels.first()).toBeAttached();
-  const id = (await labels.first().getAttribute('data-area-id'))!;
-  const b = (await labels.first().locator('[data-marker-name]').boundingBox())!;
+  // The first area name the map's controls don't cover: a tap on a covered one lands on the controls.
+  let id = '';
+  let b = { x: 0, y: 0, width: 0, height: 0 };
+  for (const label of await labels.all()) {
+    const box = await label.locator('[data-marker-name]').boundingBox();
+    if (!box) continue;
+    const open = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('[data-area-markers]')), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    if (open) {
+      id = (await label.getAttribute('data-area-id'))!;
+      b = box;
+      break;
+    }
+  }
+  expect(id).not.toBe('');
   await startRecording(page);
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await page.waitForTimeout(900);
@@ -1577,7 +1589,7 @@ test.describe('individual view', () => {
     await expect(page).toHaveURL(/view=individual/);
     await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
     const key = page.locator('[data-individual-key]');
-    await expect(key).toContainText('Climbers on this tier');
+    await expect(key.getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
     await expect(key).toContainText('Ada');
     await expect(key).toContainText('Bo');
     await page.getByRole('radio', { name: 'Crew' }).click();

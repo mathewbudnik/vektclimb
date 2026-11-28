@@ -23,8 +23,8 @@ export function gymSheetRect([w, h]: [number, number]): Box {
 }
 
 /** The part of the map the gym and area sheets leave visible (minus the tier selector strip). */
-export function gymFreeRect([w, h]: [number, number]): Box {
-  return isWide() ? [0, 64, w - PANEL_W, h - 40] : [0, 64, w, h * (1 - GYM_SHEET_FRAC)];
+export function gymFreeRect([w, h]: [number, number], top = 64): Box {
+  return isWide() ? [0, top, w - PANEL_W, h - 40] : [0, top, w, h * (1 - GYM_SHEET_FRAC)];
 }
 
 /** Walls held and walls in all, across areas: the numbers behind the Individual Map's band line. */

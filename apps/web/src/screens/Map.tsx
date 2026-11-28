@@ -104,6 +104,15 @@ export function MapScreen() {
     [live.territory, crew.data, reported, me.data],
   );
   const [tier, setTier] = useState<TierName>('BASE'); // until sign-in places the player
+  // How low the map's controls reach, so a tapped wall is framed below them, never under them.
+  // A callback ref: the controls mount after the map's first data, not with the screen.
+  const [hudBottom, setHudBottom] = useState(0);
+  const hudRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHudBottom(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Open on the player's own tier once we know it; after that the pills are theirs to change.
   const placed = useRef(false);
   const myTier = me.data?.tier.tier;
@@ -413,8 +422,9 @@ export function MapScreen() {
           bounties={view === 'individual' ? myBounties : undefined}
           view={view}
           crewMap={live.territory?.crewMap}
+          hudBottom={hudBottom}
         />
-        <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
+        <div ref={hudRef} className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="flex flex-col gap-2 lg:max-w-[680px]">
             {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
             {view === 'individual' && (
@@ -422,32 +432,31 @@ export function MapScreen() {
                 <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
               </div>
             )}
-            <div className="pointer-events-auto self-start">
-              <ViewSwitch view={view} onChange={setView} />
-            </div>
-            {view === 'crew' && (
-              <>
-                <div className="pointer-events-auto self-start">
+            {/* The switch and the one-line status share a row, so the map keeps the top of the screen. */}
+            <div className="flex flex-wrap items-center gap-2 pr-12">
+              <div className="pointer-events-auto">
+                <ViewSwitch view={view} onChange={setView} />
+              </div>
+              {view === 'crew' && (
+                <div className="pointer-events-auto">
                   <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />
                 </div>
-                {crewMap && (
-                  <div className="pointer-events-auto self-start">
-                    <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
-                  </div>
-                )}
-              </>
+              )}
+              {view === 'individual' && viewer.userId && (
+                <div className="pointer-events-auto">
+                  <MapHeader text={individualHeader(layers, viewer.userId, tier)} />
+                </div>
+              )}
+            </div>
+            {view === 'crew' && crewMap && (
+              <div className="pointer-events-auto self-start">
+                <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
+              </div>
             )}
             {view === 'individual' && (
-              <>
-                {viewer.userId && (
-                  <div className="pointer-events-auto self-start">
-                    <MapHeader text={individualHeader(layers, viewer.userId, tier)} />
-                  </div>
-                )}
-                <div className="pointer-events-auto self-start">
-                  <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} />
-                </div>
-              </>
+              <div className="pointer-events-auto self-start">
+                <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} />
+              </div>
             )}
           </div>
         </div>

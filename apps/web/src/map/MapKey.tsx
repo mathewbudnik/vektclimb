@@ -9,11 +9,10 @@ const COBALT = 'var(--ink-cobalt)';
 // Red is never a crew colour: the key's second ink is a palette ink (Teal).
 const RIVAL = '#00838A';
 
-type Swatch = 'ink' | 'dots' | 'swords' | 'badge' | 'pin' | 'citron' | 'bounty';
+type Swatch = 'ink' | 'dots' | 'swords' | 'badge' | 'pin' | 'citron' | 'trophy' | 'flash';
 
 /** One small picture per signal, 32 px square, drawn with the map's own inks. */
 function SwatchArt({ kind }: { kind: Swatch }) {
-  const trophy = iconPaths('trophy');
   return (
     <svg viewBox="-16 -16 32 32" className="size-8 shrink-0" aria-hidden="true">
       {kind === 'ink' && (
@@ -52,10 +51,10 @@ function SwatchArt({ kind }: { kind: Swatch }) {
         </>
       )}
       {kind === 'citron' && <circle r={11} fill={CITRON} />}
-      {kind === 'bounty' && (
+      {(kind === 'trophy' || kind === 'flash') && (
         <g transform="translate(-10 -10) scale(0.078)" fill="var(--indigo)">
-          <path d={trophy.fill} opacity={0.25} />
-          <path d={trophy.line} />
+          <path d={iconPaths(kind).fill} opacity={0.25} />
+          <path d={iconPaths(kind).line} />
         </g>
       )}
     </svg>
@@ -70,7 +69,8 @@ export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: s
     { swatch: 'swords', title: 'Two inks and swords', text: 'someone is within one send of taking it' },
     { swatch: 'pin', title: 'Pins', text: 'the climbs, in their hold colour' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
-    { swatch: 'bounty', title: 'Bounty', text: 'a wall worth extra XP this week' },
+    { swatch: 'trophy', title: 'Trophy bounty', text: 'hold the wall at Monday\'s close for extra XP' },
+    { swatch: 'flash', title: 'Lightning bounty', text: 'send the marked climb for extra XP' },
   ],
   crew: [
     { swatch: 'ink', title: 'Floor ink', text: 'the crew holding that section' },

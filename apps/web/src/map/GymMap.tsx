@@ -76,6 +76,8 @@ type Props = {
   view?: MapView;
   /** The Crew Map's sections. While it is missing the Crew Map has no floors or badges. */
   crewMap?: CrewMapDTO;
+  /** How far down the screen the map's own controls reach, in px from the map's top. */
+  hudBottom?: number;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -270,7 +272,9 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0 }: Props) {
+  /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
+  const top = Math.max(64, hudBottom + 8);
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const view: MapView = tv ? 'crew' : viewProp;
   const reduced = useReducedMotion() ?? false;
@@ -460,13 +464,13 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         worlds.set(a, (world = worldAt(payload.walls, { angle: a })));
       }
       if (selectedNow.current && size && minK > 0) {
-        const [fx0, fy0, fx1, fy1] = wallNow.current ? freeRect(size) : gymFreeRect(size);
+        const [fx0, fy0, fx1, fy1] = wallNow.current ? freeRect(size, top) : gymFreeRect(size, top);
         const cover: Pt = [size[0] / 2 - (fx0 + fx1) / 2, size[1] / 2 - (fy0 + fy1) / 2];
         world = [world[0] + Math.min(0, cover[0]) / minK, world[1] + Math.min(0, cover[1]) / minK, world[2] + Math.max(0, cover[0]) / minK, world[3] + Math.max(0, cover[1]) / minK];
       }
       return { world, min: minK };
     };
-  }, [payload, minK, size]);
+  }, [payload, minK, size, top]);
 
   const { handle, resetAngle, bind } = useCamera({
     viewportRef,
@@ -593,7 +597,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       return;
     }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
-    const target = wall && size ? frame([wall], freeRect(size)) : null;
+    const target = wall && size ? frame([wall], freeRect(size, top)) : null;
     if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
     // Only on selection change, or when the map first gets its size (a push link selects the wall before the
     // map has measured itself); later pans are the player's.
@@ -614,14 +618,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     if (selectedWallId) {
       // The wall's glide wins, unless the area is what just changed: then the area is where the player is headed.
       if (areaChanged && selectedAreaId) {
-        const target = frame(areaWalls.get(selectedAreaId) ?? [], freeRect(size));
+        const target = frame(areaWalls.get(selectedAreaId) ?? [], freeRect(size, top));
         if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
       }
       return;
     }
     if (selectedAreaId) {
       if (!areaChanged && !wallBefore) return;
-      const target = frame(areaWalls.get(selectedAreaId) ?? [], gymFreeRect(size));
+      const target = frame(areaWalls.get(selectedAreaId) ?? [], gymFreeRect(size, top));
       if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
     } else if (was && areaChanged) {
       const angle = handle.get().angle;
