@@ -32,6 +32,7 @@ export function individualInks(layer: LayerStateDTO | undefined, viewer: Viewer)
   if (!layer) return null;
   const you: Viewer = viewer.tv ? { ...viewer, userId: null } : viewer;
   const { holder, standings } = layer;
+  if (!holder && !layer.contested) return null;
   const top = holder ?? standings[0];
   if (!top) return null;
   const aUser = top.userId;

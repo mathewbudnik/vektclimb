@@ -105,6 +105,10 @@ describe('individualInks', () => {
     const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink')] });
     expect(individualInks(l, { userId: 'ua', crewUserIds: new Set(), tv: true })!.a).toBe('#FF48B0');
   });
+  it('a wall nobody holds (faded standings, not contested) stays open', () => {
+    const l = layer({ standings: [st('ua', 0, 'pink'), st('ub', 0, 'sunflower')] });
+    expect(individualInks(l, outsider)).toBeNull();
+  });
   it('no holder and no standings is null', () => {
     expect(individualInks(layer({}), outsider)).toBeNull();
     expect(individualInks(undefined, outsider)).toBeNull();
