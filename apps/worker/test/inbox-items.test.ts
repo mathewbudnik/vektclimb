@@ -100,4 +100,14 @@ describe('inboxItems', () => {
       ['new_set', 'sst', null, false, 'New set on The Arch'],
     ]);
   });
+
+  it('uses unit names passed in instead of loading them', async () => {
+    const me = await player('Mat');
+    const ana = await player('Ana');
+    lost(me.id, ana.id, NOW - HOUR);
+    const got = await inboxItems(f.env.DB, me.id, {
+      since: SINCE, now: NOW, selectedGym: 'sst', leagueGyms: 'all', limit: 50, unitNames: new Map([['w1', 'Passed Wall']]),
+    });
+    expect(got.map((i) => i.title)).toEqual(['Ana took Passed Wall']);
+  });
 });

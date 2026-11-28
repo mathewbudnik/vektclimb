@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { disablePush, enablePush } from './usePush';
+import { disablePush, enablePush, releasePush, syncSubscription } from './usePush';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const KEY = 'BAECAwQ'; // base64url of bytes 4,1,2,3,4
 
@@ -40,6 +43,19 @@ describe('enablePush / disablePush', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('enable drops the browser subscription when the server refuses it', async () => {
+    const { pushManager, fetch } = stubBrowser();
+    const unsubscribe = vi.fn(async () => true);
+    pushManager.subscribe.mockResolvedValueOnce({
+      endpoint: 'https://push.example/abc',
+      toJSON: () => ({ endpoint: 'https://push.example/abc', keys: { p256dh: 'P', auth: 'A' } }),
+      unsubscribe,
+    } as never);
+    fetch.mockImplementation(async (url: string) => new Response(url === '/api/push/key' ? JSON.stringify({ publicKey: KEY }) : '{}', { status: url === '/api/push/key' ? 200 : 500 }));
+    await expect(enablePush()).rejects.toThrow();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
   it('disable unsubscribes and posts the endpoint', async () => {
     const unsubscribe = vi.fn(async () => true);
     const { fetch } = stubBrowser({ endpoint: 'https://push.example/old', unsubscribe });
@@ -48,5 +64,61 @@ describe('enablePush / disablePush', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/push/unsubscribe');
     expect(JSON.parse(init.body as string)).toEqual({ endpoint: 'https://push.example/old' });
+  });
+});
+
+describe('syncSubscription', () => {
+  const held = () => ({
+    endpoint: 'https://push.example/held',
+    toJSON: () => ({ endpoint: 'https://push.example/held', keys: { p256dh: 'P', auth: 'A' } }),
+    unsubscribe: vi.fn(async () => true),
+  });
+
+  it('re-posts a held subscription so it belongs to whoever is signed in now', async () => {
+    const { fetch } = stubBrowser(held());
+    expect(await syncSubscription()).toBe(true);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/push/subscribe');
+    expect(JSON.parse(init.body as string)).toEqual({ endpoint: 'https://push.example/held', keys: { p256dh: 'P', auth: 'A' } });
+  });
+
+  it('is not on when the re-post fails', async () => {
+    const { fetch } = stubBrowser(held());
+    fetch.mockImplementation(async () => new Response('{}', { status: 500 }));
+    expect(await syncSubscription()).toBe(false);
+  });
+
+  it('is not on and posts nothing without a subscription', async () => {
+    const { fetch } = stubBrowser(null);
+    expect(await syncSubscription()).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('releasePush (before sign-out)', () => {
+  it('unsubscribes this device and tells the server', async () => {
+    const unsubscribe = vi.fn(async () => true);
+    const { pushManager, fetch } = stubBrowser({ endpoint: 'https://push.example/old', unsubscribe });
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ pushManager }) } });
+    await releasePush();
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(fetch.mock.calls[0]![0]).toBe('/api/push/unsubscribe');
+  });
+
+  it('returns at once with no service worker registered', async () => {
+    const { fetch } = stubBrowser();
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => undefined } });
+    await releasePush();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('gives up after a few seconds instead of holding sign-out', async () => {
+    vi.useFakeTimers();
+    const { pushManager, fetch } = stubBrowser({ endpoint: 'https://push.example/old', unsubscribe: async () => true });
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ pushManager }) } });
+    fetch.mockImplementation(() => new Promise<Response>(() => {}));
+    const done = releasePush();
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(done).resolves.toBeUndefined();
   });
 });

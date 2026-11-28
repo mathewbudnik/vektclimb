@@ -1,4 +1,4 @@
-// Settings: change your display name, hide it from strangers, download everything VEKT stores about you, or delete it.
+// Settings: change your display name, hide it from strangers, choose your pushes, download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { Icon } from '../design/icons';
 import { INBOX_KEY } from '../inbox/useInbox';
+import { NotificationSettings } from '../push/NotificationSettings';
 import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
@@ -268,6 +269,9 @@ export function SettingsScreen() {
         <Section title="Privacy">
           <PrivacyToggle showName={me.data.showName} />
           <BlockedList />
+        </Section>
+        <Section title="Notifications">
+          <NotificationSettings prefs={me.data.push} />
         </Section>
         <Section title="Your data">
           <Download />

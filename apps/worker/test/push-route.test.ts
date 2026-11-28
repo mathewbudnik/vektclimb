@@ -35,7 +35,7 @@ async function player(name: string) {
 }
 type P = Awaited<ReturnType<typeof player>>;
 
-const device = (n: number) => ({ endpoint: `https://push.example.com/send/${n}`, keys: { p256dh: `p256-${n}`, auth: `auth-${n}` } });
+const device = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: `p256-${n}`, auth: `auth-${n}` } });
 const subscribe = (p: P, n: number) => call('POST', '/api/push/subscribe', device(n), p.cookie);
 const unsubscribe = (p: P, n: number) => call('POST', '/api/push/unsubscribe', { endpoint: device(n).endpoint }, p.cookie);
 const rows = () =>
@@ -102,7 +102,7 @@ describe('/api/push', () => {
   it('subscribe rejects a non-https endpoint with 400', async () => {
     const a = await player('Ada');
     const bad = [
-      { ...device(1), endpoint: 'http://push.example.com/send/1' },
+      { ...device(1), endpoint: 'http://fcm.googleapis.com/fcm/send/1' },
       { ...device(1), endpoint: 'not a url' },
       { endpoint: device(1).endpoint },
       { ...device(1), keys: { p256dh: '', auth: 'x' } },
@@ -127,5 +127,52 @@ describe('/api/push', () => {
     await unsubscribe(a, 2);
     await subscribe(a, 3);
     expect(baseline(a)).toBeNull();
+  });
+
+  it('the 11th device evicts the oldest', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await subscribe(b, 99);
+    for (let n = 1; n <= 10; n++) {
+      vi.setSystemTime(NOW + n * 1000);
+      expect((await subscribe(a, n)).status).toBe(200);
+    }
+    // Re-subscribing a device it already has never evicts.
+    vi.setSystemTime(NOW + 11_000);
+    await subscribe(a, 5);
+    expect((await me(a)).push.devices).toBe(10);
+    vi.setSystemTime(NOW + 12_000);
+    await subscribe(a, 11);
+    expect((await me(a)).push.devices).toBe(10);
+    const mine = rows().filter((r) => r.user_id === a.id).map((r) => r.endpoint);
+    expect(mine).not.toContain(device(1).endpoint);
+    expect(mine).toContain(device(11).endpoint);
+    expect(mine).toContain(device(2).endpoint);
+    // Someone else's device is untouched.
+    expect((await me(b)).push.devices).toBe(1);
+  });
+
+  it('accepts each push service family and rejects any other host with 400', async () => {
+    const a = await player('Ada');
+    const good = [
+      'https://fcm.googleapis.com/fcm/send/x',
+      'https://updates.push.services.mozilla.com/wpush/v2/x',
+      'https://web.push.apple.com/x',
+      'https://wns2-by3p.notify.windows.com/w/?token=x',
+    ];
+    for (const endpoint of good) {
+      expect((await call('POST', '/api/push/subscribe', { ...device(1), endpoint }, a.cookie)).status).toBe(200);
+    }
+    const bad = [
+      'https://push.example.com/send/1',
+      'https://evil.com/fcm.googleapis.com',
+      'https://push.apple.com.evil.com/x',
+      'https://notpush.apple.com/x',
+      'http://web.push.apple.com/x',
+    ];
+    for (const endpoint of bad) {
+      expect((await call('POST', '/api/push/subscribe', { ...device(1), endpoint }, a.cookie)).status).toBe(400);
+    }
+    expect(rows()).toHaveLength(4);
   });
 });
