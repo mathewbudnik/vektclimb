@@ -22,6 +22,21 @@ describe('composePushes', () => {
     }]);
   });
 
+  it('one taken wall opens its sheet: /?gym=sst&wall=<id>', () => {
+    const items = [item({ id: 'lost:1', kind: 'wall_taken', title: 'Ana took The Arch', wallId: 'w1', hasTaker: true })];
+    expect(composePushes(items, { gymNames })[0]!.payload.url).toBe('/?gym=sst&wall=w1');
+  });
+
+  it('several taken walls open the map without a sheet', () => {
+    const items = ['w1', 'w2', 'w3'].map((wallId, n) => item({ id: `lost:${n}`, kind: 'wall_taken', title: 'Ana took a wall', wallId, hasTaker: true }));
+    expect(composePushes(items, { gymNames })[0]!.payload.url).toBe('/?gym=sst');
+  });
+
+  it('a wall id is URL-encoded', () => {
+    const items = [item({ id: 'lost:1', kind: 'wall_taken', title: 'Ana took The Arch', wallId: 'a b&c', hasTaker: true })];
+    expect(composePushes(items, { gymNames })[0]!.payload.url).toBe('/?gym=sst&wall=a%20b%26c');
+  });
+
   it('two new sets at one gym read "2 new sets at Silver Street"', () => {
     const items = [
       item({ id: 'set:1', kind: 'new_set', title: 'New set on The Arch' }),
