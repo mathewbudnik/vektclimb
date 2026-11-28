@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { GymPayload } from '@vekt/shared';
 import { ME, mockProfile } from './profile.fixture';
+import { waitForMapReady } from './ready';
 
 // Settings → Notifications. The API is mocked, and so are the browser's push pieces (service worker, PushManager, Notification).
 
@@ -171,6 +174,52 @@ test.describe('on an iPhone in Safari', () => {
     await expect(page.getByText('Tap Share, then Add to Home Screen. Open VEKT from there to turn on notifications.')).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Push notifications' })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-notifications-iphone.png`), fullPage: true });
+    expect(errors).toEqual([]);
+  });
+});
+
+// A push about one taken wall opens the map at /?gym=sst&wall=<id>.
+test.describe('?wall= on the map', () => {
+  const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
+  const wall = (JSON.parse(fixture) as GymPayload).walls.find((w) => w.name === 'Arch')!;
+
+  async function serveMap(page: Page) {
+    await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
+    await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: [], asOf: Date.now() })));
+    await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
+    await mockProfile(page, ME);
+    await page.route('**/api/recap', (r) => r.fulfill(json({ items: [] })));
+    await page.route('**/api/replay**', (r) => r.fulfill(json({ events: [] })));
+    await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
+    await page.route('**/api/reports/mine', (r) => r.fulfill(json({ items: [] })));
+    await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
+    await page.route('**/api/me/inbox?gym=*', (r) => r.fulfill(json({ items: [], unread: 0 })));
+  }
+
+  test("?wall= opens that wall's sheet once and leaves the URL", async ({ page }) => {
+    const errors = watchErrors(page);
+    await serveMap(page);
+    await page.goto(`/?gym=sst&wall=${encodeURIComponent(wall.id)}`);
+    const sheet = page.getByRole('dialog', { name: wall.name });
+    await expect(sheet.getByRole('heading', { name: wall.name })).toBeVisible();
+    await expect.poll(() => page.url()).not.toContain('wall=');
+    expect(page.url()).toContain('gym=sst');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.reload();
+    await waitForMapReady(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('an unknown ?wall= opens the map with nothing selected', async ({ page }) => {
+    const errors = watchErrors(page);
+    await serveMap(page);
+    await page.goto('/?gym=sst&wall=no-such-wall');
+    await waitForMapReady(page);
+    await expect.poll(() => page.url()).not.toContain('wall=');
+    expect(page.url()).toContain('gym=sst');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

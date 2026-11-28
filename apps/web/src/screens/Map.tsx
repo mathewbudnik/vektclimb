@@ -2,6 +2,7 @@ import type { GymPayload, GymSlug } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
@@ -18,6 +19,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
+import { wallFromSearch, withoutWallParam } from '../map/wallParam';
 import { areaLine, bandPhrase, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
@@ -88,6 +90,15 @@ export function MapScreen() {
     setTier(myTier);
   }, [myTier]);
   const [selected, setSelected] = useState<string | null>(null);
+  // A push about one wall opens the map at `?wall=<id>`: open that wall's sheet once, then take the param off the URL.
+  const router = useRouter();
+  const wallParam = useRouterState({ select: (s) => wallFromSearch(s.location.search) });
+  useEffect(() => {
+    if (!wallParam || !gym.data) return;
+    if (gym.data.walls.some((w) => w.id === wallParam)) setSelected(wallParam);
+    const { pathname, search } = router.state.location;
+    void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
+  }, [wallParam, gym.data, router]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
   const [area, setAreaState] = useState<string | null>(null);
   // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
