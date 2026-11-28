@@ -34,7 +34,7 @@ import {
 import { freeRect, sheetRect } from './WallSheet';
 import { MapKey } from './MapKey';
 import { AreaMarkers, markerSize, type PlacedMarker } from './AreaMarkers';
-import { BountyMarkers, type BountyMarker } from './BountyMarkers';
+import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
 import { markerFor } from './areaMarker';
 import type { Sides } from './territoryCopy';
 import { placeAreaLabels, type AreaLabelInput } from './areaPlacement';
@@ -631,6 +631,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     // layerFor reads layerOf, so listing layerOf covers it.
   }, [committed, size, walls, tier, selectedWallId, areaIds, territory, byWall, inTier, layerOf, tv, turning, viewer]);
 
+  // Bounty badges sit at each wall's label anchor, over its tag and under the area names.
+  const bountyMarkers = useMemo<BountyMarker[]>(() => {
+    if (tv || !committed || turning || !bounties?.length) return [];
+    return allWalls.flatMap((w) => {
+      const here = bounties.filter((b) => b.wallId === w.id);
+      if (here.length === 0) return [];
+      const [x, y] = toScreen(committed, w.iso.labelAnchor);
+      return [{ wallId: w.id, at: [x, y - 14] as Pt, hold: here.some((b) => b.kind === 'hold'), climb: here.some((b) => b.kind === 'climb'), sealed: here.some((b) => b.sealed && b.rewardXp === null) }];
+    });
+  }, [tv, committed, turning, bounties, allWalls]);
+
   // Area markers, after the wall tags: they keep to the free air above each cluster and give way to a tag.
   const areaMarkers = useMemo<PlacedMarker[]>(() => {
     if (tv || !committed || !size || turning || !territory) return [];
@@ -647,20 +658,9 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       return [{ id: a.regionId, text: marker.name, cluster: [x0, y0, x1, y1] as Box, size: markerSize(marker) }];
     });
     const cover = selectedWallId ? [sheetRect(size)] : sheetUp ? [gymSheetRect(size)] : [];
-    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...cover], allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, marker: byId.get(p.id)! }));
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, marker: byId.get(p.id)! }));
     // layerFor reads layerOf, so listing layerOf covers it.
-  }, [tv, committed, size, turning, territory, sides, viewer, areaWalls, layerOf, labels, selectedWallId, sheetUp]);
-
-  // Bounty badges sit at each wall's label anchor, over its tag and under the area names.
-  const bountyMarkers = useMemo<BountyMarker[]>(() => {
-    if (tv || !committed || turning || !bounties?.length) return [];
-    return allWalls.flatMap((w) => {
-      const here = bounties.filter((b) => b.wallId === w.id);
-      if (here.length === 0) return [];
-      const [x, y] = toScreen(committed, w.iso.labelAnchor);
-      return [{ wallId: w.id, at: [x, y - 14] as Pt, hold: here.some((b) => b.kind === 'hold'), climb: here.some((b) => b.kind === 'climb'), sealed: here.some((b) => b.sealed && b.rewardXp === null) }];
-    });
-  }, [tv, committed, turning, bounties, allWalls]);
+  }, [tv, committed, size, turning, territory, sides, viewer, areaWalls, layerOf, labels, bountyMarkers, selectedWallId, sheetUp]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);

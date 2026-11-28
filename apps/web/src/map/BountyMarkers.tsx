@@ -2,12 +2,19 @@
 // Phosphor duotone placeholders until the art phase: a trophy for a hold bounty, a bolt for a climb
 // bounty. It never says an amount: the numbers live on the wall sheet and the zones sheet.
 import { iconPaths } from '../design/icons';
-import type { Pt } from './model';
+import type { Box, Pt } from './model';
 
 export type BountyMarker = { wallId: string; at: Pt; hold: boolean; climb: boolean; sealed: boolean };
 
 const R = 11;
 const ICON = 13;
+
+/** The screen box a badge covers, so area labels can be placed clear of it. */
+export function bountyBox(m: BountyMarker): Box {
+  const [x, y] = m.at;
+  const half = m.hold && m.climb ? 2 * R - 3 : R;
+  return [x - half, y - R, x + half, y + R];
+}
 
 function Glyph({ name, x, y }: { name: 'trophy' | 'flash'; x: number; y: number }) {
   const p = iconPaths(name);

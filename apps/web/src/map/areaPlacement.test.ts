@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { areaLabelWidth, placeAreaLabels } from './areaPlacement';
+import { bountyBox } from './BountyMarkers';
 
 const bounds: [number, number, number, number] = [0, 0, 400, 400];
 const cluster = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y1] as [number, number, number, number];
@@ -17,6 +18,15 @@ describe('placeAreaLabels', () => {
     expect(p).toBeDefined();
     const b = p!.box;
     expect(b[0] < tag[2] && tag[0] < b[2] && b[1] < tag[3] && tag[1] < b[3]).toBe(false);
+  });
+  it('steps aside for a bounty badge on its spot', () => {
+    const [free] = placeAreaLabels([{ id: 'a', text: 'Arch', cluster: cluster(100, 200, 200, 260), size: [60, 50] }], { bounds, taken: [] });
+    const [cx, cy] = [(free!.box[0] + free!.box[2]) / 2, (free!.box[1] + free!.box[3]) / 2];
+    const badge = bountyBox({ wallId: 'w', at: [cx, cy], hold: false, climb: true, sealed: false });
+    const [p] = placeAreaLabels([{ id: 'a', text: 'Arch', cluster: cluster(100, 200, 200, 260), size: [60, 50] }], { bounds, taken: [badge] });
+    expect(p).toBeDefined();
+    const b = p!.box;
+    expect(b[0] < badge[2] && badge[0] < b[2] && b[1] < badge[3] && badge[1] < b[3]).toBe(false);
   });
   it('is dropped when nothing is free, before it would sit on a tag', () => {
     const wall: [number, number, number, number] = [0, 120, 400, 200];
