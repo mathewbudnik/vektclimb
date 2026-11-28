@@ -25,7 +25,7 @@ const OUTCOME = { up: 'Up', stay: 'Stayed', down: 'Down' } as const;
 function Grade({ grade }: { grade: GradeBadge }) {
   return (
     <span className="flex items-baseline gap-2 text-[13px]">
-      <span data-grade className="rounded-sm border border-hair-strong px-1.5 font-semibold tabular-nums">
+      <span data-grade title="Grade they send consistently" className="rounded-sm border border-hair-strong px-1.5 font-semibold tabular-nums">
         {grade.consistent == null ? 'New' : `V${grade.consistent}`}
       </span>
       {grade.hardest != null && <span className="text-fg-muted">Hardest V{grade.hardest}</span>}
@@ -131,6 +131,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
       {week === 'this' && up > 0 && next && !alone && (
         <p data-rule className="text-[15px] text-fg-muted">
           Top {up} go up to {next}
+          {down > 0 && below ? `, bottom ${down} drop to ${below}` : ''}. Ties go to whoever got there first.
         </p>
       )}
 
@@ -182,7 +183,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
                 <Row row={r} floor={floor} me={me} week={week} />
                 {me && week === 'this' && ahead && (
                   <p data-pass className="-mt-1.5 pb-2 pl-12 text-[13px] text-fg-muted">
-                    {ahead.veks - r.veks + 1} veks to pass {nameFor(ahead.userId, ahead.displayName)}
+                    {ahead.veks - r.veks + 1} {ahead.veks - r.veks + 1 === 1 ? 'vek' : 'veks'} to pass {nameFor(ahead.userId, ahead.displayName)}
                   </p>
                 )}
               </li>

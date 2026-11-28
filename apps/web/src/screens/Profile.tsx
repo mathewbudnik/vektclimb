@@ -20,7 +20,7 @@ import { MasteryHelix } from '../profile/helix/MasteryHelix';
 import { OPEN_MASTERY } from '../profile/helix/fixtures';
 import { helixFromProfile } from '../profile/helix/fromProfile';
 import { useProfile } from '../profile/useProfile';
-import { SessionsSection } from '../sessions/SessionsSection';
+import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 
@@ -34,6 +34,16 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="text-[17px] font-semibold">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** One kind of trophy inside the Trophies section. */
+function Trophies({ title, data, children }: { title: string; data?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <h3 className="text-[15px] font-semibold text-fg-muted">{title}</h3>
+      <ul data-history={data === 'history' || undefined}>{children}</ul>
+    </div>
   );
 }
 
@@ -206,6 +216,7 @@ function Signed({ name, tier, provisional, profile, grade, ink }: { name: string
         <p data-titles className="text-[17px] leading-[1.4]">
           {titlesLine(titles)}
         </p>
+        <WeekSummary enabled />
         {division && <DivisionIdentity div={division} />}
         <div className="hidden pt-2 lg:block">
           <Account />
@@ -239,77 +250,77 @@ function Signed({ name, tier, provisional, profile, grade, ink }: { name: string
         </div>
       )}
 
-      <div className="grid gap-6 lg:col-span-12 lg:grid-cols-3">
-        <Section title="FA names">
-          {faNames.length === 0 ? (
-            <p className="text-[15px] leading-[1.4]">No names yet. Be first to send a Feature and it is yours to name.</p>
-          ) : (
-            <ul>
-              {faNames.map((f) => (
-                <li key={f.climbId} className="flex items-baseline justify-between gap-3 border-t border-hair py-2">
-                  <span className="text-[17px] font-semibold">{f.name}</span>
-                  <span className={note}>{f.wall}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section title="Set banners">
-          {banners.length === 0 ? (
-            <p className="text-[15px] leading-[1.4]">No banners yet. You get one for each tier you bank when a new set goes up.</p>
-          ) : (
-            <ul>
-              {banners.map((b) => (
-                <li key={`${b.setId}:${b.tier}`} className="flex items-center gap-3 border-t border-hair py-2">
-                  <Banner champion={b.champion} tier={b.tier} />
-                  <span className="text-[15px]">
-                    {b.wall}, {sentenceCase(b.tier)}
-                  </span>
-                  <span className={`${note} ml-auto`}>
-                    {b.champion ? 'Champion, ' : ''}
-                    {date(b.at)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section title="Sessions">
-          <SessionsSection enabled />
-        </Section>
-
-        <Section title="History">
-          {history.length === 0 ? (
-            <p className="text-[15px] leading-[1.4]">No banked sets yet. They appear here after a new set goes up.</p>
-          ) : (
-            <ul data-history>
-              {history.map((h) => (
-                <li key={`${h.setId}:${h.tier}`} className="flex min-h-11 items-center gap-3 border-t border-hair py-1">
-                  <span className="text-[15px]">
-                    {h.wall}, {sentenceCase(h.tier)}
-                  </span>
-                  <span className="ml-auto text-[15px] tabular-nums">{h.xp} XP</span>
-                  {h.recap ? (
-                    <a
-                      href={`/api/recap/${encodeURIComponent(h.setId)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      data-recap-link
-                      aria-label={`Recap card, ${h.wall} ${sentenceCase(h.tier)}`}
-                      className={`${TEXT_ACTION} self-auto`}
-                    >
-                      Recap
-                    </a>
-                  ) : (
-                    <span className={`${note} whitespace-nowrap`}>{date(h.at)}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+      {/* Strava's activity list, then the trophy case; empty trophy kinds stay out of the way. */}
+      <div className="grid gap-6 lg:col-span-12 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <Section title="Sessions">
+            <SessionsSection enabled />
+          </Section>
+        </div>
+        <div className="lg:col-span-5">
+          <Section title="Trophies">
+            {faNames.length === 0 && banners.length === 0 && history.length === 0 ? (
+              <p data-trophies-empty className="text-[15px] leading-[1.4]">
+                No trophies yet. First ascents you name, set banners and banked sets show up here.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {faNames.length > 0 && (
+                  <Trophies title="FA names">
+                    {faNames.map((f) => (
+                      <li key={f.climbId} className="flex items-baseline justify-between gap-3 border-t border-hair py-2">
+                        <span className="text-[17px] font-semibold">{f.name}</span>
+                        <span className={note}>{f.wall}</span>
+                      </li>
+                    ))}
+                  </Trophies>
+                )}
+                {banners.length > 0 && (
+                  <Trophies title="Set banners">
+                    {banners.map((b) => (
+                      <li key={`${b.setId}:${b.tier}`} className="flex items-center gap-3 border-t border-hair py-2">
+                        <Banner champion={b.champion} tier={b.tier} />
+                        <span className="text-[15px]">
+                          {b.wall}, {sentenceCase(b.tier)}
+                        </span>
+                        <span className={`${note} ml-auto`}>
+                          {b.champion ? 'Champion, ' : ''}
+                          {date(b.at)}
+                        </span>
+                      </li>
+                    ))}
+                  </Trophies>
+                )}
+                {history.length > 0 && (
+                  <Trophies title="Banked sets" data="history">
+                    {history.map((h) => (
+                      <li key={`${h.setId}:${h.tier}`} className="flex min-h-11 items-center gap-3 border-t border-hair py-1">
+                        <span className="text-[15px]">
+                          {h.wall}, {sentenceCase(h.tier)}
+                        </span>
+                        <span className="ml-auto text-[15px] tabular-nums">{h.xp} XP</span>
+                        {h.recap ? (
+                          <a
+                            href={`/api/recap/${encodeURIComponent(h.setId)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            data-recap-link
+                            aria-label={`Recap card, ${h.wall} ${sentenceCase(h.tier)}`}
+                            className={`${TEXT_ACTION} self-auto`}
+                          >
+                            Recap
+                          </a>
+                        ) : (
+                          <span className={`${note} whitespace-nowrap`}>{date(h.at)}</span>
+                        )}
+                      </li>
+                    ))}
+                  </Trophies>
+                )}
+              </div>
+            )}
+          </Section>
+        </div>
       </div>
 
       <div className="lg:hidden">

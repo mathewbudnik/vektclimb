@@ -69,8 +69,8 @@ function Error({ id, children }: { id: string; children: ReactNode }) {
 }
 
 /** One field and its action: the start and join forms. */
-function Entry({ name, field, placeholder, action: verb, max, code, onSubmit, ready }: {
-  name: string; field: string; placeholder: string; action: string; max: number; code?: boolean;
+function Entry({ name, field, placeholder, action: verb, max, code, primary, onSubmit, ready }: {
+  name: string; field: string; placeholder: string; action: string; max: number; code?: boolean; primary?: boolean;
   onSubmit: (value: string) => Promise<unknown>; ready: (v: string) => boolean;
 }) {
   const qc = useQueryClient();
@@ -110,7 +110,7 @@ function Entry({ name, field, placeholder, action: verb, max, code, onSubmit, re
           aria-describedby={error ? `${id}-err` : undefined}
           className={`h-11 min-w-0 flex-1 rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg placeholder:text-fg-muted ${code ? 'tracking-[0.2em] uppercase placeholder:tracking-normal placeholder:normal-case' : ''}`}
         />
-        <button type="submit" disabled={busy || !ready(value.trim())} className={action}>
+        <button type="submit" disabled={busy || !ready(value.trim())} className={`${primary ? 'vekt-cta' : 'vekt-chip'} shrink-0 text-[16px]`}>
           {verb}
         </button>
       </div>
@@ -124,7 +124,7 @@ function NoCrew() {
     <Empty>
       <Lede>Hold walls together. Start a crew and pass on its code, or join with one a crewmate gave you.</Lede>
       <div className="flex flex-col gap-4 pt-2 lg:max-w-[420px]">
-        <Entry name="Start a crew" field="Crew name" placeholder="Crew name" action="Create" max={24} onSubmit={createCrew} ready={(v) => v.length >= 3} />
+        <Entry name="Start a crew" field="Crew name" placeholder="Crew name" action="Create" max={24} primary onSubmit={createCrew} ready={(v) => v.length >= 3} />
         <Entry name="Join with a code" field="Invite code" placeholder="6-character code" action="Join" max={6} code onSubmit={joinCrew} ready={(v) => v.length === 6} />
       </div>
     </Empty>
@@ -134,15 +134,12 @@ function NoCrew() {
 function Code({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-1">
       <p className={quiet}>Invite code</p>
-      <div className="flex items-center gap-5">
-        <span data-invite-code className="text-[32px] leading-[1.2] font-semibold tracking-[0.18em] lg:text-[40px]">
-          {code}
-        </span>
-        <button
-          type="button"
-          onClick={async () => {
+      <button
+        type="button"
+        data-invite-copy
+        onClick={async () => {
             try {
               await navigator.clipboard.writeText(code);
               setCopied(true);
@@ -151,27 +148,23 @@ function Code({ code }: { code: string }) {
               /* clipboard can be blocked; the code is on screen */
             }
           }}
-          className="vekt-press inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4"
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-      </div>
+        className="vekt-chip self-start gap-4"
+      >
+        <span data-invite-code className="text-[22px] font-bold tracking-[0.18em]">
+          {code}
+        </span>
+        <span className="text-[14px] text-fg-muted">{copied ? 'Copied' : 'Copy'}</span>
+      </button>
     </div>
   );
 }
 
-function Leave() {
+/** Asks before leaving; opened from the Leave action in the crew header. */
+function LeaveConfirm({ onStay }: { onStay: () => void }) {
   const qc = useQueryClient();
   const refreshMe = useRefreshMe();
-  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  if (!asking)
-    return (
-      <button type="button" onClick={() => setAsking(true)} className={action}>
-        Leave
-      </button>
-    );
   return (
     <div role="alertdialog" aria-label="Leave crew" data-leave-confirm className="flex flex-col gap-2 border-t border-fg pt-3">
       <p className="text-[16px]">Leave this crew? The last one out closes it.</p>
@@ -194,7 +187,7 @@ function Leave() {
         >
           Leave crew
         </button>
-        <button type="button" onClick={() => setAsking(false)} className={action}>
+        <button type="button" onClick={onStay} className={action}>
           Stay
         </button>
       </div>
@@ -371,6 +364,7 @@ function Joined({ crew }: { crew: CrewMine }) {
   const { info } = useGym();
   const [tab, setTab] = useState<ClubTab>('overview');
   const [editingCard, setEditingCard] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [loadout, updateLoadout] = useLoadout();
   const youName = crew.members.find((m) => m.you)?.displayName ?? 'You';
   const held = heldSummary(crew.heldWalls);
@@ -387,55 +381,48 @@ function Joined({ crew }: { crew: CrewMine }) {
 
   return (
     <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
-      <div className="flex flex-col gap-4 lg:col-span-4">
-        <div className="flex items-start gap-3.5">
+      <div className="flex flex-col gap-4 lg:col-span-4 lg:col-start-1 lg:row-start-1">
+        <header data-crew-header className="flex items-start gap-3.5">
           <div
             aria-hidden="true"
             className="grid size-12 shrink-0 place-items-center rounded-xl border-2 border-fg bg-indigo text-[15px] font-black tracking-tight text-white"
           >
             {initials || 'CR'}
           </div>
-          <div className="min-w-0">
-            <p className="text-[28px] leading-[1.1] font-bold tracking-[-0.01em] break-words lg:text-[40px]">
-              <span data-crew-name>{crew.name}</span>{' '}
-              {held.walls === 0 ? (
-                'holds no walls yet.'
-              ) : (
-                <>
-                  holds{' '}
-                  <span data-crew-score className={`${num} text-cobalt`}>
-                    {held.walls}
-                  </span>{' '}
-                  {held.walls === 1 ? 'wall' : 'walls'} across{' '}
-                  <span className={`${num} text-cobalt`}>{held.tiers}</span> {held.tiers === 1 ? 'tier' : 'tiers'}.
-                </>
-              )}
+          <div className="min-w-0 flex-1">
+            <h2 data-crew-name className="text-[28px] leading-[1.1] font-bold tracking-[-0.01em] break-words lg:text-[36px]">
+              {crew.name}
+            </h2>
+            <p data-crew-seats className={`${quiet} ${num} mt-1`}>
+              {crew.members.length} of {CREW_MAX_MEMBERS} climbers · {info.name}
             </p>
           </div>
-        </div>
-        <CrewQuest walls={held.walls} tiers={held.tiers} />
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="font-semibold text-fg-muted">Your card</span>
-            <button
-              type="button"
-              data-customize-card
-              aria-expanded={editingCard}
-              onClick={() => setEditingCard((v) => !v)}
-              className="vekt-press inline-flex min-h-8 items-center font-semibold underline underline-offset-4"
-            >
-              {editingCard ? 'Close' : 'Customize'}
-            </button>
-          </div>
-          <PlayerCard name={youName} loadout={loadout} />
-          {editingCard && (
-            <CardCustomizer
-              loadout={loadout}
-              onChange={updateLoadout}
-              onClose={() => setEditingCard(false)}
-            />
-          )}
-        </div>
+          <button
+            type="button"
+            aria-expanded={leaving}
+            onClick={() => setLeaving(true)}
+            className="vekt-press -mt-2 inline-flex min-h-11 shrink-0 items-center text-[14px] font-semibold text-fg-muted underline underline-offset-4 hover:text-fg"
+          >
+            Leave
+          </button>
+        </header>
+        {leaving && <LeaveConfirm onStay={() => setLeaving(false)} />}
+        <dl data-crew-stats className="grid grid-cols-3 border-y border-hair-strong py-3">
+          {(
+            [
+              ['Walls held', held.walls, 'data-crew-score'],
+              ['Tiers', held.tiers, null],
+              ['Open seats', Math.max(0, CREW_MAX_MEMBERS - crew.members.length), null],
+            ] as const
+          ).map(([label, value, attr]) => (
+            <div key={label} className="flex flex-col">
+              <dt className="text-[13px] text-fg-muted">{label}</dt>
+              <dd {...(attr ? { [attr]: '' } : {})} className={`${num} text-[24px] leading-tight font-bold ${attr && value > 0 ? 'text-cobalt' : ''}`}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
         <Code code={crew.inviteCode} />
         <div className="flex flex-col gap-1">
           <span className="text-[13px] font-semibold text-fg-muted">Crew ink</span>
@@ -447,12 +434,33 @@ function Joined({ crew }: { crew: CrewMine }) {
             refresh={[CREW_KEY]}
           />
         </div>
-        <div className="pt-1">
-          <Leave />
-        </div>
+        <CrewQuest walls={held.walls} tiers={held.tiers} />
       </div>
 
-      <div className="flex flex-col gap-5 lg:col-span-8">
+      <div className="flex flex-col gap-2 max-lg:order-last lg:col-span-4 lg:col-start-1 lg:row-start-2">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className="font-semibold text-fg-muted">Your card</span>
+          <button
+            type="button"
+            data-customize-card
+            aria-expanded={editingCard}
+            onClick={() => setEditingCard((v) => !v)}
+            className="vekt-press inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            {editingCard ? 'Close' : 'Customize'}
+          </button>
+        </div>
+        <PlayerCard name={youName} loadout={loadout} />
+        {editingCard && (
+          <CardCustomizer
+            loadout={loadout}
+            onChange={updateLoadout}
+            onClose={() => setEditingCard(false)}
+          />
+        )}
+      </div>
+
+      <div className="flex flex-col gap-5 lg:col-span-8 lg:col-start-5 lg:row-span-3 lg:row-start-1">
         <nav aria-label="Crew views" className="flex gap-5 overflow-x-auto border-b border-hair">
           {(
             [
@@ -503,7 +511,7 @@ function Joined({ crew }: { crew: CrewMine }) {
           </Section>
         )}
         {showActivity && (
-          <Section title="Recent" count={crew.feed.length}>
+          <Section title="Activity" count={crew.feed.length}>
             {crew.feed.length === 0 ? (
               <p className="text-[15px] leading-[1.4]">Sends, banners and FA names from your crew show up here.</p>
             ) : (
