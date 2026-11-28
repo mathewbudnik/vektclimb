@@ -1,11 +1,11 @@
 // The privacy policy and terms, as plain sections. A real change to either needs a new TERMS_VERSION
-// (packages/shared), which asks every player to agree again. Placeholders the owner fills in read [owner: …].
+// (packages/shared), which asks every player to agree again. Operator and contact set by the owner, 2026-11-28.
 
 export type LegalSection = { head: string; body: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
 
-const CONTACT = '[owner: contact email]';
-const OPERATOR = '[owner: operator name]';
+const CONTACT = 'vektclimb@gmail.com';
+const OPERATOR = 'Mathew Budnik';
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy Policy',
