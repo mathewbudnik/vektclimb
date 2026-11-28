@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test';
 import { ME, mockProfile } from './profile.fixture';
 
 // /mastery-proto only exists in dev builds (import.meta.env.DEV), so this spec targets the Vite dev server
-// (`npm run dev -w apps/web`, port 5173) instead of the production preview the other specs use.
-// Run: npx playwright test apps/web/e2e/mastery-helix.spec.ts
-test.use({ baseURL: process.env.HELIX_BASE_URL ?? 'http://localhost:5173' });
+// (port 5173, which playwright.config.ts starts if none is running) instead of the production preview the other specs use.
+// The picked gym is saved per address, so it is set again here; without it the gym question covers the page.
+const HELIX_BASE = process.env.HELIX_BASE_URL ?? 'http://localhost:5173';
+test.use({ baseURL: HELIX_BASE, storageState: { cookies: [], origins: [{ origin: HELIX_BASE, localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
 
 test.describe('Mastery Helix prototype (/mastery-proto)', () => {
   test('fixture switching, orbit -> inspect -> node sheet -> linked jump -> Back, zero console errors', async ({ page }, testInfo) => {
+    test.setTimeout(90_000); // a dozen WebGL screenshots on the dev server; next to other workers it runs past 30 s
     const errors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());

@@ -10,14 +10,22 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] },
   },
+  // @perf tests time frames with the CPU throttled, so they only mean something with nothing else running:
+  // they live in their own projects, which wait for the rest and then run one at a time.
   projects: [
-    { name: 'mobile', use: { viewport: { width: 390, height: 844 } } },
-    { name: 'desktop', use: { viewport: { width: 1920, height: 1080 } } },
+    { name: 'mobile', grepInvert: /@perf/, use: { viewport: { width: 390, height: 844 } } },
+    { name: 'desktop', grepInvert: /@perf/, use: { viewport: { width: 1920, height: 1080 } } },
+    { name: 'perf-desktop', grep: /@perf/, dependencies: ['mobile', 'desktop'], use: { viewport: { width: 1920, height: 1080 } } },
+    { name: 'perf-mobile', grep: /@perf/, dependencies: ['perf-desktop'], use: { viewport: { width: 390, height: 844 } } },
   ],
-  webServer: {
-    command: 'npm run build -w apps/web && npm run preview -w apps/web -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: 'npm run build -w apps/web && npm run preview -w apps/web -- --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    // mastery-helix.spec.ts needs dev-only routes. A running dev server is reused: it serves the same code.
+    { command: 'npm run dev -w apps/web -- --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true, timeout: 120_000 },
+  ],
 });

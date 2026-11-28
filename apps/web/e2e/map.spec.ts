@@ -482,7 +482,8 @@ test('pinch-free zoom: the wheel zooms around the cursor and the map follows', a
   await expect.poll(() => drawnView(page)).not.toBe(before);
 });
 
-test('wall lift stays inside the frame budget at 4× CPU throttle', async ({ page, browserName }) => {
+// @perf: playwright.config.ts runs it alone, after every other test, so other workers don't eat its frame budget.
+test('wall lift stays inside the frame budget at 4× CPU throttle @perf', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'CPU throttling needs CDP');
   await serveGym(page);
   await page.goto('/');
