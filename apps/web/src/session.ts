@@ -69,7 +69,11 @@ export const postHomeGym = (gym: string) => post('/api/me/home-gym', { gym });
 export const saveProfile = (displayName: string, birthYear: number) =>
   post('/api/me/profile', { displayName, birthYear });
 
-export const signOut = () => post('/api/auth/sign-out', {});
+export async function signOut(): Promise<unknown> {
+  // This device stops getting this player's pushes. Best effort: it never holds up or blocks signing out.
+  await import('./push/usePush').then((m) => m.releasePush()).catch(() => {});
+  return post('/api/auth/sign-out', {});
+}
 
 /** Starts Google sign-in; Better Auth answers with the provider URL to go to. */
 export async function googleSignIn(): Promise<void> {

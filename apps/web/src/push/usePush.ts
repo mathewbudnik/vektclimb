@@ -27,14 +27,44 @@ export async function enablePush(): Promise<void> {
   }
 }
 
-/** Drops this device's subscription in the browser and on the server. */
-export async function disablePush(): Promise<void> {
-  const registration = await navigator.serviceWorker.ready;
+async function unsubscribeFrom(registration: ServiceWorkerRegistration): Promise<void> {
   const subscription = await registration.pushManager.getSubscription();
   if (!subscription) return;
   const { endpoint } = subscription;
   await subscription.unsubscribe();
   await postUnsubscribe(endpoint);
+}
+
+/** Drops this device's subscription in the browser and on the server. */
+export async function disablePush(): Promise<void> {
+  await unsubscribeFrom(await navigator.serviceWorker.ready);
+}
+
+const RELEASE_WAIT_MS = 3000;
+
+/** Before signing out: drops this device's push so the next player never gets the last one's. Never waits on a missing worker, and gives up after a few seconds. */
+export async function releasePush(): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const release = navigator.serviceWorker.getRegistration().then((registration) => registration && unsubscribeFrom(registration));
+  await Promise.race([release, new Promise((resolve) => setTimeout(resolve, RELEASE_WAIT_MS))]);
+}
+
+/**
+ * Whether this device is on for whoever is signed in now. A held subscription is saved again, which moves it
+ * to this player if someone else subscribed it; if that save fails, it isn't on.
+ */
+export async function syncSubscription(): Promise<boolean> {
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return false;
+  const { endpoint, keys } = subscription.toJSON();
+  if (!endpoint || !keys?.p256dh || !keys.auth) return false;
+  try {
+    await postSubscribe({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const canRegister = () => typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator;
@@ -52,8 +82,7 @@ export function usePush(): { state: PushState; checked: boolean; enable(): Promi
       const next = pushSupport(readPushEnv());
       setSupport(next);
       if (next !== 'ready') return setSubscribed(false);
-      const registration = await navigator.serviceWorker.ready;
-      setSubscribed((await registration.pushManager.getSubscription()) !== null);
+      setSubscribed(await syncSubscription());
     } finally {
       setChecked(true);
     }
