@@ -535,7 +535,7 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
   ];
   const pay = (p: Array<{ userId: string; place: number; xp: number }>) => p.map(({ userId, place, xp }) => ({ userId, place, xp }));
 
-  it('pays 30/20/10 to the three sides holding walls in an area at the week\'s end', async () => {
+  it('pays 30/20/10 to the three climbers with the most points that week in a section', async () => {
     threeWallArea();
     const r = room();
     await send(r, threeSends());
@@ -562,30 +562,36 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
     expect(await r.podiumAt(WEEK_START, T0)).toEqual(before);
   });
 
-  it('a side that placed but whose player sent there only last week is not paid, and 3rd is not passed down', async () => {
+  it('a climber whose only send in the section was before the week does not place, and the rest move up', async () => {
     threeWallArea();
     const r = room();
-    await send(r, threeSends(T0 - 72 * HOUR)); // Cy's only send in the area is before the week, and reached first: Cy places 1st
+    await send(r, threeSends(T0 - 72 * HOUR)); // Cy's only send is before the week: no points that week
     const got = await r.podiumAt(WEEK_START, T0);
     expect(pay(got.filter((p) => p.tier === 'BASE'))).toEqual([
-      { userId: 'ua', place: 2, xp: 20 },
-      { userId: 'ub', place: 3, xp: 10 },
+      { userId: 'ua', place: 1, xp: 30 },
+      { userId: 'ub', place: 2, xp: 20 },
     ]);
   });
 
-  it('a crew placing 1st pays each member who sent there that week, and not a member who didn\'t', async () => {
+  it('crews are irrelevant: each climber places on their own points, and a member who did not send is not paid', async () => {
     threeWallArea();
     db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
     db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ud', ${T0}), ('c1', 'ub', ${T0})`);
     const r = room();
-    // Ada and Bo (same crew) send; Di is in the crew but never sent. Cy stands alone.
-    await send(r, threeSends());
+    await send(r, threeSends()); // Di is in the crew but never sent
     const got = await r.podiumAt(WEEK_START, T0);
     expect(pay(got.filter((p) => p.tier === 'BASE'))).toEqual([
       { userId: 'ua', place: 1, xp: 30 },
-      { userId: 'ub', place: 1, xp: 30 },
-      { userId: 'uc', place: 2, xp: 20 },
+      { userId: 'ub', place: 2, xp: 20 },
+      { userId: 'uc', place: 3, xp: 10 },
     ]);
+  });
+
+  it('a repeat never places a climber', async () => {
+    threeWallArea();
+    const r = room();
+    await send(r, [{ ...asc('1', 'ua', 'a'), effectiveAt: WEEK_START - HOUR }, { ...asc('2', 'ua', 'a'), effectiveAt: at(5), isRepeat: true }]);
+    expect(await r.podiumAt(WEEK_START, T0)).toEqual([]);
   });
 
   it('standings use fade at endsAt, not at call time', async () => {
@@ -599,7 +605,7 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
     ]);
     const week = T0 - 7 * 24 * HOUR;
     const atEnd = await r.podiumAt(week, T0);
-    expect(pay(atEnd.filter((p) => p.tier === 'BASE'))).toEqual([{ userId: 'ua', place: 1, xp: 30 }]);
+    expect(pay(atEnd.filter((p) => p.tier === 'BASE'))).toEqual([{ userId: 'ua', place: 1, xp: 30 }, { userId: 'ub', place: 2, xp: 20 }]);
     vi.setSystemTime(T0 + 10 * 24 * HOUR);
     expect(await r.podiumAt(week, T0)).toEqual(atEnd);
   });
@@ -703,7 +709,7 @@ describe('GymRoom holdBountiesAt (who is paid for the wall hold bounties)', () =
 });
 
 describe('GymRoom podiumAt, late close (standings as at endsAt)', () => {
-  it('a tie for 1st goes to the holder before endsAt, even when a later recompute flipped the stored holder', async () => {
+  it('a late close counts only the week: sends after endsAt do not move anyone on the podium', async () => {
     db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Middle island', '["w1","w3"]', 0)`);
     db.exec(`update walls set region_id = 'r1' where id = 'w1'`);
     db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order, region_id) values ('w3', 'sst', 'Zone 3', '[]', '{}', 2, 'r1')`);
@@ -713,21 +719,18 @@ describe('GymRoom podiumAt, late close (standings as at endsAt)', () => {
     const weekStart = Date.UTC(2026, 10, 16, 6); // Monday 00:00 in Chicago
     const endsAt = weekStart + 7 * 24 * HOUR;
     const r = room();
-    // In the week: Bo reaches his wall first, Ada hers later. One wall each: a tie, held by Bo.
+    // In the week: Bo one send, Ada one send. Whoever scores more places 1st.
     await send(r, [{ ...asc('1', 'ub', 'x', 's3', 'w3'), effectiveAt: T0 - 3 * HOUR }]);
     await send(r, [{ ...asc('2', 'ua', 'a'), effectiveAt: T0 - 2 * HOUR }]);
-    // Late close: hours after endsAt Ada takes Bo's wall, so the stored holder flips to her.
+    const inWeek = (await r.podiumAt(weekStart, endsAt)).filter((p) => p.tier === 'BASE').map(({ userId, place }) => ({ userId, place }));
+    expect(inWeek).toHaveLength(2);
+    // Late close: hours after endsAt Ada piles on two more sends.
     vi.setSystemTime(endsAt + 5 * HOUR);
     await send(r, [
       { ...asc('3', 'ua', 'x', 's3', 'w3'), effectiveAt: endsAt + HOUR },
       { ...asc('4', 'ua', 'y', 's3', 'w3'), effectiveAt: endsAt + 2 * HOUR },
     ]);
-    expect(((await r.getState()).territory!.find((t) => t.tier === 'BASE')!.areas.find((a) => a.regionId === 'r1') as never as { holder: string }).holder).toBe('ua');
-    const got = (await r.podiumAt(weekStart, endsAt)).filter((p) => p.tier === 'BASE');
-    expect(got.map(({ userId, place }) => ({ userId, place }))).toEqual([
-      { userId: 'ub', place: 1 },
-      { userId: 'ua', place: 2 },
-    ]);
+    expect((await r.podiumAt(weekStart, endsAt)).filter((p) => p.tier === 'BASE').map(({ userId, place }) => ({ userId, place }))).toEqual(inWeek);
   });
 });
 

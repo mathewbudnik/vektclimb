@@ -2,7 +2,7 @@
 // D1's ascents are the truth; this object scores them with the engine, keeps the DTOs in memory and
 // in its own storage (so getState survives eviction without a D1 read), and fans diffs out to sockets.
 import { DurableObject } from 'cloudflare:workers';
-import { DEFAULT_CONFIG, monthOf, scoreLayers, territorySummary, weekOf, zonePodium, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
+import { DEFAULT_CONFIG, monthOf, scoreLayers, scoreSends, sectionPodium, territorySummary, weekOf, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
 import { TIERS, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
 import type { Env } from './index';
@@ -34,7 +34,7 @@ type Ctx = {
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** One side member's weekly zone-podium pay: `place` and `xp` come from `zonePodium`. */
+/** One climber's weekly section-podium pay: `place` and `xp` come from `sectionPodium`. */
 export type PodiumPayout = { userId: string; regionId: string; tier: Tier; place: 1 | 2 | 3; xp: number };
 
 type Meta = { version: number; asOf: number; keys: string[]; lastTick: number };
@@ -513,34 +513,21 @@ export class GymRoom extends DurableObject<Env> {
   }
 
   /**
-   * Who is paid for the zone podiums of the week [weekStart, endsAt): standings as they stood at `endsAt`
-   * (sends from then on are left out, fade is counted at `endsAt`). A side placing 1st to 3rd in an area
-   * pays each of its members who sent in that area, at that tier, during the week. Reads only: it does not
-   * touch the cached state, storage or the sockets. Only sets live now are seen.
+   * Who is paid for the section podiums of the week [weekStart, endsAt): climbers ranked per section and tier
+   * by the points of their first sends that week, fade counted at `endsAt` (sends from then on are left out).
+   * Crews are not read. Reads only: it does not touch the cached state, storage or the sockets. Only sets
+   * live now are seen.
    */
   podiumAt(weekStart: number, endsAt: number, slug?: string): Promise<PodiumPayout[]> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
-      const { x, ascents, scored, crewOf, sideOf } = await this.standingsAt(endsAt);
-      const snap = await this.storage.get<Record<string, string>>(`prevAt:${weekStart}`);
-      const prev = snap ? new Map(Object.entries(snap)) : new Map(this.prevHolders);
-      const month = monthOf(endsAt - 1, x.timeZone);
-      const layers = [...scored.values()];
-      const wallsOf = new Map(x.regions.map((r) => [r.id, new Set(r.wallIds)]));
+      const { x, ascents, scored } = await this.standingsAt(endsAt);
+      const sends = scoreSends({ ascents, climbs: x.climbs, cfg: x.cfg, turfStartAt: x.turfStartAt });
       const out: PodiumPayout[] = [];
       for (const tier of TIERS) {
-        const t = territorySummary({ layers, walls: x.walls, regions: x.regions, sideOf, prev: new Map(prev), tier, month: month.key, monthEndsAt: month.endsAt });
-        for (const area of t.areas) {
-          const inArea = wallsOf.get(area.regionId) ?? new Set<string>();
-          const sent = new Set(
-            ascents.filter((a) => a.tierAtSend === tier && a.effectiveAt >= weekStart && inArea.has(a.wallId)).map((a) => a.userId),
-          );
-          for (const { side, place, xp } of zonePodium(area)) {
-            for (const userId of GymRoom.membersOf(side, crewOf)) {
-              if (sent.has(userId)) out.push({ userId, regionId: area.regionId, tier, place, xp });
-            }
-          }
+        for (const { regionId, userId, place, xp } of sectionPodium({ sends, layers: scored, regions: x.regions, tier, weekStart, endsAt })) {
+          out.push({ userId, regionId, tier, place, xp });
         }
       }
       return out.sort((a, b) => cmp(a.regionId, b.regionId) || cmp(a.tier, b.tier) || a.place - b.place || cmp(a.userId, b.userId));
