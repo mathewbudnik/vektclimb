@@ -30,6 +30,8 @@ import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
+import { CrewLegend, MapHeader } from '../map/CrewMapKey';
+import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
 import { readMapView, writeMapView } from '../map/mapViewStorage';
 import type { MapView } from '../map/print';
@@ -278,6 +280,7 @@ export function MapScreen() {
   const payload = gym.data;
   const tierTerritory = live.territory?.territory.find((t) => t.tier === tier) ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
+  const crewMap = live.territory?.crewMap;
   const derived = useMemo(() => {
     if (!payload) return null;
     const bands = payload.gym.config.tierBands;
@@ -379,7 +382,7 @@ export function MapScreen() {
   } else {
     const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
-    const wallLayer = wall ? layers.find((l) => l.tier === tier && (l.unit === wall.id || l.unit === wall.regionId)) : undefined;
+    const wallLayer = wall ? layers.find((l) => l.tier === tier && l.unit === wall.id) : undefined;
     const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
     const heldByMine = Boolean(wallLayer?.holder && (wallLayer.holder.userId === viewer.userId || viewer.crewUserIds.has(wallLayer.holder.userId)));
     const wallArea = wallAreaData
@@ -409,21 +412,44 @@ export function MapScreen() {
           onSelectArea={setArea}
           stale={offline}
           sheetUp={zonesOpen && !wall}
-          bounties={myBounties}
+          bounties={view === 'individual' ? myBounties : undefined}
           view={view}
+          crewMap={live.territory?.crewMap}
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
           <div className="flex flex-col gap-2 lg:max-w-[680px]">
-            <div className="pointer-events-auto">
-              <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
-            </div>
+            {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
+            {view === 'individual' && (
+              <div className="pointer-events-auto">
+                <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
+              </div>
+            )}
             <div className="pointer-events-auto self-start">
               <ViewSwitch view={view} onChange={setView} />
             </div>
+            {view === 'crew' && (
+              <>
+                <div className="pointer-events-auto self-start">
+                  <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />
+                </div>
+                {crewMap && (
+                  <div className="pointer-events-auto self-start">
+                    <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
+                  </div>
+                )}
+              </>
+            )}
             {view === 'individual' && (
-              <div className="pointer-events-auto self-start">
-                <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} />
-              </div>
+              <>
+                {viewer.userId && (
+                  <div className="pointer-events-auto self-start">
+                    <MapHeader text={individualHeader(layers, viewer.userId, tier)} />
+                  </div>
+                )}
+                <div className="pointer-events-auto self-start">
+                  <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} />
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -457,7 +483,7 @@ export function MapScreen() {
               walls={payload.walls}
               bounties={myBounties}
               climbs={payload.climbs}
-              layerFor={(w) => layers.find((l) => l.tier === tier && (l.unit === w.id || l.unit === w.regionId))}
+              layerFor={(w) => layers.find((l) => l.tier === tier && l.unit === w.id)}
               perSend={payload.gym.config.atTierPoints}
               areaId={area}
               onArea={setArea}

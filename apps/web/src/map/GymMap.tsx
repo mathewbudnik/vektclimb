@@ -1,4 +1,4 @@
-import type { Bounty, GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
+import type { Bounty, CrewMapDTO, GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -9,11 +9,11 @@ import { endLog, placeBand, playLog, type Band } from './logReaction';
 import { SPRING_S, springEase } from '../design/spring';
 import { Compass, northDeg } from './Compass';
 import { FloorLines } from './FloorLines';
-import { FloorZones, type ZoneInk } from './FloorZones';
+import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { IsoWall } from './IsoWall';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
-import { BandScreens, COLOR, PrintPatterns as PrintPatternsRaw, individualInks, inkFor, type MapView, type Viewer } from './print';
+import { BandScreens, COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { useCamera } from './useCamera';
@@ -33,9 +33,9 @@ import {
 } from './model';
 import { freeRect, sheetRect } from './WallSheet';
 import { MapKey } from './MapKey';
-import { AreaMarkers, markerSize, type PlacedMarker } from './AreaMarkers';
+import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
-import { markerFor } from './areaMarker';
+import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
 import type { Sides } from './territoryCopy';
 import { placeAreaLabels, type AreaLabelInput } from './areaPlacement';
 import { GYM_SHEET_FRAC, gymFreeRect, gymSheetRect } from './GymSheet';
@@ -72,8 +72,10 @@ type Props = {
   bounties?: Bounty[];
   /** The gym sheet is up over the map: the gym is fitted above it and area names keep clear of it. */
   sheetUp?: boolean;
-  /** Crew (the default) prints walls by side; individual prints each holder's own ink. The TV is always crew. */
+  /** Crew (the default) is the Crew Map: plain walls, section floors in crew ink, one badge per section. Individual prints each holder's own ink on the walls. The TV is always crew, and prints its own way. */
   view?: MapView;
+  /** The Crew Map's sections. While it is missing the Crew Map has no floors or badges. */
+  crewMap?: CrewMapDTO;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -150,17 +152,23 @@ export const FloorLayer = memo(function FloorLayer({
   dimmed,
   areaDim,
   zoneInk,
+  fills,
+  k,
   angle,
   liveRef,
 }: {
   floor: FloorBox;
   lines: Pt[][];
-  walls: Pick<GymWall, 'id' | 'zone'>[];
+  walls: (Pick<GymWall, 'id' | 'zone'> & { regionId?: string | null })[];
   emphasis: Map<string, 'hover' | 'muted'>;
   /** A wall is selected: the muted walls recede to 32 %. */
   dimmed: boolean;
   areaDim: boolean;
   zoneInk?: Map<string, ZoneInk>;
+  /** The Crew Map's section floors, by region id. */
+  fills?: Record<string, FloorFill>;
+  /** The camera zoom, for the floor halftone. */
+  k?: number;
   angle: number;
   /** Receives a setter for the angle drawn mid-turn; `null` goes back to the settled one. */
   liveRef: React.MutableRefObject<((a: number | null) => void) | null>;
@@ -178,7 +186,7 @@ export const FloorLayer = memo(function FloorLayer({
     <>
       <Floor f={floor} at={at} />
       <FloorLines lines={lines} at={at} />
-      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} at={at} />
+      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} k={k} at={at} />
     </>
   );
 });
@@ -213,10 +221,6 @@ export const MapPatterns = memo(function MapPatterns({ k }: { k: number }) {
           </pattern>
         )),
       )}
-      {/* Fresh-set hatching: 45° rules, the setter's mark. */}
-      <pattern id="map-hatch" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform={`${t} rotate(45)`}>
-        <rect width={1.5} height={6} style={{ fill: 'var(--fg)' }} />
-      </pattern>
       {/* Fresh set: the rules close up as the break-in bar fills. */}
       {FRESH_PITCH.map((pitch, i) => (
         <pattern key={i} id={`map-hatch-fresh-${i}`} width={pitch} height={pitch} patternUnits="userSpaceOnUse" patternTransform={`${t} rotate(45)`}>
@@ -263,7 +267,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew' }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap }: Props) {
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const view: MapView = tv ? 'crew' : viewProp;
   const reduced = useReducedMotion() ?? false;
@@ -304,24 +308,29 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     return m;
   }, [layers, tier]);
   const inTier = useCallback((c: GymClimb) => tierOf(c.gradeNumeric, bands) === tier, [bands, tier]);
-  const layerFor = useCallback(
-    (wallId: string, regionId: string | null) => layerOf.get(wallId) ?? (regionId ? layerOf.get(regionId) : undefined),
-    [layerOf],
-  );
+  const layerFor = useCallback((wallId: string) => layerOf.get(wallId), [layerOf]);
+  // The TV prints each wall's floor in its crew's ink. The phone's maps keep floors for the Crew Map's sections (`fills`) or blank.
   const zoneInk = useMemo(() => {
     const m = new Map<string, ZoneInk>();
+    if (!tv) return m;
     for (const w of allWalls) {
-      const layer = w.setStatus === 'turf' ? layerFor(w.id, w.regionId) : undefined;
-      if (view === 'individual') {
-        const blend = individualInks(layer, viewer);
-        if (blend) m.set(w.id, { hex: blend.a });
-        continue;
-      }
-      const { top } = inkFor(layer, viewer);
+      const { top } = inkFor(w.setStatus === 'turf' ? layerFor(w.id) : undefined, viewer);
       if (top) m.set(w.id, top);
     }
     return m;
-  }, [allWalls, layerFor, viewer, view]);
+  }, [allWalls, layerFor, viewer, tv]);
+  const sideNames = sides ?? {};
+  const fills = useMemo<Record<string, FloorFill> | undefined>(() => {
+    if (tv || view !== 'crew' || !crewMap) return undefined;
+    const out: Record<string, FloorFill> = {};
+    for (const sec of crewMap.sections) {
+      const ink = sectionInk(sec.holder, viewer.sideId ?? null, sideNames);
+      if (!ink) continue;
+      const challengerInk = sec.contested ? sectionInk(sec.challenger, viewer.sideId ?? null, sideNames) : null;
+      out[sec.regionId] = challengerInk ? { ink, challengerInk } : { ink };
+    }
+    return out;
+  }, [tv, view, crewMap, viewer.sideId, sides]);
 
   // ----- view plumbing -----
 
@@ -651,33 +660,42 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     });
   }, [tv, committed, turning, bounties, allWalls]);
 
-  // Area markers, after the wall tags: they keep to the free air above each cluster and give way to a tag.
-  const areaMarkers = useMemo<PlacedMarker[]>(() => {
-    if (tv || !committed || !size || turning || !territory) return [];
-    const who = { sides: sides ?? {}, mine: viewer.sideId ?? null, crewed: viewer.crewed };
-    const byId = new Map<string, PlacedMarker['marker']>();
-    const items: AreaLabelInput[] = territory.areas.flatMap((a) => {
-      const members = areaWalls.get(a.regionId) ?? [];
-      if (members.length === 0) return [];
-      const marker = markerFor(a, members.map((w) => layerFor(w.id, w.regionId)), who);
-      byId.set(a.regionId, marker);
-      const boxes = members.map((w) => w.iso.bbox as Box);
-      const [x0, y0] = toScreen(committed, [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))]);
-      const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
-      return [{ id: a.regionId, text: marker.name, cluster: [x0, y0, x1, y1] as Box, size: markerSize(marker) }];
-    });
-    const avoidWalls: Box[] = placed.flatMap((p) =>
+  // Section badges (the Crew Map only), after the wall tags: each sits on its own section's floor, clear of every
+  // other section's walls, and gives way to a tag. The Individual Map and the TV have none.
+  const areaMarkers = useMemo<PlacedBadge[]>(() => {
+    if (tv || view !== 'crew' || !committed || !size || turning || !crewMap) return [];
+    const at = project({ angle });
+    const wallBoxes = placed.flatMap((p) =>
       p.faces.filter((f) => !f.hidden && f.pts.length > 0).map((f) => {
         const scr = f.pts.map((pt) => toScreen(committed, pt));
         const xs = scr.map((pt) => pt[0]);
         const ys = scr.map((pt) => pt[1]);
-        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Box;
+        return { regionId: p.wall.regionId, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Box };
       }),
     );
+    const byId = new Map<string, SectionBadge>();
+    const items: AreaLabelInput[] = crewMap.sections.flatMap((sec) => {
+      const members = areaWalls.get(sec.regionId) ?? [];
+      if (members.length === 0) return [];
+      const badge = sectionBadge(sec, viewer.sideId ?? null, sideNames);
+      byId.set(sec.regionId, badge);
+      const boxes = members.map((w) => w.iso.bbox as Box);
+      const [x0, y0] = toScreen(committed, [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))]);
+      const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
+      const floor = members.flatMap((w) => (w.zone ? [w.zone.map(([x, y]) => toScreen(committed, at(x, y)))] : []));
+      return [{
+        id: sec.regionId,
+        text: badge.name,
+        cluster: [x0, y0, x1, y1] as Box,
+        size: markerSize(badge),
+        floor: floor.length > 0 ? floor : undefined,
+        anchorY: BADGE_ANCHOR_Y,
+        own: wallBoxes.filter((b) => b.regionId === sec.regionId).map((b) => b.box),
+      }];
+    });
     const cover = selectedWallId ? [sheetRect(size)] : sheetUp ? [gymSheetRect(size)] : [];
-    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], avoidWalls, allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, marker: byId.get(p.id)! }));
-    // layerFor reads layerOf, so listing layerOf covers it.
-  }, [tv, committed, size, turning, territory, sides, viewer, areaWalls, layerOf, labels, bountyMarkers, selectedWallId, sheetUp, placed]);
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], avoidWalls: wallBoxes.map((b) => b.box), allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, badge: byId.get(p.id)! }));
+  }, [tv, view, committed, size, turning, crewMap, sides, viewer, areaWalls, angle, labels, bountyMarkers, selectedWallId, sheetUp, placed]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -697,11 +715,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   const [rx, setRx] = useState<Reaction>({ seq: 0, bands: [], flood: [], wave: null });
   const pendingRun = useRef<PayoffRun | null>(null);
-  const bandsOf = useMemo(() => {
-    const m = new Map<string, Band[]>();
-    for (const b of rx.bands) m.set(b.wallId, [...(m.get(b.wallId) ?? []), b]);
-    return m;
-  }, [rx.bands]);
   const bandColors = useMemo(() => [...new Set(rx.bands.map((b) => b.color))], [rx.bands]);
   const centreOf = useCallback(
     (w: GymWall): Pt => [w.polyline.reduce((n, p) => n + p[0], 0) / w.polyline.length, w.polyline.reduce((n, p) => n + p[1], 0) / w.polyline.length],
@@ -748,7 +761,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const pin = i >= 0 ? wall.wall.iso.pins[i] : undefined;
     const spot = pin ? placeBand(wall.faces, pin, payoff.claim || payoff.flip) : null;
     const band: Band | null = spot ? { ...spot, id: payoff.climbId, wallId: wall.wall.id, color: payoff.holdColor } : null;
-    const key = layerFor(wall.wall.id, wall.wall.regionId)?.key ?? `${wall.wall.id}:${tier}`;
+    const key = layerFor(wall.wall.id)?.key ?? `${wall.wall.id}:${tier}`;
     reactedAt.current.set(key, Date.now());
     if (payoff.flip) predicted.current.add(key);
     pendingRun.current = payoff;
@@ -824,7 +837,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   useEffect(() => {
     if (!settled) return;
     const w = payload.walls.find((x) => x.id === settled.wallId);
-    const key = w ? (layerFor(w.id, w.regionId)?.key ?? `${w.id}:${tier}`) : '';
+    const key = w ? (layerFor(w.id)?.key ?? `${w.id}:${tier}`) : '';
     predicted.current.delete(key);
     clearTimeout(floodTimers.current.get(settled.wallId));
     if (running.current) retireAfter.current.add(settled.wallId);
@@ -835,7 +848,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   useEffect(() => {
     for (const id of rx.flood) {
       const w = payload.walls.find((x) => x.id === id);
-      const l = w ? layerFor(w.id, w.regionId) : undefined;
+      const l = w ? layerFor(w.id) : undefined;
       if (l?.holder && viewer.userId && l.holder.userId === viewer.userId) retireFlood(id);
     }
   }, [layerOf, rx.flood]);
@@ -846,6 +859,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const liftWall = liftId ? allWalls.find((w) => w.id === liftId) : undefined;
   const payoffWall = payoff ? allWalls.find((w) => w.id === payoff.wallId) : undefined;
   const k = committed?.k ?? 1;
+  /** The Crew Map draws its walls plain: the prize is the section floor, not the wall. The TV keeps its own crew print. */
+  const plainWalls = !tv && view === 'crew';
   const worldStyle = { ['--ik' as string]: String(1 / k) };
 
   return (
@@ -878,7 +893,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <PrintPatterns k={k} dots={view === 'individual'} />
               <BandScreens colors={bandColors} k={k} />
               <g transform={transformOf(committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} angle={angle} liveRef={floorLive} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} k={k} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
@@ -890,17 +905,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     climbs={byWall.get(w.id) ?? []}
                     inTier={inTier}
                     tier={tier}
-                    layer={layerFor(w.id, w.regionId)}
+                    layer={layerFor(w.id)}
                     mode="base"
                     emphasis={emphasis.get(w.id)}
                     dimmed={selectedWallId !== null || areaIds !== null}
                     areaDim={selectedWallId === null && areaIds !== null}
                     pickedClimbId={w.id === selectedWallId ? pickedClimbId : null}
-                    flipSeq={flipSeqOf(layerFor(w.id, w.regionId)?.key ?? '')}
-                    quietFlip={Date.now() - (reactedAt.current.get(layerFor(w.id, w.regionId)?.key ?? '') ?? 0) < 10_000}
-                    bands={bandsOf.get(w.id)}
+                    flipSeq={flipSeqOf(layerFor(w.id)?.key ?? '')}
+                    quietFlip={Date.now() - (reactedAt.current.get(layerFor(w.id)?.key ?? '') ?? 0) < 10_000}
                     flood={rx.flood.includes(w.id)}
                     view={view}
+                    plain={plainWalls}
                   />
                 ))}
                 </g>
@@ -935,12 +950,12 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     climbs={byWall.get(liftWall.id) ?? []}
                     inTier={inTier}
                     tier={tier}
-                    layer={layerFor(liftWall.id, liftWall.regionId)}
+                    layer={layerFor(liftWall.id)}
                     mode="lift"
                     pickedClimbId={pickedClimbId}
-                    bands={bandsOf.get(liftWall.id)}
                     flood={rx.flood.includes(liftWall.id)}
                     view={view}
+                    plain={plainWalls}
                   />
                 )}
               </g>

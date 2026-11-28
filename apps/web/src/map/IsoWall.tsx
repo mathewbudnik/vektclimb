@@ -5,13 +5,11 @@ import { memo, useEffect, useRef } from 'react';
 import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
 import { layerMood, mutedOpacity, type TierName } from './model';
-import { bandQuad, type Band } from './logReaction';
-import { IndividualFace, PrintFace, PrintTop, bandScreenId, blendAxis, blendId, faceStyle, individualInks, inkFor, type MapView, type Viewer } from './print';
+import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
-export const HATCH = 'url(#map-hatch)';
 /** STRIPPED walls: sparse hatching the other way, under a dashed edge. */
 export const STRIPPED_HATCH = 'url(#map-hatch-stripped)';
 export const FRESH_STEPS = 4;
@@ -44,15 +42,19 @@ type Props = {
   areaDim?: boolean;
   /** The climb picked in the sheet: its tick prints larger. */
   pickedClimbId?: string | null;
-  /** Bands the log reaction printed on this wall, each on one face. */
-  bands?: Band[];
   /** Your ink's flood screen sits over the faces (the log reaction's, until the server confirms the flip). */
   flood?: boolean;
   /** The server flipped this wall unpredicted just after a log here: a 150 ms cross-fade, not the wipe. */
   quietFlip?: boolean;
   /** Individual view: each held wall prints its holder's ink blending into the runner-up's. */
   view?: MapView;
+  /** The Crew Map's walls: outline and paper, no territory ink. The prize there is the section floor. */
+  plain?: boolean;
 };
+
+/** Selection: the lifted wall's top, and the picked climb's ring. Never indigo, which only ever means you or your crew. */
+export const CITRON = '#E5D849';
+const PAPER = '#F4F3EE';
 
 /** The clip the flood sweeps up: a rect over the wall's faces, moved by transform. */
 function FloodClip({ id, faces }: { id: string; faces: Face[] }) {
@@ -66,21 +68,6 @@ function FloodClip({ id, faces }: { id: string; faces: Face[] }) {
   );
 }
 
-/** A climb's band: paper, its hold colour as a halftone screen, a 1 px edge. Kept on its face through every turn. */
-function BandMark({ band, face }: { band: Band; face: Face }) {
-  const p = bandQuad(face.pts, band.t0, band.t1).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  return (
-    <g data-band={band.id} data-band-t={`${band.t0} ${band.t1}`} pointerEvents="none">
-      <polygon data-band-poly points={p} fill="#F4F3EE" />
-      <polygon data-band-poly points={p} fill={`url(#${bandScreenId(band.color)})`} />
-      <polygon data-band-poly points={p} fill="none" stroke="#141414" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-    </g>
-  );
-}
-
-/** FADING walls get hatching over the printed faces (spec §8.1). */
-const showFading = (wall: GymWall, layer: LayerStateDTO | undefined) => Boolean(layer) && wall.setStatus === 'turf' && layerMood(layer!) === 'FADING';
-
 /** Pin ticks span z 10–30 around the pin (pins are projected at z 20, half wall height). */
 const TICK = 10;
 
@@ -88,7 +75,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, bands, flood = false, quietFlip = false, view = 'crew' }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -124,8 +111,9 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
   const live = climbs.filter(inTier).length;
   const stripped = wall.setStatus === 'stripped';
   const dash = stripped ? '3 3' : undefined;
-  const inks = inkFor(wall.setStatus === 'turf' ? layer : undefined, viewer);
-  const blend = view === 'individual' ? individualInks(wall.setStatus === 'turf' ? layer : undefined, viewer) : null;
+  const held = wall.setStatus === 'turf' && !plain ? layer : undefined;
+  const inks = inkFor(held, viewer);
+  const blend = view === 'individual' && !plain ? individualInks(held, viewer) : null;
   const axis = blend ? blendAxis(faces) : null;
   const base = mode === 'base';
   // The lifted wall and the hovered wall draw their edges at 1.25 px: the dense layer has no headroom.
@@ -180,6 +168,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
           ) : f.cap ? (
             <g key={f.key} data-fk={f.key} display={f.hidden ? 'none' : undefined}>
               <PrintTop face={f} top={inks.top} edge={edge} hex={blend?.a} />
+              {mode === 'lift' && <polygon data-selected-top points={pts(f)} fill={CITRON} />}
+              {mode === 'lift' && <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
             </g>
           ) : (
             <g key={f.key} data-fk={f.key} data-ink={blend ? undefined : inks.faces} display={f.hidden ? 'none' : undefined}>
@@ -187,11 +177,9 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
               {blend ? <IndividualFace face={f} blend={blend} axis={axis!} id={blendId(wall.id, f.key)} edge={edge} /> : <PrintFace face={f} ink={inks.faces} dash={dash} edge={edge} />}
               {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
               {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
-              {showFading(wall, layer) && <polygon data-hatch points={pts(f)} fill={HATCH} pointerEvents="none" />}
               {flood && (
                 <polygon data-flood points={pts(f)} fill="url(#ht-d-c)" mask="url(#mUp)" clipPath={`url(#${clipId})`} opacity={0} pointerEvents="none" style={{ mixBlendMode: 'multiply' }} />
               )}
-              {bands?.filter((b) => b.faceKey === f.key).map((b) => <BandMark key={b.id} band={b} face={f} />)}
             </g>
           ),
         )}
@@ -214,18 +202,9 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         return on ? (
           <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} data-picked={picked || undefined} transform={`translate(${p[0]} ${p[1]})`}>
             {picked && (
-              <circle cx={0} cy={0} r={r + 3.2} fill="none" stroke="var(--indigo)" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
+              <circle cx={0} cy={0} r={r + 3.2} fill="none" stroke={CITRON} strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
             )}
-            <circle cx={0} cy={0} r={r + 1.4} fill="#F4F3EE" />
-            <circle
-              cx={0}
-              cy={0}
-              r={r}
-              fill={c.holdColor}
-              stroke="#141414"
-              strokeWidth={picked ? 1.65 : 1.25}
-              vectorEffect="non-scaling-stroke"
-            />
+            <circle cx={0} cy={0} r={r} fill={c.holdColor} stroke={PAPER} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
             {twin && (
               <text
                 data-pin-twin={twin}
@@ -234,7 +213,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
                 fontSize={8}
                 fontWeight={700}
                 fill="#141414"
-                stroke="#F4F3EE"
+                stroke={PAPER}
                 strokeWidth={2.5}
                 paintOrder="stroke"
                 style={{ fontVariantNumeric: 'tabular-nums' }}

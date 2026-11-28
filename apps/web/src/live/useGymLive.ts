@@ -21,10 +21,10 @@ export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map()
 /** Fold one server message into the state. Pure; a 'set' event is handled by the caller (refetch). */
 export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
   if (msg.type === 'snapshot') {
-    const { territory, sides, timeZone } = msg;
-    return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips, territory: territory && sides ? { territory, sides, timeZone } : s.territory };
+    const { territory, sides, timeZone, crewMap } = msg;
+    return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips, territory: territory && sides ? { territory, sides, timeZone, crewMap } : s.territory };
   }
-  if (msg.type === 'territory') return { ...s, territory: { territory: msg.territory, sides: msg.sides, timeZone: msg.timeZone } };
+  if (msg.type === 'territory') return { ...s, territory: { territory: msg.territory, sides: msg.sides, timeZone: msg.timeZone, crewMap: msg.crewMap } };
   if (msg.type === 'diff') {
     const layers = new Map(s.layers);
     const flips = new Map(s.flips);
@@ -81,7 +81,7 @@ export function useGymLive(
         }
         const body = (await res.json()) as GymState;
         if (!closed && Array.isArray(body.layers)) {
-          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, territory: body.territory, sides: body.sides, timeZone: body.timeZone }));
+          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, territory: body.territory, sides: body.sides, timeZone: body.timeZone, crewMap: body.crewMap }));
           setLastUpdate(Date.now());
           setFailed(false);
           clearTimeout(recoverTimer);
