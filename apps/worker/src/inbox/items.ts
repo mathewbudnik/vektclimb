@@ -19,6 +19,8 @@ export type InboxOptions = {
   /** 'selected': league weeks at `selectedGym` only (the route); 'all': every gym (the push sweep). */
   leagueGyms: 'selected' | 'all';
   limit: number;
+  /** Every gym's wall and region names by id. The sweep loads this once for all players; the route leaves it out. */
+  unitNames?: Map<string, string>;
 };
 
 const ordinal = (n: number) => {
@@ -36,10 +38,16 @@ type SendRow = { id: string; who_id: string; label: string; color: string; at: n
 /** " at Memorial City" for a gym other than the selected one; nothing for the selected gym. */
 const atGym = (slug: string, selected: string) => (slug === selected || !isGymSlug(slug) ? '' : ` at ${gymInfo(slug).name}`);
 
+/** Every gym's wall and region names by id. */
+export async function allUnitNames(db: D1Database): Promise<Map<string, string>> {
+  const { results: gymRows } = await db.prepare('SELECT id FROM gyms').all<{ id: string }>();
+  const maps = await Promise.all(gymRows.map((g) => unitNames(db, g.id)));
+  return new Map(maps.flatMap((m) => [...m]));
+}
+
 /** Newest first, at most `limit`. */
 export async function inboxItems(db: D1Database, playerId: string, opts: InboxOptions): Promise<SourcedItem[]> {
   const { since, now, selectedGym, leagueGyms, limit } = opts;
-  const { results: gymRows } = await db.prepare('SELECT id FROM gyms').all<{ id: string }>();
 
   const [lost, sets, league, sends, units] = await Promise.all([
     db
@@ -89,7 +97,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
       )
       .bind(playerId, now, since, limit)
       .all<SendRow>(),
-    Promise.all(gymRows.map((g) => unitNames(db, g.id))).then((maps) => new Map(maps.flatMap((m) => [...m]))),
+    opts.unitNames ?? allUnitNames(db),
   ]);
 
   // Crewmates' sends and takes read their real name even when private; strangers read as in public.

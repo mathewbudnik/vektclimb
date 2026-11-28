@@ -2,7 +2,7 @@
 // per kind. Ids are recorded before anything is sent, so a sweep that fails halfway never sends twice.
 import { DEFAULT_GYM, GYMS } from '@vekt/shared';
 import type { Env } from '../index';
-import { inboxItems, type SourcedItem } from '../inbox/items';
+import { allUnitNames, inboxItems, type SourcedItem } from '../inbox/items';
 import { composePushes, isQuiet } from './compose';
 import { sendPush, type PushSub } from './webpush';
 
@@ -10,6 +10,8 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const LOOKBACK_MS = 2 * DAY;
 const SENT_KEEP_MS = 14 * DAY;
+/** Longer than any throttle window (60 minutes, one local day). */
+const THROTTLE_KEEP_MS = 2 * DAY;
 const WALL_THROTTLE_MS = 60 * MINUTE;
 /** Comfortably more than one player's items in the lookback, so none is cut. */
 const ITEM_LIMIT = 200;
@@ -35,18 +37,24 @@ export async function pushSweep(env: Env, now: number): Promise<{ players: numbe
       `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
               p.push_quiet, p.push_baseline_at
        FROM players p LEFT JOIN gyms g ON g.slug = p.home_gym_id
-       WHERE p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)`,
+       WHERE p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)
+       ORDER BY p.id`,
     )
     .all<PlayerRow>();
+  // Every player's titles read from the same names, so they're loaded once for the whole sweep.
+  const units = players.length > 0 ? await allUnitNames(env.DB) : new Map<string, string>();
   let sent = 0;
   for (const player of players) {
     try {
-      sent += await sweepPlayer(env, player, now);
+      sent += await sweepPlayer(env, player, now, units);
     } catch (err) {
       console.error(`push sweep failed for player ${player.id}`, err); // its items are recorded; they won't resend
     }
   }
-  await env.DB.prepare('DELETE FROM push_sent WHERE at < ?').bind(now - SENT_KEEP_MS).run();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM push_sent WHERE at < ?').bind(now - SENT_KEEP_MS),
+    env.DB.prepare('DELETE FROM push_throttle WHERE at < ?').bind(now - THROTTLE_KEEP_MS),
+  ]);
   return { players: players.length, sent };
 }
 
@@ -56,7 +64,18 @@ const sentKey = (item: SourcedItem) => `${item.gymSlug}|${item.id}`;
 const localDay = (now: number, timeZone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 
-async function sweepPlayer(env: Env, player: PlayerRow, now: number): Promise<number> {
+/** Items come newest first, so the first take of each wall is its newest; older takes of it are dropped. */
+const newestPerWall = (items: SourcedItem[]): SourcedItem[] => {
+  const seen = new Set<string | null>();
+  return items.filter((i) => {
+    if (i.kind !== 'wall_taken') return true;
+    if (seen.has(i.wallId)) return false;
+    seen.add(i.wallId);
+    return true;
+  });
+};
+
+async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<string, string>): Promise<number> {
   const db = env.DB;
   const items = await inboxItems(db, player.id, {
     since: now - LOOKBACK_MS,
@@ -64,6 +83,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number): Promise<nu
     selectedGym: player.home_gym_id ?? DEFAULT_GYM,
     leagueGyms: 'all',
     limit: ITEM_LIMIT,
+    unitNames: units,
   });
   const record = (list: SourcedItem[]) =>
     list.map((i) => db.prepare('INSERT OR IGNORE INTO push_sent (user_id, item_id, at) VALUES (?, ?, ?)').bind(player.id, sentKey(i), now));
@@ -101,7 +121,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number): Promise<nu
     await db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').bind(player.id).all<PushSub>()
   ).results;
   let delivered = 0;
-  for (const push of composePushes(wanted, { gymNames: GYM_NAMES })) {
+  for (const push of composePushes(newestPerWall(wanted), { gymNames: GYM_NAMES })) {
     const outcomes = await Promise.all(devices.map((d) => sendPush(env, d, push.payload, now)));
     const gone = devices.filter((_, n) => outcomes[n] === 'gone');
     devices = devices.filter((_, n) => outcomes[n] !== 'gone');

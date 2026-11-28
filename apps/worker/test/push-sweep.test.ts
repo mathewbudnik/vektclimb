@@ -228,4 +228,36 @@ describe('pushSweep', () => {
     await pushSweep(f.env, NOW);
     expect(f.db.prepare(`select item_id from push_sent`).all()).toEqual([{ item_id: 'recent' }]);
   });
+
+  it('prunes throttle rows older than 2 days', async () => {
+    subscribe('me');
+    baselined('me');
+    f.db.exec(`insert into push_throttle (user_id, key, at) values ('me', 'wall:old', ${NOW - 2 * DAY - MIN}), ('me', 'wall:recent', ${NOW - DAY})`);
+    await pushSweep(f.env, NOW);
+    expect(f.db.prepare(`select key from push_throttle`).all()).toEqual([{ key: 'wall:recent' }]);
+  });
+
+  it('the same wall taken twice in one sweep pushes only the newest take', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    addPlayer(f.db, 'sam', 'Sam');
+    subscribe('me');
+    baselined('me');
+    lost('me', 'ana', NOW - 3 * MIN);
+    lost('me', 'sam', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(bodies()).toEqual(['Sam took The Arch']);
+  });
+
+  it('loads the gyms and unit names once per sweep, not once per player', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    subscribe('me');
+    subscribe('ana');
+    baselined('me');
+    baselined('ana');
+    const prepare = vi.spyOn(f.env.DB, 'prepare');
+    expect((await pushSweep(f.env, NOW)).players).toBe(2);
+    const sqls = prepare.mock.calls.map(([sql]) => String(sql));
+    expect(sqls.filter((q) => q.includes('FROM gyms') && !q.includes('JOIN') && !q.includes('WHERE'))).toHaveLength(1);
+    expect(sqls.filter((q) => q.includes('FROM walls WHERE gym_id'))).toHaveLength(2); // sst and memorial, once each
+  });
 });
