@@ -1,6 +1,6 @@
-import type { LayerStateDTO } from '@vekt/shared';
+import { defaultInk, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { inkFor } from './print';
+import { blendStops, individualInks, inkFor } from './print';
 
 const layer = (over: Partial<LayerStateDTO>): LayerStateDTO => ({
   key: 'w:BASE',
@@ -45,5 +45,79 @@ describe('inkFor', () => {
     const tv = { userId: null, crewUserIds: new Set<string>(), tv: true };
     expect(inkFor(layer({ holder: holder('rival') }), tv)).toEqual({ faces: 'c', top: 'c' });
     expect(inkFor(layer({ holder: holder('rival'), contested: true }), tv)).toEqual({ faces: 'both', top: 'both' });
+  });
+});
+
+const st = (userId: string, live: number, ink?: InkId | null) => ({ userId, displayName: userId, live, ...(ink !== undefined && { ink }) });
+const hold = (userId: string, ink?: InkId | null) => ({ userId, displayName: userId, ...(ink !== undefined && { ink }) });
+const outsider = { userId: 'zed', crewUserIds: new Set<string>() };
+
+describe('individualInks', () => {
+  it('single holder is one ink', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink')] });
+    expect(individualInks(l, outsider)).toMatchObject({ a: '#FF48B0', b: null, share: 1, aUser: 'ua', bUser: null });
+  });
+  it('share by top two', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink'), st('ub', 200, 'sunflower')] });
+    const b = individualInks(l, outsider)!;
+    expect(b.share).toBeCloseTo(0.6);
+    expect(b.b).toBe('#FFB511');
+  });
+  it('holder-not-top', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ub', 320, 'sunflower'), st('ua', 300, 'pink')] });
+    const b = individualInks(l, outsider)!;
+    expect(b.aUser).toBe('ua');
+    expect(b.bUser).toBe('ub');
+    expect(b.share).toBeCloseTo(0.484, 3);
+  });
+  it('viewer is indigo', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink'), st('ub', 200, 'sunflower')] });
+    expect(individualInks(l, { userId: 'ub', crewUserIds: new Set() })!.b).toBe('#6F00FF');
+  });
+  it('signed-out-no-indigo', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink'), st('ub', 200, 'sunflower')] });
+    const b = individualInks(l, { userId: null, crewUserIds: new Set() })!;
+    expect(b.a).not.toBe('#6F00FF');
+    expect(b.b).not.toBe('#6F00FF');
+  });
+  it('hidden is grey', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink'), st('ub', 200, null)] });
+    expect(individualInks(l, outsider)!.b).toBe('#8C8A84');
+  });
+  it('missing-ink-uses-default', () => {
+    const l = layer({ holder: hold('ua'), standings: [st('ua', 300), st('ub', 200)] });
+    const b = individualInks(l, outsider)!;
+    expect(b.a).toBe(inkHex(defaultInk('ua')));
+    expect(b.b).toBe(inkHex(defaultInk('ub')));
+  });
+  it('same ink tints the runner-up', () => {
+    const l = layer({ holder: hold('ua', 'teal'), standings: [st('ua', 300, 'teal'), st('ub', 200, 'teal')] });
+    expect(individualInks(l, outsider)!.b).toBe(tint('#00838A'));
+  });
+  it('no-holder-contested', () => {
+    const l = layer({ contested: true, standings: [st('ua', 100, 'pink'), st('ub', 100, 'sunflower')] });
+    const b = individualInks(l, outsider)!;
+    expect(b.aUser).toBe('ua');
+    expect(b.share).toBe(0.5);
+  });
+  it('the TV has no you', () => {
+    const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink')] });
+    expect(individualInks(l, { userId: 'ua', crewUserIds: new Set(), tv: true })!.a).toBe('#FF48B0');
+  });
+  it('no holder and no standings is null', () => {
+    expect(individualInks(layer({}), outsider)).toBeNull();
+    expect(individualInks(undefined, outsider)).toBeNull();
+  });
+});
+
+describe('blendStops', () => {
+  it('clamps the 0.5-wide band to [0, 1]', () => {
+    const [a0, a1] = blendStops(0.6);
+    expect(a0).toBeCloseTo(0.35);
+    expect(a1).toBeCloseTo(0.85);
+    expect(blendStops(0.1)[0]).toBe(0);
+    expect(blendStops(0.1)[1]).toBeCloseTo(0.35);
+    expect(blendStops(1)[0]).toBeCloseTo(0.75);
+    expect(blendStops(1)[1]).toBe(1);
   });
 });

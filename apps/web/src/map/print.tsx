@@ -1,4 +1,4 @@
-import type { LayerStateDTO } from '@vekt/shared';
+import { defaultInk, HIDDEN_GREY, INDIGO, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import type { Face } from '@vekt/geometry';
 
 export type Ink = 'c' | 'v' | 'k';
@@ -13,6 +13,38 @@ export function inkFor(layer: LayerStateDTO | undefined, viewer: Viewer): Inks {
   if (layer.contested) return { faces: 'both', top: 'both' };
   const mine = viewer.tv || layer.holder !== null && (layer.holder.userId === viewer.userId || viewer.crewUserIds.has(layer.holder.userId));
   return mine ? { faces: 'c', top: 'c' } : { faces: 'v', top: 'v' };
+}
+
+/** The two colours a wall shows, who they belong to, and the holder's share of the pair's live points. */
+export type Blend = { a: string; b: string | null; share: number; aUser: string; bUser: string | null };
+
+/** A climber's print colour: indigo for the viewer, grey when hidden (`null`), their default ink for an older server (`undefined`). */
+export function climberHex(userId: string, ink: InkId | null | undefined, viewer: Viewer): string {
+  if (userId === viewer.userId) return INDIGO;
+  if (ink === null) return HIDDEN_GREY;
+  return inkHex(ink ?? defaultInk(userId));
+}
+
+/** The holder (or the top standing when nobody holds) against the best other climber. Null when the wall has neither. */
+export function individualInks(layer: LayerStateDTO | undefined, viewer: Viewer): Blend | null {
+  if (!layer) return null;
+  const you: Viewer = viewer.tv ? { ...viewer, userId: null } : viewer;
+  const { holder, standings } = layer;
+  const top = holder ?? standings[0];
+  if (!top) return null;
+  const aUser = top.userId;
+  const aLive = standings.find((s) => s.userId === aUser)?.live ?? 0;
+  const aHex = climberHex(aUser, top.ink, you);
+  const runner = standings.filter((s) => s.userId !== aUser).reduce<(typeof standings)[number] | null>((best, s) => (!best || s.live > best.live ? s : best), null);
+  if (!runner) return { a: aHex, b: null, share: 1, aUser, bUser: null };
+  const bHex = climberHex(runner.userId, runner.ink, you);
+  const total = aLive + runner.live;
+  return { a: aHex, b: bHex === aHex ? tint(bHex) : bHex, share: total > 0 ? aLive / total : 0.5, aUser, bUser: runner.userId };
+}
+
+/** Where the gradient leaves colour a and arrives at colour b: a quarter either side of the share, clamped to [0, 1]. */
+export function blendStops(share: number): [number, number] {
+  return [Math.max(0, share - 0.25), Math.min(1, share + 0.25)];
 }
 
 /** Same values as the --cobalt and --vermilion tokens (tokens.css): indigo is yours, red is a rival. */
