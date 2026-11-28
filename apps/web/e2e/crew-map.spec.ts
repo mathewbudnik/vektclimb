@@ -177,10 +177,18 @@ test('the TV still shows the per-band crew view', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
   await mockCrew(page, null);
   await serve(page);
-  await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [] })));
+  await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [{ id: 'crew1', name: 'Low Tide', points: 7, walls: 3 }, { id: 'cA', name: 'Granite', points: 5, walls: 2 }] })));
   await page.goto('/tv/sst');
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
   await expect(page.getByTestId('tv-tier')).toHaveText('Base');
   await expect(page.locator('[data-area-markers] [data-area-id]')).toHaveCount(0);
   await expect(page.getByRole('radiogroup', { name: 'Map view' })).toHaveCount(0);
+  // The per-band crew view: the crews panel, the band's holder, and the walls print the holding side's ink.
+  const crews = page.getByRole('heading', { name: 'Crews' }).locator('xpath=ancestor::*[self::section or self::div][1]');
+  await expect(crews).toContainText('Low Tide');
+  await expect(crews).toContainText('Granite');
+  await expect(page.getByTestId('tv-holder-BASE')).toBeVisible();
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`)).toHaveAttribute('data-mood', 'held');
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]`).first()).toHaveAttribute('data-ink', /^(c|v)$/);
 });
