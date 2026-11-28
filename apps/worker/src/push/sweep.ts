@@ -116,6 +116,11 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
         return player.push_league === 1;
       case 'crew_send':
         return player.push_crew_send === 1;
+      // Bounty payouts ride the league switch (both land at the week's close); "bounties are up" rides new sets.
+      case 'bounty_paid':
+        return player.push_league === 1;
+      case 'bounties_up':
+        return player.push_new_set === 1 && i.gymSlug === player.home_gym_id;
     }
   });
   if (wanted.length === 0 || quiet) return 0;

@@ -1,12 +1,18 @@
 // The player's inbox items, derived at read time from tables that already exist (lost walls, new sets,
 // finished league weeks, crewmates' counting sends). Shared by GET /api/me/inbox and the push sweep,
 // so a push always reads exactly like its inbox row.
-// Lost walls, new sets and crew sends span every gym; league weeks follow `leagueGyms`.
+// Lost walls, new sets, crew sends and bounty payouts span every gym; league weeks follow `leagueGyms`;
+// "bounties are up" is the home gym only.
 import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, type InboxItem } from '@vekt/shared';
 import { namesSeenBy } from '../names';
 import { unitNames } from '../routes/crew';
 
 const DAY_MS = 86_400_000;
+/**
+ * Bounty items surface at 08:00 gym time (week start, or week close, plus 8 hours), never in the night,
+ * so the push sweep doesn't swallow them during quiet hours.
+ */
+const MORNING_MS = 8 * 3_600_000;
 
 /** An inbox item plus what the push sweep needs: its gym, the lost unit (wall_taken only) and whether someone took it. */
 export type SourcedItem = InboxItem & { gymSlug: string; wallId: string | null; hasTaker: boolean };
@@ -34,6 +40,8 @@ type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_i
 type SetRow = { id: string; wall: string; at: number; open: number; slug: string };
 type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null; slug: string };
 type SendRow = { id: string; who_id: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
+type PaidRow = { week_start: number; slug: string; xp: number; n: number; wall_id: string; at: number };
+type UpRow = { week_start: number; slug: string; n: number };
 
 /** " at Memorial City" for a gym other than the selected one; nothing for the selected gym. */
 const atGym = (slug: string, selected: string) => (slug === selected || !isGymSlug(slug) ? '' : ` at ${gymInfo(slug).name}`);
@@ -49,7 +57,7 @@ export async function allUnitNames(db: D1Database): Promise<Map<string, string>>
 export async function inboxItems(db: D1Database, playerId: string, opts: InboxOptions): Promise<SourcedItem[]> {
   const { since, now, selectedGym, leagueGyms, limit } = opts;
 
-  const [lost, sets, league, sends, units] = await Promise.all([
+  const [lost, sets, league, sends, paid, up, units] = await Promise.all([
     db
       .prepare(
         `SELECT e.id, e.unit, e.tier, e.at, e.prev_user_id, g.slug AS slug
@@ -97,6 +105,29 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
       )
       .bind(playerId, now, since, limit)
       .all<SendRow>(),
+    // Hold bounties paid at a week's close (ledger id bounty:<bounty>:<player>), one row per gym and week.
+    // Climb claims are left out: the tick moment already showed them.
+    db
+      .prepare(
+        `SELECT b.week_start, g.slug AS slug, sum(x.xp) AS xp, count(*) AS n, max(b.wall_id) AS wall_id, max(x.created_at) + 1 + ?1 AS at
+         FROM xp_ledger x JOIN bounties b ON b.id = x.ref_id JOIN gyms g ON g.id = b.gym_id
+         WHERE x.user_id = ?2 AND x.kind = 'bounty' AND b.kind = 'hold' AND x.id = 'bounty:' || b.id || ':' || x.user_id
+         GROUP BY b.gym_id, b.week_start HAVING at > ?3 AND at <= ?4 ORDER BY at DESC LIMIT ?5`,
+      )
+      .bind(MORNING_MS, playerId, since, now, limit)
+      .all<PaidRow>(),
+    // This week's live bounties in the player's own band at their home gym: a count, never an amount.
+    db
+      .prepare(
+        `SELECT b.week_start, g.slug AS slug, count(*) AS n
+         FROM bounties b JOIN gyms g ON g.id = b.gym_id
+         JOIN player_tiers t ON t.gym_id = b.gym_id AND t.user_id = ?1 AND t.tier = b.tier
+         WHERE g.slug = COALESCE((SELECT home_gym_id FROM players WHERE id = ?1), ?2) AND b.void_at IS NULL
+           AND b.week_start + ?3 > ?4 AND b.week_start + ?3 <= ?5
+         GROUP BY b.gym_id, b.week_start`,
+      )
+      .bind(playerId, DEFAULT_GYM, MORNING_MS, Math.max(since, now - 7 * DAY_MS), now)
+      .all<UpRow>(),
     opts.unitNames ?? allUnitNames(db),
   ]);
 
@@ -158,6 +189,28 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         ...plain,
       };
     }),
+    ...paid.results.map((r): SourcedItem => {
+      const wall = r.n === 1 ? units.get(r.wall_id) : undefined;
+      return {
+        id: `bountypaid:${r.slug}:${r.week_start}`,
+        kind: 'bounty_paid',
+        at: r.at,
+        title: `You held ${wall ?? `${r.n} bounty ${r.n === 1 ? 'wall' : 'walls'}`} to the week's end${atGym(r.slug, selectedGym)}`,
+        detail: `Bounties +${r.xp}`,
+        ...(wall ? { wall } : {}),
+        gymSlug: r.slug,
+        ...plain,
+      };
+    }),
+    ...up.results.map((r): SourcedItem => ({
+      id: `bounties:${r.slug}:${r.week_start}`,
+      kind: 'bounties_up',
+      at: r.week_start + MORNING_MS,
+      title: `${r.n} ${r.n === 1 ? 'bounty' : 'bounties'} on the map this week${atGym(r.slug, selectedGym)}`,
+      detail: null,
+      gymSlug: r.slug,
+      ...plain,
+    })),
   ];
   return items.sort((a, b) => b.at - a.at).slice(0, limit);
 }

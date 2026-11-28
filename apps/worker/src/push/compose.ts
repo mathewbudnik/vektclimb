@@ -14,7 +14,7 @@ const QUIET_UNTIL_HOUR = 8;
 
 const bodyOf = (kind: InboxItem['kind'], items: SourcedItem[], gymName: string): string => {
   const first = items[0]!;
-  if (items.length === 1) return kind === 'league_week' && first.detail ? `${first.title} · ${first.detail}` : first.title;
+  if (items.length === 1) return (kind === 'league_week' || kind === 'bounty_paid') && first.detail ? `${first.title} · ${first.detail}` : first.title;
   if (kind === 'new_set') return `${items.length} new sets at ${gymName}`;
   return `${first.title} and ${items.length - 1} more`;
 };
@@ -31,7 +31,7 @@ export const composePushes = (items: SourcedItem[], ctx: { gymNames: Map<string,
   for (const item of items) byKind.set(item.kind, [...(byKind.get(item.kind) ?? []), item]);
   return [...byKind].map(([kind, group]) => {
     const gymSlug = group[0]!.gymSlug;
-    const perGym = kind === 'new_set' || kind === 'league_week';
+    const perGym = kind !== 'wall_taken' && kind !== 'crew_send';
     return {
       kind,
       ids: group.map((i) => i.id),

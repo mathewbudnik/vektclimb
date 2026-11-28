@@ -18,4 +18,4 @@ export function relativeTime(at: number, now: number): string {
 /** The bell's accessible name. */
 export const bellLabel = (unread: number) => (unread > 0 ? `Notifications, ${unread} unread` : 'Notifications');
 
-export const KIND_ICON = { wall_taken: 'sword', new_set: 'calendarPlus', league_week: 'trophy', crew_send: 'crew' } as const satisfies Record<InboxItem['kind'], string>;
+export const KIND_ICON = { wall_taken: 'sword', new_set: 'calendarPlus', league_week: 'trophy', crew_send: 'crew', bounty_paid: 'trophy', bounties_up: 'flash' } as const satisfies Record<InboxItem['kind'], string>;

@@ -204,6 +204,45 @@ describe('pushSweep', () => {
     expect(sendPush).toHaveBeenCalledOnce();
   });
 
+  describe('bounties', () => {
+    // Monday 30 Nov, 00:00 in Chicago: the week that NOW sits in has just closed.
+    const MONDAY = Date.UTC(2026, 10, 30, 6);
+    const bounty = (id: string, week: number, kind: 'hold' | 'climb' = 'hold') =>
+      f.db.exec(`insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, sealed, reward_xp, share_xp, void_at, created_at)
+        values ('${id}', 'sst', ${week}, 'CORE', '${kind}', '${id}', 'w1', null, 0, 45, 10, null, ${week})`);
+    beforeEach(() => {
+      f.db.exec(`insert into player_tiers (user_id, gym_id, tier, provisional) values ('me', 'sst', 'CORE', 0)`);
+      bounty('last', MONDAY - 7 * DAY);
+      f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('bounty:last:me', 'me', 'sst', 45, 'bounty', 'last', ${MONDAY - 1})`);
+      bounty('next', MONDAY, 'climb');
+      subscribe('me');
+      baselined('me');
+    });
+
+    it('a payout and the new week reach the phone at 08:00, not in the night', async () => {
+      await pushSweep(f.env, MONDAY + 7 * HOUR + 55 * MIN);
+      expect(sendPush).not.toHaveBeenCalled();
+      await pushSweep(f.env, MONDAY + 8 * HOUR + 5 * MIN);
+      expect(sendPush.mock.calls.map(([, , p]) => [p.body, p.url, p.tag])).toEqual([
+        ["You held The Arch to the week's end · Bounties +45", '/?gym=sst', 'bounty_paid:sst'],
+        ['1 bounty on the map this week', '/?gym=sst', 'bounties_up:sst'],
+      ]);
+      await pushSweep(f.env, MONDAY + 8 * HOUR + 15 * MIN);
+      expect(sendPush).toHaveBeenCalledTimes(2);
+    });
+
+    it('payouts follow the league switch and new bounties the new-set switch', async () => {
+      f.db.exec(`update players set push_league = 0 where id = 'me'`);
+      await pushSweep(f.env, MONDAY + 8 * HOUR + 5 * MIN);
+      expect(bodies()).toEqual(['1 bounty on the map this week']);
+
+      f.db.exec(`update players set push_league = 1, push_new_set = 0 where id = 'me'`);
+      bounty('next2', MONDAY + 7 * DAY);
+      await pushSweep(f.env, MONDAY + 7 * DAY + 8 * HOUR + 5 * MIN);
+      expect(sendPush).toHaveBeenCalledOnce();
+    });
+  });
+
   it('crew sends are off by default and push once switched on', async () => {
     addPlayer(f.db, 'sam', 'Sam');
     f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', 'me', 0)`);
