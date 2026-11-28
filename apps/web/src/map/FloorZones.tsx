@@ -32,6 +32,7 @@ export function FloorZones({
   zoneInk,
   fills,
   k = 1,
+  blank = false,
   at,
 }: {
   walls: (Pick<GymWall, 'id' | 'zone'> & { regionId?: string | null })[];
@@ -43,6 +44,8 @@ export function FloorZones({
   fills?: Record<string, FloorFill>;
   /** The camera zoom: the halftone counter-scales so its dots keep one size on screen. */
   k?: number;
+  /** The Individual Map: floors stay paper with only their faint outline, no halftone. */
+  blank?: boolean;
   at: (x: number, y: number) => Pt;
 }) {
   const reduced = useReducedMotion() ?? false;
@@ -102,7 +105,7 @@ export function FloorZones({
           .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
           .join(' ');
         const hex = typeof ink === 'object' ? ink.hex : undefined;
-        const fill = hex ?? (typeof ink === 'string' ? ZONE_FILL[ink] : e === 'hover' ? 'url(#map-ink-3)' : 'url(#map-ink-1)');
+        const fill = hex ?? (typeof ink === 'string' ? ZONE_FILL[ink] : blank ? 'none' : e === 'hover' ? 'url(#map-ink-3)' : 'url(#map-ink-1)');
         const fillOpacity = ink === 'both' ? 0.16 : ink ? 0.11 : 0.55;
         const stroke = hex ?? (ink === 'c' || ink === 'both' ? 'var(--ink-cobalt)' : ink === 'v' ? 'var(--ink-vermilion)' : 'var(--fg)');
         const strokeOpacity = ink === 'both' ? 0.85 : ink ? 0.45 : 0.2;

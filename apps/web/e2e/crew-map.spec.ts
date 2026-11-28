@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { INKS, defaultInk } from '@vekt/shared';
+import { INKS, TvCrewsSchema, defaultInk } from '@vekt/shared';
 import { CREW, ME, ME_IN_CREW, mockCrew } from './crew.fixture';
 import { areaLayers, crewMapState, wallsIn } from './areas.fixture';
 import { gym, gymFixture } from './crew.fixture';
@@ -177,7 +177,7 @@ test('the TV still shows the per-band crew view', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
   await mockCrew(page, null);
   await serve(page);
-  await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json({ crews: [{ id: 'crew1', name: 'Low Tide', points: 7, walls: 3 }, { id: 'cA', name: 'Granite', points: 5, walls: 2 }] })));
+  await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(TvCrewsSchema.parse({ crews: [{ id: 'crew1', name: 'Low Tide', points: 7, walls: 3 }, { id: 'cA', name: 'Granite', points: 5, walls: 2 }] }))));
   await page.goto('/tv/sst');
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
   await expect(page.getByTestId('tv-tier')).toHaveText('Base');
@@ -190,5 +190,5 @@ test('the TV still shows the per-band crew view', async ({ page }, info) => {
   await expect(page.getByTestId('tv-holder-BASE')).toBeVisible();
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`)).toHaveAttribute('data-mood', 'held');
-  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]`).first()).toHaveAttribute('data-ink', /^(c|v)$/);
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]`).first()).toHaveAttribute('data-ink', 'c'); // the TV forces "mine": every held wall prints in c
 });

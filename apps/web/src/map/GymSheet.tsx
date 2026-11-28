@@ -10,7 +10,7 @@ import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
-import { areaRow, areaSentence, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, podiumRows, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
+import { areaRow, areaSentence, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -311,8 +311,6 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
   const members = walls.filter((w) => w.regionId === areaId);
   // The Crew Map's section view; an older payload without `crewMap` falls back to the area view.
   const section = view === 'crew' ? crewMap?.sections.find((x) => x.regionId === areaId) : undefined;
-  // `ranked` is sides by walls held, not a per-climber weekly podium: the Crew Map's section sheet shows none until a feed serves it.
-  const podium = area && !section ? podiumRows(area, who) : [];
   const standings = section ? sectionStandings(section, who) : [];
   const added = section && viewer.crewed ? sectionContributions(section, viewer.sideId ?? null, viewer.userId, nameFor) : null;
   const name = section?.name ?? area?.name;
@@ -381,23 +379,6 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
                 ))}
               </ul>
             )}
-          </Enter>
-        )}
-        {podium.length > 0 && (
-          <Enter reduced={reduced} className="mt-3 max-w-[46ch]">
-            <ol data-area-podium className="text-[15px] leading-[1.4] tabular-nums">
-              {podium.map((r) => (
-                <li key={r.place} data-podium-row className={`flex items-baseline justify-between gap-3 py-0.5 font-semibold ${r.mine ? INK.c : INK.v}`}>
-                  <span>
-                    <span className="inline-block w-9">{r.place}</span>
-                    {r.name}
-                  </span>
-                  <span>+{r.xp}</span>
-                </li>
-              ))}
-            </ol>
-            <p data-podium-pays className="mt-1 text-[13px] text-fg-muted">Pays Monday: 1st +30, 2nd +20, 3rd +10</p>
-            <p className="text-[13px] text-fg-muted">Send here this week to collect</p>
           </Enter>
         )}
       </header>

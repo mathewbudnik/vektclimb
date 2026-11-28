@@ -3,7 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
-import { defaultInk, type LiveMessage } from '@vekt/shared';
+import { CREW_MAX_MEMBERS, defaultInk, type LiveMessage } from '@vekt/shared';
 import { GymRoom } from '../src/gym-room';
 import type { Env } from '../src/index';
 import { d1, migratedDb } from './d1';
@@ -474,6 +474,56 @@ describe('GymRoom territory', () => {
     const adj = sec.standings.map((s) => s.adjusted);
     expect(adj).toEqual([...adj].sort((a, b) => b - a));
     expect(Object.keys((await r.getState()).crewMap!.gym.counts).length).toBeGreaterThan(0);
+  });
+
+  it('sides holds only the sides the capped standings show', async () => {
+    twoWallArea();
+    const ids = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'];
+    for (const id of ids) db.exec(`insert into players (id, display_name) values ('${id}', '${id}')`);
+    const r = room();
+    const climbs = ['a', 'b', 'c', 'd'];
+    let n = 0;
+    await send(r, ids.flatMap((id, i) => Array.from({ length: Math.min(i + 1, 4) }, (_, k) => asc(`m${++n}`, id, climbs[k]!))));
+    const state = await r.getState();
+    const sec = state.crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    const shown = new Set(sec.standings.map((s) => s.side));
+    expect(shown.size).toBe(5);
+    expect(['u1', 'u2'].filter((u) => state.sides![u] !== undefined && !shown.has(u))).toEqual([]);
+    for (const u of ids.filter((u) => !shown.has(u))) expect(state.sides![u]).toBeUndefined();
+  });
+
+  it('contributions are capped per crew: a crew behind the leader still lists its members', async () => {
+    twoWallArea();
+    const mem = (c: string, n: number) => Array.from({ length: n }, (_, i) => `${c}${i}`);
+    const lead = mem('L', CREW_MAX_MEMBERS + 2);
+    const back = mem('B', 2);
+    for (const id of [...lead, ...back]) db.exec(`insert into players (id, display_name) values ('${id}', '${id}')`);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cL', 'sst', 'Lead', 'LLL234', 'L0', ${T0}), ('cB', 'sst', 'Back', 'BBB234', 'B0', ${T0})`);
+    for (const id of lead) db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cL', '${id}', ${T0})`);
+    for (const id of back) db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cB', '${id}', ${T0})`);
+    const r = room();
+    const climbs = ['a', 'b', 'c', 'd'];
+    let n = 0;
+    // Everyone sends all four climbs on the same wall; the lead crew's members each send more first-send points via spread over wall w3 too.
+    const list = [...lead.flatMap((id) => climbs.map((c) => asc(`m${++n}`, id, c))), ...back.map((id) => asc(`m${++n}`, id, 'a'))];
+    await send(r, list);
+    const sec = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    expect(sec.contributions.filter((c) => c.side === 'cL')).toHaveLength(CREW_MAX_MEMBERS);
+    expect(sec.contributions.filter((c) => c.side === 'cB').length).toBeGreaterThan(0);
+  });
+
+  it('logging only a repeat updates the crew map\'s repeat score', async () => {
+    twoWallArea();
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const before = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!.standings.find((s) => s.side === 'ua')!;
+    expect(before.repeat).toBe(0);
+    const rep = { ...asc('2', 'ua', 'a'), isRepeat: true, effectiveAt: Date.now() - HOUR / 2 };
+    insertAscent(rep);
+    db.exec(`update ascents set is_repeat = 1 where id = '2'`);
+    await r.applyAscents([rep]);
+    const after = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!.standings.find((s) => s.side === 'ua')!;
+    expect(after.repeat).toBeGreaterThan(0);
   });
 
   it('a crewless climber\'s side carries their own ink', async () => {

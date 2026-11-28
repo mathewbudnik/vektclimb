@@ -29,4 +29,11 @@ describe('the map key', () => {
       'Bounty — a wall worth extra XP this week',
     ]);
   });
+
+  it('swatches never use red: a crew is never red', () => {
+    for (const view of ['crew', 'individual'] as const) {
+      const html = renderToStaticMarkup(<MapKeyRows view={view} />);
+      expect(html).not.toMatch(/ink-vermilion|F15060/i);
+    }
+  });
 });

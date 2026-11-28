@@ -6,7 +6,8 @@ import { CITRON } from './IsoWall';
 import type { MapView } from './print';
 
 const COBALT = 'var(--ink-cobalt)';
-const VERMILION = 'var(--ink-vermilion)';
+// Red is never a crew colour: the key's second ink is a palette ink (Teal).
+const RIVAL = '#00838A';
 
 type Swatch = 'ink' | 'dots' | 'swords' | 'badge' | 'pin' | 'citron' | 'bounty';
 
@@ -18,7 +19,7 @@ function SwatchArt({ kind }: { kind: Swatch }) {
       {kind === 'ink' && (
         <>
           <rect x={-13} y={-9} width={14} height={18} rx={3} fill={COBALT} />
-          <rect x={-1} y={-9} width={14} height={18} rx={3} fill={VERMILION} />
+          <rect x={-1} y={-9} width={14} height={18} rx={3} fill={RIVAL} />
         </>
       )}
       {kind === 'dots' && (
@@ -30,7 +31,7 @@ function SwatchArt({ kind }: { kind: Swatch }) {
       {kind === 'swords' && (
         <>
           <path d="M0-13a13 13 0 0 0 0 26z" fill={COBALT} />
-          <path d="M0-13a13 13 0 0 1 0 26z" fill={VERMILION} />
+          <path d="M0-13a13 13 0 0 1 0 26z" fill={RIVAL} />
           <svg x={-9} y={-9} width={18} height={18} viewBox="0 0 48 48" className="vk-svg" data-surface="indigo">
             <VektGlyphContent name="contested" />
           </svg>

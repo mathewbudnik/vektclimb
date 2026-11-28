@@ -121,13 +121,6 @@ export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: '
   };
 }
 
-const PODIUM = [['1st', 30], ['2nd', 20], ['3rd', 10]] as const;
-
-/** This week's section podium: the first three of `ranked` (already in payout order), as they would be paid Monday. */
-export function podiumRows(a: Area, w: Who): Array<{ place: string; name: string; xp: number; mine: boolean }> {
-  return (a.ranked ?? []).slice(0, 3).map((id, i) => ({ place: PODIUM[i]![0], name: subject(id, w), xp: PODIUM[i]![1], mine: isMine(id, w) }));
-}
-
 export type CrewSection = CrewMapDTO['sections'][number];
 export type StandingRow = { side: string; name: string; raw: string; adjusted: string; held: string; mine: boolean };
 

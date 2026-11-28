@@ -81,6 +81,8 @@ export class GymRoom extends DurableObject<Env> {
   private territoryMonth: string | null = null;
   /** The wall ids and region membership `territory` was built from: a reload that changes them forces a recount. */
   private territoryShape: string | null = null;
+  /** Which ascents the last territory build saw: a repeat moves no layer but does move the crew map. */
+  private territoryAscents: string | null = null;
   /** Who held each area and gym last (`area:<region>:<tier>`, `gym:<tier>:<yyyy-mm>`): a tie stays with them. */
   private prevHolders = new Map<string, string>();
   /** Start of the league week the last `prevAt:` snapshot was taken in (null until the first recompute). */
@@ -360,7 +362,9 @@ export class GymRoom extends DurableObject<Env> {
     const sideIds = new Set<string>();
     for (const sec of cm.sections) {
       if (sec.holder) prev.set(`crew:${sec.regionId}`, sec.holder);
-      for (const st of sec.standings) sideIds.add(st.side);
+      for (const st of sec.standings.slice(0, STANDINGS_SHOWN)) sideIds.add(st.side);
+      if (sec.holder) sideIds.add(sec.holder);
+      if (sec.challenger) sideIds.add(sec.challenger);
     }
     if (cm.gym.holder) prev.set(`crewgym:${month.key}`, cm.gym.holder);
     for (const id of Object.keys(cm.gym.counts)) sideIds.add(id);
@@ -374,7 +378,17 @@ export class GymRoom extends DurableObject<Env> {
     }
     const crewNames = await publicCrewNames(this.env.DB, [...new Set([...crewOf.values()].map((c) => c.id))]);
     const crewInks = new Map([...crewOf.values()].map((c) => [c.id, c.ink]));
-    const topContributions = cm.sections.map((sec) => sec.contributions.slice(0, CREW_MAX_MEMBERS));
+    // Per side, for the sides shown: one big crew must not crowd the others out of the member list.
+    const topContributions = cm.sections.map((sec) => {
+      const shown = new Set(sec.standings.slice(0, STANDINGS_SHOWN).map((st) => st.side));
+      const taken = new Map<string, number>();
+      return sec.contributions.filter((c) => {
+        if (!shown.has(c.side)) return false;
+        const n = taken.get(c.side) ?? 0;
+        taken.set(c.side, n + 1);
+        return n < CREW_MAX_MEMBERS;
+      });
+    });
     await this.fillNames([...[...sideIds].filter((id) => !crewNames.has(id)), ...topContributions.flatMap((cs) => cs.map((c) => c.userId))]);
     const sides: TerritoryState['sides'] = {};
     for (const id of [...sideIds].sort()) {
@@ -442,10 +456,12 @@ export class GymRoom extends DurableObject<Env> {
     if (this.territoryMonth !== monthOf(now, x.timeZone).key) this.crews = null; // a new month starts from a fresh read
     // A wall added without ascents, or a region regrouped, moves the area counts without touching any layer.
     const shape = JSON.stringify([x.walls.map((w) => w.id).sort(), x.regions.map((r) => [r.id, [...r.wallIds].sort()]).sort()]);
+    const ascentsKey = `${x.ascents.size}:${[...x.ascents.values()].reduce((m, a) => Math.max(m, a.effectiveAt), 0)}`;
     const stale =
-      !this.territory || !this.crews || diffs.length > 0 || removed.length > 0 || this.territoryMonth !== monthOf(now, x.timeZone).key || this.territoryShape !== shape;
+      !this.territory || !this.crews || diffs.length > 0 || removed.length > 0 || this.territoryMonth !== monthOf(now, x.timeZone).key || this.territoryShape !== shape || this.territoryAscents !== ascentsKey;
     if (stale) {
       this.territoryShape = shape;
+      this.territoryAscents = ascentsKey;
       const t = await this.computeTerritory(scored, x, now);
       if (JSON.stringify(t.state) !== JSON.stringify(this.territory)) {
         await this.storage.put({ t: t.state, tf: TERRITORY_FORMAT, prev: Object.fromEntries(t.prev) });

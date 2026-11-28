@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import { openingAngle } from './camera';
-import { FLOOR_OUTSET } from './FloorZones';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FLOOR_OUTSET, FloorZones } from './FloorZones';
 import { project, viewsFor, worldAt } from './geometry';
 import { toScreen, type Pt } from './model';
 import { inPolygon } from './areaPlacement';
@@ -45,4 +47,16 @@ describe('a held section shows its ink', () => {
       }
     });
   }
+});
+
+describe('floors on the Individual Map', () => {
+  const walls = [{ id: 'w', zone: [[0, 0], [10, 0], [10, 10]] as Pt[], regionId: null }];
+  const html = (blank: boolean) => renderToStaticMarkup(createElement(FloorZones, { walls, emphasis: new Map(), at: (x: number, y: number): Pt => [x, y], blank }));
+  it('stay paper with their faint outline: no halftone fill', () => {
+    expect(html(true)).toContain('fill="none"');
+    expect(html(true)).not.toContain('map-ink-');
+  });
+  it('keep the halftone elsewhere', () => {
+    expect(html(false)).toContain('map-ink-1');
+  });
 });

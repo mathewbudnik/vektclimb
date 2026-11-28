@@ -1,6 +1,6 @@
 import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, podiumRows, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
+import { areaLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -127,21 +127,6 @@ describe('area rows and sentences', () => {
   });
   it('nobody holds it', () => {
     expect(text(areaSentence(area({}, null, 7), OUT))).toBe('Nobody holds it yet. All seven walls are open.');
-  });
-});
-
-describe('podiumRows', () => {
-  const ranked = (ids: string[]) => ({ ...area({}, null, 0), ranked: ids });
-  it('names the first three sides with their Monday XP and marks the viewer', () => {
-    expect(podiumRows(ranked(['cA', 'cMine', 'cB', 'me']), MY_CREW)).toEqual([
-      { place: '1st', name: 'Ana', xp: 30, mine: false },
-      { place: '2nd', name: 'Your crew', xp: 20, mine: true },
-      { place: '3rd', name: 'Low Tide', xp: 10, mine: false },
-    ]);
-  });
-  it('is empty when ranked is empty or missing', () => {
-    expect(podiumRows(ranked([]), MY_CREW)).toEqual([]);
-    expect(podiumRows(area({ cA: 1 }, 'cA', 0), MY_CREW)).toEqual([]);
   });
 });
 

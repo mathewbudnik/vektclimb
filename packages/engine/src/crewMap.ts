@@ -2,7 +2,7 @@
 // A section's raw score is its crews' live points plus a repeat-points stream; holding more sections divides
 // a crew's score (sections allocated one at a time, no stored history). Ties never flip a section: prev, then earliest reachedAt, then id.
 import type { ScoredSend } from './layers';
-import { localMidnight, partsIn } from './territory';
+import { partsIn } from './territory';
 import type { GymConfig, LayerKey, LayerState, Wall } from './types';
 
 const HOUR_MS = 3_600_000;
@@ -49,7 +49,7 @@ function repeatPoints(sends: ScoredSend[], layers: Map<LayerKey, LayerState>, cf
   return ordered.map((s) => {
     const userId = s.ascent.userId;
     const p = partsIn(s.at, timeZone);
-    const key = `${userId}|${s.wallId}|${localMidnight(p.y, p.m, p.d, timeZone)}`;
+    const key = `${userId}|${s.wallId}|${p.y}-${p.m}-${p.d}`;
     const n = nth.get(key) ?? 0;
     nth.set(key, n + 1);
     const multiplier = layers.get(`${s.wallId}:${s.tier}`)?.standings.find((st) => st.userId === userId)?.multiplier ?? 1;

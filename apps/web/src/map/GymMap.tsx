@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { flushSync } from 'react-dom';
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
-import { endLog, placeBand, playLog, type Band } from './logReaction';
+import { endLog, playLog } from './logReaction';
 import { SPRING_S, springEase } from '../design/spring';
 import { Compass, northDeg } from './Compass';
 import { FloorLines } from './FloorLines';
@@ -13,7 +13,7 @@ import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { IsoWall } from './IsoWall';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
-import { BandScreens, COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
+import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { useCamera } from './useCamera';
@@ -154,6 +154,7 @@ export const FloorLayer = memo(function FloorLayer({
   zoneInk,
   fills,
   k,
+  blank,
   angle,
   liveRef,
 }: {
@@ -169,6 +170,8 @@ export const FloorLayer = memo(function FloorLayer({
   fills?: Record<string, FloorFill>;
   /** The camera zoom, for the floor halftone. */
   k?: number;
+  /** The Individual Map: zone floors are paper with a faint outline, no halftone. */
+  blank?: boolean;
   angle: number;
   /** Receives a setter for the angle drawn mid-turn; `null` goes back to the settled one. */
   liveRef: React.MutableRefObject<((a: number | null) => void) | null>;
@@ -186,7 +189,7 @@ export const FloorLayer = memo(function FloorLayer({
     <>
       <Floor f={floor} at={at} />
       <FloorLines lines={lines} at={at} />
-      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} k={k} at={at} />
+      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} k={k} blank={blank} at={at} />
     </>
   );
 });
@@ -255,9 +258,9 @@ const WaveRings = memo(function WaveRings({ wave, angle }: { wave: Wave; angle: 
   );
 });
 
-/** What the map keeps of the log reactions: the bands printed this session, the flood that stays until the server confirms a flip, and the wave in flight. */
+/** What the map keeps of the log reactions: the flood that stays until the server confirms a flip, and the wave in flight. */
 type Wave = { R: number; centre: Pt };
-type Reaction = { seq: number; bands: Band[]; flood: string[]; wave: Wave | null };
+type Reaction = { seq: number; flood: string[]; wave: Wave | null };
 
 export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`;
 
@@ -713,9 +716,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   // ----- the log reaction -----
 
-  const [rx, setRx] = useState<Reaction>({ seq: 0, bands: [], flood: [], wave: null });
+  const [rx, setRx] = useState<Reaction>({ seq: 0, flood: [], wave: null });
   const pendingRun = useRef<PayoffRun | null>(null);
-  const bandColors = useMemo(() => [...new Set(rx.bands.map((b) => b.color))], [rx.bands]);
   const centreOf = useCallback(
     (w: GymWall): Pt => [w.polyline.reduce((n, p) => n + p[0], 0) / w.polyline.length, w.polyline.reduce((n, p) => n + p[1], 0) / w.polyline.length],
     [],
@@ -752,22 +754,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     floodTimers.current.forEach(clearTimeout);
   }, []);
 
-  // A log arrives: print its band into the map's data, then (next effect) play the timeline on the committed DOM.
+  // A log arrives: note it in the map's data, then (next effect) play the timeline on the committed DOM.
   useLayoutEffect(() => {
     if (!payoff || !size) return;
     const wall = placed.find((p) => p.wall.id === payoff.wallId);
     if (!wall) return;
-    const i = (byWall.get(wall.wall.id) ?? []).findIndex((c) => c.id === payoff.climbId);
-    const pin = i >= 0 ? wall.wall.iso.pins[i] : undefined;
-    const spot = pin ? placeBand(wall.faces, pin, payoff.claim || payoff.flip) : null;
-    const band: Band | null = spot ? { ...spot, id: payoff.climbId, wallId: wall.wall.id, color: payoff.holdColor } : null;
     const key = layerFor(wall.wall.id)?.key ?? `${wall.wall.id}:${tier}`;
     reactedAt.current.set(key, Date.now());
     if (payoff.flip) predicted.current.add(key);
     pendingRun.current = payoff;
     setRx((r) => ({
       seq: r.seq + 1,
-      bands: band ? [...r.bands.filter((b) => b.id !== band.id), band] : r.bands,
       flood: payoff.flip && !r.flood.includes(wall.wall.id) ? [...r.flood, wall.wall.id] : r.flood,
       wave: { R: payoff.flip ? 760 : 330, centre: centreOf(wall.wall) },
     }));
@@ -814,7 +811,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         return w.id === run.wallId || !el ? [] : [{ el, dist: Math.hypot(c[0] - c0[0], c[1] - c0[1]) }];
       }),
       origin: toScreen(committed, [(bx0 + bx1) / 2, by1]),
-      band: all(`[data-band="${CSS.escape(run.climbId)}"] polygon`),
       flood: { screens: all(`[data-wall-id="${esc}"] [data-flood]`), clips: all(`[data-wall-id="${esc}"] [data-flood-clip]`) },
       plates: all(`[data-wall-id="${esc}"] [data-fk][data-ink="both"] polygon[fill="url(#ht-d-c)"]`),
       rings: lead && trail ? { lead, trail, origin: here } : undefined,
@@ -891,9 +887,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
-              <BandScreens colors={bandColors} k={k} />
               <g transform={transformOf(committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} k={k} angle={angle} liveRef={floorLive} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (

@@ -77,6 +77,9 @@ describe('GymSheet words', () => {
   it('the Individual Map area sheet has no crew blocks', () => {
     const html = plain(render('r1', 'individual'));
     expect(html).not.toContain('What your crew added this set');
+    expect(html).not.toContain('data-area-podium');
+    expect(html).not.toContain('Pays Monday');
+    expect(html).not.toContain('Send here this week to collect');
   });
 
   it("a rival crew's standing row uses its crew ink, not vermilion", () => {

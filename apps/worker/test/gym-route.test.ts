@@ -223,6 +223,14 @@ describe('GET /api/gyms/:slug/state', () => {
     expect(body.asOf).toBeGreaterThan(0);
   });
 
+  it('carries the room\'s crewMap through', async () => {
+    const crewMap = { sections: [{ regionId: 'r1', name: 'Arch', holder: 'c1', contested: false, challenger: null, standings: [], contributions: [] }], gym: { holder: 'c1', counts: { c1: 1 }, endsAt: 1 } };
+    const room = { getState: async () => ({ layers: [], asOf: 5, version: 1, crewMap }) };
+    const withCrewMap = { ...env, GYM_ROOM: { idFromName: (n: string) => n, get: () => room } } as unknown as Env;
+    const body = GymStateSchema.parse(await (await app.request('/api/gyms/sst/state', {}, withCrewMap)).json());
+    expect(body.crewMap).toEqual(crewMap);
+  });
+
   it('returns 404 for an unknown slug', async () => {
     expect((await app.request('/api/gyms/nope/state', {}, env)).status).toBe(404);
   });
