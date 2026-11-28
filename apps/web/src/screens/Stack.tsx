@@ -112,7 +112,7 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
     if (out) r.scrollTo({ left: Math.max(0, el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2), behavior: 'auto' });
   }, [focus]);
   return (
-    <div ref={row} role="group" aria-label="League floors" className="-mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0">
+    <div ref={row} role="group" aria-label="League floors" className="@container -mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0">
       {floors.map((name, i) => {
         const on = i === focus;
         const meta = divisionMeta(i);
@@ -124,17 +124,19 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
             data-floor-pick={i}
             aria-pressed={on}
             onClick={() => onPick(i)}
+            title={name}
             style={
               on
                 ? { ...divisionFrameStyle(meta, 2), color: meta.dark ? '#FFFFFF' : 'var(--fg)' }
                 : undefined
             }
-            className={`vekt-press relative flex min-h-[50px] shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-2xl border px-3 py-1 text-[13px] leading-tight font-semibold lg:min-w-0 lg:flex-1 lg:px-0.5 lg:text-[13px] ${
+            className={`vekt-press relative flex min-h-[50px] shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-2xl border px-3 py-1 text-[13px] leading-tight font-semibold lg:min-w-0 lg:flex-auto lg:px-0.5 lg:text-[13px] ${
               on ? 'border-2' : unlocked ? 'border-transparent text-fg hover:bg-fg/5' : 'border-transparent text-fg-muted'
             }`}
           >
             <DivisionCrest floor={i} size={27} animated={on} locked={false} className={!unlocked && !on ? 'opacity-70' : undefined} />
-            <span className="max-w-full truncate">{name}</span>
+            {/* Desktop rows too narrow for nine names show crests only; the stack art beside it labels every floor. */}
+            <span className="max-w-full truncate lg:sr-only lg:@min-[480px]:not-sr-only">{name}</span>
             {i === mine && (
               <span
                 aria-label="Your floor"
