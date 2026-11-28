@@ -182,7 +182,9 @@ export function PlayerCard({ name, loadout, subtitle, action, compact = false }:
       )}
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <VektGlyph name={emblem.id} size={compact ? 26 : 30} surface={glyphSurface} play />
+          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#141414]/88 ring-1 ring-white/25">
+            <VektGlyph name={emblem.id} size={compact ? 24 : 28} surface="aubergine" play />
+          </div>
           <div className="min-w-0">
             <div className="truncate font-bold tracking-tight leading-tight">
               <span className={compact ? 'text-[16px]' : 'text-[19px]'}>{name}</span>

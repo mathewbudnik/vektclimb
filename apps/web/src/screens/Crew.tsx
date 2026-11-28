@@ -11,8 +11,7 @@ import { InboxBell } from '../inbox/InboxBell';
 import { PersonMenu } from '../safety/PersonMenu';
 import { VektGlyph, type VektGlyphName } from '../design/icons';
 import { CardCustomizer, PlayerCard } from '../design/PlayerCard';
-import { findTitle, type StarterLoadout } from '../design/identityCatalog';
-import { starterLoadoutFor, useLoadout } from '../design/useLoadout';
+import { useLoadout } from '../design/useLoadout';
 import { ApiError, createCrew, joinCrew, leaveCrew, postReaction, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 import { Lede } from './Stage';
@@ -276,11 +275,11 @@ function Reactions({ item }: { item: CrewFeedItem }) {
               aria-pressed={on}
               data-reaction={k}
               onClick={() => void toggle(k)}
-              className={`vekt-press inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[13px] transition-colors ${
+              className={`vekt-press inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition-colors ${
                 on ? 'bg-indigo/10 font-bold text-indigo' : 'font-medium text-fg-muted hover:bg-fg/5 hover:text-fg'
               }`}
             >
-              <VektGlyph name={KIND_GLYPH[k]} size={14} />
+              <VektGlyph name={KIND_GLYPH[k]} size={16} />
               <span>{KIND_LABEL[k]}</span>
               {item.counts[k] > 0 && <span className={`${num} inline-block font-bold`}>{item.counts[k]}</span>}
             </button>
@@ -304,7 +303,7 @@ function Section({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
-function Roster({ crew, myLoadout }: { crew: CrewMine; myLoadout: StarterLoadout }) {
+function Roster({ crew }: { crew: CrewMine }) {
   const open = openSeatsLine(Math.max(0, CREW_MAX_MEMBERS - crew.members.length));
   return (
     <>
@@ -312,16 +311,11 @@ function Roster({ crew, myLoadout }: { crew: CrewMine; myLoadout: StarterLoadout
         {crew.members.map((m) => {
           const walls = wallsHeldBy(crew.heldWalls, m.userId);
           const crestFloor = m.maxFloor ?? m.floor;
-          const card = m.you ? myLoadout : starterLoadoutFor(m.displayName);
           return (
           <li key={m.userId} className="flex min-h-12 items-center justify-between gap-3 border-t border-hair py-1.5">
-            <span className="flex min-w-0 items-center gap-2.5 text-[20px] font-semibold lg:text-[24px]">
+            <span className="flex min-w-0 items-center gap-3 text-[20px] font-semibold lg:text-[24px]">
               {crestFloor != null && <DivisionCrest floor={crestFloor} size={28} animated={false} />}
-              <VektGlyph name={card.emblemId} size={18} />
               <span className="truncate">{m.displayName}</span>
-              <span className="hidden text-[13px] font-medium text-fg-muted sm:inline">
-                {findTitle(card.titleId).label}
-              </span>
               {m.you ? <span className="align-middle text-[14px] font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
             </span>
             <span className={`${num} shrink-0 text-[16px] ${walls > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
@@ -345,26 +339,26 @@ function CrewQuest({ walls, tiers }: { walls: number; tiers: number }) {
   return (
     <section
       data-crew-quest
-      className="flex flex-col gap-2.5 rounded-2xl border border-[#7C3AED]/45 bg-[#14072B] p-4 text-[#F5F4FA]"
+      className="flex flex-col gap-2 border-y border-hair-strong py-3.5"
     >
-      <div className="flex items-center justify-between gap-2 text-[13px] font-bold">
-        <span className="inline-flex items-center gap-1.5">
-          <VektGlyph name="lead" size={18} surface="aubergine" />
+      <div className="flex items-center justify-between gap-2 text-[14px] font-bold">
+        <span className="inline-flex items-center gap-2 text-fg">
+          <VektGlyph name="lead" size={16} className="text-indigo" />
           Weekly crew quest
         </span>
-        <span className={`${num} ${complete ? 'text-[#00E088]' : 'text-white/80'}`}>
+        <span className={`${num} ${complete ? 'text-indigo' : 'text-fg-muted'}`}>
           {done} / {QUEST_GOAL} walls
         </span>
       </div>
-      <p className="text-[14px] leading-snug text-white/85">
+      <p className="text-[14px] leading-snug text-fg-muted">
         {complete
           ? `Quest active: holding ${walls} walls across ${tiers} ${tiers === 1 ? 'tier' : 'tiers'} this week.`
           : `Hold ${QUEST_GOAL} gym walls together before Sunday reset.`}
       </p>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-hair">
         <div
-          className="h-full rounded-full transition-[width] duration-300"
-          style={{ width: `${pct}%`, background: complete ? '#00E088' : '#74F4FF' }}
+          className="h-full rounded-full bg-indigo transition-[width] duration-300"
+          style={{ width: `${pct}%` }}
         />
       </div>
     </section>
@@ -395,13 +389,9 @@ function Joined({ crew }: { crew: CrewMine }) {
         <div className="flex items-start gap-3.5">
           <div
             aria-hidden="true"
-            className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-indigo/50 bg-[#171326] text-[15px] font-black tracking-tight text-[#F4F3EE] shadow-xs"
+            className="grid size-12 shrink-0 place-items-center rounded-xl border-2 border-fg bg-indigo text-[15px] font-black tracking-tight text-white"
           >
-            <svg viewBox="0 0 48 48" className="absolute inset-0 size-full">
-              <polygon points="0,0 48,0 20,48 0,48" fill="#6F00FF" fillOpacity="0.48" />
-              <polygon points="30,0 48,0 48,18" fill="#E5D849" />
-            </svg>
-            <span className="relative z-10">{initials || 'CR'}</span>
+            {initials || 'CR'}
           </div>
           <div className="min-w-0">
             <p className="text-[28px] leading-[1.1] font-bold tracking-[-0.01em] break-words lg:text-[40px]">
@@ -479,7 +469,7 @@ function Joined({ crew }: { crew: CrewMine }) {
 
         {showRoster && (
           <Section title="Roster" count={crew.members.length}>
-            <Roster crew={crew} myLoadout={loadout} />
+            <Roster crew={crew} />
           </Section>
         )}
         {showWalls && (

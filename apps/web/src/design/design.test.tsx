@@ -81,14 +81,14 @@ describe('springEase', async () => {
   });
 });
 
-describe('Direction-A VektGlyph & adaptive icons', () => {
+describe('Unified VEKT duotone UI icons & starter emblems', () => {
   it.each(['bell', 'arrowLeft', 'caretDown', 'dotsThree'] as const)('plain icon %s draws its own paths, not the close X', (name) => {
     const html = renderToStaticMarkup(<Icon name={name} />);
     expect(html).toContain(iconPaths(name).line);
     expect(html).not.toContain(iconPaths('close').line);
   });
 
-  const GLYPHS: VektGlyphName[] = [
+  const UI_GLYPHS: VektGlyphName[] = [
     'map',
     'divisions',
     'crew',
@@ -101,43 +101,41 @@ describe('Direction-A VektGlyph & adaptive icons', () => {
     'contested',
     'fading',
     'lead',
-    'shaka',
-    'skull',
-    'fox',
-    'bomb',
-    'dice',
-    'oni',
-    'rocket',
-    'heart',
-    'ghost',
   ];
+  const EMBLEM_GLYPHS: VektGlyphName[] = ['shaka', 'skull', 'fox', 'bomb', 'dice', 'oni', 'rocket', 'heart', 'ghost'];
 
-  it('renders all 21 semantic CSS-variable glyphs with multi-part classes', () => {
-    for (const name of GLYPHS) {
+  it('renders all 12 UI glyphs cleanly in currentColor duotone and all 9 starter emblems with ink contrast', () => {
+    for (const name of UI_GLYPHS) {
+      const html = renderToStaticMarkup(<VektGlyph name={name} />);
+      expect(html).toContain('vk-svg');
+      expect(html).toContain('fill="currentColor"');
+      expect(html).not.toContain('#E5D849');
+    }
+    for (const name of EMBLEM_GLYPHS) {
       const html = renderToStaticMarkup(<VektGlyph name={name} play />);
       expect(html).toContain('vk-svg');
       expect(html).toContain('vk-play');
       expect(html).toContain('var(--vk-');
-      expect(html).toContain('vp-');
+      expect(html).toContain('paint-order:stroke');
     }
   });
 
-  it('keeps unique clipPath ids when rendering crew and you multiple times', () => {
+  it('keeps unique clipPath ids when rendering bomb emblems multiple times', () => {
     const html = renderToStaticMarkup(
       <>
-        <VektGlyph name="crew" />
-        <VektGlyph name="crew" />
+        <VektGlyph name="bomb" />
+        <VektGlyph name="bomb" />
       </>,
     );
     const ids = Array.from(html.matchAll(/<clipPath id="([^"]+)"/g), (m) => m[1]);
-    expect(ids.length).toBe(8);
-    expect(new Set(ids).size).toBe(8);
+    expect(ids.length).toBe(2);
+    expect(new Set(ids).size).toBe(2);
   });
 
-  it('maps legacy Icon names cleanly and switches white fill hint to indigo surface', () => {
+  it('maps Icon names cleanly to crisp currentColor duotone paths', () => {
     const masteredCheck = renderToStaticMarkup(<Icon name="check" fill="#ffffff" />);
-    expect(masteredCheck).toContain('data-surface="indigo"');
-    expect(masteredCheck).toContain('vp-chk');
+    expect(masteredCheck).toContain('viewBox="0 0 256 256"');
+    expect(masteredCheck).toContain('fill="#ffffff"');
     expect(renderToStaticMarkup(<Icon name="close" />)).toContain('viewBox="0 0 256 256"');
     expect(iconPaths('sword').line.length).toBeGreaterThan(10);
   });
