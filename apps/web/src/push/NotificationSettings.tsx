@@ -17,7 +17,7 @@ const KINDS: { key: keyof PushPrefs; label: string }[] = [
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
 
-/** The Settings switch look. `on: null` is "not known yet": the knob sits in the middle. */
+/** The Settings switch look. `on: null` is "not known yet": the knob sits in the middle. A disabled switch keeps focus (aria-disabled) and ignores taps. */
 function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean | null; disabled: boolean; onToggle: () => void }) {
   const id = useId();
   return (
@@ -31,9 +31,11 @@ function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean 
         aria-checked={on === true}
         aria-busy={on === null || undefined}
         aria-labelledby={id}
-        disabled={disabled || on === null}
-        onClick={onToggle}
-        className={`vekt-press relative h-7 w-12 shrink-0 rounded-full border border-fg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-fg' : 'bg-transparent'}`}
+        aria-disabled={disabled || on === null || undefined}
+        onClick={() => {
+          if (!disabled && on !== null) onToggle();
+        }}
+        className={`vekt-press relative h-7 w-12 shrink-0 rounded-full border border-fg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:opacity-50 ${on ? 'bg-fg' : 'bg-transparent'}`}
       >
         <span
           aria-hidden="true"
@@ -62,7 +64,7 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
     try {
       await (on ? push.disable() : push.enable());
     } catch {
-      setError(on ? 'Couldn’t turn off notifications. Try again.' : 'Couldn’t turn on notifications. Try again.');
+      setError(on ? "Couldn't turn off notifications. Try again." : "Couldn't turn on notifications. Try again.");
     }
   }
 
@@ -76,7 +78,7 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
       await qc.invalidateQueries({ queryKey: ME_KEY });
     } catch {
       setPrefs(before);
-      setError('Couldn’t save. Try again.');
+      setError("Couldn't save. Try again.");
     } finally {
       setSaving(false);
     }

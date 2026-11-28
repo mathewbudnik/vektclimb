@@ -19,7 +19,11 @@ export function pushSupport(env: PushEnv): PushState {
   return 'ready';
 }
 
-/** The browser reads behind pushSupport. iPadOS reports itself as a Mac with touch points. */
+/** iPadOS asks for the desktop site as a Mac with touch points; an Android browser can claim the same, so it's ruled out. */
+export const isIOSDevice = (ua: string, platform: string, maxTouchPoints: number): boolean =>
+  /iPhone|iPad|iPod/.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1 && !/Android/.test(ua));
+
+/** The browser reads behind pushSupport. */
 export function readPushEnv(): PushEnv {
   const hasNotification = typeof Notification !== 'undefined';
   const ua = navigator.userAgent;
@@ -27,7 +31,7 @@ export function readPushEnv(): PushEnv {
     hasServiceWorker: 'serviceWorker' in navigator,
     hasPushManager: typeof PushManager !== 'undefined',
     hasNotification,
-    isIOS: /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    isIOS: isIOSDevice(ua, navigator.platform, navigator.maxTouchPoints),
     isStandalone: matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true,
     permission: hasNotification ? Notification.permission : 'unsupported',
   };

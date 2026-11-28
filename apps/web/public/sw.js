@@ -19,6 +19,11 @@ function sameOriginUrl(url) {
   }
 }
 
+// Take control of open tabs at once, so the first tap after turning push on can navigate the tab already open.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener('push', (event) => {
   const data = readPayload(event.data);
   event.waitUntil(

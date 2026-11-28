@@ -8,20 +8,19 @@ const PUSH = { wallTaken: true, newSet: true, league: true, crewSend: false, qui
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 
-/** A fake push stack: permission is asked and granted, subscribe and unsubscribe work in memory. */
-async function fakePushBrowser(page: Page, permission: NotificationPermission = 'default') {
-  await page.addInitScript((initial: NotificationPermission) => {
+/** A fake push stack: permission is asked and granted, subscribe and unsubscribe work in memory. `held`: the browser already holds a subscription (someone turned push on before). */
+async function fakePushBrowser(page: Page, permission: NotificationPermission = 'default', held = false) {
+  await page.addInitScript(([initial, alreadyHeld]: [NotificationPermission, boolean]) => {
     let current: NotificationPermission = initial;
     let subscription: unknown = null;
+    const make = () => ({
+      endpoint: 'https://push.example/abc',
+      toJSON: () => ({ endpoint: 'https://push.example/abc', keys: { p256dh: 'P', auth: 'A' } }),
+      unsubscribe: async () => ((subscription = null), true),
+    });
+    if (alreadyHeld) subscription = make();
     const pushManager = {
-      subscribe: async () => {
-        subscription = {
-          endpoint: 'https://push.example/abc',
-          toJSON: () => ({ endpoint: 'https://push.example/abc', keys: { p256dh: 'P', auth: 'A' } }),
-          unsubscribe: async () => ((subscription = null), true),
-        };
-        return subscription;
-      },
+      subscribe: async () => (subscription = make()),
       getSubscription: async () => subscription,
     };
     const registration = { pushManager };
@@ -40,7 +39,7 @@ async function fakePushBrowser(page: Page, permission: NotificationPermission = 
     }
     Object.defineProperty(window, 'Notification', { configurable: true, writable: true, value: FakeNotification });
     if (typeof (window as { PushManager?: unknown }).PushManager === 'undefined') Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() {} });
-  }, permission);
+  }, [permission, held] as [NotificationPermission, boolean]);
 }
 
 async function mockSettings(page: Page) {
@@ -107,8 +106,50 @@ test('a failed subscribe says so and leaves the switch off', async ({ page }) =>
   const master = page.getByRole('switch', { name: 'Push notifications' });
   await expect(master).toBeEnabled();
   await master.click();
-  await expect(page.getByText('Couldn’t turn on notifications. Try again.')).toBeVisible();
+  await expect(page.getByText("Couldn't turn on notifications. Try again.")).toBeVisible();
   await expect(master).toHaveAttribute('aria-checked', 'false');
+});
+
+test('a subscription this browser already holds is saved again for whoever is signed in', async ({ page }) => {
+  await fakePushBrowser(page, 'granted', true);
+  await mockSettings(page);
+  const saved: unknown[] = [];
+  await page.route('**/api/push/subscribe', (r) => (saved.push(r.request().postDataJSON()), r.fulfill(json({ ok: true }))));
+  await page.goto('/settings');
+  await expect(page.getByRole('switch', { name: 'Push notifications' })).toHaveAttribute('aria-checked', 'true');
+  expect(saved).toEqual([{ endpoint: 'https://push.example/abc', keys: { p256dh: 'P', auth: 'A' } }]);
+});
+
+test('a held subscription the server refuses does not show as on', async ({ page }) => {
+  await fakePushBrowser(page, 'granted', true);
+  await mockSettings(page);
+  await page.route('**/api/push/subscribe', (r) => r.fulfill(json({ error: 'boom' }, 500)));
+  await page.goto('/settings');
+  const master = page.getByRole('switch', { name: 'Push notifications' });
+  await expect(master).toBeEnabled();
+  await expect(master).toHaveAttribute('aria-checked', 'false');
+});
+
+test('a kind switch keeps keyboard focus while it saves', async ({ page }) => {
+  await fakePushBrowser(page, 'granted', true);
+  await mockSettings(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/push/prefs', async (r) => {
+    await held;
+    const { devices: _devices, ...prefs } = PUSH;
+    return r.fulfill(json({ ...prefs, crewSend: true }));
+  });
+  await page.goto('/settings');
+  const crew = page.getByRole('switch', { name: 'A crewmate sends' });
+  await crew.focus();
+  await page.keyboard.press('Space');
+  await expect(crew).toHaveAttribute('aria-disabled', 'true');
+  await expect(crew).toBeFocused();
+  release();
+  await expect(crew).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(crew).toBeFocused();
+  await expect(crew).toHaveAttribute('aria-checked', 'true');
 });
 
 test('blocked permission shows the denied line', async ({ page }) => {
@@ -131,5 +172,24 @@ test.describe('on an iPhone in Safari', () => {
     await expect(page.getByRole('switch', { name: 'Push notifications' })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-notifications-iphone.png`), fullPage: true });
     expect(errors).toEqual([]);
+  });
+});
+
+// Committed proof for the spec (docs/screenshots/c2). Opt-in: SHOTS=1 npx playwright test notifications
+test.describe('shots', () => {
+  test.skip(!process.env.SHOTS, 'set SHOTS=1 to write the committed screenshots');
+
+  test('shot Settings → Notifications on', async ({ page }, testInfo) => {
+    await fakePushBrowser(page, 'granted', true);
+    await mockSettings(page);
+    await page.goto('/settings');
+    const section = page.getByRole('heading', { name: 'Notifications' });
+    await expect(page.getByRole('switch', { name: 'Push notifications' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: 'Quiet hours (10pm to 8am)' })).toBeVisible();
+    await section.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+    const size = testInfo.project.name === 'mobile' ? '390' : 'desktop';
+    await page.screenshot({ path: `docs/screenshots/c2/settings-notifications-on-${size}.png` });
   });
 });
