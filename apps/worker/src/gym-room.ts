@@ -393,7 +393,7 @@ export class GymRoom extends DurableObject<Env> {
         holder: sec.holder,
         contested: sec.contested,
         challenger: sec.challenger,
-        standings: sec.standings.map((st) => ({ ...st, raw: round(st.raw), repeat: round(st.repeat), adjusted: round(st.adjusted) })),
+        standings: sec.standings.slice(0, STANDINGS_SHOWN).map((st) => ({ ...st, raw: round(st.raw), repeat: round(st.repeat), adjusted: round(st.adjusted) })),
         contributions: topContributions[i]!.map((c) => ({ userId: c.userId, side: c.side, displayName: this.names.get(c.userId) ?? '', points: round(c.points) })),
       })),
       gym: cm.gym,

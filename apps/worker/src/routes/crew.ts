@@ -214,6 +214,7 @@ crewRoutes.post('/leave', async (c) => {
 // The crew's ink: the colour its sections take on the Crew Map. Any member may set it.
 crewRoutes.post('/ink', async (c) => {
   const player = await requirePlayer(c);
+  await refuseIfSuspended(c, player.id);
   c.header('Cache-Control', 'no-store');
   const parsed = z.object({ ink: InkIdSchema }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: 'ink' }, 400);

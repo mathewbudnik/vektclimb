@@ -470,6 +470,16 @@ describe('crew ink', () => {
     expect((await setInk(a, 'indigo')).status).toBe(400);
   });
 
+  it('a suspended member is refused, as /api/me/ink does', async () => {
+    const a = await player('Ada');
+    const { id } = await crewOf(a);
+    f.db.exec(`update players set suspended_until = ${NOW + DAY} where id = '${a.id}'`);
+    const res = await setInk(a, 'teal');
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'suspended' });
+    expect(f.db.prepare('select ink from crews where id = ?').get(id)).toEqual({ ink: null });
+  });
+
   it('no crew is 409', async () => {
     const a = await player('Ada');
     const res = await setInk(a, 'teal');

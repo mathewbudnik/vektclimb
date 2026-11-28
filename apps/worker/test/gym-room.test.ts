@@ -458,6 +458,24 @@ describe('GymRoom territory', () => {
     expect((await r.getState()).sides!.c1!.ink).toBe('orange');
   });
 
+  it('a section with more sides than STANDINGS_SHOWN sends only the top rows, holder first', async () => {
+    twoWallArea();
+    const ids = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'];
+    for (const id of ids) db.exec(`insert into players (id, display_name) values ('${id}', '${id}')`);
+    const r = room();
+    // u1 sends one climb, u2 two, ... u7 seven distinct sends on the same wall: more sides than rows shown.
+    const climbs = ['a', 'b', 'c', 'd'];
+    let n = 0;
+    const list = ids.flatMap((id, i) => Array.from({ length: Math.min(i + 1, 4) }, (_, k) => asc(`m${++n}`, id, climbs[k]!)));
+    await send(r, list);
+    const sec = (await r.getState()).crewMap!.sections.find((s) => s.regionId === 'r1')!;
+    expect(sec.standings).toHaveLength(5);
+    expect(sec.holder).toBe(sec.standings[0]!.side);
+    const adj = sec.standings.map((s) => s.adjusted);
+    expect(adj).toEqual([...adj].sort((a, b) => b - a));
+    expect(Object.keys((await r.getState()).crewMap!.gym.counts).length).toBeGreaterThan(0);
+  });
+
   it('a crewless climber\'s side carries their own ink', async () => {
     twoWallArea();
     db.exec(`update players set ink = 'pink' where id = 'ua'`);
