@@ -5,10 +5,16 @@ import * as z from 'zod';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 
-const Endpoint = z
-  .string()
-  .max(2048)
-  .refine((s) => URL.parse(s)?.protocol === 'https:');
+/** Only the browsers' own push services: FCM (Chrome, Edge on Android), Mozilla, Apple and Windows. */
+const PUSH_HOST_SUFFIXES = ['.push.services.mozilla.com', '.push.apple.com', '.notify.windows.com'];
+const isPushService = (s: string) => {
+  const url = URL.parse(s);
+  if (url?.protocol !== 'https:') return false;
+  return url.hostname === 'fcm.googleapis.com' || PUSH_HOST_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix));
+};
+const Endpoint = z.string().max(2048).refine(isPushService);
+/** Devices kept per player; a new one past this evicts the oldest. */
+const MAX_DEVICES = 10;
 const Key = z.string().min(1).max(256);
 const SubscribeSchema = z.object({ endpoint: Endpoint, keys: z.object({ p256dh: Key, auth: Key }) });
 const UnsubscribeSchema = z.object({ endpoint: Endpoint });
@@ -58,7 +64,11 @@ pushRoutes.post('/subscribe', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid' }, 400);
   const { endpoint, keys } = parsed.data;
   const db = c.env.DB;
-  const had = await db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').bind(player.id).first<{ n: number }>();
+  const had = await db
+    .prepare('SELECT COUNT(*) AS n, SUM(endpoint = ?) AS known FROM push_subscriptions WHERE user_id = ?')
+    .bind(endpoint, player.id)
+    .first<{ n: number; known: number | null }>();
+  const devices = Number(had?.n ?? 0);
   // A browser belongs to whoever subscribed it last: signing in as someone else moves it.
   const upsert = db
     .prepare(
@@ -68,7 +78,17 @@ pushRoutes.post('/subscribe', async (c) => {
     .bind(crypto.randomUUID(), player.id, endpoint, keys.p256dh, keys.auth, Date.now());
   // Back from no devices: baseline again on the next sweep, so items from while push was off are never sent.
   const rebaseline = db.prepare('UPDATE players SET push_baseline_at = NULL WHERE id = ?').bind(player.id);
-  await db.batch(Number(had?.n ?? 0) === 0 ? [upsert, rebaseline] : [upsert]);
+  // A new device past the cap makes room by dropping the player's oldest ones.
+  const evict = db
+    .prepare(
+      `DELETE FROM push_subscriptions WHERE user_id = ?1 AND id NOT IN
+         (SELECT id FROM push_subscriptions WHERE user_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2)`,
+    )
+    .bind(player.id, MAX_DEVICES - 1);
+  const isNew = Number(had?.known ?? 0) === 0;
+  if (devices === 0) await db.batch([upsert, rebaseline]);
+  else if (isNew && devices >= MAX_DEVICES) await db.batch([evict, upsert]);
+  else await db.batch([upsert]);
   return c.json({ ok: true });
 });
 
