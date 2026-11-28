@@ -91,6 +91,20 @@ export const GymClimbSchema = z.object({
 
 export const TierBandSchema = z.object({ tier: TierSchema, min: z.number(), max: z.number().nullable() });
 
+/** A weekly bounty as a phone sees it. `rewardXp` is null while sealed and not yet claimed by the viewer. */
+export const BountySchema = z.object({
+  id: z.string(),
+  tier: TierSchema,
+  kind: z.enum(['hold', 'climb']),
+  wallId: z.string(),
+  climbId: z.string().nullable(),
+  sealed: z.boolean(),
+  rewardXp: z.number().nullable(),
+  shareXp: z.number(),
+  fullTaken: z.boolean(),
+  youClaimed: z.enum(['full', 'share']).nullable(),
+});
+
 export const GymPayloadSchema = z.object({
   gym: z.object({
     slug: z.string(),
@@ -102,6 +116,8 @@ export const GymPayloadSchema = z.object({
   }),
   walls: z.array(GymWallSchema),
   climbs: z.array(GymClimbSchema),
+  /** Optional so payloads from before bounties still parse. */
+  bounties: z.array(BountySchema).optional(),
 });
 
 /** One contest layer's live state (spec §5). Display names only: never email or birth year. */
@@ -158,6 +174,7 @@ export type IsoPrism = z.infer<typeof IsoPrismSchema>;
 export type GymWall = z.infer<typeof GymWallSchema>;
 export type GymClimb = z.infer<typeof GymClimbSchema>;
 export type ClimbScoutDTO = z.infer<typeof ClimbScoutSchema>;
+export type Bounty = z.infer<typeof BountySchema>;
 export type GymPayload = z.infer<typeof GymPayloadSchema>;
 export type LayerStateDTO = z.infer<typeof LayerStateSchema>;
 export type GymState = z.infer<typeof GymStateSchema>;
@@ -261,6 +278,8 @@ export const LeagueBoardSchema = z.object({
       result: LeagueResultSchema,
       /** Your zone podiums that week, best place first. */
       podiums: z.array(z.object({ place: z.union([z.literal(1), z.literal(2), z.literal(3)]), area: z.string(), xp: z.number().int() })),
+      /** Hold-bounty XP paid at that week's close. */
+      bountyXp: z.number().int().optional(),
     })
     .nullable(),
 });
@@ -316,6 +335,10 @@ export const LogResponseSchema = z.object({
   /** Not saved. `rate_limited` sends stay queued on the client and retry later. */
   rejected: z.array(z.object({ clientId: z.string(), reason: z.enum(LOG_REJECT_REASONS) })),
   tier: z.object({ tier: TierSchema, provisional: z.boolean() }),
+  /** Bounty rewards this batch won. Optional so older answers still parse. */
+  bounties: z
+    .array(z.object({ bountyId: z.string(), clientId: z.string(), kind: z.enum(['full', 'share']), xp: z.number(), sealed: z.boolean() }))
+    .optional(),
 });
 
 export type GeoFix = z.infer<typeof GeoFixSchema>;

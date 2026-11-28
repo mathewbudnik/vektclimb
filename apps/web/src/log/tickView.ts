@@ -1,6 +1,7 @@
 // What the tick moment may claim, decided from the server's per-send answer and nothing else.
 // Points and XP show only for what the server granted; offline or slow, no number shows at all.
 import type { LogAccepted, LogReason } from '@vekt/shared';
+import type { BountyBeat } from '../map/bountyCopy';
 import type { LogOutcome } from './useLogQueue';
 
 /** How long the tick moment waits for the server's answer before it says "counts once synced". */
@@ -20,6 +21,10 @@ export type TickView =
       xp: number | null;
       /** Why some or all of it earned nothing, in plain words. */
       note: string | null;
+      /** What the server paid in bounties for this log, once it has answered. Absent when none. */
+      bounties?: BountyBeat[];
+      /** A first-ascent-open climb whose send the server counted. Absent otherwise. */
+      firstAscent?: true;
     };
 
 /** A held send counts later, so it earns nothing yet. */
@@ -49,7 +54,14 @@ function noteFor(accepted: LogAccepted[]): string | null {
   return `${unpaid.length} of ${accepted.length} didn’t count for territory: ${because}.`;
 }
 
-export function tickView(outcome: LogOutcome | undefined, waited: boolean): TickView {
+/** The predicted take line stands while the answer is pending, and only if the server counted something; queued, failed and not-counted logs show none. */
+export const showsTakeLine = (view: TickView): boolean => view.kind === 'saving' || (view.kind === 'synced' && view.points !== null);
+
+/** "Bounty climb" stands while the answer is pending (saving or queued), with no number. */
+export const showsBountyClimb = (view: TickView): boolean => view.kind === 'saving' || view.kind === 'queued';
+
+/** `firstAscents`: client ids of sends on a climb that was first-ascent-open when logged. */
+export function tickView(outcome: LogOutcome | undefined, waited: boolean, firstAscents: readonly string[] = []): TickView {
   if (!outcome) return waited ? { kind: 'queued' } : { kind: 'saving' };
   if (outcome.status === 'queued') return { kind: 'queued' };
   if (outcome.status === 'failed') return { kind: 'failed' };
@@ -58,6 +70,17 @@ export function tickView(outcome: LogOutcome | undefined, waited: boolean): Tick
   const paying = accepted.filter(earns);
   const points = paying.length > 0 ? paying.reduce((s, a) => s + a.points, 0) : null;
   const xpKnown = paying.length > 0 && accepted.every((a) => a.xp !== undefined);
-  const xp = xpKnown ? accepted.reduce((s, a) => s + (a.xp ?? 0), 0) : null;
-  return { kind: 'synced', climbs: accepted.length, points, xp: xp && xp > 0 ? xp : null, note: noteFor(accepted) };
+  const bounties = (outcome.bounties ?? []).map(({ kind, xp, sealed }) => ({ kind, xp, sealed }));
+  // The XP tile and level bar count the bounty XP too, so they match the "Bounty!" line above them.
+  const xp = xpKnown ? accepted.reduce((s, a) => s + (a.xp ?? 0), 0) + bounties.reduce((s, b) => s + b.xp, 0) : null;
+  const firstAscent = paying.some((a) => firstAscents.includes(a.clientId));
+  return {
+    kind: 'synced',
+    climbs: accepted.length,
+    points,
+    xp: xp && xp > 0 ? xp : null,
+    note: noteFor(accepted),
+    ...(bounties.length > 0 ? { bounties } : {}),
+    ...(firstAscent ? { firstAscent: true as const } : {}),
+  };
 }

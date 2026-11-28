@@ -20,6 +20,7 @@ export function fixture(): Fixture {
   const events: SetEvent[] = [];
   const kv = new Map<string, string>();
   const room = {
+    getState: async () => ({ layers: [] }),
     onSetEvent: async (e: SetEvent) => void events.push(e),
     rebuild: async () => [],
   };

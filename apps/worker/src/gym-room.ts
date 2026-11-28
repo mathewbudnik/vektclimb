@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, monthOf, scoreLayers, territorySummary, weekOf, zonePodium, type Ascent, type Climb, type GymConfig, type LayerState, type Tier, type Wall } from '@vekt/engine';
 import { TIERS, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
+import { claimClimbBounties } from './bounties';
 import type { Env } from './index';
 import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicNames } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
@@ -30,6 +31,8 @@ type Ctx = {
   ascents: Map<string, Ascent>;
   turfStartAt: Record<string, number | null>;
 };
+
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** One side member's weekly zone-podium pay: `place` and `xp` come from `zonePodium`. */
 export type PodiumPayout = { userId: string; regionId: string; tier: Tier; place: 1 | 2 | 3; xp: number };
@@ -508,13 +511,9 @@ export class GymRoom extends DurableObject<Env> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
-      const x = await this.loadContext();
+      const { x, ascents, scored, crewOf, sideOf } = await this.standingsAt(endsAt);
       const snap = await this.storage.get<Record<string, string>>(`prevAt:${weekStart}`);
       const prev = snap ? new Map(Object.entries(snap)) : new Map(this.prevHolders);
-      const ascents = [...x.ascents.values()].filter((a) => a.effectiveAt < endsAt);
-      const scored = scoreLayers({ ascents, climbs: x.climbs, walls: x.walls, cfg: x.cfg, now: endsAt, turfStartAt: x.turfStartAt });
-      const crewOf = await this.readCrews();
-      const sideOf = (userId: string) => crewOf.get(userId)?.id ?? userId;
       const month = monthOf(endsAt - 1, x.timeZone);
       const layers = [...scored.values()];
       const wallsOf = new Map(x.regions.map((r) => [r.id, new Set(r.wallIds)]));
@@ -527,16 +526,64 @@ export class GymRoom extends DurableObject<Env> {
             ascents.filter((a) => a.tierAtSend === tier && a.effectiveAt >= weekStart && inArea.has(a.wallId)).map((a) => a.userId),
           );
           for (const { side, place, xp } of zonePodium(area)) {
-            const members = [...crewOf].filter(([, c]) => c.id === side).map(([u]) => u);
-            for (const userId of members.length ? members : [side]) {
+            for (const userId of GymRoom.membersOf(side, crewOf)) {
               if (sent.has(userId)) out.push({ userId, regionId: area.regionId, tier, place, xp });
             }
           }
         }
       }
-      const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
       return out.sort((a, b) => cmp(a.regionId, b.regionId) || cmp(a.tier, b.tier) || a.place - b.place || cmp(a.userId, b.userId));
     });
+  }
+
+  /**
+   * Who is paid for the hold bounties of the week [weekStart, endsAt): whoever held each wall at that tier
+   * at `endsAt` (same scoring as podiumAt: later sends left out, fade counted at `endsAt`). A crew holder
+   * pays each member who sent on that wall at that tier during the week; a solo holder is paid if they did.
+   * Reads only. The holder is the layer's own winner, so the `prevAt` tie snapshot is not needed here.
+   */
+  holdBountiesAt(
+    weekStart: number,
+    endsAt: number,
+    holds: Array<{ bountyId: string; wallId: string; tier: Tier }>,
+    slug?: string,
+  ): Promise<Array<{ bountyId: string; userId: string }>> {
+    return this.serial(async () => {
+      await this.bind(slug);
+      await this.load();
+      const { x, ascents, scored, crewOf, sideOf } = await this.standingsAt(endsAt);
+      const layerOf = new Map([...scored.values()].map((l) => [`${l.unit}|${l.tier}`, l]));
+      const regionOf = new Map(x.walls.map((w) => [w.id, w.regionId]));
+      const out: Array<{ bountyId: string; userId: string }> = [];
+      for (const h of holds) {
+        // A thin wall is scored as part of its region, as territorySummary reads it.
+        const holder = (layerOf.get(`${h.wallId}|${h.tier}`) ?? layerOf.get(`${regionOf.get(h.wallId)}|${h.tier}`))?.holder;
+        if (!holder) continue;
+        const sent = new Set(
+          ascents.filter((a) => a.wallId === h.wallId && a.tierAtSend === h.tier && a.effectiveAt >= weekStart).map((a) => a.userId),
+        );
+        for (const userId of GymRoom.membersOf(sideOf(holder), crewOf)) {
+          if (sent.has(userId)) out.push({ bountyId: h.bountyId, userId });
+        }
+      }
+      return out.sort((a, b) => cmp(a.bountyId, b.bountyId) || cmp(a.userId, b.userId));
+    });
+  }
+
+  /** The week's scoring as at `endsAt`, shared by the payout reads: sends from then on are left out. */
+  private async standingsAt(endsAt: number) {
+    const x = await this.loadContext();
+    const ascents = [...x.ascents.values()].filter((a) => a.effectiveAt < endsAt);
+    const scored = scoreLayers({ ascents, climbs: x.climbs, walls: x.walls, cfg: x.cfg, now: endsAt, turfStartAt: x.turfStartAt });
+    const crewOf = await this.readCrews();
+    const sideOf = (userId: string) => crewOf.get(userId)?.id ?? userId;
+    return { x, ascents, scored, crewOf, sideOf };
+  }
+
+  /** A crew side is each of its members; a crewless side is its one player. */
+  private static membersOf(side: string, crewOf: Map<string, { id: string }>): string[] {
+    const members = [...crewOf].filter(([, c]) => c.id === side).map(([u]) => u);
+    return members.length ? members : [side];
   }
 
   /** A crew was made, joined or left: forget the cached membership and recount. */
@@ -651,6 +698,7 @@ export class GymRoom extends DurableObject<Env> {
           .bind(user_id, ctx.gymId, next.tier, next.provisional ? 1 : 0, next.promotedAt)
           .run();
       }
+      await this.claimReleasedBounties(ctx.gymId, ctx.cfg, since, now);
       const diffs = await this.recompute(true);
       if (this.meta) {
         this.meta = { ...this.meta, lastTick: now };
@@ -659,6 +707,27 @@ export class GymRoom extends DurableObject<Env> {
       this.announce(diffs);
     } finally {
       await this.storage.setAlarm(Date.now() + ALARM_MS);
+    }
+  }
+
+  /** Climb bounties for counting first sends whose outlier hold cleared in (since, now]; stamped at the send's own time. */
+  private async claimReleasedBounties(gymId: string, cfg: GymConfig, since: number, now: number): Promise<void> {
+    const db = this.env.DB;
+    try {
+      const { results } = await db
+        .prepare(
+          `SELECT id, client_id, user_id, climb_id, tier_at_send, effective_at, logged_at FROM ascents
+           WHERE gym_id = ? AND counts_for_territory = 1 AND is_repeat = 0 AND hold_until > ? AND hold_until <= ?
+           ORDER BY hold_until, rowid`,
+        )
+        .bind(gymId, since, now)
+        .all<{ id: string; client_id: string; user_id: string; climb_id: string; tier_at_send: Tier; effective_at: number; logged_at: number }>();
+      for (const a of results) {
+        const send = { ascentId: a.id, clientId: a.client_id, userId: a.user_id, climbId: a.climb_id, tierAtSend: a.tier_at_send, effectiveAt: a.effective_at };
+        await claimClimbBounties(db, gymId, [send], a.logged_at, cfg);
+      }
+    } catch (e) {
+      console.error('claimReleasedBounties failed', e);
     }
   }
 

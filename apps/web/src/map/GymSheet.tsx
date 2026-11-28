@@ -1,6 +1,7 @@
-import type { GymWall, LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
+import { holdName, type Bounty, type GymClimb, type GymWall, type LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { climbFlag, holdLine } from './bountyCopy';
 import { areaName } from './areaName';
 import { markerName } from './areaMarker';
 import { OfflineNotice, OfflineSlot } from './OfflineNotice';
@@ -50,6 +51,9 @@ type Props = {
   timeZone?: string;
   viewer: Viewer;
   walls: GymWall[];
+  /** The viewer's tier's bounties, only when this sheet shows that tier; and the climbs they point at. */
+  bounties?: Bounty[];
+  climbs?: GymClimb[];
   layerFor: (w: GymWall) => LayerStateDTO | undefined;
   perSend: number;
   /** The area being looked at; null is the gym. */
@@ -140,7 +144,8 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, onWall, offline, firstDay, reduced, onClose }: Props & { reduced: boolean }) {
+function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose }: Props & { reduced: boolean }) {
+  const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
   const tierName = tier.charAt(0) + tier.slice(1).toLowerCase(); // BASE → Base, as on the map's chips
@@ -210,6 +215,33 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, onArea, on
             </Enter>
           );
         })}
+        {bounties.length > 0 && (
+          <Enter as="li" reduced={reduced} className="border-t border-hair">
+            <button type="button" data-bounties-row aria-expanded={bountiesOpen} onClick={() => setBountiesOpen((o) => !o)} className="vekt-press flex min-h-[52px] w-full items-baseline justify-between gap-3 py-2 text-left">
+              <span className="text-[16px] font-medium">Bounties</span>
+              <span className="text-[14px] text-fg-muted tabular-nums">{bounties.length} this week</span>
+            </button>
+            {bountiesOpen && (
+              <ul aria-label="Bounties" data-bounties-list className="pb-2">
+                {bounties.map((b) => {
+                  const wall = walls.find((w) => w.id === b.wallId);
+                  const climb = b.climbId ? climbs.find((c) => c.id === b.climbId) : undefined;
+                  return (
+                    <li key={b.id}>
+                      <button type="button" data-bounty-row={b.id} onClick={() => onWall(b.wallId)} className="vekt-press flex min-h-11 w-full flex-col justify-center py-1 text-left">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="text-[15px] font-medium">{wall?.name ?? 'Wall'}</span>
+                          {b.kind === 'climb' && <span data-bounty-flag className="text-[14px] font-semibold text-indigo">{climbFlag(b)}</span>}
+                        </span>
+                        <span className="text-[13px] text-fg-muted tabular-nums">{b.kind === 'hold' ? holdLine(b) : climb ? `${climb.grade} ${holdName(climb.holdColor)}`.trim() : 'Bounty climb'}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Enter>
+        )}
       </ul>
       )}
     </>

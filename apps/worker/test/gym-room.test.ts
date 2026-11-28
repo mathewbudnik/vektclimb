@@ -306,6 +306,44 @@ describe('GymRoom alarm', () => {
   });
 });
 
+describe('GymRoom alarm: climb bounties for released holds', () => {
+  const WEEK = Date.UTC(2026, 10, 16, 6); // Mon 16 Nov 00:00 CST, the week holding T0
+  const bounty = `sst:${WEEK}:BASE:c1`;
+  const rows = () => db.prepare(`select id, user_id, xp, created_at from xp_ledger where kind = 'bounty'`).all();
+  beforeEach(() => {
+    db.exec(`insert into bounties (id, gym_id, week_start, tier, kind, slot, wall_id, climb_id, reward_xp, share_xp, created_at)
+      values ('${bounty}', 'sst', ${WEEK}, 'BASE', 'climb', 'c1', 'w1', 'b', 50, 10, 1)`);
+  });
+
+  it('pays nothing while held, then the full once the hold passes, stamped at the send time', async () => {
+    const r = room();
+    const held = asc('held', 'ub', 'b');
+    insertAscent(held, { holdUntil: T0 + HOUR });
+    await r.alarm();
+    expect(rows()).toEqual([]);
+
+    vi.setSystemTime(T0 + 2 * HOUR);
+    await r.alarm();
+    expect(rows()).toEqual([{ id: `bounty:${bounty}`, user_id: 'ub', xp: 50, created_at: held.effectiveAt }]);
+
+    vi.setSystemTime(T0 + 3 * HOUR);
+    await r.alarm();
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('gives the share when someone else already took the full, and skips repeats', async () => {
+    const r = room();
+    db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('bounty:${bounty}', 'ua', 'sst', 50, 'bounty', '${bounty}', 1)`);
+    insertAscent(asc('held', 'ub', 'b'), { holdUntil: T0 + HOUR });
+    insertAscent(asc('rep', 'ub', 'b'), { holdUntil: T0 + HOUR });
+    db.exec(`update ascents set is_repeat = 1 where id = 'rep'`);
+    await r.alarm(); // first tick sets lastTick = T0
+    vi.setSystemTime(T0 + 2 * HOUR);
+    await r.alarm();
+    expect(rows().map((x) => (x as { id: string }).id).sort()).toEqual([`bounty:${bounty}`, `bounty:${bounty}:ub`]);
+  });
+});
+
 describe('GymRoom territory', () => {
   /** Two walls in one area, each on its own turf set, so each can be held by a different player. */
   function twoWallArea() {
@@ -591,6 +629,66 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
       { userId: 'ua', tier: 'BASE', place: 1 },
       { userId: 'ud', tier: 'CORE', place: 1 },
     ]);
+  });
+});
+
+describe('GymRoom holdBountiesAt (who is paid for the wall hold bounties)', () => {
+  const WEEK_START = T0 - 48 * HOUR;
+  const at = (n: number) => T0 - n * HOUR;
+  const hold = [{ bountyId: 'b1', wallId: 'w1', tier: 'BASE' as const }];
+  const crew = () => {
+    db.exec(`insert into players (id, display_name) values ('ud', 'Di')`);
+    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
+    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ub', ${T0}), ('c1', 'ud', ${T0})`);
+  };
+
+  it('pays a solo holder who sent on the wall that week, and nobody else', async () => {
+    const r = room();
+    await send(r, [
+      { ...asc('1', 'ua', 'a'), effectiveAt: at(5) },
+      { ...asc('2', 'ua', 'b'), effectiveAt: at(4) },
+      { ...asc('3', 'ub', 'a'), effectiveAt: at(3) },
+    ]);
+    const stored = JSON.stringify([...storage.data]);
+    expect(await r.holdBountiesAt(WEEK_START, T0, hold)).toEqual([{ bountyId: 'b1', userId: 'ua' }]);
+    expect(JSON.stringify([...storage.data])).toBe(stored); // reads only
+  });
+
+  it('a crew holder pays each member who sent on the wall at that tier, not the member who did not', async () => {
+    crew();
+    const r = room();
+    await send(r, [
+      { ...asc('1', 'ua', 'a'), effectiveAt: at(5) },
+      { ...asc('2', 'ua', 'b'), effectiveAt: at(4) },
+      { ...asc('3', 'ub', 'a'), effectiveAt: at(3) }, // Bo is in the crew and sent; Di never did
+    ]);
+    expect(await r.holdBountiesAt(WEEK_START, T0, hold)).toEqual([
+      { bountyId: 'b1', userId: 'ua' },
+      { bountyId: 'b1', userId: 'ub' },
+    ]);
+  });
+
+  it('a holder whose only sends on the wall were before the week is not paid', async () => {
+    const r = room();
+    await send(r, [
+      { ...asc('1', 'ua', 'a'), effectiveAt: WEEK_START - HOUR },
+      { ...asc('2', 'ua', 'b'), effectiveAt: WEEK_START - 2 * HOUR },
+      { ...asc('3', 'ub', 'a'), effectiveAt: at(3) },
+    ]);
+    expect(await r.holdBountiesAt(WEEK_START, T0, hold)).toEqual([]);
+  });
+
+  it('a take at or after endsAt changes nothing: the holder as at endsAt is paid', async () => {
+    const r = room();
+    await send(r, [{ ...asc('1', 'ua', 'a'), effectiveAt: at(5) }]);
+    for (const [i, c] of ['a', 'b', 'c', 'd'].entries()) insertAscent({ ...asc(`late${i}`, 'ub', c), effectiveAt: T0 + i });
+    await r.rebuild();
+    vi.setSystemTime(T0 + 3 * HOUR);
+    expect(await r.holdBountiesAt(WEEK_START, T0, hold)).toEqual([{ bountyId: 'b1', userId: 'ua' }]);
+  });
+
+  it('a wall nobody holds pays nothing', async () => {
+    expect(await room().holdBountiesAt(WEEK_START, T0, hold)).toEqual([]);
   });
 });
 

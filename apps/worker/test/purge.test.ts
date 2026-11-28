@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   f = fixture();
   rebuilds = [];
-  const room = { rebuild: async (slug?: string) => void rebuilds.push(slug ?? ''), forgetNames: async () => {} };
+  const room = { getState: async () => ({ layers: [] }), rebuild: async (slug?: string) => void rebuilds.push(slug ?? ''), forgetNames: async () => {} };
   (f.env as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
   f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 20 * DAY})`);
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature) values
@@ -157,6 +157,7 @@ describe('purgeDeleted', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     let fail = true;
     const room = {
+      getState: async () => ({ layers: [] }),
       rebuild: async (slug?: string) => {
         rebuilds.push(slug ?? '');
         if (fail) throw new Error('room down');

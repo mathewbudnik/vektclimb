@@ -75,6 +75,7 @@ async function postSplitting(post: Post, gym: GymSlug, sends: QueuedSend[]): Pro
 const merge = (a: FlushResult, b: FlushResult): FlushResult => ({
   accepted: [...a.accepted, ...b.accepted],
   rejected: [...a.rejected, ...b.rejected],
+  bounties: [...(a.bounties ?? []), ...(b.bounties ?? [])],
   tier: b.tier ?? a.tier,
   dropped: [...a.dropped, ...b.dropped],
 });
