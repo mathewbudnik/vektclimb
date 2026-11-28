@@ -10,7 +10,7 @@ function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-/** Asks permission, subscribes with the server's key and saves the subscription. Does nothing if permission isn't granted. */
+/** Asks permission, subscribes with the server's key and saves the subscription. Does nothing if permission isn't granted; undoes the browser subscription if the save fails. */
 export async function enablePush(): Promise<void> {
   if ((await Notification.requestPermission()) !== 'granted') return;
   const key = await fetchPushKey();
@@ -18,8 +18,13 @@ export async function enablePush(): Promise<void> {
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(key) });
   const { endpoint, keys } = subscription.toJSON();
-  if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('subscription has no keys');
-  await postSubscribe({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+  try {
+    if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('subscription has no keys');
+    await postSubscribe({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+  } catch (err) {
+    await subscription.unsubscribe().catch(() => false); // a subscription the server doesn't know about would look like push is on
+    throw err;
+  }
 }
 
 /** Drops this device's subscription in the browser and on the server. */
@@ -34,23 +39,29 @@ export async function disablePush(): Promise<void> {
 
 const canRegister = () => typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator;
 
-export function usePush(): { state: PushState; enable(): Promise<void>; disable(): Promise<void>; busy: boolean } {
+/** `checked` turns true once the first look at this device's subscription is done, so 'ready' vs 'on' can be trusted. */
+export function usePush(): { state: PushState; checked: boolean; enable(): Promise<void>; disable(): Promise<void>; busy: boolean } {
   const qc = useQueryClient();
   const [support, setSupport] = useState<PushState>(() => pushSupport(readPushEnv()));
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
 
   const refresh = useCallback(async () => {
-    const next = pushSupport(readPushEnv());
-    setSupport(next);
-    if (next !== 'ready') return setSubscribed(false);
-    const registration = await navigator.serviceWorker.ready;
-    setSubscribed((await registration.pushManager.getSubscription()) !== null);
+    try {
+      const next = pushSupport(readPushEnv());
+      setSupport(next);
+      if (next !== 'ready') return setSubscribed(false);
+      const registration = await navigator.serviceWorker.ready;
+      setSubscribed((await registration.pushManager.getSubscription()) !== null);
+    } finally {
+      setChecked(true);
+    }
   }, []);
 
   useEffect(() => {
-    if (!canRegister()) return;
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(refresh, () => {});
+    if (!canRegister()) return setChecked(true);
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(refresh, () => setChecked(true)).catch(() => {});
   }, [refresh]);
 
   const run = useCallback(
@@ -69,6 +80,7 @@ export function usePush(): { state: PushState; enable(): Promise<void>; disable(
 
   return {
     state: support === 'ready' && subscribed ? 'on' : support,
+    checked,
     enable: useCallback(() => run(enablePush), [run]),
     disable: useCallback(() => run(disablePush), [run]),
     busy,

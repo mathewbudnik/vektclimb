@@ -1,3 +1,4 @@
+import type { PushPrefs } from '@vekt/shared';
 import { ApiError } from '../session';
 
 /** The server's VAPID public key (base64url), or null when push isn't set up on this server. */
@@ -7,13 +8,17 @@ export async function fetchPushKey(): Promise<string | null> {
   return ((await res.json()) as { publicKey: string | null }).publicKey;
 }
 
-async function post(url: string, body: unknown): Promise<void> {
+async function post(url: string, body: unknown): Promise<Response> {
   const res = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok) {
     const json = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
     throw new ApiError(res.status, json.error ?? 'failed', json.field);
   }
+  return res;
 }
 
-export const postSubscribe = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) => post('/api/push/subscribe', sub);
-export const postUnsubscribe = (endpoint: string) => post('/api/push/unsubscribe', { endpoint });
+export const postSubscribe = async (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) => void (await post('/api/push/subscribe', sub));
+export const postUnsubscribe = async (endpoint: string) => void (await post('/api/push/unsubscribe', { endpoint }));
+
+/** Saves the switches you changed; answers with all of them. */
+export const postPushPrefs = async (changed: Partial<PushPrefs>): Promise<PushPrefs> => (await (await post('/api/push/prefs', changed)).json()) as PushPrefs;

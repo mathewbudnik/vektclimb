@@ -40,6 +40,19 @@ describe('enablePush / disablePush', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('enable drops the browser subscription when the server refuses it', async () => {
+    const { pushManager, fetch } = stubBrowser();
+    const unsubscribe = vi.fn(async () => true);
+    pushManager.subscribe.mockResolvedValueOnce({
+      endpoint: 'https://push.example/abc',
+      toJSON: () => ({ endpoint: 'https://push.example/abc', keys: { p256dh: 'P', auth: 'A' } }),
+      unsubscribe,
+    } as never);
+    fetch.mockImplementation(async (url: string) => new Response(url === '/api/push/key' ? JSON.stringify({ publicKey: KEY }) : '{}', { status: url === '/api/push/key' ? 200 : 500 }));
+    await expect(enablePush()).rejects.toThrow();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
   it('disable unsubscribes and posts the endpoint', async () => {
     const unsubscribe = vi.fn(async () => true);
     const { fetch } = stubBrowser({ endpoint: 'https://push.example/old', unsubscribe });
