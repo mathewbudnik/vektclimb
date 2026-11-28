@@ -58,6 +58,7 @@ The copy reuses the inbox's sentences (`apps/web/src/inbox/copy.ts` and the inbo
 
 - On by default, from 22:00 to 08:00 in the time zone of the player's home gym. All three Houston gyms are America/Chicago.
 - Anything that comes due during quiet hours is skipped, not saved for the morning. It stays in the inbox.
+- Exception (owner, 2026-11-27): the weekly league result is held through quiet hours and pushed at 08:00, because weeks close at Monday 00:00 and would otherwise never be pushed.
 - One switch turns quiet hours off. The hours themselves are fixed in this cut.
 
 ### Asking for permission

@@ -122,6 +122,31 @@ describe('pushSweep', () => {
     expect(sendPush).toHaveBeenCalledTimes(2);
   });
 
+  it('a league week that closes in quiet hours is held and pushed at 08:00', async () => {
+    subscribe('me');
+    baselined('me');
+    const chicago = (day: number, h: number, m = 0) => Date.UTC(2026, 10, day, h + 6, m);
+    // The week closes at Monday 00:00; the result lands overnight.
+    week('me', 'sst', chicago(23, 0) - 7 * DAY, 'up');
+    await pushSweep(f.env, chicago(23, 0, 10));
+    await pushSweep(f.env, chicago(23, 7, 50));
+    expect(sendPush).not.toHaveBeenCalled();
+    await pushSweep(f.env, chicago(23, 8));
+    expect(bodies()).toEqual(['Week ended: you finished 2nd · Promoted to Silver']);
+    await pushSweep(f.env, chicago(23, 8, 10));
+    expect(sendPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('with quiet hours off the league week pushes straight away', async () => {
+    subscribe('me');
+    baselined('me');
+    f.db.exec(`update players set push_quiet = 0 where id = 'me'`);
+    const chicago = (day: number, h: number, m = 0) => Date.UTC(2026, 10, day, h + 6, m);
+    week('me', 'sst', chicago(23, 0) - 7 * DAY, 'up');
+    await pushSweep(f.env, chicago(23, 0, 10));
+    expect(sendPush).toHaveBeenCalledTimes(1);
+  });
+
   it('a private taker reads A climber in the push', async () => {
     addPlayer(f.db, 'ana', 'Ana');
     f.db.exec(`update players set show_name = 0 where id = 'ana'`);

@@ -95,11 +95,14 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
 
   const { results: sentRows } = await db.prepare('SELECT item_id FROM push_sent WHERE user_id = ?').bind(player.id).all<{ item_id: string }>();
   const already = new Set(sentRows.map((r) => r.item_id));
-  const fresh = items.filter((i) => !already.has(sentKey(i)));
+  const timeZone = player.timezone ?? FALLBACK_TIME_ZONE;
+  const quiet = player.push_quiet === 1 && isQuiet(now, timeZone);
+  // Weeks close at Monday 00:00, always inside quiet hours, so a league result waits (unrecorded) for 08:00
+  // instead of being skipped. Every other kind that comes due in quiet hours is skipped (spec).
+  const fresh = items.filter((i) => !already.has(sentKey(i)) && !(quiet && i.kind === 'league_week'));
   if (fresh.length === 0) return 0;
   await db.batch(record(fresh));
 
-  const timeZone = player.timezone ?? FALLBACK_TIME_ZONE;
   const { results: throttleRows } = await db.prepare('SELECT key, at FROM push_throttle WHERE user_id = ?').bind(player.id).all<{ key: string; at: number }>();
   const lastPushed = new Map(throttleRows.map((r) => [r.key, r.at]));
   const throttleKey = (i: SourcedItem) => (i.kind === 'wall_taken' ? `wall:${i.wallId}` : `set:${i.gymSlug}:${localDay(now, timeZone)}`);
@@ -115,7 +118,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
         return player.push_crew_send === 1;
     }
   });
-  if (wanted.length === 0 || (player.push_quiet === 1 && isQuiet(now, timeZone))) return 0;
+  if (wanted.length === 0 || quiet) return 0;
 
   let devices = (
     await db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').bind(player.id).all<PushSub>()
