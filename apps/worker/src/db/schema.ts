@@ -135,6 +135,7 @@ export const players = sqliteTable('players', {
   deletedAt: integer('deleted_at'), // null = active
   suspendedUntil: integer('suspended_until'), // null = not suspended
   nameReset: bool('name_reset').notNull().default(false), // the owner removed their name; ask for a new one
+  ink: text('ink'), // the player's personal map colour (an InkId); null = no pick yet (0020)
   purgeFailedAt: integer('purge_failed_at'), // the last purge attempt failed; retried after the others (0017)
   // Push switches (0019): which pushes the player wants, and quiet hours.
   pushWallTaken: bool('push_wall_taken').notNull().default(true),

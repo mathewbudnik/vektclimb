@@ -1,6 +1,7 @@
 // The signed-in player: GET /api/me and POST /api/me/profile (spec §4.4 onboarding, §9).
 import {
   DEFAULT_GYM,
+  InkIdSchema,
   PUSH_DEFAULTS,
   StyleConfigSchema,
   isGymSlug,
@@ -18,6 +19,7 @@ import { DisplayName, deletedError, refuseIfSuspended, requirePlayer, requireUse
 import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
+import { forgetEverywhere } from '../names';
 import { gymFromQuery, type GymRow } from './gymParam';
 import { pushPrefsOf } from './push';
 
@@ -45,9 +47,9 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
     db
-      .prepare('SELECT show_name, name_reset, suspended_until FROM players WHERE id = ?')
+      .prepare('SELECT show_name, name_reset, suspended_until, ink FROM players WHERE id = ?')
       .bind(u.id)
-      .first<{ show_name: number; name_reset: number; suspended_until: number | null }>(),
+      .first<{ show_name: number; name_reset: number; suspended_until: number | null; ink: string | null }>(),
     pushPrefsOf(db, u.id),
     db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').bind(u.id).first<{ n: number }>(),
   ]);
@@ -67,7 +69,7 @@ meRoutes.get('/', async (c) => {
     tier: tier ? { tier: tier.tier, provisional: tier.provisional === 1 } : { tier: 'BASE', provisional: true },
     kaya: kaya ? { linked: true, username: kaya.kaya_username } : { linked: false },
     crewId: crew?.crew_id ?? null,
-    ink: null, // no ink is stored yet
+    ink: InkIdSchema.safeParse(privacy?.ink).data ?? null,
     showName: privacy?.show_name !== 0,
     deletedAt: u.deletedAt,
     // Only asked for once the name can be saved: a suspended player keeps the generated name until then.
@@ -129,6 +131,23 @@ meRoutes.post('/profile', async (c) => {
   )
     .bind(u.id, displayName, birthYear)
     .run();
+  return c.json({ ok: true });
+});
+
+// The player's personal ink: the colour their walls take on their own map.
+meRoutes.post('/ink', async (c) => {
+  const u = await requireUser(c);
+  if (u.deletedAt != null) deletedError(c);
+  await refuseIfSuspended(c, u.id);
+  const parsed = z.object({ ink: InkIdSchema }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'ink' }, 400);
+  const res = await c.env.DB.prepare('UPDATE players SET ink = ? WHERE id = ?').bind(parsed.data.ink, u.id).run();
+  if (res.meta.changes === 0) return c.json({ error: 'no_profile' }, 409);
+  try {
+    await forgetEverywhere(c.env, [u.id]); // live maps re-read the ink; the save is already committed
+  } catch (err) {
+    console.error('forgetEverywhere failed after ink save', err);
+  }
   return c.json({ ok: true });
 });
 

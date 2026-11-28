@@ -111,3 +111,29 @@ describe('POST /api/me/home-gym', () => {
     expect((await post(undefined, { gym: 'sst' })).status).toBe(401);
   });
 });
+
+describe('personal ink', () => {
+  const postInk = (cookie: string, ink: unknown) =>
+    app.request(`${ORIGIN}/api/me/ink`, {
+      method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie, 'cf-connecting-ip': `10.7.3.${++ip}` },
+      body: JSON.stringify({ ink }),
+    }, f.env);
+
+  it('/me has ink null before a pick', async () => {
+    const me = await player('Mat');
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).ink).toBeNull();
+  });
+
+  it('POST /ink saves a palette ink and /me returns it', async () => {
+    const me = await player('Mat');
+    expect((await postInk(me.cookie, 'teal')).status).toBe(200);
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).ink).toBe('teal');
+  });
+
+  it('POST /ink refuses indigo', async () => {
+    const me = await player('Mat');
+    const res = await postInk(me.cookie, 'indigo');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: 'invalid', field: 'ink' });
+  });
+});
