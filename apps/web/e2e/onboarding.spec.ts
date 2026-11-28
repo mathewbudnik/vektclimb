@@ -82,15 +82,26 @@ test('sign in → profile with 18+ gate → skip Kaya → 3 how-to panels → MA
   await expect(page.getByRole('heading', { name: 'Kaya' })).toHaveCount(0);
   await expect(page.getByText('Step 3 of 5')).toBeVisible();
 
-  for (const head of ['Log', 'Held']) {
+  for (const head of ['Log your sends', 'Take walls']) {
     await expect(page.getByRole('heading', { name: head, exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();
   }
-  await expect(page.getByRole('heading', { name: 'New set' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Play every week' })).toBeVisible();
+  // The last panel names the game around the walls: divisions, crews and bounties.
+  for (const word of ['division', 'crew', 'Bounties']) await expect(page.getByText(new RegExp(word))).toBeVisible();
   await page.getByRole('button', { name: 'Open the map' }).click();
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('[data-layer="base"] [data-wall-id]').first()).toBeVisible();
+});
+
+test('the how-to panels can be skipped straight to the map', async ({ page }) => {
+  const s = await mockApi(page);
+  Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994 });
+  await page.goto('/onboarding');
+  await expect(page.getByRole('heading', { name: 'Log your sends' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip to the map' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('Google button shows only when the provider is on', async ({ page }) => {
@@ -157,9 +168,12 @@ test('shots', async ({ page }) => {
   await shot('profile-gate');
   await page.getByRole('form', { name: 'Profile' }).getByLabel('Birth year').fill('1994');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('heading', { name: 'Log', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Log your sends' }).waitFor();
   await shot('howto');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('heading', { name: 'Play every week' }).waitFor();
+  await shot('howto-3');
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Sign out' }).waitFor();
   await shot('profile-tab');

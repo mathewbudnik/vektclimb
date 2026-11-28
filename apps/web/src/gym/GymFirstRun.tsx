@@ -1,7 +1,7 @@
 // First run: which gym do you climb at? Shown once no gym is remembered, at most twice.
-import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
+import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
 import { useRouterState } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { postHomeGym, useMe } from '../session';
 import { gymFromUrl, useGym } from './GymContext';
 import { bumpAskCount, readAskCount, readGym } from './storage';
@@ -13,7 +13,16 @@ export function GymFirstRun() {
   const me = useMe();
   const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
   const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
-  if (!open) return null;
+  // The account already answered on another device (playtest 27 Nov #9): take its gym and don't ask again.
+  const saved = me.data?.homeGym;
+  const known = isGymSlug(saved) ? saved : null;
+  useEffect(() => {
+    if (!open || !known) return;
+    setGym(known);
+    setOpen(false);
+  }, [open, known, setGym]);
+  // Wait for the session before asking, so a signed-in climber with a gym never sees the question flash up.
+  if (!open || known || me.isPending) return null;
 
   const choose = (slug: GymSlug) => {
     setGym(slug);

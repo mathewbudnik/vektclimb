@@ -43,6 +43,19 @@ test('first run asks once and remembers', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('vekt.gym'))).toBe('memorial');
 });
 
+test('a signed-in account with a home gym is not asked again on a cleared device', async ({ page }) => {
+  await serve(page);
+  // Registered after serve(), so this answer wins: signed in, home gym Memorial City, nothing in local storage.
+  await page.route('**/api/me?gym=*', (r) =>
+    r.fulfill(json({ id: 'u1', displayName: 'Moss Back', birthYear: 1994, profileComplete: true, tier: { tier: 'BASE', provisional: true }, kaya: { linked: false }, crewId: null, homeGym: 'memorial', grade: { consistent: null, hardest: null } })),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Memorial City');
+  await waitForMapReady(page);
+  await expect(page.getByRole('dialog', { name: 'Which gym do you climb at?' })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('vekt.gym'))).toBe('memorial');
+});
+
 test('dismissing uses Silver Street and asks once more, then stops', async ({ page }) => {
   await serve(page);
   await page.goto('/');

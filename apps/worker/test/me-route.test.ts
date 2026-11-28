@@ -99,8 +99,11 @@ describe('POST /api/me/home-gym', () => {
   it('stores the home gym', async () => {
     const me = await player('Mat');
     expect(home(me.id)).toBeNull();
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).homeGym).toBeNull();
     expect((await post(me.cookie, { gym: 'memorial' })).status).toBe(200);
     expect(home(me.id)).toBe('memorial');
+    // /api/me hands it back, so a cleared device doesn't ask again.
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).homeGym).toBe('memorial');
   });
 
   it('rejects a bad slug and signed-out calls', async () => {
