@@ -1189,16 +1189,17 @@ test('an area shows this week\'s podium: ranked sides in your ink and rival red,
   await expect(page.locator('[data-area-podium]')).toHaveCount(0);
 });
 
-test('the wall sheet names the area in its area line, and a pooled wall in its race sentence', async ({ page }) => {
+test('the wall sheet names the area in its area line, and its race sentence does not mention the area', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
-  const pooled = layer('Zone 7', 'BASE', 'Ana', { unitKind: 'region', unit: BIG, key: `${BIG}:BASE` });
-  await mockAreas(page, [pooled]);
+  const first = wallsIn(BIG)[0]!;
+  await mockAreas(page, [layer(first.name, 'BASE', 'Ana')]);
   await page.goto('/');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await page.locator(`[data-area-row="${BIG}"]`).click();
   await page.locator(`[data-area-wall="${wallsIn(BIG)[0]!.id}"]`).click();
   const wall = page.getByRole('dialog');
-  await expect(wall.locator('[data-race]')).toContainText('Held as part of Zones 6–12.');
+  await expect(wall.locator('[data-race]')).not.toContainText(/Held as part of|pooled/);
+  await expect(wall.locator('[data-race]')).toContainText('Ana holds it');
   await expect(wall.locator('[data-area-line]')).toHaveText('Zones 6–12: your crew holds 1 of 7 walls. This one would make 2.');
 });
 

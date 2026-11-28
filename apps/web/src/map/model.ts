@@ -58,8 +58,6 @@ export function initials(name: string | undefined): string {
 
 /**
  * The callout readout, in plain sentence copy: `Zone 12, core 64% held` (or contested / fading).
- * A pooled layer (one region standing in for thin walls) says so, since the number covers more
- * than this wall.
  */
 export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO | undefined): string {
   const name = wall.name;
