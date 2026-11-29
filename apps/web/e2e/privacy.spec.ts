@@ -54,3 +54,14 @@ test('a failed save rolls the switch back', async ({ page }) => {
   await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t save' })).toBeVisible();
   await expect(toggle).toBeChecked();
 });
+
+test('the switch takes a tap 6 px above its drawn edge (44 px hit area)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const posts = await mockApi(page);
+  await page.goto('/settings');
+  const toggle = page.getByRole('switch', { name: 'Show my name to everyone' });
+  const b = (await toggle.boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y - 6);
+  await expect(toggle).not.toBeChecked();
+  expect(posts).toEqual([{ showName: false }]);
+});
