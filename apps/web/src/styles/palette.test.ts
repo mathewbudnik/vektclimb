@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PALETTE, contrast, type ThemeName } from './palette';
+import { DIVISION_META } from '@vekt/shared';
+import { PALETTE, contrast, readableOnDark, type ThemeName } from './palette';
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 const THEMES: ThemeName[] = ['light', 'dark'];
@@ -56,5 +57,14 @@ describe('tokens.css', () => {
       const at = css.indexOf(`[data-surface="${s}"]`);
       expect(at, s).toBeGreaterThan(dark);
     }
+  });
+});
+
+describe('readableOnDark', () => {
+  it.each(DIVISION_META.map((m) => [m.name, m.accentText] as const))('%s label reads on the dark canvas', (_n, hex) => {
+    expect(contrast(readableOnDark(hex), PALETTE.dark.bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('leaves an already readable colour alone', () => {
+    expect(readableOnDark('#F4F3EE')).toBe('#F4F3EE');
   });
 });

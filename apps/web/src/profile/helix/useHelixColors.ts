@@ -10,8 +10,12 @@ const subscribe = (fn: () => void) => {
   return () => observer.disconnect();
 };
 
-/** The helix's ink and paper for the theme on `<html>`. Re-renders when the theme changes. */
+/** The theme on `<html>`. Re-renders when it changes. */
+export function useDomTheme(): ThemeName {
+  return useSyncExternalStore(subscribe, readTheme, () => 'light' as const);
+}
+
+/** The helix's ink and paper for the theme on `<html>`. */
 export function useHelixColors(): { ink: string; paper: string } {
-  const theme = useSyncExternalStore(subscribe, readTheme, () => 'light' as const);
-  return helixColors(theme);
+  return helixColors(useDomTheme());
 }

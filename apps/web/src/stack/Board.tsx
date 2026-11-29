@@ -70,7 +70,7 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
           <span
             data-outcome
             className="text-[13px] font-semibold"
-            style={{ color: row.result === 'up' ? 'var(--ink-cobalt)' : row.result === 'down' ? 'var(--ink-vermilion-text)' : 'var(--fg-muted)' }}
+            style={{ color: row.result === 'up' ? 'var(--ink-yours-text)' : row.result === 'down' ? 'var(--ink-vermilion-text)' : 'var(--fg-muted)' }}
           >
             {OUTCOME[row.result]}
           </span>
@@ -81,7 +81,7 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
 }
 
 function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string }) {
-  const color = kind === 'up' ? 'var(--ink-cobalt)' : 'var(--ink-vermilion-text)';
+  const color = kind === 'up' ? 'var(--ink-yours-text)' : 'var(--ink-vermilion-text)';
   return (
     <li data-zone={kind} className="flex items-center gap-3 py-1.5 text-[13px] font-semibold" style={{ color }}>
       <span aria-hidden="true" className="h-0.5 flex-1" style={{ background: kind === 'up' ? 'var(--ink-cobalt)' : 'var(--ink-vermilion)' }} />

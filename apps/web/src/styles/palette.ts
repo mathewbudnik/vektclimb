@@ -25,3 +25,19 @@ export const contrast = (a: string, b: string): number => {
   const lb = luminance(b);
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 };
+
+const mixHex = (a: string, b: string, t: number): string => {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0').toUpperCase()}`;
+};
+
+/** A colour made for light paper, mixed toward the dark theme's text just far enough to read (4.5:1) on its canvas. */
+export const readableOnDark = (hex: string): string => {
+  for (let t = 0; t <= 1; t += 0.05) {
+    const c = mixHex(hex, PALETTE.dark.fg, t);
+    if (contrast(c, PALETTE.dark.bg) >= 4.5) return c;
+  }
+  return PALETTE.dark.fg;
+};

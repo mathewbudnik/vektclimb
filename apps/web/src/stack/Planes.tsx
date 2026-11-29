@@ -5,6 +5,8 @@ import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo
 import { springEase, SPRING_S } from '../design/spring';
 import { type Pt } from '../map/model';
 import { COLOR, type Viewer } from '../map/print';
+import { useDomTheme } from '../profile/helix/useHelixColors';
+import { readableOnDark } from '../styles/palette';
 import { DivisionCrest } from './DivisionCrest';
 import { FloorMap } from './FloorMap';
 import { plateOf, pt, slabInk, slabSides, SLAB, type InkState, type Plate } from './plate';
@@ -380,6 +382,8 @@ type LabelProps = {
 const Label = memo(function Label({ ref, floor, name, current, mine, reached, L, onFocus }: LabelProps) {
   const { colRight, restLeft, colW, fs, crestSz, hitH, label } = L;
   const meta = divisionMeta(floor);
+  const dark = useDomTheme() === 'dark';
+  const labelInk = dark ? readableOnDark(meta.accentText) : meta.accentText;
   const weight = current ? 700 : 600;
   const nameW = nameWidth(name, fs, weight);
   const keyDown = (e: KeyboardEvent) => {
@@ -415,8 +419,8 @@ const Label = memo(function Label({ ref, floor, name, current, mine, reached, L,
         style={{ fontFamily: LABEL_FONT }}
         fontSize={fs}
         fontWeight={weight}
-        fill={current ? (meta.dark ? meta.accentText : 'var(--fg)') : meta.accentText}
-        opacity={current || reached ? 1 : 0.78}
+        fill={current && !meta.dark ? 'var(--fg)' : labelInk}
+        opacity={current || reached || dark ? 1 : 0.78}
       >
         {name}
       </text>

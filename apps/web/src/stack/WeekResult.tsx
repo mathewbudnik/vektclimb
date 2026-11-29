@@ -7,6 +7,8 @@ import { haptic } from '../design/haptics';
 import { DivisionCrest } from './DivisionCrest';
 import { weekBountyLine } from '../map/bountyCopy';
 import { podiumLines } from './model';
+import { useDomTheme } from '../profile/helix/useHelixColors';
+import { readableOnDark } from '../styles/palette';
 
 type Result = NonNullable<LeagueBoard['lastResult']>;
 
@@ -26,7 +28,8 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
     if (!reduced && result.result === 'up') haptic('commit');
   }, [reduced, result.result]);
   const meta = divisionMeta(result.toFloor);
-  const color = result.result === 'up' ? (meta.dark ? meta.accent : 'var(--indigo)') : result.result === 'down' ? 'var(--ink-vermilion-text)' : 'var(--fg)';
+  const dark = useDomTheme() === 'dark';
+  const color = result.result === 'up' ? (meta.dark ? meta.accent : 'var(--ink-yours-text)') : result.result === 'down' ? 'var(--ink-vermilion-text)' : 'var(--fg)';
 
   return (
     <motion.div
@@ -58,7 +61,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
             {weekResultTitle(result, floors)}
           </h2>
           {result.result === 'up' && meta.tagline && (
-            <p className="rounded-full px-3 py-1 text-[13px] font-semibold tabular-nums" style={{ background: `${meta.accent}1A`, color: meta.accentText }}>
+            <p className="rounded-full px-3 py-1 text-[13px] font-semibold tabular-nums" style={{ background: `${meta.accent}1A`, color: dark ? readableOnDark(meta.accentText) : meta.accentText }}>
               {meta.tagline}
             </p>
           )}
