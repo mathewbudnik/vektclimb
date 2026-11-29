@@ -38,3 +38,20 @@ Day one draws a faint dashed three-rung wireframe with tiny diamonds; the hint i
 ## Out of scope
 
 Profile layout outside the helix (phone layout session), router and tab bar (nav-speed session), the 3D renderer's internals, the model and its data feed.
+
+## Results (after, 2026-11-28, branch `claude/helix-phone-f0b847`)
+
+Same script as "before" (production build, 390×844, CPU ×4, tap You from Settings):
+
+| Case | Worst long task before | Worst long task after | Runs with no long task | 3D chunk on phone |
+|---|---|---|---|---|
+| Signed in | 437 ms | 72 ms | 9 of 12 | never (only after "3D") |
+| Signed out | 185 ms | 0 ms | 12 of 12 | never |
+| Day one | 177 ms | 67 ms | 11 of 12 | never |
+
+A further 9 runs with Long Animation Frame attribution showed no long tasks. The frames over 50 ms were the router's click handling (~11 ms of script plus ~30 ms of style and layout) and the deferred helix mount (~44 ms of script). About 35 ms of the remaining budget is `toLocaleDateString` per history row in `Profile.tsx`, which the phone layout session owns; it has been handed over. The "no long task over 50 ms" target holds in most runs but not all: signed in occasionally reaches 53–72 ms.
+
+Changes made beyond the decisions above, during execution:
+- **Phone stage size.** The phone stage is 280 px (200 px on day one), with the pillar mix above it. Mix plus stage stays at or under 360 px, per the mobile UI plan.
+- **Inspect grade ticks.** They sit at the drawn height of each grade, and other pillars dim.
+- **3D mounting.** The 3D canvas mounts only after first paint and once in view. It pauses (`frameloop="never"`) when off screen or when the tab is hidden.
