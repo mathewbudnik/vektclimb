@@ -380,9 +380,9 @@ export function OnboardingScreen() {
     );
   }
 
-  // A full-screen layer over the shell: it covers the tab bar and keeps the safe areas.
+  // A full-screen layer over the shell: it covers the tab bar; the Frame header carries the top safe area.
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg pt-[env(safe-area-inset-top)]">
+    <div className="fixed inset-0 z-40 flex flex-col bg-bg">
       <StepsContext.Provider value={steps}>
         <Frame title="VEKT">{body}</Frame>
       </StepsContext.Provider>
