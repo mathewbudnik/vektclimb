@@ -149,10 +149,10 @@ Pinned tests: (1) in Task 3's "resize keeps the map on the focused slab", (2) in
 
 ### Task 5: The floor row uses layout-pass's shared ChipRow
 
-(layout-pass committed the shared scrolling chip row in fea3c70 on `refs/heads/claude/layout-pass-75a7d1` and asked Divisions to use it. Copy the file byte-for-byte so both branches add the identical file and merge cleanly; never edit it here.)
+(layout-pass committed the shared scrolling chip row in e11fb32 on `refs/heads/claude/layout-pass-75a7d1` and asked Divisions to use it. Copy the file byte-for-byte so both branches add the identical file and merge cleanly; never edit it here.)
 
 **Files:**
-- Create: `apps/web/src/design/ChipRow.tsx` — exactly `git show fea3c70:apps/web/src/design/ChipRow.tsx` (verify with `git diff --no-index` against that output: no difference).
+- Create: `apps/web/src/design/ChipRow.tsx` — exactly `git show e11fb32:apps/web/src/design/ChipRow.tsx` (verify with `git diff --no-index` against that output: no difference).
 - Modify: `apps/web/src/screens/Stack.tsx` (`FloorPicker` only)
 - Modify: `apps/web/e2e/stack.spec.ts`
 
@@ -162,4 +162,4 @@ Pinned tests: (1) in Task 3's "resize keeps the map on the focused slab", (2) in
 
 - [ ] **Step 1: e2e** in `stack.spec.ts`: `the floor row is the shared chip row` — `[role="group"][aria-label="League floors"]` has attribute `data-chip-row`; at < 640 after picking chip 8 (wait 600 ms) `[data-floor-pick="8"]` is fully inside the row's box; at ≥ 1024 the row does not overflow (existing assertions stay).
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Copy the file, change `FloorPicker`. **Step 4:** Run stack.spec + division-ranks (mobile + desktop) → PASS; typecheck.
-- [ ] **Step 5:** Commit `refactor(stack): the floor row uses the shared ChipRow (from layout-pass fea3c70)`.
+- [ ] **Step 5:** Commit `refactor(stack): the floor row uses the shared ChipRow (from layout-pass e11fb32)`.
