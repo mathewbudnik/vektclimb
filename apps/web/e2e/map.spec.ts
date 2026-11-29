@@ -1266,8 +1266,9 @@ test('the Key button opens a card that says what the Crew Map signals mean, and 
   await page.locator('[data-open-key]').click();
   const key = page.locator('[data-map-key]');
   await expect(key).toBeVisible();
-  await expect(key.locator('[data-key-row]')).toHaveCount(5); // the Crew Map's five signals
-  for (const t of ['Floor ink', 'Badge', 'Two inks and swords', 'Pins', 'Yellow']) await expect(key).toContainText(t);
+  await expect(key.locator('[data-key-row]')).toHaveCount(4); // the Crew Map's four signals
+  for (const t of ['Floor ink', 'Badge', 'Two inks and swords', 'Yellow']) await expect(key).toContainText(t);
+  await expect(key).not.toContainText('Pins');
   await page.mouse.click(40, 300);
   await expect(key).toHaveCount(0);
 });
