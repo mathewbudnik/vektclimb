@@ -62,8 +62,8 @@ test('the board shows the rule line, the zone lines and your pass line', async (
   expect(order.slice(9, 12)).toEqual(['9', 'down', '10']);
   const mine = page.locator('[data-me-row]');
   await expect(mine).toContainText('Mat');
-  await expect(mine).toContainText('175 veks');
-  await expect(page.locator('[data-pass]')).toHaveText('26 veks to pass Bo');
+  await expect(mine).toContainText('175 XP');
+  await expect(page.locator('[data-pass]')).toHaveText('26 XP to pass Bo');
   await expect(page.locator('[data-row="p1"]')).toContainText('V6');
   await expect(page.locator('[data-row="p1"]')).toContainText('Hardest V7');
   await expect(page.locator('[data-row="p4"]')).toContainText('New');
@@ -184,10 +184,10 @@ test('the week result shows once, Continue posts seen and reveals the board', as
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading')).toHaveText("You're up to Platinum");
   await expect(dialog).toContainText('Rank 2');
-  await expect(dialog).toContainText('340 veks');
+  await expect(dialog).toContainText('340 XP');
   await expect(dialog.locator('[data-podium]')).toHaveText(['1st at Arch +30', '2nd at Portside +20']);
   const y = async (t: string) => (await dialog.getByText(t).boundingBox())!.y;
-  expect(await y('1st at Arch +30')).toBeGreaterThan(await y('340 veks'));
+  expect(await y('1st at Arch +30')).toBeGreaterThan(await y('340 XP'));
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(seen).toBe(true);

@@ -24,25 +24,38 @@ describe('tickView', () => {
     expect(synced([a(), a({ points: 120, kind: 'flash' })])).toEqual({ kind: 'synced', climbs: 2, points: 220, xp: 20, note: null });
   });
 
-  it('none counting outside hours: no points, no XP tile, the reason', () => {
+  it('none counting outside hours: no points, the XP the server paid, the reason', () => {
     const none = a({ points: 0, countsForTerritory: false, reason: 'outside_hours' });
     expect(synced([none, none])).toEqual({
       kind: 'synced',
       climbs: 2,
       points: null,
-      xp: null,
+      xp: 20,
       note: 'Saved. The gym’s closed, so these don’t count for territory.',
     });
   });
 
-  it('held earns nothing yet', () => {
+  it('held earns no points yet, but its XP is paid', () => {
     const v = synced([a({ reason: 'held' })]);
-    expect(v).toMatchObject({ points: null, xp: null });
+    expect(v).toMatchObject({ points: null, xp: 10 });
+  });
+
+  it('unverified: the XP still shows, and the note says how to make the next ones count', () => {
+    const v = synced([a({ points: 0, countsForTerritory: false, reason: 'unverified' }), a({ points: 0, countsForTerritory: false, reason: 'unverified' })]);
+    expect(v).toMatchObject({
+      points: null,
+      xp: 20,
+      note: 'Saved. Your phone didn’t confirm you’re at the gym, so these don’t count for territory. To take territory, allow location for VEKT and log from inside the gym.',
+    });
+  });
+
+  it('a repeat pays no XP, so no XP tile', () => {
+    expect(synced([a({ points: 0, countsForTerritory: false, xp: 0 })])).toMatchObject({ points: null, xp: null });
   });
 
   it('a mix names how many did not count', () => {
     const v = synced([a(), a({ points: 0, countsForTerritory: false, reason: 'unverified' })]);
-    expect(v).toMatchObject({ points: 100, xp: 20, note: '1 of 2 didn’t count for territory: your phone didn’t confirm you’re at the gym.' });
+    expect(v).toMatchObject({ points: 100, xp: 20, note: '1 of 2 didn’t count for territory: your phone didn’t confirm you’re at the gym. To take territory, allow location for VEKT and log from inside the gym.' });
   });
 
   it('no XP shown when the server did not say', () => {

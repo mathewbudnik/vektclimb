@@ -19,7 +19,8 @@ const bodyOf = (kind: InboxItem['kind'], items: SourcedItem[], gymName: string):
   return `${first.title} and ${items.length - 1} more`;
 };
 
-const urlOf = (kind: InboxItem['kind'], gymSlug: string, group: SourcedItem[]): string => {
+/** Where a push, or a tap on the notification, opens. A single wall_taken opens that wall. */
+export const urlOf = (kind: InboxItem['kind'], gymSlug: string, group: SourcedItem[]): string => {
   if (kind === 'crew_send') return '/inbox';
   if (kind === 'league_week') return `/stack?gym=${gymSlug}`;
   const wallId = group[0]!.wallId;

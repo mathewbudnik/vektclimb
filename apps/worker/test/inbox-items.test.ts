@@ -67,7 +67,7 @@ describe('inboxItems', () => {
       const res = await app.request(`${ORIGIN}/api/me/inbox?gym=${gym}`, {
         headers: { origin: ORIGIN, cookie: me.cookie, 'cf-connecting-ip': `10.6.3.${++ip}` },
       }, f.env);
-      const route = InboxSchema.parse(await res.json()).items;
+      const route = InboxSchema.parse(await res.json()).items.map(({ href: _href, ...item }) => item); // href is the route's own (push/compose urlOf)
       const mine = (await items(me.id, gym, 'selected')).map(({ gymSlug: _g, wallId: _w, hasTaker: _h, ...item }) => item);
       expect(route.length).toBeGreaterThanOrEqual(5);
       expect(mine).toEqual(route);

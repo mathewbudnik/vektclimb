@@ -24,6 +24,7 @@ import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { wallFromSearch, withoutWallParam } from '../map/wallParam';
+import { pendingWall } from '../map/pendingMarks';
 import { bandPhrase, countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
@@ -126,17 +127,27 @@ export function MapScreen() {
   // A since-last-visit replay goes first: the sheet waits until it has ended, so the replay never plays over it.
   const router = useRouter();
   const wallParam = useRouterState({ select: (s) => wallFromSearch(s.location.search) });
-  const [heldWall, setHeldWall] = useState<string | null>(null);
+  // Held with its gym: a switch of gym before it opens drops it, so it never opens on another gym's map.
+  const [heldWall, setHeldWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
   const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
     if (!wallParam || !gym.data) return;
-    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall(wallParam);
+    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall({ gym: slug, wall: wallParam });
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
-  }, [wallParam, gym.data, router]);
+  }, [wallParam, gym.data, router, slug]);
+  // Back from sign-in with marks made signed out: reopen their wall, where the sheet lights them again.
+  const canLog = me.data?.profileComplete === true;
   useEffect(() => {
-    if (!heldWall || replayQuietFor !== slug) return;
-    setSelected(heldWall);
+    if (!canLog || !gym.data) return;
+    const kept = pendingWall(slug);
+    if (kept && gym.data.walls.some((w) => w.id === kept)) setHeldWall({ gym: slug, wall: kept });
+  }, [canLog, gym.data, slug]);
+  useEffect(() => {
+    if (!heldWall) return;
+    if (heldWall.gym !== slug) return setHeldWall(null);
+    if (replayQuietFor !== slug) return;
+    setSelected(heldWall.wall);
     setHeldWall(null);
   }, [heldWall, replayQuietFor, slug]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */

@@ -1,5 +1,5 @@
 // The week-end result, modelled on Duolingo's league-result screen and built on the tick moment's
-// shell: a badge, a headline, rank and veks, one Continue button. Shown once per week.
+// shell: a badge, a headline, rank and XP, one Continue button. Shown once per week.
 import { divisionFrameStyle, divisionMeta, type LeagueBoard } from '@vekt/shared';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef } from 'react';
@@ -63,7 +63,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
             </p>
           )}
           <p className="text-[17px] font-semibold tabular-nums">Rank {result.rank}</p>
-          <p className="text-[17px] text-fg-muted tabular-nums">{result.veks} veks</p>
+          <p className="text-[17px] text-fg-muted tabular-nums">{result.veks} XP</p>
           {weekBountyLine(result.bountyXp) && (
             <p data-week-bounties className="text-[17px] text-fg-muted tabular-nums">
               {weekBountyLine(result.bountyXp)}

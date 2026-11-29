@@ -63,7 +63,7 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
         </span>
       </span>
       <span className="flex flex-col items-end">
-        <span className="text-[16px] font-bold tabular-nums">{row.veks} veks</span>
+        <span className="text-[16px] font-bold tabular-nums">{row.veks} XP</span>
         {week === 'last' && row.result && (
           <span
             data-outcome
@@ -183,7 +183,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
                 <Row row={r} floor={floor} me={me} week={week} />
                 {me && week === 'this' && ahead && (
                   <p data-pass className="-mt-1.5 pb-2 pl-12 text-[13px] text-fg-muted">
-                    {ahead.veks - r.veks + 1} {ahead.veks - r.veks + 1 === 1 ? 'vek' : 'veks'} to pass {nameFor(ahead.userId, ahead.displayName)}
+                    {ahead.veks - r.veks + 1} XP to pass {nameFor(ahead.userId, ahead.displayName)}
                   </p>
                 )}
               </li>

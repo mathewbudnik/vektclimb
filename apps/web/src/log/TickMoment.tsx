@@ -286,11 +286,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         )}
         {(view.kind === 'queued' || synced) && (
           <div className="flex w-full gap-3" data-tick-tiles>
-            {synced?.points != null && (
-              <Tile label="Points" color="var(--indigo)" index={0} still={reduced}>
-                <CountUp to={synced.points} prefix="+" run={!reduced} />
-              </Tile>
-            )}
+            {/* One score name, XP (owner, 2026-11-28). What the log did to the wall is the take line above. */}
             {synced?.xp != null && (
               <Tile label="XP" color="#E0A800" index={1} still={reduced}>
                 <CountUp to={synced.xp} prefix="+" run={!reduced} />

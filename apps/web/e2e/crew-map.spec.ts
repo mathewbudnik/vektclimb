@@ -60,12 +60,12 @@ test.describe('Crew Map', () => {
     await expect(b).toHaveAttribute('aria-label', /section, open$/);
   });
 
-  test('a contested section badge has swords and reads Contested', async ({ page }) => {
+  test('a contested section badge has swords and names its holder', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);
     const b = badge(page, ARCH);
     await expect(b.locator('[data-badge="contested"]')).toBeAttached();
-    await expect(b.locator('[data-marker-line]')).toHaveText('Contested');
+    await expect(b.locator('[data-marker-line]')).toHaveText('Low Tide holds, contested');
     await expect(b).toHaveAttribute('aria-label', 'Arch section, contested, Low Tide and Granite');
     await expect(b).toHaveAttribute('data-badge-state', 'Contested');
   });

@@ -554,6 +554,8 @@ export const InboxItemSchema = z.object({
   title: z.string(),
   detail: z.string().nullable(),
   wall: z.string().optional(),
+  /** Where a tap opens: the wall that was taken, the league, or the gym's map. Absent when the list is the place. */
+  href: z.string().optional(),
 });
 /** `unread`: items newer than the player's last POST /api/me/inbox/seen. */
 export const InboxSchema = z.object({ items: z.array(InboxItemSchema), unread: z.number().int().min(0) });

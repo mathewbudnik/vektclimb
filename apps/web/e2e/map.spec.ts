@@ -1210,7 +1210,7 @@ test('each section gets one badge: holder initials in their ink, the short name,
     expect(m.name).not.toMatch(/\/| more$/);
     if (m.id === BIG) expect(m).toMatchObject({ ink: inkHex(defaultInk('cA')), badge: 'held', name: 'Zones 6–12', line: 'Granite holds' });
     if (m.id === 'sst-r4500') expect(m).toMatchObject({ ink: '#6F00FF', badge: 'held', line: 'Low Tide holds' }); // your crew prints indigo
-    if (m.id === 'sst-r4488') expect(m).toMatchObject({ badge: 'contested', name: 'Arch', line: 'Contested' });
+    if (m.id === 'sst-r4488') expect(m).toMatchObject({ badge: 'contested', name: 'Arch', line: 'Low Tide holds, contested' });
     if (m.id === 'sst-r4490') expect(m).toMatchObject({ ink: null, badge: 'open', line: 'Open' });
   }
   // The whole gym carries badges only: wall numbers wait for a tapped section.

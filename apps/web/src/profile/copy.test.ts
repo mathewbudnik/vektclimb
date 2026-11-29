@@ -24,7 +24,7 @@ describe('profile copy', () => {
 
   it('titles as a plain list with a closing full stop', () => {
     expect(titlesLine(['SLAB II', 'CRIMP I', 'OVERHANG II'])).toBe('Slab II, Crimp I, Overhang II.');
-    expect(titlesLine([])).toBe('No titles yet. Slab I comes at 10 sends.');
+    expect(titlesLine([])).toBe('No style titles yet. Slab I comes at 10 sends.');
   });
 
   it('style rows read as sends and share', () => {

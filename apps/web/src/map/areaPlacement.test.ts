@@ -118,7 +118,7 @@ describe('a section badge on its floor', () => {
     };
     const faces = (regionId: string, own: boolean): Box[] => pw.filter((p) => (p.wall.regionId === regionId) === own).flatMap((p) => p.faces.filter((f) => !f.hidden && f.pts.length > 0).map(boxOf));
     // The words under each badge, as the Crew Map prints them: the widest of name and line sets the box.
-    const words: Record<string, [string, string]> = { 'sst-r4488': ['Arch', 'Contested'], 'sst-r4503': ['Portside', 'Granite holds'], 'sst-r4490': ['Zones 4–5', 'Open'], 'sst-r4487': ['Zones 6–12', 'Granite holds'], 'sst-r4500': ['Zones 13–18', 'Low Tide holds'], 'sst-r4507': ['Zones 19–22', 'Dyno Club holds'] };
+    const words: Record<string, [string, string]> = { 'sst-r4488': ['Arch', 'Low Tide holds, contested'], 'sst-r4503': ['Portside', 'Granite holds'], 'sst-r4490': ['Zones 4–5', 'Open'], 'sst-r4487': ['Zones 6–12', 'Granite holds'], 'sst-r4500': ['Zones 13–18', 'Low Tide holds'], 'sst-r4507': ['Zones 19–22', 'Dyno Club holds'] };
     const phone = regions.map((id) => {
       const [name, line] = words[id]!;
       const floor = gym.walls.filter((w) => w.regionId === id && w.zone).map((w) => w.zone!.map(([x, y]) => at2(x, y)));

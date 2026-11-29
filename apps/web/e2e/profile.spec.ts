@@ -44,7 +44,7 @@ test('zero style points: Uncharted scaffold helix, level 1, and a title sentence
   await expect(page.locator('[data-mastery-helix]')).toBeVisible();
   await expect(page.locator('[data-helix-archetype]')).toHaveText('Uncharted');
   await expect(page.locator('[data-level]')).toHaveText('Level 1 in Core. 100 XP to level 2.');
-  await expect(page.locator('[data-titles]')).toHaveText('No titles yet. Slab I comes at 10 sends.');
+  await expect(page.locator('[data-titles]')).toHaveText('No style titles yet. Slab I comes at 10 sends.');
 });
 
 test('signed out: sign in, with the Uncharted helix scaffold', async ({ page }) => {
