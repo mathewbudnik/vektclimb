@@ -26,15 +26,17 @@ Causes in `Planes.tsx`: every one of the 9 floors is a full-size `<svg>` (figure
 3. **No CSS `filter` anywhere in the stack, ever.** Unfocused and locked floors use pre-mixed colours: `color-mix(in srgb, <division colour> P%, var(--bg))`, opaque, so overlapping slabs never smear. Focused: the true colours. Rest (reached, unfocused): 55% colour. Locked (above your highest floor): 30% colour, outline in `var(--hair)`.
 4. **Small layers, transform only.** Each slab is its own small `<svg>` sized to the plate plus slab thickness plus 16 px padding (not the whole figure), animated by GSAP on CSS `transform` only (`will-change: transform`). Opacity is never tweened except the reduced-motion 150 ms cross-fade and the map's 150 ms fade-in. The map overlay is hidden at a tap and fades in on the new floor once the spring lands.
 5. **Labels out of the scaled layers.** Each floor's label (crest, name, your-floor underline, leader line) is its own small `<svg>` that moves only vertically, tracking the plate's left corner. Labels are right-aligned to a column that ends left of the stack; the leader runs from the end of the name to the plate's left corner at rest scale (the focused slab, drawn on top, covers the last few px). Nothing of a label draws left of its crest. The vertical tick at the old spine is dropped.
-6. **Chip row snaps to chip starts.** The row under the stack scroll-snaps (`scroll-snap-type: x mandatory`, chips `scroll-snap-align: start`, `scroll-padding-inline: 16px`). Picking a floor scrolls so the picked chip is fully visible and the first visible chip starts at the row's left padding, so the only clipped chip is at the right edge, as the swipe cue. No more "iamond" at both edges.
+6. **Phones (< 1024 px) get the standings first** (added after the parent session's mobile UI plan, `docs/superpowers/specs/2026-11-28-mobile-ui-plan-design.md` § Divisions, found no standings row visible at 375×667). First screen: the floor chip row, a compact league card (crest, name, days left, a one-line promote/drop rule), This week / Last week, then at least 3 standings rows. The stack is not mounted on phones until the climber taps "See the ladder" in the league card; it opens in a bottom sheet with room for readable labels. Reason: the stack is the showpiece, not the content; a sheet gives it a full-width stage and costs nothing on open. Desktop keeps the stack beside the board.
+7. **The floor chip row is layout-pass's** (shared scrolling chip row). This session does not change it.
 
 ## Done means
 
 - `stack-perf.spec.ts` at 390×844, 4× throttle: open has no long task over 50 ms and ≥ 55 fps; tapping Alphane has no long task over 50 ms and ≥ 55 fps.
 - Unit tests and `stack.spec.ts` / `division-ranks.spec.ts` pass at 390 and 1920 (isolated config, own port, `reuseExistingServer: false`).
-- New e2e checks: labels clear of every slab, leaders never left of their label, labels don't overlap each other, all inside the figure (focus 0, 5, 8; 390 and 1920); no chip clipped at the row's left edge after picking 5 and 8 at 390.
+- New e2e checks: labels clear of every slab, leaders never left of their label, labels don't overlap each other, all inside the figure (focus 0, 5, 8; 390 and 1920; 1280 labels inside the figure); at 375×667 the chips, compact card, week switch and 3 rows are on the first screen with no horizontal overflow; the ladder sheet opens, picks and closes.
+- Checked at 375×667, 390×844 and 1280×800 (and 1920) with screenshots.
 - Checked in a browser at 390 px and desktop, screenshots sent; iPhone Safari (iOS Simulator) checked for the smear if the simulator is available, else reported "not verified on WebKit".
 
 ## Out of scope
 
-Board, WeekResult, router/bundle (another session), the Helix, other screens, the selected chip's crest canvas animation.
+WeekResult, the floor chip row (layout-pass), router/bundle (another session), the Helix, other screens, the selected chip's crest canvas animation.

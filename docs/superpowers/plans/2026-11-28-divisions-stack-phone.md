@@ -113,21 +113,34 @@ Pinned tests: (1) in Task 3's "resize keeps the map on the focused slab", (2) in
 
 ---
 
-### Task 4: Chip row snaps to chip starts
+### Task 4: Phones get the standings first; the stack opens from "See the ladder"
+
+(Replaces the earlier chip-row task: the parent session's mobile UI plan, `/Users/mathewbudnik/vektclimb/docs/superpowers/specs/2026-11-28-mobile-ui-plan-design.md` § Divisions, moves the stack off the top on phones, and the floor chip row belongs to the layout-pass session. Do not change `FloorPicker`'s markup or scroll behaviour.)
 
 **Files:**
-- Modify: `apps/web/src/screens/Stack.tsx` (`FloorPicker` only)
-- Create: `apps/web/src/stack/chipScroll.ts`, `apps/web/src/stack/chipScroll.test.ts`
-- Modify: `apps/web/e2e/stack.spec.ts`
+- Create: `apps/web/src/stack/LadderSheet.tsx`
+- Create: `apps/web/src/stack/useWide.ts`
+- Modify: `apps/web/src/screens/Stack.tsx` (layout only; `FloorPicker` untouched)
+- Modify: `apps/web/src/stack/Board.tsx` (league card only)
+- Modify: `apps/web/e2e/stack.spec.ts`, `apps/web/e2e/division-ranks.spec.ts`, `apps/web/e2e/stack-perf.spec.ts`
 
 **Interfaces:**
-- Produces: `export function chipScrollTarget(starts: number[], widths: number[], view: number, pad: number, picked: number, current: number): number` — `starts`/`widths` are chip `offsetLeft`/`offsetWidth` (row padding included in `offsetLeft`). A scroll value is valid when it equals `starts[j] - pad` for some chip `j` (clamped at 0). Chip `picked` is visible at scroll `v` when `starts[picked] >= v + pad` and `starts[picked] + widths[picked] <= v + view - pad`. Rule (least movement): if `picked` is visible at `current`, return `current`; if `picked` is left of the view, return `starts[picked] - pad` (clamped at 0); otherwise return the smallest valid `v` at which `picked` is visible.
+- Consumes: `Planes` (props unchanged).
+- Produces:
+  - `export function useWide(): boolean` — `true` when `matchMedia('(min-width: 1024px)')` matches, live-updating on change (same breakpoint as Tailwind `lg`).
+  - `export function LadderSheet(props: { onClose: () => void; children: ReactNode }): JSX.Element` — a bottom sheet: `role="dialog"`, `aria-modal="true"`, `aria-label="The ladder"`, `data-ladder`, a backdrop (click closes), a grab handle, one title line "The ladder", a 44×44 close button `aria-label="Close"`, Escape closes, focus moves to the close button on open. Body is a `relative` box of height `min(70vh, 560px)` holding `children`. Slides up 0.2 s (`motion/react`, as `WeekResult` does); reduced motion: fade only. Respects `env(safe-area-inset-bottom)`.
+  - `Board` gains `onLadder?: () => void`. When given, the league card shows a "See the ladder" button (`data-see-ladder`, ≥ 44 px tall, `vekt-chip` style) and, on phones (`lg:hidden`), a one-line short rule `data-rule-short` inside the card: `Top {up} up to {above} · bottom {down} down to {below}` (omit a part when its count is 0 or the floor has no neighbour; no "Ties…" sentence). The existing `data-rule` paragraph stays in the DOM, `hidden lg:block`. The league card's padding and crest shrink on phones so the card is ≤ 96 px tall at 375 px.
+- `Stack.tsx` layout:
+  - `useWide()` true (≥ 1024 px): exactly today's layout (stack figure on the right, board on the left), no ladder button.
+  - false: no stack figure in the page (Planes is not mounted at all). Order: `FloorPicker`, `Board` (with `onLadder={() => setLadder(true)}`). When `ladder` is true, render `<LadderSheet onClose={…}><Planes …same props…/></LadderSheet>` inside `AnimatePresence`. Picking a floor in the sheet calls `setPicked` and keeps the sheet open.
 
-- [ ] **Step 1: Write failing unit tests** with `starts=[16,84,152,220,300,390,470,540,630]`, `widths=[64,64,64,76,86,76,66,86,76]`, `view=390`, `pad=16`:
-  - picked 0, current 0 → `0`; picked 1, current 0 → `0`.
-  - picked 5, current 0 → `136` (valid scrolls are 0, 68, 136, …; at 68 chip 5 ends at 466 > 442, at 136 it fits).
-  - picked 8, current 0 → smallest valid `v` with `706 <= v + 374` → `v >= 332` → `starts[5]-16 = 374`. Expected `374`.
-  - picked 2, current 374 → `136`.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement; in `FloorPicker` add `snap-x snap-mandatory scroll-px-4` on the row and `snap-start` on each chip (phone only; desktop row does not overflow), and replace the centring effect with `chipScrollTarget` reading `offsetLeft`/`offsetWidth`.
-- [ ] **Step 4: Add e2e** `chip row never clips at the left edge` (390 only; `test.skip` at ≥ 640): for picks 5 then 8 (click chip, wait 400 ms): for every chip, NOT (chip.left < row.left + 15 AND chip.right > row.left + 1); and the picked chip is fully inside the row. Run `stack.spec` mobile + desktop → PASS (the existing "row overflows below 640" assertion stays).
-- [ ] **Step 5:** Commit `fix(stack): floor chips snap to chip starts, picked chip fully in view`.
+- [ ] **Step 1: Write failing e2e tests** in `stack.spec.ts`:
+  - Add helper `async function ladder(page: Page)` — if `page.viewportSize()!.width < 1024`, click `[data-see-ladder]` and wait for `[data-ladder] [data-plane]` count 9; otherwise no-op. Call it in every existing test that reads `[data-plane]`, `[data-slot]` or `[data-map]`, right after the page shows the board. The 'nine slabs' test's last block becomes: on `< 1024`, heading and `[data-row="p1"]`..`p3` in viewport (before opening the ladder), then open the ladder and expect `[data-plane="0"]` and `[data-plane="8"]` in viewport; on `≥ 1024` unchanged.
+  - `phone first screen: chips, compact card, week switch and three rows` — `test.skip` at ≥ 1024; `page.setViewportSize({ width: 375, height: 667 })`; expect `[data-floor-pick="0"]` visible, league heading visible, `[data-rule-short]` has text `Top 4 up to Platinum · bottom 3 down to Silver` (default board fixture, Gold), `This week` button visible, `[data-row="p1"]`, `p2`, `p3` each `toBeInViewport({ ratio: 1 })`; `figure` count 0; `document.documentElement.scrollWidth === innerWidth`.
+  - `the ladder sheet opens, picks a floor and closes` — `< 1024` only: click `[data-see-ladder]`; dialog `The ladder` visible; click `[data-plane="3"] [data-hit]`; Platinum heading visible behind; press Escape; dialog count 0.
+  - `desktop keeps the stack beside the board at 1280` — `≥ 1024` only: `setViewportSize({ width: 1280, height: 800 })`; `[data-see-ladder]` count 0; `figure [data-plane]` count 9; every `[data-plane] text` box inside the `figure` box.
+  - `division-ranks.spec.ts:73`: open the ladder first on `< 1024` (same helper, copied locally).
+- [ ] **Step 2:** Run `npx playwright test -c pw.stack.config.ts --project=mobile --project=desktop stack.spec division-ranks` → new tests FAIL.
+- [ ] **Step 3:** Implement `useWide`, `LadderSheet`, the `Board` card changes and the `Stack.tsx` layout.
+- [ ] **Step 4:** Update `stack-perf.spec.ts`: on phones "open" now means tapping `[data-see-ladder]` (sample starts, then the click), and "change" taps `[data-plane="8"] [data-hit]` inside the sheet. Run stack.spec + division-ranks (mobile + desktop), unit tests, typecheck, and perf ×2 → PASS; record the perf lines in the commit body.
+- [ ] **Step 5:** Commit `feat(stack): phones show the standings first; the stack opens from See the ladder`.
