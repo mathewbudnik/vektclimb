@@ -143,6 +143,32 @@ test.describe('Crew Map', () => {
   });
 });
 
+// Arch is Granite's (500 to Low Tide's 400). You hold Portside (350 to Driftwood's 250), so two sends take Arch, and then Portside goes to Driftwood.
+const PORTSIDE = 'sst-r4503';
+const costState = () => {
+  const state = crewMapState();
+  const std = (side: string, raw: number) => ({ side, raw, repeat: 0, adjusted: raw, held: 1 });
+  const keep = (id: string) => state.crewMap.sections.find((x) => x.regionId === id)!;
+  const sections = [
+    { ...keep(ARCH), holder: 'cA', contested: false, challenger: null, standings: [std('cA', 500), std('crew1', 400)], contributions: [] },
+    { ...keep(PORTSIDE), holder: 'crew1', contested: false, challenger: null, standings: [std('crew1', 350), std('cB', 250)], contributions: [] },
+    { ...keep(OPEN), holder: null, contested: false, challenger: null, standings: [], contributions: [] },
+  ];
+  return { ...state, crewMap: { ...state.crewMap, sections } };
+};
+
+test('a section sheet says what it takes, and what it costs', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await serve(page, costState());
+  await page.goto('/');
+  await waitForMapReady(page);
+  await badge(page, ARCH).click();
+  const stats = page.locator('[data-gym-sheet] [data-section-stats]');
+  await expect(stats.locator('[data-section-sentence]')).toContainText('2 sends takes Arch.');
+  await expect(stats.locator('[data-section-sentence]')).toContainText('Portside would go to');
+  await expect(stats.locator('[data-section-bar]')).toBeVisible();
+});
+
 test('picking a crew ink in Crew recolours that crew\'s sections for other viewers', async ({ browser, page }, info) => {
   const picked = INKS.find((i) => i.id !== defaultInk('crew1') && i.id !== defaultInk('cA'))!;
   const server = { ink: null as string | null }; // what the "server" has stored for Low Tide
