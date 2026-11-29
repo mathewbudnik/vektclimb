@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { INKS, TvCrewsSchema, defaultInk } from '@vekt/shared';
 import { CREW, ME, ME_IN_CREW, mockCrew } from './crew.fixture';
@@ -11,8 +12,8 @@ const ARCH = 'sst-r4488';
 const OPEN = 'sst-r4490';
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-async function serve(page: Page, state = crewMapState()) {
-  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
+async function serve(page: Page, state = crewMapState(), gymBody = gymFixture) {
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymBody }));
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: areaLayers(), asOf: Date.now(), ...state })));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
 }
@@ -229,4 +230,35 @@ test('the TV still shows the per-band crew view', async ({ page }, info) => {
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`)).toHaveAttribute('data-mood', 'held');
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]`).first()).toHaveAttribute('data-ink', 'c'); // the TV forces "mine": every held wall prints in c
+});
+
+const withPads = () => JSON.stringify({ ...gym, gym: { ...gym.gym, pads: JSON.parse(readFileSync(new URL('../../worker/data/sst-pads.json', import.meta.url), 'utf8')) } });
+
+test.describe('Pads on the Crew Map', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCrew(page, ME_IN_CREW, CREW);
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+    page.on('pageerror', (e) => errors.push(e.message));
+    (page as Page & { errors?: string[] }).errors = errors;
+  });
+
+  // The Memorial City payload has no `pads`: the fixture gym (also without any) stands in for it.
+  test('Memorial City has no pads and draws floors as before', async ({ page }) => {
+    await serve(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-floor-pad]')).toHaveCount(0);
+    await expect(page.locator('[data-floor-section]').first()).toBeAttached();
+    expect((page as Page & { errors?: string[] }).errors).toEqual([]);
+  });
+
+  test('a held section fills its traced pad, with its lip', async ({ page }) => {
+    await serve(page, crewMapState(), withPads());
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator(`[data-floor-pad="${ARCH}"]`)).toHaveCount(1);
+    await expect(page.locator('[data-floor-lip]').first()).toBeAttached();
+    expect((page as Page & { errors?: string[] }).errors).toEqual([]);
+  });
 });

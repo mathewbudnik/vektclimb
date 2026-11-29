@@ -1,4 +1,4 @@
-import type { GymWall } from '@vekt/shared';
+import type { GymWall, Pads } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
 import { mutedOpacity, type Pt } from './model';
 import { blendStops } from './print';
@@ -31,6 +31,7 @@ export function FloorZones({
   areaDim = false,
   zoneInk,
   fills,
+  pads,
   k = 1,
   blank = false,
   at,
@@ -42,6 +43,8 @@ export function FloorZones({
   zoneInk?: Map<string, ZoneInk>;
   /** The Crew Map: each section's floor tinted in the holding crew's ink (a blend of both inks when contested), by region id. */
   fills?: Record<string, FloorFill>;
+  /** The gym's traced pad floors: a held section with a pad fills the pad instead of its walls' merged footprint. */
+  pads?: Pads;
   /** The camera zoom: the halftone counter-scales so its dots keep one size on screen. */
   k?: number;
   /** The Individual Map: floors stay paper with only their faint outline, no halftone. */
@@ -53,16 +56,19 @@ export function FloorZones({
   const screens = [...new Set(filled.flatMap((w) => (fills![w.regionId!]!.challengerInk ? [] : [fills![w.regionId!]!.ink])))];
   // A contested section's blend runs across the width of its floor, one gradient per section.
   const blends = [...new Set(filled.filter((w) => fills![w.regionId!]!.challengerInk).map((w) => w.regionId!))].map((id) => {
-    const xs = filled.filter((w) => w.regionId === id).flatMap((w) => w.zone!.map(([x, y]) => at(x, y)[0]));
+    const outline = pads?.[id]?.outline ?? filled.filter((w) => w.regionId === id).flatMap((w) => w.zone!);
+    const xs = outline.map(([x, y]) => at(x, y)[0]);
     return { id, x0: Math.min(...xs), x1: Math.max(...xs), fill: fills![id]! };
   });
   // One floor per held section (per opacity, so a muted wall can still fade on its own).
   const sections = [...filled.reduce((m, w) => {
     const e = emphasis.get(w.id);
     const opacity = e === 'muted' ? mutedOpacity(dimmed) : 1;
-    const key = `${w.regionId}-${opacity === 1 ? 'on' : 'muted'}`;
+    // A padded section is one floor: it fades only when all of its walls are muted.
+    const key = pads?.[w.regionId!] ? `${w.regionId}-pad` : `${w.regionId}-${opacity === 1 ? 'on' : 'muted'}`;
     const s = m.get(key) ?? { key, id: w.regionId!, fill: fills![w.regionId!]!, ws: [] as typeof filled, opacity };
     s.ws.push(w);
+    if (opacity === 1) s.opacity = 1;
     return m.set(key, s);
   }, new Map<string, { key: string; id: string; fill: FloorFill; ws: typeof filled; opacity: number }>()).values()];
   return (
@@ -90,10 +96,38 @@ export function FloorZones({
         const paint = f.challengerInk ? `url(#${floorBlendId(id)})` : f.ink;
         const polys = ws.map((w) => ({ w, pts: w.zone!.map(([x, y]) => at(x, y)) }));
         const pts = (q: Pt[]) => q.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        const pad = pads?.[id];
+        if (pad) {
+          const outline = pts(pad.outline.map(([x, y]) => at(x, y)));
+          return (
+            <g key={key} data-floor-section={id} style={{ opacity, transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms` }}>
+              <g data-floor-pad={id}>
+                <g data-floor-tint="" opacity={f.challengerInk ? 0.4 : 0.26}>
+                  <polygon points={outline} fill={paint} />
+                </g>
+                {!f.challengerInk && <polygon points={outline} fill={`url(#${floorScreenId(f.ink)})`} />}
+                {pad.exterior ? (
+                  pad.exterior.map((run, i) => (
+                    <polyline key={i} data-floor-edge="" points={pts(run.map(([x, y]) => at(x, y)))} fill="none" stroke={paint} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                  ))
+                ) : (
+                  <polygon data-floor-edge="" points={outline} fill="none" stroke={paint} strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                )}
+                {pad.lips.map((lip, i) => (
+                  <polyline data-floor-lip="" key={i} points={pts(lip.map(([x, y]) => at(x, y)))} fill="none" stroke="#F4F3EE" strokeOpacity={0.52} strokeWidth={1.5} strokeDasharray="3.5 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                ))}
+              </g>
+              {/* The walls' own footprints stay in the DOM, unpainted, for hover and muted states. */}
+              {ws.map((w) => (
+                <polygon key={w.id} data-zone-of={w.id} data-emphasis={emphasis.get(w.id)} data-floor-ink={f.ink} data-floor-challenger={f.challengerInk} points={pts(w.zone!.map(([x, y]) => at(x, y)))} fill="transparent" />
+              ))}
+            </g>
+          );
+        }
         const all = polys.flatMap((q) => q.pts);
-        const pad = (FLOOR_OUTSET + 4) / k;
-        const box = { x: Math.min(...all.map((q) => q[0])) - pad, y: Math.min(...all.map((q) => q[1])) - pad };
-        const size = { width: Math.max(...all.map((q) => q[0])) + pad - box.x, height: Math.max(...all.map((q) => q[1])) + pad - box.y };
+        const margin = (FLOOR_OUTSET + 4) / k;
+        const box = { x: Math.min(...all.map((q) => q[0])) - margin, y: Math.min(...all.map((q) => q[1])) - margin };
+        const size = { width: Math.max(...all.map((q) => q[0])) + margin - box.x, height: Math.max(...all.map((q) => q[1])) + margin - box.y };
         const edgeId = opacity === 1 ? `floor-edge-${id}` : `floor-edge-${id}-muted`;
         return (
           <g key={key} data-floor-section={id} style={{ opacity, transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms` }}>
