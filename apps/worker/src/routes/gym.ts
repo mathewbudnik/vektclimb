@@ -1,7 +1,7 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
 import { buildIsoPrism, isoProject, joinSeams, snapToParts, type IsoWall, type Pt } from '@vekt/geometry';
-import { SCOUT_CAP, GymSlugSchema, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall } from '@vekt/shared';
+import { SCOUT_CAP, GymSlugSchema, PadsSchema, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
 import { getAuth } from '../auth';
 import { weekOf } from '@vekt/engine';
 import { ensureBounties } from '../bounties';
@@ -13,7 +13,7 @@ import { validFloorLines, validParts, validZone } from '../db/snapshot';
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
 
-type GymRow = { id: string; slug: string; name: string; config_json: string; floor_lines_json?: string | null };
+type GymRow = { id: string; slug: string; name: string; config_json: string; floor_lines_json?: string | null; pads_json?: string | null };
 type WallRow = {
   id: string;
   name: string;
@@ -49,7 +49,7 @@ type ClimbRow = {
 };
 
 export const gymBySlug = (db: D1Database, slug: string) =>
-  db.prepare('SELECT id, slug, name, config_json, floor_lines_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
+  db.prepare('SELECT id, slug, name, config_json, floor_lines_json, pads_json FROM gyms WHERE slug = ?').bind(slug).first<GymRow>();
 
 // The wall's current set is its newest non-archived one; none means the wall is stripped.
 const WALLS_SQL = `
@@ -124,6 +124,18 @@ function parseFloorLines(gym: GymRow): Pt[][] {
     console.warn(`gym ${gym.slug}: unreadable floor_lines_json, ignoring`);
     return [];
   }
+}
+
+function parsePads(gym: GymRow): Pads | undefined {
+  if (!gym.pads_json) return undefined;
+  try {
+    const pads = PadsSchema.safeParse(JSON.parse(gym.pads_json));
+    if (pads.success) return pads.data;
+  } catch {
+    // falls through to the warning below
+  }
+  console.warn(`gym ${gym.slug}: unreadable pads_json, ignoring`);
+  return undefined;
 }
 
 /** What this climber has done on the gym's climbs: which they scouted and which they have a counting send on. */
@@ -256,7 +268,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
   }
   const kept = new Set(walls.map((w) => w.id));
   return {
-    gym: { slug: gym.slug, name: gym.name, config: publicConfig(gym.config_json), floorLines: parseFloorLines(gym) },
+    gym: { slug: gym.slug, name: gym.name, config: publicConfig(gym.config_json), floorLines: parseFloorLines(gym), pads: parsePads(gym) },
     walls,
     climbs: climbRows.results
       .filter((c) => kept.has(c.wall_id))

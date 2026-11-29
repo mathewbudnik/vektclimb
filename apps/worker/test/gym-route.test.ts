@@ -9,6 +9,8 @@ import { GymPayloadSchema, GymStateSchema, type GymPayload } from '@vekt/shared'
 import { app, type Env } from '../src/index';
 import { buildSeedSql, type Snapshot } from '../src/db/snapshot';
 import { gymBySlug, loadGymPayload } from '../src/routes/gym';
+import { buildPadsSql } from '../src/db/pads';
+import sstPads from '../data/sst-pads.json';
 import mini from './fixtures/mini-snapshot.json';
 
 const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
@@ -116,6 +118,22 @@ describe('GET /api/gyms/:slug', () => {
     } finally {
       db.exec(`update gyms set floor_lines_json = null`);
       db.exec(`update walls set parts_json = null`);
+    }
+  });
+
+  it('gym payload serves the seeded pads, and ignores unreadable ones', async () => {
+    db.exec(buildPadsSql('sst', sstPads as never));
+    try {
+      const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      expect(Object.keys(body.gym.pads!).sort()).toEqual(Object.keys(sstPads).sort());
+      expect(Object.keys(body.gym.pads!)).toHaveLength(6);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      db.exec(`update gyms set pads_json = '{"sst-r1":{"outline":[[0,0]]}}'`);
+      const bad = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      expect(bad.gym.pads).toBeUndefined();
+      warn.mockRestore();
+    } finally {
+      db.exec(`update gyms set pads_json = null`);
     }
   });
 

@@ -24,6 +24,7 @@ export const gyms = sqliteTable('gyms', {
   openHoursJson: text('open_hours_json').notNull(),
   configJson: text('config_json').notNull(),
   floorLinesJson: text('floor_lines_json'),
+  padsJson: text('pads_json'), // traced pad floors per region (0023)
   rebuildDueAt: integer('rebuild_due_at'), // set by the purge until the territory rebuilds without the purged sends (0017)
 });
 
