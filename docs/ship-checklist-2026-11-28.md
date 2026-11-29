@@ -1,6 +1,6 @@
 # Ship checklist: multi-gym (2026-11-28)
 
-Live is https://vektclimb.dailylab.workers.dev (worker `vektclimb`, D1 `DB`). Checked read-only on 2026-11-28.
+Live is https://vektclimb.com (since 2026-11-29; www and the old https://vektclimb.dailylab.workers.dev forward there) (worker `vektclimb`, D1 `DB`). Checked read-only on 2026-11-28.
 
 ## Already done (by another session, 2026-11-28 16:35 UTC)
 
