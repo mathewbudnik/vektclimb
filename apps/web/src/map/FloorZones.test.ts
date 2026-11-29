@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
-import type { GymPayload } from '@vekt/shared';
+import type { GymPayload, Pads } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import { openingAngle } from './camera';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FLOOR_OUTSET, FloorZones } from './FloorZones';
+import { blendStops } from './print';
 import { project, viewsFor, worldAt } from './geometry';
 import { toScreen, type Pt } from './model';
 import { inPolygon } from './areaPlacement';
@@ -67,7 +68,7 @@ describe('a held section floor on the Crew Map', () => {
     { id: 'a', zone: [[0, 0], [20, 0], [20, 10], [0, 10]] as Pt[], regionId: 'r1' },
     { id: 'b', zone: [[10, 0], [30, 0], [30, 10], [10, 10]] as Pt[], regionId: 'r1' },
   ];
-  const html = (fill: { ink: string; challengerInk?: string }) =>
+  const html = (fill: { ink: string; challengerInk?: string; share?: number }) =>
     renderToStaticMarkup(createElement(FloorZones, { walls, emphasis: new Map(), at: (x: number, y: number): Pt => [x, y], fills: { r1: fill } }));
 
   it('is one section group, with each wall marked once', () => {
@@ -82,9 +83,55 @@ describe('a held section floor on the Crew Map', () => {
     expect(h).not.toMatch(/<polygon[^>]*(fill-opacity|stroke-opacity)/);
     expect(h).toMatch(/data-floor-tint="" opacity="0\.\d+"/);
   });
+  it('a contested section blends at its share', () => {
+    const h = html({ ink: '#FFB511', challengerInk: '#00838A', share: 0.8 });
+    expect(h).toContain(`<stop offset="${blendStops(0.8)[0]}"`);
+  });
   it('draws one outer edge from a mask, not an outline per wall', () => {
     const h = html({ ink: '#FFB511', challengerInk: '#00838A' });
     expect(h.match(/data-floor-edge/g)).toHaveLength(1);
     expect(h).toContain('mask="url(#floor-edge-r1)"');
+  });
+});
+
+describe('a held section with a traced pad', () => {
+  const walls = [
+    { id: 'a', zone: [[0, 0], [20, 0], [20, 10], [0, 10]] as Pt[], regionId: 'r1' },
+    { id: 'b', zone: [[10, 0], [30, 0], [30, 10], [10, 10]] as Pt[], regionId: 'r1' },
+  ];
+  const outline: Pt[] = [[-2, -2], [32, -2], [32, 12], [-2, 12]];
+  const lip: Pt[] = [[0, 5], [10, 5]];
+  const html = (pads?: Pads, fill: { ink: string; challengerInk?: string; share?: number } = { ink: '#FFB511' }) =>
+    renderToStaticMarkup(createElement(FloorZones, { walls, emphasis: new Map(), at: (x: number, y: number): Pt => [x, y], fills: { r1: fill }, pads }));
+
+  it('a held section with a pad fills the pad', () => {
+    const h = html({ r1: { outline, lips: [lip] } });
+    expect(h.match(/data-floor-pad="r1"/g)).toHaveLength(1);
+    expect(h).not.toMatch(/<polygon[^>]*data-zone-of[^>]*fill="#FFB511"/);
+    expect(h).not.toMatch(/data-floor-tint="" opacity="[\d.]+"><polygon[^>]*data-zone-of/);
+    expect(h.match(/data-zone-of="a"/g)).toHaveLength(1);
+    expect(h.match(/data-zone-of="b"/g)).toHaveLength(1);
+    expect(h.match(/data-floor-lip/g)).toHaveLength(1);
+    expect(h).toContain('stroke-dasharray="3.5 3"');
+  });
+  it('exterior strokes only, when given', () => {
+    const h = html({ r1: { outline, lips: [], exterior: [[[-2, -2], [32, -2]], [[32, 12], [-2, 12]]] } });
+    expect(h.match(/<polyline[^>]*data-floor-edge/g)).toHaveLength(2);
+    expect(h).not.toMatch(/<polygon[^>]*data-floor-edge/);
+  });
+  it('strokes the closed outline without exterior', () => {
+    expect(html({ r1: { outline, lips: [] } })).toMatch(/<polygon[^>]*data-floor-edge/);
+  });
+  it('a contested pad blends at its share', () => {
+    const h = html({ r1: { outline, lips: [] } }, { ink: '#FFB511', challengerInk: '#00838A', share: 0.8 });
+    expect(h).toContain(`<stop offset="${blendStops(0.8)[0]}"`);
+    expect(h).toContain('fill="url(#floor-blend-r1)"');
+  });
+  it("no pad: today's merged footprint", () => {
+    const h = html(undefined);
+    expect(h).toContain('data-floor-section="r1"');
+    expect(h.match(/data-floor-edge/g)).toHaveLength(1);
+    expect(h).not.toContain('data-floor-pad');
+    expect(html({ other: { outline, lips: [] } })).toBe(h);
   });
 });

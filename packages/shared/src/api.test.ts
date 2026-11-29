@@ -37,6 +37,15 @@ describe('old payloads', () => {
     expect(p.gym.floorLines).toEqual([]);
     expect(p.walls[0]!.parts).toBeNull();
   });
+  it('a payload without pads parses with pads undefined', () => {
+    const p = GymPayloadSchema.parse({ gym: { slug: 'sst', name: 'SST', config: { tierBands: [] } }, walls: [], climbs: [] });
+    expect(p.gym.pads).toBeUndefined();
+  });
+  it('passes a gym pad through unchanged', () => {
+    const pads = { 'sst-r1': { outline: [[0, 0], [4, 0], [4, 4]], lips: [[[0, 0], [4, 0]]], exterior: [[[0, 0], [4, 0], [4, 4]]] } };
+    const p = GymPayloadSchema.parse({ gym: { slug: 'sst', name: 'SST', config: { tierBands: [] }, pads }, walls: [], climbs: [] });
+    expect(p.gym.pads).toEqual(pads);
+  });
   it('a config without atTierPoints parses to 100', () => {
     const p = GymPayloadSchema.parse({ gym: { slug: 'sst', name: 'SST', config: { tierBands: [] } }, walls: [], climbs: [] });
     expect(p.gym.config.atTierPoints).toBe(100);
