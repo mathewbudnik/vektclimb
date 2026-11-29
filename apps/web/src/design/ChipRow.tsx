@@ -35,12 +35,19 @@ export function ChipRow({ label, role, activeIndex, onKeyDown, className, childr
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [measure, children]);
+  }, [measure]);
+
+  const count = Children.count(children);
+  useEffect(measure, [measure, count]);
 
   useEffect(() => {
     if (activeIndex === undefined) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    ref.current?.children[activeIndex]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    const el = ref.current;
+    const child = el?.children[activeIndex] as HTMLElement | undefined;
+    if (!el || !child) return;
+    const left = Math.max(0, child.offsetLeft - (el.clientWidth - child.offsetWidth) / 2);
+    el.scrollTo({ left, behavior: reduced ? 'auto' : 'smooth' });
   }, [activeIndex]);
 
   const stops = `${more.start ? 'transparent' : '#000'}, #000 ${FADE}px, #000 calc(100% - ${FADE}px), ${more.end ? 'transparent' : '#000'}`;
@@ -52,7 +59,6 @@ export function ChipRow({ label, role, activeIndex, onKeyDown, className, childr
       role={role}
       aria-label={label}
       data-chip-row=""
-      data-chips={Children.count(children)}
       onKeyDown={onKeyDown}
       onScroll={measure}
       style={{ maskImage: mask, WebkitMaskImage: mask }}

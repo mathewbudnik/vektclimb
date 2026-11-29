@@ -1716,8 +1716,11 @@ test('on a 320 px phone the tier row scrolls and the picked tier comes into view
   await page.goto('/?view=individual');
   await waitForMapReady(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  const apex = page.getByRole('radiogroup', { name: 'Tier' }).getByRole('radio', { name: /Apex/ });
+  const group = page.getByRole('radiogroup', { name: 'Tier' });
+  expect(await group.evaluate((el) => el.hasAttribute('data-chip-row') && el.scrollWidth > el.clientWidth)).toBe(true);
+  const apex = group.getByRole('radio', { name: /Apex/ });
   await apex.click();
+  await expect.poll(() => group.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   await expect
     .poll(async () => {
       const b = (await apex.boundingBox())!;
