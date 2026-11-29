@@ -336,3 +336,45 @@ test('the week result has no bounty line when none paid', async ({ page }) => {
   await expect(page.locator('[data-week-bounties]')).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('week-result.png') });
 });
+
+const WALLS = (JSON.parse(fixture) as { walls: unknown[] }).walls.length;
+
+test('the gym map draws once, on the focused floor', async ({ page }) => {
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.locator('[data-map]')).toHaveCount(1);
+  await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
+  await expect(page.locator('[data-slot] [data-wall]')).toHaveCount(0);
+  await expect(page.locator('[data-map-layer] [data-wall]')).toHaveCount(WALLS);
+  await page.locator('[data-floor-pick="8"]').click();
+  await expect.poll(() => page.locator('[data-map]').getAttribute('data-map')).toBe('8');
+});
+
+test('double tap ends with the map on the last floor', async ({ page }) => {
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
+  // The second tap lands 50 ms after the first, mid-spring.
+  await page.evaluate(async () => {
+    const pick = (f: number) => document.querySelector<HTMLElement>(`[data-floor-pick="${f}"]`)!.click();
+    pick(3);
+    await new Promise((r) => setTimeout(r, 50));
+    pick(6);
+  });
+  await expect.poll(() => page.locator('[data-map]').getAttribute('data-map')).toBe('6');
+  await expect.poll(() => page.locator('[data-map-layer]').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+});
+
+test('resize keeps the map on the focused slab', async ({ page }) => {
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
+  const start = page.viewportSize()!;
+  await page.setViewportSize({ width: 700, height: 900 });
+  await page.setViewportSize(start);
+  await page.waitForTimeout(300);
+  const map = (await page.locator('[data-map-layer]').boundingBox())!;
+  const slab = (await page.locator('[data-slot="2"]').boundingBox())!;
+  expect(Math.abs(map.x - slab.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(map.y - slab.y)).toBeLessThanOrEqual(2);
+});

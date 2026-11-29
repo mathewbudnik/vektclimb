@@ -1,11 +1,12 @@
 import { divisionMeta, type GymPayload, type LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { springEase, SPRING_S } from '../design/spring';
 import { type Pt } from '../map/model';
 import { COLOR, type Viewer } from '../map/print';
 import { DivisionCrest } from './DivisionCrest';
+import { FloorMap } from './FloorMap';
 import { plateOf, pt, slabInk, slabSides, SLAB, type InkState, type Plate } from './plate';
 
 const GAP = 0.27; // resting gap between planes, as a share of plate height
@@ -20,6 +21,10 @@ const CLEAR = 8; // gap between the label column and the focused slab's left cor
 
 type Size = { w: number; h: number };
 
+/** The labels' font: the `<text>` sets it, and names are measured in it. */
+const LABEL_FONT_VAR = '--font-sans';
+const LABEL_FONT = `var(${LABEL_FONT_VAR})`;
+
 let pen: CanvasRenderingContext2D | null | undefined;
 let family: string | undefined;
 const widths = new Map<string, number>();
@@ -29,7 +34,7 @@ const widths = new Map<string, number>();
  * Measured on a canvas once the label font has loaded; a close estimate until then.
  */
 function nameWidth(name: string, fs: number, weight: number): number {
-  family ??= getComputedStyle(document.body).fontFamily;
+  family ||= getComputedStyle(document.documentElement).getPropertyValue(LABEL_FONT_VAR).trim() || getComputedStyle(document.documentElement).fontFamily;
   const font = `${weight} ${fs}px ${family}`;
   const key = `${font}|${name}`;
   const known = widths.get(key);
@@ -65,9 +70,19 @@ type Layout = {
   label: { x0: number; y0: number; w: number; h: number };
 };
 
-function layoutFor({ w, h }: Size, plate: Plate, n: number, longest: number): Layout {
-  const fs = w < PHONE ? 13 : 17;
-  const colW = Math.ceil(longest * fs * LABEL_EM) + (w < PHONE ? 30 : 38); // longest floor name + crest + scale headroom
+const fontSize = (w: number) => (w < PHONE ? 13 : 17);
+const crestSize = (fs: number) => (fs <= 13 ? 17 : 20);
+
+/** The label column's width: the longest floor name + crest + scale headroom, and never narrower than the widest measured name and its crest. */
+function columnWidth(w: number, floors: string[]): number {
+  const fs = fontSize(w);
+  const estimate = Math.ceil(Math.max(...floors.map((f) => f.length)) * fs * LABEL_EM) + (w < PHONE ? 30 : 38);
+  return Math.max(estimate, Math.max(...floors.map((f) => nameWidth(f, fs, 700))) + 5 + crestSize(fs) + 2);
+}
+
+function layoutFor({ w, h }: Size, plate: Plate, n: number, colW: number): Layout {
+  const fs = fontSize(w);
+  const crestSz = crestSize(fs);
   const pad = w < PHONE ? 4 : 18;
   const padL = Math.ceil(colW * (w < PHONE ? 1.12 : FOCUS_SCALE) + (w < PHONE ? 10 : 18));
   const padR = w < PHONE ? 12 : 28;
@@ -87,7 +102,6 @@ function layoutFor({ w, h }: Size, plate: Plate, n: number, longest: number): La
   const cornerAt = (scale: number) => baseX + (plateW / 2) * (1 - scale);
   const colRight = Math.floor(cornerAt(FOCUS_SCALE) - CLEAR);
   const restLeft = cornerAt(REST_SCALE);
-  const crestSz = fs <= 13 ? 17 : 20;
   const hitH = Math.min(HIT, Math.max(8, Math.floor(g * 0.78)));
   const x0 = Math.max(0, colRight - colW);
   const y0 = Math.floor(Math.min(-8 - hitH / 2, -7 - crestSz, -10 - fs));
@@ -146,18 +160,24 @@ type Props = {
   viewer?: Viewer;
 };
 
-export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
+const EMPTY_LAYERS = new Map<string, LayerStateDTO>();
+const HOUSE: Viewer = { userId: null, crewUserIds: new Set() };
+
+export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = EMPTY_LAYERS, viewer = HOUSE }: Props) {
   const reduced = useReducedMotion() ?? false;
   const wrap = useRef<HTMLDivElement>(null);
   const slabs = useRef<(SVGSVGElement | null)[]>([]);
   const labels = useRef<(SVGSVGElement | null)[]>([]);
+  const mapLayer = useRef<SVGSVGElement>(null);
+  // The floor the gym map is drawn on: the focused one, once its slab has landed.
+  const [inked, setInked] = useState(focus);
+  // The map mounts after the slabs' first paint, so the open never pays for both in one task.
+  const [mapReady, setMapReady] = useState(false);
+  useEffect(() => startTransition(() => setMapReady(true)), []);
   const [size, setSize] = useState<Size>({ w: 390, h: 360 });
   const [ready, setReady] = useState(false); // true after the first real measurement
   const plate = useMemo(() => plateOf(gym), [gym]);
   const n = floors.length;
-  const longest = useMemo(() => Math.max(...floors.map((f) => f.length)), [floors]);
-  const L = useMemo(() => layoutFor(size, plate, n, longest), [size, plate, n, longest]);
-  const seen = useRef<{ L: Layout; focus: number } | null>(null);
   // Labels re-measure their names once the web font has arrived.
   const [fontsReady, setFontsReady] = useState(() => document.fonts.status === 'loaded');
   useEffect(() => {
@@ -166,8 +186,13 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
     void document.fonts.ready.then(() => live && setFontsReady(true));
     return () => void (live = false);
   }, [fontsReady]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fontsReady: re-measure the names in the loaded font
+  const colW = useMemo(() => columnWidth(size.w, floors), [size.w, floors, fontsReady]);
+  const L = useMemo(() => layoutFor(size, plate, n, colW), [size, plate, n, colW]);
+  const seen = useRef<{ L: Layout; focus: number } | null>(null);
   // Stable ref callbacks, so a tap re-renders only the two labels whose state changed.
   const labelRefs = useMemo(() => Array.from({ length: n }, (_, i) => (el: SVGSVGElement | null) => void (labels.current[i] = el)), [n]);
+  const slabRefs = useMemo(() => Array.from({ length: n }, (_, i) => (el: SVGSVGElement | null) => void (slabs.current[i] = el)), [n]);
 
   useLayoutEffect(() => {
     const el = wrap.current;
@@ -186,13 +211,15 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
 
   // Position the planes. First paint fans open from a collapsed stack; a tier change springs the
   // planes to their new slots; a resize snaps. Reduced motion: no travel, a 150 ms cross-fade.
-  // Only transforms move: every slab is pre-inked opaque, so nothing repaints mid-spring.
+  // Only transforms move: every slab is pre-inked opaque, so nothing repaints mid-spring. The gym map
+  // hides at a tap and fades in on the new floor once its slab lands.
   useLayoutEffect(() => {
     if (!ready) return; // the intro waits for the first real size, or the resize would snap it
     const f = focus;
     const slabEls = slabs.current.slice(0, n).filter((e): e is SVGSVGElement => !!e);
     const labelEls = labels.current.slice(0, n).filter((e): e is SVGSVGElement => !!e);
-    const all = [...slabEls, ...labelEls];
+    const map = mapLayer.current;
+    const all = [...slabEls, ...labelEls, ...(map ? [map] : [])];
     const prev = seen.current;
     seen.current = { L, focus };
     gsap.killTweensOf(all);
@@ -205,8 +232,15 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
       }
     };
     const stop = () => void gsap.killTweensOf(all);
+    const land = () => {
+      if (!map) return;
+      gsap.set(map, slabVars(L, slotAt(L, f, f)));
+      startTransition(() => setInked(f));
+      gsap.to(map, { opacity: 1, duration: 0.15, ease: 'none' });
+    };
     if (reduced) {
       place(false);
+      land();
       gsap.set(slabEls, { opacity: 1 }); // a fade cut short by a resize must not leave a slab see-through
       if (prev && prev.L === L && prev.focus !== focus) {
         gsap.fromTo(slabEls, { opacity: 0.3 }, { opacity: 1, duration: 0.15, ease: 'none', overwrite: true });
@@ -215,14 +249,16 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
     }
     if (prev && prev.L !== L) {
       place(false);
+      land();
       return stop;
     }
     if (!prev) place(true);
+    if (map) gsap.set(map, { opacity: 0 });
     for (let i = 0; i < n; i++) {
       const s = slotAt(L, i, f);
       const motion = { duration: SPRING_S, ease: springEase, delay: prev ? 0 : i * 0.04, overwrite: true };
       const [slab, label] = [slabs.current[i], labels.current[i]];
-      if (slab) gsap.to(slab, { ...slabVars(L, s), ...motion });
+      if (slab) gsap.to(slab, { ...slabVars(L, s), ...motion, onComplete: i === f ? land : undefined });
       if (label) gsap.to(label, { ...labelVars(L, s), ...motion });
     }
     return stop;
@@ -251,7 +287,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
       {floors.map((name, i) => (
         <svg
           key={name}
-          ref={(el) => void (slabs.current[i] = el)}
+          ref={slabRefs[i]}
           data-slot={i}
           aria-hidden="true"
           width={box.w}
@@ -263,6 +299,19 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus }: Props) {
           <Slab floor={i} ink={i === focus ? 'full' : i <= maxFloor ? 'rest' : 'locked'} reached={i <= maxFloor} geo={geo} onFocus={onFocus} />
         </svg>
       ))}
+      {/* The gym map, drawn once, rides on the focused slab in the slab's own box; the walls rise out of it. */}
+      <svg
+        ref={mapLayer}
+        data-map-layer
+        aria-hidden="true"
+        width={box.w}
+        height={box.h}
+        viewBox={`${-PAD} ${-PAD} ${box.w} ${box.h}`}
+        className="absolute top-0 left-0 block overflow-visible"
+        style={{ pointerEvents: 'none', willChange: 'transform', zIndex: 30 }}
+      >
+        {mapReady && <FloorMap gym={gym} plate={plate} k={k} floor={inked} layers={layers} viewer={viewer} />}
+      </svg>
       {/* Labels sit outside the scaled layers: they only slide up and down, so the text never resamples. */}
       {floors.map((name, i) => (
         <Label key={name} ref={labelRefs[i]!} floor={i} name={name} current={i === focus} mine={i === mine} reached={i <= maxFloor} L={L} fontsReady={fontsReady} onFocus={onFocus} />
@@ -342,6 +391,7 @@ const Label = memo(function Label({ ref, floor, name, current, mine, reached, L,
         x={colRight}
         y={-10}
         textAnchor="end"
+        style={{ fontFamily: LABEL_FONT }}
         fontSize={fs}
         fontWeight={weight}
         fill={current ? (meta.dark ? meta.accentText : 'var(--fg)') : meta.accentText}
