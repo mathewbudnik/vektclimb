@@ -380,7 +380,7 @@ function Joined({ crew }: { crew: CrewMine }) {
   const showActivity = tab === 'overview' || tab === 'activity';
 
   return (
-    <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
+    <div className="grid grid-cols-1 gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-4 lg:col-span-4 lg:col-start-1 lg:row-start-1">
         <header data-crew-header className="flex items-start gap-3.5">
           <div

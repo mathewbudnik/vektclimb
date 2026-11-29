@@ -85,6 +85,20 @@ test.describe('CREW screen', () => {
     await expect.poll(() => posts).toEqual([{ targetType: 'ascent', targetId: 'as1', kind: 'RESPECT' }]);
     await expect(page.locator('[data-feed-item="as2"] [data-reaction]')).toHaveCount(0);
   });
+
+  test('in a crew at 320 px: nothing runs off the right edge', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await page.goto('/crew');
+    const leave = page.getByRole('button', { name: 'Leave', exact: true });
+    await expect(leave).toBeVisible();
+    expect((await leave.boundingBox())!.x + (await leave.boundingBox())!.width).toBeLessThanOrEqual(320);
+    const header = page.locator('[data-crew-header]');
+    expect((await header.boundingBox())!.x + (await header.boundingBox())!.width).toBeLessThanOrEqual(320);
+    // The sub-tabs scroll inside their own row instead of widening the page.
+    const nav = page.getByRole('navigation', { name: 'Crew views' });
+    expect((await nav.boundingBox())!.x + (await nav.boundingBox())!.width).toBeLessThanOrEqual(320);
+  });
 });
 
 test.describe('since-last-visit replay', () => {
