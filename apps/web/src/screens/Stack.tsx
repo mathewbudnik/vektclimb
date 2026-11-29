@@ -72,6 +72,7 @@ export function StackScreen() {
   const wide = useWide();
   const [ladder, setLadder] = useState(false);
   useEffect(() => void (wide && setLadder(false)), [wide]); // the sheet closes for good once the stack sits beside the board
+  const sheetOpen = ladder && !wide; // the page behind the modal sheet is inert, so Tab stays inside it
   const openLadder = useCallback(() => setLadder(true), []);
   const closeLadder = useCallback(() => setLadder(false), []);
   const stack = gym.data ? (
@@ -84,7 +85,7 @@ export function StackScreen() {
 
   return (
     <Frame title="Divisions" action={<InboxBell />}>
-      <div className="absolute inset-0 flex flex-col overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
+      <div inert={sheetOpen || undefined} className="absolute inset-0 flex flex-col overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
         {wide && <figure className="relative h-[320px] shrink-0 lg:order-2 lg:col-span-7 lg:col-start-6 lg:h-auto">{stack}</figure>}
 
         <div className="px-4 pt-4 pb-8 lg:order-1 lg:col-span-5 lg:overflow-y-auto lg:border-r lg:border-hair lg:px-8 lg:pt-8">
@@ -100,13 +101,16 @@ export function StackScreen() {
           )}
         </div>
       </div>
-      <AnimatePresence>
-        {!wide && ladder && (
-          <LadderSheet key="ladder" onClose={closeLadder}>
-            {stack}
-          </LadderSheet>
-        )}
-      </AnimatePresence>
+      {/* Outside AnimatePresence when wide, so going wide unmounts the sheet at once, not after its exit. */}
+      {!wide && (
+        <AnimatePresence>
+          {ladder && (
+            <LadderSheet key="ladder" onClose={closeLadder}>
+              {stack}
+            </LadderSheet>
+          )}
+        </AnimatePresence>
+      )}
       <AnimatePresence>{result && <WeekResult key="result" result={result} floors={floors} onContinue={onContinue} />}</AnimatePresence>
     </Frame>
   );

@@ -145,7 +145,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
             </span>
           )}
           {onLadder && (
-            <button type="button" data-see-ladder onClick={onLadder} className="vekt-chip col-start-3 row-span-2 row-start-1 text-[14px]">
+            <button type="button" data-see-ladder aria-haspopup="dialog" onClick={onLadder} className="vekt-chip col-start-3 row-span-2 row-start-1 text-[14px]">
               See the ladder
             </button>
           )}

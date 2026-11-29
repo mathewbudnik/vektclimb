@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 
 // Tailwind's `lg`: from here up the stack sits beside the board; below it, phones open it as a sheet.
-const WIDE = '(min-width: 1024px)';
+const WIDE = '(min-width: 64rem)';
 const isWide = () => typeof window !== 'undefined' && window.matchMedia(WIDE).matches;
 
-/** True at 1024 px and wider, read synchronously on first render and kept live. */
+/** True at Tailwind's `lg` (64rem) and wider, read synchronously on first render and kept live. */
 export function useWide(): boolean {
   const [wide, setWide] = useState(isWide);
   useEffect(() => {

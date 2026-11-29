@@ -514,6 +514,21 @@ test('the ladder sheet opens, picks a floor and closes', async ({ page }) => {
   await expect(page.locator('[data-plane]')).toHaveCount(0);
 });
 
+test('the ladder sheet keeps focus inside and hands it back on close', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 1024, 'phones only');
+  await serve(page);
+  await page.goto('/stack');
+  await page.locator('[data-see-ladder]').click();
+  await expect(page.locator('[data-ladder] [data-plane]')).toHaveCount(9);
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-ladder]')), `Tab ${i + 1} stays in the sheet`).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[data-see-ladder]')).toBeFocused();
+});
+
 test('desktop keeps the stack beside the board at 1280', async ({ page }) => {
   test.skip(page.viewportSize()!.width < 1024, 'desktop only');
   await page.setViewportSize({ width: 1280, height: 800 });

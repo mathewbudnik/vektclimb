@@ -5,7 +5,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export function LadderSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const reduced = useReducedMotion() ?? false;
+  // Captured while rendering: the page goes inert on this commit, which can blur the opener before effects run.
+  const opener = useRef<HTMLElement | null>(null);
+  if (opener.current === null && typeof document !== 'undefined') opener.current = document.activeElement as HTMLElement | null;
   const close = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLElement>(null);
   // The stack mounts a frame after the sheet, so the tap's task stays short on slow phones.
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -14,13 +18,29 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
   }, []);
   useEffect(() => {
     // Focus goes to Close on open and back to whatever opened the sheet when it closes.
-    const opener = document.activeElement as HTMLElement | null;
+    const from = opener.current;
     close.current?.focus({ preventScroll: true });
-    return () => opener?.focus({ preventScroll: true });
+    return () => {
+      // If the opener is gone (the window went wide), fall back to the focused floor chip.
+      const target = from?.isConnected ? from : document.querySelector<HTMLElement>('[data-floor-pick][aria-pressed="true"]');
+      target?.focus({ preventScroll: true });
+    };
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') return onClose();
+      if (e.key !== 'Tab' || !sheet.current) return;
+      // The Frame's header and tab bar sit outside the inert page: wrap Tab at the sheet's ends.
+      const stops = [...sheet.current.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled'));
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const at = document.activeElement;
+      if (!first || !last) return;
+      if (!sheet.current.contains(at)) (e.shiftKey ? last : first).focus();
+      else if (e.shiftKey && at === first) last.focus();
+      else if (!e.shiftKey && at === last) first.focus();
+      else return;
+      e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -41,6 +61,7 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
         className="absolute inset-0 bg-fg/20"
       />
       <motion.section
+        ref={sheet}
         role="dialog"
         aria-modal="true"
         aria-label="The ladder"
@@ -58,7 +79,7 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
             </svg>
           </button>
         </header>
-        <figure className="relative h-[min(70vh,560px)] shrink-0">{ready && children}</figure>
+        <figure className="relative h-[min(70dvh,560px)] shrink-0">{ready && children}</figure>
       </motion.section>
     </div>
   );
