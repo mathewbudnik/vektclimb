@@ -3,26 +3,19 @@ import { pressFeedback } from './haptics';
 import { preloadHelix } from '../profile/preloadHelix';
 import { Icon, type IconName } from './icons';
 
-export type Theme = 'light' | 'dark';
-
 /** Exactly four tabs (spec §4.2). Logging lives in the wall sheet, never here. */
 export const TABS = [
-  { to: '/', label: 'Map', icon: 'map', theme: 'light' },
-  { to: '/stack', label: 'Divisions', icon: 'ranking', theme: 'light' },
-  { to: '/crew', label: 'Crew', icon: 'crew', theme: 'light' },
-  { to: '/profile', label: 'You', icon: 'you', theme: 'light' },
-] as const satisfies readonly { to: string; label: string; icon: IconName; theme: Theme }[];
+  { to: '/', label: 'Map', icon: 'map' },
+  { to: '/stack', label: 'Divisions', icon: 'ranking' },
+  { to: '/crew', label: 'Crew', icon: 'crew' },
+  { to: '/profile', label: 'You', icon: 'you' },
+] as const satisfies readonly { to: string; label: string; icon: IconName }[];
 
 /** `/crew/` and `/crew` are the same route. */
 const normalize = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
 
 export function isTabActive(pathname: string, to: string): boolean {
   return normalize(pathname) === to;
-}
-
-export function themeForPath(pathname: string): Theme {
-  if (pathname === '/tv' || pathname.startsWith('/tv/')) return 'dark';
-  return TABS.find((t) => isTabActive(pathname, t.to))?.theme ?? 'light';
 }
 
 /**

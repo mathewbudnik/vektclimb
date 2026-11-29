@@ -7,7 +7,7 @@ import { Icon, iconPaths, VektGlyph, type VektGlyphName } from './icons';
 import { CardCustomizer, PlayerCard } from './PlayerCard';
 import { CARD_TRIMS, DEFAULT_LOADOUT, STARTER_BANNERS, STARTER_EMBLEMS, STARTER_TITLES } from './identityCatalog';
 import { starterLoadoutFor } from './useLoadout';
-import { isTabActive, themeForPath } from './TabBar';
+import { isTabActive } from './TabBar';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -61,8 +61,7 @@ describe('LogButton', () => {
 
 describe('tab paths', () => {
   it('treats trailing slashes as the same route', () => {
-    expect(themeForPath('/stack/')).toBe('light');
-    expect(themeForPath('/stack')).toBe('light');
+    expect(isTabActive('/stack/', '/stack')).toBe(true);
     expect(isTabActive('/crew/', '/crew')).toBe(true);
     expect(isTabActive('/', '/')).toBe(true);
     expect(isTabActive('/crew', '/')).toBe(false);

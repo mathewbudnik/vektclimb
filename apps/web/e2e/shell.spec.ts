@@ -19,7 +19,7 @@ test('tab bar has exactly 4 tabs with the exact labels', async ({ page }) => {
   await expect(tabs).toHaveText([...TABS]);
 });
 
-test('navigation moves between tabs and sets the route theme', async ({ page }) => {
+test('navigation moves between tabs and every tab keeps the chosen mode', async ({ page }) => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE.Map);

@@ -8,7 +8,8 @@ import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
 import { GymProvider } from './gym/GymContext';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
-import { TabBar, themeForPath } from './design/TabBar';
+import { TabBar } from './design/TabBar';
+import { useResolvedTheme } from './design/themeMode';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import type { MapView } from './map/print';
 import { MapScreen } from './screens/Map';
@@ -95,7 +96,7 @@ function ProfilePrefetch() {
 
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const theme = themeForPath(pathname);
+  const theme = useResolvedTheme(pathname);
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
