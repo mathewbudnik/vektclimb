@@ -83,20 +83,50 @@ export function strandRuns(view: FlatView, cam: FlatCamera, solidHeight: number,
   return runs;
 }
 
+/** Node anchors depend only on pillar and rung, so each is built once per node id. */
+const nodePositions = new Map<string, Vec3>();
+const anchorOf = (id: string, pillar: PillarId, rung: number): Vec3 => {
+  let p = nodePositions.get(id);
+  if (!p) {
+    p = nodePosition(pillar, rung);
+    nodePositions.set(id, p);
+  }
+  return p;
+};
+
+/** Fills `out` in place; allocates nothing per node once `out` and the anchor cache are warm. */
 export function projectFrame(
   mastery: HelixMastery,
   view: FlatView,
   cam: FlatCamera,
   out: ProjectionFrame = { nodes: {}, frontRung: 0, width: 0, height: 0 },
 ): ProjectionFrame {
+  const cosYaw = Math.cos(view.yaw);
+  const sinYaw = Math.sin(view.yaw);
+  const cosPitch = Math.cos(view.pitch);
+  const sinPitch = Math.sin(view.pitch);
+  let slots = 0;
   for (const n of mastery.nodes) {
-    const p = projectPoint(nodePosition(n.pillar, n.rung), view, cam);
+    const p = anchorOf(n.id, n.pillar, n.rung);
+    const x1 = p[0] * cosYaw + p[2] * sinYaw;
+    const z1 = -p[0] * sinYaw + p[2] * cosYaw;
+    const y2 = p[1] * cosPitch - z1 * sinPitch;
+    const z2 = p[1] * sinPitch + z1 * cosPitch;
+    const x = cam.cx + x1 * cam.sx;
+    const y = cam.cy - (y2 - cam.worldCy) * cam.sy;
     const slot = (out.nodes[n.id] ??= { id: n.id, x: 0, y: 0, frontness: 0, inView: false });
-    slot.x = p.x;
-    slot.y = p.y;
-    slot.frontness = p.z / HELIX_RADIUS;
-    slot.inView =
-      p.x >= -VIEW_MARGIN && p.x <= view.width + VIEW_MARGIN && p.y >= -VIEW_MARGIN && p.y <= view.height + VIEW_MARGIN;
+    slot.x = x;
+    slot.y = y;
+    slot.frontness = z2 / HELIX_RADIUS;
+    slot.inView = x >= -VIEW_MARGIN && x <= view.width + VIEW_MARGIN && y >= -VIEW_MARGIN && y <= view.height + VIEW_MARGIN;
+    slots += 1;
+  }
+  // A reused frame may hold nodes from another mastery: drop them when the counts differ.
+  let held = 0;
+  for (const _ in out.nodes) held += 1;
+  if (held !== slots) {
+    const live = new Set(mastery.nodes.map((n) => n.id));
+    for (const id of Object.keys(out.nodes)) if (!live.has(id)) delete out.nodes[id];
   }
   out.frontRung = frontFacingRung(view.yaw);
   out.width = view.width;

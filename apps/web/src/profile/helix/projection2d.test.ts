@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OPEN_MASTERY, POWER_CLIMBER } from './fixtures';
+import { OPEN_MASTERY, POWER_CLIMBER, SLAB_SPECIALIST } from './fixtures';
 import { rungY, yawToFaceNode } from './geometry';
 import { helixMetrics, PILLAR_IDS } from './model';
 import { flatCamera, projectFrame, strandRuns, type FlatView } from './projection2d';
@@ -60,5 +60,30 @@ describe('projection2d', () => {
     const cam = flatCamera(baseView);
     const f = projectFrame(POWER_CLIMBER, baseView, cam);
     expect(projectFrame(POWER_CLIMBER, baseView, cam, f)).toBe(f);
+  });
+
+  it('node depth looks 0.65 below the inspect camera', () => {
+    const inspect: FlatView = { ...baseView, depth: 'inspect', height: 700, panY: 2 };
+    const node: FlatView = { ...inspect, depth: 'node' };
+    const a = flatCamera(inspect);
+    const b = flatCamera(node);
+    expect(b.worldCy).toBeCloseTo(2 - 0.65);
+    expect(b.sy).toBe(a.sy);
+    expect(b.cy).toBe(350);
+  });
+
+  it('marks only the strand below solidHeight as solid', () => {
+    const cam = flatCamera(baseView);
+    const runs = strandRuns(baseView, cam, 0.5).filter((r) => r.pillar === 'terrain');
+    expect(runs.some((r) => r.solid)).toBe(true);
+    expect(runs.some((r) => !r.solid)).toBe(true);
+    expect(runs[0]!.solid).toBe(true);
+  });
+
+  it('drops stale nodes when a frame is reused', () => {
+    const cam = flatCamera(baseView);
+    const f = projectFrame(POWER_CLIMBER, baseView, cam);
+    projectFrame({ ...SLAB_SPECIALIST, nodes: SLAB_SPECIALIST.nodes.slice(0, 3) }, baseView, cam, f);
+    expect(Object.keys(f.nodes)).toHaveLength(3);
   });
 });
