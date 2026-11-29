@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Work only in `apps/web/src/profile/helix/`, `apps/web/e2e/mastery-helix.spec.ts`, new `apps/web/e2e/profile-helix-phone.spec.ts`. Do not touch `Profile.tsx`, `router.tsx`, `vite.config.ts`, the shell or tab bar, `HelixCanvas.tsx` internals.
+- Work only in `apps/web/src/profile/helix/`, `apps/web/e2e/mastery-helix.spec.ts`, new `apps/web/e2e/profile-helix-phone.spec.ts`. Do not touch `Profile.tsx`, `router.tsx`, `vite.config.ts`, the shell or tab bar, `HelixCanvas.tsx` internals (one exception in Task 3: an optional `active` prop that drives `frameloop`).
 - Wide breakpoint: `(min-width: 1024px)`. Below it: 2D renderer.
 - The phone path imports nothing but types from `./HelixCanvas`. `HelixCanvas` stays behind `lazy(() => import('./HelixCanvas'))`.
 - No CSS or WAAPI animations in the 2D renderer or overlay additions (`profile.spec.ts` asserts `document.getAnimations().length === 0` under reduced motion). Motion is rAF writing to refs.
@@ -115,6 +115,10 @@ Behaviour:
 Changes:
 - `MasteryHelix`: `const [force3d, setForce3d] = useState(false)`; reset to false whenever `nav.depth === 'orbit'`. Renderer = 3D when `wide || force3d`. In the expanded header on phones, the right-hand hint text is replaced by a `data-helix-3d` toggle button labelled "3D" / "2D" (`min-h-11 px-3 rounded-full border border-hair-strong text-[14px] font-semibold`). Wide screens keep the existing hint text.
 - `min-h-11` on: pillar pills, Inspect pillar switcher buttons, Back. Archetype `h2` loses `truncate` (wraps).
+- Mobile UI plan (`/Users/mathewbudnik/vektclimb/docs/superpowers/specs/2026-11-28-mobile-ui-plan-design.md`, "You" + rules 9–11), phones only (`!wide`):
+  - Order inside `[data-mastery-helix]`: header (archetype + level/sends), then the pillar mix as text (the proportion line + the three `data-pillar-pill` buttons, which carry the % text), then the stage. Wide screens keep today's order (stage, then mix).
+  - Orbit stage height `h-[300px]` (day one `h-[220px]`), so the mix row plus the stage stays under 360 px. Wide keeps `lg:h-[500px]`.
+  - The 3D path (wide, or phone after "3D") mounts `LazyHelixCanvas` only after the stage has intersected the viewport once (`IntersectionObserver` in `MasteryHelix`, `data-helix-pending` placeholder text "Drawing your helix…" until then), and passes a new optional prop `active?: boolean` (default true) to `HelixCanvas`, which sets `frameloop={!active ? 'never' : reduced ? 'demand' : 'always'}` — `active` is false while the stage is off screen or `document.visibilityState === 'hidden'`. This is the only change inside `HelixCanvas.tsx`.
 - `HelixOverlay`: Inspect button `min-h-11`; day-one hint and focal readout lose `truncate`, get `leading-snug` and the bar container becomes `items-end` with the pill `rounded-2xl` so two lines look right; signature callout buttons get `min-h-11` with the visible pill moved into an inner `span` (button itself transparent); rung scrub buttons `min-h-11`; node chip buttons `min-h-11`. Day-one hint text stays "Scout a climb you sent to light its style".
 
 - [ ] **Step 1: Write the phone spec** `profile-helix-phone.spec.ts` (uses `mockProfile`, `ME`, `ZERO_PROFILE` from `./profile.fixture`; tests other than the last call `test.skip(testInfo.project.name !== 'mobile')`):
@@ -122,6 +126,7 @@ Changes:
   - `helix controls are thumb sized`: for every visible element matching `[data-pillar-pill], [data-helix-inspect], [data-signature-callout]` in orbit, then (after `[data-pillar-pill="terrain"]`) `[data-inspect-pillar], [data-helix-back], [data-helix-3d], [data-rung-scrub]` and visible `[data-target^="node:"]`: `boundingBox().height >= 44`.
   - `day one reads in full`: `mockProfile(page, ME, ZERO_PROFILE)`; `[data-day-one-hint]` visible, its `scrollWidth <= clientWidth` and its text is exactly `Scout a climb you sent to light its style`; `document.documentElement.scrollWidth <= clientWidth`; archetype `Uncharted`.
   - `a vertical swipe over the orbit helix stays in orbit`: touch-like pointer drag of 0,−200 px over `[data-helix-canvas]` with `page.mouse` (down, move in 8 steps, up): depth stays `orbit`. A tap (down/up without move) on the helix's centre → depth `inspect`.
+  - `phone helix block is compact, mix first`: at 390, `[data-helix-stage]` height `<= 300`; the first `[data-pillar-pill]`'s `boundingBox().y` is less than `[data-helix-stage]`'s `y`. Same block at viewport 375×667 (`page.setViewportSize`) with no horizontal overflow.
   - `wide screens draw the 3D helix`: `test.skip(testInfo.project.name !== 'desktop')`; `/profile`: `[data-helix-renderer="3d"]` visible.
   - `@perf no long task over 50 ms when You opens on a phone` (perf-mobile project): `page.goto('/settings')`, wait 2500 ms, add a `longtask` PerformanceObserver via `page.evaluate`, CDP `Emulation.setCPUThrottlingRate {rate: 4}`, tap `nav[aria-label="Main"] a[href="/profile"]`, wait for `[data-mastery-helix]` then 4000 ms; max long-task duration `<= 50`.
 - [ ] **Step 2:** Run the isolated Playwright command with `profile-helix-phone` → the new tests FAIL (no `data-helix-3d`, sizes under 44, hint truncated).
