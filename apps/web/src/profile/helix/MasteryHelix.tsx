@@ -3,7 +3,7 @@
 // - Rounded VEKT pill toggles for All / Terrain / Holds / Movement spotlight filtering
 // - Depth 1 inline Orbit -> Depth 2 full-screen Inspect -> Depth 3 Strava-style NodeSheet.
 import { useReducedMotion } from 'motion/react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectionFrame } from './HelixCanvas';
 import { HelixFlat } from './HelixFlat';
 import { HelixOverlay, type OverlayHandle } from './HelixOverlay';
@@ -28,6 +28,27 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
   const wide = useWideScreen();
   const { nav, enterInspect, focusRungAt, syncFocusRung, openNode, back } = controls;
   const overlayRef = useRef<OverlayHandle>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // Phones draw the light SVG helix; "3D" in the Inspect header swaps in three.js until the climber goes back to Orbit.
+  const [force3d, setForce3d] = useState(false);
+  if (nav.depth === 'orbit' && force3d) setForce3d(false);
+  const use3d = wide || force3d;
+  // The 3D canvas mounts once the stage has been on screen, and its loop stops while off screen or the tab is hidden.
+  const [stageSeen, setStageSeen] = useState(false);
+  const [stageActive, setStageActive] = useState(true);
+  // The drawing and its labels mount one task after the first paint, so opening You paints the header and mix
+  // without the helix's setup in the same long task (mobile UI plan rule 11).
+  const [drawReady, setDrawReady] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const raf = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setDrawReady(true), 0);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   const metrics = useMemo(() => helixMetrics(mastery), [mastery]);
   const selectedNode = nav.nodeId ? findNode(mastery, nav.nodeId) : null;
@@ -53,6 +74,27 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [expanded, back]);
 
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!use3d || !el || typeof IntersectionObserver !== 'function') {
+      if (use3d) setStageSeen(true);
+      return;
+    }
+    let onScreen = false;
+    const update = () => setStageActive(onScreen && document.visibilityState !== 'hidden');
+    const io = new IntersectionObserver((entries) => {
+      onScreen = entries[entries.length - 1]?.isIntersecting ?? onScreen;
+      if (onScreen) setStageSeen(true);
+      update();
+    });
+    io.observe(el);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [use3d]);
+
   // Lock page scroll while the full-screen stage is open; restore it on close or unmount.
   useEffect(() => {
     if (!expanded) return;
@@ -70,12 +112,55 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
       ? `${PILLAR_TITLE[nav.focusPillar]} · ${rungLabel}`
       : `All styles · ${rungLabel}`;
 
+  // Depth 1 pillar summary: thin proportion line + Map-style rounded pills. Phones read it before the drawing.
+  const pillarMix = (
+    <div className={wide ? 'flex flex-col gap-2.5 pt-1' : 'flex flex-col gap-2.5'}>
+      <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair" aria-hidden="true">
+        {PILLAR_IDS.map((p) => (
+          <div
+            key={p}
+            style={{
+              width: `${metrics.totalSends === 0 ? 0 : Math.round(metrics.pillarShare[p] * 100)}%`,
+              background: PILLAR_UI_COLOR[p],
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Inspect pillar">
+        {PILLAR_IDS.map((p) => {
+          const pct = metrics.totalSends === 0 ? 0 : Math.round(metrics.pillarShare[p] * 100);
+          return (
+            <button
+              key={p}
+              type="button"
+              data-pillar-pill={p}
+              onClick={() => enterInspect({ pillar: p })}
+              className="vekt-press inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border border-hair-strong bg-bg px-1.5 text-[11px] font-semibold whitespace-nowrap hover:border-fg sm:gap-1.5 sm:px-3 sm:text-[13px]"
+            >
+              <span
+                className="size-2 shrink-0 rounded-full ring-1 ring-ink/25"
+                style={{ background: PILLAR_UI_COLOR[p] }}
+                aria-hidden="true"
+              />
+              <span>{PILLAR_TITLE[p]}</span>
+              <span className="font-normal text-fg-muted tabular-nums">{pct}%</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const helixProps = { mastery, controls, reduced, onProject: handleProject, onRungFocus: handleRungFocus };
+  const orbitHeight = metrics.totalSends === 0 ? 'h-[220px]' : 'h-[300px]';
+
   return (
     <div data-mastery-helix data-depth={nav.depth} className="flex min-w-0 flex-col gap-3">
       {/* Clean typographic header (matches Divisions header: bold title left, muted count right, zero boxes) */}
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
-          <h2 data-helix-archetype className="truncate text-[20px] leading-tight font-bold">
+          <h2 data-helix-archetype className="text-[20px] leading-tight font-bold">
             {metrics.archetype}
           </h2>
           <p className="mt-0.5 text-[14px] text-fg-muted tabular-nums">
@@ -88,13 +173,16 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
         </span>
       </div>
 
+      {!wide && pillarMix}
+
       {/* Stage container: seamless on paper in Orbit, cleanly expands above TabBar in Inspect/Node */}
       <div
+        ref={stageRef}
         data-helix-stage
         className={
           expanded
             ? 'fixed inset-x-0 top-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col bg-bg lg:top-0 lg:right-0 lg:bottom-0 lg:left-[240px]'
-            : 'relative -mx-4 flex h-[390px] flex-col border-y border-hair bg-bg lg:mx-0 lg:h-[500px] lg:border-y lg:border-hair'
+            : `relative -mx-4 flex ${orbitHeight} flex-col border-y border-hair bg-bg lg:mx-0 lg:h-[500px] lg:border-y lg:border-hair`
         }
       >
         {expanded && (
@@ -113,49 +201,49 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
             <span data-helix-inspect-title className="truncate text-[16px] font-bold">
               {inspectTitle}
             </span>
-            <span className="text-[13px] text-fg-muted">
-              {nav.depth === 'inspect' ? 'Drag to rotate · Tap style' : PILLAR_TITLE[selectedNode?.pillar ?? 'terrain']}
-            </span>
+            {wide ? (
+              <span className="text-[13px] text-fg-muted">
+                {nav.depth === 'inspect' ? 'Drag to rotate · Tap style' : PILLAR_TITLE[selectedNode?.pillar ?? 'terrain']}
+              </span>
+            ) : (
+              <button
+                type="button"
+                data-helix-3d
+                aria-pressed={force3d}
+                onClick={() => setForce3d((on) => !on)}
+                className="vekt-press min-h-11 shrink-0 rounded-full border border-hair-strong px-3 text-[14px] font-semibold"
+              >
+                {force3d ? '2D' : '3D'}
+              </button>
+            )}
           </div>
         )}
 
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          {wide ? (
+          {!drawReady ? null : use3d ? (
             <div data-helix-renderer="3d" className="size-full">
-              <Suspense
-                fallback={
-                  <div className="flex size-full items-center justify-center text-[14px] text-fg-muted">
-                    Drawing your helix…
-                  </div>
-                }
-              >
-                <LazyHelixCanvas
-                  mastery={mastery}
-                  controls={controls}
-                  reduced={reduced}
-                  onProject={handleProject}
-                  onRungFocus={handleRungFocus}
-                />
-              </Suspense>
+              {stageSeen ? (
+                <Suspense fallback={<HelixPending />}>
+                  <LazyHelixCanvas {...helixProps} active={stageActive} />
+                </Suspense>
+              ) : (
+                <HelixPending />
+              )}
             </div>
           ) : (
-            <HelixFlat
-              mastery={mastery}
-              controls={controls}
-              reduced={reduced}
-              onProject={handleProject}
-              onRungFocus={handleRungFocus}
-            />
+            <HelixFlat {...helixProps} />
           )}
 
-          <HelixOverlay
-            ref={overlayRef}
-            mastery={mastery}
-            nav={nav}
-            onInspect={() => enterInspect()}
-            onSelectNode={openNode}
-            onScrubRung={(rung) => focusRungAt(rung)}
-          />
+          {drawReady && (
+            <HelixOverlay
+              ref={overlayRef}
+              mastery={mastery}
+              nav={nav}
+              onInspect={() => enterInspect()}
+              onSelectNode={openNode}
+              onScrubRung={(rung) => focusRungAt(rung)}
+            />
+          )}
 
           {selectedNode && nav.depth === 'node' && (
             <NodeSheet
@@ -180,7 +268,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
                 data-inspect-pillar="all"
                 aria-pressed={nav.focusPillar === null}
                 onClick={() => enterInspect({ pillar: null, rung: nav.focusRung })}
-                className={`vekt-press min-h-9 rounded-full px-2 transition-colors ${
+                className={`vekt-press min-h-11 rounded-full px-2 transition-colors ${
                   nav.focusPillar === null ? 'bg-fg text-bg' : 'text-fg-muted hover:text-fg'
                 }`}
               >
@@ -195,7 +283,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
                     data-inspect-pillar={p}
                     aria-pressed={active}
                     onClick={() => enterInspect({ pillar: p })}
-                    className={`vekt-press min-h-9 rounded-full px-2 transition-colors ${
+                    className={`vekt-press min-h-11 rounded-full px-2 transition-colors ${
                       active ? 'bg-fg text-bg' : 'text-fg-muted hover:text-fg'
                     }`}
                   >
@@ -208,43 +296,15 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
         )}
       </div>
 
-      {/* Depth 1 pillar summary: thin proportion line + Map-style rounded pills */}
-      <div className="flex flex-col gap-2.5 pt-1">
-        <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair" aria-hidden="true">
-          {PILLAR_IDS.map((p) => (
-            <div
-              key={p}
-              style={{
-                width: `${metrics.totalSends === 0 ? 0 : Math.round(metrics.pillarShare[p] * 100)}%`,
-                background: PILLAR_UI_COLOR[p],
-              }}
-            />
-          ))}
-        </div>
+      {wide && pillarMix}
+    </div>
+  );
+}
 
-        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Inspect pillar">
-          {PILLAR_IDS.map((p) => {
-            const pct = metrics.totalSends === 0 ? 0 : Math.round(metrics.pillarShare[p] * 100);
-            return (
-              <button
-                key={p}
-                type="button"
-                data-pillar-pill={p}
-                onClick={() => enterInspect({ pillar: p })}
-                className="vekt-press inline-flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-full border border-hair-strong bg-bg px-1.5 text-[11px] font-semibold whitespace-nowrap hover:border-fg sm:gap-1.5 sm:px-3 sm:text-[13px]"
-              >
-                <span
-                  className="size-2 shrink-0 rounded-full ring-1 ring-ink/25"
-                  style={{ background: PILLAR_UI_COLOR[p] }}
-                  aria-hidden="true"
-                />
-                <span>{PILLAR_TITLE[p]}</span>
-                <span className="font-normal text-fg-muted tabular-nums">{pct}%</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+function HelixPending() {
+  return (
+    <div data-helix-pending className="flex size-full items-center justify-center text-[14px] text-fg-muted">
+      Drawing your helix…
     </div>
   );
 }

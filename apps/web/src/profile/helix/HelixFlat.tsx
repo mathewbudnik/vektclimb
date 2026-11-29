@@ -33,6 +33,11 @@ const WHEEL_PAN_PER_DELTA = -0.004;
 /** Pooled strand paths per layer; three strands split into front/back and lit/unlit runs need far fewer. */
 const RUN_POOL = 24;
 const POOL_SLOTS = Array.from({ length: RUN_POOL }, (_, i) => i);
+/** Inspect and Node: strands outside the spotlit pillar, and links in Inspect, step back this far. */
+const DIM_STRAND_OPACITY = 0.18;
+const INSPECT_LINK_OPACITY = 0.16;
+const NODE_LINK_OPACITY = 0.6;
+const ORBIT_LINK_OPACITY = 0.4;
 
 const angleDiff = (target: number, current: number): number =>
   Math.atan2(Math.sin(target - current), Math.cos(target - current));
@@ -123,12 +128,12 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
   const shownNodes = useMemo(() => mastery.nodes.filter((n) => n.rung < metrics.visibleRungs), [mastery.nodes, metrics.visibleRungs]);
   const litArcs = useMemo(() => {
     const byId = new Map(mastery.nodes.map((n) => [n.id, n]));
-    const arcs: { id: string; pts: Vec3[] }[] = [];
+    const arcs: { id: string; a: string; b: string; pts: Vec3[] }[] = [];
     for (const e of mastery.edges) {
       const a = byId.get(e.a);
       const b = byId.get(e.b);
       if (!e.lit || !a || !b) continue;
-      arcs.push({ id: e.id, pts: edgeArcPoints(nodePosition(a.pillar, a.rung), nodePosition(b.pillar, b.rung)) });
+      arcs.push({ id: e.id, a: e.a, b: e.b, pts: edgeArcPoints(nodePosition(a.pillar, a.rung), nodePosition(b.pillar, b.rung)) });
     }
     return arcs;
   }, [mastery]);
@@ -147,7 +152,9 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const size = { w: root.clientWidth, h: root.clientHeight };
+    // Sized by the ResizeObserver's first callback: reading clientWidth here would force a layout of the whole
+    // new screen inside the tap that opened it.
+    const size = { w: 0, h: 0 };
     const frame: ProjectionFrame = { nodes: {}, frontRung: 0, width: 0, height: 0 };
     let raf = 0;
     let last: number | null = null;
@@ -168,6 +175,7 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
         width: size.w,
         height: size.h,
         wireHeight: L.metrics.wireHeight,
+        focusPillar: c.nav.focusPillar,
       };
       const cam = flatCamera(view);
       camRef.current = cam;
@@ -180,6 +188,8 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
         }
       }
 
+      const { depth, focusPillar, nodeId } = c.nav;
+      const spotlit = depth !== 'orbit' ? focusPillar : null;
       let back = 0;
       let front = 0;
       for (const run of strandRuns(view, cam, L.metrics.solidHeight)) {
@@ -189,7 +199,7 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
         el.setAttribute('d', run.d);
         el.style.stroke = s.stroke;
         el.style.strokeWidth = String(s.width);
-        el.style.opacity = String(s.opacity);
+        el.style.opacity = String(spotlit && run.pillar !== spotlit ? DIM_STRAND_OPACITY : s.opacity);
       }
       for (let i = back; i < RUN_POOL; i++) backRunEls.current[i]?.setAttribute('d', '');
       for (let i = front; i < RUN_POOL; i++) frontRunEls.current[i]?.setAttribute('d', '');
@@ -197,6 +207,14 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
       L.litArcs.forEach((arc, i) => {
         const el = edgeEls.current[i];
         if (!el) return;
+        // Node depth draws only the selected style's links; Inspect keeps the rest quiet behind the labels.
+        if (depth === 'node' && arc.a !== nodeId && arc.b !== nodeId) {
+          el.setAttribute('d', '');
+          return;
+        }
+        el.style.strokeOpacity = String(
+          depth === 'orbit' ? ORBIT_LINK_OPACITY : depth === 'inspect' ? INSPECT_LINK_OPACITY : NODE_LINK_OPACITY,
+        );
         let d = '';
         for (const pt of arc.pts) {
           const p = projectPoint(pt, view, cam);
@@ -222,7 +240,9 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
       return pending;
     };
 
-    const continuous = () => !latest.current.reduced && onScreen && document.visibilityState === 'visible';
+    // Only the orbit auto-spin needs every frame; Inspect and Node redraw when a target, drag or wheel asks.
+    const continuous = () =>
+      latest.current.controls.nav.depth === 'orbit' && !latest.current.reduced && onScreen && document.visibilityState === 'visible';
 
     const tick = (now: number) => {
       raf = 0;
@@ -241,9 +261,11 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
     };
     requestDraw.current = request;
 
-    const resize = new ResizeObserver(() => {
-      size.w = root.clientWidth;
-      size.h = root.clientHeight;
+    const resize = new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1]?.contentRect;
+      if (!box) return;
+      size.w = box.width;
+      size.h = box.height;
       request();
     });
     resize.observe(root);
@@ -294,7 +316,9 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
   };
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || gesture.current) return;
+    if (!e.isPrimary) return;
+    // A new press always starts fresh: a mouse released outside the helix never sent its pointerup.
+    dragging.current = false;
     gesture.current = {
       id: e.pointerId,
       x: e.clientX,
@@ -407,7 +431,6 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
               fill="none"
               stroke={HELIX_INDIGO}
               strokeWidth={1}
-              strokeOpacity={0.4}
               strokeLinecap="round"
             />
           ))}

@@ -2,7 +2,7 @@
 // Mirrors the three.js camera: rotation.y = yaw, then a tilt about X by pitch.
 import type { ProjectionFrame } from './HelixCanvas';
 import { HELIX_RADIUS, HELIX_Y_MIN, frontFacingRung, nodePosition, rungY, strandPoint, yAtT, type Vec3 } from './geometry';
-import { PILLAR_IDS, type HelixMastery, type PillarId } from './model';
+import { PILLAR_IDS, RUNG_COUNT, type HelixMastery, type PillarId } from './model';
 import type { HelixDepth } from './useHelixNav';
 
 export type FlatView = {
@@ -13,6 +13,8 @@ export type FlatView = {
   width: number;
   height: number;
   wireHeight: number;
+  /** Inspect spotlight: grade ticks follow this pillar's styles. */
+  focusPillar?: PillarId | null;
 };
 
 export type FlatCamera = { sx: number; sy: number; cx: number; cy: number; worldCy: number };
@@ -23,6 +25,9 @@ const ORBIT_TOP = 24;
 const ORBIT_BOTTOM_MARGIN = 72;
 const VIEW_MARGIN = 24;
 const DEFAULT_STEPS = 140;
+/** Per-rung depth of the node the grade tick follows; scratch reused by every projectFrame call. */
+const rungDepth = new Float64Array(RUNG_COUNT);
+const rungPicked = new Uint8Array(RUNG_COUNT);
 
 export function flatCamera(view: FlatView): FlatCamera {
   const sx = Math.min(view.width * 0.28, 150) / HELIX_RADIUS;
@@ -106,6 +111,7 @@ export function projectFrame(
   const cosPitch = Math.cos(view.pitch);
   const sinPitch = Math.sin(view.pitch);
   let slots = 0;
+  rungPicked.fill(0);
   for (const n of mastery.nodes) {
     const p = anchorOf(n.id, n.pillar, n.rung);
     const x1 = p[0] * cosYaw + p[2] * sinYaw;
@@ -120,6 +126,14 @@ export function projectFrame(
     slot.frontness = z2 / HELIX_RADIUS;
     slot.inView = x >= -VIEW_MARGIN && x <= view.width + VIEW_MARGIN && y >= -VIEW_MARGIN && y <= view.height + VIEW_MARGIN;
     slots += 1;
+    // The tick follows the spotlit pillar's style, else the rung's style nearest the camera.
+    if (n.rung >= 0 && n.rung < RUNG_COUNT) {
+      const follows = view.focusPillar ? n.pillar === view.focusPillar : !rungPicked[n.rung] || z1 > rungDepth[n.rung]!;
+      if (follows) {
+        rungDepth[n.rung] = z1;
+        rungPicked[n.rung] = 1;
+      }
+    }
   }
   // A reused frame may hold nodes from another mastery: drop them when the counts differ.
   let held = 0;
@@ -127,6 +141,13 @@ export function projectFrame(
   if (held !== slots) {
     const live = new Set(mastery.nodes.map((n) => n.id));
     for (const id of Object.keys(out.nodes)) if (!live.has(id)) delete out.nodes[id];
+  }
+  // Each rung's screen y at the style its tick follows (the axis when the rung has none). The camera pitch moves
+  // near styles down and far ones up, so ticks follow a real node to sit level with its label.
+  const rungYs = (out.rungYs ??= new Array<number>(RUNG_COUNT).fill(0));
+  for (let r = 0; r < RUNG_COUNT; r++) {
+    const z1 = rungPicked[r] ? rungDepth[r]! : 0;
+    rungYs[r] = cam.cy - (rungY(r) * cosPitch - z1 * sinPitch - cam.worldCy) * cam.sy;
   }
   out.frontRung = frontFacingRung(view.yaw);
   out.width = view.width;

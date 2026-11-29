@@ -86,4 +86,26 @@ describe('projection2d', () => {
     projectFrame({ ...SLAB_SPECIALIST, nodes: SLAB_SPECIALIST.nodes.slice(0, 3) }, baseView, cam, f);
     expect(Object.keys(f.nodes)).toHaveLength(3);
   });
+
+  it('fills rung ys that match each rung\'s nodes, reusing the array', () => {
+    const view: FlatView = { ...baseView, depth: 'inspect', height: 700, panY: rungY(4) };
+    const cam = flatCamera(view);
+    const f = projectFrame(POWER_CLIMBER, view, cam);
+    const ys = f.rungYs!;
+    expect(ys).toHaveLength(10);
+    for (const n of POWER_CLIMBER.nodes) expect(Math.abs(f.nodes[n.id]!.y - ys[n.rung]!)).toBeLessThan(1);
+    expect(ys[5]!).toBeLessThan(ys[4]!);
+    expect(projectFrame(POWER_CLIMBER, { ...view, panY: rungY(5) }, cam, f).rungYs).toBe(ys);
+  });
+
+  it('with pitch, rung ys follow the spotlit pillar, else the nearest style', () => {
+    const view: FlatView = { ...baseView, yaw: yawToFaceNode('terrain', 5), pitch: 0.085, depth: 'inspect', height: 700, panY: rungY(5) };
+    const cam = flatCamera(view);
+    const spot = projectFrame(POWER_CLIMBER, { ...view, focusPillar: 'holds' }, cam);
+    for (const n of POWER_CLIMBER.nodes.filter((x) => x.pillar === 'holds')) {
+      expect(Math.abs(spot.nodes[n.id]!.y - spot.rungYs![n.rung]!)).toBeLessThan(0.01);
+    }
+    const all = projectFrame(POWER_CLIMBER, view, cam);
+    expect(Math.abs(all.nodes['terrain-overhang']!.y - all.rungYs![5]!)).toBeLessThan(0.01);
+  });
 });

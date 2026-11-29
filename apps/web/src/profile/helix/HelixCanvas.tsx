@@ -49,6 +49,8 @@ export type ProjectionFrame = {
   frontRung: number;
   width: number;
   height: number;
+  /** Screen y of each rung's centre on the helix axis (length RUNG_COUNT). Only the flat renderer fills it. */
+  rungYs?: number[];
 };
 
 type Props = {
@@ -57,6 +59,8 @@ type Props = {
   reduced: boolean;
   onProject: (frame: ProjectionFrame) => void;
   onRungFocus: (rung: number) => void;
+  /** False while the stage is off screen or the tab is hidden: the render loop stops. */
+  active?: boolean;
 };
 
 const AUTO_SPIN_RAD_PER_SEC = 0.2;
@@ -732,7 +736,7 @@ function HelixScene({
   );
 }
 
-export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus }: Props) {
+export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus, active = true }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   // Set from <Canvas onCreated>: with frameloop="demand" a drag or wheel must request its own frame.
@@ -896,7 +900,7 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
     >
       <Canvas
         dpr={[1, 2]}
-        frameloop={reduced ? 'demand' : 'always'}
+        frameloop={!active ? 'never' : reduced ? 'demand' : 'always'}
         camera={{ position: [0, -0.22, 9.2], fov: 38, near: 0.1, far: 40 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         onCreated={({ invalidate }) => {
