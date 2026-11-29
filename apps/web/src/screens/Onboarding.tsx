@@ -90,7 +90,7 @@ function GymStep({ onPicked }: { onPicked: () => void }) {
   };
   return (
     <Panel step="gym" head="Your gym" lede="Which gym do you climb at?">
-      <ul className="flex max-w-[420px] flex-col gap-2 pb-4">
+      <ul className="flex max-w-[420px] flex-col gap-2 pb-[max(env(safe-area-inset-bottom),1rem)]">
         {PLAYABLE_GYMS.map((g) => (
           <li key={g.slug}>
             <button type="button" onClick={() => choose(g.slug)} className="vekt-press flex min-h-12 w-full items-center rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold">
@@ -331,7 +331,7 @@ export function OnboardingScreen() {
     setGym(known);
     setAdopted(true);
   }, [askGym, picked, adopted, known, setGym]);
-  const gymStep = askGym && !adopted;
+  const gymStep = askGym && !adopted && !(known && !picked);
   const steps = gymStep ? (['gym', ...STEPS] as Step[]) : STEPS;
 
   let body: ReactNode;

@@ -256,9 +256,9 @@ test.describe('first step picks the gym', () => {
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
     // The tab bar is covered: whatever sits at its centre is not part of it.
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeAttached();
     const covered = await page.evaluate(() => {
-      const nav = document.querySelector('nav[aria-label="Main"]');
-      if (!nav) return true;
+      const nav = document.querySelector('nav[aria-label="Main"]')!;
       const r = nav.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return !hit || !nav.contains(hit);
@@ -298,4 +298,32 @@ test.describe('first step picks the gym', () => {
     await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Silver Street', exact: true })).toHaveCount(0);
   });
+});
+
+test.describe('the gym dialog stays closed once onboarding picked a gym', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  for (const signedIn of [false, true]) {
+    test(`after onboarding to the map, signed ${signedIn ? 'in' : 'out'}`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 667 });
+      const s = await mockApi(page);
+      await page.route('**/api/me/home-gym', (r) => json(r, { ok: true }));
+      if (signedIn) Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: true });
+      await page.goto('/onboarding');
+      await page.getByRole('button', { name: 'Silver Street', exact: true }).click();
+      if (!signedIn) {
+        await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+        // Client-side, so the router stays mounted (a reload would re-read storage and prove nothing).
+        await page.evaluate(() => {
+          history.pushState({}, '', '/');
+          dispatchEvent(new PopStateEvent('popstate'));
+        });
+      } else {
+        await page.getByRole('button', { name: 'Skip to the map' }).click();
+      }
+      await expect(page).toHaveURL(/\/$/);
+      await waitForMapReady(page);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+  }
 });

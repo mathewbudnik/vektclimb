@@ -24,7 +24,8 @@ export function GymFirstRun() {
     setOpen(false);
   }, [open, known, setGym]);
   // Wait for the session before asking, so a signed-in climber with a gym never sees the question flash up.
-  if (onOnboarding || !open || known || me.isPending) return null;
+  // A gym remembered since mount (picked in onboarding) closes the question for good.
+  if (onOnboarding || !open || known || me.isPending || readGym() !== null) return null;
 
   const choose = (slug: GymSlug) => {
     setGym(slug);
