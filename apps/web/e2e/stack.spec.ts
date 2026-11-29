@@ -378,3 +378,32 @@ test('resize keeps the map on the focused slab', async ({ page }) => {
   expect(Math.abs(map.x - slab.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(map.y - slab.y)).toBeLessThanOrEqual(2);
 });
+
+for (const motion of ['full', 'reduced'] as const) {
+  test(`the map never shows one floor's gym on another floor's slab (${motion} motion)`, async ({ page }) => {
+    if (motion === 'reduced') await page.emulateMedia({ reducedMotion: 'reduce' });
+    await serve(page);
+    await page.goto('/stack');
+    await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
+    await page.waitForTimeout(600);
+    // Gold (BASE) to Alphane (APEX): sample every frame for 1.2 s from the tap.
+    const samples = await page.evaluate(
+      () =>
+        new Promise<[number, string | null][]>((resolve) => {
+          const layer = document.querySelector('[data-map-layer]')!;
+          const out: [number, string | null][] = [];
+          const t0 = performance.now();
+          const tick = (t: number) => {
+            out.push([Number(getComputedStyle(layer).opacity), layer.querySelector('[data-map]')?.getAttribute('data-map') ?? null]);
+            if (t - t0 < 1200) requestAnimationFrame(tick);
+            else resolve(out);
+          };
+          document.querySelector<HTMLElement>('[data-floor-pick="8"]')!.click();
+          requestAnimationFrame(tick);
+        }),
+    );
+    const stale = samples.filter(([opacity, floor]) => opacity > 0.01 && floor !== '8');
+    expect(stale, `stale frames: ${JSON.stringify(stale.slice(0, 5))}`).toEqual([]);
+    expect(samples.at(-1)).toEqual([1, '8']);
+  });
+}

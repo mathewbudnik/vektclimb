@@ -1,7 +1,7 @@
 import { divisionMeta, type GymPayload, type LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
-import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { springEase, SPRING_S } from '../design/spring';
 import { type Pt } from '../map/model';
 import { COLOR, type Viewer } from '../map/print';
@@ -190,6 +190,20 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
   const colW = useMemo(() => columnWidth(size.w, floors), [size.w, floors, fontsReady]);
   const L = useMemo(() => layoutFor(size, plate, n, colW), [size, plate, n, colW]);
   const seen = useRef<{ L: Layout; focus: number } | null>(null);
+  // The floor whose map is committed in the overlay, and the floor the overlay waits to show (null mid-spring).
+  const shown = useRef(focus);
+  const landing = useRef<number | null>(null);
+  const reveal = useCallback(
+    (map: SVGSVGElement) => void (reduced ? gsap.set(map, { opacity: 1 }) : gsap.to(map, { opacity: 1, duration: 0.15, ease: 'none' })),
+    [reduced],
+  );
+  // The new floor's map is committed: only now may the overlay show, and only if that floor is still the one landed on.
+  useLayoutEffect(() => {
+    if (shown.current === inked) return;
+    shown.current = inked;
+    const map = mapLayer.current;
+    if (map && landing.current === inked) reveal(map);
+  }, [inked, reveal]);
   // Stable ref callbacks, so a tap re-renders only the two labels whose state changed.
   const labelRefs = useMemo(() => Array.from({ length: n }, (_, i) => (el: SVGSVGElement | null) => void (labels.current[i] = el)), [n]);
   const slabRefs = useMemo(() => Array.from({ length: n }, (_, i) => (el: SVGSVGElement | null) => void (slabs.current[i] = el)), [n]);
@@ -232,11 +246,14 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
       }
     };
     const stop = () => void gsap.killTweensOf(all);
+    // The overlay moves onto the landed slab; it shows once that floor's map is committed, never another floor's.
     const land = () => {
       if (!map) return;
+      landing.current = f;
       gsap.set(map, slabVars(L, slotAt(L, f, f)));
-      startTransition(() => setInked(f));
-      gsap.to(map, { opacity: 1, duration: 0.15, ease: 'none' });
+      startTransition(() => setInked(f)); // also supersedes a re-ink still pending for an earlier floor
+      if (shown.current === f) reveal(map);
+      else gsap.set(map, { opacity: 0 });
     };
     if (reduced) {
       place(false);
@@ -253,6 +270,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
       return stop;
     }
     if (!prev) place(true);
+    landing.current = null;
     if (map) gsap.set(map, { opacity: 0 });
     for (let i = 0; i < n; i++) {
       const s = slotAt(L, i, f);
@@ -262,7 +280,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
       if (label) gsap.to(label, { ...labelVars(L, s), ...motion });
     }
     return stop;
-  }, [L, focus, reduced, ready, n]);
+  }, [L, focus, reduced, ready, n, reveal]);
 
   const k = L.s;
   const sides = useMemo(() => slabSides(plate), [plate]);
