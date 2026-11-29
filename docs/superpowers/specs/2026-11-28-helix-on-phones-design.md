@@ -45,11 +45,11 @@ Same script as "before" (production build, 390×844, CPU ×4, tap You from Setti
 
 | Case | Worst long task before | Worst long task after | Runs with no long task | 3D chunk on phone |
 |---|---|---|---|---|
-| Signed in | 437 ms | 72 ms | 9 of 12 | never (only after "3D") |
-| Signed out | 185 ms | 0 ms | 12 of 12 | never |
-| Day one | 177 ms | 67 ms | 11 of 12 | never |
+| Signed in | 437 ms | 72 ms | 10 of 12 | never (only after "3D") |
+| Signed out | 185 ms | 0 ms | 6 of 6 | never |
+| Day one | 177 ms | 67 ms | 8 of 9 | never |
 
-A further 9 runs with Long Animation Frame attribution showed no long tasks. The frames over 50 ms were the router's click handling (~11 ms of script plus ~30 ms of style and layout) and the deferred helix mount (~44 ms of script). About 35 ms of the remaining budget is `toLocaleDateString` per history row in `Profile.tsx`, which the phone layout session owns; it has been handed over. The "no long task over 50 ms" target holds in most runs but not all: signed in occasionally reaches 53–72 ms.
+Counts include 9 runs (6 signed in, 3 day one) with Long Animation Frame attribution, none with a long task. In those, the frames over 50 ms were the router's click handling (~11 ms of script plus ~30 ms of style and layout) and the deferred helix mount (~44 ms of script). About 35 ms of the remaining budget is `toLocaleDateString` per history row in `Profile.tsx`, which the phone layout session owns; it has been handed over. The "no long task over 50 ms" target holds in most runs but not all: signed in occasionally reaches 53–72 ms.
 
 Changes made beyond the decisions above, during execution:
 - **Phone stage size.** The phone stage is 280 px (200 px on day one), with the pillar mix above it. Mix plus stage stays at or under 360 px, per the mobile UI plan.
