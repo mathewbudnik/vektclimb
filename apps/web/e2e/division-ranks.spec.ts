@@ -70,13 +70,20 @@ test.describe('Division ranks', () => {
     await page.screenshot({ path: testInfo.outputPath(`${tag}-week-result-alphane.png`) });
 
     await page.getByRole('button', { name: 'Continue' }).click();
+    // Phones keep the stack in the ladder sheet; desktop shows it beside the board.
+    const narrow = page.viewportSize()!.width < 1024;
+    if (narrow) {
+      await page.locator('[data-see-ladder]').click();
+      await expect(page.locator('[data-ladder] [data-plane]')).toHaveCount(9);
+    }
     await expect(page.locator('[data-plane]')).toHaveCount(9);
     await expect(page.getByRole('heading', { name: 'Alphane', exact: true })).toBeVisible();
     await page.waitForTimeout(850);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-stack-alphane.png`) });
 
     // Switch down to Jade (floor 6) to inspect Jade crest & slab
-    await page.locator('[data-floor-pick="6"]').click();
+    // The open sheet covers the chip row on phones: pick on the slab there.
+    await page.locator(narrow ? '[data-plane="6"] [data-hit]' : '[data-floor-pick="6"]').click();
     await expect(page.getByRole('heading', { name: 'Jade', exact: true })).toBeVisible();
     await page.waitForTimeout(750);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-stack-jade.png`) });

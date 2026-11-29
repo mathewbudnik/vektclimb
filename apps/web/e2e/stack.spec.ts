@@ -23,9 +23,20 @@ async function serve(page: Page, signedIn = true, league: (q: Q) => LeagueBoard 
   );
 }
 
+const narrow = (page: Page) => page.viewportSize()!.width < 1024;
+/** Phones keep the stack in the ladder sheet: open it. Desktop shows the stack beside the board. */
+async function ladder(page: Page) {
+  if (!narrow(page)) return;
+  await page.locator('[data-see-ladder]').click();
+  await expect(page.locator('[data-ladder] [data-plane]')).toHaveCount(9);
+}
+/** Picks a floor with the stack open: the chip row on desktop, the slab on phones (the sheet covers the chips). */
+const pick = (page: Page, f: number) => page.locator(narrow(page) ? `[data-plane="${f}"] [data-hit]` : `[data-floor-pick="${f}"]`).click();
+
 test('nine floors render and yours is current', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-plane]')).toHaveCount(9);
   await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-label', 'Gold');
@@ -37,6 +48,7 @@ test('nine floors render and yours is current', async ({ page }) => {
 test('planes carry no blur or glow', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-plane]')).toHaveCount(9);
   const styles = await page.locator('[data-plane]').evaluateAll((els) =>
     els.flatMap((el) => [el, ...el.querySelectorAll('*')]).map((e) => { const s = getComputedStyle(e); return [s.filter, s.boxShadow]; }),
@@ -73,6 +85,7 @@ test("tapping a floor loads that floor's board", async ({ page }) => {
   await serve(page, true, (q) => (q.floor === '3' ? board({ floor: 3, rows: rows(8, null), up: 2, down: 2 }) : board()));
   await page.goto('/stack');
   await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
+  await ladder(page);
   await page.locator('[data-plane="3"] [data-hit]').click();
   await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
@@ -95,6 +108,7 @@ test('Last week shows frozen outcomes', async ({ page }) => {
 test('signed out shows Bronze with the join line and no you-row', async ({ page }) => {
   await serve(page, false, () => board({ floor: 0, up: 8, down: 0, rows: rows(12, null), me: null }));
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-plane="0"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { name: 'Bronze', exact: true })).toBeVisible();
   await expect(page.locator('[data-me-row]')).toHaveCount(0);
@@ -112,6 +126,7 @@ test('alone on a floor, and joined with no veks', async ({ page }) => {
   await page.goto('/stack');
   await expect(page.getByText('Just you on Gold this week')).toBeVisible();
   await expect(page.locator('[data-zone]')).toHaveCount(0);
+  await ladder(page);
   await page.locator('[data-plane="1"] [data-hit]').click();
   await expect(page.getByText('Log a climb to get on the board')).toBeVisible();
 });
@@ -133,6 +148,7 @@ test('the countdown reads Ends tonight in the last 6 hours', async ({ page }) =>
 test('your floor is underlined in cobalt; no slashes or mono labels', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-plane]')).toHaveCount(9);
   const text = await page.locator('main, #root').first().innerText();
   expect(text).not.toContain('//');
@@ -147,6 +163,7 @@ const transforms = (page: Page) =>
 test('intro: planes fan open from a collapsed stack on first paint', async ({ page }) => {
   await serve(page, true);
   await page.goto('/stack');
+  await ladder(page);
   await page.locator('[data-plane]').first().waitFor();
   await page.waitForTimeout(50);
   const early = await transforms(page);
@@ -159,6 +176,7 @@ test('reduced motion: a floor change jumps to the end state and only crossfades'
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await serve(page, true);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-current', 'true');
   await page.waitForTimeout(300);
   const before = await transforms(page);
@@ -206,13 +224,14 @@ test('the week result says stayed and dropped', async ({ page }) => {
 test('the floor row: big buttons, yours marked, and a picked floor is in full ink even unreached', async ({ page }) => {
   await serve(page, false, (q) => (q.floor === '3' ? board({ floor: 3, rows: rows(8, null), up: 2, down: 2, me: null }) : board({ floor: 0, rows: rows(6, null), me: null })));
   await page.goto('/stack');
-  const pick = page.locator('[data-floor-pick="3"]');
-  const box = await pick.boundingBox();
+  const chip = page.locator('[data-floor-pick="3"]');
+  const box = await chip.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
-  await pick.click();
-  await expect(pick).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
+  await ladder(page);
+  await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('[data-slot="3"] [data-ink="full"]')).toHaveCount(1);
   await expect(page.locator('[data-slot="4"] [data-ink="locked"]')).toHaveCount(1);
 });
@@ -220,13 +239,7 @@ test('the floor row: big buttons, yours marked, and a picked floor is in full in
 test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stack and header in view', async ({ page }) => {
   await serve(page, true, (q) => board({ floor: Number(q.floor ?? 5), me: { floor: 5, maxFloor: 5, rank: 6 } }));
   await page.goto('/stack');
-  await expect(page.locator('[data-plane]')).toHaveCount(9);
   await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeVisible();
-  await page.waitForTimeout(800);
-  // The longest label sits inside the label column, left of every slab.
-  const label = await page.locator('[data-plane="7"] text').first().boundingBox();
-  const art = (await page.locator('[data-slot="7"] [data-ink]').boundingBox())!.x;
-  expect(label!.x + label!.width).toBeLessThanOrEqual(art + 1);
   // Chips: one line each, and the row scrolls when it overflows.
   const chips = page.locator('[data-floor-pick]');
   await expect(chips).toHaveCount(9);
@@ -247,18 +260,30 @@ test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stac
     }
   }
   await expect(page.locator('[data-floor-pick="5"]')).toBeInViewport();
-  // The stack and the board header both sit in the first viewport.
+  if (narrow(page)) {
+    // Phones: the header and the standings come first; the stack waits in the ladder.
+    await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeInViewport();
+    for (const p of ['p1', 'p2', 'p3']) await expect(page.locator(`[data-row="${p}"]`)).toBeInViewport();
+    await ladder(page);
+  }
+  await page.waitForTimeout(800);
+  // The longest label sits inside the label column, left of every slab.
+  const label = await page.locator('[data-plane="7"] text').first().boundingBox();
+  const art = (await page.locator('[data-slot="7"] [data-ink]').boundingBox())!.x;
+  expect(label!.x + label!.width).toBeLessThanOrEqual(art + 1);
+  // The whole stack sits in view, and on desktop the board header beside it.
   await expect(page.locator('[data-plane="0"]')).toBeInViewport();
   await expect(page.locator('[data-plane="8"]')).toBeInViewport();
-  await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeInViewport();
+  if (!narrow(page)) await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeInViewport();
 });
 
 test('labels clear of every slab, leaders start at their label, no overlaps', async ({ page }) => {
   await serve(page, true, (q) => board({ floor: Number(q.floor ?? 5), me: { floor: 5, maxFloor: 5, rank: 6 } }));
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-plane]')).toHaveCount(9);
   for (const f of [0, 5, 8]) {
-    await page.locator(`[data-floor-pick="${f}"]`).click();
+    await pick(page, f);
     await page.waitForTimeout(900);
     const fig = (await page.locator('figure').boundingBox())!;
     type Box = { x: number; y: number; width: number; height: number };
@@ -292,6 +317,7 @@ test('labels clear of every slab, leaders start at their label, no overlaps', as
 test('no stack element uses a CSS filter', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-plane]')).toHaveCount(9);
   const check = async () => {
     const styles = await page.locator('figure').evaluate((fig) => [fig, ...fig.querySelectorAll('*')].map((e) => { const s = getComputedStyle(e); return [s.filter, s.willChange]; }));
@@ -302,7 +328,7 @@ test('no stack element uses a CSS filter', async ({ page }) => {
   };
   await page.waitForTimeout(800);
   await check();
-  await page.locator('[data-floor-pick="0"]').click();
+  await pick(page, 0);
   await page.waitForTimeout(100);
   await check();
 });
@@ -342,17 +368,19 @@ const WALLS = (JSON.parse(fixture) as { walls: unknown[] }).walls.length;
 test('the gym map draws once, on the focused floor', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-map]')).toHaveCount(1);
   await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
   await expect(page.locator('[data-slot] [data-wall]')).toHaveCount(0);
   await expect(page.locator('[data-map-layer] [data-wall]')).toHaveCount(WALLS);
-  await page.locator('[data-floor-pick="8"]').click();
+  await pick(page, 8);
   await expect.poll(() => page.locator('[data-map]').getAttribute('data-map')).toBe('8');
 });
 
 test('double tap ends with the map on the last floor', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
   // The second tap lands 50 ms after the first, mid-spring.
   await page.evaluate(async () => {
@@ -368,9 +396,13 @@ test('double tap ends with the map on the last floor', async ({ page }) => {
 test('resize keeps the map on the focused slab', async ({ page }) => {
   await serve(page);
   await page.goto('/stack');
+  await ladder(page);
   await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
+  // Let the intro land first (the map shows only then), so a resize the browser coalesces away can't leave it mid-spring.
+  await expect.poll(() => page.locator('[data-map-layer]').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
   const start = page.viewportSize()!;
-  await page.setViewportSize({ width: 700, height: 900 });
+  // Stay on the same side of the 1024 px breakpoint: crossing it swaps the layout.
+  await page.setViewportSize(narrow(page) ? { width: 700, height: 900 } : { width: 1100, height: 900 });
   await page.setViewportSize(start);
   await page.waitForTimeout(300);
   const map = (await page.locator('[data-map-layer]').boundingBox())!;
@@ -384,6 +416,7 @@ for (const motion of ['full', 'reduced'] as const) {
     if (motion === 'reduced') await page.emulateMedia({ reducedMotion: 'reduce' });
     await serve(page);
     await page.goto('/stack');
+    await ladder(page);
     await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
     await page.waitForTimeout(600);
     // Gold (BASE) to Alphane (APEX): sample every frame for 1.2 s from the tap.
@@ -407,3 +440,64 @@ for (const motion of ['full', 'reduced'] as const) {
     expect(samples.at(-1)).toEqual([1, '8']);
   });
 }
+
+test('phone first screen: chips, compact card, week switch and three rows', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 1024, 'phones only');
+  await page.setViewportSize({ width: 375, height: 667 });
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.locator('[data-floor-pick="0"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
+  await expect(page.locator('[data-rule-short]')).toHaveText('Top 4 up to Platinum · bottom 3 down to Silver');
+  await expect(page.getByRole('button', { name: 'This week' })).toBeVisible();
+  // The league card stays compact: crest, name, days left, the rule and the ladder button.
+  const card = (await page.locator('[data-league-card]').boundingBox())!;
+  expect(card.height).toBeLessThanOrEqual(96);
+  const tabs = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+  for (const p of ['p1', 'p2', 'p3']) {
+    const row = page.locator(`[data-row="${p}"]`);
+    await expect(row).toBeInViewport({ ratio: 1 });
+    const b = (await row.boundingBox())!;
+    expect(b.y + b.height, `${p} above the tab bar`).toBeLessThanOrEqual(tabs.y + 0.5);
+  }
+  await expect(page.locator('figure')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)).toBe(true);
+});
+
+test('the ladder sheet opens, picks a floor and closes', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 1024, 'phones only');
+  await serve(page, true, (q) => (q.floor === '3' ? board({ floor: 3, rows: rows(8, null), up: 2, down: 2 }) : board()));
+  await page.goto('/stack');
+  const see = page.locator('[data-see-ladder]');
+  expect((await see.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await see.click();
+  const dialog = page.getByRole('dialog', { name: 'The ladder' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.locator('[data-plane="3"] [data-hit]').click();
+  await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[data-plane]')).toHaveCount(0);
+});
+
+test('desktop keeps the stack beside the board at 1280', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 1024, 'desktop only');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
+  await expect(page.locator('[data-see-ladder]')).toHaveCount(0);
+  await expect(page.locator('figure [data-plane]')).toHaveCount(9);
+  await page.waitForTimeout(800);
+  const fig = (await page.locator('figure').boundingBox())!;
+  const texts = await page.locator('[data-plane] text').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+  expect(texts).toHaveLength(9);
+  for (const t of texts) {
+    expect(t.x).toBeGreaterThanOrEqual(fig.x - 1);
+    expect(t.y).toBeGreaterThanOrEqual(fig.y - 1);
+    expect(t.x + t.width).toBeLessThanOrEqual(fig.x + fig.width + 1);
+    expect(t.y + t.height).toBeLessThanOrEqual(fig.y + fig.height + 1);
+  }
+});
