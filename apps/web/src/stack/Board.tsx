@@ -115,7 +115,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
   const rule = week === 'this' && !alone ? shortRule(up, next, down, below) : '';
 
   return (
-    <div className="flex flex-col gap-3" data-board>
+    <div className="flex flex-col gap-2 lg:gap-3" data-board>
       {/* Phones: crest | name over days left | See the ladder, then the rule in one line. Desktop: crest | name over tagline | days left. */}
       <div
         data-league-card
