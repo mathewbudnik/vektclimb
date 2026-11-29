@@ -1028,6 +1028,19 @@ test('the map opens whole; the Zones button brings up the sheet and its X closes
   await expect(sheet.locator('[data-area-row]')).toHaveCount(regionIds.length);
 });
 
+test('the sections sheet title is one line at 375', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await openZones(page);
+  const h2 = page.locator('[data-gym-sheet] h2');
+  await expect(h2).toBeVisible();
+  expect((await h2.boundingBox())!.height).toBeLessThanOrEqual(40);
+  await expect(h2).toHaveAttribute('title', gym.gym.name);
+});
+
 test('the Zones button opens the gym sheet: the sentence, one row per area, in plain type', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);

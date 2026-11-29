@@ -535,6 +535,15 @@ function SheetContent({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+        {result && notices(result).length > 0 && (
+          <div role="status" data-log-notice className="border-b border-hair py-3">
+            {notices(result).map((n) => (
+              <p key={n.code} className="max-w-[44ch] text-[13px] leading-[1.35] [&+&]:mt-2">
+                {n.text}
+              </p>
+            ))}
+          </div>
+        )}
         {standIn && (
           <p data-stand-in className="mt-2 text-[15px] leading-[1.4]">
             No {label(tier)} climbs here this set. {label(standIn)} climbs count as {label(tier)}.
@@ -656,15 +665,6 @@ function SheetContent({
         )}
       </div>
 
-      {result && notices(result).length > 0 && (
-        <div role="status" data-log-notice className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
-          {notices(result).map((n) => (
-            <p key={n.code} className="max-w-[44ch] text-[13px] leading-[1.35] [&+&]:mt-2">
-              {n.text}
-            </p>
-          ))}
-        </div>
-      )}
       {wrongGym && (
         <div role="alert" data-wrong-gym className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
           <p className="text-[15px] leading-[1.4]">You&rsquo;re at {gymInfo(wrongGym.near).name}.</p>

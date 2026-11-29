@@ -382,6 +382,24 @@ test('marks made signed out come back on their wall after signing in', async ({ 
   await expect(sheet).toHaveCount(0);
 });
 
+test('an unverified log\'s notice sits above the climb rows, in the list', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockApi(page);
+  await page.goto('/');
+  const sheet = await tapTwo(page);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  const notice = sheet.locator('[data-log-notice]');
+  await expect(notice).toBeVisible();
+  const row = sheet.locator('[data-climb-row]').first();
+  const [n, r] = [await notice.boundingBox(), await row.boundingBox()];
+  expect(n!.y).toBeLessThan(r!.y);
+  const sameScroller = await notice.evaluate((el, rowEl) => {
+    const scroller = (e: Element) => { for (let p = e.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p; return null; };
+    return scroller(el) !== null && scroller(el) === scroller(rowEl as Element);
+  }, await row.elementHandle());
+  expect(sameScroller).toBe(true);
+});
+
 test('geolocation denied: an unverified notice, and no crash', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));
