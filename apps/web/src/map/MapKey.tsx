@@ -1,7 +1,7 @@
 // The map's key: a small card over the map that says what each signal on this view means. Opens from the Key
 // button beside Fit; a second tap, Escape, or a tap anywhere else closes it.
 import { useEffect, useRef, useState } from 'react';
-import { VektGlyphContent, iconPaths } from '../design/icons';
+import { iconPaths } from '../design/icons';
 import { CITRON } from './IsoWall';
 import type { MapView } from './print';
 
@@ -31,9 +31,10 @@ function SwatchArt({ kind }: { kind: Swatch }) {
         <>
           <path d="M0-13a13 13 0 0 0 0 26z" fill={COBALT} />
           <path d="M0-13a13 13 0 0 1 0 26z" fill={RIVAL} />
-          <svg x={-9} y={-9} width={18} height={18} viewBox="0 0 48 48" className="vk-svg" data-surface="indigo">
-            <VektGlyphContent name="contested" />
-          </svg>
+          {/* Plain white swords: the faceted contested glyph carries a red blade, and a crew is never red. */}
+          <g transform="translate(-9 -9) scale(0.07)" fill="#fff">
+            <path d={iconPaths('sword').line} />
+          </g>
         </>
       )}
       {kind === 'badge' && (
