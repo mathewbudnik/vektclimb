@@ -1,10 +1,10 @@
 /**
  * Navigation speed check: a phone (390×844, 4× CPU throttle, ~6 Mbps / 150 ms) loads the map, then taps
  * through Divisions, Crew, You and back to Map twice (cold, then warm). The API is mocked from the e2e
- * fixtures with a 150 ms delay, so runs are repeatable and offline.
+ * fixtures with a 450 ms delay, so runs are repeatable and offline.
  *
  *   npm run build -w apps/web
- *   npx tsx tools/nav-perf.ts [--dist apps/web/dist] [--runs 5] [--api-delay 150] [--json out.json]
+ *   npx tsx tools/nav-perf.ts [--dist apps/web/dist] [--runs 5] [--api-delay 450] [--json out.json]
  *
  * It serves `--dist` with `vite preview` on a free port and reports medians over the runs.
  */
@@ -24,7 +24,7 @@ const arg = (name: string, fallback: string) => {
 const DIST = resolve(arg('dist', 'apps/web/dist'));
 const RUNS = Number(arg('runs', '5'));
 const JSON_OUT = arg('json', '');
-const API_DELAY = Number(arg('api-delay', '150')); // the live API's time to first byte is ~200–650 ms (2026-11-28)
+const API_DELAY = Number(arg('api-delay', '450')); // the live API's time to first byte is ~200–650 ms (2026-11-28)
 
 const TABS = [
   { label: 'Divisions', title: 'Divisions', marker: 'Kai' },
@@ -136,7 +136,7 @@ async function switchTab(page: Page, tab: (typeof TABS)[number]): Promise<Phase>
       }),
     { title: tab.title, label: tab.label, marker: tab.marker, t0 },
   );
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: tab.label, exact: true }).dispatchEvent('click');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: tab.label, exact: true }).tap();
   const r = await probe;
   return { ms: Math.round(r.done), tabMs: Math.round(r.tab), firstFrameMs: Math.round(r.first), blankFrames: r.blank, ...(await longTasksSince(page, t0)) };
 }
@@ -207,6 +207,7 @@ async function oneRun(port: number) {
     hasTouch: true,
     storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] },
   });
+  try {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
@@ -233,7 +234,8 @@ async function oneRun(port: number) {
   const atMap = await resources();
   if (process.env.WATERFALL) console.error(atMap.map((e) => `${e.start}-${e.end} ${e.name}`).join('\n'), `\nwalls drawn ${wallsAt}`);
   const jsBytes = atMap.filter((e) => e.name.endsWith('.js')).reduce((a, e) => a + e.bytes, 0);
-  const apiStart = Math.min(...atMap.filter((e) => e.name.startsWith('/api/gyms/')).map((e) => e.start));
+  const apiStarts = atMap.filter((e) => e.name.startsWith('/api/gyms/')).map((e) => e.start);
+  const apiStart = apiStarts.length ? Math.min(...apiStarts) : -1;
 
   await page.waitForTimeout(3000); // idle: let any background preload finish
   const chunk = (n: string) => n.replace(/^\/assets\//, '').replace(/-[\w-]{8}\.js$/, '');
@@ -251,8 +253,10 @@ async function oneRun(port: number) {
       await page.waitForTimeout(1500);
     }
   }
-  await browser.close();
   return { load, apiStart, jsBytesAtMap: jsBytes, idleChunks, gestures: { pan, pinch, turn }, tabs };
+  } finally {
+    await browser.close();
+  }
 }
 
 const median = (xs: number[]) => {
