@@ -5,6 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#F4F3EE" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)" />
+    <!-- Start the map's API calls now so they download alongside the JS; the app's fetch() reuses them. Same rule as the gym picker.
+         Keep it above the stylesheet: a pending stylesheet delays inline scripts. -->
+    <script data-early-fetch>
+      try {
+        if (location.pathname === '/') {
+          var ok = /^[a-z0-9-]{1,32}$/;
+          var g = new URLSearchParams(location.search).get('gym');
+          if (!g || !ok.test(g)) g = localStorage.getItem('vekt.gym');
+          if (g && ok.test(g)) {
+            ['/api/me?gym=' + g, '/api/gyms/' + g, '/api/gyms/' + g + '/state'].forEach(function (href) {
+              var l = document.createElement('link');
+              l.rel = 'preload';
+              l.as = 'fetch';
+              l.crossOrigin = 'anonymous';
+              l.href = href;
+              document.head.appendChild(l);
+            });
+          }
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

@@ -1,18 +1,22 @@
 import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, useLayoutEffect } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
+import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
 import { GymProvider } from './gym/GymContext';
+import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar, themeForPath } from './design/TabBar';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import type { MapView } from './map/print';
 import { MapScreen } from './screens/Map';
 import { useMe } from './session';
 
-// The map is the landing screen and ships in the main chunk; every other screen loads on first visit
-// (and is preloaded on hover/touch by defaultPreload: 'intent').
+// The map is the landing screen and ships in the main chunk; every other screen is its own chunk.
+// The tab screens load at idle after first paint (preloadTabScreens), the rest on intent
+// (defaultPreload: 'intent'), so a tab tap rarely waits on a chunk.
 const StackScreen = lazyRouteComponent(() => import('./screens/Stack'), 'StackScreen');
 const CrewScreen = lazyRouteComponent(() => import('./screens/Crew'), 'CrewScreen');
 const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
@@ -63,9 +67,40 @@ function TermsGate({ pathname }: { pathname: string }) {
   return <Navigate to="/agree" replace />;
 }
 
+/** Warms the tab screens' chunks; a failed fetch just means the tap loads it as before. */
+export function preloadTabScreens(): void {
+  for (const screen of [StackScreen, CrewScreen, ProfileScreen, InboxScreen, SettingsScreen]) {
+    void Promise.resolve(screen.preload?.()).catch(() => {});
+  }
+}
+
+// Profile data is ready before the first Profile tap: once per mount, at idle, as soon as a complete player is known.
+// Rendered only outside /tv, so the wall display makes no /api/me request.
+function ProfilePrefetch() {
+  const qc = useQueryClient();
+  const me = useMe();
+  const prefetched = useRef(false);
+  const signedIn = me.data?.profileComplete === true;
+  useEffect(() => {
+    if (!signedIn || prefetched.current) return;
+    // The ref flips when the prefetch runs, not when it is scheduled, so a StrictMode remount can still schedule it.
+    return whenIdle(() => {
+      prefetched.current = true;
+      prefetchProfileIfSignedIn(qc, me.data);
+    });
+  }, [signedIn, qc]);
+  return null;
+}
+
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const theme = themeForPath(pathname);
+  // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
+  useEffect(() => {
+    const { pathname: atMount } = window.location;
+    if (atMount === '/tv' || atMount.startsWith('/tv/')) return;
+    return whenIdle(preloadTabScreens);
+  }, []);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'paper' ? '#F4F3EE' : '#121214');
@@ -89,6 +124,7 @@ function Shell() {
         <NameResetGate pathname={pathname} />
         <TermsGate pathname={pathname} />
         <GymFirstRun />
+        <ProfilePrefetch />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
