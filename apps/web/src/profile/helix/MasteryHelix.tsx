@@ -5,6 +5,7 @@
 import { useReducedMotion } from 'motion/react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ProjectionFrame } from './HelixCanvas';
+import { HelixFlat } from './HelixFlat';
 import { HelixOverlay, type OverlayHandle } from './HelixOverlay';
 import { NodeSheet } from './NodeSheet';
 import {
@@ -17,12 +18,14 @@ import {
   type HelixMastery,
 } from './model';
 import { useHelixNav } from './useHelixNav';
+import { useWideScreen } from './useWideScreen';
 
 const LazyHelixCanvas = lazy(() => import('./HelixCanvas').then((m) => ({ default: m.HelixCanvas })));
 
 export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
   const reduced = useReducedMotion() ?? false;
   const controls = useHelixNav(mastery);
+  const wide = useWideScreen();
   const { nav, enterInspect, focusRungAt, syncFocusRung, openNode, back } = controls;
   const overlayRef = useRef<OverlayHandle>(null);
 
@@ -117,21 +120,33 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
         )}
 
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          <Suspense
-            fallback={
-              <div className="flex size-full items-center justify-center text-[14px] text-fg-muted">
-                Drawing your helix…
-              </div>
-            }
-          >
-            <LazyHelixCanvas
+          {wide ? (
+            <div data-helix-renderer="3d" className="size-full">
+              <Suspense
+                fallback={
+                  <div className="flex size-full items-center justify-center text-[14px] text-fg-muted">
+                    Drawing your helix…
+                  </div>
+                }
+              >
+                <LazyHelixCanvas
+                  mastery={mastery}
+                  controls={controls}
+                  reduced={reduced}
+                  onProject={handleProject}
+                  onRungFocus={handleRungFocus}
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <HelixFlat
               mastery={mastery}
               controls={controls}
               reduced={reduced}
               onProject={handleProject}
               onRungFocus={handleRungFocus}
             />
-          </Suspense>
+          )}
 
           <HelixOverlay
             ref={overlayRef}
