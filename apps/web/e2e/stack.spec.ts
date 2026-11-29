@@ -30,8 +30,8 @@ test('nine floors render and yours is current', async ({ page }) => {
   await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('[data-plane="2"]')).toHaveAttribute('aria-label', 'Gold');
   // Floors above your highest print grey.
-  await expect(page.locator('[data-plane="3"] [data-reached]')).toHaveCount(0);
-  await expect(page.locator('[data-plane="1"] [data-reached]')).toHaveCount(1);
+  await expect(page.locator('[data-slot="3"] [data-reached]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="1"] [data-reached]')).toHaveCount(1);
 });
 
 test('planes carry no blur or glow', async ({ page }) => {
@@ -213,8 +213,8 @@ test('the floor row: big buttons, yours marked, and a picked floor is in full in
   await expect(pick).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-plane="3"]')).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { name: 'Platinum', exact: true })).toBeVisible();
-  await expect.poll(() => page.locator('[data-plane="3"] g[opacity]').first().getAttribute('opacity')).toBe('1');
-  await expect(page.locator('[data-plane="4"] g[opacity="0.35"]')).toHaveCount(1);
+  await expect(page.locator('[data-slot="3"] [data-ink="full"]')).toHaveCount(1);
+  await expect(page.locator('[data-slot="4"] [data-ink="locked"]')).toHaveCount(1);
 });
 
 test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stack and header in view', async ({ page }) => {
@@ -225,7 +225,7 @@ test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stac
   await page.waitForTimeout(800);
   // The longest label sits inside the label column, left of every slab.
   const label = await page.locator('[data-plane="7"] text').first().boundingBox();
-  const art = (await page.locator('[data-plane="7"] g[transform^="scale"]').boundingBox())!.x;
+  const art = (await page.locator('[data-slot="7"] [data-ink]').boundingBox())!.x;
   expect(label!.x + label!.width).toBeLessThanOrEqual(art + 1);
   // Chips: one line each, and the row scrolls when it overflows.
   const chips = page.locator('[data-floor-pick]');
@@ -251,6 +251,60 @@ test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stac
   await expect(page.locator('[data-plane="0"]')).toBeInViewport();
   await expect(page.locator('[data-plane="8"]')).toBeInViewport();
   await expect(page.getByRole('heading', { name: 'Spectre', exact: true })).toBeInViewport();
+});
+
+test('labels clear of every slab, leaders start at their label, no overlaps', async ({ page }) => {
+  await serve(page, true, (q) => board({ floor: Number(q.floor ?? 5), me: { floor: 5, maxFloor: 5, rank: 6 } }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-plane]')).toHaveCount(9);
+  for (const f of [0, 5, 8]) {
+    await page.locator(`[data-floor-pick="${f}"]`).click();
+    await page.waitForTimeout(900);
+    const fig = (await page.locator('figure').boundingBox())!;
+    type Box = { x: number; y: number; width: number; height: number };
+    const boxes = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+    const texts: Box[] = await boxes('[data-plane] text');
+    const leaders: Box[] = await boxes('[data-plane] [data-leader]');
+    const slabs: Box[] = await boxes('[data-slot] [data-ink]');
+    expect(texts).toHaveLength(9);
+    expect(leaders).toHaveLength(9);
+    expect(slabs).toHaveLength(9);
+    const slabLeft = Math.min(...slabs.map((b) => b.x));
+    texts.forEach((t, i) => {
+      expect(t.x + t.width, `focus ${f}: label ${i} clear of the slabs`).toBeLessThanOrEqual(slabLeft + 1);
+      expect(leaders[i]!.x, `focus ${f}: leader ${i} starts at its label`).toBeGreaterThanOrEqual(t.x + t.width - 1);
+    });
+    for (let i = 0; i < texts.length; i++)
+      for (let j = i + 1; j < texts.length; j++) {
+        const [a, b] = [texts[i]!, texts[j]!];
+        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+        expect(apart, `focus ${f}: labels ${i} and ${j} overlap`).toBe(true);
+      }
+    for (const b of [...texts, ...slabs]) {
+      expect(b.x).toBeGreaterThanOrEqual(fig.x - 1);
+      expect(b.y).toBeGreaterThanOrEqual(fig.y - 1);
+      expect(b.x + b.width).toBeLessThanOrEqual(fig.x + fig.width + 1);
+      expect(b.y + b.height).toBeLessThanOrEqual(fig.y + fig.height + 1);
+    }
+  }
+});
+
+test('no stack element uses a CSS filter', async ({ page }) => {
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.locator('[data-plane]')).toHaveCount(9);
+  const check = async () => {
+    const styles = await page.locator('figure').evaluate((fig) => [fig, ...fig.querySelectorAll('*')].map((e) => { const s = getComputedStyle(e); return [s.filter, s.willChange]; }));
+    for (const [filter, willChange] of styles) {
+      expect(filter).toBe('none');
+      expect(willChange).not.toContain('filter');
+    }
+  };
+  await page.waitForTimeout(800);
+  await check();
+  await page.locator('[data-floor-pick="0"]').click();
+  await page.waitForTimeout(100);
+  await check();
 });
 
 test('opening Divisions asks for at most three floor boards', async ({ page }) => {
