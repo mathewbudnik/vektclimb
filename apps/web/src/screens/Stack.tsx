@@ -4,7 +4,7 @@ import { DEFAULT_LEAGUE } from '@vekt/engine';
 import { divisionFrameStyle, divisionMeta, type GymState, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { ChipRow } from '../design/ChipRow';
 import { Frame } from '../design/Frame';
@@ -73,7 +73,8 @@ export function StackScreen() {
   const [ladder, setLadder] = useState(false);
   useEffect(() => void (wide && setLadder(false)), [wide]); // the sheet closes for good once the stack sits beside the board
   const sheetOpen = ladder && !wide; // the page behind the modal sheet is inert, so Tab stays inside it
-  const openLadder = useCallback(() => setLadder(true), []);
+  // A transition, so the tap's task only queues the sheet: React renders it and runs its effects in later tasks.
+  const openLadder = useCallback(() => startTransition(() => setLadder(true)), []);
   const closeLadder = useCallback(() => setLadder(false), []);
   const stack = gym.data ? (
     <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} />

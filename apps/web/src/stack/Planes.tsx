@@ -287,6 +287,9 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
   const geo = useMemo(() => ({ plate, sides, k }), [plate, sides, k]);
   const box = { w: Math.ceil(L.plateW + 2 * PAD), h: Math.ceil(L.plateH + SLAB + 2 * PAD) };
 
+  // Nothing draws until the box is measured, so the floors render once, at their real size (the same div keeps the ref).
+  if (!ready) return <div ref={wrap} className="absolute inset-0 overflow-hidden" role="group" aria-label="The league floors, stacked" />;
+
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden" role="group" aria-label="The league floors, stacked">
       <svg width={0} height={0} className="absolute" aria-hidden="true">

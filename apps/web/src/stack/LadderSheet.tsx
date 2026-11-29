@@ -1,7 +1,7 @@
 // The ladder on phones: the floor stack in a bottom sheet, opened from the league card's
 // "See the ladder". Built like WeekResult (motion/react, focus on open), with a grab handle and a scrim.
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react';
 
 export function LadderSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const reduced = useReducedMotion() ?? false;
@@ -10,12 +10,10 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
   if (opener.current === null && typeof document !== 'undefined') opener.current = document.activeElement as HTMLElement | null;
   const close = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
-  // The stack mounts a frame after the sheet, so the tap's task stays short on slow phones.
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
+  // The stack mounts once the sheet has slid in (at once under reduced motion), as a transition, so
+  // its render never shares a frame with the slide on slow phones. Until then the sheet shows a calm line.
+  const [ready, setReady] = useState(reduced);
+  const settle = () => void (ready || startTransition(() => setReady(true)));
   useEffect(() => {
     // Focus goes to Close on open and back to whatever opened the sheet when it closes.
     const from = opener.current;
@@ -68,6 +66,7 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
         data-ladder
         {...slide}
         transition={{ duration: 0.2, ease: 'easeOut' }}
+        onAnimationComplete={settle}
         className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-2xl border-t border-hair-strong bg-bg pb-[env(safe-area-inset-bottom)]"
       >
         <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-hair-strong" />
@@ -79,7 +78,9 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
             </svg>
           </button>
         </header>
-        <figure className="relative h-[min(70dvh,560px)] shrink-0">{ready && children}</figure>
+        <figure className="relative h-[min(70dvh,560px)] shrink-0">
+          {ready ? children : <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy="true">Drawing the floors.</p>}
+        </figure>
       </motion.section>
     </div>
   );
