@@ -1637,9 +1637,12 @@ test.describe('individual view', () => {
   test('the switch targets are at least 44px', async ({ page }) => {
     await mockMap(page, blendLayers());
     await page.goto('/');
+    // One 44 px track: its segments fill it inside the 2 px padding.
+    const group = await page.getByRole('radiogroup', { name: 'Map view' }).boundingBox();
+    expect(group!.height).toBeGreaterThanOrEqual(43);
     for (const name of ['Crew', 'Individual']) {
       const box = await page.getByRole('radio', { name, exact: true }).boundingBox();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(38);
       expect(box!.width).toBeGreaterThanOrEqual(44);
     }
   });
@@ -1727,4 +1730,24 @@ test('on a 320 px phone the tier row scrolls and the picked tier comes into view
       return b.x >= 0 && b.x + b.width <= 320;
     })
     .toBe(true);
+});
+
+test('the view switch is one 44 px segmented control', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveGym(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  const group = page.getByRole('radiogroup', { name: 'Map view' });
+  await expect(group).toHaveCSS('border-top-width', '1px'); // one track, not separate pills
+  const box = (await group.boundingBox())!;
+  expect(Math.abs(box.height - 44)).toBeLessThanOrEqual(1);
+  for (const r of await group.getByRole('radio').all()) {
+    const b = (await r.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(box.x);
+    expect(b.y).toBeGreaterThanOrEqual(box.y);
+    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+  }
+  await group.getByRole('radio', { name: 'Individual' }).click();
+  await expect(group.getByRole('radio', { name: 'Individual' })).toBeChecked();
 });
