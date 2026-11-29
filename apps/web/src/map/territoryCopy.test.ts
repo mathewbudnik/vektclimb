@@ -1,6 +1,6 @@
 import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { bandHeldLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionLine, sectionStandings, tiedNote, type Who } from './territoryCopy';
+import { bandHeldLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -220,13 +220,6 @@ describe('the section sheet on the Crew Map', () => {
     ]);
     expect(sectionContributions(s, null, null, (_id, shown) => shown)).toEqual([]);
   });
-
-  it('the line under the name says who holds it and who is close', () => {
-    expect(text(sectionLine(section(), MY_CREW))).toBe('Ana holds it.');
-    expect(text(sectionLine(section({ holder: 'cMine' }), MY_CREW))).toBe('Your crew holds it.');
-    expect(text(sectionLine(section({ contested: true, challenger: 'cMine' }), MY_CREW))).toBe('Ana holds it. Your crew is within one send of taking it.');
-    expect(text(sectionLine(section({ holder: null }), MY_CREW))).toBe('Nobody holds it yet.');
-  });
 });
 
 describe('the crew wall sheet line', () => {
@@ -240,14 +233,6 @@ describe('the Crew Map gym sheet copy', () => {
   type Section = CrewMapDTO['sections'][number];
   const sec = (o: Partial<Section>): Section => ({ regionId: 'r', name: 'Zone 6 / Zone 7', holder: null, contested: false, challenger: null, standings: [], contributions: [], ...o });
   const inks: Who = { sides: { cA: { name: 'Ana', crew: true, ink: 'orange' }, cMine: { name: 'Mine', crew: true, ink: null } }, mine: 'cMine', crewed: true };
-
-  it('a rival crew prints in its own ink, never red; your crew is indigo', () => {
-    const rival = sectionLine(sec({ holder: 'cA' }), inks)[0]!;
-    expect(rival.hex).toBeDefined();
-    expect(rival.hex!.toUpperCase()).not.toBe('#F15060');
-    expect(rival.ink).toBeUndefined();
-    expect(sectionLine(sec({ holder: 'cMine' }), inks)[0]).toMatchObject({ t: 'Your crew', ink: 'c' });
-  });
 
   it('the gym line says who holds the gym this month', () => {
     const gym = { holder: 'cA', counts: { cA: 3 }, endsAt: END };

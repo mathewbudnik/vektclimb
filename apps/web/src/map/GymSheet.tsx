@@ -11,7 +11,7 @@ import { PANEL_W, useWide } from './WallSheet';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { sectionStats } from './sectionStats';
-import { areaRow, areaSentence, bandHeldLine, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, sectionContributions, sectionLine, sectionStandings, subject, type CrewSection, type Part, type Sides, type Who } from './territoryCopy';
+import { areaRow, areaSentence, bandHeldLine, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, sectionContributions, sectionStandings, subject, type CrewSection, type Part, type Sides, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -376,20 +376,12 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
         <h2 ref={heading} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
           {name ? `${sectionName(name)}, ${members.length} ${members.length === 1 ? 'wall' : 'walls'}` : 'Section'}
         </h2>
-        {section ? (
+        {!section && area && (
           <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
             <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
-              <Parts parts={sectionLine(section, who)} />
+              {view === 'individual' ? bandHeldLine(...heldOf([area])) : <Parts parts={areaSentence(area, who)} />}
             </p>
           </Enter>
-        ) : (
-          area && (
-            <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-              <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
-                {view === 'individual' ? bandHeldLine(...heldOf([area])) : <Parts parts={areaSentence(area, who)} />}
-              </p>
-            </Enter>
-          )
         )}
         {section && stats && (
           <Enter reduced={reduced} className="mt-3 max-w-[46ch]">

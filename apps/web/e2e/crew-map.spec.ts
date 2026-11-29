@@ -170,6 +170,19 @@ test('a section sheet says what it takes, and what it costs', async ({ page }) =
   await expect(stats.locator('[data-section-bar]')).toBeVisible();
 });
 
+test('a signed-out section sheet shows the scores and the bar, and no sentence about sends', async ({ page }) => {
+  await mockCrew(page, null);
+  await serve(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await badge(page, ARCH).click();
+  const sheet = page.locator('[data-gym-sheet]');
+  await expect(sheet.locator('[data-section-stats]')).toBeVisible();
+  await expect(sheet.locator('[data-section-bar]')).toBeVisible();
+  await expect(sheet.locator('[data-section-sentence]')).toHaveCount(0);
+  await expect(sheet).not.toContainText(/send/i);
+});
+
 test('picking a crew ink in Crew recolours that crew\'s sections for other viewers', async ({ browser, page }, info) => {
   const picked = INKS.find((i) => i.id !== defaultInk('crew1') && i.id !== defaultInk('cA'))!;
   const server = { ink: null as string | null }; // what the "server" has stored for Low Tide

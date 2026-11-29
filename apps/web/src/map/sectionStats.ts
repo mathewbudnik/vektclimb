@@ -54,7 +54,9 @@ function sentenceFor(map: CrewMapDTO, s: Section, w: Who, perSend: number, holde
   const base = sectionBase(s.name);
   const raws = sectionRaws(map);
   if (s.holder === mine) {
-    const out: Part[] = [{ t: 'You', ink: 'c' }, { t: ` hold ${base}${holder && runnerUp ? ` by ${holder.score - runnerUp.score}` : ''}.` }];
+    // The runner-up pays a smaller divisor, so the holder's score can sit at or below it: no margin to claim then.
+    const margin = holder && runnerUp ? holder.score - runnerUp.score : 0;
+    const out: Part[] = [{ t: 'You', ink: 'c' }, { t: ` hold ${base}${margin > 0 ? ` by ${margin}` : ''}.` }];
     const closing = s.contested && runnerUp ? takeSection(raws, s.regionId, runnerUp.side, perSend, SEND_CAP).sends : null;
     if (closing !== null) out.push({ t: ' ' }, paint(runnerUp!.side, w), { t: ` is ${sends(closing)} from taking it.` });
     return out;
@@ -63,7 +65,8 @@ function sentenceFor(map: CrewMapDTO, s: Section, w: Who, perSend: number, holde
   const open = s.holder === null;
   if (take.sends === null) return [{ t: `${open ? 'Open. ' : ''}More than ${sends(SEND_CAP)}.` }];
   if (open) return [{ t: `Open. ${sends(take.sends)} takes it.` }];
-  return [{ t: `${sends(take.sends)} takes ${base}.` }, ...knockOn(take, map, w)];
+  // On an exact tie the client's allocation can put the viewer ahead of the server's holder: still one send to be sure.
+  return [{ t: `${sends(Math.max(1, take.sends))} takes ${base}.` }, ...knockOn(take, map, w)];
 }
 
 /** "Portside would go to Redpoint, Zones 4–5 would go open, and 1 more section would change hands." */

@@ -76,6 +76,26 @@ describe('sectionStats sentence', () => {
     expect(s.holder).toBeNull();
   });
 
+  it('a holder whose adjusted score is below the runner-up never reads a negative margin', () => {
+    // A holds both sections: in S its 300 is halved (150) while B pays only 200 / (0 + 1).
+    const s = sec('s', 'S', 'me', [{ side: 'me', raw: 300, repeat: 0, adjusted: 150, held: 2 }, { side: 'rd', raw: 200, repeat: 0, adjusted: 200, held: 0 }]);
+    const t = sec('t', 'T', 'me', [{ side: 'me', raw: 250, repeat: 0, adjusted: 125, held: 2 }, { side: 'gr', raw: 100, repeat: 0, adjusted: 100, held: 0 }]);
+    const out = stats(mapOf([s, t]), 's');
+    expect(text(out.sentence)).toBe('You hold S.');
+    expect(out.share).toBeCloseTo(150 / 350);
+  });
+
+  it('a margin that rounds to 0 reads no "by 0"', () => {
+    const s = sec('s', 'S', 'me', [{ side: 'me', raw: 400, repeat: 0, adjusted: 200.4, held: 2 }, { side: 'rd', raw: 200, repeat: 0, adjusted: 200, held: 0 }]);
+    expect(text(stats(mapOf([s]), 's').sentence)).toBe('You hold S.');
+  });
+
+  it('an exact tie never tells a non-holder "0 sends"', () => {
+    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 200), std('me', 200)])]);
+    vi.mocked(engine.takeSection).mockReturnValueOnce({ sends: 0, loses: [], gains: [] });
+    expect(text(stats(m, 'a').sentence)).toBe('1 send takes Arch.');
+  });
+
   it('signed out: no sentence, but the scores', () => {
     const m = mapOf([sec('a', 'Arch', 'me', [std('me', 300), std('rd', 280)])]);
     const s = stats(m, 'a', signedOut);
