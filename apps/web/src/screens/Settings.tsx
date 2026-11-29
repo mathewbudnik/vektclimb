@@ -1,9 +1,10 @@
 // Settings: change your display name, hide it from strangers, choose your pushes, download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { useThemeMode, type ThemeMode } from '../design/themeMode';
 import { Icon } from '../design/icons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { NotificationSettings } from '../push/NotificationSettings';
@@ -229,6 +230,48 @@ export function Download({ label = 'Download my data', blurb = true }: { label?:
   );
 }
 
+const MODES: { mode: ThemeMode; label: string }[] = [
+  { mode: 'system', label: 'System' },
+  { mode: 'light', label: 'Light' },
+  { mode: 'dark', label: 'Dark' },
+];
+
+function Appearance() {
+  const [mode, setMode] = useThemeMode();
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = MODES.findIndex((m) => m.mode === mode);
+    const next = MODES[(at + step + MODES.length) % MODES.length]!;
+    setMode(next.mode);
+    e.currentTarget.querySelector<HTMLElement>(`[data-mode="${next.mode}"]`)?.focus();
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label="Appearance" onKeyDown={onKeyDown} className="flex gap-2">
+        {MODES.map(({ mode: m, label }) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={mode === m}
+            tabIndex={mode === m ? 0 : -1}
+            data-mode={m}
+            onClick={() => setMode(m)}
+            className={`vekt-press min-h-11 flex-1 rounded-full border px-4 text-[16px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${mode === m ? 'border-indigo bg-indigo text-white' : 'border-hair-strong bg-tile text-fg'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">System follows your phone.</p>
+    </div>
+  );
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-t border-hair-strong pt-3">
@@ -263,6 +306,9 @@ export function SettingsScreen() {
   else
     body = (
       <div className="flex flex-col gap-6 px-4 py-6 lg:max-w-[720px] lg:px-8 lg:py-10">
+        <Section title="Appearance">
+          <Appearance />
+        </Section>
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
         </Section>

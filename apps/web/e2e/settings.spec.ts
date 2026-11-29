@@ -61,3 +61,51 @@ test('the header bar is 56 px on a phone', async ({ page }) => {
     expect(Math.abs((await bar.boundingBox())!.height - 56)).toBeLessThanOrEqual(1);
   }
 });
+
+test.describe('Appearance', () => {
+  const group = (page: import('@playwright/test').Page) => page.getByRole('radiogroup', { name: 'Appearance' });
+
+  test('picks Dark and it sticks', async ({ page }) => {
+    await mockProfile(page, ME);
+    await page.goto('/settings');
+    await expect(group(page).getByRole('radio')).toHaveText(['System', 'Light', 'Dark']);
+    await expect(group(page).getByRole('radio', { name: 'System' })).toBeChecked();
+    await expect(page.getByText('System follows your phone.')).toBeVisible();
+    await group(page).getByRole('radio', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(group(page).getByRole('radio', { name: 'Dark' })).toBeChecked();
+  });
+
+  test('controls are 44 px', async ({ page }) => {
+    await mockProfile(page, ME);
+    await page.goto('/settings');
+    for (const radio of await group(page).getByRole('radio').all()) {
+      expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('works when storage is blocked', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new Error('blocked');
+      };
+    });
+    await mockProfile(page, ME);
+    await page.goto('/settings');
+    await group(page).getByRole('radio', { name: 'Light' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    expect(errors).toEqual([]);
+  });
+
+  test('arrow keys move the choice', async ({ page }) => {
+    await mockProfile(page, ME);
+    await page.goto('/settings');
+    await group(page).getByRole('radio', { name: 'System' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(group(page).getByRole('radio', { name: 'Light' })).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  });
+});
