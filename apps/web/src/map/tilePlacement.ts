@@ -16,13 +16,13 @@ export function holdGroups(climbs: GymClimb[]): HoldGroup[] {
   return [...byName.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
-export const TILE = { pad: 12, head: 30, row: 20, col: 84, gap: 12, foot: 8, minW: 200 } as const;
+export const TILE = { pad: 12, head: 30, row: 20, col: 84, gap: 12, foot: 8, line: 16, minW: 200 } as const;
 
-/** The tile's size for a number of groups: up to 3 columns. */
-export function tileSize(groups: number): [number, number] {
+/** The tile's size for a number of groups: up to 3 columns, and a line of text under the title when `line`. */
+export function tileSize(groups: number, line = false): [number, number] {
   const cols = Math.max(1, Math.min(3, groups));
   const rows = Math.max(1, Math.ceil(groups / cols));
-  return [Math.max(TILE.minW, TILE.pad * 2 + cols * TILE.col - 8), TILE.head + rows * TILE.row + TILE.foot];
+  return [Math.max(TILE.minW, TILE.pad * 2 + cols * TILE.col - 8), TILE.head + (line ? TILE.line : 0) + rows * TILE.row + TILE.foot];
 }
 
 /**

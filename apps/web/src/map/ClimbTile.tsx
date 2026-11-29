@@ -5,7 +5,7 @@ import type { HoldGroup } from './tilePlacement';
  * The selected wall's climbs by hold colour, in a tile over the map (DESIGN.md, 2026-11-28). Built like the
  * map's climber key card: paper, hairline, rounded-xl, small shadow, 12.5px rows of a hold dot and a name.
  */
-export function ClimbTile({ name, total, tierLabel, groups, box, stem }: { name: string; total: number; tierLabel: string; groups: HoldGroup[]; box: Box; stem: [Pt, Pt] }) {
+export function ClimbTile({ name, line, total, tierLabel, groups, box, stem }: { name: string; line?: string; total: number; tierLabel: string; groups: HoldGroup[]; box: Box; stem: [Pt, Pt] }) {
   const [x0, y0, x1, y1] = box;
   return (
     <>
@@ -26,6 +26,11 @@ export function ClimbTile({ name, total, tierLabel, groups, box, stem }: { name:
             {total} {total === 1 ? 'climb' : 'climbs'}
           </span>
         </div>
+        {line && (
+          <p data-tile-line className="mt-0.5 text-[12.5px] text-fg-muted">
+            {line}
+          </p>
+        )}
         {groups.length === 0 ? (
           <p className="mt-1 text-[12.5px] text-fg-muted">No {tierLabel} climbs here.</p>
         ) : (

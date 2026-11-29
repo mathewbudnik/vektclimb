@@ -100,7 +100,7 @@ export function InboxScreen() {
     );
   else
     body = (
-      <ul data-inbox-list className="border-t border-hair">
+      <ul data-inbox-list className="border-t border-hair lg:mx-8 lg:mt-6 lg:max-w-[720px]">
         {inbox.data.items.map((i) => (
           <Row key={i.id} item={i} now={now} />
         ))}

@@ -19,6 +19,7 @@ const FADE = 16;
 export function ChipRow({ label, role, activeIndex, onKeyDown, className, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ start: false, end: false });
+  const count = Children.count(children);
 
   const measure = useCallback(() => {
     const el = ref.current;
@@ -34,10 +35,11 @@ export function ChipRow({ label, role, activeIndex, onKeyDown, className, childr
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    // A child that changes width (a count ticking over) changes scrollWidth without resizing the scroller.
+    for (const child of Array.from(el.children)) ro.observe(child);
     return () => ro.disconnect();
-  }, [measure]);
+  }, [measure, count]);
 
-  const count = Children.count(children);
   useEffect(measure, [measure, count]);
 
   useEffect(() => {

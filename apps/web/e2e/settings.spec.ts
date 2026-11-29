@@ -49,3 +49,15 @@ test('signed out shows a sign-in link', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
+
+test('the header bar is 56 px on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockProfile(page, ME);
+  await page.route('**/api/me/inbox?gym=*', (r) => r.fulfill(json({ unread: 0, items: [] })));
+  for (const path of ['/settings', '/inbox']) {
+    await page.goto(path);
+    const bar = page.locator('header', { has: page.locator('h1') }).first();
+    await expect(bar).toBeVisible();
+    expect(Math.abs((await bar.boundingBox())!.height - 56)).toBeLessThanOrEqual(1);
+  }
+});

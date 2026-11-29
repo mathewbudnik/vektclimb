@@ -164,7 +164,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
       <>
         <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
+            <h2 title={gymName} className="min-w-0 truncate text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
             <div className="flex shrink-0 items-start">
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">{monthName(crewMap.gym.endsAt, timeZone)}</p>
               <CloseSheet onClose={onClose} />
@@ -213,7 +213,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
     <>
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
+          <h2 title={gymName} className="min-w-0 truncate text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
           <div className="flex shrink-0 items-start">
             {territory && (
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
