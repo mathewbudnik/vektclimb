@@ -28,7 +28,7 @@ export function Crosshair({ className }: { className: string }) {
 export function Frame({ title, action, back, children }: FrameProps) {
   return (
     <section className="relative flex min-h-0 flex-1 flex-col">
-      <header className="relative grid h-12 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 lg:h-14 lg:px-6">
+      <header className="relative box-content grid h-14 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 pt-[env(safe-area-inset-top)] lg:px-6">
         {back ?? <span aria-hidden="true" />}
         <h1 className="flex justify-center truncate text-[17px] font-bold">{title}</h1>
         <div className="flex justify-end">{action}</div>
