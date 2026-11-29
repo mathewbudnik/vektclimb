@@ -94,6 +94,26 @@ export function allocateSections(sections: SectionRaw[], tieBreak: (sectionId: s
   return { holderOf, held };
 }
 
+export type TakeResult = { sends: number | null; loses: { section: string; to: string | null }[]; gains: string[] };
+
+/**
+ * How many sends worth `perSend` raw each `side` needs in `sectionId` to be handed it, and which other
+ * sections change hands as a result. `sends` is null past `cap`, with no loses or gains.
+ */
+export function takeSection(sections: SectionRaw[], sectionId: string, side: string, perSend: number, cap = 5): TakeResult {
+  const before = allocateSections(sections).holderOf;
+  if (before.get(sectionId) === side) return { sends: 0, loses: [], gains: [] };
+  for (let sends = 1; sends <= cap; sends++) {
+    const boosted = sections.map((sec) => (sec.id === sectionId ? { ...sec, raw: new Map(sec.raw).set(side, (sec.raw.get(side) ?? 0) + sends * perSend) } : sec));
+    const after = allocateSections(boosted).holderOf;
+    if (after.get(sectionId) !== side) continue;
+    const loses = [...before].filter(([id, holder]) => holder === side && after.get(id) !== side).map(([id]) => ({ section: id, to: after.get(id) ?? null }));
+    const gains = [...after].filter(([id, holder]) => id !== sectionId && holder === side && before.get(id) !== side).map(([id]) => id);
+    return { sends, loses, gains };
+  }
+  return { sends: null, loses: [], gains: [] };
+}
+
 export function crewMap(args: {
   sends: ScoredSend[];
   layers: Map<LayerKey, LayerState>;

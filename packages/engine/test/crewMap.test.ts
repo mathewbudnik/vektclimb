@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG as cfg, allocateSections, crewMap, scoreLayers, scoreSends } from '../src/index';
+import { DEFAULT_CONFIG as cfg, allocateSections, crewMap, scoreLayers, scoreSends, takeSection } from '../src/index';
 import type { Ascent, Climb, Tier, Wall } from '../src/index';
 
 const H = 3_600_000;
@@ -287,5 +287,40 @@ describe('allocateSections', () => {
   it('only held sections have a holderOf entry', () => {
     const { holderOf } = allocateSections([{ id: 's1', raw: new Map([['a', 5]]) }, { id: 's2', raw: new Map() }]);
     expect([...holderOf]).toEqual([['s1', 'a']]);
+  });
+});
+
+describe('takeSection', () => {
+  const sec = (id: string, raw: Record<string, number>, prevHolder?: string) => ({ id, raw: new Map(Object.entries(raw)), prevHolder });
+
+  it('one send takes a section 50 behind', () => {
+    expect(takeSection([sec('S', { A: 300, B: 250 })], 'S', 'B', 100)).toEqual({ sends: 1, loses: [], gains: [] });
+  });
+
+  it('a tie is not a take', () => {
+    expect(takeSection([sec('S', { A: 300, B: 200 }, 'A')], 'S', 'B', 100)?.sends).toBe(2);
+  });
+
+  it('taking one costs another', () => {
+    const sections = [sec('S', { A: 300, B: 250 }), sec('P', { B: 200, C: 150 })];
+    expect(takeSection(sections, 'S', 'B', 100)).toEqual({ sends: 1, loses: [{ section: 'P', to: 'C' }], gains: [] });
+  });
+
+  it('from zero: a side with no points in the section', () => {
+    expect(takeSection([sec('S', { A: 250 })], 'S', 'B', 100).sends).toBe(3);
+  });
+
+  it('past the cap', () => {
+    expect(takeSection([sec('S', { A: 900, B: 0 })], 'S', 'B', 100)).toEqual({ sends: null, loses: [], gains: [] });
+  });
+
+  it('the holder asking is 0 sends', () => {
+    expect(takeSection([sec('S', { A: 300, B: 250 })], 'S', 'A', 100)).toEqual({ sends: 0, loses: [], gains: [] });
+  });
+
+  it('does not mutate the input', () => {
+    const sections = [sec('S', { A: 300, B: 250 })];
+    takeSection(sections, 'S', 'B', 100);
+    expect(sections[0].raw.get('B')).toBe(250);
   });
 });
