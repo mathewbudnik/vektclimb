@@ -32,9 +32,9 @@
   "workers_dev": true,
   "preview_urls": true,
   "triggers": { "crons": ["*/10 * * * *"] },
-  // ENVIRONMENT "preview" keeps the key-gated preview login available; set "production" at launch.
+  // ENVIRONMENT "production" hides the key-gated preview login (Google sign-in is live); "preview" brings it back.
   "vars": {
-    "ENVIRONMENT": "preview",
+    "ENVIRONMENT": "production",
     "KAYA_IMPORT_ENABLED": "false",
     "AUTH_URL": "https://vektclimb.com"
   }
