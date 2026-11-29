@@ -12,7 +12,7 @@ For every screen:
 1. Follow the proven anatomy from Strava, KAYA, or Duolingo rather than inventing generic card grids.
 2. Keep each screen uncluttered with distinct functional structure (no identical bento boxes repeated across tabs).
 3. Apply VEKT's tokens, halftone/isometric terrain, and V-Wing division crests.
-4. Keep icons inside one unified duotone set (`Phosphor duotone` placeholders until the final icon pass; zero system emojis).
+4. Keep icons inside one unified set: Gemini's faceted multicolour icons (owner, 2026-11-28; they read `--vk-*` surface tokens) for the tab bar and game glyphs, Phosphor duotone for plain UI icons (bell, back, caret); zero system emojis. The page sits on Gemini's faint aubergine dot field; tiles and sheets stay plain paper.
 
 | VEKT screen | Primary inspiration | Exact structural bones |
 |---|---|---|
