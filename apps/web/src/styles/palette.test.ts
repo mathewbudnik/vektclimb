@@ -4,6 +4,13 @@ import { DIVISION_META } from '@vekt/shared';
 import { PALETTE, contrast, readableOnDark, type ThemeName } from './palette';
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
+/** `tile` with `accent` at 10 %, the way a tagline pill is painted. */
+const mixWash = (tile: string, accent: string): string => {
+  const a = parseInt(tile.slice(1), 16);
+  const b = parseInt(accent.slice(1), 16);
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * 0.9 + ((b >> sh) & 255) * 0.1);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+};
 const THEMES: ThemeName[] = ['light', 'dark'];
 
 /** The text of the `:root[data-theme="<t>"] { ... }` block that sets `--bg`. */
@@ -60,9 +67,42 @@ describe('tokens.css', () => {
   });
 });
 
+describe('index.html pre-paint script', () => {
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8').toLowerCase();
+  it('uses the palette canvas for both modes', () => {
+    expect(html).toContain(`'${PALETTE.dark.bg.toLowerCase()}'`);
+    expect(html).toContain(`'${PALETTE.light.bg.toLowerCase()}'`);
+    expect(html).toContain(`content="${PALETTE.light.bg.toLowerCase()}"`);
+  });
+  it('reads matchMedia inside the try', () => {
+    const at = html.indexOf('matchmedia');
+    expect(at).toBeGreaterThan(html.indexOf('try {', html.indexOf('vekt.theme') - 200));
+  });
+});
+
+describe('goldText', () => {
+  for (const t of THEMES)
+    it(`${t} block carries the palette gold text`, () => {
+      expect(themeBlock(t).toLowerCase()).toContain(`--gold-text: ${PALETTE[t].goldText.toLowerCase()}`);
+    });
+  for (const t of THEMES) {
+    it(`${t} gold text reads at 4.5:1 on the canvas and the tile`, () => {
+      expect(contrast(PALETTE[t].goldText, PALETTE[t].bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(PALETTE[t].goldText, PALETTE[t].tile)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
 describe('readableOnDark', () => {
   it.each(DIVISION_META.map((m) => [m.name, m.accentText] as const))('%s label reads on the dark canvas', (_n, hex) => {
     expect(contrast(readableOnDark(hex), PALETTE.dark.bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each(DIVISION_META.map((m) => [m.name, m.accentText] as const))('%s label reads on the dark tile', (_n, hex) => {
+    expect(contrast(readableOnDark(hex), PALETTE.dark.tile)).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each(DIVISION_META.map((m) => [m.name, m.accentText, m.accent] as const))('%s tagline reads on its accent-washed tile', (_n, text, accent) => {
+    const wash = mixWash(PALETTE.dark.tile, accent);
+    expect(contrast(readableOnDark(text, accent), wash)).toBeGreaterThanOrEqual(4.5);
   });
   it('leaves an already readable colour alone', () => {
     expect(readableOnDark('#F4F3EE')).toBe('#F4F3EE');

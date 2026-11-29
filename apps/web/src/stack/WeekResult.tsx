@@ -7,7 +7,7 @@ import { haptic } from '../design/haptics';
 import { DivisionCrest } from './DivisionCrest';
 import { weekBountyLine } from '../map/bountyCopy';
 import { podiumLines } from './model';
-import { useDomTheme } from '../profile/helix/useHelixColors';
+import { useDomTheme } from '../design/useDomTheme';
 import { readableOnDark } from '../styles/palette';
 
 type Result = NonNullable<LeagueBoard['lastResult']>;
@@ -61,7 +61,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
             {weekResultTitle(result, floors)}
           </h2>
           {result.result === 'up' && meta.tagline && (
-            <p className="rounded-full px-3 py-1 text-[13px] font-semibold tabular-nums" style={{ background: `${meta.accent}1A`, color: dark ? readableOnDark(meta.accentText) : meta.accentText }}>
+            <p className="rounded-full px-3 py-1 text-[13px] font-semibold tabular-nums" style={{ background: `${meta.accent}1A`, color: dark ? readableOnDark(meta.accentText, meta.accent) : meta.accentText }}>
               {meta.tagline}
             </p>
           )}

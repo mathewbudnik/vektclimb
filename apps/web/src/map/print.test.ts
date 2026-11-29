@@ -2,7 +2,7 @@ import { defaultInk, INKS, inkHex, tint, type InkId, type LayerStateDTO } from '
 import { describe, expect, it } from 'vitest';
 import type { Face } from '@vekt/geometry';
 import { contrast, PALETTE } from '../styles/palette';
-import { blendAxis, blendStops, climberHex, individualInks, inkFor, readableInk } from './print';
+import { COLOR, blendAxis, blendStops, climberHex, individualInks, inkFor, readableInk } from './print';
 
 const layer = (over: Partial<LayerStateDTO>): LayerStateDTO => ({
   key: 'w:BASE',
@@ -165,11 +165,25 @@ describe('blendAxis', () => {
   });
 });
 
+describe('COLOR', () => {
+  it('prints open ink in the theme text colour, so a turn never floods dark', () => {
+    expect(COLOR.k).toBe('var(--fg)');
+  });
+});
+
 describe('readableInk against either canvas', () => {
   const inks = INKS.map((i) => i.hex);
   for (const bg of [PALETTE.light.bg, PALETTE.dark.bg])
     it(`every ink clears 4.5:1 on ${bg}`, () => {
       for (const ink of inks) expect(contrast(readableInk(ink, bg), bg), ink).toBeGreaterThanOrEqual(4.5);
+    });
+  for (const t of ['light', 'dark'] as const)
+    it(`every ink clears 4.5:1 on the ${t} canvas and tile at once`, () => {
+      for (const ink of inks) {
+        const out = readableInk(ink, PALETTE[t].bg);
+        expect(contrast(out, PALETTE[t].bg), ink).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(out, PALETTE[t].tile), ink).toBeGreaterThanOrEqual(4.5);
+      }
     });
   it('lightens indigo on the dark canvas', () => {
     const out = readableInk('#6F00FF', PALETTE.dark.bg);

@@ -1,6 +1,6 @@
 import { defaultInk, HIDDEN_GREY, INDIGO, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import type { Face, Pt } from '@vekt/geometry';
-import { contrast, PALETTE } from '../styles/palette';
+import { contrast, PALETTE, type ThemeName } from '../styles/palette';
 
 export type Ink = 'c' | 'v' | 'k';
 /** `tv`: the wall TV has no viewer, so every holder prints cobalt. */
@@ -31,14 +31,17 @@ export function climberHex(userId: string, ink: InkId | null | undefined, viewer
 const mix = (hex: string, to: number, t: number) =>
   '#' + [1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('').toUpperCase();
 
-/** The canvas the page is on right now (the theme on `<html>`), read when the ink is asked for, not at import. */
-const currentBg = () => PALETTE[typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'].bg;
+/** The theme on `<html>` right now, read when the ink is asked for, not at import. */
+const currentTheme = (): ThemeName => (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
-/** An ink as body text on a canvas: the ink itself when it clears 4.5:1, else darkened (light canvas) or lightened (dark canvas) until it does (Sunflower and Aqua on periwinkle, indigo on aubergine). */
-export function readableInk(hex: string, bg: string = currentBg()): string {
+/** An ink as body text on a theme's canvas and tile: the ink itself when it clears 4.5:1 on both, else darkened (light) or lightened (dark) until it does (Sunflower and Aqua on periwinkle, indigo on aubergine). `bg` is a canvas hex; its tile comes with it. */
+export function readableInk(hex: string, bg: string = PALETTE[currentTheme()].bg): string {
+  const theme: ThemeName = bg.toUpperCase() === PALETTE.dark.bg ? 'dark' : 'light';
+  const surfaces = [bg, PALETTE[theme].tile];
+  const worst = (c: string) => Math.min(...surfaces.map((s) => contrast(c, s)));
   const toward = contrast('#000000', bg) >= contrast('#FFFFFF', bg) ? 0 : 255;
   let out = hex.toUpperCase();
-  for (let i = 0; i < 40 && contrast(out, bg) < 4.5; i++) out = mix(out, toward, 0.1);
+  for (let i = 0; i < 40 && worst(out) < 4.5; i++) out = mix(out, toward, 0.1);
   return out;
 }
 
@@ -66,7 +69,7 @@ export function blendStops(share: number): [number, number] {
 }
 
 /** Same values as the --cobalt and --vermilion tokens (tokens.css): indigo is yours, red is a rival. */
-export const COLOR = { c: '#6F00FF', v: '#F15060', k: '#141414' } as const;
+export const COLOR = { c: '#6F00FF', v: '#F15060', k: 'var(--fg)' } as const;
 const LIVE_INK = { c: 'var(--ink-cobalt)', v: 'var(--ink-vermilion)', k: 'var(--fg)' } as const;
 const ANGLE = { c: 15, v: 75, k: 45 } as const;
 const DENSE_R = { c: 1.25, v: 1.25, k: 0.85 } as const;

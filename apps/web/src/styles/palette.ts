@@ -1,12 +1,12 @@
 /** The two themes. Mirrors the `[data-theme]` blocks in tokens.css. */
 export type ThemeName = 'light' | 'dark';
 
-type Palette = { bg: string; tile: string; fg: string; fgMuted: string; yoursText: string; rivalText: string };
+type Palette = { bg: string; tile: string; fg: string; fgMuted: string; yoursText: string; rivalText: string; /** Gold as text: the accent itself on dark, a deep gold on light. */ goldText: string };
 
 /** Opaque hex for canvas code (Konva, theme-color meta) and for contrast tests. `fgMuted` is fg at 68 % flattened over bg. */
 export const PALETTE: Record<ThemeName, Palette> = {
-  light: { bg: '#DDD4FF', tile: '#EFEAFF', fg: '#171326', fgMuted: '#56516B', yoursText: '#5A00D1', rivalText: '#B0182E' },
-  dark: { bg: '#171326', tile: '#211B38', fg: '#F4F3EE', fgMuted: '#ADABAE', yoursText: '#C3A8FF', rivalText: '#FF6B7B' },
+  light: { bg: '#DDD4FF', tile: '#EFEAFF', fg: '#171326', fgMuted: '#56516B', yoursText: '#5A00D1', rivalText: '#B0182E', goldText: '#7A5800' },
+  dark: { bg: '#171326', tile: '#211B38', fg: '#F4F3EE', fgMuted: '#ADABAE', yoursText: '#C3A8FF', rivalText: '#FF6B7B', goldText: '#E0A800' },
 };
 
 const channel = (c: number): number => {
@@ -33,11 +33,16 @@ const mixHex = (a: string, b: string, t: number): string => {
   return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0').toUpperCase()}`;
 };
 
-/** A colour made for light paper, mixed toward the dark theme's text just far enough to read (4.5:1) on its canvas. */
-export const readableOnDark = (hex: string): string => {
+/** The lower of a colour's contrast on a theme's canvas and its tile, the two surfaces text sits on. */
+export const worstContrast = (hex: string, theme: ThemeName): number =>
+  Math.min(contrast(hex, PALETTE[theme].bg), contrast(hex, PALETTE[theme].tile));
+
+/** A colour made for light paper, mixed toward the dark theme's text just far enough to read (4.5:1) on both its canvas and its tile, and on the tile washed 10 % with `washedWith` (a tagline pill tinted by its division's accent). */
+export const readableOnDark = (hex: string, washedWith?: string): string => {
+  const wash = washedWith ? mixHex(PALETTE.dark.tile, washedWith, 0.1) : null;
   for (let t = 0; t <= 1; t += 0.05) {
     const c = mixHex(hex, PALETTE.dark.fg, t);
-    if (contrast(c, PALETTE.dark.bg) >= 4.5) return c;
+    if (worstContrast(c, 'dark') >= 4.5 && (!wash || contrast(c, wash) >= 4.5)) return c;
   }
   return PALETTE.dark.fg;
 };
