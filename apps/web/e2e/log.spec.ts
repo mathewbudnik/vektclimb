@@ -323,8 +323,9 @@ test.describe('scout and lock', () => {
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(moment(page).locator('[data-scout-step]')).toBeVisible({ timeout: 6000 });
     const badge = moment(page).locator('[data-tick-badge]');
-    // The badge springs in; measure once the entrance and the count-ups have settled.
-    await page.waitForTimeout(2500);
+    // The badge springs in; poll until it settles at the short-phone size.
+    await expect.poll(async () => Math.round((await badge.boundingBox())!.height)).toBe(96);
+    await page.waitForTimeout(1500); // count-ups settle before the layout reads below
     const harder = moment(page).locator('[data-scout-step]').getByRole('button', { name: 'Harder' });
     const cont = moment(page).getByRole('button', { name: 'Continue' });
     const h = (await harder.boundingBox())!;
