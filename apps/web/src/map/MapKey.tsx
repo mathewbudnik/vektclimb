@@ -1,7 +1,8 @@
 // The map's key: a small card over the map that says what each signal on this view means. Opens from the Key
-// button beside Fit; a second tap, Escape, or a tap anywhere else closes it.
+// button in the map's corner tools, to the left of them; a second tap, Escape, or a tap anywhere else closes it.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { VektGlyphContent, iconPaths } from '../design/icons';
+import { ToolButton } from './ToolButton';
 import { CITRON } from './IsoWall';
 import type { MapView } from './print';
 
@@ -92,7 +93,7 @@ export function MapKeyRows({ view }: { view: MapView }) {
 export function MapKeyPanel({ view, extra }: { view: MapView; extra?: ReactNode }) {
   return (
     <>
-      {extra && <div className="mb-3 border-b border-hair pb-3">{extra}</div>}
+      {extra != null && <div className="mb-3 border-b border-hair pb-3">{extra}</div>}
       <MapKeyRows view={view} />
     </>
   );
@@ -121,20 +122,12 @@ export function MapKey({ view, extra }: { view: MapView; extra?: ReactNode }) {
           role="dialog"
           aria-label="Map key"
           data-map-key
-          className="absolute right-0 bottom-12 z-20 flex w-[288px] flex-col rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+          className="absolute right-full bottom-0 z-20 mr-2 flex max-h-[min(70dvh,480px)] w-[min(288px,calc(100vw-5rem))] flex-col overflow-y-auto overscroll-contain rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
         >
           <MapKeyPanel view={view} extra={extra} />
         </div>
       )}
-      <button
-        type="button"
-        data-open-key
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="vekt-press h-11 px-3 text-[13px] font-medium text-fg hover:underline"
-      >
-        Key
-      </button>
+      <ToolButton icon="key" label="Key" data-open-key aria-expanded={open} onClick={() => setOpen((o) => !o)} />
     </div>
   );
 }

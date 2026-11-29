@@ -456,8 +456,9 @@ test('first of the month shows every wall open', async ({ page }) => {
   })());
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: withSets(sets) }));
   await page.goto('/?view=individual');
-  await openZones(page); // the map opens whole; the sheet waits for the Zones button
+  // The tier first: on a phone the HUD with the tier pills steps aside while the sheet is up.
   await page.getByRole('radio', { name: /Core/ }).click();
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet.getByText('December starts today, so every wall in Core is open. Send any V3 or V4 to take its wall.')).toBeVisible({ timeout: 10_000 });
   await expect(sheet.locator('[data-sheet-view]')).toHaveCSS('opacity', '1'); // the sheet has followed the load-in
@@ -621,7 +622,8 @@ test('turning the map keeps every wall drawn', async ({ page }) => {
     await expect(page.locator('[data-layer="base"] [data-zone-of]')).not.toHaveCount(0);
   }
   await expect(vp).toHaveAttribute('data-angle', '225');
-  await page.getByRole('button', { name: 'Reset map direction' }).click();
+  // Fit turns the map back to its opening angle (there is no north arrow).
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await expect(vp).toHaveAttribute('data-angle', '45');
   await expect(walls).toHaveCount(gym.walls.length);
 });
@@ -1618,20 +1620,24 @@ test.describe('individual view', () => {
   });
 
   test('switch flips to individual and back', async ({ page }) => {
-    await mockMap(page, blendLayers());
+    // With a territory, so the map has its Key: the climbers are listed in it.
+    await mockAreas(page, blendLayers(), territoryState());
     await page.goto('/');
     await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
     await page.getByRole('radio', { name: 'Individual' }).click();
     await expect(page).toHaveURL(/view=individual/);
     await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
-    const key = page.locator('[data-individual-key]');
+    await page.locator('[data-open-key]').click();
+    const key = page.locator('[data-map-key] [data-individual-key]');
     await expect(key.getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
     await expect(key).toContainText('Ada');
     await expect(key).toContainText('Bo');
+    await page.keyboard.press('Escape');
     await page.getByRole('radio', { name: 'Crew' }).click();
     await expect(page).not.toHaveURL(/view=/);
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+    await page.locator('[data-open-key]').click();
     await expect(page.locator('[data-individual-key]')).toHaveCount(0);
   });
 
@@ -1751,4 +1757,98 @@ test('the view switch is one 44 px segmented control', async ({ page }) => {
   }
   await group.getByRole('radio', { name: 'Individual' }).click();
   await expect(group.getByRole('radio', { name: 'Individual' })).toBeChecked();
+});
+
+test.describe('the HUD and the corner tools on a phone', () => {
+  const hudContent = (page: Page) => page.locator('[data-map-hud] > *').first();
+
+  for (const size of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+    test(`the HUD is at most two rows: about 96 px (${size.width}×${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mockCrew(page, ME_IN_CREW, CREW);
+      await mockAreas(page, [...areaLayers(), ...blendLayers()], crewMapState());
+      for (const url of ['/', '/?view=individual']) {
+        await page.goto(url);
+        await waitForMapReady(page);
+        if (url === '/') await expect(page.locator('[data-map-hud] [data-crew-legend]')).toBeVisible();
+        else await expect(page.getByRole('radiogroup', { name: 'Tier' })).toBeVisible();
+        const box = (await hudContent(page).boundingBox())!;
+        expect(box.height).toBeLessThanOrEqual(100);
+      }
+    });
+  }
+
+  test('Key, Fit and Sections are a stack of 44 px round buttons in the bottom-right corner', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, areaLayers(), crewMapState());
+    await page.goto('/');
+    await waitForMapReady(page);
+    const boxes = [];
+    for (const name of ['Sections', 'Key', 'Fit']) {
+      const button = page.getByRole('button', { name, exact: true });
+      await expect(button).toBeVisible();
+      const b = (await button.boundingBox())!;
+      expect(Math.abs(b.width - 44)).toBeLessThanOrEqual(1);
+      expect(Math.abs(b.height - 44)).toBeLessThanOrEqual(1);
+      expect(parseFloat(await button.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(22);
+      expect(b.x + b.width).toBeGreaterThanOrEqual(390 - 72);
+      boxes.push(b);
+    }
+    for (const b of boxes) expect(Math.abs(b.x - boxes[0]!.x)).toBeLessThanOrEqual(1);
+    const ys = [...boxes].sort((p, q) => p.y - q.y);
+    for (let i = 1; i < ys.length; i++) expect(ys[i]!.y).toBeGreaterThanOrEqual(ys[i - 1]!.y + ys[i - 1]!.height);
+  });
+
+  test('no north arrow; Fit turns the map back', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await serveGym(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.getByRole('button', { name: 'Reset map direction' })).toHaveCount(0);
+    const vp = page.locator('[data-map-viewport]');
+    await expect(vp).toHaveAttribute('data-angle', '45');
+    await vp.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(vp).toHaveAttribute('data-angle', '135');
+    await page.getByRole('button', { name: 'Fit', exact: true }).click();
+    await expect(vp).toHaveAttribute('data-angle', '45');
+    await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  });
+
+  test('the HUD steps aside while the sections sheet is open on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, areaLayers(), crewMapState());
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-map-hud]')).toBeVisible();
+    await page.getByRole('button', { name: 'Sections', exact: true }).click();
+    await expect(page.locator('[data-map-hud]')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Close sections' }).first().click();
+    await expect(page.locator('[data-map-hud]')).toBeVisible();
+  });
+
+  test('the Individual climber list is in the Key', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, blendLayers(), territoryState());
+    await page.goto('/?view=individual');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-map-hud] [data-individual-key]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Key', exact: true }).click();
+    const key = page.locator('[data-map-key]');
+    await expect(key.locator('[data-individual-key]').getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
+    await expect(key).toContainText('Ada');
+    // The card fits the map: it never runs off the top or the left.
+    const k = (await key.boundingBox())!;
+    const map = (await page.locator('[data-map-viewport]').boundingBox())!;
+    expect(k.y).toBeGreaterThanOrEqual(map.y);
+    expect(k.x).toBeGreaterThanOrEqual(0);
+    // A long list scrolls inside the card, which is capped to fit the map.
+    const cap = await key.evaluate((el) => ({ overflow: getComputedStyle(el).overflowY, max: parseFloat(getComputedStyle(el).maxHeight) }));
+    expect(cap.overflow).toBe('auto');
+    expect(cap.max).toBeLessThanOrEqual(map.height);
+  });
 });

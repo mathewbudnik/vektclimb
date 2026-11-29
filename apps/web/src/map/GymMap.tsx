@@ -1,13 +1,13 @@
 import type { Bounty, CrewMapDTO, GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
 import { endLog, playLog } from './logReaction';
 import { SPRING_S, springEase } from '../design/spring';
-import { Compass, northDeg } from './Compass';
+import { ToolButton } from './ToolButton';
 import { FloorLines } from './FloorLines';
 import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { IsoWall } from './IsoWall';
@@ -80,6 +80,10 @@ type Props = {
   crewMap?: CrewMapDTO;
   /** How far down the screen the map's own controls reach, in px from the map's top. */
   hudBottom?: number;
+  /** The screen's own tools (Sections), at the top of the corner stack above Key and Fit. */
+  tools?: ReactNode;
+  /** Shown at the top of the Key card (the Individual Map's climbers). */
+  keyExtra?: ReactNode;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -274,7 +278,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0 }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
@@ -347,7 +351,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const pending = useRef<{ view: View; angle: number; settled: boolean } | null>(null);
   const raf = useRef(0);
   const floorLive = useRef<((a: number | null) => void) | null>(null);
-  const arrowRef = useRef<SVGSVGElement>(null);
   const turnDom = useRef<{ ix: TurnIndex | null; cam: Camera | null; raf: number } | null>(null);
 
   const draw = useCallback(() => {
@@ -404,7 +407,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const paint = useCallback(
     (c: Camera, settled: boolean) => {
       if (!size) return;
-      if (arrowRef.current) arrowRef.current.style.transform = `rotate(${northDeg(c.angle)}deg)`;
       const v = viewOf(c, size);
       const d = drawn.current;
       if (settled) {
@@ -474,7 +476,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     };
   }, [payload, minK, size, top]);
 
-  const { handle, resetAngle, bind } = useCamera({
+  const { handle, bind } = useCamera({
     viewportRef,
     screen: size,
     limitsAt,
@@ -509,11 +511,8 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, a, size));
   }, [size, payload, tv, handle, reserve > 0]);
 
-  /** Glide to a view at the current angle. */
-  const glideTo = (v: View) => {
-    if (size) handle.tween(cameraOf(v, handle.get().angle, size), { duration: SPRING_S, ease: springEase });
-  };
-  const fit = () => size && glideTo(viewsFor(worldAt(payload.walls, { angle: handle.get().angle }), size, tv, reserve).fit);
+  /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
+  const fit = () => size && handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size), { duration: SPRING_S, ease: springEase });
 
   // ----- selection: lift, shadow, wash -----
 
@@ -1007,19 +1006,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           </div>
         </>
       )}
-      {!tv && <Compass angle={angle} onReset={resetAngle} arrowRef={arrowRef} />}
-      {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-end px-4 lg:px-8">
-        <span className="mr-auto hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to turn · Shift-drag to move</span>
-        {territory && <MapKey view={view} />}
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={fit}
-          className="vekt-press pointer-events-auto -mr-3 h-11 px-3 text-[13px] font-medium text-fg hover:underline"
-        >
-          Fit
-        </button>
-      </div>}
+      {!tv && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to turn · Shift-drag to move</span>}
+      {!tv && (
+        <div data-map-tools className="absolute right-3 bottom-3 flex flex-col gap-2 lg:right-8 lg:bottom-6" onPointerDown={(e) => e.stopPropagation()}>
+          {tools}
+          {territory && <MapKey view={view} extra={keyExtra} />}
+          <ToolButton icon="fit" label="Fit" onClick={fit} />
+        </div>
+      )}
     </div>
   );
 }
