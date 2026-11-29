@@ -144,3 +144,22 @@ Pinned tests: (1) in Task 3's "resize keeps the map on the focused slab", (2) in
 - [ ] **Step 3:** Implement `useWide`, `LadderSheet`, the `Board` card changes and the `Stack.tsx` layout.
 - [ ] **Step 4:** Update `stack-perf.spec.ts`: on phones "open" now means tapping `[data-see-ladder]` (sample starts, then the click), and "change" taps `[data-plane="8"] [data-hit]` inside the sheet. Run stack.spec + division-ranks (mobile + desktop), unit tests, typecheck, and perf ×2 → PASS; record the perf lines in the commit body.
 - [ ] **Step 5:** Commit `feat(stack): phones show the standings first; the stack opens from See the ladder`.
+
+---
+
+### Task 5: The floor row uses layout-pass's shared ChipRow
+
+(layout-pass committed the shared scrolling chip row in fea3c70 on `refs/heads/claude/layout-pass-75a7d1` and asked Divisions to use it. Copy the file byte-for-byte so both branches add the identical file and merge cleanly; never edit it here.)
+
+**Files:**
+- Create: `apps/web/src/design/ChipRow.tsx` — exactly `git show fea3c70:apps/web/src/design/ChipRow.tsx` (verify with `git diff --no-index` against that output: no difference).
+- Modify: `apps/web/src/screens/Stack.tsx` (`FloorPicker` only)
+- Modify: `apps/web/e2e/stack.spec.ts`
+
+**Interfaces:**
+- Consumes: `ChipRow({ label?: string; role?: AriaRole; activeIndex?: number; onKeyDown?: KeyboardEventHandler<HTMLDivElement>; className?: string; children: ReactNode })` — one div with `data-chip-row`, `overflow-x-auto`, snap, `gap-2`, 16 px edge fade only where more lies beyond, scrolls `children[activeIndex]` to the centre on mount and change.
+- `FloorPicker` renders `<ChipRow role="group" label="League floors" activeIndex={focus} className="-mx-4 mb-4 border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0 @container">` with the same chip buttons as today (`data-floor-pick`, `aria-pressed`, `title`, crest, name, your-floor dot, ≥ 44 px tall). Delete FloorPicker's own scroll effect and `row` ref.
+
+- [ ] **Step 1: e2e** in `stack.spec.ts`: `the floor row is the shared chip row` — `[role="group"][aria-label="League floors"]` has attribute `data-chip-row`; at < 640 after picking chip 8 (wait 600 ms) `[data-floor-pick="8"]` is fully inside the row's box; at ≥ 1024 the row does not overflow (existing assertions stay).
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Copy the file, change `FloorPicker`. **Step 4:** Run stack.spec + division-ranks (mobile + desktop) → PASS; typecheck.
+- [ ] **Step 5:** Commit `refactor(stack): the floor row uses the shared ChipRow (from layout-pass fea3c70)`.
