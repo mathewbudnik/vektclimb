@@ -12,10 +12,8 @@ import { type Pt, type TierName } from '../map/model';
 import { COLOR, PrintPatterns, inkFor, type Viewer } from '../map/print';
 import { placeWall } from '../map/viewWalls';
 import { DivisionCrest } from './DivisionCrest';
+import { plateOf, pt, slabSides, SLAB, VIEW, type Plate } from './plate';
 
-/** The map turned a little off square, so each slab shows two sides and the stack reads in depth. */
-const VIEW = { angle: Math.PI / 8 };
-const SLAB = 14; // plane thickness, px: each division reads as a solid slab of the gym
 const GAP = 0.27; // resting gap between planes, as a share of plate height
 const FAN = 0.36; // extra gap opened above and below the focused plane
 const FOCUS_SCALE = 1.16; // selected division grows cleanly in place (Duolingo style)
@@ -25,37 +23,6 @@ const LABEL_EM = 0.6; // generous average glyph width of the semibold labels, in
 const HIT = 44; // label hit zone height, px
 
 type Size = { w: number; h: number };
-
-/**
- * The gym's floor plate and walls at the map's own view, in unscaled local units (the plate's left
- * corner at x 0, its back corner at y 0). Walls rise above the plate's back edge by `rise`.
- */
-function plateOf(gym: GymPayload) {
-  const f = floorOf(gym);
-  const proj = project(VIEW);
-  const ring = [proj(f.x0, f.y0), proj(f.x1, f.y0), proj(f.x1, f.y1), proj(f.x0, f.y1)];
-  const xs = ring.map((p) => p[0]);
-  const ys = ring.map((p) => p[1]);
-  const [ox, oy] = [Math.min(...xs), Math.min(...ys)];
-  const world = worldAt(gym.walls, VIEW);
-  const local = (x: number, y: number): Pt => {
-    const p = proj(x, y);
-    return [p[0] - ox, p[1] - oy];
-  };
-  const corners = ring.map(([x, y]) => [x - ox, y - oy] as Pt);
-  const left = corners.reduce((a, b) => (b[0] < a[0] ? b : a));
-  return {
-    corners,
-    ox,
-    oy,
-    width: Math.max(...xs) - ox,
-    height: Math.max(...ys) - oy,
-    rise: Math.max(0, oy - world[1]),
-    leftY: left[1],
-    lines: gym.gym.floorLines,
-    local,
-  };
-}
 
 type Layout = { s: number; fs: number; colW: number; plateW: number; plateH: number; baseX: number; baseY: number; g: number; e: number };
 
@@ -209,18 +176,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers, vi
   }, [L, focus, reduced, ready, floors, n, maxFloor]);
 
   const k = L.s;
-  // The slab's visible sides, in plate units: an edge shows when its outward normal points down the screen.
-  const sides = useMemo(() => {
-    const ring = plate.corners;
-    const mid: Pt = [ring.reduce((n, p) => n + p[0], 0) / 4, ring.reduce((n, p) => n + p[1], 0) / 4];
-    return ring.flatMap((a, i) => {
-      const b = ring[(i + 1) % 4]!;
-      const nx = b[1] - a[1];
-      const ny = a[0] - b[0];
-      const out = nx * ((a[0] + b[0]) / 2 - mid[0]) + ny * ((a[1] + b[1]) / 2 - mid[1]) >= 0 ? 1 : -1;
-      return ny * out > 1e-3 ? [{ a, b, left: nx * out < -1e-3 }] : [];
-    });
-  }, [plate]);
+  const sides = useMemo(() => slabSides(plate), [plate]);
 
   // The walls exactly as the map draws them: faces, caps, the Arch's ribs and platform.
   const placed = useMemo(() => gym.walls.map((w) => placeWall(w, VIEW)).sort((a, b) => a.wall.prism.depth - b.wall.prism.depth), [gym]);
@@ -266,10 +222,8 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers, vi
   );
 }
 
-const pt = (p: Pt) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-
 type Geo = {
-  plate: ReturnType<typeof plateOf>;
+  plate: Plate;
   sides: { a: Pt; b: Pt; left: boolean }[];
   placed: ReturnType<typeof placeWall>[];
   k: number;
