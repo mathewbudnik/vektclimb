@@ -145,16 +145,6 @@ export function sectionContributions(
     .map((c) => ({ userId: c.userId, name: viewerId !== null && c.userId === viewerId ? 'You' : nameFor(c.userId, c.displayName).trim() || 'Someone', points: c.points }));
 }
 
-/** The sentence under a section's name: "Ana holds it. Your crew is within one send of taking it." */
-export function sectionLine(s: CrewSection, w: Who): Part[] {
-  // Your side is indigo; every other crew prints in its own ink, never red.
-  const paint = (id: string): Part => ({ t: subject(id, w), ...(isMine(id, w) ? { ink: 'c' as const } : { hex: readableInk(sectionInk(id, w.mine, w.sides)!) }) });
-  if (!s.holder) return parts('Nobody holds it yet.');
-  const out: (string | Part)[] = [paint(s.holder), ' holds it.'];
-  if (s.contested && s.challenger) out.push(' ', paint(s.challenger), ` ${verb(s.challenger, w, 'is', 'are')} within one send of taking it.`);
-  return parts(...out);
-}
-
 /** The Crew Map gym line: "Low Tide holds the gym in November. 8 days left." */
 export function crewGymLine(gym: CrewMapDTO['gym'], w: Who, now: number, timeZone?: string): Part[] {
   const days = daysLeftText(gym.endsAt, now, timeZone);

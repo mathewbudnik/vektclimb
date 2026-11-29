@@ -23,13 +23,19 @@
   "kv_namespaces": [{ "binding": "BLOBS", "id": "d6acdfad1fb24b59b62f71960264bac9" }],
   "durable_objects": { "bindings": [{ "name": "GYM_ROOM", "class_name": "GymRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GymRoom"] }],
+  // vektclimb.com is the public address (registered on Cloudflare); www and the old workers.dev
+  // address forward to it from apps/web/index.html. workers.dev stays on for version previews.
+  "routes": [
+    { "pattern": "vektclimb.com", "custom_domain": true },
+    { "pattern": "www.vektclimb.com", "custom_domain": true }
+  ],
   "workers_dev": true,
   "preview_urls": true,
   "triggers": { "crons": ["*/10 * * * *"] },
-  // ENVIRONMENT "preview" keeps the key-gated preview login available; set "production" at launch.
+  // ENVIRONMENT "production" hides the key-gated preview login (Google sign-in is live); "preview" brings it back.
   "vars": {
-    "ENVIRONMENT": "preview",
+    "ENVIRONMENT": "production",
     "KAYA_IMPORT_ENABLED": "false",
-    "AUTH_URL": "https://vektclimb.dailylab.workers.dev"
+    "AUTH_URL": "https://vektclimb.com"
   }
 }

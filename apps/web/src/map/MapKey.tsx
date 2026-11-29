@@ -1,7 +1,7 @@
 // The map's key: a small card over the map that says what each signal on this view means. Opens from the Key
 // button in the map's corner tools, to the left of them; a second tap, Escape, or a tap anywhere else closes it.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { VektGlyphContent, iconPaths } from '../design/icons';
+import { iconPaths } from '../design/icons';
 import { ToolButton } from './ToolButton';
 import { CITRON } from './IsoWall';
 import type { MapView } from './print';
@@ -32,9 +32,10 @@ function SwatchArt({ kind }: { kind: Swatch }) {
         <>
           <path d="M0-13a13 13 0 0 0 0 26z" fill={COBALT} />
           <path d="M0-13a13 13 0 0 1 0 26z" fill={RIVAL} />
-          <svg x={-9} y={-9} width={18} height={18} viewBox="0 0 48 48" className="vk-svg" data-surface="indigo">
-            <VektGlyphContent name="contested" />
-          </svg>
+          {/* Plain white swords: the faceted contested glyph carries a red blade, and a crew is never red. */}
+          <g transform="translate(-9 -9) scale(0.07)" fill="#fff">
+            <path d={iconPaths('sword').line} />
+          </g>
         </>
       )}
       {kind === 'badge' && (
@@ -69,7 +70,7 @@ export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: s
   crew: [
     { swatch: 'ink', title: 'Floor ink', text: 'the crew holding that section' },
     { swatch: 'badge', title: 'Badge', text: 'who holds the section, or Open' },
-    { swatch: 'swords', title: 'Two inks and swords', text: 'another crew is within one send of taking it' },
+    { swatch: 'swords', title: 'Two inks and swords', text: 'another crew is close, and sent here in the last two days' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
   ],
 };

@@ -1,4 +1,4 @@
-import type { Bounty, CrewMapDTO, GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
+import type { Bounty, CrewMapDTO, GymClimb, GymPayload, GymWall, LayerStateDTO, Pads, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -39,6 +39,7 @@ import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
+import { sectionShare } from './sectionStats';
 import type { Sides } from './territoryCopy';
 import { placeAreaLabels, type AreaLabelInput } from './areaPlacement';
 import { GYM_SHEET_FRAC, gymFreeRect, gymSheetRect } from './GymSheet';
@@ -162,6 +163,7 @@ export const FloorLayer = memo(function FloorLayer({
   areaDim,
   zoneInk,
   fills,
+  pads,
   k,
   blank,
   angle,
@@ -177,6 +179,8 @@ export const FloorLayer = memo(function FloorLayer({
   zoneInk?: Map<string, ZoneInk>;
   /** The Crew Map's section floors, by region id. */
   fills?: Record<string, FloorFill>;
+  /** The gym's traced pads, drawn on the Crew Map only (they ride with `fills`). */
+  pads?: Pads;
   /** The camera zoom, for the floor halftone. */
   k?: number;
   /** The Individual Map: zone floors are paper with a faint outline, no halftone. */
@@ -198,7 +202,7 @@ export const FloorLayer = memo(function FloorLayer({
     <>
       <Floor f={floor} at={at} />
       <FloorLines lines={lines} at={at} />
-      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} k={k} blank={blank} at={at} />
+      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} pads={pads} k={k} blank={blank} at={at} />
     </>
   );
 });
@@ -341,7 +345,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       const ink = sectionInk(sec.holder, viewer.sideId ?? null, sideNames);
       if (!ink) continue;
       const challengerInk = sec.contested ? sectionInk(sec.challenger, viewer.sideId ?? null, sideNames) : null;
-      out[sec.regionId] = challengerInk ? { ink, challengerInk } : { ink };
+      out[sec.regionId] = challengerInk ? { ink, challengerInk, share: sectionShare(sec) } : { ink };
     }
     return out;
   }, [tv, view, crewMap, viewer.sideId, sides]);
@@ -923,7 +927,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (

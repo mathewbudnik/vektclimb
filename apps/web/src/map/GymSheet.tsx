@@ -10,7 +10,8 @@ import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
-import { areaRow, areaSentence, bandHeldLine, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, sectionContributions, sectionLine, sectionStandings, type Part, type Who } from './territoryCopy';
+import { sectionStats } from './sectionStats';
+import { areaRow, areaSentence, bandHeldLine, contestedLine, crewGymLine, crewSectionRow, gymSentence, monthName, sectionContributions, sectionStandings, subject, type CrewSection, type Part, type Sides, type Who } from './territoryCopy';
 
 /** Share of a phone's height the gym and area sheets take: less than the wall sheet, so the map stays in view. */
 export const GYM_SHEET_FRAC = 0.4;
@@ -312,6 +313,43 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
   );
 }
 
+/** The top of a crew section's sheet: the two scores and the state,  a bar at the share, and what it takes to win. */
+function SectionStats({ stats, section, who, viewerSide, sides }: { stats: ReturnType<typeof sectionStats>; section: CrewSection; who: Who; viewerSide: string | null; sides: Sides }) {
+  const { holder, runnerUp, share, sentence } = stats;
+  const inkOf = (side: string) => sectionInk(side, viewerSide, sides) ?? '#8C8A84';
+  const score = (e: { side: string; score: number }) => (
+    <span style={{ color: readableInk(inkOf(e.side)) }} className="font-semibold">
+      {subject(e.side, who)} {e.score}
+    </span>
+  );
+  return (
+    <div data-section-stats className="text-[15px] leading-[1.4] tabular-nums">
+      <p data-section-scores className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0">
+          {holder && score(holder)}
+          {holder && runnerUp && (
+            <>
+              {' \u00b7 '}
+              {score(runnerUp)}
+            </>
+          )}
+        </span>
+        <span className="shrink-0 text-[13px] text-fg-muted">{holder === null ? 'Open' : section.contested ? 'Contested' : 'Held'}</span>
+      </p>
+      {holder && (
+        <div data-section-bar aria-hidden="true" className="mt-1.5 flex h-2 overflow-hidden rounded-full" style={{ background: runnerUp ? inkOf(runnerUp.side) : inkOf(holder.side) }}>
+          <span style={{ width: `${share * 100}%`, background: inkOf(holder.side) }} />
+        </div>
+      )}
+      {sentence && (
+        <p data-section-sentence className="mt-1.5">
+          <Parts parts={sentence} />
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
   const nameFor = useNameFor();
   const area = territory?.areas.find((a) => a.regionId === areaId);
@@ -322,6 +360,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
   // The Crew Map's section view; an older payload without `crewMap` falls back to the area view.
   const section = view === 'crew' ? crewMap?.sections.find((x) => x.regionId === areaId) : undefined;
   const standings = section ? sectionStandings(section, who) : [];
+  const stats = section && crewMap ? sectionStats(crewMap, section.regionId, who, perSend) : null;
   const added = section && viewer.crewed ? sectionContributions(section, viewer.sideId ?? null, viewer.userId, nameFor) : null;
   const name = section?.name ?? area?.name;
   return (
@@ -337,20 +376,17 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
         <h2 ref={heading} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
           {name ? `${sectionName(name)}, ${members.length} ${members.length === 1 ? 'wall' : 'walls'}` : 'Section'}
         </h2>
-        {section ? (
+        {!section && area && (
           <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
             <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
-              <Parts parts={sectionLine(section, who)} />
+              {view === 'individual' ? bandHeldLine(...heldOf([area])) : <Parts parts={areaSentence(area, who)} />}
             </p>
           </Enter>
-        ) : (
-          area && (
-            <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-              <p data-area-line className="text-[15px] leading-[1.4] tabular-nums">
-                {view === 'individual' ? bandHeldLine(...heldOf([area])) : <Parts parts={areaSentence(area, who)} />}
-              </p>
-            </Enter>
-          )
+        )}
+        {section && stats && (
+          <Enter reduced={reduced} className="mt-3 max-w-[46ch]">
+            <SectionStats stats={stats} section={section} who={who} viewerSide={viewer.sideId ?? null} sides={sides} />
+          </Enter>
         )}
         {standings.length > 0 && (
           <Enter reduced={reduced} className="mt-3 max-w-[46ch]">

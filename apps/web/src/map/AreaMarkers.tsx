@@ -37,6 +37,19 @@ function Sword({ ink, flip }: { ink: string; flip: boolean }) {
   );
 }
 
+const point = (cx: number, cy: number, r: number, turn: number) => `${(cx + r * Math.sin(turn * 2 * Math.PI)).toFixed(1)} ${(cy - r * Math.cos(turn * 2 * Math.PI)).toFixed(1)}`;
+
+/** The holder's slice runs from 12 o'clock clockwise for `share` of the circle; the challenger's slice is the rest. */
+function pieSlices(cx: number, cy: number, r: number, share: number, ink: string | null, challengerInk: string | null) {
+  if (ink === null || challengerInk === null) return [];
+  const slice = (from: number, to: number, color: string) => {
+    const arc = `M ${point(cx, cy, r, from)} A ${r} ${r} 0 ${to - from > 0.5 ? 1 : 0} 1 ${point(cx, cy, r, to)}`;
+    return { ink: color, arc, d: `M ${cx} ${cy} L ${arc.slice(2)} Z` };
+  };
+  const at = Math.min(0.999, Math.max(0.001, share));
+  return [slice(0, at, ink), slice(at, 1, challengerInk)];
+}
+
 export function AreaMarkers({ markers, selected, dimAll, onActivate }: { markers: PlacedBadge[]; selected: string | null; dimAll: boolean; onActivate?: (id: string) => void }) {
   const r = BADGE / 2;
   return (
@@ -49,7 +62,7 @@ export function AreaMarkers({ markers, selected, dimAll, onActivate }: { markers
         const lineY = nameY + Math.round(LINE_PX * 1.3);
         const halo = { stroke: 'var(--bg)', strokeWidth: 3.5, strokeLinejoin: 'round' as const, paintOrder: 'stroke' };
         const contested = b.line === 'Contested' && b.ink !== null && b.challengerInk !== null;
-        const k = r * 0.707;
+        const pie = pieSlices(cx, cy, r, b.share, b.ink, b.challengerInk);
         return (
           <g
             key={id}
@@ -81,12 +94,14 @@ export function AreaMarkers({ markers, selected, dimAll, onActivate }: { markers
               <circle data-badge="open" cx={cx} cy={cy} r={r - 0.5} fill="var(--bg)" stroke="var(--fg)" strokeWidth={1.5} strokeDasharray="3 3" />
             ) : contested ? (
               <>
-                {/* Split in two along the diagonal: the holder's ink on the left, the challenger's on the right. */}
+                {/* A pie from 12 o'clock, clockwise: the holder's ink for its share, the challenger's for the rest. */}
                 <circle data-badge="contested" cx={cx} cy={cy} r={r} fill={PAPER} />
-                <path d={`M ${(cx - k).toFixed(1)} ${(cy - k).toFixed(1)} A ${r} ${r} 0 0 0 ${(cx + k).toFixed(1)} ${(cy + k).toFixed(1)} Z`} fill={b.ink} fillOpacity={0.3} />
-                <path d={`M ${(cx - k).toFixed(1)} ${(cy - k).toFixed(1)} A ${r} ${r} 0 0 1 ${(cx + k).toFixed(1)} ${(cy + k).toFixed(1)} Z`} fill={b.challengerInk!} fillOpacity={0.3} />
-                <path d={`M ${(cx - k).toFixed(1)} ${(cy - k).toFixed(1)} A ${r} ${r} 0 0 0 ${(cx + k).toFixed(1)} ${(cy + k).toFixed(1)}`} fill="none" stroke={b.ink} strokeWidth={2.5} />
-                <path d={`M ${(cx - k).toFixed(1)} ${(cy - k).toFixed(1)} A ${r} ${r} 0 0 1 ${(cx + k).toFixed(1)} ${(cy + k).toFixed(1)}`} fill="none" stroke={b.challengerInk!} strokeWidth={2.5} />
+                {pie.map((p) => (
+                  <g key={p.ink}>
+                    <path d={p.d} fill={p.ink} fillOpacity={0.3} />
+                    <path d={p.arc} fill="none" stroke={p.ink} strokeWidth={2.5} />
+                  </g>
+                ))}
                 <g transform={`translate(${cx - 1} ${cy})`}>
                   <Sword ink={b.ink} flip={false} />
                 </g>

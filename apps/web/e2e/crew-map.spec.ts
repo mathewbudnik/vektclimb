@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { INKS, TvCrewsSchema, defaultInk } from '@vekt/shared';
 import { CREW, ME, ME_IN_CREW, mockCrew } from './crew.fixture';
@@ -11,8 +12,8 @@ const ARCH = 'sst-r4488';
 const OPEN = 'sst-r4490';
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-async function serve(page: Page, state = crewMapState()) {
-  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
+async function serve(page: Page, state = crewMapState(), gymBody = gymFixture) {
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymBody }));
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: areaLayers(), asOf: Date.now(), ...state })));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
 }
@@ -143,6 +144,45 @@ test.describe('Crew Map', () => {
   });
 });
 
+// Arch is Granite's (500 to Low Tide's 400). You hold Portside (350 to Driftwood's 250), so two sends take Arch, and then Portside goes to Driftwood.
+const PORTSIDE = 'sst-r4503';
+const costState = () => {
+  const state = crewMapState();
+  const std = (side: string, raw: number) => ({ side, raw, repeat: 0, adjusted: raw, held: 1 });
+  const keep = (id: string) => state.crewMap.sections.find((x) => x.regionId === id)!;
+  const sections = [
+    { ...keep(ARCH), holder: 'cA', contested: false, challenger: null, standings: [std('cA', 500), std('crew1', 400)], contributions: [] },
+    { ...keep(PORTSIDE), holder: 'crew1', contested: false, challenger: null, standings: [std('crew1', 350), std('cB', 250)], contributions: [] },
+    { ...keep(OPEN), holder: null, contested: false, challenger: null, standings: [], contributions: [] },
+  ];
+  return { ...state, crewMap: { ...state.crewMap, sections } };
+};
+
+test('a section sheet says what it takes, and what it costs', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await serve(page, costState());
+  await page.goto('/');
+  await waitForMapReady(page);
+  await badge(page, ARCH).click();
+  const stats = page.locator('[data-gym-sheet] [data-section-stats]');
+  await expect(stats.locator('[data-section-sentence]')).toContainText('2 sends takes Arch.');
+  await expect(stats.locator('[data-section-sentence]')).toContainText('Portside would go to');
+  await expect(stats.locator('[data-section-bar]')).toBeVisible();
+});
+
+test('a signed-out section sheet shows the scores and the bar, and no sentence about sends', async ({ page }) => {
+  await mockCrew(page, null);
+  await serve(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await badge(page, ARCH).click();
+  const sheet = page.locator('[data-gym-sheet]');
+  await expect(sheet.locator('[data-section-stats]')).toBeVisible();
+  await expect(sheet.locator('[data-section-bar]')).toBeVisible();
+  await expect(sheet.locator('[data-section-sentence]')).toHaveCount(0);
+  await expect(sheet).not.toContainText(/send/i);
+});
+
 test('picking a crew ink in Crew recolours that crew\'s sections for other viewers', async ({ browser, page }, info) => {
   const picked = INKS.find((i) => i.id !== defaultInk('crew1') && i.id !== defaultInk('cA'))!;
   const server = { ink: null as string | null }; // what the "server" has stored for Low Tide
@@ -203,4 +243,35 @@ test('the TV still shows the per-band crew view', async ({ page }, info) => {
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`)).toHaveAttribute('data-mood', 'held');
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]`).first()).toHaveAttribute('data-ink', 'c'); // the TV forces "mine": every held wall prints in c
+});
+
+const withPads = () => JSON.stringify({ ...gym, gym: { ...gym.gym, pads: JSON.parse(readFileSync(new URL('../../worker/data/sst-pads.json', import.meta.url), 'utf8')) } });
+
+test.describe('Pads on the Crew Map', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCrew(page, ME_IN_CREW, CREW);
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+    page.on('pageerror', (e) => errors.push(e.message));
+    (page as Page & { errors?: string[] }).errors = errors;
+  });
+
+  // The Memorial City payload has no `pads`: the fixture gym (also without any) stands in for it.
+  test('Memorial City has no pads and draws floors as before', async ({ page }) => {
+    await serve(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-floor-pad]')).toHaveCount(0);
+    await expect(page.locator('[data-floor-section]').first()).toBeAttached();
+    expect((page as Page & { errors?: string[] }).errors).toEqual([]);
+  });
+
+  test('a held section fills its traced pad, with its lip', async ({ page }) => {
+    await serve(page, crewMapState(), withPads());
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator(`[data-floor-pad="${ARCH}"]`)).toHaveCount(1);
+    await expect(page.locator('[data-floor-lip]').first()).toBeAttached();
+    expect((page as Page & { errors?: string[] }).errors).toEqual([]);
+  });
 });

@@ -16,7 +16,7 @@ describe('the map key', () => {
     expect(texts(renderToStaticMarkup(<MapKeyRows view="crew" />))).toEqual([
       'Floor ink — the crew holding that section',
       'Badge — who holds the section, or Open',
-      'Two inks and swords — another crew is within one send of taking it',
+      'Two inks and swords — another crew is close, and sent here in the last two days',
       "Yellow — what you've selected",
     ]);
     expect(texts(renderToStaticMarkup(<MapKeyRows view="individual" />))).toEqual([

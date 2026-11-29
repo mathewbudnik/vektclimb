@@ -161,6 +161,13 @@
     background: var(--bg);
     overscroll-behavior: none;
   }
+  /* Gemini's paper dot field: a faint aubergine grid on the page; tiles and sheets (bg-bg) stay plain on top of it. */
+  :root:not([data-theme="obsidian"]),
+  :root:not([data-theme="obsidian"]) body {
+    background-image: radial-gradient(circle, rgb(23 19 38 / 0.13) 1px, transparent 1.5px);
+    background-size: 22px 22px;
+    background-position: 11px 11px;
+  }
   :focus-visible {
     outline: 2px solid var(--fg);
     outline-offset: 2px;

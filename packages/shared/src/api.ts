@@ -106,6 +106,13 @@ export const BountySchema = z.object({
   youClaimed: z.enum(['full', 'share']).nullable(),
 });
 
+/** Per-gym traced pad floors, keyed by region id. `exterior` absent means the whole outline is stroked. */
+export const PadsSchema = z.record(
+  z.string(),
+  z.object({ outline: z.array(Pt).min(3), lips: z.array(z.array(Pt)).default([]), exterior: z.array(z.array(Pt)).optional() }),
+);
+export type Pads = z.infer<typeof PadsSchema>;
+
 export const GymPayloadSchema = z.object({
   gym: z.object({
     slug: z.string(),
@@ -114,6 +121,8 @@ export const GymPayloadSchema = z.object({
     config: z.object({ tierBands: z.array(TierBandSchema), atTierPoints: z.number().default(100) }),
     /** Traced floor outlines (pad edges, building edges, stairs), plan coordinates. */
     floorLines: z.array(z.array(Pt)).default([]),
+    /** Traced pad floors per region; a gym or region without one keeps the merged per-wall floor. */
+    pads: PadsSchema.optional(),
   }),
   walls: z.array(GymWallSchema),
   climbs: z.array(GymClimbSchema),

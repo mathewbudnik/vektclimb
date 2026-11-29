@@ -1,5 +1,7 @@
 # VEKT v2 Implementation Handoff (Ready for Execution)
 
+> **2026-11-29:** dark-first is dropped (owner: paper with the dot grid). The map section is superseded by docs/superpowers/specs/2026-11-29-map-gaps-design.md.
+
 > **Audience:** Autonomous / Claw coding agents continuing **Sprint 2 → Sprint 4** on `/Users/mathewbudnik/vektclimb`.  
 > **Source of Truth Visuals:** [docs/screenshots/v2-mockups/](./screenshots/v2-mockups/) (`map-crew-full-pad.png`, `map-individual-full-pad.png`, `crew-screen-roster.png`, `send-solo-helix-triad.png`).  
 > **Exact Map Geometry:** [sst-pad-geometry.json](./superpowers/specs/sst-pad-geometry.json).  

@@ -77,3 +77,9 @@ test('a badge reads aloud as a section and its state', () => {
   expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Zones 6–12', holder: 'c1' }), 'c2', sides))).toBe('Zones 6–12 section, Granite holds');
   expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Zones 4–5' }), 'c2', sides))).toBe('Zones 4–5 section, open');
 });
+test('a contested badge carries the holder\'s share, an uncontested one carries 1', () => {
+  const std = (side: string, adjusted: number) => ({ side, raw: adjusted, repeat: 0, adjusted, held: 1 });
+  const hot = section({ regionId: 'r1', holder: 'c1', contested: true, challenger: 'c2', standings: [std('c1', 300), std('c2', 100)] });
+  expect(sectionBadge(hot, 'c1', sides).share).toBe(0.75);
+  expect(sectionBadge(section({ regionId: 'r', holder: 'c2' }), 'c1', sides).share).toBe(1);
+});
