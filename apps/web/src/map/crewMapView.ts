@@ -38,8 +38,10 @@ export function sectionBadge(s: Section, viewerSide: string | null, sides: Sides
   return { initials: initials(holder!), name, holder, challenger, line: s.contested ? 'Contested' : 'holds', ink, challengerInk };
 }
 
-/** The one line under a badge's name: "Low Tide holds", "Contested" or "Open". */
-export const badgeLine = (b: SectionBadge): string => (b.line === 'holds' ? `${b.holder} holds` : b.line);
+/** The one line under a badge's name: "Low Tide holds", "Low Tide holds, contested" or "Open".
+ * A contested section still has a holder, and the legend counts it, so its line names them. */
+export const badgeLine = (b: SectionBadge): string =>
+  b.line === 'holds' ? `${b.holder} holds` : b.line === 'Contested' ? `${b.holder} holds, contested` : b.line;
 
 /** What a screen reader says for a badge: "Arch section, contested, Low Tide and Granite". */
 export const badgeAriaLabel = (b: SectionBadge): string =>

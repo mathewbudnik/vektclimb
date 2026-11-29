@@ -2,7 +2,7 @@ import type { GymPayload, GymSlug } from '@vekt/shared';
 import { TIERS } from '@vekt/shared/tiers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
@@ -24,6 +24,7 @@ import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { wallFromSearch, withoutWallParam } from '../map/wallParam';
+import { pendingWall } from '../map/pendingMarks';
 import { bandPhrase, countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
@@ -33,6 +34,7 @@ import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
+import { ToolButton } from '../map/ToolButton';
 import { readMapView, writeMapView } from '../map/mapViewStorage';
 import type { MapView } from '../map/print';
 import { TierSelector } from '../map/TierSelector';
@@ -126,17 +128,27 @@ export function MapScreen() {
   // A since-last-visit replay goes first: the sheet waits until it has ended, so the replay never plays over it.
   const router = useRouter();
   const wallParam = useRouterState({ select: (s) => wallFromSearch(s.location.search) });
-  const [heldWall, setHeldWall] = useState<string | null>(null);
+  // Held with its gym: a switch of gym before it opens drops it, so it never opens on another gym's map.
+  const [heldWall, setHeldWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
   const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
     if (!wallParam || !gym.data) return;
-    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall(wallParam);
+    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall({ gym: slug, wall: wallParam });
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
-  }, [wallParam, gym.data, router]);
+  }, [wallParam, gym.data, router, slug]);
+  // Back from sign-in with marks made signed out: reopen their wall, where the sheet lights them again.
+  const canLog = me.data?.profileComplete === true;
   useEffect(() => {
-    if (!heldWall || replayQuietFor !== slug) return;
-    setSelected(heldWall);
+    if (!canLog || !gym.data) return;
+    const kept = pendingWall(slug);
+    if (kept && gym.data.walls.some((w) => w.id === kept)) setHeldWall({ gym: slug, wall: kept });
+  }, [canLog, gym.data, slug]);
+  useEffect(() => {
+    if (!heldWall) return;
+    if (heldWall.gym !== slug) return setHeldWall(null);
+    if (replayQuietFor !== slug) return;
+    setSelected(heldWall.wall);
     setHeldWall(null);
   }, [heldWall, replayQuietFor, slug]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
@@ -390,6 +402,9 @@ export function MapScreen() {
     );
   } else {
     const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
+    // On a phone the open wall's sheet covers the lower map: its controls step aside so the strip above the sheet
+    // holds the lifted wall and its climb tile. The sections sheet does the same. The sheet's close brings them back.
+    const hudAway = (Boolean(wall) || zonesOpen) && !wide;
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
     const wallLayer = wall ? layers.find((l) => l.tier === tier && l.unit === wall.id) : undefined;
     const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
@@ -422,40 +437,38 @@ export function MapScreen() {
           bounties={view === 'individual' ? myBounties : undefined}
           view={view}
           crewMap={live.territory?.crewMap}
-          hudBottom={hudBottom}
+          hudBottom={hudAway ? 0 : hudBottom}
+          keyExtra={view === 'individual' ? <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} bare /> : undefined}
+          tools={
+            !wall && !zonesOpen && (live.territory || offline) ? (
+              <ToolButton icon="sections" label="Sections" data-open-zones onClick={() => setZonesOpen(true)} />
+            ) : undefined
+          }
         />
-        <div ref={hudRef} className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
+        <div
+          ref={hudRef}
+          data-map-hud
+          aria-hidden={hudAway || undefined}
+          className={`pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 transition-opacity duration-150 lg:px-8 lg:pt-4 ${hudAway ? 'invisible opacity-0' : ''}`}
+        >
+          {/* Two rows at most: the view switch and its one-line status, then the tier pills or the crews. */}
           <div className="flex flex-col gap-2 lg:max-w-[680px]">
+            <div className="flex items-center gap-3">
+              <div className="pointer-events-auto shrink-0">
+                <ViewSwitch view={view} onChange={setView} />
+              </div>
+              {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
+              {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId, tier)} />}
+            </div>
             {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
             {view === 'individual' && (
               <div className="pointer-events-auto">
                 <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
               </div>
             )}
-            {/* The switch and the one-line status share a row, so the map keeps the top of the screen. */}
-            <div className="flex flex-wrap items-center gap-2 pr-12">
-              <div className="pointer-events-auto">
-                <ViewSwitch view={view} onChange={setView} />
-              </div>
-              {view === 'crew' && (
-                <div className="pointer-events-auto">
-                  <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />
-                </div>
-              )}
-              {view === 'individual' && viewer.userId && (
-                <div className="pointer-events-auto">
-                  <MapHeader text={individualHeader(layers, viewer.userId, tier)} />
-                </div>
-              )}
-            </div>
             {view === 'crew' && crewMap && (
-              <div className="pointer-events-auto self-start">
+              <div className="pointer-events-auto max-w-full self-start">
                 <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
-              </div>
-            )}
-            {view === 'individual' && (
-              <div className="pointer-events-auto self-start">
-                <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} />
               </div>
             )}
           </div>
@@ -463,20 +476,6 @@ export function MapScreen() {
         </div>
         <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} onQuiet={setReplayQuietFor} />
         <AnimatePresence>
-          {!wall && !zonesOpen && (live.territory || offline) && (
-            <motion.button
-              key="zones-open"
-              type="button"
-              data-open-zones
-              onClick={() => setZonesOpen(true)}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
-              className="vekt-press absolute left-3 bottom-3 z-10 min-h-11 rounded-full border border-hair-strong bg-bg px-5 text-[15px] font-semibold lg:left-8 lg:bottom-6"
-            >
-              Sections
-            </motion.button>
-          )}
           {!wall && zonesOpen && (live.territory || offline) && (
             <GymSheet
               onClose={() => setZonesOpen(false)}

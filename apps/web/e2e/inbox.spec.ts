@@ -10,9 +10,9 @@ const FULL: Inbox = {
   unread: 2,
   items: [
     { id: 'send:1', kind: 'crew_send', at: T - 1 * H, title: 'Sam flashed V4 Purple on Arch', detail: null, wall: 'Arch' },
-    { id: 'lost:1', kind: 'wall_taken', at: T - 2 * H, title: 'Ana took Arch', detail: 'Base', wall: 'Arch' },
-    { id: 'set:1', kind: 'new_set', at: T - 30 * H, title: 'New set on Arch', detail: '3 climbs to scout', wall: 'Arch' },
-    { id: 'league:1', kind: 'league_week', at: T - 3 * 24 * H, title: 'Week ended: you finished 3rd', detail: 'Promoted to Silver' },
+    { id: 'lost:1', kind: 'wall_taken', at: T - 2 * H, title: 'Ana took Arch', detail: 'Base', wall: 'Arch', href: '/?gym=sst&wall=w-arch' },
+    { id: 'set:1', kind: 'new_set', at: T - 30 * H, title: 'New set on Arch', detail: '3 climbs to scout', wall: 'Arch', href: '/?gym=sst' },
+    { id: 'league:1', kind: 'league_week', at: T - 3 * 24 * H, title: 'Week ended: you finished 3rd', detail: 'Promoted to Silver', href: '/stack?gym=sst' },
   ],
 };
 
@@ -60,6 +60,18 @@ test.describe('Notifications inbox', () => {
     await expect(page.locator('[data-unread-dot]')).toHaveCount(0);
   });
 
+  test('a taken wall opens its wall on the map; a crew send stays a plain row', async ({ page }) => {
+    await mockInbox(page, ME, FULL);
+    await page.goto('/inbox');
+    await expect(page.locator('[data-inbox-item="crew_send"] a')).toHaveCount(0);
+    const taken = page.getByRole('link', { name: /Ana took Arch/ });
+    await expect(taken).toHaveAttribute('href', '/?gym=sst&wall=w-arch');
+    const box = await taken.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await taken.click();
+    await expect(page).not.toHaveURL(/\/inbox/);
+  });
+
   test('no unread: no dot, and opening does not post seen', async ({ page }) => {
     const state = await mockInbox(page, ME, { ...FULL, unread: 0 });
     await page.goto('/inbox');
@@ -90,5 +102,14 @@ test.describe('Notifications inbox', () => {
     await page.goto('/crew');
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect(page.locator('[data-inbox-bell]')).toHaveCount(0);
+  });
+
+  test('the list is a 720 px column on desktop and edge to edge on a phone', async ({ page }) => {
+    await mockInbox(page, ME, FULL);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/inbox');
+    expect((await page.locator('[data-inbox-list]').boundingBox())!.width).toBeLessThanOrEqual(720);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await page.locator('[data-inbox-list]').boundingBox())!.width).toBe(390);
   });
 });

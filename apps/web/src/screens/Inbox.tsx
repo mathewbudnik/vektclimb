@@ -26,8 +26,9 @@ function BackButton() {
 }
 
 function Row({ item, now }: { item: InboxItem; now: number }) {
-  return (
-    <li data-inbox-item={item.kind} className="flex min-h-14 items-start gap-3 border-b border-hair px-4 py-3 lg:px-8">
+  const router = useRouter();
+  const inner = (
+    <>
       <Icon name={KIND_ICON[item.kind]} className="mt-0.5 size-6 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-[16px] leading-[1.3] font-bold">{item.title}</p>
@@ -36,6 +37,29 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
       <time dateTime={new Date(item.at).toISOString()} className="shrink-0 pt-0.5 text-[12px] tabular-nums text-fg-muted">
         {relativeTime(item.at, now)}
       </time>
+      {item.href && <Icon name="caretDown" className="mt-0.5 size-5 shrink-0 -rotate-90 text-fg-muted" />}
+    </>
+  );
+  const row = 'flex min-h-14 items-start gap-3 px-4 py-3 lg:px-8';
+  const href = item.href;
+  return (
+    <li data-inbox-item={item.kind} className="border-b border-hair">
+      {href ? (
+        // A real link (opens in a new tab too); a plain click stays in the app.
+        <a
+          href={href}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            void router.navigate({ href });
+          }}
+          className={`vekt-press ${row}`}
+        >
+          {inner}
+        </a>
+      ) : (
+        <div className={row}>{inner}</div>
+      )}
     </li>
   );
 }
@@ -76,7 +100,7 @@ export function InboxScreen() {
     );
   else
     body = (
-      <ul data-inbox-list className="border-t border-hair">
+      <ul data-inbox-list className="border-t border-hair lg:mx-8 lg:mt-6 lg:max-w-[720px]">
         {inbox.data.items.map((i) => (
           <Row key={i.id} item={i} now={now} />
         ))}

@@ -8,6 +8,7 @@ import { useGym } from '../gym/GymContext';
 import { sentenceCase } from '../profile/copy';
 import { postCrewInk } from '../profile/api';
 import { InkPicker } from '../profile/InkPicker';
+import { ChipRow } from '../design/ChipRow';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
 import { PersonMenu } from '../safety/PersonMenu';
@@ -17,8 +18,6 @@ import { useLoadout } from '../design/useLoadout';
 import { ApiError, createCrew, joinCrew, leaveCrew, postReaction, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 import { Lede } from './Stage';
-
-const EMPTY_ROWS = 5;
 
 /** Plain text actions: underlined, no border, 44 px tall. */
 const action = 'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-40';
@@ -36,28 +35,9 @@ const MESSAGES: Record<string, string> = {
 const explain = (err: unknown) =>
   err instanceof ApiError ? (MESSAGES[err.code] ?? 'Could not save. Try again.') : 'No connection. Try again.';
 
-/** An unfilled roster: plain ruled rows where names will go. */
-function RosterSheet() {
-  return (
-    <div aria-hidden="true" className="w-full max-w-[760px]">
-      {Array.from({ length: EMPTY_ROWS }, (_, row) => (
-        <div key={row} className="h-12 border-t border-hair last:border-b lg:h-16" />
-      ))}
-    </div>
-  );
-}
-
-/** Drawing above copy on phones, copy left and drawing right from `lg`. */
+/** The empty screen: its action first, top-aligned. */
 function Empty({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid min-h-full grid-rows-[1fr_auto] gap-6 px-4 py-6 lg:grid-cols-12 lg:grid-rows-1 lg:gap-8 lg:px-8 lg:py-10">
-      <figure className="flex min-h-0 flex-col justify-center lg:order-2 lg:col-span-8 lg:col-start-5">
-        <RosterSheet />
-        <figcaption className={`${quiet} mt-3`}>No climbers yet</figcaption>
-      </figure>
-      <div className="flex flex-col justify-end gap-3 border-t border-hair pt-4 lg:order-1 lg:col-span-4 lg:border-t-0 lg:pt-0">{children}</div>
-    </div>
-  );
+  return <div className="flex flex-col gap-4 px-4 py-6 lg:max-w-[420px] lg:px-8 lg:py-10">{children}</div>;
 }
 
 function Error({ id, children }: { id: string; children: ReactNode }) {
@@ -375,12 +355,18 @@ function Joined({ crew }: { crew: CrewMine }) {
     .map((w) => w[0]?.toUpperCase() ?? '')
     .join('');
 
+  const tabs = [
+    ['overview', 'Overview'],
+    ['roster', `Roster (${crew.members.length})`],
+    ['walls', `Walls (${crew.heldWalls.length})`],
+    ['activity', `Activity (${crew.feed.length})`],
+  ] as const;
   const showRoster = tab === 'overview' || tab === 'roster';
   const showWalls = tab === 'overview' || tab === 'walls';
   const showActivity = tab === 'overview' || tab === 'activity';
 
   return (
-    <div className="grid gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
+    <div className="grid grid-cols-1 gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-4 lg:col-span-4 lg:col-start-1 lg:row-start-1">
         <header data-crew-header className="flex items-start gap-3.5">
           <div
@@ -461,30 +447,25 @@ function Joined({ crew }: { crew: CrewMine }) {
       </div>
 
       <div className="flex flex-col gap-5 lg:col-span-8 lg:col-start-5 lg:row-span-3 lg:row-start-1">
-        <nav aria-label="Crew views" className="flex gap-5 overflow-x-auto border-b border-hair">
-          {(
-            [
-              ['overview', 'Overview'],
-              ['roster', `Roster (${crew.members.length})`],
-              ['walls', `Walls (${crew.heldWalls.length})`],
-              ['activity', `Activity (${crew.feed.length})`],
-            ] as const
-          ).map(([id, label]) => {
-            const on = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-current={on ? 'page' : undefined}
-                onClick={() => setTab(id)}
-                className={`vekt-press min-h-11 shrink-0 border-b-2 pb-2 text-[14px] whitespace-nowrap ${
-                  on ? 'border-indigo font-bold text-indigo' : 'border-transparent font-medium text-fg-muted hover:text-fg'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <nav aria-label="Crew views" className="border-b border-hair">
+          <ChipRow activeIndex={tabs.findIndex(([id]) => id === tab)}>
+            {tabs.map(([id, label]) => {
+              const on = tab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  onClick={() => setTab(id)}
+                  className={`vekt-press min-h-11 shrink-0 snap-start border-b-2 px-2 pb-2 text-[14px] whitespace-nowrap ${
+                    on ? 'border-indigo font-bold text-indigo' : 'border-transparent font-medium text-fg-muted hover:text-fg'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </ChipRow>
         </nav>
 
         {showRoster && (

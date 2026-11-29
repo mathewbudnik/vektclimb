@@ -9,6 +9,8 @@ import { VektGlyph } from '../design/icons';
 import { predictPoints } from '../log/Payoff';
 import type { TickRun } from '../log/TickMoment';
 import { scoutRowLabel } from '../log/scout';
+import { LOCATION_FIX } from '../log/tickView';
+import { clearPendingMarks, pendingMarksFor, savePendingMarks } from './pendingMarks';
 import { predictLog, type Prediction } from './logReaction';
 import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useGym } from '../gym/GymContext';
@@ -282,20 +284,20 @@ const AT_GYM_MAX_AGE_MS = 10 * 60_000;
 
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
-/** Signed out or profile not done: the way in. */
-function SignInNote({ signedIn }: { signedIn: boolean }) {
+/** Signed out or profile not done: the way in. Marks made here wait through sign-in (map/pendingMarks). */
+function SignInNote({ signedIn, marked }: { signedIn: boolean; marked: boolean }) {
   return (
     <div className="flex flex-col items-start">
       <Link to="/onboarding" className={`${TEXT_ACTION} -ml-2`}>
         {signedIn ? 'Finish your profile to log' : 'Sign in to log'}
       </Link>
-      <p className="text-[13px] leading-[1.35] text-fg-muted">Marks here aren’t saved yet.</p>
+      <p className="text-[13px] leading-[1.35] text-fg-muted">{marked ? 'Your marks wait here while you sign in.' : 'Tap what you sent, then sign in.'}</p>
     </div>
   );
 }
 
-/** The last log from this sheet: points (predicted, then the server's), and how it stands. */
-type LogResult = { sends: number; points: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
+/** The last log from this sheet: the XP the server paid (none before it answers), and how it stands. */
+type LogResult = { sends: number; xp: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
 
 const STATE_TEXT: Record<LogResult['state'], string> = {
   syncing: 'syncing',
@@ -318,7 +320,7 @@ function notices(r: LogResult): { code: string; text: string }[] {
   const { accepted, rejected } = r.outcome;
   const out: { code: string; text: string }[] = [];
   if (accepted.some((a) => a.reason === 'unverified')) {
-    out.push({ code: 'unverified', text: 'Unverified location. Saved, but no territory: your phone didn’t confirm you’re at the gym.' });
+    out.push({ code: 'unverified', text: `Unverified location. Saved, but no territory: your phone didn’t confirm you’re at the gym. ${LOCATION_FIX}` });
   }
   if (accepted.some((a) => a.reason === 'outside_hours')) {
     out.push({ code: 'outside-hours', text: 'Outside hours. Saved, but no territory: it only counts while the gym is open.' });
@@ -367,6 +369,13 @@ function SheetContent({
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
   const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
   const [result, setResult] = useState<LogResult | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  // The notice leads the list: when one appears, bring the list to its top so a climber scrolled down still sees it.
+  const hasNotice = result !== null && notices(result).length > 0;
+  useEffect(() => {
+    if (hasNotice) listRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [hasNotice, reduceMotion]);
   const me = useMe();
   const nameFor = useNameFor();
   const { log } = useLogQueue();
@@ -374,6 +383,21 @@ function SheetContent({
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
   const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
   const canLog = me.data?.profileComplete === true;
+  // Signed out, the marks are kept as they change, so signing in brings them back to this wall.
+  useEffect(() => {
+    if (!me.isSuccess || canLog) return;
+    const lit = Object.fromEntries(Object.entries(marks).filter(([, m]) => m !== 'idle')) as Record<string, 'sent' | 'flash'>;
+    savePendingMarks({ gym: slug, wallId: wall.id, tier, marks: lit });
+  }, [me.isSuccess, canLog, marks, slug, wall.id, tier]);
+  // Signed in, marks kept from before sign-in come back once, if they are for this wall's climbs.
+  useEffect(() => {
+    if (!canLog) return;
+    const ids = new Set(climbs.map((c) => c.id));
+    const kept = Object.entries(pendingMarksFor(slug, wall.id, tier)).filter(([id]) => ids.has(id));
+    if (kept.length > 0) setMarks(Object.fromEntries(kept));
+    clearPendingMarks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when logging becomes possible on this sheet
+  }, [canLog]);
   const recap = useRecaps(canLog).data?.recaps.find((r) => r.wallId === wall.id);
   const features = climbs.filter((c) => c.isFeature);
   const profile = useProfile(canLog).data;
@@ -446,7 +470,7 @@ function SheetContent({
     });
     setMarks({});
     setDone((d) => new Map([...d, ...picks.map((p) => [p.climb.id, p.isFlash ? 'flash' : 'sent'] as const)]));
-    setResult({ sends: picks.length, points, state: 'syncing' });
+    setResult({ sends: picks.length, xp: 0, state: 'syncing' });
 
     // Saved to the queue at once; the position is asked for after and patched in.
     const outcome: LogOutcome = await log(
@@ -458,8 +482,8 @@ function SheetContent({
     setResult(
       outcome.status === 'synced'
         ? // The server's number replaces the prediction, quietly.
-          { sends: picks.length, points: outcome.accepted.reduce((s, a) => s + a.points, 0), state: 'saved', outcome }
-        : { sends: picks.length, points, state: outcome.status, outcome },
+          { sends: picks.length, xp: outcome.accepted.reduce((s, a) => s + (a.xp ?? 0), 0), state: 'saved', outcome }
+        : { sends: picks.length, xp: 0, state: outcome.status, outcome },
     );
   }
   /** The climbs on this sheet belong to the selected gym, so Switch changes the gym and logs nothing. */
@@ -517,7 +541,16 @@ function SheetContent({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+        {result && notices(result).length > 0 && (
+          <div role="status" data-log-notice className="border-b border-hair py-3">
+            {notices(result).map((n) => (
+              <p key={n.code} className="max-w-[44ch] text-[13px] leading-[1.35] [&+&]:mt-2">
+                {n.text}
+              </p>
+            ))}
+          </div>
+        )}
         {standIn && (
           <p data-stand-in className="mt-2 text-[15px] leading-[1.4]">
             No {label(tier)} climbs here this set. {label(standIn)} climbs count as {label(tier)}.
@@ -639,15 +672,6 @@ function SheetContent({
         )}
       </div>
 
-      {result && notices(result).length > 0 && (
-        <div role="status" data-log-notice className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
-          {notices(result).map((n) => (
-            <p key={n.code} className="max-w-[44ch] text-[13px] leading-[1.35] [&+&]:mt-2">
-              {n.text}
-            </p>
-          ))}
-        </div>
-      )}
       {wrongGym && (
         <div role="alert" data-wrong-gym className="shrink-0 border-t border-hair px-4 py-3 lg:px-6">
           <p className="text-[15px] leading-[1.4]">You&rsquo;re at {gymInfo(wrongGym.near).name}.</p>
@@ -680,10 +704,11 @@ function SheetContent({
           <span>Log{count > 0 ? ` ${count}` : ''}</span>
         </button>
         {me.isPending ? null : !canLog ? (
-          <SignInNote signedIn={Boolean(me.data)} />
+          <SignInNote signedIn={Boolean(me.data)} marked={count > 0} />
         ) : result ? (
           <p data-log-result aria-live="polite" className="flex items-baseline gap-2 text-[13px] text-fg-muted tabular-nums">
-            <span className="text-[22px] leading-none font-medium text-fg">+{result.points}</span>
+            {/* The one score name is XP; a repeat earns none, and "+0" read as nothing counted. */}
+            {result.xp > 0 && <span className="text-[22px] leading-none font-medium text-fg">+{result.xp} XP</span>}
             <span>
               {result.sends} sent, {STATE_TEXT[result.state]}
             </span>

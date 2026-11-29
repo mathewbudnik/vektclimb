@@ -1,13 +1,13 @@
 import type { Bounty, CrewMapDTO, GymClimb, GymPayload, GymWall, LayerStateDTO, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
 import { endLog, playLog } from './logReaction';
 import { SPRING_S, springEase } from '../design/spring';
-import { Compass, northDeg } from './Compass';
+import { ToolButton } from './ToolButton';
 import { FloorLines } from './FloorLines';
 import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { IsoWall } from './IsoWall';
@@ -26,12 +26,15 @@ import {
   emphasisFor,
   tierOf,
   toScreen,
+  wallReadout,
   type Box,
   type Pt,
   type TierName,
   type View,
 } from './model';
 import { freeRect, sheetRect } from './WallSheet';
+import { ClimbTile } from './ClimbTile';
+import { holdGroups, placeTile, tileRoom, tileSize } from './tilePlacement';
 import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
@@ -78,6 +81,10 @@ type Props = {
   crewMap?: CrewMapDTO;
   /** How far down the screen the map's own controls reach, in px from the map's top. */
   hudBottom?: number;
+  /** The screen's own tools (Sections), at the top of the corner stack above Key and Fit. */
+  tools?: ReactNode;
+  /** Shown at the top of the Key card (the Individual Map's climbers). */
+  keyExtra?: ReactNode;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -272,7 +279,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0 }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
@@ -345,7 +352,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const pending = useRef<{ view: View; angle: number; settled: boolean } | null>(null);
   const raf = useRef(0);
   const floorLive = useRef<((a: number | null) => void) | null>(null);
-  const arrowRef = useRef<SVGSVGElement>(null);
   const turnDom = useRef<{ ix: TurnIndex | null; cam: Camera | null; raf: number } | null>(null);
 
   const draw = useCallback(() => {
@@ -402,7 +408,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const paint = useCallback(
     (c: Camera, settled: boolean) => {
       if (!size) return;
-      if (arrowRef.current) arrowRef.current.style.transform = `rotate(${northDeg(c.angle)}deg)`;
       const v = viewOf(c, size);
       const d = drawn.current;
       if (settled) {
@@ -472,7 +477,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     };
   }, [payload, minK, size, top]);
 
-  const { handle, resetAngle, bind } = useCamera({
+  const { handle, bind } = useCamera({
     viewportRef,
     screen: size,
     limitsAt,
@@ -507,15 +512,16 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, a, size));
   }, [size, payload, tv, handle, reserve > 0]);
 
-  /** Glide to a view at the current angle. */
-  const glideTo = (v: View) => {
-    if (size) handle.tween(cameraOf(v, handle.get().angle, size), { duration: SPRING_S, ease: springEase });
-  };
-  const fit = () => size && glideTo(viewsFor(worldAt(payload.walls, { angle: handle.get().angle }), size, tv, reserve).fit);
+  /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
+  const fit = () => size && handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size), { duration: SPRING_S, ease: springEase });
 
   // ----- selection: lift, shadow, wash -----
 
   const [liftId, setLiftId] = useState<string | null>(selectedWallId);
+  // The view the map was drawn at when a wall was tapped: the tile shows once the glide draws a new one.
+  const [tileFrom, setTileFrom] = useState<View | null>(null);
+  const committedRef = useRef(committed);
+  committedRef.current = committed;
   useEffect(() => {
     if (selectedWallId) setLiftId(selectedWallId);
   }, [selectedWallId]);
@@ -597,8 +603,13 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       return;
     }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
-    const target = wall && size ? frame([wall], freeRect(size, top)) : null;
+    // Frame the wall below room for its climb tile, so the tile sits above it.
+    const free = size ? freeRect(size, top) : null;
+    const room = tv || !wall || !free ? 0 : tileRoom(holdGroups((byWall.get(wall.id) ?? []).filter(inTier)).length, free);
+    const target = wall && free ? frame([wall], [free[0], free[1] + room, free[2], free[3]]) : null;
     if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
+    // The climb tile waits for the camera to land: placed mid-glide it can flash and then not fit.
+    setTileFrom(target ? committedRef.current : null);
     // Only on selection change, or when the map first gets its size (a push link selects the wall before the
     // map has measured itself); later pans are the player's.
   }, [selectedWallId, Boolean(size)]);
@@ -717,6 +728,26 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const tag = labels.find((l) => l.id === hoverId);
     return { text: w.name, at: tag ? tag.box : null, anchor: toScreen(committed, w.iso.labelAnchor) };
   }, [hoverId, selectedWallId, tv, allWalls, labels, committed, tier, layerOf]);
+
+  // The selected wall's climbs by hold colour, in a tile over the lifted wall (walls carry no climb marks).
+  const climbTile = useMemo(() => {
+    if (tv || !selectedWallId || !committed || !size || turning || committed === tileFrom) return null;
+    const w = allWalls.find((x) => x.id === selectedWallId);
+    if (!w) return null;
+    const here = (byWall.get(w.id) ?? []).filter(inTier);
+    const groups = holdGroups(here);
+    const [bx0, by0] = toScreen(committed, [w.iso.bbox[0], w.iso.bbox[1]]);
+    const [bx1, by1] = toScreen(committed, [w.iso.bbox[2], w.iso.bbox[3]]);
+    const wallBox: Box = [bx0, by0 + LIFT_PX, bx1, by1 + LIFT_PX];
+    const label = labels.find((l) => l.id === w.id && l.mode === 'focus')?.box ?? null;
+    // The wall's focus tag moves into the tile: its readout, less the name the tile already carries.
+    const readout = wallReadout(w, tier, layerFor(w.id));
+    const line = readout.startsWith(`${w.name}, `) ? readout.slice(w.name.length + 2) : undefined;
+    const at = placeTile(wallBox, label, tileSize(groups.length, !!line), freeRect(size, top));
+    if (!at) return null;
+    const { box, stem } = at;
+    return { name: w.name, line, total: here.length, tierLabel: tier[0]! + tier.slice(1).toLowerCase(), groups, box, stem };
+  }, [tv, selectedWallId, committed, size, turning, tileFrom, allWalls, byWall, inTier, labels, tier, top, layerFor]);
 
   // ----- the log reaction -----
 
@@ -951,7 +982,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     tier={tier}
                     layer={layerFor(liftWall.id)}
                     mode="lift"
-                    selected
                     pickedClimbId={pickedClimbId}
                     flood={rx.flood.includes(liftWall.id)}
                     view={view}
@@ -961,10 +991,11 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               </g>
               </g>
             </svg>
-            <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
+            <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
+            {climbTile && <ClimbTile {...climbTile} />}
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}
@@ -979,19 +1010,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           </div>
         </>
       )}
-      {!tv && <Compass angle={angle} onReset={resetAngle} arrowRef={arrowRef} />}
-      {!tv && <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-center justify-end px-4 lg:px-8">
-        <span className="mr-auto hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to turn · Shift-drag to move</span>
-        {territory && <MapKey view={view} />}
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={fit}
-          className="vekt-press pointer-events-auto -mr-3 h-11 px-3 text-[13px] font-medium text-fg hover:underline"
-        >
-          Fit
-        </button>
-      </div>}
+      {!tv && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to turn · Shift-drag to move</span>}
+      {!tv && (
+        <div data-map-tools className="absolute right-3 bottom-3 flex flex-col gap-2 lg:right-8 lg:bottom-6" onPointerDown={(e) => e.stopPropagation()}>
+          {tools}
+          {territory && <MapKey view={view} extra={keyExtra} />}
+          <ToolButton icon="fit" label="Fit" onClick={fit} />
+        </div>
+      )}
     </div>
   );
 }

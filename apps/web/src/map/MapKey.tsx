@@ -1,7 +1,8 @@
 // The map's key: a small card over the map that says what each signal on this view means. Opens from the Key
-// button beside Fit; a second tap, Escape, or a tap anywhere else closes it.
-import { useEffect, useRef, useState } from 'react';
+// button in the map's corner tools, to the left of them; a second tap, Escape, or a tap anywhere else closes it.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { VektGlyphContent, iconPaths } from '../design/icons';
+import { ToolButton } from './ToolButton';
 import { CITRON } from './IsoWall';
 import type { MapView } from './print';
 
@@ -9,7 +10,7 @@ const COBALT = 'var(--ink-cobalt)';
 // Red is never a crew colour: the key's second ink is a palette ink (Teal).
 const RIVAL = '#00838A';
 
-type Swatch = 'ink' | 'dots' | 'swords' | 'badge' | 'pin' | 'citron' | 'trophy' | 'flash';
+type Swatch = 'ink' | 'dots' | 'swords' | 'badge' | 'citron' | 'trophy' | 'flash';
 
 /** One small picture per signal, 32 px square, drawn with the map's own inks. */
 function SwatchArt({ kind }: { kind: Swatch }) {
@@ -44,12 +45,6 @@ function SwatchArt({ kind }: { kind: Swatch }) {
           </text>
         </>
       )}
-      {kind === 'pin' && (
-        <>
-          <circle r={7} fill="var(--bg)" stroke="var(--fg)" strokeWidth={1.5} />
-          <circle r={3} fill="var(--fg)" />
-        </>
-      )}
       {kind === 'citron' && <circle r={11} fill={CITRON} />}
       {(kind === 'trophy' || kind === 'flash') && (
         <g transform="translate(-10 -10) scale(0.078)" fill="var(--indigo)">
@@ -67,7 +62,6 @@ export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: s
     { swatch: 'ink', title: 'Wall ink', text: 'who holds the wall' },
     { swatch: 'dots', title: 'Darker dots', text: 'held more strongly; it thins as the holder fades' },
     { swatch: 'swords', title: 'Two inks and swords', text: 'someone is within one send of taking it' },
-    { swatch: 'pin', title: 'Pins', text: 'the climbs, in their hold colour' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
     { swatch: 'trophy', title: 'Trophy bounty', text: 'hold the wall at Monday\'s close for extra XP' },
     { swatch: 'flash', title: 'Lightning bounty', text: 'send the marked climb for extra XP' },
@@ -76,7 +70,6 @@ export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: s
     { swatch: 'ink', title: 'Floor ink', text: 'the crew holding that section' },
     { swatch: 'badge', title: 'Badge', text: 'who holds the section, or Open' },
     { swatch: 'swords', title: 'Two inks and swords', text: 'another crew is within one send of taking it' },
-    { swatch: 'pin', title: 'Pins', text: 'the climbs, in their hold colour' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
   ],
 };
@@ -96,19 +89,38 @@ export function MapKeyRows({ view }: { view: MapView }) {
   );
 }
 
-export function MapKey({ view }: { view: MapView }) {
+/** The popover body: the optional `extra` slot on top, under a hairline, then the rows. */
+export function MapKeyPanel({ view, extra }: { view: MapView; extra?: ReactNode }) {
+  return (
+    <>
+      {extra != null && <div className="mb-3 border-b border-hair pb-3 empty:hidden">{extra}</div>}
+      <MapKeyRows view={view} />
+    </>
+  );
+}
+
+export function MapKey({ view, extra }: { view: MapView; extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  // The card grows up from the Key button: it may reach no higher than 12 px below the map's top.
+  const [room, setRoom] = useState<number>();
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = root.current;
+    const map = el?.closest('[data-map-viewport]');
+    if (el && map) setRoom(el.getBoundingClientRect().bottom - map.getBoundingClientRect().top - 12);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('pointerdown', away);
+    // Capture: the map's tool wrappers stop pointerdown from bubbling, so a bubble listener never hears them.
+    window.addEventListener('pointerdown', away, true);
     window.addEventListener('keydown', esc);
     return () => {
-      window.removeEventListener('pointerdown', away);
+      window.removeEventListener('pointerdown', away, true);
       window.removeEventListener('keydown', esc);
     };
   }, [open]);
@@ -119,20 +131,13 @@ export function MapKey({ view }: { view: MapView }) {
           role="dialog"
           aria-label="Map key"
           data-map-key
-          className="absolute right-0 bottom-12 z-20 flex w-[288px] flex-col rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+          style={room === undefined ? undefined : { maxHeight: `min(${room}px, 480px)` }}
+          className="absolute right-full bottom-0 z-20 mr-2 flex max-h-[480px] w-[min(288px,calc(100vw-5rem))] flex-col overflow-y-auto overscroll-contain rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
         >
-          <MapKeyRows view={view} />
+          <MapKeyPanel view={view} extra={extra} />
         </div>
       )}
-      <button
-        type="button"
-        data-open-key
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="vekt-press h-11 px-3 text-[13px] font-medium text-fg hover:underline"
-      >
-        Key
-      </button>
+      <ToolButton icon="key" label="Key" data-open-key aria-expanded={open} onClick={() => setOpen((o) => !o)} />
     </div>
   );
 }

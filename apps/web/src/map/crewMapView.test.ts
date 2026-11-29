@@ -69,7 +69,7 @@ test('individual header drops "· 0 contested"', () => {
 test('no crew word "zone" in any crew map copy', () => expect(JSON.stringify([crewHeader(map, null, sides), sectionBadge(fight, null, sides)])).not.toMatch(/zone(?!s? \d)/i));
 test('the line under a badge name', () => {
   expect(badgeLine(sectionBadge(section({ regionId: 'r', holder: 'c2' }), 'c1', sides))).toBe('Low Tide holds');
-  expect(badgeLine(sectionBadge(fight, 'c1', sides))).toBe('Contested');
+  expect(badgeLine(sectionBadge(fight, 'c1', sides))).toBe('Granite holds, contested');
   expect(badgeLine(sectionBadge(open, 'c1', sides))).toBe('Open');
 });
 test('a badge reads aloud as a section and its state', () => {

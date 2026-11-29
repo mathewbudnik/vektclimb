@@ -17,7 +17,7 @@ export type TickView =
       climbs: number;
       /** Null when nothing earned points. */
       points: number | null;
-      /** Null when nothing earned points, or the server didn't say. */
+      /** What the server paid in XP, sends that took no territory included. Null when none, or the server didn't say. */
       xp: number | null;
       /** Why some or all of it earned nothing, in plain words. */
       note: string | null;
@@ -38,6 +38,9 @@ const BECAUSE: Record<Exclude<LogReason, 'held'>, string> = {
   ungraded: 'the climb has no grade',
 };
 
+/** What to do about an unconfirmed location, shared with the wall sheet's notice. */
+export const LOCATION_FIX = 'To take territory, allow location for VEKT and log from inside the gym.';
+
 const ORDER: LogReason[] = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'];
 
 function noteFor(accepted: LogAccepted[]): string | null {
@@ -50,8 +53,9 @@ function noteFor(accepted: LogAccepted[]): string | null {
     return all ? 'Saved. A send this far above your tier waits a day before it takes territory.' : `${unpaid.length} held for a day before taking territory.`;
   }
   const because = BECAUSE[reason];
-  if (all) return `Saved. ${because.charAt(0).toUpperCase()}${because.slice(1)}, so ${accepted.length === 1 ? 'this doesn’t' : 'these don’t'} count for territory.`;
-  return `${unpaid.length} of ${accepted.length} didn’t count for territory: ${because}.`;
+  const fix = reason === 'unverified' ? ` ${LOCATION_FIX}` : '';
+  if (all) return `Saved. ${because.charAt(0).toUpperCase()}${because.slice(1)}, so ${accepted.length === 1 ? 'this doesn’t' : 'these don’t'} count for territory.${fix}`;
+  return `${unpaid.length} of ${accepted.length} didn’t count for territory: ${because}.${fix}`;
 }
 
 /** The predicted take line stands while the answer is pending, and only if the server counted something; queued, failed and not-counted logs show none. */
@@ -69,7 +73,8 @@ export function tickView(outcome: LogOutcome | undefined, waited: boolean, first
   if (accepted.length === 0) return { kind: 'failed' }; // every send was refused
   const paying = accepted.filter(earns);
   const points = paying.length > 0 ? paying.reduce((s, a) => s + a.points, 0) : null;
-  const xpKnown = paying.length > 0 && accepted.every((a) => a.xp !== undefined);
+  // XP is paid per new climb whether or not it took territory, so it shows whenever the server says.
+  const xpKnown = accepted.every((a) => a.xp !== undefined);
   const bounties = (outcome.bounties ?? []).map(({ kind, xp, sealed }) => ({ kind, xp, sealed }));
   // The XP tile and level bar count the bounty XP too, so they match the "Bounty!" line above them.
   const xp = xpKnown ? accepted.reduce((s, a) => s + (a.xp ?? 0), 0) + bounties.reduce((s, b) => s + b.xp, 0) : null;

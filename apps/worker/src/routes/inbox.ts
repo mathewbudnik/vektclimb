@@ -6,6 +6,7 @@ import { requirePlayer } from '../auth';
 import { inboxItems } from '../inbox/items';
 import type { Env } from '../index';
 import { gymFromQuery } from './gymParam';
+import { urlOf } from '../push/compose';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 14;
@@ -24,7 +25,12 @@ inboxRoutes.get('/', async (c) => {
   if (gym instanceof Response) return gym;
   const mine = await db.prepare('SELECT inbox_seen_at FROM players WHERE id = ?').bind(player.id).first<{ inbox_seen_at: number | null }>();
   const sourced = await inboxItems(db, player.id, { since, now, selectedGym: gym.slug, leagueGyms: 'selected', limit: MAX_ITEMS });
-  const items = sourced.map(({ gymSlug: _gym, wallId: _wall, hasTaker: _taker, ...item }) => item);
+  // `href`: where a tap opens, the same place its push would. Crew sends have nowhere better than the list.
+  const items = sourced.map((sourcedItem) => {
+    const { gymSlug, wallId: _wall, hasTaker: _taker, ...item } = sourcedItem;
+    const href = urlOf(item.kind, gymSlug, [sourcedItem]);
+    return href === '/inbox' ? item : { ...item, href };
+  });
 
   const seen = mine?.inbox_seen_at ?? 0;
   return c.json({ items, unread: items.filter((i) => i.at > seen).length });

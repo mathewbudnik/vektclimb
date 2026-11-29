@@ -79,7 +79,10 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
             Level {metrics.overallLevel} · {metrics.masteredCount} mastered
           </p>
         </div>
-        <span className="shrink-0 text-[15px] text-fg-muted tabular-nums">{metrics.totalSends} {metrics.totalSends === 1 ? 'send' : 'sends'}</span>
+        {/* Counts only sends of climbs with a style, so "0 sends" after real sends read as lost climbs. */}
+        <span data-helix-sends className="shrink-0 text-[15px] text-fg-muted tabular-nums">
+          {metrics.totalSends === 0 ? 'No styles yet' : `${metrics.totalSends} ${metrics.totalSends === 1 ? 'send' : 'sends'}`}
+        </span>
       </div>
 
       {/* Stage container: seamless on paper in Orbit, cleanly expands above TabBar in Inspect/Node */}

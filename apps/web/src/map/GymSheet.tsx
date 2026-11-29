@@ -164,7 +164,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
       <>
         <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
+            <h2 title={gymName} className="min-w-0 truncate text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
             <div className="flex shrink-0 items-start">
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">{monthName(crewMap.gym.endsAt, timeZone)}</p>
               <CloseSheet onClose={onClose} />
@@ -213,7 +213,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
     <>
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
+          <h2 title={gymName} className="min-w-0 truncate text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
           <div className="flex shrink-0 items-start">
             {territory && (
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
@@ -357,21 +357,20 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
             <ol data-section-standings aria-label="Crew standings" className="text-[15px] leading-[1.4] tabular-nums">
               <li aria-hidden="true" className="flex justify-between gap-3 text-[12px] text-fg-muted">
                 <span>Crew</span>
-                <span>Raw · Adjusted · Held</span>
+                <span>Score</span>
               </li>
               {standings.map((r) => {
                 const ink = sectionInk(r.side, viewer.sideId ?? null, sides) ?? '#8C8A84';
                 return (
                 <li key={r.side} data-standing-row={r.side} data-ink={ink} style={{ color: readableInk(ink) }} className="flex items-baseline justify-between gap-3 py-0.5 font-semibold">
                   <span className="min-w-0 truncate">{r.name}</span>
-                  <span className="shrink-0">
-                    {r.raw} · {r.adjusted} · {r.held}
-                  </span>
+                  {/* The adjusted score is the one that decides; raw points and held counts were formula, not something to act on. */}
+                  <span className="shrink-0">{r.adjusted}</span>
                 </li>
                 );
               })}
             </ol>
-            <p data-standing-note className="mt-1 text-[13px] leading-[1.4] text-fg-muted">Adjusted is raw divided by the sections a crew holds. A challenger counts the one it would win.</p>
+            <p data-standing-note className="mt-1 text-[13px] leading-[1.4] text-fg-muted">Highest score takes the section. Each section a crew already holds lowers its score here, so a small crew can still win one.</p>
           </Enter>
         )}
         {added && (

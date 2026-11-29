@@ -154,6 +154,58 @@ test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s
   await expect(sheet).toBeHidden();
 });
 
+test('a tapped wall shows its climbs in a tile above it, clear of the sheet, at any width', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const p = (await wallHitPoint(page, wall.id)) ?? (await wallPoint(page, wall.id));
+  await page.mouse.click(p.x, p.y);
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  await expect(sheet).toBeVisible();
+
+  const tile = page.locator('[data-climb-tile]');
+  await expect(tile).toBeVisible({ timeout: 6000 });
+  await expect(tile).toContainText(wall.name);
+  await expect(tile.locator('[data-hold-group]').first()).toBeVisible();
+  // Inside the map: below the gym name, above the phone sheet or left of the desk panel, and above its wall.
+  const t = (await tile.boundingBox())!;
+  const s = (await sheet.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(t.y).toBeGreaterThanOrEqual(56);
+  if (vp.width < 1024) expect(t.y + t.height).toBeLessThanOrEqual(s.y);
+  else expect(t.x + t.width).toBeLessThanOrEqual(s.x);
+  expect(t.x).toBeGreaterThanOrEqual(0);
+  expect(t.x + t.width).toBeLessThanOrEqual(vp.width);
+  // Nothing of the map's controls sits under the tile.
+  for (const b of await page.locator('[data-map-hud] .pointer-events-auto').evaluateAll((els) => els.filter((e) => getComputedStyle(e.closest('[data-map-hud]')!).visibility !== 'hidden').map((e) => e.getBoundingClientRect().toJSON()))) {
+    const apart = b.x + b.width <= t.x || t.x + t.width <= b.x || b.y + b.height <= t.y || t.y + t.height <= b.y;
+    expect(apart).toBe(true);
+  }
+
+  // Closing the sheet takes the tile away and brings the controls back.
+  await sheet.getByRole('button', { name: /close/i }).click();
+  await expect(tile).toHaveCount(0);
+  await expect(page.locator('[data-map-hud]')).toBeVisible();
+});
+
+test('with a wall open at 390, the tile carries the focus line and no floating tag overlaps it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockMap(page, blendLayers());
+  await page.goto('/?view=individual');
+  const wall = gym.walls.find((w) => w.name === 'Arch')!;
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const p = (await wallHitPoint(page, wall.id)) ?? (await wallPoint(page, wall.id));
+  await page.mouse.click(p.x, p.y);
+  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  const tile = page.locator('[data-climb-tile]');
+  await expect(tile).toBeVisible({ timeout: 6000 });
+  // The wall's state line sits in the tile, under its title.
+  await expect(tile.locator('[data-tile-line]')).toHaveText(/base \d+% \w+/);
+  // No floating callout for the selected wall: it would only sit over the tile.
+  await expect(page.locator(`[data-label][data-wall-id="${wall.id}"]`)).toHaveCount(0);
+});
+
 test('tapping a wall glides the camera to it and drops the other walls back to 32%', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
@@ -421,8 +473,9 @@ test('first of the month shows every wall open', async ({ page }) => {
   })());
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: withSets(sets) }));
   await page.goto('/?view=individual');
-  await openZones(page); // the map opens whole; the sheet waits for the Zones button
+  // The tier first: on a phone the HUD with the tier pills steps aside while the sheet is up.
   await page.getByRole('radio', { name: /Core/ }).click();
+  await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet.getByText('December starts today, so every wall in Core is open. Send any V3 or V4 to take its wall.')).toBeVisible({ timeout: 10_000 });
   await expect(sheet.locator('[data-sheet-view]')).toHaveCSS('opacity', '1'); // the sheet has followed the load-in
@@ -586,7 +639,8 @@ test('turning the map keeps every wall drawn', async ({ page }) => {
     await expect(page.locator('[data-layer="base"] [data-zone-of]')).not.toHaveCount(0);
   }
   await expect(vp).toHaveAttribute('data-angle', '225');
-  await page.getByRole('button', { name: 'Reset map direction' }).click();
+  // Fit turns the map back to its opening angle (there is no north arrow).
+  await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await expect(vp).toHaveAttribute('data-angle', '45');
   await expect(walls).toHaveCount(gym.walls.length);
 });
@@ -991,6 +1045,19 @@ test('the map opens whole; the Zones button brings up the sheet and its X closes
   await expect(sheet.locator('[data-area-row]')).toHaveCount(regionIds.length);
 });
 
+test('the sections sheet title is one line at 375', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await openZones(page);
+  const h2 = page.locator('[data-gym-sheet] h2');
+  await expect(h2).toBeVisible();
+  expect((await h2.boundingBox())!.height).toBeLessThanOrEqual(40);
+  await expect(h2).toHaveAttribute('title', gym.gym.name);
+});
+
 test('the Zones button opens the gym sheet: the sentence, one row per area, in plain type', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockAreas(page);
@@ -1210,7 +1277,7 @@ test('each section gets one badge: holder initials in their ink, the short name,
     expect(m.name).not.toMatch(/\/| more$/);
     if (m.id === BIG) expect(m).toMatchObject({ ink: inkHex(defaultInk('cA')), badge: 'held', name: 'Zones 6–12', line: 'Granite holds' });
     if (m.id === 'sst-r4500') expect(m).toMatchObject({ ink: '#6F00FF', badge: 'held', line: 'Low Tide holds' }); // your crew prints indigo
-    if (m.id === 'sst-r4488') expect(m).toMatchObject({ badge: 'contested', name: 'Arch', line: 'Contested' });
+    if (m.id === 'sst-r4488') expect(m).toMatchObject({ badge: 'contested', name: 'Arch', line: 'Low Tide holds, contested' });
     if (m.id === 'sst-r4490') expect(m).toMatchObject({ ink: null, badge: 'open', line: 'Open' });
   }
   // The whole gym carries badges only: wall numbers wait for a tapped section.
@@ -1231,8 +1298,9 @@ test('the Key button opens a card that says what the Crew Map signals mean, and 
   await page.locator('[data-open-key]').click();
   const key = page.locator('[data-map-key]');
   await expect(key).toBeVisible();
-  await expect(key.locator('[data-key-row]')).toHaveCount(5); // the Crew Map's five signals
-  for (const t of ['Floor ink', 'Badge', 'Two inks and swords', 'Pins', 'Yellow']) await expect(key).toContainText(t);
+  await expect(key.locator('[data-key-row]')).toHaveCount(4); // the Crew Map's four signals
+  for (const t of ['Floor ink', 'Badge', 'Two inks and swords', 'Yellow']) await expect(key).toContainText(t);
+  await expect(key).not.toContainText('Pins');
   await page.mouse.click(40, 300);
   await expect(key).toHaveCount(0);
 });
@@ -1582,26 +1650,33 @@ test.describe('individual view', () => {
   });
 
   test('switch flips to individual and back', async ({ page }) => {
-    await mockMap(page, blendLayers());
+    // With a territory, so the map has its Key: the climbers are listed in it.
+    await mockAreas(page, blendLayers(), territoryState());
     await page.goto('/');
     await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
     await page.getByRole('radio', { name: 'Individual' }).click();
     await expect(page).toHaveURL(/view=individual/);
     await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
-    const key = page.locator('[data-individual-key]');
+    await page.locator('[data-open-key]').click();
+    const key = page.locator('[data-map-key] [data-individual-key]');
     await expect(key.getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
     await expect(key).toContainText('Ada');
     await expect(key).toContainText('Bo');
+    await page.keyboard.press('Escape');
     await page.getByRole('radio', { name: 'Crew' }).click();
     await expect(page).not.toHaveURL(/view=/);
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
+    await page.locator('[data-open-key]').click();
     await expect(page.locator('[data-individual-key]')).toHaveCount(0);
   });
 
   test('the switch targets are at least 44px', async ({ page }) => {
     await mockMap(page, blendLayers());
     await page.goto('/');
+    // One 44 px track; each segment is the full 44 px hit area.
+    const group = await page.getByRole('radiogroup', { name: 'Map view' }).boundingBox();
+    expect(group!.height).toBeGreaterThanOrEqual(43);
     for (const name of ['Crew', 'Individual']) {
       const box = await page.getByRole('radio', { name, exact: true }).boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -1661,4 +1736,167 @@ test.describe('individual view', () => {
     await expect(wall.locator('[data-p="dense"]').first()).toBeAttached();
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
   });
+});
+
+test('the tier pills are at least 44 px tall and sit in a chip row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveGym(page);
+  await page.goto('/?view=individual');
+  await waitForMapReady(page);
+  const group = page.getByRole('radiogroup', { name: 'Tier' });
+  await expect(group).toHaveAttribute('data-chip-row', '');
+  const heights = await group.getByRole('radio').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  expect(heights).toHaveLength(4);
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+});
+
+test('on a 320 px phone the tier row scrolls and the picked tier comes into view', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await serveGym(page);
+  await page.goto('/?view=individual');
+  await waitForMapReady(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const group = page.getByRole('radiogroup', { name: 'Tier' });
+  expect(await group.evaluate((el) => el.hasAttribute('data-chip-row') && el.scrollWidth > el.clientWidth)).toBe(true);
+  const apex = group.getByRole('radio', { name: /Apex/ });
+  await apex.click();
+  await expect.poll(() => group.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect
+    .poll(async () => {
+      const b = (await apex.boundingBox())!;
+      return b.x >= 0 && b.x + b.width <= 320;
+    })
+    .toBe(true);
+});
+
+test('the view switch is one 44 px segmented control', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveGym(page);
+  await page.goto('/');
+  await waitForMapReady(page);
+  const group = page.getByRole('radiogroup', { name: 'Map view' });
+  await expect(group).not.toHaveCSS('box-shadow', 'none'); // one outlined track, not separate pills
+  const box = (await group.boundingBox())!;
+  expect(Math.abs(box.height - 44)).toBeLessThanOrEqual(1);
+  for (const r of await group.getByRole('radio').all()) {
+    const b = (await r.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(box.x);
+    expect(b.y).toBeGreaterThanOrEqual(box.y);
+    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+    expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 0.5);
+  }
+  await group.getByRole('radio', { name: 'Individual' }).click();
+  await expect(group.getByRole('radio', { name: 'Individual' })).toBeChecked();
+});
+
+test.describe('the HUD and the corner tools on a phone', () => {
+  const hudContent = (page: Page) => page.locator('[data-map-hud] > *').first();
+
+  for (const size of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+    test(`the HUD is at most two rows: about 96 px (${size.width}×${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mockCrew(page, ME_IN_CREW, CREW);
+      await mockAreas(page, [...areaLayers(), ...blendLayers()], crewMapState());
+      for (const url of ['/', '/?view=individual']) {
+        await page.goto(url);
+        await waitForMapReady(page);
+        if (url === '/') await expect(page.locator('[data-map-hud] [data-crew-legend]')).toBeVisible();
+        else await expect(page.getByRole('radiogroup', { name: 'Tier' })).toBeVisible();
+        const box = (await hudContent(page).boundingBox())!;
+        expect(box.height).toBeLessThanOrEqual(100);
+      }
+    });
+  }
+
+  test('Key, Fit and Sections are a stack of 44 px round buttons in the bottom-right corner', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, areaLayers(), crewMapState());
+    await page.goto('/');
+    await waitForMapReady(page);
+    const boxes = [];
+    for (const name of ['Sections', 'Key', 'Fit']) {
+      const button = page.getByRole('button', { name, exact: true });
+      await expect(button).toBeVisible();
+      const b = (await button.boundingBox())!;
+      expect(Math.abs(b.width - 44)).toBeLessThanOrEqual(1);
+      expect(Math.abs(b.height - 44)).toBeLessThanOrEqual(1);
+      expect(parseFloat(await button.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(22);
+      expect(b.x + b.width).toBeGreaterThanOrEqual(390 - 72);
+      boxes.push(b);
+    }
+    for (const b of boxes) expect(Math.abs(b.x - boxes[0]!.x)).toBeLessThanOrEqual(1);
+    const ys = [...boxes].sort((p, q) => p.y - q.y);
+    for (let i = 1; i < ys.length; i++) expect(ys[i]!.y).toBeGreaterThanOrEqual(ys[i - 1]!.y + ys[i - 1]!.height);
+    // The stack sits in the corner: its last button near the map's bottom edge.
+    const map = (await page.locator('[data-map-viewport]').boundingBox())!;
+    const last = ys[ys.length - 1]!;
+    expect(last.y + last.height).toBeGreaterThanOrEqual(map.y + map.height - 72);
+  });
+
+  test('the status beside the switch wraps to two lines at 320 px, never cut off', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, areaLayers(), crewMapState());
+    await page.goto('/');
+    await waitForMapReady(page);
+    const status = page.locator('[data-map-header]');
+    await expect(status).toHaveText('Low Tide holds 2 of 6 sections');
+    const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
+    expect(fit).toEqual({ w: true, h: true });
+    const row = (await status.locator('..').boundingBox())!;
+    expect(row.height).toBeLessThanOrEqual(44.5);
+  });
+
+  test('no north arrow; Fit turns the map back', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await serveGym(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.getByRole('button', { name: 'Reset map direction' })).toHaveCount(0);
+    const vp = page.locator('[data-map-viewport]');
+    await expect(vp).toHaveAttribute('data-angle', '45');
+    await vp.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(vp).toHaveAttribute('data-angle', '135');
+    await page.getByRole('button', { name: 'Fit', exact: true }).click();
+    await expect(vp).toHaveAttribute('data-angle', '45');
+    await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  });
+
+  test('the HUD steps aside while the sections sheet is open on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, areaLayers(), crewMapState());
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-map-hud]')).toBeVisible();
+    await page.getByRole('button', { name: 'Sections', exact: true }).click();
+    await expect(page.locator('[data-map-hud]')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Close sections' }).first().click();
+    await expect(page.locator('[data-map-hud]')).toBeVisible();
+  });
+
+  for (const size of [{ width: 375, height: 667 }, { width: 320, height: 568 }]) {
+    test(`the Individual climber list is in the Key (${size.width}×${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mockCrew(page, ME_IN_CREW, CREW);
+      await mockAreas(page, blendLayers(), territoryState());
+      await page.goto('/?view=individual');
+      await waitForMapReady(page);
+      await expect(page.locator('[data-map-hud] [data-individual-key]')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Key', exact: true }).click();
+      const key = page.locator('[data-map-key]');
+      await expect(key.locator('[data-individual-key]').getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
+      await expect(key).toContainText('Ada');
+      // The card fits the map: it stays below the map's top (under the title bar) and inside its left edge.
+      const k = (await key.boundingBox())!;
+      const map = (await page.locator('[data-map-viewport]').boundingBox())!;
+      expect(k.y).toBeGreaterThanOrEqual(map.y + 11);
+      expect(k.x).toBeGreaterThanOrEqual(0);
+      // A long list scrolls inside the card.
+      expect(await key.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    });
+  }
 });

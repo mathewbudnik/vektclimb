@@ -85,6 +85,56 @@ test.describe('CREW screen', () => {
     await expect.poll(() => posts).toEqual([{ targetType: 'ascent', targetId: 'as1', kind: 'RESPECT' }]);
     await expect(page.locator('[data-feed-item="as2"] [data-reaction]')).toHaveCount(0);
   });
+
+  test('in a crew at 320 px: nothing runs off the right edge', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await page.goto('/crew');
+    const leave = page.getByRole('button', { name: 'Leave', exact: true });
+    await expect(leave).toBeVisible();
+    expect((await leave.boundingBox())!.x + (await leave.boundingBox())!.width).toBeLessThanOrEqual(320);
+    const header = page.locator('[data-crew-header]');
+    expect((await header.boundingBox())!.x + (await header.boundingBox())!.width).toBeLessThanOrEqual(320);
+    // The sub-tabs scroll inside their own row instead of widening the page.
+    const nav = page.getByRole('navigation', { name: 'Crew views' });
+    expect((await nav.boundingBox())!.x + (await nav.boundingBox())!.width).toBeLessThanOrEqual(320);
+  });
+
+  test('no crew at 375×667: Start and Join are on the first screen, no placeholder lines', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await mockCrew(page, ME, null);
+    await page.goto('/crew');
+    const barTop = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!.y;
+    for (const el of [page.getByRole('button', { name: 'Create' }), page.getByLabel('Invite code')]) {
+      await expect(el).toBeVisible();
+      const box = (await el.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(barTop);
+    }
+    await expect(page.getByText('No climbers yet')).toHaveCount(0);
+  });
+
+  test('signed out at 375×667: the sign-in link is on the first screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await mockCrew(page, null);
+    await page.goto('/crew');
+    const barTop = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!.y;
+    const link = page.getByRole('link', { name: 'Sign in' });
+    await expect(link).toBeVisible();
+    const box = (await link.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(barTop);
+  });
+
+  test('in a crew: the sub-tabs are a chip row and the picked one is in view at 320', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await page.goto('/crew');
+    const nav = page.getByRole('navigation', { name: 'Crew views' });
+    await expect(nav.locator('[data-chip-row]')).toHaveCount(1);
+    const tab = nav.getByRole('button', { name: /^Activity/ });
+    await tab.click();
+    await expect.poll(async () => { const b = (await tab.boundingBox())!; return b.x + b.width; }).toBeLessThanOrEqual(320);
+  });
 });
 
 test.describe('since-last-visit replay', () => {

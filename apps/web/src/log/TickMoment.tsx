@@ -228,13 +228,13 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
       transition={{ duration: reduced ? 0.12 : 0.2 }}
       className="fixed inset-0 z-50 flex flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
     >
-      <div className="mx-auto flex min-h-0 w-full max-w-[420px] flex-1 flex-col items-center gap-6 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
+      <div className="mx-auto flex min-h-0 w-full max-w-[420px] flex-1 flex-col items-center gap-6 [@media(max-height:700px)]:gap-4 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
         <motion.div
           aria-hidden="true"
           initial={reduced ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
           animate={{ scale: 1, rotate: 0, opacity: 1 }}
           transition={{ type: 'spring', visualDuration: 0.45, bounce: 0.5 }}
-          className="size-36"
+          className="size-36 [@media(max-height:700px)]:size-24"
           data-tick-badge
         >
           <img src="/assets/sprites/vekt_marks/ticks_offset_twin.svg" alt="" className="size-full" draggable={false} />
@@ -286,11 +286,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         )}
         {(view.kind === 'queued' || synced) && (
           <div className="flex w-full gap-3" data-tick-tiles>
-            {synced?.points != null && (
-              <Tile label="Points" color="var(--indigo)" index={0} still={reduced}>
-                <CountUp to={synced.points} prefix="+" run={!reduced} />
-              </Tile>
-            )}
+            {/* One score name, XP (owner, 2026-11-28). What the log did to the wall is the take line above. */}
             {synced?.xp != null && (
               <Tile label="XP" color="#E0A800" index={1} still={reduced}>
                 <CountUp to={synced.xp} prefix="+" run={!reduced} />

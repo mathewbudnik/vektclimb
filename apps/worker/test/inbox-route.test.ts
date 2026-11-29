@@ -95,6 +95,8 @@ describe('inbox route', () => {
       ['wall_taken', 'Ana took The Arch', 'Base'],
       ['league_week', 'Week ended: you finished 3rd', 'Promoted to Silver'],
     ]);
+    // A tap opens where the push would: the taken wall, the gym's map, the league; a crew send has nowhere better.
+    expect(items.map((i) => i.href)).toEqual([undefined, '/?gym=sst', '/?gym=sst&wall=w1', '/stack?gym=sst']);
   });
 
   it('says "You lost" when nobody took the wall, and a plain send is "sent"', async () => {

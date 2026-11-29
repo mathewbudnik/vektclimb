@@ -37,6 +37,8 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
     territory: false,
     /** How long /api/log takes to answer, ms. */
     logDelayMs: 0,
+    /** /api/me answers 401: nobody is signed in. */
+    signedOut: false,
   };
   await page.route('**/api/gyms/sst', (r) => {
     if (!net.scout && !net.bounties && !net.freshArch) return r.fulfill({ contentType: 'application/json', body: fixture });
@@ -50,7 +52,7 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
   });
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: typeof layers === 'function' ? layers() : layers, asOf: 1, ...(net.territory ? territoryState() : {}) }));
   await page.route('**/api/me?gym=*', (r) =>
-    json(r, {
+    net.signedOut ? json(r, { error: 'unauthorized' }, 401) : json(r, {
       id: net.user,
       displayName: 'Moss Back',
       birthYear: 1990,
@@ -164,7 +166,7 @@ test.describe('geolocation granted at the gym', () => {
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
 
     await expect(page.locator('[data-payoff]')).toBeVisible();
-    await expect(sheet.locator('[data-log-result]')).toContainText('+200');
+    await expect(sheet.locator('[data-log-result]')).toContainText('+20 XP');
     await expect(sheet.locator('[data-log-result]')).toContainText('2 sent, saved');
     await expect(page.locator('[data-queue-banner]')).toBeHidden();
     await expect(page.locator('[data-payoff]')).toHaveCount(0); // ≤ 900 ms, then gone
@@ -191,13 +193,13 @@ test.describe('the tick moment is honest about the outcome', () => {
   test.use({ geolocation: SST, permissions: ['geolocation'] });
   const moment = (page: Page) => page.locator('[data-tick-moment]');
 
-  test('all counting: points, XP and climbs from the server', async ({ page }) => {
+  test('all counting: XP and climbs from the server; one score name, so no Points tile', async ({ page }) => {
     await mockApi(page);
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(moment(page).getByRole('heading')).toHaveText('Climbs logged!', { timeout: 6000 });
-    await expect(moment(page).locator('[data-tick-tile="Points"]')).toContainText('+200');
+    await expect(moment(page).locator('[data-tick-tile="Points"]')).toHaveCount(0);
     await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20');
     await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
     await expect(moment(page).locator('[data-tick-note]')).toHaveCount(0);
@@ -254,7 +256,7 @@ test.describe('the tick moment is honest about the outcome', () => {
     await expect(moment(page).locator('[data-tick-take]')).toHaveCount(0);
   });
 
-  test('outside hours: no points, the reason, still celebrates the log', async ({ page }) => {
+  test('outside hours: no points, the XP it paid, the reason, still celebrates the log', async ({ page }) => {
     const { net } = await mockApi(page);
     net.closed = true;
     await page.goto('/');
@@ -266,9 +268,8 @@ test.describe('the tick moment is honest about the outcome', () => {
       'Saved. The gym’s closed, so these don’t count for territory.',
     );
     await expect(moment(page).locator('[data-tick-tile="Points"]')).toHaveCount(0);
-    await expect(moment(page).locator('[data-tick-tile="XP"]')).toHaveCount(0);
-    await expect(moment(page).locator('[data-tick-level]')).toHaveCount(0);
-    await expect(moment(page)).not.toContainText('+');
+    // XP is paid per new climb whether or not it took territory.
+    await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20');
   });
 
   test('offline: saved, counts once synced, no points number', async ({ page, context }) => {
@@ -312,6 +313,27 @@ test.describe('scout and lock', () => {
     expect(votes).toEqual([{ gradeOffset: 1, styles: ['holds-crimp'] }]);
   });
 
+  test('on a 375×667 phone the scout grade row sits above Continue; a tall phone keeps the big badge', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const { net } = await mockApi(page);
+    net.scout = () => scoutState({ scouts: 1 });
+    await page.route('**/api/climbs/*/scout', (r) => json(r, { scoutNo: 2, scoutsSoFar: 2, locked: false, xp: 15 }));
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-scout-step]')).toBeVisible({ timeout: 6000 });
+    const badge = moment(page).locator('[data-tick-badge]');
+    // The badge springs in; poll until it settles at the short-phone size.
+    await expect.poll(async () => Math.round((await badge.boundingBox())!.height)).toBe(96);
+    await page.waitForTimeout(1500); // count-ups settle before the layout reads below
+    const harder = moment(page).locator('[data-scout-step]').getByRole('button', { name: 'Harder' });
+    const cont = moment(page).getByRole('button', { name: 'Continue' });
+    const h = (await harder.boundingBox())!;
+    expect(h.y + h.height).toBeLessThanOrEqual((await cont.boundingBox())!.y);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => Math.round((await badge.boundingBox())!.height)).toBe(144);
+  });
+
   test('outside hours: no scout step', async ({ page }) => {
     const { net } = await mockApi(page);
     net.scout = () => scoutState();
@@ -344,6 +366,77 @@ test.describe('scout and lock', () => {
   });
 });
 
+test('no location on the tick moment: the XP still shows, and the note says how to count next time', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/');
+  const sheet = await tapTwo(page);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  await expect(page.locator('[data-tick-moment]').locator('[data-tick-tile="XP"]')).toContainText('+20', { timeout: 6000 });
+  await expect(page.locator('[data-tick-moment]').locator('[data-tick-tile="Points"]')).toHaveCount(0);
+  await expect(page.locator('[data-tick-moment]').locator('[data-tick-note]')).toContainText('allow location for VEKT');
+});
+
+test('marks made signed out come back on their wall after signing in', async ({ page }) => {
+  const { net } = await mockApi(page);
+  net.signedOut = true;
+  await page.goto('/');
+  await loadedIn(page);
+  const wall = gym.walls.find((w) => w.name === 'Arch')!;
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  const chips = sheet.locator('button[data-state]:not([aria-label*="ungraded"])');
+  await chips.nth(0).click();
+  await chips.nth(1).click();
+  await expect(sheet).toContainText('Your marks wait here while you sign in.');
+  await expect(sheet.getByRole('link', { name: 'Sign in to log' })).toBeVisible();
+
+  // Back from sign-in: the map reopens the Arch with both marks, ready to log.
+  net.signedOut = false;
+  await page.goto('/');
+  await expect(sheet).toBeVisible({ timeout: 10_000 });
+  await expect(sheet.getByRole('button', { name: 'LOG 2' })).toBeEnabled();
+
+  // Once back, they are not kept again: the next visit opens the map whole.
+  await page.goto('/');
+  await loadedIn(page);
+  await expect(sheet).toHaveCount(0);
+});
+
+test('an unverified log\'s notice sits above the climb rows, in the list', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockApi(page);
+  await page.goto('/');
+  const sheet = await tapTwo(page);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  const notice = sheet.locator('[data-log-notice]');
+  await expect(notice).toBeVisible();
+  const row = sheet.locator('[data-climb-row]').first();
+  const [n, r] = [await notice.boundingBox(), await row.boundingBox()];
+  expect(n!.y).toBeLessThan(r!.y);
+  const sameScroller = await notice.evaluate((el, rowEl) => {
+    const scroller = (e: Element) => { for (let p = e.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p; return null; };
+    return scroller(el) !== null && scroller(el) === scroller(rowEl as Element);
+  }, await row.elementHandle());
+  expect(sameScroller).toBe(true);
+});
+
+test('an unverified notice is brought into view when the list was scrolled down', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await mockApi(page);
+  await page.goto('/');
+  const sheet = await tapTwo(page);
+  const scrolled = await sheet.locator('[data-climbs]').evaluate((ul) => {
+    for (let p = ul.parentElement; p; p = p.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { p.scrollTop = p.scrollHeight; return p.scrollTop; }
+    }
+    return -1;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  await expect(sheet.locator('[data-log-notice]')).toBeInViewport();
+});
+
 test('geolocation denied: an unverified notice, and no crash', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));
@@ -355,7 +448,11 @@ test('geolocation denied: an unverified notice, and no crash', async ({ page }) 
   await expect(page.locator('[data-payoff]')).toBeVisible();
   await expect(sheet.locator('[data-log-notice]')).toContainText('Unverified location');
   await expect(sheet.locator('[data-log-notice]')).toContainText('no territory');
-  await expect(sheet.locator('[data-log-result]')).toContainText('+0');
+  await expect(sheet.locator('[data-log-notice]')).toContainText('allow location for VEKT');
+  // No territory, so no "+0": the bar shows the XP the server still paid.
+  await expect(sheet.locator('[data-log-result]')).toContainText('+20 XP');
+  await expect(sheet.locator('[data-log-result]')).toContainText('2 sent, saved');
+  await expect(sheet.locator('[data-log-result]')).not.toContainText('+0');
   expect(posts[0]!.sends.every((s) => s.geo === null)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -574,9 +671,12 @@ const drawn = (page: Page) => page.locator('[data-layer="base"] > g').getAttribu
 /** The drawn view once it has stopped moving. */
 async function settledView(page: Page) {
   let last = '';
+  let same = 0;
   for (let i = 0; i < 40; i++) {
     const now = (await drawn(page)) ?? '';
-    if (now === last && !(await page.locator('[data-stage]').first().evaluate((el) => (el as HTMLElement).style.transform))) return now;
+    same = now === last ? same + 1 : 0;
+    // Three equal readings in a row (450 ms): one stalled frame can make two match mid-move.
+    if (same >= 2 && !(await page.locator('[data-stage]').first().evaluate((el) => (el as HTMLElement).style.transform))) return now;
     last = now;
     await page.waitForTimeout(150);
   }
@@ -585,7 +685,8 @@ async function settledView(page: Page) {
 const scaleOf = (t: string) => Number(/scale\(([\d.]+)\)/.exec(t)![1]);
 const translateOf = (t: string) => /translate\(([-\d.]+) ([-\d.]+)\)/.exec(t)!.slice(1).map(Number) as [number, number];
 
-test('two logs in quick succession leave the camera at its rest zoom', async ({ page }) => {
+// @perf: it times a second LOG into the first one's camera ride, so it runs alone, after the rest (playwright.config.ts).
+test('two logs in quick succession leave the camera at its rest zoom @perf', async ({ page }) => {
   await mockApi(page, heldByRival);
   await page.goto('/');
   const sheet = await tapTwo(page);

@@ -60,12 +60,12 @@ test.describe('Crew Map', () => {
     await expect(b).toHaveAttribute('aria-label', /section, open$/);
   });
 
-  test('a contested section badge has swords and reads Contested', async ({ page }) => {
+  test('a contested section badge has swords and names its holder', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);
     const b = badge(page, ARCH);
     await expect(b.locator('[data-badge="contested"]')).toBeAttached();
-    await expect(b.locator('[data-marker-line]')).toHaveText('Contested');
+    await expect(b.locator('[data-marker-line]')).toHaveText('Low Tide holds, contested');
     await expect(b).toHaveAttribute('aria-label', 'Arch section, contested, Low Tide and Granite');
     await expect(b).toHaveAttribute('data-badge-state', 'Contested');
   });
@@ -109,18 +109,29 @@ test.describe('Crew Map', () => {
     await waitForMapReady(page);
     await page.locator('[data-open-key]').click();
     const key = page.locator('[data-map-key]');
-    await expect(key.locator('[data-key-row]')).toHaveCount(5);
+    await expect(key.locator('[data-key-row]')).toHaveCount(4);
     await expect(key).toContainText('Floor ink');
+    await expect(key).not.toContainText('Pins');
     await expect(key).toContainText('Badge');
     await expect(key).not.toContainText('Bounty');
     await page.keyboard.press('Escape');
     await page.getByRole('radio', { name: 'Individual' }).click();
     await page.locator('[data-open-key]').click();
-    await expect(key.locator('[data-key-row]')).toHaveCount(7);
+    await expect(key.locator('[data-key-row]')).toHaveCount(6);
     await expect(key).toContainText('Wall ink');
     await expect(key).toContainText('Trophy bounty');
     await expect(key).toContainText('Lightning bounty');
     await expect(key).not.toContainText('Floor ink');
+  });
+
+  test('tapping Sections closes an open Key, so the key never covers the sheet', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await page.locator('[data-open-key]').click();
+    await expect(page.locator('[data-map-key]')).toHaveCount(1);
+    await page.locator('[data-open-zones]').click();
+    await expect(page.locator('[data-gym-sheet]')).toBeVisible();
+    await expect(page.locator('[data-map-key]')).toHaveCount(0);
   });
 
   test('the Sections button opens the gym sheet with a row per section', async ({ page }) => {

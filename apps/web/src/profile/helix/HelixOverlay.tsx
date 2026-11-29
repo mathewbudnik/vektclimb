@@ -251,7 +251,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
             <span className="size-2 shrink-0 rounded-full bg-indigo" aria-hidden="true" />
             {dayOne ? (
               <span data-day-one-hint className="truncate font-medium text-fg">
-                Send a climb to light your first style
+                Scout a climb you sent to light its style
               </span>
             ) : (
               <span ref={focalRef} data-focal-readout className="truncate font-medium text-fg tabular-nums">

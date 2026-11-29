@@ -17,8 +17,9 @@ export function levelSentence(tier: string, provisional: boolean, level: number,
   return { lead, next: `${num(xpToNext)} XP`, rest: ` to level ${level + 1}.` };
 }
 
+/** Earned style titles. "Style" keeps them apart from the card title a climber picks in Crew. */
 export function titlesLine(titles: readonly string[]): string {
-  return titles.length === 0 ? 'No titles yet. Slab I comes at 10 sends.' : `${titles.map(sentenceCase).join(', ')}.`;
+  return titles.length === 0 ? 'No style titles yet. Slab I comes at 10 sends.' : `${titles.map(sentenceCase).join(', ')}.`;
 }
 
 export const sends = (n: number) => `${n} ${n === 1 ? 'send' : 'sends'}`;

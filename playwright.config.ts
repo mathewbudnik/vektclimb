@@ -10,8 +10,8 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] },
   },
-  // @perf tests time frames with the CPU throttled, so they only mean something with nothing else running:
-  // they live in their own projects, which wait for the rest and then run one at a time.
+  // @perf tests depend on frame timing (a throttled CPU, or a tap timed into an animation), so they only mean
+  // something with nothing else running: they live in their own projects, which wait for the rest and then run one at a time.
   projects: [
     { name: 'mobile', grepInvert: /@perf/, use: { viewport: { width: 390, height: 844 } } },
     { name: 'desktop', grepInvert: /@perf/, use: { viewport: { width: 1920, height: 1080 } } },
