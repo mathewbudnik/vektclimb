@@ -5,7 +5,6 @@ import { countdown } from '@vekt/engine';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { DivisionCrest } from './DivisionCrest';
-import { useWide } from './useWide';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { zoneOf } from './model';
@@ -101,7 +100,6 @@ function shortRule(up: number, next: string | undefined, down: number, below: st
 
 export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLadder }: Props) {
   const nameFor = useNameFor();
-  const wide = useWide();
   const { floors, floor, rows, up, down, tierCounts } = board;
   const meta = divisionMeta(floor);
   const floorPop = tierCounts?.[floor];
@@ -129,7 +127,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
       >
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
           <span className="row-span-2 flex">
-            <DivisionCrest floor={floor} size={wide ? 60 : 40} animated canvasFx />
+            <DivisionCrest floor={floor} size={onLadder ? 40 : 60} animated canvasFx />
           </span>
           <div className="min-w-0 lg:row-span-2">
             <h2 className="truncate text-[22px] leading-tight font-bold lg:text-[26px]">{name}</h2>

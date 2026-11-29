@@ -385,12 +385,13 @@ test('double tap ends with the map on the last floor', async ({ page }) => {
   await ladder(page);
   await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
   // The second tap lands 50 ms after the first, mid-spring.
-  await page.evaluate(async () => {
-    const pick = (f: number) => document.querySelector<HTMLElement>(`[data-floor-pick="${f}"]`)!.click();
+  // Phones tap the slab in the sheet (its scrim covers the chips); desktop taps the chip.
+  await page.evaluate(async (narrow) => {
+    const pick = (f: number) => document.querySelector(narrow ? `[data-plane="${f}"] [data-hit]` : `[data-floor-pick="${f}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     pick(3);
     await new Promise((r) => setTimeout(r, 50));
     pick(6);
-  });
+  }, narrow(page));
   await expect.poll(() => page.locator('[data-map]').getAttribute('data-map')).toBe('6');
   await expect.poll(() => page.locator('[data-map-layer]').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
 });
@@ -401,6 +402,7 @@ test('resize keeps the map on the focused slab', async ({ page }) => {
   await ladder(page);
   await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
   // Let the intro land first (the map shows only then), so a resize the browser coalesces away can't leave it mid-spring.
+  // So this covers a resize after landing, not one during the intro (the map is invisible until it lands).
   await expect.poll(() => page.locator('[data-map-layer]').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
   const start = page.viewportSize()!;
   // Stay on the same side of the 1024 px breakpoint: crossing it swaps the layout.
@@ -423,7 +425,7 @@ for (const motion of ['full', 'reduced'] as const) {
     await page.waitForTimeout(600);
     // Gold (BASE) to Alphane (APEX): sample every frame for 1.2 s from the tap.
     const samples = await page.evaluate(
-      () =>
+      (narrow) =>
         new Promise<[number, string | null][]>((resolve) => {
           const layer = document.querySelector('[data-map-layer]')!;
           const out: [number, string | null][] = [];
@@ -433,9 +435,10 @@ for (const motion of ['full', 'reduced'] as const) {
             if (t - t0 < 1200) requestAnimationFrame(tick);
             else resolve(out);
           };
-          document.querySelector<HTMLElement>('[data-floor-pick="8"]')!.click();
+          document.querySelector(narrow ? '[data-plane="8"] [data-hit]' : '[data-floor-pick="8"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
           requestAnimationFrame(tick);
         }),
+      narrow(page),
     );
     const stale = samples.filter(([opacity, floor]) => opacity > 0.01 && floor !== '8');
     expect(stale, `stale frames: ${JSON.stringify(stale.slice(0, 5))}`).toEqual([]);
@@ -502,6 +505,17 @@ test('desktop keeps the stack beside the board at 1280', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
   await expect(page.locator('[data-see-ladder]')).toHaveCount(0);
   await expect(page.locator('figure [data-plane]')).toHaveCount(9);
+  // The board/stack divider is a hairline, not currentColor.
+  const [divider, hair] = await page.locator('[data-board]').evaluate((board) => {
+    const col = board.closest('.lg\\:border-r')!;
+    const t = document.createElement('div');
+    t.style.color = 'var(--hair)';
+    document.body.append(t);
+    const out = [getComputedStyle(col).borderRightColor, getComputedStyle(t).color];
+    t.remove();
+    return out;
+  });
+  expect(divider).toBe(hair);
   await page.waitForTimeout(800);
   const fig = (await page.locator('figure').boundingBox())!;
   const texts = await page.locator('[data-plane] text').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));

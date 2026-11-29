@@ -70,6 +70,7 @@ export function StackScreen() {
   // Phones show the standings first; the stack opens in the ladder sheet. Desktop keeps it beside the board.
   const wide = useWide();
   const [ladder, setLadder] = useState(false);
+  useEffect(() => void (wide && setLadder(false)), [wide]); // the sheet closes for good once the stack sits beside the board
   const openLadder = useCallback(() => setLadder(true), []);
   const closeLadder = useCallback(() => setLadder(false), []);
   const stack = gym.data ? (
@@ -85,7 +86,7 @@ export function StackScreen() {
       <div className="absolute inset-0 flex flex-col overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
         {wide && <figure className="relative h-[320px] shrink-0 lg:order-2 lg:col-span-7 lg:col-start-6 lg:h-auto">{stack}</figure>}
 
-        <div className="px-4 pt-4 pb-8 lg:order-1 lg:col-span-5 lg:overflow-y-auto lg:border-r lg:px-8 lg:pt-8">
+        <div className="px-4 pt-4 pb-8 lg:order-1 lg:col-span-5 lg:overflow-y-auto lg:border-r lg:border-hair lg:px-8 lg:pt-8">
           <FloorPicker floors={floors} focus={focus} mine={mine} maxFloor={maxFloor} onPick={setPicked} />
           {data ? (
             <div className={stale ? 'opacity-50 transition-opacity' : 'transition-opacity'} aria-busy={stale || undefined}>
