@@ -189,25 +189,32 @@ test.describe('Mastery Helix on phones', () => {
     // toLocaleDateString per call, so a run next to other load can spike past 50 ms. Retries absorb that.
     test.describe.configure({ retries: 2 });
 
-    test('@perf no long task over 50 ms when You opens on a phone', async ({ page }) => {
-      await mockProfile(page, ME);
-      await page.goto('/settings');
-      await page.waitForTimeout(2500);
-      await page.evaluate(() => {
-        const w = window as unknown as { __longTasks: number[] };
-        w.__longTasks = [];
-        new PerformanceObserver((list) => {
-          for (const e of list.getEntries()) w.__longTasks.push(e.duration);
-        }).observe({ type: 'longtask' });
+    for (const [who, me, profile] of [
+      ['signed in', ME, undefined],
+      ['signed out', null, undefined],
+      ['day one', ME, ZERO_PROFILE],
+    ] as const) {
+      test(`@perf no long task over 50 ms when You opens on a phone (${who})`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== 'perf-mobile', 'perf-mobile only; the root config also lists perf-desktop (3D path)');
+        await mockProfile(page, me, profile);
+        await page.goto('/settings');
+        await page.waitForTimeout(2500);
+        await page.evaluate(() => {
+          const w = window as unknown as { __longTasks: number[] };
+          w.__longTasks = [];
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) w.__longTasks.push(e.duration);
+          }).observe({ type: 'longtask' });
+        });
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        await page.locator('nav[aria-label="Main"] a[href="/profile"]').click();
+        await expect(root(page)).toBeVisible();
+        await page.waitForTimeout(4000);
+        const tasks = await page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+        expect(Math.max(0, ...tasks), `long tasks: ${tasks.map((t) => Math.round(t)).join(', ')}`).toBeLessThanOrEqual(50);
       });
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      await page.locator('nav[aria-label="Main"] a[href="/profile"]').click();
-      await expect(root(page)).toBeVisible();
-      await page.waitForTimeout(4000);
-      const tasks = await page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-      expect(Math.max(0, ...tasks), `long tasks: ${tasks.map((t) => Math.round(t)).join(', ')}`).toBeLessThanOrEqual(50);
-    });
+    }
   });
 });

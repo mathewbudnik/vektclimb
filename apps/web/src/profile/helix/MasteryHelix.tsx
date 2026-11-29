@@ -241,6 +241,8 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
 
           {drawReady && (
             <HelixOverlay
+              // Remount on a renderer swap so the old renderer's last positions never show while the new one loads.
+              key={use3d ? '3d' : 'flat'}
               ref={overlayRef}
               mastery={mastery}
               nav={nav}

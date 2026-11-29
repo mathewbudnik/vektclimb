@@ -15,7 +15,7 @@ import {
   type StyleNode,
 } from './model';
 import { flatCamera, projectFrame, projectPoint, strandRuns, type FlatCamera, type FlatView, type StrandRun } from './projection2d';
-import type { HelixNavControls } from './useHelixNav';
+import { DEFAULT_PITCH, type HelixNavControls } from './useHelixNav';
 
 type Props = {
   mastery: HelixMastery;
@@ -120,6 +120,11 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }
   const dragging = useRef(false);
   const gesture = useRef<Gesture | null>(null);
   const requestDraw = useRef<() => void>(() => {});
+
+  // Pitch dragged in 3D has no meaning here; ease back to the default so it cannot stick until Back.
+  useLayoutEffect(() => {
+    controls.targetPitch.current = DEFAULT_PITCH;
+  }, [controls.targetPitch]);
 
   const { nav } = controls;
   const orbit = nav.depth === 'orbit';
