@@ -39,6 +39,7 @@ import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
+import { sectionShare } from './sectionStats';
 import type { Sides } from './territoryCopy';
 import { placeAreaLabels, type AreaLabelInput } from './areaPlacement';
 import { GYM_SHEET_FRAC, gymFreeRect, gymSheetRect } from './GymSheet';
@@ -341,7 +342,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       const ink = sectionInk(sec.holder, viewer.sideId ?? null, sideNames);
       if (!ink) continue;
       const challengerInk = sec.contested ? sectionInk(sec.challenger, viewer.sideId ?? null, sideNames) : null;
-      out[sec.regionId] = challengerInk ? { ink, challengerInk } : { ink };
+      out[sec.regionId] = challengerInk ? { ink, challengerInk, share: sectionShare(sec) } : { ink };
     }
     return out;
   }, [tv, view, crewMap, viewer.sideId, sides]);

@@ -3,6 +3,7 @@
 import { INDIGO, defaultInk, inkHex, type CrewMapDTO, type LayerStateDTO, type TerritoryState } from '@vekt/shared';
 import { initials, markerName } from './areaMarker';
 import type { TierName } from './model';
+import { sectionShare } from './sectionStats';
 
 type Sides = TerritoryState['sides'];
 type Section = CrewMapDTO['sections'][number];
@@ -26,6 +27,8 @@ export type SectionBadge = {
   line: 'holds' | 'Contested' | 'Open';
   ink: string | null;
   challengerInk: string | null;
+  /** The holder's share of the fight: 1 unless contested. The contested badge is a pie split at it. */
+  share: number;
 };
 
 export function sectionBadge(s: Section, viewerSide: string | null, sides: Sides): SectionBadge {
@@ -34,8 +37,8 @@ export function sectionBadge(s: Section, viewerSide: string | null, sides: Sides
   const challengerInk = s.contested ? sectionInk(s.challenger, viewerSide, sides) : null;
   const holder = s.holder === null ? null : (sides[s.holder]?.name ?? 'A crew');
   const challenger = s.contested && s.challenger ? (sides[s.challenger]?.name ?? 'A crew') : null;
-  if (s.holder === null) return { initials: null, name, holder, challenger, line: 'Open', ink: null, challengerInk };
-  return { initials: initials(holder!), name, holder, challenger, line: s.contested ? 'Contested' : 'holds', ink, challengerInk };
+  if (s.holder === null) return { initials: null, name, holder, challenger, line: 'Open', ink: null, challengerInk, share: 1 };
+  return { initials: initials(holder!), name, holder, challenger, line: s.contested ? 'Contested' : 'holds', ink, challengerInk, share: s.contested ? sectionShare(s) : 1 };
 }
 
 /** The one line under a badge's name: "Low Tide holds", "Low Tide holds, contested" or "Open".

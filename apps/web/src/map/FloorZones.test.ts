@@ -5,6 +5,7 @@ import { openingAngle } from './camera';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FLOOR_OUTSET, FloorZones } from './FloorZones';
+import { blendStops } from './print';
 import { project, viewsFor, worldAt } from './geometry';
 import { toScreen, type Pt } from './model';
 import { inPolygon } from './areaPlacement';
@@ -67,7 +68,7 @@ describe('a held section floor on the Crew Map', () => {
     { id: 'a', zone: [[0, 0], [20, 0], [20, 10], [0, 10]] as Pt[], regionId: 'r1' },
     { id: 'b', zone: [[10, 0], [30, 0], [30, 10], [10, 10]] as Pt[], regionId: 'r1' },
   ];
-  const html = (fill: { ink: string; challengerInk?: string }) =>
+  const html = (fill: { ink: string; challengerInk?: string; share?: number }) =>
     renderToStaticMarkup(createElement(FloorZones, { walls, emphasis: new Map(), at: (x: number, y: number): Pt => [x, y], fills: { r1: fill } }));
 
   it('is one section group, with each wall marked once', () => {
@@ -81,6 +82,10 @@ describe('a held section floor on the Crew Map', () => {
     // The tint and outset are opaque inside one translucent group: no per-shape opacity to stack.
     expect(h).not.toMatch(/<polygon[^>]*(fill-opacity|stroke-opacity)/);
     expect(h).toMatch(/data-floor-tint="" opacity="0\.\d+"/);
+  });
+  it('a contested section blends at its share', () => {
+    const h = html({ ink: '#FFB511', challengerInk: '#00838A', share: 0.8 });
+    expect(h).toContain(`<stop offset="${blendStops(0.8)[0]}"`);
   });
   it('draws one outer edge from a mask, not an outline per wall', () => {
     const h = html({ ink: '#FFB511', challengerInk: '#00838A' });

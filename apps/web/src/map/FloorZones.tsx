@@ -13,7 +13,7 @@ const ZONE_FILL: Record<'c' | 'v' | 'both', string> = {
 };
 
 /** A section floor's ink on the Crew Map: the holder's, plus the challenger's when the section is contested. */
-export type FloorFill = { ink: string; challengerInk?: string };
+export type FloorFill = { ink: string; challengerInk?: string; share?: number };
 
 /** A section's floor is mostly hidden under its own walls: its ink also shows this far (screen px) outside the footprint. */
 export const FLOOR_OUTSET = 6;
@@ -56,7 +56,6 @@ export function FloorZones({
     const xs = filled.filter((w) => w.regionId === id).flatMap((w) => w.zone!.map(([x, y]) => at(x, y)[0]));
     return { id, x0: Math.min(...xs), x1: Math.max(...xs), fill: fills![id]! };
   });
-  const [s0, s1] = blendStops(0.5);
   // One floor per held section (per opacity, so a muted wall can still fade on its own).
   const sections = [...filled.reduce((m, w) => {
     const e = emphasis.get(w.id);
@@ -76,12 +75,15 @@ export function FloorZones({
               {[0, GRID].flatMap((x) => [0, GRID].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r={DOT * 0.6} fill={hex} />))}
             </pattern>
           ))}
-          {blends.map((b) => (
+          {blends.map((b) => {
+            const [s0, s1] = blendStops(b.fill.share ?? 0.5);
+            return (
             <linearGradient key={b.id} id={floorBlendId(b.id)} gradientUnits="userSpaceOnUse" x1={b.x0} y1={0} x2={b.x1} y2={0}>
               <stop offset={s0} stopColor={b.fill.ink} />
               <stop offset={s1} stopColor={b.fill.challengerInk} />
             </linearGradient>
-          ))}
+            );
+          })}
         </defs>
       )}
       {sections.map(({ key, id, fill: f, ws, opacity }) => {

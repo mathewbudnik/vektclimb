@@ -70,7 +70,7 @@ export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: s
   crew: [
     { swatch: 'ink', title: 'Floor ink', text: 'the crew holding that section' },
     { swatch: 'badge', title: 'Badge', text: 'who holds the section, or Open' },
-    { swatch: 'swords', title: 'Two inks and swords', text: 'another crew is within one send of taking it' },
+    { swatch: 'swords', title: 'Two inks and swords', text: 'another crew is close, and sent here in the last two days' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
   ],
 };
