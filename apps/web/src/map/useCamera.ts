@@ -254,9 +254,6 @@ export function useCamera(options: Options) {
     handle.tween(clampNow({ ...cam.current, angle: base + (e.key === 'ArrowRight' ? SNAP : -SNAP) }), { duration: SNAP_MS, ease: 'power2.inOut' });
   };
 
-  /** The compass: back to the opening angle. */
-  const resetAngle = () => handle.tween(clampNow({ ...cam.current, angle: o.current.home }), { duration: SNAP_MS, ease: 'power2.inOut' });
-
   // The wheel listener registers once (it must be non-passive, so it can't be a React prop). Its
   // settle timer survives re-renders, so a render mid-zoom can't cancel the commit.
   const wheelIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -287,5 +284,5 @@ export function useCamera(options: Options) {
   // Nothing moves after unmount.
   useEffect(() => stop, []);
 
-  return { handle, resetAngle, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
+  return { handle, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
 }

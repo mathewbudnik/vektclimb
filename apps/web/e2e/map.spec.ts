@@ -1798,6 +1798,24 @@ test.describe('the HUD and the corner tools on a phone', () => {
     for (const b of boxes) expect(Math.abs(b.x - boxes[0]!.x)).toBeLessThanOrEqual(1);
     const ys = [...boxes].sort((p, q) => p.y - q.y);
     for (let i = 1; i < ys.length; i++) expect(ys[i]!.y).toBeGreaterThanOrEqual(ys[i - 1]!.y + ys[i - 1]!.height);
+    // The stack sits in the corner: its last button near the map's bottom edge.
+    const map = (await page.locator('[data-map-viewport]').boundingBox())!;
+    const last = ys[ys.length - 1]!;
+    expect(last.y + last.height).toBeGreaterThanOrEqual(map.y + map.height - 72);
+  });
+
+  test('the status beside the switch wraps to two lines at 320 px, never cut off', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, areaLayers(), crewMapState());
+    await page.goto('/');
+    await waitForMapReady(page);
+    const status = page.locator('[data-map-header]');
+    await expect(status).toHaveText('Low Tide holds 2 of 6 sections');
+    const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
+    expect(fit).toEqual({ w: true, h: true });
+    const row = (await status.locator('..').boundingBox())!;
+    expect(row.height).toBeLessThanOrEqual(44.5);
   });
 
   test('no north arrow; Fit turns the map back', async ({ page }) => {
@@ -1830,25 +1848,25 @@ test.describe('the HUD and the corner tools on a phone', () => {
     await expect(page.locator('[data-map-hud]')).toBeVisible();
   });
 
-  test('the Individual climber list is in the Key', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 667 });
-    await mockCrew(page, ME_IN_CREW, CREW);
-    await mockAreas(page, blendLayers(), territoryState());
-    await page.goto('/?view=individual');
-    await waitForMapReady(page);
-    await expect(page.locator('[data-map-hud] [data-individual-key]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Key', exact: true }).click();
-    const key = page.locator('[data-map-key]');
-    await expect(key.locator('[data-individual-key]').getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
-    await expect(key).toContainText('Ada');
-    // The card fits the map: it never runs off the top or the left.
-    const k = (await key.boundingBox())!;
-    const map = (await page.locator('[data-map-viewport]').boundingBox())!;
-    expect(k.y).toBeGreaterThanOrEqual(map.y);
-    expect(k.x).toBeGreaterThanOrEqual(0);
-    // A long list scrolls inside the card, which is capped to fit the map.
-    const cap = await key.evaluate((el) => ({ overflow: getComputedStyle(el).overflowY, max: parseFloat(getComputedStyle(el).maxHeight) }));
-    expect(cap.overflow).toBe('auto');
-    expect(cap.max).toBeLessThanOrEqual(map.height);
-  });
+  for (const size of [{ width: 375, height: 667 }, { width: 320, height: 568 }]) {
+    test(`the Individual climber list is in the Key (${size.width}×${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mockCrew(page, ME_IN_CREW, CREW);
+      await mockAreas(page, blendLayers(), territoryState());
+      await page.goto('/?view=individual');
+      await waitForMapReady(page);
+      await expect(page.locator('[data-map-hud] [data-individual-key]')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Key', exact: true }).click();
+      const key = page.locator('[data-map-key]');
+      await expect(key.locator('[data-individual-key]').getByRole('list', { name: 'Climbers on this tier' })).toBeVisible();
+      await expect(key).toContainText('Ada');
+      // The card fits the map: it stays below the map's top (under the title bar) and inside its left edge.
+      const k = (await key.boundingBox())!;
+      const map = (await page.locator('[data-map-viewport]').boundingBox())!;
+      expect(k.y).toBeGreaterThanOrEqual(map.y + 11);
+      expect(k.x).toBeGreaterThanOrEqual(0);
+      // A long list scrolls inside the card.
+      expect(await key.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    });
+  }
 });

@@ -1,6 +1,6 @@
 // The map's key: a small card over the map that says what each signal on this view means. Opens from the Key
 // button in the map's corner tools, to the left of them; a second tap, Escape, or a tap anywhere else closes it.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { VektGlyphContent, iconPaths } from '../design/icons';
 import { ToolButton } from './ToolButton';
 import { CITRON } from './IsoWall';
@@ -102,6 +102,14 @@ export function MapKeyPanel({ view, extra }: { view: MapView; extra?: ReactNode 
 export function MapKey({ view, extra }: { view: MapView; extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  // The card grows up from the Key button: it may reach no higher than 12 px below the map's top.
+  const [room, setRoom] = useState<number>();
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = root.current;
+    const map = el?.closest('[data-map-viewport]');
+    if (el && map) setRoom(el.getBoundingClientRect().bottom - map.getBoundingClientRect().top - 12);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
@@ -122,7 +130,8 @@ export function MapKey({ view, extra }: { view: MapView; extra?: ReactNode }) {
           role="dialog"
           aria-label="Map key"
           data-map-key
-          className="absolute right-full bottom-0 z-20 mr-2 flex max-h-[min(70dvh,480px)] w-[min(288px,calc(100vw-5rem))] flex-col overflow-y-auto overscroll-contain rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+          style={room === undefined ? undefined : { maxHeight: `min(${room}px, 480px)` }}
+          className="absolute right-full bottom-0 z-20 mr-2 flex max-h-[480px] w-[min(288px,calc(100vw-5rem))] flex-col overflow-y-auto overscroll-contain rounded-xl border border-hair-strong bg-bg p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
         >
           <MapKeyPanel view={view} extra={extra} />
         </div>
