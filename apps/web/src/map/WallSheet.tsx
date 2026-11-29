@@ -369,6 +369,13 @@ function SheetContent({
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
   const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
   const [result, setResult] = useState<LogResult | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  // The notice leads the list: when one appears, bring the list to its top so a climber scrolled down still sees it.
+  const hasNotice = result !== null && notices(result).length > 0;
+  useEffect(() => {
+    if (hasNotice) listRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [hasNotice, reduceMotion]);
   const me = useMe();
   const nameFor = useNameFor();
   const { log } = useLogQueue();
@@ -534,7 +541,7 @@ function SheetContent({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
         {result && notices(result).length > 0 && (
           <div role="status" data-log-notice className="border-b border-hair py-3">
             {notices(result).map((n) => (

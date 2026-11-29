@@ -124,6 +124,16 @@ test.describe('Crew Map', () => {
     await expect(key).not.toContainText('Floor ink');
   });
 
+  test('tapping Sections closes an open Key, so the key never covers the sheet', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await page.locator('[data-open-key]').click();
+    await expect(page.locator('[data-map-key]')).toHaveCount(1);
+    await page.locator('[data-open-zones]').click();
+    await expect(page.locator('[data-gym-sheet]')).toBeVisible();
+    await expect(page.locator('[data-map-key]')).toHaveCount(0);
+  });
+
   test('the Sections button opens the gym sheet with a row per section', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);

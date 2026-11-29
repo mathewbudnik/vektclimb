@@ -266,6 +266,34 @@ test.describe('first step picks the gym', () => {
     expect(covered).toBe(true);
   });
 
+  test('the gym step has a Close that goes to the map', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await mockApi(page);
+    await page.goto('/onboarding');
+    const close = page.getByRole('link', { name: 'Close' });
+    await expect(close).toBeVisible();
+    const box = await close.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await close.click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('at 1280 the profile step keeps Save under the form, not at the screen bottom; a phone pins it', async ({ page }) => {
+    const s = await mockApi(page);
+    Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: null });
+    await page.addInitScript(() => localStorage.setItem('vekt.gym', 'sst'));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/onboarding');
+    const save = page.getByRole('button', { name: 'Save' });
+    const field = await page.getByLabel('Birth year').boundingBox();
+    const wide = await save.boundingBox();
+    expect(wide!.y - (field!.y + field!.height)).toBeLessThan(160);
+    await page.setViewportSize({ width: 375, height: 667 });
+    const phone = await save.boundingBox();
+    expect(phone!.y + phone!.height).toBeGreaterThan(667 - 40);
+  });
+
   test('after the gym, the profile step: content at the top, Save on screen', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     const s = await mockApi(page);

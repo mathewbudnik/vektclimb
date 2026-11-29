@@ -93,7 +93,7 @@ export function MapKeyRows({ view }: { view: MapView }) {
 export function MapKeyPanel({ view, extra }: { view: MapView; extra?: ReactNode }) {
   return (
     <>
-      {extra != null && <div className="mb-3 border-b border-hair pb-3">{extra}</div>}
+      {extra != null && <div className="mb-3 border-b border-hair pb-3 empty:hidden">{extra}</div>}
       <MapKeyRows view={view} />
     </>
   );
@@ -116,10 +116,11 @@ export function MapKey({ view, extra }: { view: MapView; extra?: ReactNode }) {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('pointerdown', away);
+    // Capture: the map's tool wrappers stop pointerdown from bubbling, so a bubble listener never hears them.
+    window.addEventListener('pointerdown', away, true);
     window.addEventListener('keydown', esc);
     return () => {
-      window.removeEventListener('pointerdown', away);
+      window.removeEventListener('pointerdown', away, true);
       window.removeEventListener('keydown', esc);
     };
   }, [open]);

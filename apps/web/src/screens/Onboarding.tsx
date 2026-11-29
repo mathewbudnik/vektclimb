@@ -76,7 +76,7 @@ function Panel({ step, head, children, lede, icon }: { step: Step; head: string;
 /** The step's main action, pinned above the safe area on a phone. */
 function ActionBar({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`sticky bottom-0 mt-auto bg-bg pt-3 pb-[max(env(safe-area-inset-bottom),1rem)] lg:static lg:p-0 ${className}`}>{children}</div>
+    <div className={`sticky bottom-0 mt-auto bg-bg pt-3 pb-[max(env(safe-area-inset-bottom),1rem)] lg:static lg:mt-0 lg:p-0 ${className}`}>{children}</div>
   );
 }
 
@@ -252,7 +252,7 @@ function ProfileStep({
 
   return (
     <Panel step="profile" head="Profile" lede={lede}>
-      <form onSubmit={submit} className="flex max-w-[420px] flex-1 flex-col gap-3" aria-label="Profile">
+      <form onSubmit={submit} className="flex max-w-[420px] flex-1 flex-col gap-3 lg:flex-none" aria-label="Profile">
         <label className="flex flex-col gap-1">
           <span className={label}>Display name</span>
           <input
@@ -334,6 +334,9 @@ export function OnboardingScreen() {
   const gymStep = askGym && !adopted && !(known && !picked);
   const steps = gymStep ? (['gym', ...STEPS] as Step[]) : STEPS;
 
+  // The gym, sign-in and profile steps get a Close to the map (the layer covers the tab bar and a standalone PWA has no
+  // browser back). Not the name-reset step (a rename is required first); the how-to steps have their own Skip.
+  let closable = true;
   let body: ReactNode;
   if (me.isPending) {
     body = <p className={`${label} px-4 py-6 lg:px-8`}>Checking your session</p>;
@@ -345,6 +348,7 @@ export function OnboardingScreen() {
     // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
     body = <ProfileStep initialName={me.data.displayName} askTerms={!me.data.termsAccepted} onDone={() => setAfter('howto-1')} />;
   } else if (me.data.nameReset) {
+    closable = false;
     // The owner removed the name: start blank, keep the birth year, and go back to the map after.
     body = (
       <ProfileStep
@@ -356,6 +360,7 @@ export function OnboardingScreen() {
       />
     );
   } else {
+    closable = false;
     const h = HOWTO[after];
     const next = ({ 'howto-1': 'howto-2', 'howto-2': 'howto-3' } as const)[after as 'howto-1' | 'howto-2'];
     body = (
@@ -384,9 +389,19 @@ export function OnboardingScreen() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg">
       <StepsContext.Provider value={steps}>
-        <Frame title="VEKT">{body}</Frame>
+        <Frame title="VEKT" back={closable ? <CloseButton /> : undefined}>
+          {body}
+        </Frame>
       </StepsContext.Provider>
     </div>
+  );
+}
+
+function CloseButton() {
+  return (
+    <Link to="/" aria-label="Close" className="vekt-press grid size-11 place-items-center">
+      <Icon name="close" className="size-6" />
+    </Link>
   );
 }
 

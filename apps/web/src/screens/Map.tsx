@@ -438,7 +438,7 @@ export function MapScreen() {
           view={view}
           crewMap={live.territory?.crewMap}
           hudBottom={hudAway ? 0 : hudBottom}
-          keyExtra={view === 'individual' ? <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} /> : undefined}
+          keyExtra={view === 'individual' ? <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} bare /> : undefined}
           tools={
             !wall && !zonesOpen && (live.territory || offline) ? (
               <ToolButton icon="sections" label="Sections" data-open-zones onClick={() => setZonesOpen(true)} />
@@ -467,7 +467,7 @@ export function MapScreen() {
               </div>
             )}
             {view === 'crew' && crewMap && (
-              <div className="pointer-events-auto">
+              <div className="pointer-events-auto max-w-full self-start">
                 <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
               </div>
             )}

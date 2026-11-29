@@ -421,6 +421,22 @@ test('an unverified log\'s notice sits above the climb rows, in the list', async
   expect(sameScroller).toBe(true);
 });
 
+test('an unverified notice is brought into view when the list was scrolled down', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await mockApi(page);
+  await page.goto('/');
+  const sheet = await tapTwo(page);
+  const scrolled = await sheet.locator('[data-climbs]').evaluate((ul) => {
+    for (let p = ul.parentElement; p; p = p.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { p.scrollTop = p.scrollHeight; return p.scrollTop; }
+    }
+    return -1;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+  await sheet.getByRole('button', { name: 'LOG 2' }).click();
+  await expect(sheet.locator('[data-log-notice]')).toBeInViewport();
+});
+
 test('geolocation denied: an unverified notice, and no crash', async ({ page }) => {
   const errors: Error[] = [];
   page.on('pageerror', (e) => errors.push(e));
