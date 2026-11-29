@@ -6,7 +6,7 @@ const CELL = 2;
 const INK_VAR: Record<Ink, string> = {
   vermilion: 'var(--ink-vermilion)',
   cobalt: 'var(--ink-cobalt)',
-  ink: 'var(--ink-ink)', // follows the surface: ink on paper, paper on obsidian
+  ink: 'var(--ink-ink)', // follows the surface: ink on light, paper on dark
 };
 
 /** Mounts every dither <pattern> once (3 inks × 9 levels). Reference them with ditherFill(). */

@@ -2,13 +2,12 @@
 
 /*
  * VEKT tokens. Every color is OKLCH (spec §8.1); hex in comments is the locked source value.
- * Surfaces switch by `html[data-theme]`: paper (MAP, CREW, PROFILE) and obsidian (STACK, TV).
+ * Two themes switch by `html[data-theme]`: light (periwinkle canvas) and dark (aubergine canvas).
  * Components read the semantic tokens (--bg, --fg, --hair…), never the raw palette.
  */
 :root {
   --paper: oklch(96.35% 0.0067 97.35); /* #F4F3EE */
   --ink: oklch(19.13% 0 0); /* #141414 */
-  --obsidian: oklch(18.31% 0.004 286); /* #121214 */
   /* 2026-11-24 reset: the old names now carry the new inks (DESIGN.md). cobalt = yours (indigo), vermilion = rivals (red). */
   --vermilion: #F15060; /* red */
   --cobalt: #6F00FF; /* indigo */
@@ -23,34 +22,38 @@
 }
 
 :root,
-:root[data-theme="paper"] {
+:root[data-theme="light"] {
   color-scheme: light;
-  --bg: var(--paper);
-  --fg: var(--ink);
-  --fg-muted: oklch(19.13% 0 0 / 0.66);
-  --hair: oklch(19.13% 0 0 / 0.12); /* rgb(20 20 20 / 0.12) */
-  --hair-strong: oklch(19.13% 0 0 / 0.28);
-  --grid: oklch(19.13% 0 0 / 0.07);
-  --ink-ink: var(--ink);
-  /* Red as text: the same coral-crimson hue (#F15060), darkened to 4.90:1 on paper (the fill itself is too bright for body text). */
-  --ink-vermilion-text: #C9283D;
+  --bg: #DDD4FF;
+  --tile: #EFEAFF;
+  --fg: #171326;
+  --fg-muted: rgb(23 19 38 / 0.68);
+  --hair: rgb(111 0 255 / 0.18);
+  --hair-strong: rgb(111 0 255 / 0.34);
+  --grid: rgb(111 0 255 / 0.08);
+  --ink-ink: #171326;
+  --ink-yours-text: #5A00D1;
+  /* Red as text: the same coral-crimson hue, darkened to read on the periwinkle canvas and the tile. */
+  --ink-vermilion-text: #B0182E;
 }
 
-:root[data-theme="obsidian"] {
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: var(--obsidian);
-  --fg: var(--paper);
-  --fg-muted: oklch(96.35% 0.0067 97.35 / 0.64);
-  --hair: oklch(96.35% 0.0067 97.35 / 0.14);
-  --hair-strong: oklch(96.35% 0.0067 97.35 / 0.32);
-  --grid: oklch(96.35% 0.0067 97.35 / 0.06);
-  --ink-ink: var(--paper);
-  --ink-vermilion-text: var(--vermilion); /* on obsidian the fill is already light enough */
+  --bg: #171326;
+  --tile: #211B38;
+  --fg: #F4F3EE;
+  --fg-muted: rgb(244 243 238 / 0.68);
+  --hair: rgb(195 168 255 / 0.16);
+  --hair-strong: rgb(195 168 255 / 0.34);
+  --grid: rgb(244 243 238 / 0.06);
+  --ink-ink: #F4F3EE;
+  --ink-yours-text: #C3A8FF;
+  --ink-vermilion-text: #FF6B7B;
 }
 
-/* Adaptive Direction-A icon surface tokens (Paper default, Obsidian/Aubergine dark, Indigo CTA, Coral rival). */
+/* Adaptive Direction-A icon surface tokens (Light default, Aubergine dark, Indigo CTA, Coral rival). */
 :root,
-:root[data-theme="paper"],
+:root[data-theme="light"],
 [data-surface="paper"] {
   --vk-lit: #C3A8FF;
   --vk-mid: #6F00FF;
@@ -66,7 +69,7 @@
   --vk-bolt-sh: #171326;
 }
 
-:root[data-theme="obsidian"],
+:root[data-theme="dark"],
 [data-surface="aubergine"] {
   --vk-lit: #F4F3EE;
   --vk-mid: #9D4DFF;
@@ -121,12 +124,12 @@
 @theme inline {
   --color-paper: var(--paper);
   --color-ink: var(--ink);
-  --color-obsidian: var(--obsidian);
   --color-vermilion: var(--vermilion);
   --color-cobalt: var(--cobalt);
   --color-indigo: var(--indigo);
   --color-red: var(--red);
   --color-bg: var(--bg);
+  --color-tile: var(--tile);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-hair: var(--hair);

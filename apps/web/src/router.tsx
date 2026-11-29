@@ -13,6 +13,7 @@ import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import type { MapView } from './map/print';
 import { MapScreen } from './screens/Map';
 import { useMe } from './session';
+import { PALETTE } from './styles/palette';
 
 // The map is the landing screen and ships in the main chunk; every other screen is its own chunk.
 // The tab screens load at idle after first paint (preloadTabScreens), the rest on intent
@@ -103,7 +104,7 @@ function Shell() {
   }, []);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'paper' ? '#F4F3EE' : '#121214');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTE[theme].bg);
   }, [theme]);
 
   // The TV is a bare wall display: no tab bar, no log queue.

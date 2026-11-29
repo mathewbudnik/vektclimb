@@ -23,13 +23,13 @@ test('navigation moves between tabs and sets the route theme', async ({ page }) 
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE.Map);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
-    Divisions: { path: '/stack', theme: 'paper' },
-    Crew: { path: '/crew', theme: 'paper' },
-    You: { path: '/profile', theme: 'paper' },
-    Map: { path: '/', theme: 'paper' },
+    Divisions: { path: '/stack', theme: 'light' },
+    Crew: { path: '/crew', theme: 'light' },
+    You: { path: '/profile', theme: 'light' },
+    Map: { path: '/', theme: 'light' },
   };
   for (const label of ['Divisions', 'Crew', 'You', 'Map'] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
@@ -43,7 +43,7 @@ test('navigation moves between tabs and sets the route theme', async ({ page }) 
 test('deep links render the right tab', async ({ page }) => {
   await page.goto('/stack');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Divisions');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
 test('shell has no drafting chrome, and everything is set in Chivo', async ({ page }) => {
