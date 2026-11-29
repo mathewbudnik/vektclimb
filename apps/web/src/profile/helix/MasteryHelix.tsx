@@ -114,18 +114,21 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
 
   // Depth 1 pillar summary: thin proportion line + Map-style rounded pills. Phones read it before the drawing.
   const pillarMix = (
-    <div className={wide ? 'flex flex-col gap-2.5 pt-1' : 'flex flex-col gap-2.5'}>
-      <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair" aria-hidden="true">
-        {PILLAR_IDS.map((p) => (
-          <div
-            key={p}
-            style={{
-              width: `${metrics.totalSends === 0 ? 0 : Math.round(metrics.pillarShare[p] * 100)}%`,
-              background: PILLAR_UI_COLOR[p],
-            }}
-          />
-        ))}
-      </div>
+    <div data-helix-mix className={wide ? 'flex flex-col gap-2.5 pt-1' : 'flex flex-col gap-2.5'}>
+      {/* Day one has no mix to show: no grey line for data that is not there yet; the 0% pills stay. */}
+      {metrics.totalSends > 0 && (
+        <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair" aria-hidden="true">
+          {PILLAR_IDS.map((p) => (
+            <div
+              key={p}
+              style={{
+                width: `${metrics.totalSends === 0 ? 0 : Math.round(metrics.pillarShare[p] * 100)}%`,
+                background: PILLAR_UI_COLOR[p],
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Inspect pillar">
         {PILLAR_IDS.map((p) => {
@@ -153,7 +156,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
   );
 
   const helixProps = { mastery, controls, reduced, onProject: handleProject, onRungFocus: handleRungFocus };
-  const orbitHeight = metrics.totalSends === 0 ? 'h-[220px]' : 'h-[300px]';
+  const orbitHeight = metrics.totalSends === 0 ? 'h-[200px]' : 'h-[280px]';
 
   return (
     <div data-mastery-helix data-depth={nav.depth} className="flex min-w-0 flex-col gap-3">
@@ -220,7 +223,9 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
         )}
 
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          {!drawReady ? null : use3d ? (
+          {!drawReady ? (
+            <HelixPending />
+          ) : use3d ? (
             <div data-helix-renderer="3d" className="size-full">
               {stageSeen ? (
                 <Suspense fallback={<HelixPending />}>

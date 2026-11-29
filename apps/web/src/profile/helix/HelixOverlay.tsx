@@ -36,6 +36,7 @@ const RING_C = 2 * Math.PI * RING_R;
 const SEG_LEN = RING_C / SENDS_PER_LEVEL;
 const SEG_GAP = 3.2;
 const SEG_DASH = SEG_LEN - SEG_GAP;
+const TICK_HALF = 22;
 
 /** Ticker text for a rung: its grade, then the styles you have actually lit there. */
 function rungReadout(mastery: HelixMastery, rung: number): string {
@@ -131,7 +132,8 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
         tickRefs.current.forEach((el, rung) => {
           if (!el) return;
           const y = ys[rung];
-          const inStage = y != null && y >= 0 && y <= frame.height;
+          // Inset by half a 44 px tick so a tick is never half clipped at the stage edge.
+          const inStage = y != null && y >= TICK_HALF && y <= frame.height - TICK_HALF;
           el.style.visibility = inStage ? 'visible' : 'hidden';
           if (inStage) el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) translate(0, -50%)`;
         });

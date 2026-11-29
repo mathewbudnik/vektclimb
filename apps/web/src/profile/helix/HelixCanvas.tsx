@@ -49,7 +49,8 @@ export type ProjectionFrame = {
   frontRung: number;
   width: number;
   height: number;
-  /** Screen y of each rung's centre on the helix axis (length RUNG_COUNT). Only the flat renderer fills it. */
+  /** Screen y of each rung (length RUNG_COUNT), level with the node its grade tick follows: the spotlit pillar's
+   *  style, else the rung's style nearest the camera. Only the flat renderer fills it. */
   rungYs?: number[];
 };
 
