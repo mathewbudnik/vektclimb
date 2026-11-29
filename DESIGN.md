@@ -12,7 +12,7 @@ For every screen:
 1. Follow the proven anatomy from Strava, KAYA, or Duolingo rather than inventing generic card grids.
 2. Keep each screen uncluttered with distinct functional structure (no identical bento boxes repeated across tabs).
 3. Apply VEKT's tokens, halftone/isometric terrain, and V-Wing division crests.
-4. Keep icons inside one unified set: Gemini's faceted multicolour icons (owner, 2026-11-28; they read `--vk-*` surface tokens) for the tab bar and game glyphs, Phosphor duotone for plain UI icons (bell, back, caret); zero system emojis. The page sits on Gemini's faint aubergine dot field; tiles and sheets stay plain paper.
+4. Keep icons inside one unified set: Gemini's faceted multicolour icons (owner, 2026-11-28; they read `--vk-*` surface tokens) for the tab bar and game glyphs, Phosphor duotone for plain UI icons (bell, back, caret); zero system emojis. The page sits on Gemini's faint aubergine dot field; tiles and sheets take the mode's `--tile`.
 
 | VEKT screen | Primary inspiration | Exact structural bones |
 |---|---|---|
@@ -29,10 +29,33 @@ If a proven pattern clashes with a rule below, the proven pattern wins and `DESI
 ## Tokens & Surfaces (2026-11-26)
 
 - **Type:** `Chivo` (tabular numerals on all scores, grades, and counts).
-- **Primary Palette:** Paper `#F4F3EE` default daylight surface (`--paper`), Near-black ink `#141414` (`--ink`), Obsidian `#121214` for TV and high-prestige badge/league focal containers (`Alphane` / `Division Vault` / `Crew Quest`), Yours `#6F00FF` (`--indigo` / `--cobalt` aliases), Rivals `#F15060` (`--red` / `--vermilion`).
+- **Primary Palette:** The canvas follows the mode: periwinkle `#DDD4FF` in Light, aubergine `#171326` in Dark (see "Light and dark modes" below). Near-black ink `#141414` (`--ink`), Yours `#6F00FF` (`--indigo` / `--cobalt` aliases), Rivals `#F15060` (`--red` / `--vermilion`). Paper `#F4F3EE` is now only an art colour and the hold-pin ring.
 - **Tactile Controls:** Primary triggers use `.vekt-cta` (Duolingo 3px bottom lip that depresses on `:active`); secondary triggers and filter/reaction pills use `.vekt-chip` with `min-h-11` (44px+) touch targets.
 - **Map Texture:** The isometric gym map (`IsoWall` / `Dither`) is the signature printed-halftone surface (`rgba` ink dot stipples over indigo/red wall faces).
 - **Climbs on the map (owner, 2026-11-28):** Walls carry no climb marks by default: no dots, chips, edge lines or coloured tops. Tapping a wall lifts it (its shadow drops, its top stays its own colour: no yellow cap) and pops a tile above it, built like the `IndividualKey` card (paper, hairline, `rounded-xl`, small shadow, 12.5px rows), with the wall name, the climb count, and its climbs grouped by hold colour ("● Purple 5"). The tile flips below the wall when there's no room above. On a phone the map's controls (view switch, status line, key) step aside while a wall is open, so the strip above the sheet holds the lifted wall and its tile; an SE-size phone has too little strip and keeps the sheet's list only. Mock: `art/spikes/climb-markers.html`. Tried and dropped: per-climb dots, tape on the face, colour on the top lip or base, little hold shapes, and per-wall chips at rest.
+
+## Light and dark modes (owner, 2026-11-29)
+
+Two modes: Light (periwinkle wash) and Dark (Gemini's Aubergine Matte). Full spec: `docs/superpowers/specs/2026-11-29-light-dark-modes-design.md`.
+
+- **System is the default.** You → Settings has a System / Light / Dark choice, saved on this device only. It is applied before first paint, so there's no white flash.
+- **The TV is always dark.** Obsidian `#121214` is retired; the TV uses the aubergine canvas.
+- **Paper `#F4F3EE` stays only as an art colour and the hold-pin ring.** It is no longer a canvas.
+- **The indigo CTA stays indigo with white text in both modes.** Fills (indigo, red, citron, the eight inks) don't change with the mode.
+
+| Token | Light | Dark |
+|---|---|---|
+| `--bg` (canvas) | `#DDD4FF` | `#171326` |
+| `--tile` (cards, sheets) | `#EFEAFF` | `#211B38` |
+| `--fg` | `#171326` | `#F4F3EE` |
+| `--fg-muted` | aubergine 68% | paper 68% |
+| `--hair` / `--hair-strong` | indigo `#6F00FF` 18% / 34% | `#C3A8FF` 16% / 34% |
+| `--grid` | indigo 8% | paper 6% |
+| Yours as text | `#5A00D1` | `#C3A8FF` |
+| Rivals as text | `#B0182E` | `#FF6B7B` |
+| `--vk-*` icon tokens | Paper row | Aubergine row |
+
+Every text and icon pair passes 4.5:1, and every non-text mark passes 3:1, in both modes.
 
 ## Keep out
 
