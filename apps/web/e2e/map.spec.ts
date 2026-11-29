@@ -189,6 +189,23 @@ test('a tapped wall shows its climbs in a tile above it, clear of the sheet, at 
   await expect(page.locator('[data-map-hud]')).toBeVisible();
 });
 
+test('with a wall open at 390, the tile carries the focus line and no floating tag overlaps it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockMap(page, blendLayers());
+  await page.goto('/?view=individual');
+  const wall = gym.walls.find((w) => w.name === 'Arch')!;
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const p = (await wallHitPoint(page, wall.id)) ?? (await wallPoint(page, wall.id));
+  await page.mouse.click(p.x, p.y);
+  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  const tile = page.locator('[data-climb-tile]');
+  await expect(tile).toBeVisible({ timeout: 6000 });
+  // The wall's state line sits in the tile, under its title.
+  await expect(tile.locator('[data-tile-line]')).toHaveText(/base \d+% \w+/);
+  // No floating callout for the selected wall: it would only sit over the tile.
+  await expect(page.locator(`[data-label][data-wall-id="${wall.id}"]`)).toHaveCount(0);
+});
+
 test('tapping a wall glides the camera to it and drops the other walls back to 32%', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');

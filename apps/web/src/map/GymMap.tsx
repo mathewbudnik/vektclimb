@@ -26,6 +26,7 @@ import {
   emphasisFor,
   tierOf,
   toScreen,
+  wallReadout,
   type Box,
   type Pt,
   type TierName,
@@ -739,11 +740,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const [bx1, by1] = toScreen(committed, [w.iso.bbox[2], w.iso.bbox[3]]);
     const wallBox: Box = [bx0, by0 + LIFT_PX, bx1, by1 + LIFT_PX];
     const label = labels.find((l) => l.id === w.id && l.mode === 'focus')?.box ?? null;
-    const at = placeTile(wallBox, label, tileSize(groups.length), freeRect(size, top));
+    // The wall's focus tag moves into the tile: its readout, less the name the tile already carries.
+    const readout = wallReadout(w, tier, layerFor(w.id));
+    const line = readout.startsWith(`${w.name}, `) ? readout.slice(w.name.length + 2) : undefined;
+    const at = placeTile(wallBox, label, tileSize(groups.length, !!line), freeRect(size, top));
     if (!at) return null;
     const { box, stem } = at;
-    return { name: w.name, total: here.length, tierLabel: tier[0]! + tier.slice(1).toLowerCase(), groups, box, stem };
-  }, [tv, selectedWallId, committed, size, turning, tileFrom, allWalls, byWall, inTier, labels, tier, top]);
+    return { name: w.name, line, total: here.length, tierLabel: tier[0]! + tier.slice(1).toLowerCase(), groups, box, stem };
+  }, [tv, selectedWallId, committed, size, turning, tileFrom, allWalls, byWall, inTier, labels, tier, top, layerFor]);
 
   // ----- the log reaction -----
 
@@ -987,7 +991,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               </g>
               </g>
             </svg>
-            <Callouts labels={labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
+            <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
