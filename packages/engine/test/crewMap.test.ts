@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG as cfg, crewMap, scoreLayers, scoreSends } from '../src/index';
+import { DEFAULT_CONFIG as cfg, allocateSections, crewMap, scoreLayers, scoreSends } from '../src/index';
 import type { Ascent, Climb, Tier, Wall } from '../src/index';
 
 const H = 3_600_000;
@@ -221,5 +221,71 @@ describe('crewMap gym title', () => {
   it('crewA with two sections holds the gym', () => {
     const { map } = build({ ascents: [send('a', 'w1', 'CORE', 0, t), send('a', 'w2', 'CORE', 0, t)], regions, side });
     expect(map.gym).toMatchObject({ holder: 'crewA', counts: { crewA: 2 } });
+  });
+});
+
+describe('allocateSections', () => {
+  const regions3 = [{ id: 's1', wallIds: ['w1'] }, { id: 's2', wallIds: ['w2'] }, { id: 's3', wallIds: ['w3'] }];
+  const many = (user: string, wall: string, n: number) => Array.from({ length: n }, (_, i) => send(user, wall, 'CORE', i, t));
+  const bigRegions = Array.from({ length: 6 }, (_, s) => ({ id: `s${s}`, wallIds: [0, 1, 2, 3].map((w) => `s${s}w${w}`) }));
+  const bigSetup = () => {
+    const side: Record<string, string> = {};
+    const ascents: Ascent[] = [];
+    let rr = 0;
+    for (const [crew, size] of [['big', 8], ['b', 3], ['c', 3]] as Array<[string, number]>) {
+      for (let k = 0; k < size; k++) {
+        side[`${crew}${k}`] = crew;
+        for (let j = 0; j < 2; j++, rr++) ascents.push(send(`${crew}${k}`, `s${rr % 6}w${Math.floor(rr / 6) % 4}`, 'CORE', Math.floor(rr / 24) * 4 + (rr % 4), t));
+      }
+    }
+    return { ascents, regions: bigRegions, side };
+  };
+  const fixtures: Record<string, Setup> = {
+    'holding more costs more': {
+      ascents: [...many('big', 'w1', 9), ...many('big', 'w2', 8), ...many('big', 'w3', 3), ...many('small', 'w3', 2), send('small', 'w3', 'CORE', 0, t, { climbTier: 'BASE' }), send('small', 'w3', 'CORE', 1, t, { climbTier: 'BASE' })],
+      regions: regions3,
+      side: { big: 'crewBig', small: 'crewSmall' },
+    },
+    'big crew 11-23 simulation': bigSetup(),
+    'tie keeps prev': { ascents: [send('a', 'w1', 'CORE', 0, t - 5 * H), send('b', 'w1', 'CORE', 1, t)], regions: one, side: { a: 'crewA', b: 'crewB' }, prev: new Map([['crew:s1', 'crewB']]) },
+    'tie with no prev, earliest reachedAt': { ascents: [send('a', 'w1', 'CORE', 0, t - 5 * H), send('b', 'w1', 'CORE', 1, t)], regions: one, side: { a: 'crewA', b: 'crewB' } },
+    'open section': { ascents: [send('a', 'w1', 'CORE', 0, t)], regions: [...one, { id: 's2', wallIds: ['w2'] }], side: { a: 'crewA' } },
+  };
+
+  for (const [name, setup] of Object.entries(fixtures)) {
+    it(`matches crewMap holders on fixture: ${name}`, () => {
+      const { map, args } = build(setup);
+      const prevSide = (id: string, raw: Map<string, number>) => {
+        const p = args.prev.get(`crew:${id}`);
+        return p === undefined ? undefined : raw.has(p) ? p : args.sideOf(p);
+      };
+      const sections = map.sections.map((sec) => {
+        const raw = new Map(sec.standings.map((x) => [x.side, x.raw]));
+        return { id: sec.regionId, raw, prevHolder: prevSide(sec.regionId, raw) };
+      });
+      const reachedAt = (sectionId: string, side: string) => {
+        const wallIds = args.regions.find((r) => r.id === sectionId)!.wallIds;
+        return Math.min(Infinity, ...[...args.layers.values()].filter((l) => wallIds.includes(l.unit)).flatMap((l) => l.standings.filter((st) => args.sideOf(st.userId) === side).map((st) => st.reachedAt)));
+      };
+      const { holderOf, held } = allocateSections(sections, reachedAt);
+      for (const sec of map.sections) expect(holderOf.get(sec.regionId) ?? null).toBe(sec.holder);
+      expect(Object.fromEntries(held)).toEqual(map.gym.counts);
+    });
+  }
+
+  it('one at a time: 8 vs 3 vs 3 at even output gives the big crew 4 of 6', () => {
+    const even = bigRegions.map((r) => ({ id: r.id, raw: new Map([['big', 800], ['b', 300], ['c', 300]]) }));
+    expect(allocateSections(even).held.get('big')).toBe(4);
+  });
+
+  it('a tie keeps prevHolder', () => {
+    const raw = new Map([['a', 100], ['b', 100]]);
+    expect(allocateSections([{ id: 's1', raw, prevHolder: 'b' }]).holderOf.get('s1')).toBe('b');
+    expect(allocateSections([{ id: 's1', raw }]).holderOf.get('s1')).toBe('a'); // no prev, no tieBreak: by id
+  });
+
+  it('only held sections have a holderOf entry', () => {
+    const { holderOf } = allocateSections([{ id: 's1', raw: new Map([['a', 5]]) }, { id: 's2', raw: new Map() }]);
+    expect([...holderOf]).toEqual([['s1', 'a']]);
   });
 });

@@ -58,6 +58,42 @@ function repeatPoints(sends: ScoredSend[], layers: Map<LayerKey, LayerState>, cf
   });
 }
 
+export type SectionRaw = { id: string; raw: Map<string, number>; prevHolder?: string };
+export type Allocation = { holderOf: Map<string, string>; held: Map<string, number> };
+
+/**
+ * Sections are handed out one at a time to the (section, side) pair with the highest raw / (held + 1),
+ * so a side that already holds more pays more for the next one. Ties: prevHolder, then the lower
+ * tieBreak (the side's reachedAt in that section), then side id, then section id.
+ * `holderOf` has entries for held sections only; `prevHolder` is already a side id.
+ */
+export function allocateSections(sections: SectionRaw[], tieBreak: (sectionId: string, side: string) => number = () => Infinity): Allocation {
+  const held = new Map<string, number>();
+  const holderOf = new Map<string, string>();
+  type Cand = { sec: SectionRaw; side: string; q: number };
+  const better = (c: Cand, b: Cand) =>
+    c.q - b.q ||
+    Number(c.sec.prevHolder === c.side) - Number(b.sec.prevHolder === b.side) ||
+    tieBreak(b.sec.id, b.side) - tieBreak(c.sec.id, c.side) ||
+    byId(b.side, c.side) ||
+    byId(b.sec.id, c.sec.id);
+  for (;;) {
+    let best: Cand | null = null;
+    for (const sec of sections) {
+      if (holderOf.has(sec.id)) continue;
+      for (const [side, raw] of sec.raw) {
+        const cand = { sec, side, q: raw / ((held.get(side) ?? 0) + 1) };
+        if (best === null || better(cand, best) > 0) best = cand;
+      }
+    }
+    if (best === null) break;
+    const won: Cand = best;
+    holderOf.set(won.sec.id, won.side);
+    held.set(won.side, (held.get(won.side) ?? 0) + 1);
+  }
+  return { holderOf, held };
+}
+
 export function crewMap(args: {
   sends: ScoredSend[];
   layers: Map<LayerKey, LayerState>;
@@ -111,34 +147,13 @@ export function crewMap(args: {
     return { region, sides, users, lastSendAt, raw, reachedAt, prevHolder: prev.get(`crew:${region.id}`) };
   });
 
-  // Allocation: sections are handed out one at a time to the (section, side) pair with the highest
-  // raw / (held + 1), so a side that already holds more pays more for the next one.
-  const held = new Map<string, number>();
-  const holderOf = new Map<number, string>();
-  const prevSide = (i: number) => {
-    const p = perSection[i]!.prevHolder;
-    return p === undefined ? undefined : perSection[i]!.raw.has(p) ? p : sideOf(p);
-  };
-  for (;;) {
-    let best: { i: number; side: string; q: number } | null = null;
-    const better = (c: { i: number; side: string; q: number }, b: { i: number; side: string; q: number }) =>
-      c.q - b.q ||
-      Number(prevSide(c.i) === c.side) - Number(prevSide(b.i) === b.side) ||
-      (perSection[b.i]!.reachedAt.get(b.side) ?? Infinity) - (perSection[c.i]!.reachedAt.get(c.side) ?? Infinity) ||
-      byId(b.side, c.side) ||
-      byId(perSection[b.i]!.region.id, perSection[c.i]!.region.id);
-    perSection.forEach((sec, i) => {
-      if (holderOf.has(i)) return;
-      for (const [side, raw] of sec.raw) {
-        const cand = { i, side, q: raw / ((held.get(side) ?? 0) + 1) };
-        if (best === null || better(cand, best) > 0) best = cand;
-      }
-    });
-    if (best === null) break;
-    const won: { i: number; side: string } = best;
-    holderOf.set(won.i, won.side);
-    held.set(won.side, (held.get(won.side) ?? 0) + 1);
-  }
+  // A stored prev holder may be a user id that has since joined a crew; it resolves to that crew.
+  const prevSide = (sec: (typeof perSection)[number]) => (sec.prevHolder === undefined ? undefined : sec.raw.has(sec.prevHolder) ? sec.prevHolder : sideOf(sec.prevHolder));
+  const { holderOf: holderById, held } = allocateSections(
+    perSection.map((sec) => ({ id: sec.region.id, raw: sec.raw, prevHolder: prevSide(sec) })),
+    (sectionId, side) => perSection.find((sec) => sec.region.id === sectionId)!.reachedAt.get(side) ?? Infinity,
+  );
+  const holderOf = new Map(perSection.flatMap((sec, i) => (holderById.has(sec.region.id) ? [[i, holderById.get(sec.region.id)!] as const] : [])));
 
   const ranked = perSection.map((sec, i) => {
     const holder = holderOf.get(i);
