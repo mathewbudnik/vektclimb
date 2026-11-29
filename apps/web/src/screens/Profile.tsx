@@ -87,7 +87,7 @@ function Account() {
 function SignedOut() {
   return (
     <div className="grid min-w-0 gap-6 px-4 py-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-10">
-      <div className="flex flex-col justify-end gap-3 lg:col-span-4">
+      <div className="flex flex-col items-start gap-3 lg:col-span-4">
         <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">
           Your mastery helix grows from the climbs you log. Banked sets, set banners and FA names collect here.
         </p>
