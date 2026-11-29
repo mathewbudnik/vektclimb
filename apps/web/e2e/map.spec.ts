@@ -154,6 +154,41 @@ test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s
   await expect(sheet).toBeHidden();
 });
 
+test('a tapped wall shows its climbs in a tile above it, clear of the sheet, at any width', async ({ page }) => {
+  await serveGym(page);
+  await page.goto('/');
+  const wall = bigWall();
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
+  const p = (await wallHitPoint(page, wall.id)) ?? (await wallPoint(page, wall.id));
+  await page.mouse.click(p.x, p.y);
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  await expect(sheet).toBeVisible();
+
+  const tile = page.locator('[data-climb-tile]');
+  await expect(tile).toBeVisible({ timeout: 6000 });
+  await expect(tile).toContainText(wall.name);
+  await expect(tile.locator('[data-hold-group]').first()).toBeVisible();
+  // Inside the map: below the gym name, above the phone sheet or left of the desk panel, and above its wall.
+  const t = (await tile.boundingBox())!;
+  const s = (await sheet.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(t.y).toBeGreaterThanOrEqual(56);
+  if (vp.width < 1024) expect(t.y + t.height).toBeLessThanOrEqual(s.y);
+  else expect(t.x + t.width).toBeLessThanOrEqual(s.x);
+  expect(t.x).toBeGreaterThanOrEqual(0);
+  expect(t.x + t.width).toBeLessThanOrEqual(vp.width);
+  // Nothing of the map's controls sits under the tile.
+  for (const b of await page.locator('[data-map-hud] .pointer-events-auto').evaluateAll((els) => els.filter((e) => getComputedStyle(e.closest('[data-map-hud]')!).visibility !== 'hidden').map((e) => e.getBoundingClientRect().toJSON()))) {
+    const apart = b.x + b.width <= t.x || t.x + t.width <= b.x || b.y + b.height <= t.y || t.y + t.height <= b.y;
+    expect(apart).toBe(true);
+  }
+
+  // Closing the sheet takes the tile away and brings the controls back.
+  await sheet.getByRole('button', { name: /close/i }).click();
+  await expect(tile).toHaveCount(0);
+  await expect(page.locator('[data-map-hud]')).toBeVisible();
+});
+
 test('tapping a wall glides the camera to it and drops the other walls back to 32%', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');

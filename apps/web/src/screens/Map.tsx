@@ -390,6 +390,9 @@ export function MapScreen() {
     );
   } else {
     const wall = selected ? payload.walls.find((w) => w.id === selected) : undefined;
+    // On a phone the open wall's sheet covers the lower map: its controls step aside so the strip above the sheet
+    // holds the lifted wall and its climb tile. The sheet's close brings them back.
+    const hudAway = Boolean(wall) && !wide;
     const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
     const wallLayer = wall ? layers.find((l) => l.tier === tier && l.unit === wall.id) : undefined;
     const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
@@ -422,9 +425,14 @@ export function MapScreen() {
           bounties={view === 'individual' ? myBounties : undefined}
           view={view}
           crewMap={live.territory?.crewMap}
-          hudBottom={hudBottom}
+          hudBottom={hudAway ? 0 : hudBottom}
         />
-        <div ref={hudRef} className="pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 lg:px-8 lg:pt-4">
+        <div
+          ref={hudRef}
+          data-map-hud
+          aria-hidden={hudAway || undefined}
+          className={`pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 transition-opacity duration-150 lg:px-8 lg:pt-4 ${hudAway ? 'invisible opacity-0' : ''}`}
+        >
           <div className="flex flex-col gap-2 lg:max-w-[680px]">
             {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
             {view === 'individual' && (

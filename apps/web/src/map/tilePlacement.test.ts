@@ -52,4 +52,11 @@ describe('tileRoom', () => {
     expect(tileRoom(6, [0, 64, 800, 600])).toBeGreaterThan(0);
     expect(tileRoom(6, [0, 220, 390, 330])).toBe(0);
   });
+  it('keeps room on a 390×844 phone once the map controls step aside, none on an SE-size one', () => {
+    // The map between the gym name and the tab bar, with the sheet over its lower 62%.
+    const phone = (mapH: number, w: number): [number, number, number, number] => [0, 64, w, mapH * 0.38];
+    expect(tileRoom(2, phone(740, 390))).toBeGreaterThan(0);
+    expect(tileRoom(6, phone(740, 390))).toBeGreaterThan(0);
+    expect(tileRoom(2, phone(563, 375))).toBe(0);
+  });
 });
