@@ -1,11 +1,13 @@
 import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
 import { GymProvider } from './gym/GymContext';
+import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar, themeForPath } from './design/TabBar';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import type { MapView } from './map/print';
@@ -81,6 +83,21 @@ function Shell() {
     if (atMount === '/tv' || atMount.startsWith('/tv/')) return;
     return whenIdle(preloadTabScreens);
   }, []);
+  // Profile data is ready before the first Profile tap: once per mount, at idle, as soon as a complete player is known.
+  const qc = useQueryClient();
+  const me = useMe();
+  const profilePrefetched = useRef(false);
+  const signedIn = me.data?.profileComplete === true;
+  useEffect(() => {
+    const { pathname: atMount } = window.location;
+    if (!signedIn || profilePrefetched.current || atMount === '/tv' || atMount.startsWith('/tv/')) return;
+    // The ref flips when the prefetch runs, not when it is scheduled, so a StrictMode remount can still schedule it.
+    return whenIdle(() => {
+      profilePrefetched.current = true;
+      prefetchProfileIfSignedIn(qc, me.data);
+    });
+    // me.data is read inside the callback; the boolean is the trigger, the ref keeps it to one schedule.
+  }, [signedIn, qc]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'paper' ? '#F4F3EE' : '#121214');
