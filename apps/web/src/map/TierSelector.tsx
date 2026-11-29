@@ -1,5 +1,6 @@
 import { TIERS } from '@vekt/shared/tiers';
 import { useRef } from 'react';
+import { ChipRow } from '../design/ChipRow';
 import { pressFeedback } from '../design/haptics';
 import type { TierName } from './model';
 
@@ -29,7 +30,7 @@ export function TierSelector({ tier, onChange, bands }: Props) {
     radios.current[next]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label="Tier" className="flex gap-1.5 overflow-x-auto sm:gap-2" onKeyDown={onKeyDown}>
+    <ChipRow label="Tier" role="radiogroup" activeIndex={TIERS.indexOf(tier)} onKeyDown={onKeyDown}>
       {TIERS.map((t, i) => {
         const on = t === tier;
         return (
@@ -48,7 +49,7 @@ export function TierSelector({ tier, onChange, bands }: Props) {
             }}
             onClick={() => onChange(t)}
             className={[
-              'vekt-press flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12.5px] shadow-sm sm:gap-1.5 sm:px-3.5 sm:text-[14px]',
+              'vekt-press flex min-h-11 shrink-0 snap-start items-center gap-1 rounded-full border px-2.5 text-[12.5px] shadow-sm sm:gap-1.5 sm:px-3.5 sm:text-[14px]',
               on ? 'border-fg bg-fg text-bg' : 'border-hair-strong bg-bg text-fg',
             ].join(' ')}
           >
@@ -57,6 +58,6 @@ export function TierSelector({ tier, onChange, bands }: Props) {
           </button>
         );
       })}
-    </div>
+    </ChipRow>
   );
 }

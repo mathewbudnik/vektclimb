@@ -1697,3 +1697,31 @@ test.describe('individual view', () => {
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
   });
 });
+
+test('the tier pills are at least 44 px tall and sit in a chip row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveGym(page);
+  await page.goto('/?view=individual');
+  await waitForMapReady(page);
+  const group = page.getByRole('radiogroup', { name: 'Tier' });
+  await expect(group).toHaveAttribute('data-chip-row', '');
+  const heights = await group.getByRole('radio').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  expect(heights).toHaveLength(4);
+  for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
+});
+
+test('on a 320 px phone the tier row scrolls and the picked tier comes into view', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await serveGym(page);
+  await page.goto('/?view=individual');
+  await waitForMapReady(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const apex = page.getByRole('radiogroup', { name: 'Tier' }).getByRole('radio', { name: /Apex/ });
+  await apex.click();
+  await expect
+    .poll(async () => {
+      const b = (await apex.boundingBox())!;
+      return b.x >= 0 && b.x + b.width <= 320;
+    })
+    .toBe(true);
+});
