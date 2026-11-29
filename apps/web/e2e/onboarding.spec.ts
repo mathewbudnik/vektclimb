@@ -238,3 +238,64 @@ test('the agree screen sends a signed-out visitor to sign in', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Terms' })).toBeVisible();
 });
+
+// Phone layout: the gym comes first as a full-screen step, and the profile step keeps its action on screen.
+test.describe('first step picks the gym', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('the first step picks the gym: a full-screen list, no dialog', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const s = await mockApi(page);
+    Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: null });
+    await page.goto('/onboarding');
+    await expect(page.getByRole('button', { name: 'Silver Street', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Memorial City', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    for (const name of ['Silver Street', 'Memorial City']) {
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    // The tab bar is covered: whatever sits at its centre is not part of it.
+    const covered = await page.evaluate(() => {
+      const nav = document.querySelector('nav[aria-label="Main"]');
+      if (!nav) return true;
+      const r = nav.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !hit || !nav.contains(hit);
+    });
+    expect(covered).toBe(true);
+  });
+
+  test('after the gym, the profile step: content at the top, Save on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const s = await mockApi(page);
+    Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: null });
+    await page.goto('/onboarding');
+    await page.getByRole('button', { name: 'Silver Street', exact: true }).click();
+    const head = await page.getByRole('heading', { name: 'Profile' }).boundingBox();
+    expect(head!.y).toBeLessThanOrEqual(120);
+    const save = await page.getByRole('button', { name: 'Save' }).boundingBox();
+    expect(save!.y + save!.height).toBeLessThanOrEqual(667);
+    expect(save!.y).toBeGreaterThanOrEqual(0);
+  });
+
+  test('signed out, the gym step still comes before sign-in and counts as a step', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await mockApi(page);
+    await page.goto('/onboarding');
+    await expect(page.getByText('Step 1 of 6')).toBeVisible();
+    await page.getByRole('button', { name: 'Memorial City', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByText('Step 2 of 6')).toBeVisible();
+  });
+
+  test('with a gym already remembered, onboarding starts at the profile step', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const s = await mockApi(page);
+    Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: null });
+    await page.addInitScript(() => localStorage.setItem('vekt.gym', 'sst'));
+    await page.goto('/onboarding');
+    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Silver Street', exact: true })).toHaveCount(0);
+  });
+});

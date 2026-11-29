@@ -12,6 +12,8 @@ export function GymFirstRun() {
   const { setGym } = useGym();
   const me = useMe();
   const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
+  // Onboarding asks for the gym itself, as its first full-screen step.
+  const onOnboarding = useRouterState({ select: (s) => s.location.pathname === '/onboarding' });
   const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
   // The account already answered on another device (playtest 27 Nov #9): take its gym and don't ask again.
   const saved = me.data?.homeGym;
@@ -22,7 +24,7 @@ export function GymFirstRun() {
     setOpen(false);
   }, [open, known, setGym]);
   // Wait for the session before asking, so a signed-in climber with a gym never sees the question flash up.
-  if (!open || known || me.isPending) return null;
+  if (onOnboarding || !open || known || me.isPending) return null;
 
   const choose = (slug: GymSlug) => {
     setGym(slug);

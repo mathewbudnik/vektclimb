@@ -1,14 +1,19 @@
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
+import { gymFromUrl, useGym } from '../gym/GymContext';
+import { readGym } from '../gym/storage';
 import { Icon, type IconName } from '../design/icons';
 import { LegalLinks } from '../legal/Legal';
-import { ApiError, googleSignIn, previewSignIn, saveProfile, useMe, useProviders, useRefreshMe } from '../session';
+import { ApiError, googleSignIn, postHomeGym, previewSignIn, saveProfile, useMe, useProviders, useRefreshMe } from '../session';
 
 // Kaya linking isn't open (KAYA_IMPORT_ENABLED is off), so onboarding doesn't offer it: no promise it can't keep.
 type After = 'howto-1' | 'howto-2' | 'howto-3';
-type Step = 'signin' | 'profile' | After;
-const ORDER: Step[] = ['signin', 'profile', 'howto-1', 'howto-2', 'howto-3'];
+type Step = 'gym' | 'signin' | 'profile' | After;
+const STEPS: Step[] = ['signin', 'profile', 'howto-1', 'howto-2', 'howto-3'];
+/** The steps this visit goes through: the gym step leads only when no gym was remembered. */
+const StepsContext = createContext<Step[]>(STEPS);
 
 /** The game in three plain panels (playtest 27 Nov #8): what you do, what it wins, who you play with. */
 const HOWTO: Record<After, { head: string; body: string; icon: IconName }> = {
@@ -42,15 +47,16 @@ const label = 'text-[14px] text-fg-muted';
 function Panel({ step, head, children, lede, icon }: { step: Step; head: string; lede: ReactNode; children?: ReactNode; icon?: IconName }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), [step]);
-  const n = ORDER.indexOf(step) + 1;
+  const order = useContext(StepsContext);
+  const n = order.indexOf(step) + 1;
   return (
-    <div className="flex min-h-full flex-col justify-end gap-6 px-4 py-6 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
+    <div className="flex min-h-full flex-col justify-start gap-6 px-4 pt-4 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
       <div className="flex items-center gap-3">
         <div data-onboarding-progress aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-hair lg:max-w-[320px]">
-          <div className="h-full rounded-full bg-indigo transition-[width] duration-300" style={{ width: `${(n / ORDER.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-indigo transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
         </div>
         <p className="shrink-0 text-[14px] text-fg-muted tabular-nums">
-          Step {n} of {ORDER.length}
+          Step {n} of {order.length}
         </p>
       </div>
       {icon && (
@@ -64,6 +70,36 @@ function Panel({ step, head, children, lede, icon }: { step: Step; head: string;
       <p className="max-w-[38ch] text-[17px] leading-[1.4] lg:text-[20px]">{lede}</p>
       {children}
     </div>
+  );
+}
+
+/** The step's main action, pinned above the safe area on a phone. */
+function ActionBar({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`sticky bottom-0 mt-auto bg-bg pt-3 pb-[max(env(safe-area-inset-bottom),1rem)] lg:static lg:p-0 ${className}`}>{children}</div>
+  );
+}
+
+function GymStep({ onPicked }: { onPicked: () => void }) {
+  const { setGym } = useGym();
+  const me = useMe();
+  const choose = (slug: GymSlug) => {
+    setGym(slug);
+    if (me.data) void postHomeGym(slug).catch(() => {});
+    onPicked();
+  };
+  return (
+    <Panel step="gym" head="Your gym" lede="Which gym do you climb at?">
+      <ul className="flex max-w-[420px] flex-col gap-2 pb-4">
+        {PLAYABLE_GYMS.map((g) => (
+          <li key={g.slug}>
+            <button type="button" onClick={() => choose(g.slug)} className="vekt-press flex min-h-12 w-full items-center rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold">
+              {g.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
@@ -111,9 +147,11 @@ function SignIn() {
     <Panel step="signin" head="Sign in" lede="Sign in to log climbs and hold walls.">
       {providers.isPending && <p className={label}>Checking sign-in</p>}
       {p?.google && (
-        <button type="button" className={primary} onClick={() => void googleSignIn()}>
-          Continue with Google
-        </button>
+        <ActionBar>
+          <button type="button" className={primary} onClick={() => void googleSignIn()}>
+            Continue with Google
+          </button>
+        </ActionBar>
       )}
       {p?.preview && (
         <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3 border-t border-hair pt-4" aria-label="Preview sign-in">
@@ -144,9 +182,11 @@ function SignIn() {
             />
           </label>
           <FieldError id={errId}>{error}</FieldError>
-          <button type="submit" disabled={busy} className={primary}>
-            Sign in
-          </button>
+          <ActionBar>
+            <button type="submit" disabled={busy} className={primary}>
+              Sign in
+            </button>
+          </ActionBar>
         </form>
       )}
       {p && !p.google && !p.preview && (
@@ -212,7 +252,7 @@ function ProfileStep({
 
   return (
     <Panel step="profile" head="Profile" lede={lede}>
-      <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3" aria-label="Profile">
+      <form onSubmit={submit} className="flex max-w-[420px] flex-1 flex-col gap-3" aria-label="Profile">
         <label className="flex flex-col gap-1">
           <span className={label}>Display name</span>
           <input
@@ -263,23 +303,42 @@ function ProfileStep({
           </>
         )}
         {errors.form && <FieldError id={`${yearErr}-form`}>{errors.form}</FieldError>}
-        <button type="submit" disabled={busy} className={primary}>
-          Save
-        </button>
+        <ActionBar>
+          <button type="submit" disabled={busy} className={primary}>
+            Save
+          </button>
+        </ActionBar>
       </form>
     </Panel>
   );
 }
 
-/** Sign in → profile (18+) → three how-to panels → MAP. */
+/** Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. */
 export function OnboardingScreen() {
   const me = useMe();
   const navigate = useNavigate();
+  const { setGym } = useGym();
+  const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
   const [after, setAfter] = useState<After>('howto-1');
+  // Fixed on arrival: the question is asked when nothing is remembered and the URL names no gym.
+  const [askGym] = useState(() => named === null && readGym() === null);
+  const [picked, setPicked] = useState(false);
+  const [adopted, setAdopted] = useState(false);
+  // The account already answered on another device: take its gym instead of asking.
+  const known = isGymSlug(me.data?.homeGym) ? me.data.homeGym : null;
+  useEffect(() => {
+    if (!askGym || picked || adopted || !known) return;
+    setGym(known);
+    setAdopted(true);
+  }, [askGym, picked, adopted, known, setGym]);
+  const gymStep = askGym && !adopted;
+  const steps = gymStep ? (['gym', ...STEPS] as Step[]) : STEPS;
 
   let body: ReactNode;
   if (me.isPending) {
     body = <p className={`${label} px-4 py-6 lg:px-8`}>Checking your session</p>;
+  } else if (gymStep && !picked && !known) {
+    body = <GymStep onPicked={() => setPicked(true)} />;
   } else if (!me.data) {
     body = <SignIn />;
   } else if (!me.data.profileComplete) {
@@ -302,24 +361,33 @@ export function OnboardingScreen() {
     body = (
       <Panel step={after} head={h.head} lede={h.body} icon={h.icon}>
         {next ? (
-          <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-6">
+          <ActionBar className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-6">
             <button type="button" className={primary} onClick={() => setAfter(next)}>
               Next
             </button>
             <button type="button" className={`${action} max-lg:self-center`} onClick={() => void navigate({ to: '/' })}>
               Skip to the map
             </button>
-          </div>
+          </ActionBar>
         ) : (
-          <button type="button" className={primary} onClick={() => void navigate({ to: '/' })}>
-            Open the map
-          </button>
+          <ActionBar>
+            <button type="button" className={primary} onClick={() => void navigate({ to: '/' })}>
+              Open the map
+            </button>
+          </ActionBar>
         )}
       </Panel>
     );
   }
 
-  return <Frame title="VEKT">{body}</Frame>;
+  // A full-screen layer over the shell: it covers the tab bar and keeps the safe areas.
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col bg-bg pt-[env(safe-area-inset-top)]">
+      <StepsContext.Provider value={steps}>
+        <Frame title="VEKT">{body}</Frame>
+      </StepsContext.Provider>
+    </div>
+  );
 }
 
 /** Placeholder until Kaya linking ships. */
