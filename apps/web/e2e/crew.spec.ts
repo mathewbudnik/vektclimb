@@ -74,6 +74,12 @@ test.describe('CREW screen', () => {
     await mockCrew(page, ME_IN_CREW, CREW);
     const posts: unknown[] = [];
     await page.route('**/api/reactions', (r) => (posts.push(r.request().postDataJSON()), r.fulfill(json({ on: true }))));
+    // Like the server: once the reaction is posted, the refetch that follows it carries it, so the toggle stays on.
+    await page.route('**/api/crews/mine*', (r) => {
+      if (!posts.length) return r.fallback();
+      const feed = CREW.feed.map((f) => (f.targetId === 'as1' ? { ...f, counts: { ...f.counts, RESPECT: f.counts.RESPECT + 1 }, mine: [...f.mine, 'RESPECT' as const] } : f));
+      return r.fulfill(json({ ...CREW, feed }));
+    });
     await page.goto('/crew');
     const ada = page.locator('[data-feed-item="as1"]');
     await expect(ada.locator('[data-reaction="SEND"]')).toHaveAttribute('aria-pressed', 'true'); // already mine
