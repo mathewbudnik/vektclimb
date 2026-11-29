@@ -9,8 +9,8 @@ export type IdleEnv = {
 
 /** Longest we wait for the browser to go idle before running anyway. */
 const IDLE_TIMEOUT_MS = 2000;
-/** Safari has no requestIdleCallback; a short timer keeps the work off the first paint. */
-const FALLBACK_DELAY_MS = 200;
+/** Safari has no requestIdleCallback; a timer keeps the work clear of first paint and the map's load-in. */
+const FALLBACK_DELAY_MS = 1500;
 
 const browserEnv: IdleEnv = {
   readyState: () => document.readyState,
@@ -51,13 +51,4 @@ export function whenIdle(run: () => void, env: IdleEnv = browserEnv): () => void
     cancelled = true;
     cancelPending();
   };
-}
-
-let helix: Promise<unknown> | undefined;
-
-/** Starts fetching the three.js Helix chunk (once). Errors are ignored: the real mount retries. */
-export function preloadHelix(): void {
-  helix ??= import('../profile/helix/HelixCanvas').catch(() => {
-    helix = undefined;
-  });
 }

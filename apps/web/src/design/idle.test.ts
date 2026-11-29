@@ -53,7 +53,7 @@ describe('whenIdle', () => {
     const f = fakeEnv('complete', false);
     const run = vi.fn();
     whenIdle(run, f.env);
-    expect(f.env.setTimeout).toHaveBeenCalledWith(expect.any(Function), 200);
+    expect(f.env.setTimeout).toHaveBeenCalledWith(expect.any(Function), 1500);
     f.fireTimeout();
     expect(run).toHaveBeenCalledTimes(1);
   });

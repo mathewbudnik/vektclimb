@@ -1,6 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { pressFeedback } from './haptics';
-import { preloadHelix } from './idle';
+import { preloadHelix } from '../profile/preloadHelix';
 import { Icon, type IconName } from './icons';
 
 export type Theme = 'paper' | 'obsidian';
