@@ -238,6 +238,23 @@ test('the floor row: big buttons, yours marked, and a picked floor is in full in
   await expect(page.locator('[data-slot="4"] [data-ink="locked"]')).toHaveCount(1);
 });
 
+test('the floor row is the shared chip row', async ({ page }) => {
+  await serve(page, true, (q) => board({ floor: Number(q.floor ?? 5), me: { floor: 5, maxFloor: 5, rank: 6 } }));
+  await page.goto('/stack');
+  const row = page.locator('[role="group"][aria-label="League floors"]');
+  await expect(row).toHaveAttribute('data-chip-row', '');
+  const vw = page.viewportSize()!.width;
+  if (vw < 640) {
+    await page.locator('[data-floor-pick="8"]').click();
+    await page.waitForTimeout(600);
+    const r = (await row.boundingBox())!;
+    const c = (await page.locator('[data-floor-pick="8"]').boundingBox())!;
+    expect(c.x).toBeGreaterThanOrEqual(r.x - 0.5);
+    expect(c.x + c.width).toBeLessThanOrEqual(r.x + r.width + 0.5);
+  }
+  if (vw >= 1024) expect(await row.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
 test('nine slabs: labels clear of the slabs, chips scroll without wrapping, stack and header in view', async ({ page }) => {
   await serve(page, true, (q) => board({ floor: Number(q.floor ?? 5), me: { floor: 5, maxFloor: 5, rank: 6 } }));
   await page.goto('/stack');

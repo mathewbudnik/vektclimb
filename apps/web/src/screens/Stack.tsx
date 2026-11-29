@@ -4,8 +4,9 @@ import { DEFAULT_LEAGUE } from '@vekt/engine';
 import { divisionFrameStyle, divisionMeta, type GymState, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
+import { ChipRow } from '../design/ChipRow';
 import { Frame } from '../design/Frame';
 import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
@@ -116,17 +117,8 @@ export function StackScreen() {
  * Yours carries a dot; floors you haven't reached are greyed, as locked leagues are.
  */
 function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string[]; focus: number; mine: number | null; maxFloor: number; onPick: (f: number) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  // Keep the focused chip in view; scroll the row itself, never the page.
-  useEffect(() => {
-    const el = row.current?.querySelector<HTMLElement>(`[data-floor-pick="${focus}"]`);
-    const r = row.current;
-    if (!el || !r) return;
-    const out = el.offsetLeft < r.scrollLeft || el.offsetLeft + el.offsetWidth > r.scrollLeft + r.clientWidth;
-    if (out) r.scrollTo({ left: Math.max(0, el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2), behavior: 'auto' });
-  }, [focus]);
   return (
-    <div ref={row} role="group" aria-label="League floors" className="@container -mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0">
+    <ChipRow role="group" label="League floors" activeIndex={focus} className="-mx-4 mb-4 border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0 @container">
       {floors.map((name, i) => {
         const on = i === focus;
         const meta = divisionMeta(i);
@@ -161,6 +153,6 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
           </button>
         );
       })}
-    </div>
+    </ChipRow>
   );
 }
