@@ -114,6 +114,8 @@ test('signed out shows Bronze with the join line and no you-row', async ({ page 
   await expect(page.locator('[data-me-row]')).toHaveCount(0);
   await expect(page.locator('[data-zone="down"]')).toHaveCount(0);
   await expect(page.getByText('Log a climb to join the league')).toBeVisible();
+  // Bronze has no floor below: the phone card's rule keeps only the up part.
+  if (narrow(page)) await expect(page.locator('[data-rule-short]')).toHaveText('Top 8 up to Silver');
   await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/onboarding');
 });
 
@@ -444,7 +446,7 @@ for (const motion of ['full', 'reduced'] as const) {
 test('phone first screen: chips, compact card, week switch and three rows', async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 1024, 'phones only');
   await page.setViewportSize({ width: 375, height: 667 });
-  await serve(page);
+  await serve(page, true, (q) => (q.floor ? board({ floor: Number(q.floor) }) : board()));
   await page.goto('/stack');
   await expect(page.locator('[data-floor-pick="0"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gold', exact: true })).toBeVisible();
@@ -462,6 +464,16 @@ test('phone first screen: chips, compact card, week switch and three rows', asyn
   }
   await expect(page.locator('figure')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)).toBe(true);
+  // The longest rule (Jade) and name (Terranova) still fit: one rule line, and row 3 clear of your pinned row.
+  for (const [f, name, rule] of [[6, 'Jade', 'Top 4 up to Terranova · bottom 3 down to Spectre'], [7, 'Terranova', 'Top 4 up to Alphane · bottom 3 down to Jade']] as const) {
+    await page.locator(`[data-floor-pick="${f}"]`).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.locator('[data-rule-short]')).toHaveText(rule);
+    expect((await page.locator('[data-league-card]').boundingBox())!.height, `${name} card`).toBeLessThanOrEqual(96);
+    const p3 = (await page.locator('[data-row="p3"]').boundingBox())!;
+    const me = (await page.locator('[data-me-row]').boundingBox())!;
+    expect(p3.y + p3.height, `${name}: row 3 above your row`).toBeLessThanOrEqual(me.y + 0.5);
+  }
 });
 
 test('the ladder sheet opens, picks a floor and closes', async ({ page }) => {

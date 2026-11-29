@@ -78,6 +78,8 @@ test.describe('Division ranks', () => {
     }
     await expect(page.locator('[data-plane]')).toHaveCount(9);
     await expect(page.getByRole('heading', { name: 'Alphane', exact: true })).toBeVisible();
+    // Alphane has no floor above: the phone card's rule keeps only the down part.
+    if (narrow) await expect(page.locator('[data-rule-short]')).toHaveText('Bottom 5 down to Terranova');
     await page.waitForTimeout(850);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-stack-alphane.png`) });
 
