@@ -3,6 +3,7 @@ import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { useDomTheme } from '../design/useDomTheme';
 import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
 import { VektGlyph } from '../design/icons';
@@ -203,6 +204,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
 export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+  useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();
@@ -583,7 +585,7 @@ function SheetContent({
                   <span
                     aria-hidden="true"
                     data-hold-dot
-                    className="size-3 shrink-0 rounded-full ring-1 ring-fg/45"
+                    className="size-3 shrink-0 rounded-full ring-1 ring-fg/50"
                     style={{ backgroundColor: c.holdColor }}
                   />
                   <span className="flex min-w-0 flex-col justify-center">

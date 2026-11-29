@@ -70,7 +70,7 @@ function BountyBeatLine({ beat, reduced }: { beat: BountyBeat; reduced: boolean 
   );
 }
 
-function Tile({ label, color, labelColor = '#FFFFFF', children, index, still }: { label: string; color: string; labelColor?: string; children: React.ReactNode; index: number; still: boolean }) {
+function Tile({ label, color, labelColor = '#FFFFFF', textColor = color, children, index, still }: { label: string; color: string; labelColor?: string; textColor?: string; children: React.ReactNode; index: number; still: boolean }) {
   return (
     <motion.div
       data-tick-tile={label}
@@ -83,7 +83,7 @@ function Tile({ label, color, labelColor = '#FFFFFF', children, index, still }: 
       <p className="px-2 py-1 text-center text-[12px] font-bold" style={{ background: color, color: labelColor }}>
         {label}
       </p>
-      <p className="flex h-14 items-center justify-center text-[24px] font-extrabold tabular-nums" style={{ color }}>
+      <p className="flex h-14 items-center justify-center text-[24px] font-extrabold tabular-nums" style={{ color: textColor }}>
         {children}
       </p>
     </motion.div>
@@ -288,7 +288,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
           <div className="flex w-full gap-3" data-tick-tiles>
             {/* One score name, XP (owner, 2026-11-28). What the log did to the wall is the take line above. */}
             {synced?.xp != null && (
-              <Tile label="XP" color="#E0A800" index={1} still={reduced}>
+              <Tile label="XP" color="#E0A800" labelColor="#171326" textColor="var(--gold-text)" index={1} still={reduced}>
                 <CountUp to={synced.xp} prefix="+" run={!reduced} />
               </Tile>
             )}

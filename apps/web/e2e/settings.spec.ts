@@ -80,6 +80,7 @@ test.describe('Appearance', () => {
   test('controls are 44 px', async ({ page }) => {
     await mockProfile(page, ME);
     await page.goto('/settings');
+    await expect(group(page).getByRole('radio')).toHaveCount(3);
     for (const radio of await group(page).getByRole('radio').all()) {
       expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }

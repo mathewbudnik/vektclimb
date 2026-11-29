@@ -18,7 +18,7 @@ import {
   type StyleNode,
 } from './model';
 import type { HelixNavState } from './useHelixNav';
-import { useDomTheme } from './useHelixColors';
+import { useDomTheme } from '../../design/useDomTheme';
 
 export type OverlayHandle = {
   update: (frame: ProjectionFrame) => void;

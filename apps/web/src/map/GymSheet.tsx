@@ -8,6 +8,7 @@ import type { Box, TierName } from './model';
 import { readableInk, type MapView, type Viewer } from './print';
 import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
+import { useDomTheme } from '../design/useDomTheme';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { sectionStats } from './sectionStats';
@@ -101,6 +102,7 @@ const Slow = createContext(false);
  * comes in with its rows 30 ms apart) and the map glides to it. Reduced motion: a 150 ms cross-fade.
  */
 export function GymSheet(p: Props) {
+  useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const motionProps = reduced

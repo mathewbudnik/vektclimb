@@ -34,7 +34,7 @@ export function IndividualKey({ layers, viewer, bare = false }: { layers: LayerS
       <ul aria-label="Climbers on this tier" className="flex flex-wrap gap-x-3 gap-y-0.5">
         {shown.map((r, i) => (
           <li key={r.userId} className={`flex items-center gap-1.5 text-[12.5px] ${!bare && i >= PHONE_ROWS ? 'max-lg:hidden' : ''}`}>
-            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-fg/45" style={{ background: r.hex }} />
+            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-fg/50" style={{ background: r.hex }} />
             <span className={r.userId === viewer.userId ? 'font-semibold' : undefined}>{r.userId === viewer.userId ? `${r.name} (you)` : r.name}</span>
           </li>
         ))}

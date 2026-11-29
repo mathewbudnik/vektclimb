@@ -5,7 +5,7 @@ import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo
 import { springEase, SPRING_S } from '../design/spring';
 import { type Pt } from '../map/model';
 import { COLOR, type Viewer } from '../map/print';
-import { useDomTheme } from '../profile/helix/useHelixColors';
+import { useDomTheme } from '../design/useDomTheme';
 import { readableOnDark } from '../styles/palette';
 import { DivisionCrest } from './DivisionCrest';
 import { FloorMap } from './FloorMap';

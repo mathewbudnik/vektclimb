@@ -12,8 +12,9 @@
     <!-- Set the theme before first paint. Same key and rules as design/themeMode.ts. -->
     <script>
       (function () {
-        var d = matchMedia('(prefers-color-scheme: dark)').matches;
+        var d = false;
         try {
+          d = matchMedia('(prefers-color-scheme: dark)').matches;
           var m = localStorage.getItem('vekt.theme');
           if (m === 'light' || m === 'dark') d = m === 'dark';
         } catch (e) {}

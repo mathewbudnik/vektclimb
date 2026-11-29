@@ -20,16 +20,17 @@ test('tab bar has exactly 4 tabs with the exact labels', async ({ page }) => {
 });
 
 test('navigation moves between tabs and every tab keeps the chosen mode', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('vekt.theme', 'dark'));
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE.Map);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
-    Divisions: { path: '/stack', theme: 'light' },
-    Crew: { path: '/crew', theme: 'light' },
-    You: { path: '/profile', theme: 'light' },
-    Map: { path: '/', theme: 'light' },
+    Divisions: { path: '/stack', theme: 'dark' },
+    Crew: { path: '/crew', theme: 'dark' },
+    You: { path: '/profile', theme: 'dark' },
+    Map: { path: '/', theme: 'dark' },
   };
   for (const label of ['Divisions', 'Crew', 'You', 'Map'] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
