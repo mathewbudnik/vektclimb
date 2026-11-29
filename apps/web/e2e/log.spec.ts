@@ -313,6 +313,26 @@ test.describe('scout and lock', () => {
     expect(votes).toEqual([{ gradeOffset: 1, styles: ['holds-crimp'] }]);
   });
 
+  test('on a 375×667 phone the scout grade row sits above Continue; a tall phone keeps the big badge', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const { net } = await mockApi(page);
+    net.scout = () => scoutState({ scouts: 1 });
+    await page.route('**/api/climbs/*/scout', (r) => json(r, { scoutNo: 2, scoutsSoFar: 2, locked: false, xp: 15 }));
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-scout-step]')).toBeVisible({ timeout: 6000 });
+    const badge = moment(page).locator('[data-tick-badge]');
+    // The badge springs in; measure once the entrance and the count-ups have settled.
+    await page.waitForTimeout(2500);
+    const harder = moment(page).locator('[data-scout-step]').getByRole('button', { name: 'Harder' });
+    const cont = moment(page).getByRole('button', { name: 'Continue' });
+    const h = (await harder.boundingBox())!;
+    expect(h.y + h.height).toBeLessThanOrEqual((await cont.boundingBox())!.y);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => Math.round((await badge.boundingBox())!.height)).toBe(144);
+  });
+
   test('outside hours: no scout step', async ({ page }) => {
     const { net } = await mockApi(page);
     net.scout = () => scoutState();
