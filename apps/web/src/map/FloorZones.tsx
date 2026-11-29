@@ -57,6 +57,15 @@ export function FloorZones({
     return { id, x0: Math.min(...xs), x1: Math.max(...xs), fill: fills![id]! };
   });
   const [s0, s1] = blendStops(0.5);
+  // One floor per held section (per opacity, so a muted wall can still fade on its own).
+  const sections = [...filled.reduce((m, w) => {
+    const e = emphasis.get(w.id);
+    const opacity = e === 'muted' ? mutedOpacity(dimmed) : 1;
+    const key = `${w.regionId}-${opacity === 1 ? 'on' : 'muted'}`;
+    const s = m.get(key) ?? { key, id: w.regionId!, fill: fills![w.regionId!]!, ws: [] as typeof filled, opacity };
+    s.ws.push(w);
+    return m.set(key, s);
+  }, new Map<string, { key: string; id: string; fill: FloorFill; ws: typeof filled; opacity: number }>()).values()];
   return (
     <g aria-hidden="true">
       {(screens.length > 0 || blends.length > 0) && (
@@ -75,29 +84,53 @@ export function FloorZones({
           ))}
         </defs>
       )}
-      {walls.map((w) => {
-        if (!w.zone) return null;
-        const f = w.regionId ? fills?.[w.regionId] : undefined;
-        if (f) {
-          const e = emphasis.get(w.id);
-          const pts = w.zone.map(([x, y]) => at(x, y)).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-          const style = { opacity: e === 'muted' ? mutedOpacity(dimmed) : 1, transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms` };
-          return (
-            <g key={w.id} data-zone-of={w.id} data-emphasis={e} data-floor-ink={f.ink} data-floor-challenger={f.challengerInk} style={style}>
-              {/* The outset: a wide stroke of the ink, so a floor the walls cover still shows its holder around them. */}
-              <polygon data-floor-outset points={pts} fill="none" stroke={f.challengerInk ? `url(#${floorBlendId(w.regionId!)})` : f.ink} strokeOpacity={0.45} strokeWidth={FLOOR_OUTSET * 2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-              {f.challengerInk ? (
-                <polygon points={pts} fill={`url(#${floorBlendId(w.regionId!)})`} fillOpacity={0.5} />
-              ) : (
-                <>
-                  <polygon points={pts} fill={f.ink} fillOpacity={0.14} />
-                  <polygon points={pts} fill={`url(#${floorScreenId(f.ink)})`} />
-                </>
-              )}
-              <polygon points={pts} fill="none" stroke={f.ink} strokeOpacity={0.75} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      {sections.map(({ key, id, fill: f, ws, opacity }) => {
+        const paint = f.challengerInk ? `url(#${floorBlendId(id)})` : f.ink;
+        const polys = ws.map((w) => ({ w, pts: w.zone!.map(([x, y]) => at(x, y)) }));
+        const pts = (q: Pt[]) => q.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        const all = polys.flatMap((q) => q.pts);
+        const pad = (FLOOR_OUTSET + 4) / k;
+        const box = { x: Math.min(...all.map((q) => q[0])) - pad, y: Math.min(...all.map((q) => q[1])) - pad };
+        const size = { width: Math.max(...all.map((q) => q[0])) + pad - box.x, height: Math.max(...all.map((q) => q[1])) + pad - box.y };
+        const edgeId = opacity === 1 ? `floor-edge-${id}` : `floor-edge-${id}-muted`;
+        return (
+          <g key={key} data-floor-section={id} style={{ opacity, transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms` }}>
+            <defs>
+              {/* The section's one outer edge: the outset union one px wider, minus the outset union. */}
+              <mask id={edgeId} maskUnits="userSpaceOnUse" {...box} {...size}>
+                {polys.map(({ w, pts: q }) => (
+                  <polygon key={w.id} points={pts(q)} fill="#fff" stroke="#fff" strokeWidth={FLOOR_OUTSET * 2 + 2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                ))}
+                {polys.map(({ w, pts: q }) => (
+                  <polygon key={w.id} points={pts(q)} fill="#000" stroke="#000" strokeWidth={FLOOR_OUTSET * 2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                ))}
+              </mask>
+            </defs>
+            {/* Footprints plus their outset, opaque inside one translucent group: one even tint, no stacking, no seams. */}
+            <g data-floor-tint="" opacity={f.challengerInk ? 0.4 : 0.26}>
+              {polys.map(({ w, pts: q }) => (
+                <polygon
+                  key={w.id}
+                  data-zone-of={w.id}
+                  data-emphasis={emphasis.get(w.id)}
+                  data-floor-ink={f.ink}
+                  data-floor-challenger={f.challengerInk}
+                  points={pts(q)}
+                  fill={paint}
+                  stroke={paint}
+                  strokeWidth={FLOOR_OUTSET * 2}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
             </g>
-          );
-        }
+            {!f.challengerInk && polys.map(({ w, pts: q }) => <polygon key={w.id} points={pts(q)} fill={`url(#${floorScreenId(f.ink)})`} />)}
+            <rect data-floor-edge="" {...box} {...size} fill={paint} mask={`url(#${edgeId})`} />
+          </g>
+        );
+      })}
+      {walls.map((w) => {
+        if (!w.zone || (w.regionId && fills?.[w.regionId])) return null;
         const e = emphasis.get(w.id);
         const ink = zoneInk?.get(w.id);
         const points = w.zone

@@ -60,3 +60,31 @@ describe('floors on the Individual Map', () => {
     expect(html(false)).toContain('map-ink-1');
   });
 });
+
+describe('a held section floor on the Crew Map', () => {
+  // Two overlapping footprints in one section: the floor must read as one shape.
+  const walls = [
+    { id: 'a', zone: [[0, 0], [20, 0], [20, 10], [0, 10]] as Pt[], regionId: 'r1' },
+    { id: 'b', zone: [[10, 0], [30, 0], [30, 10], [10, 10]] as Pt[], regionId: 'r1' },
+  ];
+  const html = (fill: { ink: string; challengerInk?: string }) =>
+    renderToStaticMarkup(createElement(FloorZones, { walls, emphasis: new Map(), at: (x: number, y: number): Pt => [x, y], fills: { r1: fill } }));
+
+  it('is one section group, with each wall marked once', () => {
+    const h = html({ ink: '#FFB511' });
+    expect(h.match(/data-floor-section="r1"/g)).toHaveLength(1);
+    expect(h.match(/data-zone-of="a"/g)).toHaveLength(1);
+    expect(h.match(/data-zone-of="b"/g)).toHaveLength(1);
+  });
+  it('tints once for the whole section, so overlaps never darken and no seams show', () => {
+    const h = html({ ink: '#FFB511' });
+    // The tint and outset are opaque inside one translucent group: no per-shape opacity to stack.
+    expect(h).not.toMatch(/<polygon[^>]*(fill-opacity|stroke-opacity)/);
+    expect(h).toMatch(/data-floor-tint="" opacity="0\.\d+"/);
+  });
+  it('draws one outer edge from a mask, not an outline per wall', () => {
+    const h = html({ ink: '#FFB511', challengerInk: '#00838A' });
+    expect(h.match(/data-floor-edge/g)).toHaveLength(1);
+    expect(h).toContain('mask="url(#floor-edge-r1)"');
+  });
+});
