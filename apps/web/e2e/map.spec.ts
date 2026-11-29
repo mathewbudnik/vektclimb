@@ -1637,12 +1637,12 @@ test.describe('individual view', () => {
   test('the switch targets are at least 44px', async ({ page }) => {
     await mockMap(page, blendLayers());
     await page.goto('/');
-    // One 44 px track: its segments fill it inside the 2 px padding.
+    // One 44 px track; each segment is the full 44 px hit area.
     const group = await page.getByRole('radiogroup', { name: 'Map view' }).boundingBox();
     expect(group!.height).toBeGreaterThanOrEqual(43);
     for (const name of ['Crew', 'Individual']) {
       const box = await page.getByRole('radio', { name, exact: true }).boundingBox();
-      expect(box!.height).toBeGreaterThanOrEqual(38);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
       expect(box!.width).toBeGreaterThanOrEqual(44);
     }
   });
@@ -1738,7 +1738,7 @@ test('the view switch is one 44 px segmented control', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
   const group = page.getByRole('radiogroup', { name: 'Map view' });
-  await expect(group).toHaveCSS('border-top-width', '1px'); // one track, not separate pills
+  await expect(group).not.toHaveCSS('box-shadow', 'none'); // one outlined track, not separate pills
   const box = (await group.boundingBox())!;
   expect(Math.abs(box.height - 44)).toBeLessThanOrEqual(1);
   for (const r of await group.getByRole('radio').all()) {

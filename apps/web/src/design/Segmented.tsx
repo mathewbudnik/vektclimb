@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       {...dataAttr}
-      className="flex h-11 shrink-0 items-stretch rounded-full border border-hair-strong bg-bg p-0.5 shadow-sm"
+      className="flex h-11 shrink-0 items-stretch rounded-full bg-bg shadow-sm ring-1 ring-inset ring-hair-strong"
       onKeyDown={onKeyDown}
     >
       {options.map((o, i) => {
@@ -53,12 +53,11 @@ export function Segmented<T extends string>({
               pressFeedback('tick');
             }}
             onClick={() => onChange(o.value)}
-            className={[
-              'vekt-press flex min-w-11 items-center justify-center rounded-full px-3.5 text-[12.5px] font-bold sm:text-[14px]',
-              on ? 'bg-fg text-bg' : 'text-fg',
-            ].join(' ')}
+            className="vekt-press flex h-11 min-w-11 items-stretch rounded-full text-[12.5px] font-bold sm:text-[14px]"
           >
-            {o.label}
+            <span className={['m-0.5 flex flex-1 items-center justify-center rounded-full px-3', on ? 'bg-fg text-bg' : 'text-fg'].join(' ')}>
+              {o.label}
+            </span>
           </button>
         );
       })}
