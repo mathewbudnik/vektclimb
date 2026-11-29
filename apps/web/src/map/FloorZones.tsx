@@ -114,7 +114,7 @@ export function FloorZones({
                   <polygon data-floor-edge="" points={outline} fill="none" stroke={paint} strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
                 )}
                 {pad.lips.map((lip, i) => (
-                  <polyline data-floor-lip="" key={i} points={pts(lip.map(([x, y]) => at(x, y)))} fill="none" stroke="#F4F3EE" strokeOpacity={0.52} strokeWidth={1.5} strokeDasharray="3.5 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  <polyline data-floor-lip="" key={i} points={pts(lip.map(([x, y]) => at(x, y)))} fill="none" stroke="var(--fg)" style={{ strokeOpacity: 'var(--lip-opacity)' }} strokeWidth={1.5} strokeDasharray="3.5 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                 ))}
               </g>
               {/* The walls' own footprints stay in the DOM, unpainted, for hover and muted states. */}

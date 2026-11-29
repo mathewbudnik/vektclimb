@@ -33,6 +33,7 @@
   --grid: rgb(111 0 255 / 0.08);
   --dots: rgb(23 19 38 / 0.13);
   --ink-ink: #171326;
+  --lip-opacity: 0.42;
   --ink-yours-text: #5A00D1;
   /* Red as text: the same coral-crimson hue, darkened to read on the periwinkle canvas and the tile. */
   --ink-vermilion-text: #B0182E;
@@ -49,6 +50,7 @@
   --grid: rgb(244 243 238 / 0.06);
   --dots: rgb(244 243 238 / 0.1);
   --ink-ink: #F4F3EE;
+  --lip-opacity: 0.52;
   --ink-yours-text: #C3A8FF;
   --ink-vermilion-text: #FF6B7B;
 }

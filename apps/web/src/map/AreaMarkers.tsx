@@ -112,7 +112,7 @@ export function AreaMarkers({ markers, selected, dimAll, onActivate }: { markers
             ) : (
               <>
                 <circle data-badge="held" cx={cx} cy={cy} r={r} fill={b.ink} />
-                <text x={cx} y={cy + 4.5} textAnchor="middle" fontSize={b.initials!.length > 1 ? 11 : 13} fontWeight={800} fill="#fff" stroke="#141414" strokeWidth={2.4} strokeLinejoin="round" paintOrder="stroke">
+                <text x={cx} y={cy + 4.5} textAnchor="middle" fontSize={b.initials!.length > 1 ? 11 : 13} fontWeight={800} fill="#fff" stroke="#171326" strokeWidth={2.4} strokeLinejoin="round" paintOrder="stroke">
                   {b.initials}
                 </text>
               </>

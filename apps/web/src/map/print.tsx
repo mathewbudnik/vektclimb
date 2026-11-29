@@ -1,5 +1,6 @@
 import { defaultInk, HIDDEN_GREY, INDIGO, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import type { Face, Pt } from '@vekt/geometry';
+import { contrast, PALETTE } from '../styles/palette';
 
 export type Ink = 'c' | 'v' | 'k';
 /** `tv`: the wall TV has no viewer, so every holder prints cobalt. */
@@ -27,18 +28,17 @@ export function climberHex(userId: string, ink: InkId | null | undefined, viewer
   return inkHex(ink ?? defaultInk(userId));
 }
 
-const lum = (hex: string) => {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-};
-const PAPER_LUM = lum('#F4F3EE');
+const mix = (hex: string, to: number, t: number) =>
+  '#' + [1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('').toUpperCase();
 
-/** An ink as body text on paper: the ink itself when it clears 4.5:1, else darkened toward black until it does (Sunflower, Aqua). */
-export function readableInk(hex: string): string {
+/** The canvas the page is on right now (the theme on `<html>`), read when the ink is asked for, not at import. */
+const currentBg = () => PALETTE[typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'].bg;
+
+/** An ink as body text on a canvas: the ink itself when it clears 4.5:1, else darkened (light canvas) or lightened (dark canvas) until it does (Sunflower and Aqua on periwinkle, indigo on aubergine). */
+export function readableInk(hex: string, bg: string = currentBg()): string {
+  const toward = contrast('#000000', bg) >= contrast('#FFFFFF', bg) ? 0 : 255;
   let out = hex.toUpperCase();
-  for (let i = 0; i < 12 && (PAPER_LUM + 0.05) / (lum(out) + 0.05) < 4.5; i++) {
-    out = '#' + [1, 3, 5].map((at) => Math.round(parseInt(out.slice(at, at + 2), 16) * 0.85).toString(16).padStart(2, '0')).join('').toUpperCase();
-  }
+  for (let i = 0; i < 40 && contrast(out, bg) < 4.5; i++) out = mix(out, toward, 0.1);
   return out;
 }
 
@@ -143,7 +143,7 @@ const pointsOf = (f: Face) => f.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed
 /** Right-facing: the projected first edge runs with dx·dy < 0. */
 export const facesRight = (f: Face) => (f.pts[1]![0] - f.pts[0]![0]) * (f.pts[1]![1] - f.pts[0]![1]) < 0;
 
-const EDGE = { stroke: '#141414', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const };
+const EDGE = { stroke: 'var(--fg)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const };
 const multiply = { mixBlendMode: 'multiply' as const };
 
 type FaceProps = { face: Face; ink: Inks['faces']; dash?: string; edge?: number };
@@ -243,7 +243,7 @@ export function PrintTop({ face, top, edge = 1, hex }: { face: Face; top: Inks['
   const p = pointsOf(face);
   return (
     <>
-      <polygon points={p} fill="#F4F3EE" />
+      <polygon points={p} fill="var(--tile)" />
       {hex ? (
         <polygon points={p} fill={hex} fillOpacity={0.35} />
       ) : top === 'both' ? (

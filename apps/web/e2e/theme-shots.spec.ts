@@ -4,6 +4,7 @@ import type { GymPayload, LogRequest } from '@vekt/shared';
 import { board } from './fixtures/league';
 import { CREW, ME_IN_CREW, mockCrew } from './crew.fixture';
 import { ME as PROFILE_ME, mockProfile } from './profile.fixture';
+import { areaLayers, crewMapState, mockAreas } from './areas.fixture';
 import { waitForMapReady } from './ready';
 
 // Every screen off the map, in both modes, against mocked data. Writes docs/screenshots/theme-modes/<screen>-<theme>-<project>.png.
@@ -42,6 +43,29 @@ for (const theme of THEMES) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await page.locator('[data-board] [data-row]').first().waitFor();
       await shot(page, 'stack', theme);
+    });
+
+    test('maps and section sheet', async ({ page }) => {
+      await mockCrew(page, ME_IN_CREW, CREW);
+      await mockAreas(page, areaLayers(), crewMapState());
+      await page.goto('/');
+      await waitForMapReady(page);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(700);
+      await shot(page, 'crew-map', theme);
+      if (theme === 'dark') {
+        // An unheld wall face is a tile, not the canvas.
+        const fills = await page.locator('[data-layer="base"] [data-fk] > polygon:first-child').evaluateAll((els) => els.map((e) => getComputedStyle(e).fill));
+        expect(fills).toContain('rgb(33, 27, 56)');
+      }
+      await page.locator('[data-area-markers] [data-badge-state="Contested"]').click();
+      await page.locator('[data-sheet-view="area"]').waitFor();
+      await page.waitForTimeout(900);
+      await shot(page, 'section-sheet', theme);
+      await page.getByRole('button', { name: 'Close sections' }).click();
+      await page.getByRole('radio', { name: 'Individual' }).click();
+      await page.waitForTimeout(900);
+      await shot(page, 'individual-map', theme);
     });
 
     test('crew', async ({ page }) => {

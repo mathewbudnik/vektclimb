@@ -1,7 +1,8 @@
-import { defaultInk, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
+import { defaultInk, INKS, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import type { Face } from '@vekt/geometry';
-import { blendAxis, blendStops, climberHex, individualInks, inkFor } from './print';
+import { contrast, PALETTE } from '../styles/palette';
+import { blendAxis, blendStops, climberHex, individualInks, inkFor, readableInk } from './print';
 
 const layer = (over: Partial<LayerStateDTO>): LayerStateDTO => ({
   key: 'w:BASE',
@@ -161,5 +162,18 @@ describe('blendAxis', () => {
   });
   it('falls back to a unit run with no side faces', () => {
     expect(blendAxis([])).toEqual([[0, 0], [1, 0]]);
+  });
+});
+
+describe('readableInk against either canvas', () => {
+  const inks = INKS.map((i) => i.hex);
+  for (const bg of [PALETTE.light.bg, PALETTE.dark.bg])
+    it(`every ink clears 4.5:1 on ${bg}`, () => {
+      for (const ink of inks) expect(contrast(readableInk(ink, bg), bg), ink).toBeGreaterThanOrEqual(4.5);
+    });
+  it('lightens indigo on the dark canvas', () => {
+    const out = readableInk('#6F00FF', PALETTE.dark.bg);
+    expect(contrast(out, PALETTE.dark.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(out).not.toBe('#6F00FF');
   });
 });

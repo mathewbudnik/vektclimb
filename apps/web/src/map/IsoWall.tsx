@@ -161,7 +161,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
             // The platform between two ribs: paper under the wall's own light screen, so it reads as part
             // of the arch (and takes the holder's ink), not as the floor below.
             <g key={f.key} data-fk={f.key} data-floor>
-              <polygon points={pts(f)} fill="#F4F3EE" />
+              <polygon points={pts(f)} fill="var(--tile)" />
               {blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
               <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </g>
@@ -171,7 +171,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
             </g>
           ) : (
             <g key={f.key} data-fk={f.key} data-ink={blend ? undefined : inks.faces} display={f.hidden ? 'none' : undefined}>
-              <polygon points={pts(f)} fill="var(--bg)" />
+              <polygon points={pts(f)} fill="var(--tile)" />
               {blend ? <IndividualFace face={f} blend={blend} axis={axis!} id={blendId(wall.id, f.key)} edge={edge} /> : <PrintFace face={f} ink={inks.faces} dash={dash} edge={edge} />}
               {stripped && <polygon points={pts(f)} fill={STRIPPED_HATCH} pointerEvents="none" />}
               {wall.setStatus === 'fresh' && <polygon points={pts(f)} fill={freshHatch(wall)} pointerEvents="none" />}
@@ -207,7 +207,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
                 y={-r - 1}
                 fontSize={8}
                 fontWeight={700}
-                fill="#141414"
+                fill="#171326"
                 stroke={PAPER}
                 strokeWidth={2.5}
                 paintOrder="stroke"

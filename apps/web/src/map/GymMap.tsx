@@ -266,7 +266,7 @@ const WaveRings = memo(function WaveRings({ wave, angle }: { wave: Wave; angle: 
   return (
     <g data-wave aria-hidden="true">
       <path data-wave-lead stroke={COLOR.c} {...dots} />
-      <path data-wave-trail stroke="#141414" {...dots} />
+      <path data-wave-trail stroke="var(--fg)" {...dots} />
     </g>
   );
 });

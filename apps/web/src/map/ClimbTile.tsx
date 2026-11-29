@@ -37,7 +37,7 @@ export function ClimbTile({ name, line, total, tierLabel, groups, box, stem }: {
           <ul className="mt-1 grid gap-x-2" style={{ gridTemplateColumns: `repeat(${Math.min(3, groups.length)}, minmax(0, 1fr))` }}>
             {groups.map((g) => (
               <li key={g.name} data-hold-group={g.name} className="flex h-5 items-center gap-1.5 text-[12.5px]">
-                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-hair-strong" style={{ background: g.hex }} />
+                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-fg/45" style={{ background: g.hex }} />
                 <span>
                   {g.name} <b className="font-bold tabular-nums">{g.count}</b>
                 </span>

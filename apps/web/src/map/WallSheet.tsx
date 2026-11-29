@@ -583,7 +583,7 @@ function SheetContent({
                   <span
                     aria-hidden="true"
                     data-hold-dot
-                    className="size-3 shrink-0 rounded-full ring-1 ring-fg/20"
+                    className="size-3 shrink-0 rounded-full ring-1 ring-fg/45"
                     style={{ backgroundColor: c.holdColor }}
                   />
                   <span className="flex min-w-0 flex-col justify-center">
