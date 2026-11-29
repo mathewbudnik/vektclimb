@@ -4,7 +4,7 @@
  * fixtures with a 150 ms delay, so runs are repeatable and offline.
  *
  *   npm run build -w apps/web
- *   npx tsx tools/nav-perf.ts [--dist apps/web/dist] [--runs 5] [--json out.json]
+ *   npx tsx tools/nav-perf.ts [--dist apps/web/dist] [--runs 5] [--api-delay 150] [--json out.json]
  *
  * It serves `--dist` with `vite preview` on a free port and reports medians over the runs.
  */
@@ -24,7 +24,7 @@ const arg = (name: string, fallback: string) => {
 const DIST = resolve(arg('dist', 'apps/web/dist'));
 const RUNS = Number(arg('runs', '5'));
 const JSON_OUT = arg('json', '');
-const API_DELAY = 150;
+const API_DELAY = Number(arg('api-delay', '150')); // the live API's time to first byte is ~200–650 ms (2026-11-28)
 
 const TABS = [
   { label: 'Divisions', title: 'Divisions', marker: 'Kai' },
