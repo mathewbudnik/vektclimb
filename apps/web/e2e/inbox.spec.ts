@@ -103,4 +103,13 @@ test.describe('Notifications inbox', () => {
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect(page.locator('[data-inbox-bell]')).toHaveCount(0);
   });
+
+  test('the list is a 720 px column on desktop and edge to edge on a phone', async ({ page }) => {
+    await mockInbox(page, ME, FULL);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/inbox');
+    expect((await page.locator('[data-inbox-list]').boundingBox())!.width).toBeLessThanOrEqual(720);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await page.locator('[data-inbox-list]').boundingBox())!.width).toBe(390);
+  });
 });
