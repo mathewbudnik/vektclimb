@@ -2,7 +2,7 @@
 // - 5 discrete send-segment arcs on in-progress nodes
 // - Indigo checkmark completion seals on Mastered nodes
 // - Spotlight label culling & Divisions-style elevation ticks.
-import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectionFrame } from './HelixCanvas';
 import {
   HELIX_INDIGO,
@@ -36,6 +36,7 @@ const RING_C = 2 * Math.PI * RING_R;
 const SEG_LEN = RING_C / SENDS_PER_LEVEL;
 const SEG_GAP = 3.2;
 const SEG_DASH = SEG_LEN - SEG_GAP;
+const TICK_HALF = 22;
 
 /** Ticker text for a rung: its grade, then the styles you have actually lit there. */
 function rungReadout(mastery: HelixMastery, rung: number): string {
@@ -72,6 +73,10 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
   const spotlightRef = useRef(spotlightIds);
   spotlightRef.current = spotlightIds;
   const lastFrameRef = useRef<ProjectionFrame | null>(null);
+  const tickRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Pinned: the renderer reports each rung's screen y, so Inspect ticks sit beside their rung instead of spread evenly.
+  const [pinnedTicks, setPinnedTicks] = useState(false);
+  const pinnedRef = useRef(false);
 
   const applyFrame = useCallback(
     (frame: ProjectionFrame) => {
@@ -115,6 +120,23 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               : `translate3d(${endX.toFixed(1)}px, ${tagY.toFixed(1)}px, 0) translate(-100%, -50%)`;
           }
         }
+      }
+
+      const pin = frame.rungYs != null;
+      if (pin !== pinnedRef.current) {
+        pinnedRef.current = pin;
+        setPinnedTicks(pin);
+      }
+      if (pin && curNav.depth !== 'orbit') {
+        const ys = frame.rungYs!;
+        tickRefs.current.forEach((el, rung) => {
+          if (!el) return;
+          const y = ys[rung];
+          // Inset by half a 44 px tick so a tick is never half clipped at the stage edge.
+          const inStage = y != null && y >= TICK_HALF && y <= frame.height - TICK_HALF;
+          el.style.visibility = inStage ? 'visible' : 'hidden';
+          if (inStage) el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) translate(0, -50%)`;
+        });
       }
 
       if (curNav.depth !== 'orbit') {
@@ -161,16 +183,22 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
 
   useLayoutEffect(() => {
     if (lastFrameRef.current) applyFrame(lastFrameRef.current);
-  }, [nav, applyFrame]);
+  }, [nav, applyFrame, pinnedTicks]);
 
   const isOrbit = nav.depth === 'orbit';
+  const pinned = pinnedTicks && !isOrbit;
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       {/* Left-side Divisions-style elevation ticks */}
       <div
+        key={pinned ? 'pinned' : 'spread'}
         aria-label="Grade elevation scale"
-        className={`absolute top-8 bottom-14 left-3 z-10 flex flex-col-reverse justify-between ${isOrbit ? 'pointer-events-none opacity-65' : 'pointer-events-auto'}`}
+        className={
+          pinned
+            ? 'pointer-events-auto absolute inset-y-0 left-3 z-10'
+            : `absolute top-8 bottom-14 left-3 z-10 flex flex-col-reverse justify-between ${isOrbit ? 'pointer-events-none opacity-65' : 'pointer-events-auto'}`
+        }
       >
         {RUNG_SPECS.slice(0, visibleRungs).map((r) => {
           const active = !isOrbit && nav.focusRung === r.rung;
@@ -184,8 +212,12 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               key={r.rung}
               type="button"
               data-rung-scrub={r.rung}
+              ref={(el) => {
+                tickRefs.current[r.rung] = el;
+              }}
               onClick={() => onScrubRung(r.rung)}
-              className={`vekt-press flex items-center gap-1.5 py-0.5 text-left text-[12px] tabular-nums transition-colors ${
+              style={pinned ? { visibility: 'hidden' } : undefined}
+              className={`vekt-press flex min-h-11 items-center gap-1.5 text-left text-[12px] tabular-nums transition-colors ${pinned ? 'absolute top-0 left-0' : ''} ${
                 active ? 'font-bold text-fg' : 'font-medium text-fg-muted hover:text-fg'
               }`}
             >
@@ -229,32 +261,34 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               }}
               onClick={() => onSelectNode(sig)}
               style={{ opacity: 0 }}
-              className="absolute top-0 left-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-bg/92 px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-fg active:scale-95"
+              className="absolute top-0 left-0 z-10 inline-flex min-h-11 items-center text-[12px] font-semibold whitespace-nowrap text-fg active:scale-95"
             >
-              <span
-                className="inline-grid size-3.5 place-items-center rounded-full text-[9px] font-bold text-white"
-                style={{ background: HELIX_INDIGO }}
-                aria-hidden="true"
-              >
-                {done ? '✓' : ''}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-bg/92 px-2 py-0.5">
+                <span
+                  className="inline-grid size-3.5 place-items-center rounded-full text-[9px] font-bold text-white"
+                  style={{ background: HELIX_INDIGO }}
+                  aria-hidden="true"
+                >
+                  {done ? '✓' : ''}
+                </span>
+                <span>{sig.name}</span>
+                <span className="font-normal text-fg-muted tabular-nums">L{lvl}</span>
               </span>
-              <span>{sig.name}</span>
-              <span className="font-normal text-fg-muted tabular-nums">L{lvl}</span>
             </button>
           );
         })}
 
       {/* Depth 1 bottom bar */}
       {isOrbit && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-center justify-between gap-3">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full bg-bg/90 px-3 py-1.5 text-[13px] text-fg-muted">
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3">
+          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-bg/90 px-3 py-1.5 text-[13px] text-fg-muted">
             <span className="size-2 shrink-0 rounded-full bg-indigo" aria-hidden="true" />
             {dayOne ? (
-              <span data-day-one-hint className="truncate font-medium text-fg">
+              <span data-day-one-hint className="leading-snug font-medium text-fg">
                 Scout a climb you sent to light its style
               </span>
             ) : (
-              <span ref={focalRef} data-focal-readout className="truncate font-medium text-fg tabular-nums">
+              <span ref={focalRef} data-focal-readout className="leading-snug font-medium text-fg tabular-nums">
                 {rungReadout(mastery, sigs[0]?.rung ?? 4)}
               </span>
             )}
@@ -263,7 +297,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
             type="button"
             data-helix-inspect
             onClick={onInspect}
-            className="vekt-press pointer-events-auto min-h-10 shrink-0 rounded-full border border-hair-strong bg-bg px-4 text-[14px] font-semibold text-fg hover:border-fg"
+            className="vekt-press pointer-events-auto min-h-11 shrink-0 rounded-full border border-hair-strong bg-bg px-4 text-[14px] font-semibold text-fg hover:border-fg"
           >
             Inspect
           </button>
@@ -292,7 +326,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               }}
               onClick={() => onSelectNode(node)}
               style={{ opacity: 0 }}
-              className="absolute top-0 left-0 z-10 flex items-center gap-1.5 rounded-full focus-visible:outline-indigo"
+              className="absolute top-0 left-0 z-10 flex min-h-11 items-center gap-1.5 rounded-full focus-visible:outline-indigo"
             >
               <svg viewBox="0 0 26 26" className="size-6 shrink-0" aria-hidden="true">
                 {st === 'mastered' ? (
