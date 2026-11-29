@@ -21,6 +21,7 @@ const luminance = (hex: string): number => {
 
 /** WCAG contrast ratio of two `#RRGGBB` colours. */
 export const contrast = (a: string, b: string): number => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 };
