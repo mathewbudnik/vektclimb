@@ -17,6 +17,8 @@ type Props = {
   signedOut: boolean;
   /** When the board was loaded, if the last refresh failed. */
   offlineSince: number | null;
+  /** Phones: opens the floor stack in a sheet from the league card. */
+  onLadder?: () => void;
 };
 
 const MEDAL = ['#E0A800', '#9AA0A6', '#B87333'];
@@ -89,7 +91,14 @@ function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string })
   );
 }
 
-export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Props) {
+/** The promote and drop rule in one line for the phone card: "Top 4 up to Platinum · bottom 3 down to Silver". */
+function shortRule(up: number, next: string | undefined, down: number, below: string | undefined): string {
+  const parts = [up > 0 && next ? `Top ${up} up to ${next}` : '', down > 0 && below ? `bottom ${down} down to ${below}` : ''].filter(Boolean);
+  const line = parts.join(' · ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLadder }: Props) {
   const nameFor = useNameFor();
   const { floors, floor, rows, up, down, tierCounts } = board;
   const meta = divisionMeta(floor);
@@ -103,33 +112,52 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince }: Pr
   const ahead = mineAt > 0 ? rows[mineAt - 1] : undefined;
   const alone = n === 1;
   const left = Math.max(0, board.endsAt - Date.now());
+  const rule = week === 'this' && !alone ? shortRule(up, next, down, below) : '';
 
   return (
     <div className="flex flex-col gap-3" data-board>
+      {/* Phones: crest | name over days left | See the ladder, then the rule in one line. Desktop: crest | name over tagline | days left. */}
       <div
-        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl p-3.5"
+        data-league-card
+        className="flex flex-col gap-1 rounded-2xl p-2.5 lg:p-3.5"
         style={{
           ...divisionFrameStyle(meta, 1.5),
           color: meta.dark ? '#F5F4FA' : 'var(--fg)',
         }}
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <DivisionCrest floor={floor} size={60} animated canvasFx />
-          <div className="min-w-0">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
+          <span className="row-span-2 flex">
+            <DivisionCrest floor={floor} size={onLadder ? 40 : 60} animated canvasFx />
+          </span>
+          <div className="min-w-0 lg:row-span-2">
             <h2 className="truncate text-[22px] leading-tight font-bold lg:text-[26px]">{name}</h2>
-            <p className="mt-0.5 text-[13px] tabular-nums" style={{ opacity: 0.82 }}>
+            <p className="mt-0.5 hidden text-[13px] tabular-nums lg:block" style={{ opacity: 0.82 }}>
               {[meta.tagline, floorPop != null ? `${floorPop} here` : ''].filter(Boolean).join(' · ')}
             </p>
           </div>
+          {week === 'this' && (
+            <span
+              data-countdown
+              className="col-start-2 row-start-2 text-[14px] font-semibold tabular-nums lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:ml-auto"
+              style={{ opacity: 0.88 }}
+            >
+              {countdown(left)}
+            </span>
+          )}
+          {onLadder && (
+            <button type="button" data-see-ladder aria-haspopup="dialog" onClick={onLadder} className="vekt-chip col-start-3 row-span-2 row-start-1 text-[14px]">
+              See the ladder
+            </button>
+          )}
         </div>
-        {week === 'this' && (
-          <span data-countdown className="ml-auto shrink-0 text-[14px] font-semibold tabular-nums" style={{ opacity: 0.88 }}>
-            {countdown(left)}
-          </span>
+        {onLadder && rule && (
+          <p data-rule-short className="text-[13px] lg:hidden" style={{ opacity: 0.88 }}>
+            {rule}
+          </p>
         )}
       </div>
       {week === 'this' && up > 0 && next && !alone && (
-        <p data-rule className="text-[15px] text-fg-muted">
+        <p data-rule className={`text-[15px] text-fg-muted ${onLadder ? 'hidden lg:block' : ''}`}>
           Top {up} go up to {next}
           {down > 0 && below ? `, bottom ${down} drop to ${below}` : ''}. Ties go to whoever got there first.
         </p>

@@ -4,16 +4,19 @@ import { DEFAULT_LEAGUE } from '@vekt/engine';
 import { divisionFrameStyle, divisionMeta, type GymState, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
+import { ChipRow } from '../design/ChipRow';
 import { Frame } from '../design/Frame';
 import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
 import { DivisionCrest } from '../stack/DivisionCrest';
+import { LadderSheet } from '../stack/LadderSheet';
 import { Planes } from '../stack/Planes';
 import { LEAGUE_KEY, markLeagueSeen, useLeague, usePrefetchFloors } from '../stack/useLeague';
+import { useWide } from '../stack/useWide';
 import { WeekResult } from '../stack/WeekResult';
 import { fetchGym } from './Map';
 
@@ -65,25 +68,32 @@ export function StackScreen() {
     setClosed(true);
     void markLeagueSeen(slug).then(() => qc.invalidateQueries({ queryKey: LEAGUE_KEY }));
   };
+  // Phones show the standings first; the stack opens in the ladder sheet. Desktop keeps it beside the board.
+  const wide = useWide();
+  const [ladder, setLadder] = useState(false);
+  useEffect(() => void (wide && setLadder(false)), [wide]); // the sheet closes for good once the stack sits beside the board
+  const sheetOpen = ladder && !wide; // the page behind the modal sheet is inert, so Tab stays inside it
+  // A transition, so the tap's task only queues the sheet: React renders it and runs its effects in later tasks.
+  const openLadder = useCallback(() => startTransition(() => setLadder(true)), []);
+  const closeLadder = useCallback(() => setLadder(false), []);
+  const stack = gym.data ? (
+    <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} />
+  ) : (
+    <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy={gym.isPending || undefined}>
+      {gym.isError ? 'Signal lost. Retry from Map.' : 'Drawing the floors.'}
+    </p>
+  );
 
   return (
     <Frame title="Divisions" action={<InboxBell />}>
-      <div className="absolute inset-0 flex flex-col overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
-        <figure className="relative h-[320px] shrink-0 lg:order-2 lg:col-span-7 lg:col-start-6 lg:h-auto">
-          {gym.data ? (
-            <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} />
-          ) : (
-            <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy={gym.isPending || undefined}>
-              {gym.isError ? 'Signal lost. Retry from Map.' : 'Drawing the floors.'}
-            </p>
-          )}
-        </figure>
+      <div inert={sheetOpen || undefined} className="absolute inset-0 flex flex-col overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
+        {wide && <figure className="relative h-[320px] shrink-0 lg:order-2 lg:col-span-7 lg:col-start-6 lg:h-auto">{stack}</figure>}
 
-        <div className="border-t border-hair px-4 pt-4 pb-8 lg:order-1 lg:col-span-5 lg:overflow-y-auto lg:border-t-0 lg:border-r lg:px-8 lg:pt-8">
+        <div className="px-4 pt-4 pb-8 lg:order-1 lg:col-span-5 lg:overflow-y-auto lg:border-r lg:border-hair lg:px-8 lg:pt-8">
           <FloorPicker floors={floors} focus={focus} mine={mine} maxFloor={maxFloor} onPick={setPicked} />
           {data ? (
             <div className={stale ? 'opacity-50 transition-opacity' : 'transition-opacity'} aria-busy={stale || undefined}>
-            <Board board={data} week={week} onWeek={setWeek} meId={user?.id ?? null} signedOut={signedOut} offlineSince={offlineSince} />
+            <Board board={data} week={week} onWeek={setWeek} meId={user?.id ?? null} signedOut={signedOut} offlineSince={offlineSince} onLadder={wide ? undefined : openLadder} />
             </div>
           ) : (
             <p className="text-[15px] text-fg-muted" aria-busy={league.isPending || undefined}>
@@ -92,6 +102,16 @@ export function StackScreen() {
           )}
         </div>
       </div>
+      {/* Outside AnimatePresence when wide, so going wide unmounts the sheet at once, not after its exit. */}
+      {!wide && (
+        <AnimatePresence>
+          {ladder && (
+            <LadderSheet key="ladder" onClose={closeLadder}>
+              {stack}
+            </LadderSheet>
+          )}
+        </AnimatePresence>
+      )}
       <AnimatePresence>{result && <WeekResult key="result" result={result} floors={floors} onContinue={onContinue} />}</AnimatePresence>
     </Frame>
   );
@@ -102,17 +122,8 @@ export function StackScreen() {
  * Yours carries a dot; floors you haven't reached are greyed, as locked leagues are.
  */
 function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string[]; focus: number; mine: number | null; maxFloor: number; onPick: (f: number) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  // Keep the focused chip in view; scroll the row itself, never the page.
-  useEffect(() => {
-    const el = row.current?.querySelector<HTMLElement>(`[data-floor-pick="${focus}"]`);
-    const r = row.current;
-    if (!el || !r) return;
-    const out = el.offsetLeft < r.scrollLeft || el.offsetLeft + el.offsetWidth > r.scrollLeft + r.clientWidth;
-    if (out) r.scrollTo({ left: Math.max(0, el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2), behavior: 'auto' });
-  }, [focus]);
   return (
-    <div ref={row} role="group" aria-label="League floors" className="@container -mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0">
+    <ChipRow role="group" label="League floors" activeIndex={focus} className="-mx-4 mb-4 border-b border-hair px-4 lg:mx-0 lg:gap-0 lg:px-0 @container">
       {floors.map((name, i) => {
         const on = i === focus;
         const meta = divisionMeta(i);
@@ -147,6 +158,6 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
           </button>
         );
       })}
-    </div>
+    </ChipRow>
   );
 }
