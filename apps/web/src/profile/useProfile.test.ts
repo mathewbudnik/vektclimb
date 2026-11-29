@@ -22,6 +22,7 @@ describe('prefetchProfileIfSignedIn', () => {
     const fetchMock = stubFetch();
     const qc = new QueryClient();
     prefetchProfileIfSignedIn(qc, { profileComplete: true } as Me);
+    // No queryFn: this joins the in-flight prefetch above, so awaiting it waits for that fetch to land.
     await qc.prefetchQuery({ queryKey: PROFILE_KEY });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/me/profile');

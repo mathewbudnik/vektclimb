@@ -74,6 +74,24 @@ export function preloadTabScreens(): void {
   }
 }
 
+// Profile data is ready before the first Profile tap: once per mount, at idle, as soon as a complete player is known.
+// Rendered only outside /tv, so the wall display makes no /api/me request.
+function ProfilePrefetch() {
+  const qc = useQueryClient();
+  const me = useMe();
+  const prefetched = useRef(false);
+  const signedIn = me.data?.profileComplete === true;
+  useEffect(() => {
+    if (!signedIn || prefetched.current) return;
+    // The ref flips when the prefetch runs, not when it is scheduled, so a StrictMode remount can still schedule it.
+    return whenIdle(() => {
+      prefetched.current = true;
+      prefetchProfileIfSignedIn(qc, me.data);
+    });
+  }, [signedIn, qc]);
+  return null;
+}
+
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const theme = themeForPath(pathname);
@@ -83,21 +101,6 @@ function Shell() {
     if (atMount === '/tv' || atMount.startsWith('/tv/')) return;
     return whenIdle(preloadTabScreens);
   }, []);
-  // Profile data is ready before the first Profile tap: once per mount, at idle, as soon as a complete player is known.
-  const qc = useQueryClient();
-  const me = useMe();
-  const profilePrefetched = useRef(false);
-  const signedIn = me.data?.profileComplete === true;
-  useEffect(() => {
-    const { pathname: atMount } = window.location;
-    if (!signedIn || profilePrefetched.current || atMount === '/tv' || atMount.startsWith('/tv/')) return;
-    // The ref flips when the prefetch runs, not when it is scheduled, so a StrictMode remount can still schedule it.
-    return whenIdle(() => {
-      profilePrefetched.current = true;
-      prefetchProfileIfSignedIn(qc, me.data);
-    });
-    // me.data is read inside the callback; the boolean is the trigger, the ref keeps it to one schedule.
-  }, [signedIn, qc]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'paper' ? '#F4F3EE' : '#121214');
@@ -121,6 +124,7 @@ function Shell() {
         <NameResetGate pathname={pathname} />
         <TermsGate pathname={pathname} />
         <GymFirstRun />
+        <ProfilePrefetch />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
