@@ -1,5 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { pressFeedback } from './haptics';
+import { preloadHelix } from './idle';
 import { Icon, type IconName } from './icons';
 
 export type Theme = 'paper' | 'obsidian';
@@ -43,7 +44,11 @@ export function TabBar() {
               <Link
                 to={tab.to}
                 aria-current={active ? 'page' : undefined}
-                onPointerDown={() => pressFeedback('tick')}
+                onPointerEnter={tab.to === '/profile' ? preloadHelix : undefined}
+                onPointerDown={() => {
+                  pressFeedback('tick');
+                  if (tab.to === '/profile') preloadHelix();
+                }}
                 className={[
                   'vekt-press flex h-14 flex-col items-center justify-center gap-0.5 lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3',
                   active ? 'text-indigo' : 'text-fg-muted hover:text-fg',
