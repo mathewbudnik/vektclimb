@@ -62,7 +62,7 @@ export function ChipRow({ label, role, activeIndex, onKeyDown, className, childr
       onKeyDown={onKeyDown}
       onScroll={measure}
       style={{ maskImage: mask, WebkitMaskImage: mask }}
-      className={['flex snap-x snap-proximity gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className].filter(Boolean).join(' ')}
+      className={['relative flex snap-x snap-proximity gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className].filter(Boolean).join(' ')}
     >
       {children}
     </div>
