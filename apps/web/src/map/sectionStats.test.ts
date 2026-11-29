@@ -52,6 +52,18 @@ describe('sectionStats sentence', () => {
     expect(text(stats(m, 'a').sentence)).toBe('2 sends takes Arch. Portside would go to Redpoint, Zones 4–5 would go open, and 1 more section would change hands.');
   });
 
+  it('a knock-on of 2 joins with "and"', () => {
+    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 150)]), sec('p', 'Portside', 'me', [std('me', 300)]), sec('z', 'Zones 4–5', 'me', [std('me', 300)])]);
+    vi.mocked(engine.takeSection).mockReturnValueOnce({ sends: 2, loses: [{ section: 'p', to: 'rd' }, { section: 'z', to: 'gr' }], gains: [] });
+    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes Arch. Portside would go to Redpoint and Zones 4–5 would go to Granite.');
+  });
+
+  it('open and past the cap', () => {
+    const m = mapOf([sec('a', 'Arch', null, [])]);
+    vi.mocked(engine.takeSection).mockReturnValueOnce({ sends: null, loses: [], gains: [] });
+    expect(text(stats(m, 'a').sentence)).toBe('Open. More than 5 sends.');
+  });
+
   it('past the cap', () => {
     const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 5000)])]);
     expect(text(stats(m, 'a').sentence)).toBe('More than 5 sends.');

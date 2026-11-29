@@ -47,7 +47,7 @@ export function sectionStats(map: CrewMapDTO, regionId: string, w: Who, perSend:
 }
 
 const paint = (id: string, w: Who): Part =>
-  id === w.mine ? { t: subject(id, w), ink: 'c' } : { t: subject(id, w), hex: readableInk(sectionInk(id, w.mine, w.sides)!) };
+  id === w.mine ? { t: subject(id, w), ink: 'c' } : { t: subject(id, w), hex: readableInk(sectionInk(id, w.mine, w.sides) ?? '#8C8A84') };
 
 function sentenceFor(map: CrewMapDTO, s: Section, w: Who, perSend: number, holder: Entry | null, runnerUp: Entry | null): Part[] {
   const mine = w.mine!;

@@ -313,7 +313,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
   );
 }
 
-/** The top of a crew section's sheet: the state, the two scores, a bar at the share, and what it takes to win. */
+/** The top of a crew section's sheet: the two scores and the state,  a bar at the share, and what it takes to win. */
 function SectionStats({ stats, section, who, viewerSide, sides }: { stats: ReturnType<typeof sectionStats>; section: CrewSection; who: Who; viewerSide: string | null; sides: Sides }) {
   const { holder, runnerUp, share, sentence } = stats;
   const inkOf = (side: string) => sectionInk(side, viewerSide, sides) ?? '#8C8A84';
@@ -324,21 +324,18 @@ function SectionStats({ stats, section, who, viewerSide, sides }: { stats: Retur
   );
   return (
     <div data-section-stats className="text-[15px] leading-[1.4] tabular-nums">
-      <p className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate font-semibold">{sectionName(section.name)}</span>
-        <span className="shrink-0 text-[13px] text-fg-muted">{holder === null ? 'Open' : section.contested ? 'Contested' : 'Held'}</span>
-      </p>
-      {holder && (
-        <p data-section-scores className="mt-0.5">
-          {score(holder)}
-          {runnerUp && (
+      <p data-section-scores className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0">
+          {holder && score(holder)}
+          {holder && runnerUp && (
             <>
               {' \u00b7 '}
               {score(runnerUp)}
             </>
           )}
-        </p>
-      )}
+        </span>
+        <span className="shrink-0 text-[13px] text-fg-muted">{holder === null ? 'Open' : section.contested ? 'Contested' : 'Held'}</span>
+      </p>
       {holder && (
         <div data-section-bar aria-hidden="true" className="mt-1.5 flex h-2 overflow-hidden rounded-full" style={{ background: runnerUp ? inkOf(runnerUp.side) : inkOf(holder.side) }}>
           <span style={{ width: `${share * 100}%`, background: inkOf(holder.side) }} />
