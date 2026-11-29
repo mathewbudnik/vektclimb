@@ -239,7 +239,12 @@ async function oneRun(port: number) {
 
   await page.waitForTimeout(3000); // idle: let any background preload finish
   const chunk = (n: string) => n.replace(/^\/assets\//, '').replace(/-[\w-]{8}\.js$/, '');
-  const idleChunks = [...new Set((await resources()).filter((e) => e.name.endsWith('.js') && !atMap.some((a) => a.name === e.name)).map((e) => chunk(e.name)))].sort();
+  // Every lazy screen chunk the page loaded by now, with when it started (ms); the first-load chunks are left out.
+  const FIRST_LOAD = /^(index|rolldown-runtime|react|tanstack|motion|gsap|zod|src|session|icons|preload-helper|jsx-runtime|with-selector|useInbox)$/;
+  const idleChunks = (await resources())
+    .filter((e) => e.name.endsWith('.js') && !FIRST_LOAD.test(chunk(e.name)))
+    .map((e) => `${chunk(e.name)}@${e.start}`)
+    .sort();
 
   const pan = await mapGesture(page, 'pan');
   const pinch = await mapGesture(page, 'pinch');
