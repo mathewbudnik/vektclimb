@@ -17,15 +17,14 @@ test('system follows the phone', async ({ page }) => {
   expect(await bodyBg(page)).toBe('rgb(221, 212, 255)');
 });
 
-test('no flash: the theme is set before first paint', async ({ page }) => {
+test('no flash: the inline script sets the theme before any app code runs', async ({ page }) => {
+  // With every script file blocked, only the inline before-paint script in index.html can set the theme.
+  await page.route('**/*.js', (r) => r.abort());
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      (window as unknown as { __firstTheme?: string }).__firstTheme = document.documentElement.dataset.theme;
-    }, { once: true });
-  });
   await page.goto('/');
-  expect(await page.evaluate(() => (window as unknown as { __firstTheme?: string }).__firstTheme)).toBe('dark');
+  await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#171326');
+  expect(await bodyBg(page)).toBe('rgb(23, 19, 38)');
 });
 
 test('a saved choice beats the phone and survives reload', async ({ page }) => {
