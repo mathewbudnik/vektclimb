@@ -249,7 +249,7 @@ export function CardCustomizer({
                 data-active={on || undefined}
                 onClick={() => setSection(id)}
                 className={`vekt-press min-h-10 border-b-2 pb-1.5 text-[13px] ${
-                  on ? 'border-indigo font-bold text-indigo' : 'border-transparent font-medium text-fg-muted hover:text-fg'
+                  on ? 'border-indigo font-bold text-yours' : 'border-transparent font-medium text-fg-muted hover:text-fg'
                 }`}
               >
                 {label}
@@ -301,7 +301,7 @@ export function CardCustomizer({
                 data-emblem-pick={e.id}
                 onClick={() => pick({ emblemId: e.id as VektGlyphName })}
                 className={`vekt-press flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-medium transition-colors ${
-                  on ? 'bg-indigo/10 font-bold text-indigo ring-1 ring-indigo/50' : 'text-fg-muted hover:bg-fg/5 hover:text-fg'
+                  on ? 'bg-indigo/10 font-bold text-yours ring-1 ring-indigo/50' : 'text-fg-muted hover:bg-fg/5 hover:text-fg'
                 }`}
               >
                 <VektGlyph name={e.id} size={22} play={on ? tapCount : false} />
@@ -325,7 +325,7 @@ export function CardCustomizer({
                 onClick={() => pick({ titleId: t.id })}
                 className={`vekt-press min-h-9 rounded-full border px-3 text-[13px] transition-colors ${
                   on
-                    ? 'border-indigo bg-indigo/10 font-bold text-indigo'
+                    ? 'border-indigo bg-indigo/10 font-bold text-yours'
                     : 'border-hair text-fg hover:border-hair-strong hover:bg-fg/5'
                 }`}
               >
@@ -349,7 +349,7 @@ export function CardCustomizer({
                 onClick={() => pick({ trimId: tr.id as TrimId })}
                 className={`vekt-press flex min-h-10 items-center gap-2 rounded-lg border px-2.5 text-[13px] transition-colors ${
                   on
-                    ? 'border-indigo bg-indigo/10 font-bold text-indigo'
+                    ? 'border-indigo bg-indigo/10 font-bold text-yours'
                     : 'border-hair text-fg hover:border-hair-strong hover:bg-fg/5'
                 }`}
               >

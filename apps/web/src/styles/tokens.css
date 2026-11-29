@@ -31,6 +31,7 @@
   --hair: rgb(111 0 255 / 0.18);
   --hair-strong: rgb(111 0 255 / 0.34);
   --grid: rgb(111 0 255 / 0.08);
+  --dots: rgb(23 19 38 / 0.13);
   --ink-ink: #171326;
   --ink-yours-text: #5A00D1;
   /* Red as text: the same coral-crimson hue, darkened to read on the periwinkle canvas and the tile. */
@@ -46,6 +47,7 @@
   --hair: rgb(195 168 255 / 0.16);
   --hair-strong: rgb(195 168 255 / 0.34);
   --grid: rgb(244 243 238 / 0.06);
+  --dots: rgb(244 243 238 / 0.1);
   --ink-ink: #F4F3EE;
   --ink-yours-text: #C3A8FF;
   --ink-vermilion-text: #FF6B7B;
@@ -130,6 +132,8 @@
   --color-red: var(--red);
   --color-bg: var(--bg);
   --color-tile: var(--tile);
+  --color-yours: var(--ink-yours-text);
+  --color-ink-vermilion-text: var(--ink-vermilion-text);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-hair: var(--hair);
@@ -164,10 +168,10 @@
     background: var(--bg);
     overscroll-behavior: none;
   }
-  /* Gemini's paper dot field: a faint aubergine grid on the page; tiles and sheets (bg-bg) stay plain on top of it. */
-  :root:not([data-theme="obsidian"]),
-  :root:not([data-theme="obsidian"]) body {
-    background-image: radial-gradient(circle, rgb(23 19 38 / 0.13) 1px, transparent 1.5px);
+  /* Gemini's paper dot field: a faint grid on the page (aubergine in light, paper in dark); tiles and sheets (bg-tile) stay plain on top of it. */
+  html,
+  body {
+    background-image: radial-gradient(circle, var(--dots) 1px, transparent 1.5px);
     background-size: 22px 22px;
     background-position: 11px 11px;
   }

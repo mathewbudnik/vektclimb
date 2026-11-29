@@ -60,7 +60,7 @@ function Panel({ step, head, children, lede, icon }: { step: Step; head: string;
         </p>
       </div>
       {icon && (
-        <div aria-hidden className="flex size-20 items-center justify-center rounded-2xl bg-indigo/10 text-indigo">
+        <div aria-hidden className="flex size-20 items-center justify-center rounded-2xl bg-indigo/10 text-yours">
           <Icon name={icon} className="size-11" fillOpacity={0.3} />
         </div>
       )}

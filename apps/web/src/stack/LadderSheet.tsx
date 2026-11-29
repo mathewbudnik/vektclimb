@@ -67,7 +67,7 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
         {...slide}
         transition={{ duration: 0.2, ease: 'easeOut' }}
         onAnimationComplete={settle}
-        className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-2xl border-t border-hair-strong bg-bg pb-[env(safe-area-inset-bottom)]"
+        className="absolute inset-x-0 bottom-0 flex flex-col rounded-t-2xl border-t border-hair-strong bg-tile pb-[env(safe-area-inset-bottom)]"
       >
         <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-hair-strong" />
         <header className="flex items-center justify-between gap-3 pr-1 pl-4">

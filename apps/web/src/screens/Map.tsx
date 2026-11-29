@@ -532,7 +532,7 @@ export function MapScreen() {
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
             {toast.lines.map((l) => (
-              <p key={l} className="rounded-full border border-hair-strong bg-bg px-4 py-2 text-[16px] font-bold text-indigo tabular-nums">
+              <p key={l} className="rounded-full border border-hair-strong bg-tile px-4 py-2 text-[16px] font-bold text-yours tabular-nums">
                 {l}
               </p>
             ))}

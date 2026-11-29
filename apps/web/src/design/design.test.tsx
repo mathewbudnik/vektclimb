@@ -138,6 +138,10 @@ describe('Direction-A VektGlyph & adaptive icons', () => {
     expect(masteredCheck).toContain('data-surface="indigo"');
     expect(masteredCheck).toContain('vp-chk');
     expect(renderToStaticMarkup(<Icon name="close" />)).toContain('viewBox="0 0 256 256"');
+    // No surface given: the glyph inherits the page theme's --vk-* row.
+    expect(renderToStaticMarkup(<Icon name="check" />)).not.toContain('data-surface');
+    expect(renderToStaticMarkup(<VektGlyph name="crew" />)).not.toContain('data-surface');
+    expect(renderToStaticMarkup(<VektGlyph name="crew" surface="aubergine" />)).toContain('data-surface="aubergine"');
     expect(iconPaths('sword').line.length).toBeGreaterThan(10);
   });
 });

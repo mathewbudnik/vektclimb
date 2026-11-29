@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { contrast } from '../../styles/palette';
 import { STYLE_IDS } from '@vekt/shared/styles';
 import {
   ALL_ROUNDER,
@@ -14,6 +15,7 @@ import { helixFromProfile } from './fromProfile';
 import { buildChamferedRibbonData, edgeArcPoints, frontFacingRung, nodePosition, rungY, yawToFaceNode } from './geometry';
 import {
   GRADE_FROM,
+  helixColors,
   GRADE_TO,
   RUNG_SPECS,
   STYLE_SPECS,
@@ -297,5 +299,16 @@ describe('mastery helix geometry', () => {
 describe('shared style ids', () => {
   it('are exactly the helix styles, in order', () => {
     expect(STYLE_SPECS.map((s) => s.id)).toEqual([...STYLE_IDS]);
+  });
+});
+
+describe('helixColors', () => {
+  it('light keeps dark ink on a lilac paper; dark flips to light ink on aubergine paper', () => {
+    expect(helixColors('light')).toEqual({ ink: '#171326', paper: '#EFEAFF' });
+    expect(helixColors('dark')).toEqual({ ink: '#F4F3EE', paper: '#211B38' });
+  });
+  it.each(['light', 'dark'] as const)('ink reads on paper in %s', (t) => {
+    const { ink, paper } = helixColors(t);
+    expect(contrast(ink, paper)).toBeGreaterThanOrEqual(4.5);
   });
 });

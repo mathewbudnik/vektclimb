@@ -61,7 +61,7 @@ export function GymPicker() {
               aria-modal="true"
               aria-labelledby="gym-picker-title"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-bg px-4 pt-5 pb-4 text-left lg:rounded-2xl"
+              className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-4 text-left lg:rounded-2xl"
             >
               <h2 id="gym-picker-title" className="text-[22px] leading-[1.2] font-semibold">Choose your gym</h2>
               <div role="radiogroup" aria-labelledby="gym-picker-title" className="mt-4 flex flex-col gap-2">

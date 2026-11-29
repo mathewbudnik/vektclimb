@@ -92,7 +92,7 @@ type Props = {
 const fmtDate = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-const INK_CLASS = { c: 'text-cobalt' } as const;
+const INK_CLASS = { c: 'text-yours' } as const;
 
 /** Individual view: the holder against the runner-up, each in their own ink and by name. */
 function InkDuel({ layer, viewer }: { layer: LayerStateDTO; viewer: Viewer }) {
@@ -148,7 +148,7 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
   return (
     <div data-segment-duel className="mt-2.5 space-y-1">
       <div className="flex justify-between text-[11px] font-semibold tabular-nums text-fg-muted">
-        <span className={yours > 0 ? 'text-indigo' : undefined}>{viewer.sideId ? `Yours · ${yours}` : `Leader · ${layer.standings[0]!.live}`}</span>
+        <span className={yours > 0 ? 'text-yours' : undefined}>{viewer.sideId ? `Yours · ${yours}` : `Leader · ${layer.standings[0]!.live}`}</span>
         {rivals > 0 && <span data-rivals style={viewer.sideId ? { color: readableInk(rivalHex) } : undefined}>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
       </div>
       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair">
@@ -243,7 +243,7 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, sid
       dragElastic={{ top: 0, bottom: 0.7 }}
       onDragEnd={(_, info) => (info.offset.y > 90 || info.velocity.y > 600) && onClose()}
       className={[
-        'absolute inset-x-0 bottom-0 z-10 flex flex-col border-t border-hair-strong bg-bg',
+        'absolute inset-x-0 bottom-0 z-10 flex flex-col border-t border-hair-strong bg-tile',
         'h-[62%] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l',
       ].join(' ')}
     >
@@ -530,7 +530,7 @@ function SheetContent({
             {wall.setStatus === 'turf' && layer?.holder && <HolderMenu holder={layer.holder} />}
           </div>
           {holdBounty && (
-            <p data-bounty-hold className="mt-1 text-[13px] leading-[1.4] font-semibold text-indigo tabular-nums">
+            <p data-bounty-hold className="mt-1 text-[13px] leading-[1.4] font-semibold text-yours tabular-nums">
               {holdLine(holdBounty)}
             </p>
           )}
@@ -600,7 +600,7 @@ function SheetContent({
                   <span className="text-[13px] text-fg-muted">
                     {[
                       bounty && (
-                        <span key="bounty" data-climb-bounty={bounty.sealed && bounty.rewardXp === null ? 'sealed' : 'open'} className="font-semibold text-indigo">
+                        <span key="bounty" data-climb-bounty={bounty.sealed && bounty.rewardXp === null ? 'sealed' : 'open'} className="font-semibold text-yours">
                           {climbFlag(bounty)}
                         </span>
                       ),

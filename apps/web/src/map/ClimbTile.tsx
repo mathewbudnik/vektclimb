@@ -17,7 +17,7 @@ export function ClimbTile({ name, line, total, tierLabel, groups, box, stem }: {
         data-climb-tile
         role="group"
         aria-label={`${name}: ${total} ${tierLabel} climbs`}
-        className="pointer-events-none absolute rounded-xl border border-hair bg-bg px-3 pt-2 pb-2 shadow-sm"
+        className="pointer-events-none absolute rounded-xl border border-hair bg-tile px-3 pt-2 pb-2 shadow-sm"
         style={{ left: x0, top: y0, width: x1 - x0, minHeight: y1 - y0 }}
       >
         <div className="flex items-baseline justify-between gap-3">

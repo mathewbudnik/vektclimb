@@ -70,7 +70,7 @@ export function StatePanel({ name, busy, children }: { name: string; busy?: bool
     <section
       aria-label="Gym"
       aria-busy={busy || undefined}
-      className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-bg lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
+      className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-tile lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
     >
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
         <h2 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{name}</h2>

@@ -238,7 +238,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
                 leaderRefs.current[sig.id] = { line: el, tag: leaderRefs.current[sig.id]?.tag ?? null };
               }}
               fill="none"
-              stroke="var(--ink)"
+              stroke="var(--ink-ink)"
               strokeWidth="1"
               opacity="0"
             />
@@ -263,7 +263,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               style={{ opacity: 0 }}
               className="absolute top-0 left-0 z-10 inline-flex min-h-11 items-center text-[12px] font-semibold whitespace-nowrap text-fg active:scale-95"
             >
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-bg/92 px-2 py-0.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-tile/92 px-2 py-0.5">
                 <span
                   className="inline-grid size-3.5 place-items-center rounded-full text-[9px] font-bold text-white"
                   style={{ background: HELIX_INDIGO }}
@@ -281,7 +281,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
       {/* Depth 1 bottom bar */}
       {isOrbit && (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-bg/90 px-3 py-1.5 text-[13px] text-fg-muted">
+          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-tile/90 px-3 py-1.5 text-[13px] text-fg-muted">
             <span className="size-2 shrink-0 rounded-full bg-indigo" aria-hidden="true" />
             {dayOne ? (
               <span data-day-one-hint className="leading-snug font-medium text-fg">
@@ -297,7 +297,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
             type="button"
             data-helix-inspect
             onClick={onInspect}
-            className="vekt-press pointer-events-auto min-h-11 shrink-0 rounded-full border border-hair-strong bg-bg px-4 text-[14px] font-semibold text-fg hover:border-fg"
+            className="vekt-press pointer-events-auto min-h-11 shrink-0 rounded-full border border-hair-strong bg-tile px-4 text-[14px] font-semibold text-fg hover:border-fg"
           >
             Inspect
           </button>
@@ -336,13 +336,13 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
                       cy="13"
                       r={RING_R + 0.5}
                       fill={HELIX_INDIGO}
-                      stroke="var(--ink)"
+                      stroke="var(--ink-ink)"
                       strokeWidth={selected ? 2 : 1.25}
                     />
                     <path
                       d="M8.5 13.2 11.4 16.1 17.5 10"
                       fill="none"
-                      stroke="#F4F3EE"
+                      stroke="#FFFFFF"
                       strokeWidth="2.3"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -356,7 +356,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
                       r={RING_R}
                       fill="var(--bg)"
                       fillOpacity={st === 'locked' ? 0.72 : 0.96}
-                      stroke={st === 'locked' ? 'var(--ink)' : 'none'}
+                      stroke={st === 'locked' ? 'var(--ink-ink)' : 'none'}
                       strokeOpacity={0.35}
                       strokeWidth={1.25}
                       strokeDasharray={st === 'locked' ? '3 2.5' : undefined}
@@ -387,12 +387,12 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] leading-tight whitespace-nowrap ${
                   selected
-                    ? 'border-ink bg-fg font-bold text-bg'
+                    ? 'border-fg bg-fg font-bold text-bg'
                     : st === 'mastered'
-                      ? 'border-indigo/60 bg-bg/95 font-semibold text-fg'
+                      ? 'border-indigo/60 bg-tile/95 font-semibold text-fg'
                       : st === 'locked'
-                        ? 'border-hair bg-bg/90 text-fg-muted'
-                        : 'border-hair-strong bg-bg/95 font-semibold text-fg'
+                        ? 'border-hair bg-tile/90 text-fg-muted'
+                        : 'border-hair-strong bg-tile/95 font-semibold text-fg'
                 }`}
               >
                 {st === 'mastered' && (

@@ -138,7 +138,7 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
             title={name}
             style={
               on
-                ? { ...divisionFrameStyle(meta, 2), color: meta.dark ? '#FFFFFF' : 'var(--fg)' }
+                ? { ...divisionFrameStyle(meta, 2), color: meta.dark ? '#FFFFFF' : '#171326' }
                 : undefined
             }
             className={`vekt-press relative flex min-h-[50px] shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-2xl border px-3 py-1 text-[13px] leading-tight font-semibold lg:min-w-0 lg:flex-auto lg:px-0.5 lg:text-[13px] ${

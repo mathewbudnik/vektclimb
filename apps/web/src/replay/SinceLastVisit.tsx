@@ -131,7 +131,7 @@ export function SinceLastVisit({ onTier, onFlip, onDone, onQuiet, stepMs = STEP_
 
   if (reduced) {
     return (
-      <section aria-label="Since your last visit" data-replay="static" className="absolute inset-x-0 bottom-0 z-20 flex max-h-[60%] flex-col border-t border-fg bg-bg">
+      <section aria-label="Since your last visit" data-replay="static" className="absolute inset-x-0 bottom-0 z-20 flex max-h-[60%] flex-col border-t border-fg bg-tile">
         <header className="flex items-center justify-between gap-3 px-3 pt-2 lg:px-8">
           <h2 className="text-[17px] font-semibold">
             Since your last visit <span className="text-[14px] font-normal tabular-nums text-fg-muted">{events.length}</span>
@@ -153,7 +153,7 @@ export function SinceLastVisit({ onTier, onFlip, onDone, onQuiet, stepMs = STEP_
 
   const cur = seq[step]!;
   return (
-    <section aria-label="Since your last visit" data-replay="playing" data-replay-step={step} className="absolute inset-x-0 bottom-0 z-20 border-t border-fg bg-bg px-3 pt-2 pb-3 lg:px-8">
+    <section aria-label="Since your last visit" data-replay="playing" data-replay-step={step} className="absolute inset-x-0 bottom-0 z-20 border-t border-fg bg-tile px-3 pt-2 pb-3 lg:px-8">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[14px] text-fg-muted">
           Since your last visit, <span className="tabular-nums">{step + 1}</span> of <span className="tabular-nums">{seq.length}</span>

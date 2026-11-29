@@ -122,7 +122,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
         className="flex flex-col gap-1 rounded-2xl p-2.5 lg:p-3.5"
         style={{
           ...divisionFrameStyle(meta, 1.5),
-          color: meta.dark ? '#F5F4FA' : 'var(--fg)',
+          color: meta.dark ? '#F5F4FA' : '#171326',
         }}
       >
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">

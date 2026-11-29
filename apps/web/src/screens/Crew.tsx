@@ -251,7 +251,7 @@ function Reactions({ item }: { item: CrewFeedItem }) {
               data-reaction={k}
               onClick={() => void toggle(k)}
               className={`vekt-press inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition-colors ${
-                on ? 'bg-indigo/10 font-bold text-indigo' : 'font-medium text-fg-muted hover:bg-fg/5 hover:text-fg'
+                on ? 'bg-indigo/10 font-bold text-yours' : 'font-medium text-fg-muted hover:bg-fg/5 hover:text-fg'
               }`}
             >
               <VektGlyph name={KIND_GLYPH[k]} size={16} />
@@ -293,7 +293,7 @@ function Roster({ crew }: { crew: CrewMine }) {
               <span className="truncate">{m.displayName}</span>
               {m.you ? <span className="align-middle text-[14px] font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
             </span>
-            <span className={`${num} shrink-0 text-[16px] ${walls > 0 ? 'text-cobalt' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
+            <span className={`${num} shrink-0 text-[16px] ${walls > 0 ? 'text-yours' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
           </li>
           );
         })}
@@ -318,10 +318,10 @@ function CrewQuest({ walls, tiers }: { walls: number; tiers: number }) {
     >
       <div className="flex items-center justify-between gap-2 text-[14px] font-bold">
         <span className="inline-flex items-center gap-2 text-fg">
-          <VektGlyph name="lead" size={16} className="text-indigo" />
+          <VektGlyph name="lead" size={16} className="text-yours" />
           Weekly crew quest
         </span>
-        <span className={`${num} ${complete ? 'text-indigo' : 'text-fg-muted'}`}>
+        <span className={`${num} ${complete ? 'text-yours' : 'text-fg-muted'}`}>
           {done} / {QUEST_GOAL} walls
         </span>
       </div>
@@ -403,7 +403,7 @@ function Joined({ crew }: { crew: CrewMine }) {
           ).map(([label, value, attr]) => (
             <div key={label} className="flex flex-col">
               <dt className="text-[13px] text-fg-muted">{label}</dt>
-              <dd {...(attr ? { [attr]: '' } : {})} className={`${num} text-[24px] leading-tight font-bold ${attr && value > 0 ? 'text-cobalt' : ''}`}>
+              <dd {...(attr ? { [attr]: '' } : {})} className={`${num} text-[24px] leading-tight font-bold ${attr && value > 0 ? 'text-yours' : ''}`}>
                 {value}
               </dd>
             </div>
@@ -458,7 +458,7 @@ function Joined({ crew }: { crew: CrewMine }) {
                   aria-current={on ? 'page' : undefined}
                   onClick={() => setTab(id)}
                   className={`vekt-press min-h-11 shrink-0 snap-start border-b-2 px-2 pb-2 text-[14px] whitespace-nowrap ${
-                    on ? 'border-indigo font-bold text-indigo' : 'border-transparent font-medium text-fg-muted hover:text-fg'
+                    on ? 'border-indigo font-bold text-yours' : 'border-transparent font-medium text-fg-muted hover:text-fg'
                   }`}
                 >
                   {label}

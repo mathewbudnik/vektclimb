@@ -125,7 +125,7 @@ function DivisionIdentity({ div }: { div: DivisionProfile }) {
       className="flex flex-col gap-3 rounded-2xl p-3.5"
       style={{
         ...divisionFrameStyle(peak, div.maxFloor >= 8 ? 2 : 1.5),
-        color: isDark ? '#F5F4FA' : 'var(--fg)',
+        color: isDark ? '#F5F4FA' : '#171326',
       }}
     >
       <div className="flex items-center gap-3.5">

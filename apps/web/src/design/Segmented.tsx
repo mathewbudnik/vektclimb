@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       {...dataAttr}
-      className="flex h-11 shrink-0 items-stretch rounded-full bg-bg shadow-sm ring-1 ring-inset ring-hair-strong"
+      className="flex h-11 shrink-0 items-stretch rounded-full bg-tile shadow-sm ring-1 ring-inset ring-hair-strong"
       onKeyDown={onKeyDown}
     >
       {options.map((o, i) => {

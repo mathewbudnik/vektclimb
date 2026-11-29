@@ -295,7 +295,7 @@ export function QueueBanner() {
     <div
       role="status"
       className={[
-        'absolute inset-x-0 bottom-full z-20 flex flex-col border-t border-hair bg-bg px-4',
+        'absolute inset-x-0 bottom-full z-20 flex flex-col border-t border-hair bg-tile px-4',
         'text-[14px] lg:inset-x-4 lg:bottom-6 lg:border lg:px-3',
         tall ? '[&>p]:min-h-11 [&>p+p]:border-t [&>p+p]:border-hair' : '[&>p]:h-6 lg:[&>p]:h-9',
       ].join(' ')}

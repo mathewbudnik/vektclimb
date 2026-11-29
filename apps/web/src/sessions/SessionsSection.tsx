@@ -36,7 +36,7 @@ function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
   const pts = weeks.map((w, i) => [left + (i * (W - 2 * left)) / Math.max(1, weeks.length - 1), top + (1 - w.sends / max) * (H - top - 22)] as const);
   const label = `Sends per week, last ${weeks.length} weeks: ${weeks.map((w) => w.sends).join(', ')}`;
   return (
-    <svg data-weekly viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[72px] w-full max-w-[420px] text-cobalt">
+    <svg data-weekly viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[72px] w-full max-w-[420px] text-yours">
       <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {pts.map(([x, y], i) => (
         <circle key={weeks[i]?.weekStart} cx={x} cy={y} r="3" fill="currentColor" />
@@ -61,7 +61,7 @@ function SessionCard({ s }: { s: PlayerSession }) {
         <span className="flex w-full items-baseline gap-3">
           <span className="text-[15px] font-semibold">{dayLabel(s.day)}</span>
           <span className="text-[15px] text-fg-muted">{gymInfo(s.gym).name}</span>
-          <span className="ml-auto text-[15px] tabular-nums text-cobalt">+{s.xp} XP</span>
+          <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span>
         </span>
         <span className="text-[15px]">{s.walls.join(', ')}</span>
         <span className="text-[15px] tabular-nums">

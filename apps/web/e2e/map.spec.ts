@@ -1194,12 +1194,12 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await page.locator('[data-area-row="sst-r4488"]').click();
   const rows = page.locator('[data-area-wall]');
   await expect(rows).toHaveCount(4);
-  // Holders in their ink: your wall "You", Ana's wall, the open ones.
+  // Holders in their ink: your wall "You", Ana's wall, the open ones. Indigo as text is its darker text shade.
   await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveText('You');
-  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(111, 0, 255)');
+  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(90, 0, 209)');
   const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!;
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveText('Ana');
-  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(201, 40, 61)'); // the text coral-red
+  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(176, 24, 46)'); // the text coral-red
   const zone2 = gym.walls.find((w) => w.name === 'Zone 2')!;
   await expect(page.locator(`[data-area-wall="${zone2.id}"] [data-contested]`)).toHaveText('Contested: Ada 5, you 3');
   const zone3 = gym.walls.find((w) => w.name === 'Zone 3')!;

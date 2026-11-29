@@ -25,8 +25,6 @@ import {
 } from './geometry';
 import {
   HELIX_INDIGO,
-  HELIX_INK,
-  HELIX_PAPER,
   PILLAR_COLOR,
   PILLAR_IDS,
   PILLAR_SHADE,
@@ -43,6 +41,7 @@ import {
   type StyleNode,
 } from './model';
 import { GLOBE_CANT_Z, type HelixNavControls, type ProjectedNode } from './useHelixNav';
+import { useHelixColors } from './useHelixColors';
 
 export type ProjectionFrame = {
   nodes: Record<string, ProjectedNode>;
@@ -125,15 +124,15 @@ const RAIL_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-function createRailMaterial(hexColor: string, hexShade: string): THREE.ShaderMaterial {
+function createRailMaterial(hexColor: string, hexShade: string, ink: string, paper: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: RAIL_VERTEX_SHADER,
     fragmentShader: RAIL_FRAGMENT_SHADER,
     uniforms: {
       uColor: { value: new THREE.Color(hexColor) },
       uShade: { value: new THREE.Color(hexShade) },
-      uInk: { value: new THREE.Color(HELIX_INK) },
-      uPaper: { value: new THREE.Color(HELIX_PAPER) },
+      uInk: { value: new THREE.Color(ink) },
+      uPaper: { value: new THREE.Color(paper) },
       uDimmed: { value: 0 },
       uOpacity: { value: 1 },
     },
@@ -219,6 +218,7 @@ function HelixScene({
   onProject,
   onRungFocus,
 }: Props & { dragging: MutableRefObject<boolean> }) {
+  const { ink, paper } = useHelixColors();
   const { camera, size, invalidate } = useThree();
   const tiltRef = useRef<THREE.Group>(null);
   const spinRef = useRef<THREE.Group>(null);
@@ -246,11 +246,11 @@ function HelixScene({
 
   const railMaterials = useMemo(
     () => ({
-      terrain: createRailMaterial(PILLAR_COLOR.terrain, PILLAR_SHADE.terrain),
-      holds: createRailMaterial(PILLAR_COLOR.holds, PILLAR_SHADE.holds),
-      movement: createRailMaterial(PILLAR_COLOR.movement, PILLAR_SHADE.movement),
+      terrain: createRailMaterial(PILLAR_COLOR.terrain, PILLAR_SHADE.terrain, ink, paper),
+      holds: createRailMaterial(PILLAR_COLOR.holds, PILLAR_SHADE.holds, ink, paper),
+      movement: createRailMaterial(PILLAR_COLOR.movement, PILLAR_SHADE.movement, ink, paper),
     }),
-    [],
+    [ink, paper],
   );
 
   // Shared 3D node progression geometries (5-segment arcs + Indigo completion seal + checkmark)
@@ -546,14 +546,14 @@ function HelixScene({
     <group ref={tiltRef}>
       <group ref={spinRef}>
         <lineSegments geometry={axisGeo}>
-          <lineBasicMaterial color={HELIX_INK} transparent opacity={0.18} />
+          <lineBasicMaterial color={ink} transparent opacity={0.18} />
         </lineSegments>
 
         {rungRings.map((rr) => {
           const isFocusedRung = nav.depth !== 'orbit' && nav.focusRung === rr.rung;
           return (
             <lineSegments key={rr.rung} geometry={isFocusedRung ? rr.active : rr.subtle}>
-              <lineBasicMaterial color={HELIX_INK} transparent opacity={isFocusedRung ? 0.36 : 0.09} />
+              <lineBasicMaterial color={ink} transparent opacity={isFocusedRung ? 0.36 : 0.09} />
             </lineSegments>
           );
         })}
@@ -569,21 +569,21 @@ function HelixScene({
               {s.solidGeo && <mesh geometry={s.solidGeo} material={railMaterials[s.pillar]} />}
               {s.edgeGeo && (
                 <lineSegments geometry={s.edgeGeo}>
-                  <lineBasicMaterial color={HELIX_INK} transparent opacity={dimmed ? 0.1 : 0.4} />
+                  <lineBasicMaterial color={ink} transparent opacity={dimmed ? 0.1 : 0.4} />
                 </lineSegments>
               )}
               {s.chordGeo && (
                 <lineSegments geometry={s.chordGeo}>
-                  <lineBasicMaterial color={HELIX_INK} transparent opacity={dimmed ? 0.05 : 0.16} />
+                  <lineBasicMaterial color={ink} transparent opacity={dimmed ? 0.05 : 0.16} />
                 </lineSegments>
               )}
               {s.dashGeo && (
                 <lineSegments geometry={s.dashGeo}>
-                  <lineBasicMaterial color={HELIX_INK} transparent opacity={dimmed ? 0.08 : 0.28} />
+                  <lineBasicMaterial color={ink} transparent opacity={dimmed ? 0.08 : 0.28} />
                 </lineSegments>
               )}
               <lineSegments geometry={s.strutGeo}>
-                <lineBasicMaterial color={HELIX_INK} transparent opacity={dimmed ? 0.06 : 0.36} />
+                <lineBasicMaterial color={ink} transparent opacity={dimmed ? 0.06 : 0.36} />
               </lineSegments>
             </group>
           );
@@ -607,7 +607,7 @@ function HelixScene({
             }
             return (
               <lineSegments key={edge.id} geometry={lineGeo}>
-                <lineBasicMaterial color={HELIX_INK} transparent opacity={touchesNode ? 0.35 : 0.05} />
+                <lineBasicMaterial color={ink} transparent opacity={touchesNode ? 0.35 : 0.05} />
               </lineSegments>
             );
           }
@@ -622,7 +622,7 @@ function HelixScene({
             }
             return (
               <lineSegments key={edge.id} geometry={lineGeo}>
-                <lineBasicMaterial color={HELIX_INK} transparent opacity={touchesPillar ? 0.16 : 0.05} />
+                <lineBasicMaterial color={ink} transparent opacity={touchesPillar ? 0.16 : 0.05} />
               </lineSegments>
             );
           }
@@ -630,7 +630,7 @@ function HelixScene({
           return (
             <lineSegments key={edge.id} geometry={lineGeo}>
               <lineBasicMaterial
-                color={edge.lit ? HELIX_INDIGO : HELIX_INK}
+                color={edge.lit ? HELIX_INDIGO : ink}
                 transparent
                 opacity={edge.lit ? 0.42 : 0.08}
               />
@@ -666,13 +666,13 @@ function HelixScene({
               ) : st === 'locked' ? (
                 <mesh>
                   <octahedronGeometry args={[0.045, 0]} />
-                  <meshBasicMaterial color={HELIX_INK} wireframe transparent opacity={0.24} />
+                  <meshBasicMaterial color={ink} wireframe transparent opacity={0.24} />
                 </mesh>
               ) : st === 'mastered' ? (
                 /* Completed / Mastered (L8-10): solid Indigo octagonal seal + crisp paper 3D checkmark */
                 <>
                   <mesh geometry={nodeGeos.sealRim}>
-                    <meshBasicMaterial color={HELIX_INK} />
+                    <meshBasicMaterial color={ink} />
                   </mesh>
                   <mesh geometry={nodeGeos.sealDisc}>
                     <meshBasicMaterial color={HELIX_INDIGO} />
@@ -684,21 +684,21 @@ function HelixScene({
                   <group position={[0, 0, 0.016]}>
                     <mesh position={[-0.016, -0.008, 0]} rotation={[0, 0, -Math.PI / 4]}>
                       <boxGeometry args={[0.012, 0.032, 0.006]} />
-                      <meshBasicMaterial color={HELIX_PAPER} />
+                      <meshBasicMaterial color={paper} />
                     </mesh>
                     <mesh position={[0.012, 0.002, 0]} rotation={[0, 0, Math.PI / 4]}>
                       <boxGeometry args={[0.012, 0.056, 0.006]} />
-                      <meshBasicMaterial color={HELIX_PAPER} />
+                      <meshBasicMaterial color={paper} />
                     </mesh>
                   </group>
                   <group position={[0, 0, -0.016]} rotation={[0, Math.PI, 0]}>
                     <mesh position={[-0.016, -0.008, 0]} rotation={[0, 0, -Math.PI / 4]}>
                       <boxGeometry args={[0.012, 0.032, 0.006]} />
-                      <meshBasicMaterial color={HELIX_PAPER} />
+                      <meshBasicMaterial color={paper} />
                     </mesh>
                     <mesh position={[0.012, 0.002, 0]} rotation={[0, 0, Math.PI / 4]}>
                       <boxGeometry args={[0.012, 0.056, 0.006]} />
-                      <meshBasicMaterial color={HELIX_PAPER} />
+                      <meshBasicMaterial color={paper} />
                     </mesh>
                   </group>
                 </>
@@ -707,7 +707,7 @@ function HelixScene({
                 <>
                   <mesh>
                     <sphereGeometry args={[0.044, 12, 12]} />
-                    <meshBasicMaterial color={HELIX_PAPER} />
+                    <meshBasicMaterial color={paper} />
                   </mesh>
                   <mesh>
                     <sphereGeometry args={[lvl >= 4 ? 0.032 : 0.022, 10, 10]} />
@@ -718,13 +718,13 @@ function HelixScene({
                     const filled = sIdx < segsLit;
                     return (
                       <mesh key={sIdx} geometry={nodeGeos.segArc} rotation={[0, 0, rotZ]}>
-                        <meshBasicMaterial color={filled ? HELIX_INDIGO : '#D8D5CC'} />
+                        <meshBasicMaterial color={filled ? HELIX_INDIGO : ink} transparent opacity={filled ? 1 : 0.22} />
                       </mesh>
                     );
                   })}
                   {lvl >= 4 && (
                     <mesh geometry={nodeGeos.rank2Ring}>
-                      <meshBasicMaterial color={HELIX_INK} transparent opacity={0.45} />
+                      <meshBasicMaterial color={ink} transparent opacity={0.45} />
                     </mesh>
                   )}
                 </>

@@ -30,7 +30,7 @@ export function IndividualKey({ layers, viewer, bare = false }: { layers: LayerS
   const shown = bare ? rows : rows.slice(0, MAX_ROWS);
   const more = (limit: number) => rows.length - Math.min(rows.length, limit);
   return (
-    <div data-individual-key className={bare ? undefined : 'rounded-xl border border-hair bg-bg px-3 py-2 shadow-sm lg:max-w-[680px]'}>
+    <div data-individual-key className={bare ? undefined : 'rounded-xl border border-hair bg-tile px-3 py-2 shadow-sm lg:max-w-[680px]'}>
       <ul aria-label="Climbers on this tier" className="flex flex-wrap gap-x-3 gap-y-0.5">
         {shown.map((r, i) => (
           <li key={r.userId} className={`flex items-center gap-1.5 text-[12.5px] ${!bare && i >= PHONE_ROWS ? 'max-lg:hidden' : ''}`}>

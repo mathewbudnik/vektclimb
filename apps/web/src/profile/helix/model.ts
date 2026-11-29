@@ -2,6 +2,7 @@
 // Pure data and growth math; backend climb-tag feeds stay out of scope until the prototype gate passes.
 
 import type { StyleId } from '@vekt/shared/styles';
+import type { ThemeName } from '../../styles/palette';
 
 export type PillarId = 'terrain' | 'holds' | 'movement';
 export type NodeState = 'locked' | 'progress' | 'mastered';
@@ -37,9 +38,12 @@ export const PILLAR_SHADE: Record<PillarId, string> = {
 
 export const PILLAR_UI_COLOR: Record<PillarId, string> = PILLAR_COLOR;
 
-export const HELIX_INK = '#141414';
 export const HELIX_INDIGO = '#6F00FF';
-export const HELIX_PAPER = '#F4F3EE';
+
+/** Line ink and the pale fill of the helix, per theme. Ink on paper stays at AA contrast in both. */
+export function helixColors(theme: ThemeName): { ink: string; paper: string } {
+  return theme === 'dark' ? { ink: '#F4F3EE', paper: '#211B38' } : { ink: '#171326', paper: '#EFEAFF' };
+}
 
 export const GRADE_FROM = 0; // pyramid index 0 = V0
 export const GRADE_TO = 10; // pyramid index 10 = V10+

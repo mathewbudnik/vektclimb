@@ -44,7 +44,7 @@ export function TabBar() {
                 }}
                 className={[
                   'vekt-press flex h-14 flex-col items-center justify-center gap-0.5 lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3',
-                  active ? 'text-indigo' : 'text-fg-muted hover:text-fg',
+                  active ? 'text-yours' : 'text-fg-muted hover:text-fg',
                 ].join(' ')}
               >
                 <Icon name={tab.icon} className="size-6" fillOpacity={active ? 0.35 : 0.2} />

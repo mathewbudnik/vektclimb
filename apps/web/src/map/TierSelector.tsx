@@ -50,7 +50,7 @@ export function TierSelector({ tier, onChange, bands }: Props) {
             onClick={() => onChange(t)}
             className={[
               'vekt-press flex min-h-11 shrink-0 snap-start items-center gap-1 rounded-full border px-2.5 text-[12.5px] shadow-sm sm:gap-1.5 sm:px-3.5 sm:text-[14px]',
-              on ? 'border-fg bg-fg text-bg' : 'border-hair-strong bg-bg text-fg',
+              on ? 'border-fg bg-fg text-bg' : 'border-hair-strong bg-tile text-fg',
             ].join(' ')}
           >
             <span className="font-bold">{label(t)}</span>

@@ -87,7 +87,7 @@ export function NodeSheet({
     <section
       data-sheet
       aria-label={`${node.name} style details`}
-      className="absolute inset-x-0 bottom-0 z-20 flex max-h-[72%] flex-col overflow-y-auto rounded-t-[16px] border-t border-hair-strong bg-bg shadow-[0_-8px_24px_rgba(20,20,20,0.12)]"
+      className="absolute inset-x-0 bottom-0 z-20 flex max-h-[72%] flex-col overflow-y-auto rounded-t-[16px] border-t border-hair-strong bg-tile shadow-[0_-8px_24px_rgba(20,20,20,0.12)]"
     >
       <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-hair-strong" aria-hidden="true" />
       <div className="flex flex-col gap-4 px-4 pt-3 pb-7 lg:mx-auto lg:w-full lg:max-w-[680px]">

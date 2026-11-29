@@ -167,7 +167,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
         aria-labelledby={titleId}
         data-person-sheet
         {...motionProps}
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85%] flex-col overflow-y-auto border-t border-hair-strong bg-bg px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
+        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85%] flex-col overflow-y-auto border-t border-hair-strong bg-tile px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
       >
         <header className="flex items-start justify-between gap-3 pb-3">
           <h2 ref={heading} id={titleId} tabIndex={-1} className="min-w-0 text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] break-words outline-none">

@@ -139,7 +139,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
               type="button"
               data-pillar-pill={p}
               onClick={() => enterInspect({ pillar: p })}
-              className="vekt-press inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border border-hair-strong bg-bg px-1.5 text-[11px] font-semibold whitespace-nowrap hover:border-fg sm:gap-1.5 sm:px-3 sm:text-[13px]"
+              className="vekt-press inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border border-hair-strong bg-tile px-1.5 text-[11px] font-semibold whitespace-nowrap hover:border-fg sm:gap-1.5 sm:px-3 sm:text-[13px]"
             >
               <span
                 className="size-2 shrink-0 rounded-full ring-1 ring-ink/25"

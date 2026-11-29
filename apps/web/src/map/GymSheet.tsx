@@ -34,7 +34,7 @@ const heldOf = (areas: { counts: Record<string, number>; open: number }[]): [num
   return [held, held + areas.reduce((n, a) => n + a.open, 0)];
 };
 
-const INK = { c: 'text-cobalt', v: 'text-[var(--ink-vermilion-text)]', k: '' } as const;
+const INK = { c: 'text-yours', v: 'text-[var(--ink-vermilion-text)]', k: '' } as const;
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
 function Parts({ parts }: { parts: Part[] }) {
@@ -123,7 +123,7 @@ export function GymSheet(p: Props) {
       aria-label={areaId ? 'Section' : 'Gym territory'}
       data-gym-sheet
       {...motionProps}
-      className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-bg lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
+      className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-tile lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -296,7 +296,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
                       <button type="button" data-bounty-row={b.id} onClick={() => onWall(b.wallId)} className="vekt-press flex min-h-11 w-full flex-col justify-center py-1 text-left">
                         <span className="flex items-baseline justify-between gap-3">
                           <span className="text-[15px] font-medium">{wall?.name ?? 'Wall'}</span>
-                          {b.kind === 'climb' && <span data-bounty-flag className="text-[14px] font-semibold text-indigo">{climbFlag(b)}</span>}
+                          {b.kind === 'climb' && <span data-bounty-flag className="text-[14px] font-semibold text-yours">{climbFlag(b)}</span>}
                         </span>
                         <span className="text-[13px] text-fg-muted tabular-nums">{b.kind === 'hold' ? holdLine(b) : climb ? `${climb.grade} ${holdName(climb.holdColor)}`.trim() : 'Bounty climb'}</span>
                       </button>

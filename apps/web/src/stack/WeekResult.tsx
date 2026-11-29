@@ -38,7 +38,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.15 } }}
       transition={{ duration: reduced ? 0.12 : 0.2 }}
-      className="fixed inset-0 z-50 flex flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
+      className="fixed inset-0 z-50 flex flex-col bg-tile px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
     >
       <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col items-center justify-center gap-6">
         <motion.div

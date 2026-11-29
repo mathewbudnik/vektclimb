@@ -39,7 +39,7 @@ export function GymFirstRun() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center">
-      <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-bg px-4 pt-5 pb-4 lg:rounded-2xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-4 lg:rounded-2xl">
         <h2 id="gym-ask" className="text-[22px] leading-[1.2] font-semibold">Which gym do you climb at?</h2>
         <ul className="mt-4 flex flex-col gap-2">
           {PLAYABLE_GYMS.map((g) => (

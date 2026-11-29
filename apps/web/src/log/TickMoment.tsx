@@ -61,7 +61,7 @@ function BountyBeatLine({ beat, reduced }: { beat: BountyBeat; reduced: boolean 
       initial={reduced ? false : { scale: 0.7, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.4, delay: reduced ? 0 : 0.3 }}
-      className="text-center text-[20px] leading-snug font-extrabold text-indigo tabular-nums"
+      className="text-center text-[20px] leading-snug font-extrabold text-yours tabular-nums"
     >
       {before}
       <CountUp to={xp} run={!reduced && beat.sealed} />
@@ -70,7 +70,7 @@ function BountyBeatLine({ beat, reduced }: { beat: BountyBeat; reduced: boolean 
   );
 }
 
-function Tile({ label, color, children, index, still }: { label: string; color: string; children: React.ReactNode; index: number; still: boolean }) {
+function Tile({ label, color, labelColor = '#FFFFFF', children, index, still }: { label: string; color: string; labelColor?: string; children: React.ReactNode; index: number; still: boolean }) {
   return (
     <motion.div
       data-tick-tile={label}
@@ -80,7 +80,7 @@ function Tile({ label, color, children, index, still }: { label: string; color: 
       className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border-2"
       style={{ borderColor: color }}
     >
-      <p className="px-2 py-1 text-center text-[12px] font-bold text-white" style={{ background: color }}>
+      <p className="px-2 py-1 text-center text-[12px] font-bold" style={{ background: color, color: labelColor }}>
         {label}
       </p>
       <p className="flex h-14 items-center justify-center text-[24px] font-extrabold tabular-nums" style={{ color }}>
@@ -128,7 +128,7 @@ function ScoutStep({ target, onDone }: { target: Scoutable; onDone: () => void }
 
   if (paid !== null) {
     return (
-      <p data-scout-result role="status" className="text-center text-[16px] font-semibold text-indigo">
+      <p data-scout-result role="status" className="text-center text-[16px] font-semibold text-yours">
         {paid > 15 ? `+${paid} XP: scout, accurate` : `+${paid} XP scout`}
       </p>
     );
@@ -226,7 +226,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.15 } }}
       transition={{ duration: reduced ? 0.12 : 0.2 }}
-      className="fixed inset-0 z-50 flex flex-col bg-bg px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
+      className="fixed inset-0 z-50 flex flex-col bg-tile px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
     >
       <div className="mx-auto flex min-h-0 w-full max-w-[420px] flex-1 flex-col items-center gap-6 [@media(max-height:700px)]:gap-4 overflow-y-auto [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
         <motion.div
@@ -241,7 +241,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         </motion.div>
 
         <div className="flex flex-col items-center gap-1 text-center">
-          <h2 id={titleId} className="text-[30px] leading-tight font-extrabold text-indigo">
+          <h2 id={titleId} className="text-[30px] leading-tight font-extrabold text-yours">
             {headline}
           </h2>
           <p className="text-[16px] text-fg-muted">
@@ -263,7 +263,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         )}
 
         {synced?.firstAscent && (
-          <p data-tick-fa className="-mt-2 text-center text-[18px] leading-snug font-bold text-indigo">
+          <p data-tick-fa className="-mt-2 text-center text-[18px] leading-snug font-bold text-yours">
             First ascent!
           </p>
         )}
@@ -292,7 +292,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
                 <CountUp to={synced.xp} prefix="+" run={!reduced} />
               </Tile>
             )}
-            <Tile label="Climbs" color="var(--fg)" index={2} still={reduced}>
+            <Tile label="Climbs" color="var(--fg)" labelColor="var(--bg)" index={2} still={reduced}>
               <CountUp to={synced ? synced.climbs : run.sends} run={!reduced} />
             </Tile>
           </div>
