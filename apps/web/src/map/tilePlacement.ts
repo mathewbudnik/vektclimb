@@ -47,8 +47,11 @@ export function placeTile(wall: Box, label: Box | null, size: [number, number], 
   return { box: [x, y, x + w, y + h], stem, below };
 }
 
-/** Room to keep above a selected wall for its tile, or 0 when the free area is too short to share (phones). */
+/**
+ * Room to keep above a selected wall for its tile, or 0 when the free area is too short to share. A phone shares
+ * the strip above its sheet once the map's controls step aside for the open wall (screens/Map).
+ */
 export function tileRoom(groups: number, free: Box): number {
   const room = tileSize(groups)[1] + TILE.gap * 2;
-  return free[3] - free[1] - room >= 160 ? room : 0;
+  return free[3] - free[1] - room >= 80 ? room : 0;
 }
