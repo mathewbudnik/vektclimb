@@ -1,7 +1,7 @@
 // The map's key: a small card over the map that says what each signal on this view means. Opens from the Key
 // button in the map's corner tools, to the left of them; a second tap, Escape, or a tap anywhere else closes it.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { iconPaths } from '../design/icons';
+import { iconPaths, VektGlyphContent } from '../design/icons';
 import { ToolButton } from './ToolButton';
 import { CITRON } from './IsoWall';
 import type { MapView } from './print';
@@ -48,10 +48,9 @@ function SwatchArt({ kind }: { kind: Swatch }) {
       )}
       {kind === 'citron' && <circle r={11} fill={CITRON} />}
       {(kind === 'trophy' || kind === 'flash') && (
-        <g transform="translate(-10 -10) scale(0.078)" fill="var(--indigo)">
-          <path d={iconPaths(kind).fill} opacity={0.25} />
-          <path d={iconPaths(kind).line} />
-        </g>
+        <svg x={-11} y={-11} width={22} height={22} viewBox="0 0 48 48" className="vk-svg" overflow="visible">
+          <VektGlyphContent name={kind} />
+        </svg>
       )}
     </svg>
   );

@@ -116,6 +116,7 @@ export type VektGlyphName =
   | 'clean'
   | 'respect'
   | 'flash'
+  | 'trophy'
   | 'attack'
   | 'contested'
   | 'fading'
@@ -135,6 +136,7 @@ const GLYPH_ALIAS: Partial<Record<IconName, VektGlyphName>> = {
   check: 'clean',
   clean: 'clean',
   flash: 'flash',
+  trophy: 'trophy',
   sword: 'contested',
   contested: 'contested',
   hourglass: 'fading',
@@ -163,6 +165,7 @@ const FALLBACK_PATHS: Record<VektGlyphName, Paths> = {
   clean: ICONS.check,
   respect: ICONS.check,
   flash: ICONS.flash,
+  trophy: ICONS.trophy,
   attack: ICONS.sword,
   contested: ICONS.sword,
   fading: ICONS.hourglass,
@@ -348,6 +351,20 @@ export function VektGlyphContent({ name }: { name: VektGlyphName }) {
           <polygon points="25,4 10,25 22,25 18,44 37,20 25,20" fill="var(--vk-bolt-mid,var(--vk-mid,#6F00FF))" />
           <polygon points="25,4 10,25 22,25 26,18" fill="var(--vk-bolt-hi,var(--vk-spark,#E5D849))" />
           <polygon points="22,25 18,44 37,20 28,20" fill="var(--vk-bolt-sh,var(--vk-shadow,#171326))" />
+        </g>
+      );
+    case 'trophy':
+      return (
+        <g className="vp-zap">
+          <polygon points="9,12 15,12 15,15 12,15 12,19 17,23 16,26 9,21" fill="var(--vk-shadow,#171326)" />
+          <polygon points="39,12 33,12 33,15 36,15 36,19 31,23 32,26 39,21" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="12,6 36,6 34,10 14,10" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="14,10 24,10 24,31 17,26" fill="var(--vk-spark,#E5D849)" />
+          <polygon points="24,10 34,10 31,26 24,31" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="22,31 24,31 24,37 22,37" fill="var(--vk-mid,#6F00FF)" />
+          <polygon points="24,31 26,31 26,37 24,37" fill="var(--vk-shadow,#171326)" />
+          <polygon points="15,37 33,37 35,40 13,40" fill="var(--vk-lit,#C3A8FF)" />
+          <polygon points="13,40 35,40 35,44 13,44" fill="var(--vk-shadow,#171326)" />
         </g>
       );
     case 'contested':

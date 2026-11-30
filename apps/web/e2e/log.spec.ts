@@ -810,6 +810,9 @@ test.describe('bounties', () => {
     await expect(page.locator(`[data-bounty-marker="${arch.id}"]`)).toHaveAttribute('data-bounty-kinds', 'hold climb');
     await expect(page.locator(`[data-bounty-marker="${portside.id}"]`)).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('bounty-marker.png') });
+    const pin = (await page.locator(`[data-bounty-marker="${arch.id}"] rect`).boundingBox())!;
+    const around = { x: pin.x - 60, y: pin.y - 60, width: pin.width + 120, height: pin.height + 120 };
+    await page.screenshot({ path: `docs/screenshots/map-polish/bounty-pin-${test.info().project.name}.png`, clip: around });
 
     // Zones sheet: a Bounties row with this tier's two, and the sealed one shows no number.
     await page.locator('[data-open-zones]').click();
