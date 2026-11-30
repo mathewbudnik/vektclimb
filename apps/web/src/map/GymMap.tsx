@@ -11,6 +11,7 @@ import { ToolButton } from './ToolButton';
 import { FloorLines } from './FloorLines';
 import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { IsoWall } from './IsoWall';
+import { paintOrder } from './paintOrder';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
@@ -312,7 +313,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const placed = useMemo(() => payload.walls.map((w) => placeWall(w, { angle }, { all: turning })), [payload, angle, turning]);
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
-  const walls = useMemo(() => [...allWalls].sort((a, b) => a.prism.depth - b.prism.depth), [allWalls]);
+  const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
   /** The walls of each area, by region id, placed at the camera's angle (a wall belongs to one area in every tier). */
   const areaWalls = useMemo(() => {
     const m = new Map<string, GymWall[]>();
@@ -391,7 +392,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     t.raf = 0;
     const c = t.cam;
     t.ix ??= indexWalls(viewportRef.current!);
-    if (t.ix) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true })));
+    if (t.ix) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true })), { angle: c.angle });
     floorLive.current?.(c.angle);
   }, [payload]);
 
@@ -404,7 +405,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     if (!t.ix) return;
     // The print screens come back with the final frame, so React's settle starts from them.
     t.ix.flat = false;
-    if (final) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: final.angle }, { all: true })), false);
+    if (final) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: final.angle }, { all: true })), { angle: final.angle }, false);
     restoreOrder(t.ix);
   };
 

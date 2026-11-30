@@ -2,9 +2,10 @@
 // the SVG elements React drew, instead of rendering a few thousand nodes 60 times a second. React draws
 // every side of every wall (the turned-away ones `display: none`) when a turn starts and again when it
 // settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
-import type { Face, Pt } from '@vekt/geometry';
+import type { Face, Pt, View3 } from '@vekt/geometry';
 import { bandQuad } from './logReaction';
 import { blendAxis, facesRight, faceStyle, flatStyle, type Inks } from './print';
+import { paintOrder } from './paintOrder';
 import type { PlacedWall } from './viewWalls';
 
 type FaceDom = {
@@ -211,18 +212,19 @@ function writeInd(fd: FaceDom, ind: NonNullable<FaceDom['ind']>, flat: boolean, 
 }
 
 /** Write a frame: `placed` must come from `placeWall(w, view, { all: true })`. `reorder: false` leaves the DOM order alone. */
-export function writeTurn(ix: TurnIndex, placed: PlacedWall[], reorder = true): void {
+export function writeTurn(ix: TurnIndex, placed: PlacedWall[], view: View3, reorder = true): void {
   for (const pw of placed) {
     const entry = ix.byId.get(pw.wall.id);
     if (entry) writeWall(entry, pw, ix.flat, reorder);
     if (ix.lift && ix.lift.g.getAttribute('data-wall-id') === pw.wall.id) writeWall(ix.lift, pw, ix.flat, reorder);
     if (ix.shadow && ix.shadow.g.getAttribute('data-wall-id') === pw.wall.id) writeWall(ix.shadow, pw, ix.flat, reorder);
   }
-  const sorted = [...placed].sort((a, b) => a.wall.prism.depth - b.wall.prism.depth);
-  const order = sorted.map((p) => p.wall.id).join(' ');
-  if (reorder && order !== ix.order) {
+  if (!reorder) return;
+  const sorted = paintOrder(placed.map((p) => p.wall), view);
+  const order = sorted.map((w) => w.id).join(' ');
+  if (order !== ix.order) {
     ix.order = order;
-    for (const { wall } of sorted) {
+    for (const wall of sorted) {
       const e = ix.byId.get(wall.id);
       if (e) ix.walls.appendChild(e.g);
     }
