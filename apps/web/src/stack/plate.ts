@@ -1,6 +1,5 @@
 import { divisionMeta, type GymPayload } from '@vekt/shared';
 import { floorOf, project, worldAt } from '../map/geometry';
-import { padEdges } from '../map/padEdges';
 import { type Pt } from '../map/model';
 
 /** The map turned a little off square, so each slab shows two sides and the stack reads in depth. */
@@ -35,7 +34,7 @@ export function plateOf(gym: GymPayload) {
     height: Math.max(...ys) - oy,
     rise: Math.max(0, oy - world[1]),
     leftY: left[1],
-    lines: padEdges(gym.gym.floorLines, gym.walls.map((w) => w.polyline)),
+    lines: gym.gym.floorLines,
     local,
   };
 }

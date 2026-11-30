@@ -11,7 +11,6 @@ import { ToolButton } from './ToolButton';
 import { FloorLines } from './FloorLines';
 import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { IsoWall } from './IsoWall';
-import { padEdges } from './padEdges';
 import { paintOrder } from './paintOrder';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
@@ -313,7 +312,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   // A turn re-projects once per frame; a settled map reuses this.
   const placed = useMemo(() => payload.walls.map((w) => placeWall(w, { angle }, { all: turning })), [payload, angle, turning]);
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
-  const floorLines = useMemo(() => padEdges(payload.gym.floorLines, payload.walls.map((w) => w.polyline)), [payload]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
   /** The walls of each area, by region id, placed at the camera's angle (a wall belongs to one area in every tier). */
@@ -930,7 +928,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(committed)}>
-                <FloorLayer floor={floor} lines={floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
