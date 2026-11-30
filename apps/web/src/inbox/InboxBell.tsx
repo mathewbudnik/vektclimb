@@ -1,4 +1,4 @@
-// The app-bar bell: a 44 px button with an unread dot. Hidden when signed out.
+// The app-bar bell: a 44 px button with an unread dot. Hidden until setup is finished: the inbox API refuses unfinished profiles.
 import { Link } from '@tanstack/react-router';
 import { Icon } from '../design/icons';
 import { useMe } from '../session';
@@ -7,7 +7,7 @@ import { useInbox } from './useInbox';
 
 export function InboxBell() {
   const me = useMe();
-  const signedIn = !!me.data;
+  const signedIn = me.data?.profileComplete === true;
   const inbox = useInbox(signedIn);
   if (!signedIn) return null;
   const unread = inbox.data?.unread ?? 0;

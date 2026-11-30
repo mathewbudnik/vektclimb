@@ -104,6 +104,16 @@ test.describe('Notifications inbox', () => {
     await expect(page.locator('[data-inbox-bell]')).toHaveCount(0);
   });
 
+  test('setup not finished: no bell, and the inbox asks to finish setup instead of failing', async ({ page }) => {
+    const unfinished = { ...ME, displayName: '', birthYear: null, profileComplete: false };
+    await mockInbox(page, unfinished as unknown as typeof ME, 403);
+    await page.goto('/crew');
+    await expect(page.locator('[data-inbox-bell]')).toHaveCount(0);
+    await page.goto('/inbox');
+    await expect(page.getByRole('link', { name: 'Finish setting up' })).toBeVisible();
+    await expect(page.getByText('Could not load notifications.')).toHaveCount(0);
+  });
+
   test('the list is a 720 px column on desktop and edge to edge on a phone', async ({ page }) => {
     await mockInbox(page, ME, FULL);
     await page.setViewportSize({ width: 1920, height: 1080 });

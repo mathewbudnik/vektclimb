@@ -66,7 +66,7 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
 
 export function InboxScreen() {
   const me = useMe();
-  const signedIn = !!me.data;
+  const signedIn = me.data?.profileComplete === true;
   const inbox = useInbox(signedIn);
   const markSeen = useMarkSeen();
   const [now] = useState(() => Date.now());
@@ -87,6 +87,15 @@ export function InboxScreen() {
         <Lede>Sign in to see the walls you lose, new sets, league results and crew sends.</Lede>
         <Link to="/onboarding" className={action}>
           Sign in
+        </Link>
+      </div>
+    );
+  else if (!signedIn)
+    body = (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-8 lg:py-10">
+        <Lede>Pick a name and finish setting up to see the walls you lose, new sets, league results and crew sends.</Lede>
+        <Link to="/onboarding" className={action}>
+          Finish setting up
         </Link>
       </div>
     );
