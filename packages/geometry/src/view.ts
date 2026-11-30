@@ -22,10 +22,14 @@ export type Face = {
 
 const C30 = Math.cos(Math.PI / 6);
 const CENTRE: Pt = [500, 300];
-const RIB_HALF = 2.4;
+const RIB_HALF = 1.8;
 const RIB_PIECE = 22;
 const RIB_KNEE = 0.28;
 const RIB_RISE = 16;
+/** How far a rib's face hangs below its top, relative to the plain beam: 1.2 is 20% deeper, never below the floor. */
+const RIB_DROP = 1.2;
+const ribTop = (height: number, f: number) => height + RIB_RISE * f;
+const ribUnder = (height: number, f: number) => Math.max(0, ribTop(height, f) - RIB_DROP * (ribTop(height, f) - (height + 2) * f));
 const STUB = 7;
 
 /** Rotates the plan about the frame centre, then applies the iso formula. */
@@ -78,7 +82,7 @@ export function pinOnParts(pin: Pt, parts: Part[], height: number): [number, num
         if (part.kind === 'rib') {
           const f = (run + Math.hypot(s.q[0] - pts[i]![0], s.q[1] - pts[i]![1])) / total;
           const k = Math.min(1, f / RIB_KNEE, (1 - f) / RIB_KNEE);
-          z = ((height + 2) * k + height + RIB_RISE * k) / 2;
+          z = (ribUnder(height, k) + ribTop(height, k)) / 2;
         }
         best = { d: s.d, q: s.q, z };
       }
@@ -170,8 +174,8 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number, bury = 
     return {
       l: [pt[0] - d[1] * RIB_HALF, pt[1] + d[0] * RIB_HALF] as Pt,
       r: [pt[0] + d[1] * RIB_HALF, pt[1] - d[0] * RIB_HALF] as Pt,
-      top: height + RIB_RISE * f,
-      under: (height + 2) * f,
+      top: ribTop(height, f),
+      under: ribUnder(height, f),
     };
   });
 
@@ -266,7 +270,7 @@ function deckFaces(a: Pt[], b: Pt[], height: number, view: View3): Face[] {
   const B = d(a[0]!, b[0]!) + d(a[a.length - 1]!, b[b.length - 1]!) <= d(a[0]!, b[b.length - 1]!) + d(a[a.length - 1]!, b[0]!) ? b : [...b].reverse();
   // one outline: along one rib's bottom, back along the other's, so the platform has no seams
   const ss = Array.from({ length: DECK_PIECES + 1 }, (_, k) => k / DECK_PIECES);
-  const z = (s: number) => (height + 2) * Math.min(1, s / RIB_KNEE, (1 - s) / RIB_KNEE);
+  const z = (s: number) => ribUnder(height, Math.min(1, s / RIB_KNEE, (1 - s) / RIB_KNEE));
   const side = (line: Pt[]) => ss.map((s) => {
     const q = along(line, s);
     return p(q[0], q[1], z(s));

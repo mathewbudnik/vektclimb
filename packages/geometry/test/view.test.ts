@@ -47,10 +47,10 @@ describe('view', () => {
     };
     const caps = buildFaces([rib], 40, view).filter((f) => f.cap);
     const has = (pt: [number, number]) => caps.some((f) => f.pts.some((q) => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 1e-6));
-    // left edge of the run is y = 302.4 (direction +x, left normal +y)
-    expect(has(p(400, 302.4, 40))).toBe(true); // end: wall height
-    expect(has(p(500, 302.4, 40))).toBe(true);
-    expect(has(p(440, 302.4, 56))).toBe(true); // middle: height + 16
+    // left edge of the run is y = 301.8 (direction +x, left normal +y)
+    expect(has(p(400, 301.8, 40))).toBe(true); // end: wall height
+    expect(has(p(500, 301.8, 40))).toBe(true);
+    expect(has(p(440, 301.8, 56))).toBe(true); // middle: height + 16
   });
 
   it('rib stubs shorter than 7 units are buried and sort first', () => {
@@ -142,8 +142,8 @@ describe('view at any angle', () => {
       const p = projector({ angle });
       const caps = buildFaces([rib], 40, { angle }).filter((f) => f.cap);
       const has = (pt: [number, number]) => caps.some((f) => f.pts.some((q) => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < 1e-6));
-      expect(has(p(400, 302.4, 40))).toBe(true);
-      expect(has(p(440, 302.4, 56))).toBe(true);
+      expect(has(p(400, 301.8, 40))).toBe(true);
+      expect(has(p(440, 301.8, 56))).toBe(true);
     }
   });
 
@@ -165,7 +165,7 @@ describe('view at any angle', () => {
       expect(faces.some((f) => f.buried)).toBe(false);
       // the rib's first cross-section sits on the block's face at x = 402
       const first = faces.find((f) => f.key === '1.0c')!;
-      expect(first.pts[0]![0]).toBeCloseTo(p(402, 302.4, 40)[0], 1);
+      expect(first.pts[0]![0]).toBeCloseTo(p(402, 301.8, 40)[0], 1);
     }
   });
 
@@ -235,8 +235,8 @@ describe('snapToParts', () => {
   });
 
   it('raises a mark with the rib: mid-face of the beam in the middle, half the wall at a block', () => {
-    // the middle of a rib is a beam from height + 2 up to height + 16
-    expect(pinOnParts([55, -12], parts, 40)[2]).toBeCloseTo((42 + 56) / 2, 5);
+    // the middle of a rib is a beam from height - 0.8 up to height + 16 (it hangs 20% deeper than the plain 14)
+    expect(pinOnParts([55, -12], parts, 40)[2]).toBeCloseTo((39.2 + 56) / 2, 5);
     expect(pinOnParts([-3, 20], parts, 40)[2]).toBe(20);
   });
 });
