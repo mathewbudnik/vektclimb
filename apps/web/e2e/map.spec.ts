@@ -1446,7 +1446,7 @@ test('the held glyph prints beside a plain wall on the Crew Map', async ({ page 
     const id = gym.walls.find((w) => w.name === name)!.id;
     const glyph = page.locator(`[data-label="tag"][data-wall-id="${id}"] [data-state-glyph="held"] rect`).first();
     if (!(await glyph.count())) continue; // a phone has no room for every tag
-    const ink = await page.locator(`${WALLS} > [data-wall-id="${id}"] [data-fk]`).first().getAttribute('data-ink');
+    const ink = await page.locator(`${WALLS} > [data-wall-id="${id}"] [data-fk]:not([data-floor])`).first().getAttribute('data-ink');
     expect(ink).toBe('k'); // plain walls on the Crew Map: held glyphs print in ink
     await expect(glyph).toHaveAttribute('fill', /^var\(--ink-/); // the glyph has its own ink; the walls themselves are plain
     checked++;

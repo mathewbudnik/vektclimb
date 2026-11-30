@@ -242,7 +242,7 @@ test('the TV still shows the per-band crew view', async ({ page }, info) => {
   await expect(page.getByTestId('tv-holder-BASE')).toBeVisible();
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`)).toHaveAttribute('data-mood', 'held');
-  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]`).first()).toHaveAttribute('data-ink', 'c'); // the TV forces "mine": every held wall prints in c
+  await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]:not([data-floor])`).first()).toHaveAttribute('data-ink', 'c'); // the TV forces "mine": every held wall prints in c
 });
 
 const withPads = () => JSON.stringify({ ...gym, gym: { ...gym.gym, pads: JSON.parse(readFileSync(new URL('../../worker/data/sst-pads.json', import.meta.url), 'utf8')) } });

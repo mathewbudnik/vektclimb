@@ -156,6 +156,19 @@ describe('view at any angle', () => {
     }
   });
 
+  it('a rib that starts inside a block starts at its face: no stub pokes out, nothing buried', () => {
+    const block: Part = { kind: 'block', poly: [[395, 290], [402, 290], [402, 310], [395, 310]] };
+    const rib: Part = { kind: 'rib', line: [[400, 300], [405, 300], [500, 300]] };
+    for (const angle of ANGLES) {
+      const p = projector({ angle });
+      const faces = buildFaces([block, rib], 40, { angle });
+      expect(faces.some((f) => f.buried)).toBe(false);
+      // the rib's first cross-section sits on the block's face at x = 402
+      const first = faces.find((f) => f.key === '1.0c')!;
+      expect(first.pts[0]![0]).toBeCloseTo(p(402, 302.4, 40)[0], 1);
+    }
+  });
+
   it('a repeated point in a rib makes no NaN faces', () => {
     const rib: Part = { kind: 'rib', line: [[400, 300], [400, 300], [500, 300]] };
     for (const angle of ANGLES) {

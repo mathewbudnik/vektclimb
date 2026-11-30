@@ -124,7 +124,7 @@ function blockFaces(poly: Pt[], height: number, view: View3, part: number, all: 
   return out;
 }
 
-function ribFaces(line: Pt[], height: number, view: View3, part: number): Face[] {
+function ribFaces(line: Pt[], height: number, view: View3, part: number, bury = true): Face[] {
   const p = projector(view);
   const seg: Pt[] = [];
   for (let i = 0; i < line.length - 1; i++) {
@@ -177,6 +177,7 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number): Face[]
 
   // a short first or last piece is buried in the wall it grows from: draw it first
   const buried = (i: number) =>
+    bury &&
     (i === 0 || i === V.length - 2) && Math.hypot(seg[i + 1]![0] - seg[i]![0], seg[i + 1]![1] - seg[i]![1]) < STUB;
 
   const out: Face[] = [];
@@ -205,6 +206,36 @@ function ribFaces(line: Pt[], height: number, view: View3, part: number): Face[]
     });
   }
   return out;
+}
+
+function insidePoly(p: Pt, poly: Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < a[0] + ((p[1] - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside;
+  }
+  return inside;
+}
+
+/** Cuts each end of a line that lies inside a block back to where the line leaves it. Unchanged lines come back as the same array. */
+function trimToBlocks(line: Pt[], blocks: Pt[][]): Pt[] {
+  const inBlock = (p: Pt) => blocks.some((b) => insidePoly(p, b));
+  const trimStart = (l: Pt[]): Pt[] => {
+    if (!inBlock(l[0]!)) return l;
+    const k = l.findIndex((p) => !inBlock(p));
+    if (k <= 0) return l;
+    let lo = l[k - 1]!;
+    let hi = l[k]!;
+    for (let n = 0; n < 24; n++) {
+      const mid: Pt = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2];
+      if (inBlock(mid)) lo = mid;
+      else hi = mid;
+    }
+    return [hi, ...l.slice(k)];
+  };
+  const out = [...trimStart([...trimStart(line)].reverse())].reverse();
+  return out.length === line.length && out.every((p, i) => p === line[i]) ? line : out;
 }
 
 const DECK_PIECES = 24;
@@ -258,10 +289,15 @@ function deckFaces(a: Pt[], b: Pt[], height: number, view: View3): Face[] {
  */
 export function buildFaces(parts: Part[], height: number, view: View3, opts: { all?: boolean } = {}): Face[] {
   const all = opts.all ?? false;
+  const blocks = parts.flatMap((part) => (part.kind === 'block' ? [part.poly] : []));
+  // a rib that starts inside a block starts at that block's face instead, so no stub pokes out of it
+  const lines = parts.map((part) => (part.kind === 'rib' ? trimToBlocks(part.line, blocks) : null));
   const faces = parts.flatMap((part, i) =>
-    part.kind === 'block' ? blockFaces(part.poly, height, view, i, all) : ribFaces(part.line, height, view, i),
+    part.kind === 'block'
+      ? blockFaces(part.poly, height, view, i, all)
+      : ribFaces(lines[i]!, height, view, i, lines[i] === part.line),
   );
-  const ribs = parts.flatMap((part) => (part.kind === 'rib' ? [part.line] : []));
+  const ribs = lines.flatMap((line) => (line ? [line] : []));
   if (ribs.length === 2) faces.push(...deckFaces(ribs[0]!, ribs[1]!, height, view));
   return faces.sort((a, b) => (a.depth < b.depth ? -1 : a.depth > b.depth ? 1 : 0));
 }
