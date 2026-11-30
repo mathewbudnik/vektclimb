@@ -129,26 +129,9 @@ function CrestCanvas({ floor, active }: { floor: number; active: boolean }) {
       }
       ctx.globalAlpha = 1;
 
-      // Alphane: slow orbital plasma globe tendrils smoothly sweeping around the crown (zero twitch/flicker)
+      // Alphane: slow plasma tendrils sweeping around the crown, with no ring drawn around them (owner, 2026-11-29)
       if (floor === 8) {
         const globeR = Math.min(w, h) * 0.44;
-        ctx.globalAlpha = 0.32;
-        ctx.strokeStyle = '#FF2BD6';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(cx, cy, globeR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Outer creeping electric arc segments gliding cleanly along the globe ring
-        ctx.strokeStyle = '#00E5FF';
-        ctx.lineWidth = 1.8;
-        ctx.globalAlpha = 0.78;
-        for (let k = 0; k < 2; k += 1) {
-          const arcA = time * 0.42 + k * Math.PI;
-          ctx.beginPath();
-          ctx.arc(cx, cy, globeR, arcA, arcA + 0.55);
-          ctx.stroke();
-        }
 
         // 4 continuous sinuous plasma tendrils rotating gracefully inside the globe
         for (let t = 0; t < 4; t += 1) {
