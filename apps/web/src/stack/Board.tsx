@@ -1,10 +1,11 @@
 // The league board, modelled on Duolingo's Leagues tab (header, rule line, ranked rows, promotion and
 // demotion zones, your row highlighted) with Strava's This week / Last week switch and pinned row.
-import { divisionFrameStyle, divisionMeta, type GradeBadge, type LeagueBoard, type LeagueRow } from '@vekt/shared';
+import { divisionMeta, type GradeBadge, type LeagueBoard, type LeagueRow } from '@vekt/shared';
 import { countdown } from '@vekt/engine';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { DivisionCrest } from './DivisionCrest';
+import { MaterialCard } from './DivisionCard';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { zoneOf } from './model';
@@ -117,14 +118,8 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
   return (
     <div className="flex flex-col gap-2 lg:gap-3" data-board>
       {/* Phones: crest | name over days left | See the ladder, then the rule in one line. Desktop: crest | name over tagline | days left. */}
-      <div
-        data-league-card
-        className="flex flex-col gap-1 rounded-2xl p-2.5 lg:p-3.5"
-        style={{
-          ...divisionFrameStyle(meta, 1.5),
-          color: meta.dark ? '#F5F4FA' : '#171326',
-        }}
-      >
+      <MaterialCard data-league-card meta={meta} cut={10} v={6} pad={onLadder ? '8px 12px 12px' : '12px 16px 16px'}>
+        <div className="flex flex-col gap-1">
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
           <span className="row-span-2 flex">
             <DivisionCrest floor={floor} size={onLadder ? 40 : 60} animated canvasFx />
@@ -151,11 +146,12 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
           )}
         </div>
         {onLadder && rule && (
-          <p data-rule-short className="text-[13px] lg:hidden" style={{ opacity: 0.88 }}>
+          <p data-rule-short className="text-[13px] font-medium lg:hidden">
             {rule}
           </p>
         )}
-      </div>
+        </div>
+      </MaterialCard>
       {week === 'this' && up > 0 && next && !alone && (
         <p data-rule className={`text-[15px] text-fg-muted ${onLadder ? 'hidden lg:block' : ''}`}>
           Top {up} go up to {next}

@@ -31,7 +31,10 @@
   --hair: rgb(111 0 255 / 0.18);
   --hair-strong: rgb(111 0 255 / 0.34);
   --grid: rgb(111 0 255 / 0.08);
-  --dots: rgb(23 19 38 / 0.13);
+  /* The map floor's halftone (map/FloorScreen.tsx), and the page surfaces' lattice and screen. */
+  --screen: rgb(111 0 255 / 0.2);
+  --seam: rgb(111 0 255 / 0.1);
+  --screen-page: rgb(111 0 255 / 0.16);
   --ink-ink: #171326;
   --lip-opacity: 0.42;
   --ink-yours-text: #5A00D1;
@@ -49,7 +52,9 @@
   --hair: rgb(195 168 255 / 0.16);
   --hair-strong: rgb(195 168 255 / 0.34);
   --grid: rgb(244 243 238 / 0.06);
-  --dots: rgb(244 243 238 / 0.1);
+  --screen: rgb(195 168 255 / 0.2);
+  --seam: rgb(195 168 255 / 0.08);
+  --screen-page: rgb(195 168 255 / 0.13);
   --ink-ink: #F4F3EE;
   --lip-opacity: 0.52;
   --ink-yours-text: #C3A8FF;
@@ -172,12 +177,31 @@
     background: var(--bg);
     overscroll-behavior: none;
   }
-  /* Gemini's paper dot field: a faint grid on the page (aubergine in light, paper in dark); tiles and sheets (bg-tile) stay plain on top of it. */
-  html,
-  body {
-    background-image: radial-gradient(circle, var(--dots) 1px, transparent 1.5px);
-    background-size: 22px 22px;
-    background-position: 11px 11px;
+  /*
+   * Each tab stands on its own surface, drawn in VEKT's own print language (Shell sets html[data-tab]).
+   * The map has none: its halftone is on the floor plate and moves with the map (map/FloorScreen.tsx).
+   * You: a halftone screen that fades down the page. Divisions: the square lattice turned 45°.
+   * Crew: the isometric lattice (30° lines), the map's own projection.
+   */
+  html[data-tab="you"],
+  html[data-tab="you"] body {
+    background-image:
+      linear-gradient(180deg, transparent 0, var(--bg) 560px),
+      radial-gradient(circle, var(--screen-page) 2.2px, transparent 2.6px);
+    background-size: 100% 100%, 14px 14px;
+    background-repeat: no-repeat, repeat;
+  }
+  html[data-tab="divisions"],
+  html[data-tab="divisions"] body {
+    background-image:
+      repeating-linear-gradient(45deg, transparent 0 63px, var(--seam) 63px 64px),
+      repeating-linear-gradient(-45deg, transparent 0 63px, var(--seam) 63px 64px);
+  }
+  html[data-tab="crew"],
+  html[data-tab="crew"] body {
+    background-image:
+      repeating-linear-gradient(30deg, transparent 0 39px, var(--seam) 39px 40px),
+      repeating-linear-gradient(150deg, transparent 0 39px, var(--seam) 39px 40px);
   }
   :focus-visible {
     outline: 2px solid var(--fg);
@@ -187,6 +211,14 @@
     background: var(--fg);
     color: var(--bg);
   }
+}
+
+/* The identity pass's two entrances: transform and opacity only, under 250 ms. */
+@keyframes vekt-card-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes vekt-tag-in {
+  from { opacity: 0; transform: translateY(4px); }
 }
 
 @layer components {

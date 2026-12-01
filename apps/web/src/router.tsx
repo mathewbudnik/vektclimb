@@ -94,6 +94,9 @@ function ProfilePrefetch() {
   return null;
 }
 
+/** The tabs that stand on a surface of their own; every other screen is plain. */
+const TAB_SURFACE: Record<string, string> = { '/profile': 'you', '/stack': 'divisions', '/crew': 'crew' };
+
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const theme = useResolvedTheme(pathname);
@@ -107,6 +110,10 @@ function Shell() {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTE[theme].bg);
   }, [theme]);
+  // Each tab paints its own surface (tokens.css, html[data-tab]).
+  useLayoutEffect(() => {
+    document.documentElement.dataset.tab = TAB_SURFACE[pathname] ?? '';
+  }, [pathname]);
 
   // The TV is a bare wall display: no tab bar, no log queue.
   if (pathname === '/tv' || pathname.startsWith('/tv/')) {

@@ -16,6 +16,8 @@ test.describe('Division ranks', () => {
     // Safety (C1): what you reported, and who you blocked.
     await page.route('**/api/reports/mine', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
     await page.route('**/api/blocks', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ blocked: [] }) }));
+    // You's division card reads the league board for its XP-to-next line; a test that needs its own board routes it later.
+    await page.route('**/api/gyms/sst/league?*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(board({ floor: 6, up: 4, rows: rows(12, 3) })) }));
   });
 
   test('Divisions stack upgrades slabs Bronze->Alphane, shows crests and Alphane promotion reveal', async ({ page }, testInfo) => {
@@ -121,7 +123,7 @@ test.describe('Division ranks', () => {
     await expect(page.locator('[data-division-card]')).toContainText('Jade division');
     await expect(page.locator('[data-division-card]')).toContainText('Peak Alphane');
     await expect(page.locator('[data-division-card]')).not.toContainText('restige');
-    await expect(page.locator('[data-division-ladder] svg')).toHaveCount(9);
+    await expect(page.locator('[data-division-ladder] [data-step]')).toHaveCount(9);
     await expect(page.locator('[data-helix-canvas]')).toBeVisible();
     await page.waitForTimeout(850);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-profile-alphane.png`) });

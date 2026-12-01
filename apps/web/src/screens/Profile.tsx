@@ -3,8 +3,6 @@ import {
   DIVISION_META,
   defaultInk,
   divisionMeta,
-  divisionFrameStyle,
-  divisionGradientCss,
   type DivisionProfile,
   type GradeBadge,
   type InkId,
@@ -23,6 +21,10 @@ import { useProfile } from '../profile/useProfile';
 import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
+import { DivisionRoute, MaterialCard } from '../stack/DivisionCard';
+import { materialOf, tagClip } from '../stack/divisionMaterial';
+import { reachLine, reachToNext } from '../stack/model';
+import { useLeague } from '../stack/useLeague';
 
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -113,38 +115,28 @@ function Retry({ what, onRetry }: { what: string; onRetry: () => void }) {
   );
 }
 
-function DivisionIdentity({ div }: { div: DivisionProfile }) {
+function DivisionIdentity({ div, meId }: { div: DivisionProfile; meId: string | null }) {
   const cur = divisionMeta(div.floor);
   const peak = divisionMeta(div.maxFloor);
-  const nextTier = DIVISION_META[Math.min(DIVISION_META.length - 1, div.maxFloor + 1)]!;
-  const isDark = peak.dark;
+  const { data: board } = useLeague(null, 'this');
+  const reach = reachLine(reachToNext(board, meId, div.floor, DIVISION_META.map((d) => d.name)));
+  const ink = materialOf(cur).ink;
+  const onInk = cur.dark ? '#171326' : '#F4F3EE';
 
   return (
-    <div
-      data-division-card
-      className="flex flex-col gap-3 rounded-2xl p-3.5"
-      style={{
-        ...divisionFrameStyle(peak, div.maxFloor >= 8 ? 2 : 1.5),
-        color: isDark ? '#F5F4FA' : '#171326',
-      }}
-    >
+    <MaterialCard data-division-card meta={cur} className="motion-safe:animate-[vekt-card-in_220ms_ease-out]">
       <div className="flex items-center gap-3.5">
-        <DivisionCrest floor={div.maxFloor} size={58} animated canvasFx />
+        <DivisionCrest floor={div.floor} size={58} animated canvasFx />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[17px] leading-tight font-bold">{cur.name} division</span>
+            <span className="text-[19px] leading-tight font-extrabold">{cur.name} division</span>
             {div.rank != null && (
-              <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-                style={{
-                  background: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
-                }}
-              >
+              <span className="px-2 py-0.5 text-[12px] font-bold tabular-nums" style={{ clipPath: tagClip(5), background: ink, color: onInk }}>
                 #{div.rank}
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-[12px] tabular-nums" style={{ opacity: 0.82 }}>
+          <p className="mt-0.5 text-[12px] font-medium tabular-nums">
             Peak {peak.name}
             {div.promotions > 0 ? ` · ${div.promotions} up` : ''}
             {div.podiums > 0 ? ` · ${div.podiums} podiums` : ''}
@@ -153,38 +145,17 @@ function DivisionIdentity({ div }: { div: DivisionProfile }) {
         </div>
       </div>
 
-      <p className="text-[12px]" style={{ opacity: 0.8 }}>
-        {div.maxFloor < DIVISION_META.length - 1
-          ? `Next division: ${nextTier.name}`
-          : 'Top division reached'}
+      <p data-reach-line className="mt-2 text-[17px] font-extrabold tabular-nums">
+        {reach}
       </p>
-
-      {/* All 9 tiers at a glance */}
-      <div data-division-ladder className="grid grid-cols-9 gap-1 pt-0.5" aria-label="Division ladder unlocks">
-        {DIVISION_META.map((t) => {
-          const unlocked = t.floor <= div.maxFloor;
-          const isCurrent = t.floor === div.floor;
-          return (
-            <div
-              key={t.id}
-              title={t.name}
-              className="flex flex-col items-center gap-0.5"
-            >
-              <DivisionCrest floor={t.floor} size={25} animated={false} locked={!unlocked} />
-              <span
-                className="h-1 w-3 rounded-full"
-                style={{ background: isCurrent ? (divisionGradientCss(t) ?? t.accent) : unlocked ? `${t.accent}55` : 'transparent' }}
-                aria-hidden="true"
-              />
-            </div>
-          );
-        })}
+      <div className="mt-1">
+        <DivisionRoute floor={div.floor} maxFloor={div.maxFloor} reach={reach} onInk={onInk} />
       </div>
-    </div>
+    </MaterialCard>
   );
 }
 
-function Signed({ name, tier, provisional, profile, grade, ink }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge; ink: InkId }) {
+function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge; ink: InkId; meId: string }) {
   const { level, xpToNext, titles, banners, faNames, faRights, history, division } = profile;
   const lvl = levelSentence(tier, provisional, level, xpToNext);
   const mastery = useMemo(() => helixFromProfile(profile), [profile]);
@@ -217,7 +188,7 @@ function Signed({ name, tier, provisional, profile, grade, ink }: { name: string
           {titlesLine(titles)}
         </p>
         <WeekSummary enabled />
-        {division && <DivisionIdentity div={division} />}
+        {division && <DivisionIdentity div={division} meId={meId} />}
         <div className="hidden pt-2 lg:block">
           <Account />
         </div>
@@ -351,7 +322,7 @@ export function ProfileScreen() {
     );
   } else if (profile.isError) body = <Retry what="your profile" onRetry={() => void profile.refetch()} />;
   else if (!profile.data) body = <p className={`${note} p-4`} aria-busy="true">Reading your profile.</p>;
-  else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} ink={user.ink ?? defaultInk(user.id)} />;
+  else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} ink={user.ink ?? defaultInk(user.id)} meId={user.id} />;
 
   return (
     <Frame title="You" action={<InboxBell />}>

@@ -10,6 +10,7 @@ import { SPRING_S, springEase } from '../design/spring';
 import { ToolButton } from './ToolButton';
 import { FloorLines } from './FloorLines';
 import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
+import { FloorScreen } from './FloorScreen';
 import { IsoWall } from './IsoWall';
 import { paintOrder } from './paintOrder';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
@@ -172,7 +173,7 @@ export const FloorLayer = memo(function FloorLayer({
 }: {
   floor: FloorBox;
   lines: Pt[][];
-  walls: (Pick<GymWall, 'id' | 'zone'> & { regionId?: string | null })[];
+  walls: (Pick<GymWall, 'id' | 'zone'> & { polyline?: Pt[]; regionId?: string | null })[];
   emphasis: Map<string, 'hover' | 'muted'>;
   /** A wall is selected: the muted walls recede to 32 %. */
   dimmed: boolean;
@@ -202,6 +203,7 @@ export const FloorLayer = memo(function FloorLayer({
   return (
     <>
       <Floor f={floor} at={at} />
+      <FloorScreen floor={floor} walls={walls} at={at} />
       <FloorLines lines={lines} at={at} />
       <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} pads={pads} k={k} blank={blank} at={at} />
     </>
