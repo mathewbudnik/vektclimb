@@ -21,6 +21,8 @@ test('the floor halftone moves with the map and the page has no dot field', asyn
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 60, y + 40, { steps: 10 });
+  // Hold still before letting go, so the release doesn't fling the map past the measured 60, 40.
+  await page.waitForTimeout(200);
   await page.mouse.up();
   await page.keyboard.up('Shift');
   await page.waitForTimeout(800);
