@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ANGLE, clampCamera, fitTo, hold, nearestTurn, openingAngle, snapAngle, viewOf, type Camera } from './camera';
+import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, snapAngle, twistPast, viewOf, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -110,5 +110,27 @@ describe('openingAngle', () => {
   });
   it('opens an unknown gym at the default', () => {
     expect(openingAngle('nowhere')).toBe(DEFAULT_ANGLE);
+  });
+});
+
+describe('twistPast', () => {
+  it('ignores a pinch that twists less than the gate', () => {
+    expect(twistPast(0.1)).toBe(0);
+    expect(twistPast(-0.2)).toBe(0);
+  });
+  it('turns by what is past the gate, so the map does not jump when it engages', () => {
+    expect(twistPast(TWIST_GATE + 0.1)).toBeCloseTo(0.1);
+    expect(twistPast(-TWIST_GATE - 0.3)).toBeCloseTo(-0.3);
+  });
+});
+
+describe('flingVelocity', () => {
+  it('is the finger speed over the last 100 ms, in px per ms', () => {
+    const v = flingVelocity([{ t: 0, p: [0, 0] }, { t: 200, p: [100, 0] }, { t: 250, p: [150, 20] }, { t: 300, p: [200, 40] }], 300);
+    expect(v[0]).toBeCloseTo(1);
+    expect(v[1]).toBeCloseTo(0.4);
+  });
+  it('is zero when the finger rested before letting go', () => {
+    expect(flingVelocity([{ t: 0, p: [0, 0] }, { t: 50, p: [80, 0] }], 300)).toEqual([0, 0]);
   });
 });

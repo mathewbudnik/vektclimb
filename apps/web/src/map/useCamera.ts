@@ -3,7 +3,7 @@
 // to `paint` on every change; nothing here touches React state, so a gesture costs no render of its own.
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { SNAP, clampCamera, hold, nearestTurn, planUnder, snapAngle, type Camera } from './camera';
+import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, planUnder, snapAngle, twistPast, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 export type CameraHandle = {
@@ -21,8 +21,9 @@ type Options = {
   screen: [number, number] | null;
   /** The projected world box at an angle, and the smallest zoom allowed (the whole gym fits). */
   limitsAt: (angle: number) => { world: Box; min: number };
-  /** Draw this camera. `settled` is false while a gesture or a tween is still moving it. */
-  paint: (c: Camera, settled: boolean) => void;
+  /** Draw this camera. `settled` is false while a gesture or a tween is still moving it. `idle`: a finger just let go,
+   * so a costly redraw may wait for a pause (another gesture may follow at once). */
+  paint: (c: Camera, settled: boolean, idle?: boolean) => void;
   wallOf: (el: Element | null) => string | null;
   onTap: (wallId: string | null) => void;
   enabled: boolean;
@@ -36,6 +37,10 @@ const TURN_PER_PX = 0.008; // a mouse drag
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 30;
 export const SNAP_MS = 0.28;
+/** A fling glides on for this long (s), covering velocity × FLING_REACH px; slower than this px/ms it just stops. */
+const FLING_S = 0.55;
+const FLING_REACH = 220;
+const FLING_MIN = 0.25;
 const wrapPi = (d: number) => d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
 
 export function useCamera(options: Options) {
@@ -56,7 +61,12 @@ export function useCamera(options: Options) {
     start: [0, 0] as Pt,
     downEl: null as Element | null,
     turnDrag: false,
-    pinch: null as { d: number; mid: Pt; a: number } | null,
+    /** The pinch's last spread, midpoint and finger angle; `twist` is its total twist and `turned` how much of it the map has taken. */
+    pinch: null as { d: number; mid: Pt; a: number; twist: number; turned: number } | null,
+    /** Two fingers touched in this gesture: no fling when it ends. */
+    pinched: false,
+    /** Recent one-finger positions, for the fling. */
+    trail: [] as { t: number; p: Pt }[],
     lastTap: null as { t: number; at: Pt } | null,
   });
 
@@ -66,10 +76,10 @@ export function useCamera(options: Options) {
     const { world, min } = limitsAt(c.angle);
     return clampCamera(c, world, screen, { min });
   };
-  const apply = (c: Camera, settled: boolean) => {
+  const apply = (c: Camera, settled: boolean, idle = false) => {
     cam.current = c;
     unsettled.current = !settled;
-    o.current.paint(c, settled);
+    o.current.paint(c, settled, idle);
   };
   /** A reduced-motion cross-fade in flight: its stages and the camera it is heading for. */
   const fade = useRef<{ stages: Element[]; end: Camera; applied: boolean } | null>(null);
@@ -160,7 +170,20 @@ export function useCamera(options: Options) {
     const c = cam.current;
     const a = snapAngle(c.angle);
     if (Math.abs(a - c.angle) > 1e-6) handle.tween(clampNow({ ...c, angle: a }), { duration: SNAP_MS, ease: 'power2.inOut' });
-    else if (unsettled.current) apply(clampNow(c), true);
+    else if (unsettled.current) apply(clampNow(c), true, true);
+  };
+
+  /** A one-finger pan let go while moving glides on and eases to a stop. True if it flung. */
+  const fling = (now: number) => {
+    const s = g.current;
+    const screen = o.current.screen;
+    const v = flingVelocity(s.trail, now);
+    if (!screen || o.current.reduced || Math.hypot(v[0], v[1]) < FLING_MIN) return false;
+    const c = cam.current;
+    const from = s.trail[s.trail.length - 1]!.p;
+    const to: Pt = [from[0] + v[0] * FLING_REACH, from[1] + v[1] * FLING_REACH];
+    handle.tween(clampNow(hold(screen, planUnder(c, screen, from), to, c.k, c.angle)), { duration: FLING_S, ease: 'expo.out' });
+    return true;
   };
 
   const local = (e: { clientX: number; clientY: number }): Pt => {
@@ -176,12 +199,15 @@ export function useCamera(options: Options) {
       s.moved = false;
       s.start = local(e);
       s.downEl = e.target as Element;
+      s.pinched = false;
+      s.trail = [{ t: e.timeStamp, p: s.start }];
       // A mouse drag looks around, like the helix; Shift+drag moves the map. Touch keeps drag to move, twist to turn.
       s.turnDrag = e.pointerType === 'mouse' && !e.shiftKey;
     }
     if (s.pointers.size === 2) {
       const [a, b] = [...s.pointers.values()] as [Pt, Pt];
-      s.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+      s.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]), twist: 0, turned: 0 };
+      s.pinched = true;
       s.moved = true;
     }
   };
@@ -201,6 +227,8 @@ export function useCamera(options: Options) {
         o.current.viewportRef.current?.setPointerCapture(e.pointerId);
       }
       s.pointers.set(e.pointerId, p);
+      s.trail.push({ t: e.timeStamp, p });
+      if (s.trail.length > 12) s.trail.shift();
       if (s.turnDrag) {
         const mid: Pt = [screen[0] / 2, screen[1] / 2];
         apply(clampNow(hold(screen, planUnder(c, screen, mid), mid, c.k, c.angle + (p[0] - prev[0]) * TURN_PER_PX)), false);
@@ -213,9 +241,12 @@ export function useCamera(options: Options) {
       const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
       const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      const next = hold(screen, planUnder(c, screen, s.pinch.mid), mid, c.k * (d / s.pinch.d), c.angle + wrapPi(ang - s.pinch.a));
+      // Small twists are ignored, so a pinch zooms without turning (and without the turn's redraw).
+      const twist = s.pinch.twist + wrapPi(ang - s.pinch.a);
+      const turned = twistPast(twist);
+      const next = hold(screen, planUnder(c, screen, s.pinch.mid), mid, c.k * (d / s.pinch.d), c.angle + turned - s.pinch.turned);
       apply(clampNow(next), false);
-      s.pinch = { d, mid, a: ang };
+      s.pinch = { d, mid, a: ang, twist, turned };
     }
   };
 
@@ -243,6 +274,7 @@ export function useCamera(options: Options) {
       s.lastTap = id ? null : { t: now, at };
       o.current.onTap(id);
     }
+    if (s.moved && !s.pinched && !s.turnDrag && e.type === 'pointerup' && fling(e.timeStamp)) return;
     release();
   };
 

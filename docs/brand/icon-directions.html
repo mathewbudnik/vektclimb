@@ -1,0 +1,106 @@
+<title>VEKT Icon Directions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a sketchbook grid in four families. Every icon keeps Strava's discipline (one field colour, a white mark)
+   and gets depth from one extra tone of white, the way a duotone icon does, never from extra colours. */
+:root {
+  --bg: #F4F3EE;
+  --fg: #171326;
+  --muted: rgb(23 19 38 / 0.62);
+  --hair: rgb(23 19 38 / 0.14);
+  --card: #FFFFFF;
+  --accent: #5A00D1;
+  --display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #121016; --fg: #F4F3EE; --muted: rgb(244 243 238 / 0.62); --hair: rgb(244 243 238 / 0.14); --card: #1B1822; --accent: #C3A8FF; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #121016; --fg: #F4F3EE; --muted: rgb(244 243 238 / 0.62); --hair: rgb(244 243 238 / 0.14); --card: #1B1822; --accent: #C3A8FF; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.page { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 36px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.01em; }
+.lede { margin: 0; color: var(--muted); max-width: 64ch; }
+section { display: grid; gap: 14px; }
+h2 { font-family: var(--display); font-weight: 700; font-size: 20px; margin: 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+h2 small { font-family: var(--body); font-weight: 400; font-size: 14px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--hair); border-radius: 14px; padding: 14px; display: grid; gap: 10px; align-content: start; }
+.icons { display: flex; align-items: end; gap: 12px; }
+.icons svg { display: block; }
+.big { width: 120px; height: 120px; }
+.name { font-family: var(--display); font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: baseline; }
+.num { font-family: var(--display); font-weight: 500; font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+footer { color: var(--muted); font-size: 14px; max-width: 64ch; border-top: 1px solid var(--hair); padding-top: 24px; }
+footer b { color: var(--fg); }
+</style>
+
+<main class="page">
+  <header>
+    <h1>Icon sketchbook</h1>
+    <p class="lede">Sixteen marks in four families, with more angles, stretched shapes and depth. Each keeps Strava's discipline (one field colour, a white mark) and gets its depth from a second, softer white, the way a duotone icon does. The small icon beside each is the 32 px size. Reply with the numbers you like and I'll push those further.</p>
+  </header>
+</main>
+
+<script>
+// Each mark: [number, name, field colour, meaning, svg body]. W = white, T = soft white (depth), D = deep tone.
+const W = '#fff', T = 'rgba(255,255,255,0.58)', D = 'rgba(255,255,255,0.3)';
+const I = '#6F00FF', K = '#111111', R = '#F15060', G = '#00A95C', A = '#2A1B5E';
+const p = (pts, f) => `<polygon points="${pts}" fill="${f}"/>`;
+const families = [
+  ['Folds and planes', 'paper and maps: depth from a crease', [
+    [1, 'Folded map', I, 'A map folded in three, seen at an angle. VEKT is a map you fight over; this reads as one at a glance.',
+      p('22,32 40,40 40,76 22,68', W) + p('40,40 58,32 58,68 40,76', T) + p('58,32 76,40 76,76 58,68', W)],
+    [2, 'Dog-ear', K, 'A sheet with its corner turned down, marked as yours. The fold is the claim.',
+      `<path d="M24 24H58V42H76V76H24Z" fill="${W}"/>` + p('58,24 58,42 76,42', T)],
+    [3, 'Hinge', R, 'Two planes meeting at a crease, one lit and one in shade. Simple, solid, and it has a real light source.',
+      p('22,36 50,50 50,80 22,66', W) + p('50,50 78,32 78,62 50,80', T)],
+    [4, 'Ribbon', G, 'A strip that climbs, folds back and climbs again. A route with a turn in it.',
+      p('24,78 40,78 56,40 40,40', W) + p('40,40 56,40 70,26 54,26', T) + p('54,26 70,26 76,40 60,40', D)],
+  ]],
+  ['Cuts and shards', 'stretched, irregular shapes split by one cut', [
+    [5, 'Shear', I, 'An uneven square sliced on a slant, one piece pushed up. Ground that changed hands.',
+      p('26,26 46,27.6 52,74.4 22,72', W) + `<g transform="translate(5 -6)">${p('46,27.6 76,30 72,76 52,74.4', T)}</g>`],
+    [6, 'Two shards', K, 'A tall sliver and a short one racing up the same slope: you and a rival.',
+      p('24,78 40,78 60,22 44,22', W) + p('50,78 66,78 78,44 62,44', T)],
+    [7, 'Wedge', R, 'A disc with its slice pulled out. Your share of the section, taken.',
+      `<path d="M46 54L72 54A26 26 0 1 1 59 31.5Z" fill="${W}"/><path d="M46 54L59 31.5A26 26 0 0 1 72 54Z" fill="${T}" transform="translate(6 -5)"/>`],
+    [8, 'Overlap', A, 'Two squares fighting over the same ground; the contested patch is the soft one.',
+      `<path d="M22 34H40V60H60V72H22Z" fill="${W}"/><path d="M40 22H78V60H60V34H40Z" fill="${W}"/>` + p('40,34 60,34 60,60 40,60', T)],
+  ]],
+  ['Monochrome depth', 'isometric solids in three tones of one white', [
+    [9, 'Taken tile', I, 'One section of the gym floor, with its corner lifted out. The territory game in one object.',
+      p('50,30 64,38 50,46 64,54 50,62 22,46', W) + p('22,46 50,62 50,74 22,58', T) + p('50,62 64,54 64,66 50,74', D) +
+      `<g transform="translate(4 -10)">${p('64,38 78,46 64,54 50,46', W) + p('50,46 64,54 64,58 50,50', T) + p('64,54 78,46 78,50 64,58', D)}</g>`],
+    [10, 'Prism', K, 'A tall wedge, sharp on one side and shaded on the other. An edge you push toward.',
+      p('30,78 56,78 56,22', W) + p('56,22 56,78 72,68 72,36', T)],
+    [11, 'Steps', G, 'Three slabs stepping up and to the right, each with a lit top. Ranking up, without a trophy.',
+      [0, 1, 2].map((i) => { const x = 20 + 18 * i, y = 62 - 14 * i; return `<rect x="${x}" y="${y}" width="16" height="${78 - y}" fill="${W}"/>` + p(`${x},${y} ${x + 16},${y} ${x + 22},${y - 5} ${x + 6},${y - 5}`, T) + p(`${x + 16},${y} ${x + 22},${y - 5} ${x + 22},${73} ${x + 16},78`, D); }).join('')],
+    [12, 'Cube cut', R, 'A cube with one face carved away, so you see inside it. Solid and unusual at small sizes.',
+      p('50,22 76,36 50,50 24,36', W) + p('24,36 50,50 50,78 24,64', T) + p('50,50 76,36 76,64 50,78', D) + p('50,50 63,43 63,57 50,64', W)],
+  ]],
+  ['From the name', 'letters cut like Strava cut its A', [
+    [13, 'K shards', I, 'The K of VEKT built from three shards, the lower arm in shade. A monogram with depth.',
+      p('26,22 40,22 40,78 26,78', W) + p('44,50 68,22 80,22 56,50', W) + p('44,50 56,50 80,78 68,78', T)],
+    [14, 'Stretched V', K, 'A V pulled tall and thin, its right stroke set back in shade. No longer the old blocky one.',
+      p('24,22 36,22 52,78 44,78', W) + p('64,22 76,22 56,78 48,78', T)],
+    [15, 'VK ligature', G, 'The V and the K sharing one stroke. Only VEKT could own this one.',
+      `<g transform="translate(4.5 9) scale(0.82)">` + p('18,24 30,24 44,74 36,74', W) + p('38,74 46,74 58,24 50,24', T) + p('58,24 68,24 68,78 58,78', W) + p('70,50 82,26 92,26 78,52', T) + p('70,52 78,52 92,78 82,78', W) + '</g>'],
+    [16, 'E bars', A, 'The E as three bars of different lengths, the middle one lit: a scoreboard with no numbers.',
+      `<rect x="26" y="26" width="48" height="12" fill="${W}"/><rect x="26" y="44" width="34" height="12" fill="${T}"/><rect x="26" y="62" width="48" height="12" fill="${W}"/>`],
+  ]],
+];
+const icon = (field, body, size) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}" ${size > 40 ? 'class="big"' : ''} aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="${field}"/>${body}</svg>`;
+const main = document.querySelector('main');
+for (const [title, note, marks] of families) {
+  const s = document.createElement('section');
+  s.innerHTML = `<h2>${title} <small>${note}</small></h2><div class="grid">${marks.map(([n, name, field, meaning, body]) =>
+    `<article class="card"><div class="icons">${icon(field, body, 120)}${icon(field, body, 32)}</div><div class="name"><span class="num">${String(n).padStart(2, '0')}</span>${name}</div><p>${meaning}</p></article>`).join('')}</div>`;
+  main.append(s);
+}
+const f = document.createElement('footer');
+f.innerHTML = '<b>Where I\'d look first:</b> 01 Folded map, 09 Taken tile and 13 K shards. Each says something only VEKT could say (a map, a section of ground, the name), and each has depth from tone alone, without looking like a toy. Pick any numbers, and I\'ll do a second pass on just those: angle, weight, field colour and how they animate.';
+main.append(f);
+</script>

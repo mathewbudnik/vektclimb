@@ -78,3 +78,19 @@ export function fitTo(plan: Pt[], view: View3, screen: [number, number], pad: nu
   const [cx, cy] = planAt([(x0 + x1) / 2, (y0 + y1) / 2], view.angle);
   return { cx, cy, k, angle: view.angle };
 }
+
+/** A pinch turns the map only once its fingers have twisted this far (about 14°): most pinches only zoom. */
+export const TWIST_GATE = 0.25;
+
+/** How far a pinch's total twist turns the map: nothing inside the gate, then the rest, so engaging never jumps. */
+export const twistPast = (total: number): number => (Math.abs(total) <= TWIST_GATE ? 0 : total - Math.sign(total) * TWIST_GATE);
+
+/** The finger's speed in px/ms over the last 100 ms before `now`; zero if it was resting. */
+export function flingVelocity(samples: { t: number; p: Pt }[], now: number): Pt {
+  const recent = samples.filter((s) => now - s.t <= 100);
+  if (recent.length < 2) return [0, 0];
+  const a = recent[0]!;
+  const b = recent[recent.length - 1]!;
+  const dt = b.t - a.t;
+  return dt > 0 ? [(b.p[0] - a.p[0]) / dt, (b.p[1] - a.p[1]) / dt] : [0, 0];
+}
