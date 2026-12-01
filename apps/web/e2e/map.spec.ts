@@ -20,6 +20,11 @@ async function serveGym(page: Page, body = fixture) {
 
 /** Where the camera has the map: the transform of the drawn world, which changes with every pan, zoom and settled turn. */
 const drawnView = (page: Page) => page.locator('[data-layer="base"] > g').getAttribute('transform');
+/** The stages' transform at rest (GymMap's STAGE_REST): an identity, never none. */
+const STAGE_REST = 'translate(0px, 0px) scale(1)';
+/** What the map shows: the view the walls are drawn at, plus the walls' stage transform (a pan keeps the drawing and moves the stage). */
+const shownView = (page: Page) =>
+  page.evaluate(() => `${document.querySelector('[data-layer="base"] > g')?.getAttribute('transform')}|${(document.querySelector('[data-stage]') as HTMLElement | null)?.style.transform}`);
 
 /** Center of the wall's largest visible face: a parallelogram, so its center is on the wall. */
 async function wallPoint(page: Page, wallId: string) {
@@ -576,7 +581,7 @@ test('shift-dragging pans the map without selecting a wall', async ({ page }) =>
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  const before = await drawnView(page);
+  const before = await shownView(page);
   const p = await wallPoint(page, bigWall().id);
   await page.keyboard.down('Shift');
   await page.mouse.move(p.x, p.y);
@@ -584,7 +589,7 @@ test('shift-dragging pans the map without selecting a wall', async ({ page }) =>
   await page.mouse.move(p.x - 40, p.y + 30, { steps: 6 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await expect.poll(() => drawnView(page)).not.toBe(before);
+  await expect.poll(() => shownView(page)).not.toBe(before);
   await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', '45');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -610,7 +615,7 @@ test('a shift-drag that starts on a wall pans and does not select', async ({ pag
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  const before = await drawnView(page);
+  const before = await shownView(page);
   const p = await wallHitPoint(page, bigWall().id);
   expect(p).not.toBeNull();
   await page.keyboard.down('Shift');
@@ -619,7 +624,7 @@ test('a shift-drag that starts on a wall pans and does not select', async ({ pag
   await page.mouse.move(p!.x - 50, p!.y + 20, { steps: 6 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await expect.poll(() => drawnView(page)).not.toBe(before);
+  await expect.poll(() => shownView(page)).not.toBe(before);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -790,7 +795,7 @@ test('a re-render in the middle of a wheel zoom still commits it', async ({ page
   const stages = await page
     .locator('[data-stage]')
     .evaluateAll((els) => els.map((el) => (el as HTMLElement).style.transform));
-  expect(stages).toEqual(['', '']);
+  expect(stages).toEqual([STAGE_REST, STAGE_REST]);
   const drawn = await page.locator('[data-layer="base"] > g').getAttribute('transform');
   const k = Number(/scale\(([\d.]+)\)/.exec(drawn!)![1]);
   expect(k).toBeGreaterThan(k0);
@@ -1102,7 +1107,8 @@ async function startRecording(page: Page) {
     const t0 = performance.now();
     const tick = () => {
       const g = document.querySelector('[data-layer="base"] > g')?.getAttribute('transform') ?? '';
-      const st = (document.querySelector('[data-stage]') as HTMLElement | null)?.style.transform ?? '';
+      const raw = (document.querySelector('[data-stage]') as HTMLElement | null)?.style.transform ?? '';
+      const st = raw === 'translate(0px, 0px) scale(1)' ? '' : raw; // the stages' rest transform reads as none
       const area = document.querySelector('[data-sheet-view="area"]') as HTMLElement | null;
       const cs = area ? getComputedStyle(area) : null;
       w.__rec.push({ t: performance.now() - t0, cam: `${g}|${st}`, op: cs ? Number(cs.opacity) : null, tf: cs ? cs.transform : null, gym: !!document.querySelector('[data-sheet-view="gym"]') });

@@ -92,6 +92,15 @@ type Props = {
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
 const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
 
+/** The stages' transform at rest (see the layout effect that sets it). */
+const STAGE_REST = 'translate(0px, 0px) scale(1)';
+/** How long a zoom's sharp redraw waits for the fingers to stay still. */
+const IDLE_DRAW_MS = 220;
+/** The CSS transform that shows an SVG drawn at view `from` as view `to`. Never `none`, even when they match. */
+const stageTransform = (to: View, from: View) => {
+  const s = to.k / from.k;
+  return `translate(${to.x - s * from.x}px, ${to.y - s * from.y}px) scale(${s})`;
+};
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
 const CELL = 2;
@@ -299,6 +308,12 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const [size, setSize] = useState<[number, number] | null>(null);
   /** The view the SVG is drawn at, and the angle it was projected at. Mid-gesture the stages move by CSS transform instead. */
   const [committed, setCommitted] = useState<View | null>(null);
+  /**
+   * The view the base SVG (walls and floor) is drawn at. A settle that only moved the map keeps it: the walls'
+   * pixels are the same, so stage A keeps a translate and the heavy SVG isn't repainted (on an iPhone that
+   * repaint froze the moment the finger lifted). A zoom or a turn redraws it.
+   */
+  const [baseView, setBaseView] = useState<View | null>(null);
   const home = openingAngle(payload.gym.slug);
   const [angle, setAngle] = useState(home);
   /** True while the map is turning: labels sit out until it settles. */
@@ -364,9 +379,12 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const p = pending.current;
     pending.current = null;
     if (!p) return;
+    const before = drawn.current;
     drawn.current = { view: p.view, angle: p.angle };
+    const keepBase = p.settled && before !== null && before.angle === p.angle;
     const set = () => {
       setCommitted(p.view);
+      setBaseView((b) => (keepBase && b !== null && b.k === p.view.k ? b : p.view));
       setAngle(p.angle);
       setTurning(!p.settled);
     };
@@ -376,13 +394,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     } else flushSync(set);
   }, []);
 
-  /** Stages follow the camera by CSS transform, relative to the view the SVG was last drawn at. */
+  /** Stages follow the camera by CSS transform, each relative to the view its SVG was last drawn at. */
+  const baseRef = useRef<View | null>(null);
+  baseRef.current = baseView;
   const moveStages = useCallback((v: View) => {
     const d = drawn.current;
     if (!d) return;
-    const s = v.k / d.view.k;
-    const t = `translate(${v.x - s * d.view.x}px, ${v.y - s * d.view.y}px) scale(${s})`;
-    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = t;
+    if (stageA.current) stageA.current.style.transform = stageTransform(v, baseRef.current ?? d.view);
+    if (stageB.current) stageB.current.style.transform = stageTransform(v, d.view);
   }, []);
 
   /** One turn frame: project the walls at the camera's angle and write them into the SVG. */
@@ -409,12 +428,28 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     restoreOrder(t.ix);
   };
 
+  /** A zoom's sharp redraw waiting for the fingers to pause. */
+  const idleDraw = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   /** Paint a camera. Moves at the drawn angle go to the stages as a CSS transform; turns and settles redraw. */
   const paint = useCallback(
-    (c: Camera, settled: boolean) => {
+    (c: Camera, settled: boolean, idle = false) => {
       if (!size) return;
       const v = viewOf(c, size);
       const d = drawn.current;
+      clearTimeout(idleDraw.current);
+      if (settled && idle && !turnDom.current && d && Math.abs(c.angle - d.angle) < 1e-5 && v.k !== d.view.k) {
+        // A pinch or wheel zoom let go: the scaled stages already show it, a little soft. The sharp redraw is the
+        // costly part (Safari repaints every halftone at the new zoom), so it waits for a pause; a gesture that
+        // starts first cancels it and carries on from the drawn view.
+        moveStages(v);
+        idleDraw.current = setTimeout(() => {
+          pending.current = { view: v, angle: c.angle, settled: true };
+          cancelAnimationFrame(raf.current);
+          draw();
+        }, IDLE_DRAW_MS);
+        return;
+      }
       if (settled) {
         endTurn(c);
         pending.current = { view: v, angle: c.angle, settled };
@@ -441,13 +476,17 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   );
   useEffect(() => () => {
     cancelAnimationFrame(raf.current);
+    clearTimeout(idleDraw.current);
     endTurn();
   }, []);
 
-  // Whatever the SVG now shows, the stages sit at rest on it.
+  // Whatever the SVG now shows, the stages sit at rest on it. At rest they hold an identity transform, never
+  // none: WebKit (iPhone Safari) repaints a whole layer when its transform goes from none to a value, which
+  // cost the first frame of every pan and pinch 60-90 ms.
   useLayoutEffect(() => {
-    for (const st of [stageA.current, stageB.current]) if (st) st.style.transform = '';
-  }, [committed]);
+    if (stageA.current) stageA.current.style.transform = committed && baseView ? stageTransform(committed, baseView) : STAGE_REST;
+    if (stageB.current) stageB.current.style.transform = STAGE_REST;
+  }, [committed, baseView]);
 
   // The gym sheet stays up over the bottom of a phone's map, so the whole gym is fitted above it.
   const reserve = !tv && territory && sheetUp && size && size[0] < 1024 ? Math.max(0, size[1] * GYM_SHEET_FRAC - RESERVE_BOTTOM) : 0;
@@ -927,7 +966,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             <svg data-layer="base" className="absolute inset-0 size-full overflow-visible" style={worldStyle}>
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
-              <g transform={transformOf(committed)}>
+              <g transform={transformOf(baseView ?? committed)}>
                 <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
