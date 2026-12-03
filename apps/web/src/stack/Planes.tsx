@@ -162,12 +162,14 @@ type Props = {
   viewer?: Viewer;
   /** Active climbers on each floor this week, bottom first, when the league sends them. */
   counts?: number[];
+  /** How many climbers go up from, and drop out of, the viewer's own floor this week. */
+  moves?: { up: number; down: number };
 };
 
 const EMPTY_LAYERS = new Map<string, LayerStateDTO>();
 const HOUSE: Viewer = { userId: null, crewUserIds: new Set() };
 
-export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = EMPTY_LAYERS, viewer = HOUSE, counts }: Props) {
+export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = EMPTY_LAYERS, viewer = HOUSE, counts, moves }: Props) {
   const reduced = useReducedMotion() ?? false;
   const wrap = useRef<HTMLDivElement>(null);
   const slabs = useRef<(SVGSVGElement | null)[]>([]);
@@ -348,7 +350,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
       )}
       {/* Labels sit outside the scaled layers: they only slide up and down, so the text never resamples. */}
       {floors.map((name, i) => (
-        <Label key={name} ref={labelRefs[i]!} floor={i} name={name} count={counts?.[i]} current={i === focus} mine={i === mine} reached={i <= maxFloor} L={L} fontsReady={fontsReady} onFocus={onFocus} />
+        <Label key={name} ref={labelRefs[i]!} floor={i} name={name} count={counts?.[i]} move={moveTo(i, mine, moves)} current={i === focus} mine={i === mine} reached={i <= maxFloor} L={L} fontsReady={fontsReady} onFocus={onFocus} />
       ))}
     </div>
   );
@@ -387,12 +389,22 @@ const Slab = memo(function Slab({ floor, ink, reached, geo, onFocus }: SlabProps
   );
 });
 
+/** The mark on the floor your top climbers go up to, and on the one the last drop to; none when nobody moves. */
+type Move = `up${number}` | `down${number}`;
+function moveTo(floor: number, mine: number | null, moves: Props['moves']): Move | undefined {
+  if (mine == null || !moves) return undefined;
+  if (floor === mine + 1 && moves.up > 0) return `up${moves.up}`;
+  if (floor === mine - 1 && moves.down > 0) return `down${moves.down}`;
+  return undefined;
+}
+
 type LabelProps = {
   ref: (el: SVGSVGElement | null) => void;
   floor: number;
   name: string;
   /** Climbers on this floor this week, when known. */
   count?: number;
+  move?: Move;
   /** The picked floor. */
   current: boolean;
   mine: boolean;
@@ -405,7 +417,7 @@ type LabelProps = {
 };
 
 /** A floor's crest and name, right-aligned left of the stack, with a leader to its plate's left corner. */
-const Label = memo(function Label({ ref, floor, name, count, current, mine, reached, L, onFocus }: LabelProps) {
+const Label = memo(function Label({ ref, floor, name, count, move, current, mine, reached, L, onFocus }: LabelProps) {
   const { colRight, restLeft, colW, fs, crestSz, hitH, label } = L;
   const meta = divisionMeta(floor);
   const dark = useDomTheme() === 'dark';
@@ -429,7 +441,7 @@ const Label = memo(function Label({ ref, floor, name, count, current, mine, reac
       width={label.w}
       height={label.h}
       viewBox={`${label.x0} ${label.y0} ${label.w} ${label.h}`}
-      className="group absolute top-0 block cursor-pointer outline-none"
+      className="group absolute top-0 block cursor-pointer overflow-visible outline-none"
       style={{ left: label.x0, pointerEvents: 'none', willChange: 'transform', zIndex: 10 }}
       onClick={() => onFocus(floor)}
       onKeyDown={keyDown}
@@ -452,10 +464,27 @@ const Label = memo(function Label({ ref, floor, name, count, current, mine, reac
       </text>
       {mine && <rect x={colRight - nameW} y={-6} width={nameW} height="2" fill={COLOR.c} />}
       <line data-leader x1={colRight + 4} y1={0} x2={restLeft} y2={0} stroke={current ? meta.accent : meta.rimDark} strokeWidth={current ? 1.8 : 1} opacity={current || reached ? 1 : 0.72} />
-      {count != null && !current && <CountTag count={count} x0={colRight + 4} x1={restLeft} fs={fs - 3} mine={mine} accent={meta.accent} />}
+      {move && <MoveMark move={move} x={colRight - nameW - 5 - crestSz - 5} fs={fs - 2} />}
+      {count != null && count > 0 && !current && <CountTag count={count} x0={colRight + 4} x1={restLeft} fs={fs - 3} mine={mine} accent={meta.accent} />}
     </svg>
   );
 });
+
+/** "Top 4" with an up arrow, or "Last 3" with a down arrow, ending at `x`, left of the floor's crest. */
+function MoveMark({ move, x, fs }: { move: Move; x: number; fs: number }) {
+  const up = move.startsWith('up');
+  const n = Number(move.slice(up ? 2 : 4));
+  const full = up ? `Top ${n}` : `Last ${n}`; // the arrow and number alone where the words would leave the stack
+  const color = up ? 'var(--ink-yours-text)' : 'var(--ink-vermilion-text)';
+  return (
+    <g data-move={up ? 'up' : 'down'} fill={color}>
+      <path transform={`translate(${x - 8} -14)`} d={up ? 'M4 -4.5L8 0V4L4 -0.5L0 4V0Z' : 'M4 4.5L8 0V-4L4 0.5L0 -4V0Z'} />
+      <text x={x - 11} y={-10} textAnchor="end" style={{ fontFamily: LABEL_FONT }} fontSize={fs} fontWeight={700} className="tabular-nums">
+        {x - 11 - nameWidth(full, fs, 700) < 2 ? n : full}
+      </text>
+    </g>
+  );
+}
 
 /**
  * A floor's climber count, cut as a small tag on its leader: indigo on your floor, the division's accent

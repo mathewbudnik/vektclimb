@@ -38,6 +38,9 @@ export function StackScreen() {
   const [week, setWeek] = useState<'this' | 'last'>('this');
   const league = useLeague(picked, week);
   const data = league.data;
+  // The ladder's up and down marks are about your own floor, whichever floor is picked.
+  const own = useLeague(null, 'this').data;
+  const moves = own?.me && own.floor === own.me.floor && own.rows.length > 1 ? { up: own.up, down: own.down } : undefined;
 
   const layers = useMemo(() => {
     const m = new Map<string, LayerStateDTO>();
@@ -78,7 +81,7 @@ export function StackScreen() {
   const openLadder = useCallback(() => startTransition(() => setLadder(true)), []);
   const closeLadder = useCallback(() => setLadder(false), []);
   const stack = gym.data ? (
-    <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} counts={week === 'this' ? data?.tierCounts : undefined} />
+    <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} counts={week === 'this' ? data?.tierCounts : undefined} moves={moves} />
   ) : (
     <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy={gym.isPending || undefined}>
       {gym.isError ? 'Signal lost. Retry from Map.' : 'Drawing the floors.'}

@@ -83,6 +83,17 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
   );
 }
 
+const EDGE = { up: 'var(--ink-cobalt)', down: 'var(--ink-vermilion)', safe: 'var(--hair-strong)' } as const;
+
+/** XP against first place, along the row's foot with a 45° cut end, in the zone's ink. */
+function XpBar({ share, color }: { share: number; color: string }) {
+  return (
+    <span data-xp-bar aria-hidden="true" className="absolute right-0 bottom-0 left-0 h-1 bg-hair">
+      <span className="block h-full" style={{ width: `${share * 100}%`, background: color, clipPath: 'polygon(0 0, calc(100% - 4px) 0, 100% 100%, 0 100%)' }} />
+    </span>
+  );
+}
+
 function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string }) {
   const color = kind === 'up' ? 'var(--ink-yours-text)' : 'var(--ink-vermilion-text)';
   return (
@@ -114,6 +125,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
   const mine = mineAt >= 0 ? rows[mineAt] : undefined;
   const ahead = mineAt > 0 ? rows[mineAt - 1] : undefined;
   const alone = n === 1;
+  const best = rows.reduce((m, r) => Math.max(m, r.veks), 0);
   const left = Math.max(0, board.endsAt - Date.now());
   const rule = week === 'this' && !alone ? shortRule(up, next, down, below) : '';
 
@@ -200,6 +212,9 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
         {rows.map((r) => {
           const me = r.userId === meId;
           const zone = alone ? 'safe' : zoneOf(r.rank, n, up, down);
+          // Last week's rows wear what happened; this week's, where they stand now.
+          const going = week === 'last' ? (r.result === 'up' || r.result === 'down' ? r.result : 'safe') : zone;
+          const edge = EDGE[going];
           return (
             <Fragment key={r.userId}>
               {!alone && down > 0 && r.rank === n - down + 1 && below && <ZoneLine kind="down">{`Bottom ${down} drop to ${below}`}</ZoneLine>}
@@ -208,9 +223,12 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
                 data-rank={r.rank}
                 data-me-row={me || undefined}
                 data-zone-of={zone}
-                className={me ? 'sticky top-0 bottom-0 z-10 -mx-3 border-l-4 border-indigo bg-tile pr-3 pl-2' : 'border-b border-hair last:border-b-0'}
+                data-going={going}
+                className={`border-l-4 ${me ? 'sticky top-0 bottom-0 z-10 -mx-3 bg-tile pr-3 pl-2' : `relative -ml-3 pl-2 ${best > 0 ? '' : 'border-b border-b-hair last:border-b-0'}`}`}
+                style={{ borderLeftColor: going === 'safe' ? (me ? 'var(--indigo)' : 'transparent') : edge }}
               >
                 <Row row={r} floor={floor} me={me} week={week} />
+                {best > 0 && !alone && <XpBar share={r.veks / best} color={me && going === 'safe' ? 'var(--indigo)' : edge} />}
                 {me && week === 'this' && ahead && (
                   <p data-pass className="-mt-1.5 pb-2 pl-12 text-[13px] text-fg-muted">
                     {ahead.veks - r.veks + 1} XP to pass {nameFor(ahead.userId, ahead.displayName)}

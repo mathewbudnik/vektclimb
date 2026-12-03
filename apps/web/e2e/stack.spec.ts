@@ -307,7 +307,7 @@ test('labels clear of every slab, leaders start at their label, no overlaps', as
     const fig = (await page.locator('figure').boundingBox())!;
     type Box = { x: number; y: number; width: number; height: number };
     const boxes = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
-    const texts: Box[] = await boxes('[data-plane] text');
+    const texts: Box[] = await boxes('[data-plane] > text');
     const leaders: Box[] = await boxes('[data-plane] [data-leader]');
     const slabs: Box[] = await boxes('[data-slot] [data-ink]');
     expect(texts).toHaveLength(9);
@@ -550,12 +550,63 @@ test('desktop keeps the stack beside the board at 1280', async ({ page }) => {
   expect(divider).toBe(hair);
   await page.waitForTimeout(800);
   const fig = (await page.locator('figure').boundingBox())!;
-  const texts = await page.locator('[data-plane] text').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+  const texts = await page.locator('[data-plane] > text').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
   expect(texts).toHaveLength(9);
   for (const t of texts) {
     expect(t.x).toBeGreaterThanOrEqual(fig.x - 1);
     expect(t.y).toBeGreaterThanOrEqual(fig.y - 1);
     expect(t.x + t.width).toBeLessThanOrEqual(fig.x + fig.width + 1);
     expect(t.y + t.height).toBeLessThanOrEqual(fig.y + fig.height + 1);
+  }
+});
+
+test('the ladder marks where your floor goes up and drops to, whichever floor is picked', async ({ page }) => {
+  await serve(page, true, ({ floor }) => board({ floor: floor == null ? 2 : Number(floor), up: floor == null || floor === '2' ? 4 : 9, tierCounts: [5, 4, 12, 3, 0, 0, 0, 0, 0] }));
+  await page.goto('/stack');
+  await ladder(page);
+  await expect(page.locator('[data-plane="3"] [data-move="up"]')).toHaveText('Top 4');
+  await expect(page.locator('[data-plane="1"] [data-move="down"]')).toHaveText('Last 3');
+  await expect(page.locator('[data-floor-count="0"]')).toHaveCount(0);
+  await pick(page, 5);
+  await expect(page.locator('[data-plane="5"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-move]')).toHaveCount(2);
+  await expect(page.locator('[data-plane="3"] [data-move="up"]')).toHaveText('Top 4');
+});
+
+test('rows wear their zone and an XP bar against first place', async ({ page }) => {
+  await serve(page);
+  await page.goto('/stack');
+  await expect(page.locator('[data-going="up"]')).toHaveCount(4);
+  await expect(page.locator('[data-going="down"]')).toHaveCount(3);
+  await expect(page.locator('[data-xp-bar]')).toHaveCount(12);
+  const share = (i: number) => page.locator('[data-xp-bar]').nth(i).evaluate((el) => el.firstElementChild!.clientWidth / el.clientWidth);
+  expect(await share(0)).toBeCloseTo(1, 2);
+  expect(await share(1)).toBeCloseTo(260 / 280, 2);
+});
+
+test('a lone climber gets no zones, marks or bars', async ({ page }) => {
+  await serve(page, true, () => board({ floor: 0, up: 0, down: 0, rows: rows(1, 1), me: { floor: 0, maxFloor: 0, rank: 1 }, tierCounts: [1, 0, 0, 0, 0, 0, 0, 0, 0] }));
+  await page.goto('/stack');
+  await expect(page.locator('[data-me-row]')).toHaveCount(1);
+  await expect(page.locator('[data-xp-bar]')).toHaveCount(0);
+  await ladder(page);
+  await expect(page.locator('[data-plane]')).toHaveCount(9);
+  await expect(page.locator('[data-move]')).toHaveCount(0);
+});
+
+test('move marks stay inside the stack and off the names, at the narrowest phone too', async ({ page }) => {
+  if (narrow(page)) await page.setViewportSize({ width: 320, height: 640 });
+  await serve(page, true, ({ floor }) => board({ floor: floor == null ? 6 : Number(floor), up: 10, down: 10, rows: rows(30, 12), me: { floor: 6, maxFloor: 6, rank: 12 }, tierCounts: [120, 90, 60, 40, 30, 20, 30, 10, 4] }));
+  await page.goto('/stack');
+  await ladder(page);
+  await expect(page.locator('[data-move]')).toHaveCount(2);
+  await page.waitForTimeout(900);
+  const box = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+  const [fig] = await box('figure');
+  const marks = await box('[data-move]');
+  const others = await box('[data-plane] > text, [data-count-key]');
+  for (const m of marks) {
+    expect(m.l).toBeGreaterThanOrEqual(fig!.l);
+    for (const o of others) expect(m.r <= o.l || o.r <= m.l || m.b <= o.t + 1 || o.b <= m.t + 1).toBe(true);
   }
 });
