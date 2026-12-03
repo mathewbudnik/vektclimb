@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { board, rows } from './fixtures/league';
 import { ME, PROGRESS, mockProfile } from './profile.fixture';
@@ -90,5 +90,30 @@ for (const theme of ['light', 'dark'] as const) {
       await page.waitForTimeout(300);
       await card.screenshot({ path: `docs/screenshots/identity/${tag}-card-${floor}-${theme}.png` });
     }
+  });
+}
+
+// Divisions: the board and the ladder sheet (phone) / stack (desktop), on a few floors.
+for (const theme of ['light', 'dark'] as const) {
+  test(`ladder ${theme}`, async ({ page }) => {
+    const errors = errorsOf(page);
+    await serve(page, theme);
+    await page.route('**/api/gyms/sst/league?*', (r) => {
+      const f = new URL(r.request().url()).searchParams.get('floor');
+      const floor = f == null ? 4 : Number(f);
+      return r.fulfill(json(board({ floor, rows: rows(12, floor === 4 ? 6 : null), me: { floor: 4, maxFloor: 5, rank: 6 }, tierCounts: [41, 36, 30, 24, 18, 12, 7, 4, 1] })));
+    });
+    await page.goto('/stack');
+    await page.locator('[data-league-card]').waitFor();
+    await shot(page, `ladder-board-${theme}`);
+    const wide = page.viewportSize()!.width >= 1024;
+    if (!wide) await page.locator('[data-see-ladder]').click();
+    await page.locator('[data-map-layer] [data-map]').waitFor({ state: 'attached' });
+    await page.waitForTimeout(900);
+    await shot(page, `ladder-open-${theme}`);
+    await page.locator('[data-plane="7"]').click();
+    await page.waitForTimeout(1100);
+    await shot(page, `ladder-terranova-${theme}`);
+    expect(errors).toEqual([]);
   });
 }

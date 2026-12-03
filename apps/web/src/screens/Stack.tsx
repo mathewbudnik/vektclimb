@@ -1,7 +1,7 @@
 // Divisions: the gym's weekly league (spec 2026-11-25). The nine league floors are 3D slabs of the
 // gym (Duolingo's league ladder); under them, the board for the floor in focus.
 import { DEFAULT_LEAGUE } from '@vekt/engine';
-import { divisionFrameStyle, divisionMeta, type GymState, type LayerStateDTO } from '@vekt/shared';
+import { divisionMeta, type GymState, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'motion/react';
 import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,6 +13,7 @@ import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
 import { DivisionCrest } from '../stack/DivisionCrest';
+import { materialOf, tagClip } from '../stack/divisionMaterial';
 import { LadderSheet } from '../stack/LadderSheet';
 import { Planes } from '../stack/Planes';
 import { LEAGUE_KEY, markLeagueSeen, useLeague, usePrefetchFloors } from '../stack/useLeague';
@@ -77,7 +78,7 @@ export function StackScreen() {
   const openLadder = useCallback(() => startTransition(() => setLadder(true)), []);
   const closeLadder = useCallback(() => setLadder(false), []);
   const stack = gym.data ? (
-    <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} />
+    <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} counts={week === 'this' ? data?.tierCounts : undefined} />
   ) : (
     <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy={gym.isPending || undefined}>
       {gym.isError ? 'Signal lost. Retry from Map.' : 'Drawing the floors.'}
@@ -119,7 +120,7 @@ export function StackScreen() {
 
 /**
  * The league row under the slabs, as Duolingo's badge row: one button per floor, big enough to tap.
- * Yours carries a dot; floors you haven't reached are greyed, as locked leagues are.
+ * Yours carries a small diamond; floors you haven't reached are greyed, as locked leagues are.
  */
 function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string[]; focus: number; mine: number | null; maxFloor: number; onPick: (f: number) => void }) {
   return (
@@ -128,6 +129,7 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
         const on = i === focus;
         const meta = divisionMeta(i);
         const unlocked = i <= maxFloor;
+        const m = materialOf(meta);
         return (
           <button
             key={name}
@@ -136,22 +138,24 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
             aria-pressed={on}
             onClick={() => onPick(i)}
             title={name}
-            style={
-              on
-                ? { ...divisionFrameStyle(meta, 2), color: meta.dark ? '#FFFFFF' : '#171326' }
-                : undefined
-            }
-            className={`vekt-press relative flex min-h-[50px] shrink-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-2xl border px-3 py-1 text-[13px] leading-tight font-semibold lg:min-w-0 lg:flex-auto lg:px-0.5 lg:text-[13px] ${
-              on ? 'border-2' : unlocked ? 'border-transparent text-fg hover:bg-fg/5' : 'border-transparent text-fg-muted'
+            // The picked floor is a chip cut from its division's material: a rim at the accent, the face inside.
+            style={on ? { clipPath: tagClip(10), background: m.rim } : undefined}
+            className={`vekt-press relative flex min-h-[50px] shrink-0 p-[2px] text-[13px] leading-tight font-semibold whitespace-nowrap focus-visible:outline-offset-[-5px] lg:min-w-0 lg:flex-auto ${
+              on ? '' : unlocked ? 'text-fg hover:bg-fg/5' : 'text-fg-muted'
             }`}
           >
-            <DivisionCrest floor={i} size={27} animated={on} locked={false} className={!unlocked && !on ? 'opacity-70' : undefined} />
-            {/* Desktop rows too narrow for nine names show crests only; the stack art beside it labels every floor. */}
-            <span className="max-w-full truncate lg:sr-only lg:@min-[480px]:not-sr-only">{name}</span>
+            <span
+              className="flex w-full flex-col items-center justify-center gap-0.5 px-3 py-1 lg:px-0.5"
+              style={on ? { clipPath: tagClip(9), background: m.face, color: m.ink, fontWeight: 700 } : undefined}
+            >
+              <DivisionCrest floor={i} size={27} animated={on} locked={false} className={!unlocked && !on ? 'opacity-70' : undefined} />
+              {/* Desktop rows too narrow for nine names show crests only; the stack art beside it labels every floor. */}
+              <span className="max-w-full truncate lg:sr-only lg:@min-[480px]:not-sr-only">{name}</span>
+            </span>
             {i === mine && (
               <span
                 aria-label="Your floor"
-                className="absolute top-1 right-1 size-1.5 rounded-full"
+                className="absolute top-1.5 right-1.5 size-1.5 rotate-45"
                 style={{ background: on && meta.dark ? '#FFFFFF' : 'var(--indigo)' }}
               />
             )}

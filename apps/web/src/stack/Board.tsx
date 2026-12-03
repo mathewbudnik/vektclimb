@@ -6,6 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { DivisionCrest } from './DivisionCrest';
 import { MaterialCard } from './DivisionCard';
+import { materialOf, tagClip } from './divisionMaterial';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { zoneOf } from './model';
@@ -22,7 +23,8 @@ type Props = {
   onLadder?: () => void;
 };
 
-const MEDAL = ['#E0A800', '#9AA0A6', '#B87333'];
+/** First, second and third wear the metals of the first three divisions. */
+const MEDAL = [materialOf(divisionMeta(2)), materialOf(divisionMeta(1)), materialOf(divisionMeta(0))];
 const OUTCOME = { up: 'Up', stay: 'Stayed', down: 'Down' } as const;
 
 function Grade({ grade }: { grade: GradeBadge }) {
@@ -44,7 +46,7 @@ function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: bool
     <div className="grid grid-cols-[2.25rem_1fr_auto] items-center gap-3 py-2.5">
       <span className="grid size-8 place-items-center text-[15px] font-bold tabular-nums" aria-label={`Rank ${row.rank}`}>
         {medal ? (
-          <span data-medal className="grid size-7 place-items-center rounded-full text-[13px] text-white" style={{ background: medal }}>
+          <span data-medal className="grid size-7 place-items-center text-[13px]" style={{ clipPath: tagClip(6), background: medal.face, color: medal.ink }}>
             {row.rank}
           </span>
         ) : (
@@ -140,7 +142,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
             </span>
           )}
           {onLadder && (
-            <button type="button" data-see-ladder aria-haspopup="dialog" onClick={onLadder} className="vekt-chip col-start-3 row-span-2 row-start-1 text-[14px]">
+            <button type="button" data-see-ladder aria-haspopup="dialog" onClick={onLadder} className="vekt-press col-start-3 row-span-2 row-start-1 inline-flex min-h-11 items-center px-3.5 text-[14px] font-bold focus-visible:outline-offset-[-4px]" style={{ clipPath: tagClip(8), background: materialOf(meta).ink, color: meta.dark ? '#171326' : '#F4F3EE' }}>
               See the ladder
             </button>
           )}
@@ -159,18 +161,22 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
         </p>
       )}
 
-      <div className="grid grid-cols-2 rounded-full border border-hair-strong p-0.5 text-[15px] font-semibold" role="group" aria-label="Week">
+      {/* A cut-corner switch: the frame is a hairline rim (outer clip) around the page colour (inner clip). */}
+      <div className="bg-hair-strong p-px" style={{ clipPath: tagClip(10) }}>
+      <div className="grid grid-cols-2 bg-bg p-0.5 text-[15px] font-semibold" role="group" aria-label="Week" style={{ clipPath: tagClip(9.5) }}>
         {(['this', 'last'] as const).map((w) => (
           <button
             key={w}
             type="button"
             aria-pressed={week === w}
             onClick={() => onWeek(w)}
-            className={`vekt-press min-h-10 rounded-full ${week === w ? 'bg-fg text-bg' : 'text-fg'}`}
+            className={`vekt-press min-h-10 focus-visible:outline-offset-[-4px] ${week === w ? 'bg-fg text-bg' : 'text-fg'}`}
+            style={week === w ? { clipPath: tagClip(8) } : undefined}
           >
             {w === 'this' ? 'This week' : 'Last week'}
           </button>
         ))}
+      </div>
       </div>
 
       {offlineSince != null && (
@@ -202,7 +208,7 @@ export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLa
                 data-rank={r.rank}
                 data-me-row={me || undefined}
                 data-zone-of={zone}
-                className={me ? 'sticky top-0 bottom-0 z-10 -mx-3 rounded-md bg-[color-mix(in_oklab,var(--ink-cobalt)_10%,var(--bg))] px-3' : 'border-b border-hair last:border-b-0'}
+                className={me ? 'sticky top-0 bottom-0 z-10 -mx-3 border-l-4 border-indigo bg-tile pr-3 pl-2' : 'border-b border-hair last:border-b-0'}
               >
                 <Row row={r} floor={floor} me={me} week={week} />
                 {me && week === 'this' && ahead && (

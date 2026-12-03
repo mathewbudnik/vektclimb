@@ -54,20 +54,32 @@ export function slabSides(plate: Plate): { a: Pt; b: Pt; left: boolean }[] {
   });
 }
 
-export type InkState = 'full' | 'rest' | 'locked';
+export type InkState = 'full' | 'mine' | 'rest' | 'locked';
 
-const mixed = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, var(--bg))`;
+const mix = (c: string, pct: number, over = 'var(--bg)') => `color-mix(in srgb, ${c} ${pct}%, ${over})`;
 
-/** Slab colours for a floor, pre-mixed toward the background so no CSS filter is needed to fade it. */
+/**
+ * Slab colours for a floor. Every floor is made of its division: top, two sides in the division's light
+ * and dark rims, and an etch colour for the gym plan engraved on its top. Your own floor takes an indigo
+ * edge; floors above your peak print faded into the page. All opaque, no filters.
+ */
 export function slabInk(floor: number, state: InkState) {
   const m = divisionMeta(floor);
-  if (state === 'full') return { top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: m.accent, strokeWidth: 2.4 };
-  const pct = state === 'rest' ? 55 : 30;
+  const etch = m.dark ? m.rimLight : m.rimDark;
+  if (state === 'full') return { top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: m.accent, strokeWidth: 2.4, etch: m.accent };
+  if (state === 'mine') return { top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: 'var(--indigo)', strokeWidth: 2, etch };
+  if (state === 'rest') return { top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: m.accent, strokeWidth: 1, etch };
+  return { top: mix(m.topFill, 45), left: mix(m.rimLight, 40), right: mix(m.rimDark, 45), stroke: mix(m.accent, 45), strokeWidth: 1, etch: mix(etch, 40) };
+}
+
+/**
+ * The gym's plan engraved on a slab, in plate units: each wall's footprint and Plastic's traced floor
+ * lines, as one path per kind. Worked out once per gym; every slab reuses the same strings.
+ */
+export function etching(gym: GymPayload, plate: Plate) {
+  const line = (pts: Pt[], close: boolean) => pts.map((p, i) => `${i ? 'L' : 'M'}${pt(plate.local(p[0], p[1])).replace(',', ' ')}`).join('') + (close ? 'Z' : '');
   return {
-    top: mixed(m.topFill, pct),
-    left: mixed(m.rimLight, pct),
-    right: mixed(m.rimDark, pct),
-    stroke: state === 'rest' ? mixed(m.accent, pct) : 'var(--hair)',
-    strokeWidth: state === 'rest' ? 1.3 : 1,
+    walls: gym.walls.map((w) => (w.zone?.length ? line(w.zone, true) : line(w.polyline, false))).join(''),
+    floor: plate.lines.map((l) => line(l, false)).join(''),
   };
 }

@@ -1,19 +1,17 @@
-import { divisionMeta, type GymClimb, type GymPayload, type LayerStateDTO } from '@vekt/shared';
+import { divisionMeta, type GymPayload, type LayerStateDTO } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
 import { memo, useMemo } from 'react';
 import { FloorLines } from '../map/FloorLines';
 import { FloorZones, type ZoneInk } from '../map/FloorZones';
 import { project } from '../map/geometry';
 import { MapPatterns } from '../map/GymMap';
-import { IsoWall } from '../map/IsoWall';
 import { type Pt, type TierName } from '../map/model';
-import { PrintPatterns, inkFor, type Viewer } from '../map/print';
+import { COLOR, PrintPatterns, facesRight, inkFor, type Inks, type Viewer } from '../map/print';
+import type { Face } from '@vekt/geometry';
 import { placeWall } from '../map/viewWalls';
 import { pt, VIEW, type Plate } from './plate';
 
 const AT = project(VIEW);
-const NO_CLIMBS: GymClimb[] = [];
-const NO_TIER = () => false;
 const NO_EMPHASIS = new Map<string, 'hover' | 'muted'>();
 const tierForFloor = (floor: number): TierName => (floor <= 2 ? 'BASE' : floor <= 4 ? 'CORE' : floor <= 6 ? 'PRIME' : 'APEX');
 
@@ -37,6 +35,9 @@ export const FloorMap = memo(function FloorMap({ gym, plate, k, floor, layers, v
     return ink;
   }, [placed, layers, tier, viewer]);
   const meta = divisionMeta(floor);
+  // Walls are cut from the slab's own material, the same in Light and Dark: pale on light divisions, lit rock on dark ones.
+  const paper = meta.dark ? `color-mix(in srgb, ${meta.rimLight} 22%, ${meta.topFill})` : '#FFFFFF';
+  const line = meta.dark ? meta.rimLight : meta.rimDark;
   return (
     <g data-map={floor} transform={`scale(${k})`}>
       <PrintPatterns k={k} />
@@ -56,17 +57,47 @@ export const FloorMap = memo(function FloorMap({ gym, plate, k, floor, layers, v
           <FloorZones walls={walls} emphasis={NO_EMPHASIS} zoneInk={zoneInk} at={AT} />
         </g>
         {placed.map(({ wall, faces }) => (
-          <g key={wall.id} data-wall={wall.id}>
-            <IsoWall wall={wall} faces={faces} viewer={viewer} climbs={NO_CLIMBS} inTier={NO_TIER} tier={tier} layer={layers.get(`${wall.id}:${tier}`)} mode="lift" />
-          </g>
+          <SlabWall key={wall.id} id={wall.id} faces={faces} ink={inkFor(wall.setStatus === 'turf' ? layers.get(`${wall.id}:${tier}`) : undefined, viewer).faces} paper={paper} line={line} />
         ))}
       </g>
     </g>
   );
 });
 
+const facePts = (f: Face) => f.pts.map(pt).join(' ');
+
 /**
- * The division's flourishes on its plate: Platinum+ fins, Spectre+ rising sparks and energy bolts
+ * A wall at ladder size: paper faces and a hairline edge, and the holder's ink as one flat tone. The map's
+ * halftone screens keep their dot size on screen, so on a wall a quarter of the map's size they would
+ * fill it solid; flat tones read at any size and need no masks.
+ */
+const SlabWall = memo(function SlabWall({ id, faces, ink, paper, line }: { id: string; faces: Face[]; ink: Inks['faces']; paper: string; line: string }) {
+  const tone = (f: Face) => {
+    if (ink === 'k') return null;
+    const main = ink === 'both' ? (facesRight(f) ? 'v' : 'c') : ink;
+    return { fill: COLOR[main], opacity: f.cap ? 0.9 : facesRight(f) ? 0.75 : 0.6 };
+  };
+  return (
+    <g data-wall={id} data-ink={ink}>
+      {faces.map((f) => {
+        if (f.hidden) return null;
+        const t = tone(f);
+        const p = facePts(f);
+        return (
+          <g key={f.key}>
+            <polygon points={p} fill={paper} />
+            {/* Unheld walls shade by the light: caps bright, faces turned right a step darker. */}
+            {t ? <polygon points={p} fill={t.fill} fillOpacity={t.opacity} /> : !f.cap && <polygon points={p} fill={line} fillOpacity={facesRight(f) ? 0.3 : 0.14} />}
+            <polygon points={p} fill="none" stroke={line} strokeWidth={1} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
+/**
+ * The division's flourishes on its plate: Spectre+ rising sparks and energy bolts
  * (zero CSS blur/drop-shadow).
  */
 const Flourish = memo(function Flourish({ floor, plate, k }: { floor: number; plate: Plate; k: number }) {
@@ -91,22 +122,6 @@ const Flourish = memo(function Flourish({ floor, plate, k }: { floor: number; pl
 
   return (
     <>
-      {/* Platinum+ right/top corner fins (kept right of the left corner so the labels stay aligned) */}
-      {floor >= 3 && (
-        <g pointerEvents="none">
-          <polygon
-            points={`${pt([rightCorner[0] + finLen * 0.55, rightCorner[1]])} ${pt([rightCorner[0], rightCorner[1] - finLen * 0.35])} ${pt([rightCorner[0] - finLen * 0.25, rightCorner[1] + finLen * 0.2])}`}
-            fill={meta.id === 'jade' ? '#DFB247' : meta.accent}
-            opacity={0.96}
-          />
-          <polygon
-            points={`${pt([topCorner[0], topCorner[1] - finLen * 0.45])} ${pt([topCorner[0] - finLen * 0.3, topCorner[1] + finLen * 0.15])} ${pt([topCorner[0] + finLen * 0.3, topCorner[1] + finLen * 0.15])}`}
-            fill={meta.id === 'jade' ? '#DFB247' : meta.accent}
-            opacity={0.96}
-          />
-        </g>
-      )}
-
       {/* Spectre (5): dark obsidian-magenta inner trace + floating Riso Magenta ion sparks */}
       {floor === 5 && (
         <g pointerEvents="none">

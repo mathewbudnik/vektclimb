@@ -9,7 +9,7 @@ import { useDomTheme } from '../design/useDomTheme';
 import { readableOnDark } from '../styles/palette';
 import { DivisionCrest } from './DivisionCrest';
 import { FloorMap } from './FloorMap';
-import { plateOf, pt, slabInk, slabSides, SLAB, type InkState, type Plate } from './plate';
+import { etching, plateOf, pt, slabInk, slabSides, SLAB, type InkState, type Plate } from './plate';
 
 const GAP = 0.27; // resting gap between planes, as a share of plate height
 const FAN = 0.36; // extra gap opened above and below the focused plane
@@ -107,7 +107,7 @@ function layoutFor({ w, h }: Size, plate: Plate, n: number, colW: number): Layou
   const hitH = Math.min(HIT, Math.max(8, Math.floor(g * 0.78)));
   const x0 = Math.max(0, colRight - colW);
   const y0 = Math.floor(Math.min(-8 - hitH / 2, -7 - crestSz, -10 - fs));
-  const y1 = Math.ceil(Math.max(-8 + hitH / 2, 2));
+  const y1 = Math.ceil(Math.max(-8 + hitH / 2, fs / 2 + 2)); // room for the count tag on the leader
   return {
     s,
     fs,
@@ -160,12 +160,14 @@ type Props = {
   /** Live layer ownership & contested state across tiers, for the focused floor's gym map. */
   layers?: Map<string, LayerStateDTO>;
   viewer?: Viewer;
+  /** Active climbers on each floor this week, bottom first, when the league sends them. */
+  counts?: number[];
 };
 
 const EMPTY_LAYERS = new Map<string, LayerStateDTO>();
 const HOUSE: Viewer = { userId: null, crewUserIds: new Set() };
 
-export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = EMPTY_LAYERS, viewer = HOUSE }: Props) {
+export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = EMPTY_LAYERS, viewer = HOUSE, counts }: Props) {
   const reduced = useReducedMotion() ?? false;
   const wrap = useRef<HTMLDivElement>(null);
   const slabs = useRef<(SVGSVGElement | null)[]>([]);
@@ -286,7 +288,8 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
 
   const k = L.s;
   const sides = useMemo(() => slabSides(plate), [plate]);
-  const geo = useMemo(() => ({ plate, sides, k }), [plate, sides, k]);
+  const etch = useMemo(() => etching(gym, plate), [gym, plate]);
+  const geo = useMemo(() => ({ plate, sides, k, etch }), [plate, sides, k, etch]);
   const box = { w: Math.ceil(L.plateW + 2 * PAD), h: Math.ceil(L.plateH + SLAB + 2 * PAD) };
 
   // Nothing draws until the box is measured, so the floors render once, at their real size (the same div keeps the ref).
@@ -319,7 +322,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
           className="absolute top-0 left-0 block"
           style={{ pointerEvents: 'none', willChange: 'transform', zIndex: i === focus ? 20 : i }}
         >
-          <Slab floor={i} ink={i === focus ? 'full' : i <= maxFloor ? 'rest' : 'locked'} reached={i <= maxFloor} geo={geo} onFocus={onFocus} />
+          <Slab floor={i} ink={i === focus ? 'full' : i === mine ? 'mine' : i <= maxFloor ? 'rest' : 'locked'} reached={i <= maxFloor} geo={geo} onFocus={onFocus} />
         </svg>
       ))}
       {/* The gym map, drawn once, rides on the focused slab in the slab's own box; the walls rise out of it. */}
@@ -335,30 +338,51 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
       >
         {mapReady && <FloorMap gym={gym} plate={plate} k={k} floor={inked} layers={layers} viewer={viewer} />}
       </svg>
+      {counts && (
+        <p data-count-key className="absolute top-1 left-4 flex items-center gap-1.5 text-[12px] text-fg-muted">
+          <svg viewBox="0 0 14 10" className="h-2.5 w-3.5" aria-hidden="true">
+            <path d="M3 0.5H13.5V6.5L10.5 9.5H0.5V3.5Z" fill="var(--tile)" stroke="currentColor" />
+          </svg>
+          Climbers on each floor this week
+        </p>
+      )}
       {/* Labels sit outside the scaled layers: they only slide up and down, so the text never resamples. */}
       {floors.map((name, i) => (
-        <Label key={name} ref={labelRefs[i]!} floor={i} name={name} current={i === focus} mine={i === mine} reached={i <= maxFloor} L={L} fontsReady={fontsReady} onFocus={onFocus} />
+        <Label key={name} ref={labelRefs[i]!} floor={i} name={name} count={counts?.[i]} current={i === focus} mine={i === mine} reached={i <= maxFloor} L={L} fontsReady={fontsReady} onFocus={onFocus} />
       ))}
     </div>
   );
 }
 
-type Geo = { plate: Plate; sides: { a: Pt; b: Pt; left: boolean }[]; k: number };
+type Geo = { plate: Plate; sides: { a: Pt; b: Pt; left: boolean }[]; k: number; etch: { walls: string; floor: string } };
 
 type SlabProps = { floor: number; ink: InkState; reached: boolean; geo: Geo; onFocus: (floor: number) => void };
 
-/** One league floor as a plain slab: the plate and its two visible sides in the division's colours. */
+/**
+ * One league floor as a slab of its division: the plate and its two visible sides in the division's
+ * colours, a laminate line through the sides, and the gym's plan engraved on the top (the picked floor
+ * carries the full map instead, drawn over it).
+ */
 const Slab = memo(function Slab({ floor, ink, reached, geo, onFocus }: SlabProps) {
-  const { plate, sides, k } = geo;
+  const { plate, sides, k, etch } = geo;
   const c = slabInk(floor, ink);
   const prism = ink === 'full' && divisionMeta(floor).gradient;
-  const down = (p: Pt): Pt => [p[0], p[1] + SLAB / k];
+  const down = (p: Pt, d = SLAB): Pt => [p[0], p[1] + d / k];
   return (
     <g transform={`scale(${k})`} data-ink={ink} data-reached={reached || undefined} className="cursor-pointer" style={{ pointerEvents: 'auto' }} onClick={() => onFocus(floor)}>
       {sides.map(({ a, b, left }, i) => (
-        <polygon key={i} points={[a, b, down(b), down(a)].map(pt).join(' ')} fill={left ? c.left : c.right} stroke={c.stroke} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <g key={i}>
+          <polygon points={[a, b, down(b), down(a)].map(pt).join(' ')} fill={left ? c.left : c.right} stroke={c.stroke} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          <polyline data-laminate points={[down(a, SLAB * 0.42), down(b, SLAB * 0.42)].map(pt).join(' ')} fill="none" stroke={left ? c.right : c.left} strokeWidth={1} strokeOpacity={0.7} vectorEffect="non-scaling-stroke" />
+        </g>
       ))}
       <polygon points={plate.corners.map(pt).join(' ')} fill={c.top} stroke={prism ? 'url(#alphane-prism)' : c.stroke} strokeWidth={c.strokeWidth} vectorEffect="non-scaling-stroke" />
+      {ink !== 'full' && (
+        <g data-etch fill="none" stroke={c.etch} vectorEffect="non-scaling-stroke" strokeLinejoin="round">
+          <path d={etch.floor} strokeWidth={0.6} strokeOpacity={0.45} vectorEffect="non-scaling-stroke" />
+          <path d={etch.walls} strokeWidth={1} strokeOpacity={0.85} vectorEffect="non-scaling-stroke" />
+        </g>
+      )}
     </g>
   );
 });
@@ -367,6 +391,8 @@ type LabelProps = {
   ref: (el: SVGSVGElement | null) => void;
   floor: number;
   name: string;
+  /** Climbers on this floor this week, when known. */
+  count?: number;
   /** The picked floor. */
   current: boolean;
   mine: boolean;
@@ -379,7 +405,7 @@ type LabelProps = {
 };
 
 /** A floor's crest and name, right-aligned left of the stack, with a leader to its plate's left corner. */
-const Label = memo(function Label({ ref, floor, name, current, mine, reached, L, onFocus }: LabelProps) {
+const Label = memo(function Label({ ref, floor, name, count, current, mine, reached, L, onFocus }: LabelProps) {
   const { colRight, restLeft, colW, fs, crestSz, hitH, label } = L;
   const meta = divisionMeta(floor);
   const dark = useDomTheme() === 'dark';
@@ -426,6 +452,28 @@ const Label = memo(function Label({ ref, floor, name, current, mine, reached, L,
       </text>
       {mine && <rect x={colRight - nameW} y={-6} width={nameW} height="2" fill={COLOR.c} />}
       <line data-leader x1={colRight + 4} y1={0} x2={restLeft} y2={0} stroke={current ? meta.accent : meta.rimDark} strokeWidth={current ? 1.8 : 1} opacity={current || reached ? 1 : 0.72} />
+      {count != null && !current && <CountTag count={count} x0={colRight + 4} x1={restLeft} fs={fs - 3} mine={mine} accent={meta.accent} />}
     </svg>
   );
 });
+
+/**
+ * A floor's climber count, cut as a small tag on its leader: indigo on your floor, the division's accent
+ * edge elsewhere. Left out when the leader is too short to hold it.
+ */
+function CountTag({ count, x0, x1, fs, mine, accent }: { count: number; x0: number; x1: number; fs: number; mine: boolean; accent: string }) {
+  const w = Math.ceil(String(count).length * fs * 0.62 + (fs < 12 ? 7 : 10));
+  const h = fs + 5;
+  if (x1 - x0 < w + 2) return null;
+  const x = Math.round((x0 + x1 - w) / 2);
+  const c = 4;
+  const cut = `M${x + c} ${-h / 2}H${x + w}V${h / 2 - c}L${x + w - c} ${h / 2}H${x}V${-h / 2 + c}Z`;
+  return (
+    <g data-floor-count={count}>
+      <path d={cut} fill={mine ? COLOR.c : 'var(--tile)'} stroke={mine ? COLOR.c : accent} strokeWidth={1} />
+      <text x={x + w / 2} y={fs * 0.36} textAnchor="middle" style={{ fontFamily: LABEL_FONT }} fontSize={fs} fontWeight={700} fill={mine ? '#FFFFFF' : 'var(--fg)'} className="tabular-nums">
+        {count}
+      </text>
+    </g>
+  );
+}
