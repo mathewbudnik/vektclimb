@@ -16,7 +16,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -37,6 +37,7 @@ exportRoutes.get('/', async (c) => {
     q(`SELECT b.id, b.set_id AS setId, b.tier, b.is_champion AS isChampion, b.created_at AS createdAt, w.name AS wall, w.gym_id AS gymId
        FROM banners b JOIN sets s ON s.id = b.set_id JOIN walls w ON w.id = s.wall_id
        WHERE b.user_id = ? ORDER BY b.created_at, b.id`),
+    q('SELECT gym_id AS gym, local_day AS localDay, first_seen AS firstSeen, last_seen AS lastSeen FROM visits WHERE user_id = ? ORDER BY local_day, gym_id'),
   ]);
 
   const day = new Date(now).toISOString().slice(0, 10);
@@ -60,6 +61,7 @@ exportRoutes.get('/', async (c) => {
         reactions: reactions.results,
         league: league.results,
         banners: named(banners.results),
+        visits: visits.results,
       },
       null,
       2,

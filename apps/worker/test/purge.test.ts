@@ -51,6 +51,7 @@ function seedEverything(id: string) {
   f.db.exec(`insert into player_grades (user_id, gym_id, seen_at) values ('${id}', 'sst', ${t})`);
   f.db.exec(`insert into climb_scouts (id, climb_id, user_id, ascent_id, at) values ('cs-${id}', 'c1', '${id}', 'a-${id}', ${t})`);
   f.db.exec(`insert into log_requests (user_id, at) values ('${id}', ${t})`);
+  f.db.exec(`insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values ('${id}', 'sst', '2026-11-24', ${t}, ${t})`);
   f.db.exec(`insert into kaya_links (user_id, kaya_username, status) values ('${id}', 'k-${id}', 'linked')`);
   f.db.exec(`update climbs set fa_user_id = '${id}', fa_name = 'Their line', fa_at = ${t} where id = 'c1'`);
   f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${THIS_WEEK}, '${id}', 0, 0)`);
@@ -80,6 +81,7 @@ const ROWS_OF: Record<string, string> = {
   player_grades: 'select count(*) n from player_grades where user_id = ?',
   climb_scouts: 'select count(*) n from climb_scouts where user_id = ?',
   log_requests: 'select count(*) n from log_requests where user_id = ?',
+  visits: 'select count(*) n from visits where user_id = ?',
   kaya_links: 'select count(*) n from kaya_links where user_id = ?',
   reactions_made: 'select count(*) n from reactions where user_id = ?',
   reactions_on_them: "select count(*) n from reactions where target_id in (?1 || '', 'a-' || ?1, 'bn-' || ?1, 'c1')",

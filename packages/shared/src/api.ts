@@ -389,6 +389,19 @@ export type LogResponse = z.infer<typeof LogResponseSchema>;
 export type LogAccepted = LogResponse['accepted'][number];
 export type LogReason = (typeof LOG_REASONS)[number];
 
+/** POST /api/checkin: "I'm at the gym". GET /api/checkin?gym= answers the same shape without a position. */
+export const CheckInRequestSchema = z.object({
+  gym: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  geo: GeoFixSchema,
+});
+export const CheckInResponseSchema = z.object({
+  state: z.enum(['checked_in', 'not_at_gym', 'closed']),
+  /** The gym's local calendar day, YYYY-MM-DD. */
+  day: z.string(),
+});
+export type CheckInRequest = z.infer<typeof CheckInRequestSchema>;
+export type CheckInResponse = z.infer<typeof CheckInResponseSchema>;
+
 /** POST /api/fa-name: 3–24 chars of letters, digits, spaces and . ' _ - (the word filter runs server-side). */
 export const FaNameSchema = z.object({
   climbId: z.string().min(1).max(64),

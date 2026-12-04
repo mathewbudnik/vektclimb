@@ -27,31 +27,12 @@ import type { Env } from '../index';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
+import { isOpenAt, type OpenHours } from '../visits';
+
+export { isOpenAt, type OpenHours } from '../visits';
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
-
-// ---------- open hours ----------
-
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
-/** `{mon: ["06:00", "23:00"], …}` in the gym's local time; a missing day is closed. */
-export type OpenHours = Partial<Record<(typeof DAYS)[number], [open: string, close: string]>>;
-
-const fmtCache = new Map<string, Intl.DateTimeFormat>();
-
-/** Is the gym open at `ms`, read on the gym's own wall clock (DST included)? Close is exclusive. */
-export function isOpenAt(ms: number, timeZone: string, hours: OpenHours): boolean {
-  let fmt = fmtCache.get(timeZone);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    fmtCache.set(timeZone, fmt);
-  }
-  const parts = Object.fromEntries(fmt.formatToParts(ms).map((p) => [p.type, p.value]));
-  const day = hours[parts.weekday!.toLowerCase() as (typeof DAYS)[number]];
-  if (!day) return false;
-  const hhmm = `${parts.hour}:${parts.minute}`;
-  return hhmm >= day[0] && hhmm < day[1];
-}
 
 // ---------- rows ----------
 
