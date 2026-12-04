@@ -35,7 +35,7 @@ import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
 import { ToolButton } from '../map/ToolButton';
-import { readMapView, writeMapView } from '../map/mapViewStorage';
+import { readBracketsOpen, readMapView, writeBracketsOpen, writeMapView } from '../map/mapViewStorage';
 import type { MapView } from '../map/print';
 import { TierSelector } from '../map/TierSelector';
 import { ViewSwitch } from '../map/ViewSwitch';
@@ -160,6 +160,14 @@ export function MapScreen() {
     if (id) setZonesOpen(true);
   }, []);
   const close = useCallback(() => setSelected(null), []);
+  // The bracket switcher: hidden until asked for, then remembered.
+  const [bracketsOpen, setBracketsOpen] = useState(readBracketsOpen);
+  const showBrackets = useCallback((open: boolean) => {
+    writeBracketsOpen(open);
+    setBracketsOpen(open);
+    // Hiding the others puts you back on your own bracket's map.
+    if (!open && myTier) setTier(myTier);
+  }, [myTier]);
   // The tab bar's Log button: the map asks where you climbed until a piece is tapped or the ask is closed.
   const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
   const endLogging = useCallback(() => {
@@ -472,11 +480,33 @@ export function MapScreen() {
               {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId, tier)} />}
             </div>
             {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
-            {view === 'individual' && (
-              <div className="pointer-events-auto">
-                <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
-              </div>
-            )}
+            {/* One map, your bracket: the other brackets stay behind one button until the climber asks for them. */}
+            {view === 'individual' &&
+              (bracketsOpen ? (
+                <div className="pointer-events-auto flex items-center gap-1">
+                  <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
+                  <button type="button" data-brackets-hide aria-label="Hide the other brackets" onClick={() => showBrackets(false)} className="vekt-press grid size-11 shrink-0 place-items-center text-fg">
+                    <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true">
+                      <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
+                    </svg>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-bracket
+                  aria-expanded={false}
+                  aria-label={`${tier.charAt(0)}${tier.slice(1).toLowerCase()} bracket, ${derived.labels[tier]}. Show the other brackets`}
+                  onClick={() => showBrackets(true)}
+                  className="vekt-press pointer-events-auto flex min-h-11 items-center gap-1.5 self-start border border-hair-strong bg-tile px-3 text-[14px] shadow-sm"
+                >
+                  <span className="font-bold">{tier.charAt(0) + tier.slice(1).toLowerCase()}</span>
+                  <span className="text-fg-muted">{derived.labels[tier]}</span>
+                  <svg viewBox="0 0 12 12" className="ml-0.5 size-2.5 text-fg-muted" aria-hidden="true">
+                    <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  </svg>
+                </button>
+              ))}
             {view === 'crew' && crewMap && (
               <div className="pointer-events-auto max-w-full self-start">
                 <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
