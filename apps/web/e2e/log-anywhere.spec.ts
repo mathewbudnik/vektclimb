@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { pieceName, type GymPayload, type LogRequest, type LogResponse } from '@vekt/shared';
+import { ZERO_PROFILE } from './profile.fixture';
 import { waitForMapReady } from './ready';
 
 // The tab bar's Log button: from any tab it opens the map, which asks where you climbed; tap a piece and its sheet opens.
@@ -81,7 +82,8 @@ async function pickPiece(page: Page, raw: string) {
 }
 
 test.describe('Log from anywhere', () => {
-  test.use({ geolocation: SST, permissions: ['geolocation'] });
+  // A first visit: no map view picked yet, so the app's own default (Individual) is what these run on.
+  test.use({ geolocation: SST, permissions: ['geolocation'], storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
 
   for (const path of ['/', '/stack', '/crew', '/profile']) {
     test(`from ${path}: Log opens the map and asks where; tapping a piece opens its sheet`, async ({ page }) => {
@@ -227,6 +229,113 @@ test.describe('Log from anywhere', () => {
     await sheet.locator('[data-climbs="more"] [data-climb] button[data-state]').first().click();
     await fold.click();
     await expect(sheet.locator('[data-climbs="more"]')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('the payoff says what the send did: the grade, a new hardest, the wall, XP and who is next', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    let logged = false;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/log')) logged = true;
+    });
+    await page.route('**/api/me?gym=*', (r) =>
+      json(r, {
+        id: 'u1',
+        displayName: 'Moss Back',
+        birthYear: 1990,
+        profileComplete: true,
+        termsAccepted: true,
+        tier: { tier: 'BASE', provisional: false },
+        kaya: { linked: false },
+        crewId: null,
+        grade: { consistent: 2, hardest: logged ? 4 : 3 },
+      }),
+    );
+    const row = (rank: number, userId: string, displayName: string, veks: number) => ({ rank, userId, displayName, grade: { consistent: null, hardest: null }, sends: 1, veks, result: null });
+    await page.route('**/api/gyms/sst/league*', (r) =>
+      json(r, { gym: 'sst', week: 'this', floor: 0, floors: ['Bronze', 'Silver'], up: 1, down: 0, endsAt: Date.now() + 86_400_000, rows: [row(1, 'a', 'Ana', 140), row(2, 'b', 'Bo', 96), row(3, 'u1', 'Moss Back', 70)], me: { floor: 0, maxFloor: 0, rank: 3 }, lastResult: null }),
+    );
+    await page.goto('/');
+    await pickPiece(page, 'Zone 12');
+    const sheet = page.locator('[data-wall-sheet]');
+    const harder = gym.climbs.filter((c) => c.wallId === piece('Zone 12').id).sort((a, b) => a.spatialIndex - b.spatialIndex).find((c) => c.gradeNumeric !== null && c.gradeNumeric > gym.gym.config.tierBands.find((b) => b.tier === 'BASE')!.max!)!;
+    await sheet.locator(`[data-climb="${harder.id}"] button[data-state]`).click();
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    // No points number over the wall: only what the log did.
+    await expect(page.locator('[data-payoff]')).toHaveText('Hummingbird 12 is yours');
+    const moment = page.locator('[data-tick-moment]');
+    await expect(moment.getByRole('heading')).toHaveText(`${harder.grade} sent`, { timeout: 6000 });
+    await expect(moment.locator('[data-tick-take]')).toHaveText('Hummingbird 12 is yours');
+    await expect(moment.locator('[data-tick-grade]')).toHaveText('New hardest: V4');
+    await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
+    await expect(moment.locator('[data-tick-pass]')).toHaveText('27 XP to pass Bo');
+    await expect(moment.locator('[data-tick-division]')).toContainText('3rd in Bronze');
+    // The sheet leaves the wall in view above it on a phone, and sits in the side panel on desktop.
+    const box = (await moment.boundingBox())!;
+    const view = page.viewportSize()!;
+    if (view.width < 1024) expect(box.y).toBeGreaterThan(view.height * 0.25);
+    else expect(box.x).toBeGreaterThan(view.width * 0.6);
+    await moment.getByRole('button', { name: 'Continue' }).click();
+    await expect(moment).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a first-time climber: the wall, XP and how far the next level is, with no rank yet', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    await page.route('**/api/me/profile', (r) => json(r, ZERO_PROFILE));
+    await page.route('**/api/gyms/sst/league*', (r) => json(r, { gym: 'sst', week: 'this', floor: 0, floors: ['Bronze', 'Silver'], up: 0, down: 0, endsAt: Date.now() + 86_400_000, rows: [], me: null, lastResult: null }));
+    await page.goto('/');
+    await pickPiece(page, 'Zone 12');
+    const sheet = page.locator('[data-wall-sheet]');
+    await sheet.locator('[data-climbs="mine"] button[data-state]').first().click();
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    const moment = page.locator('[data-tick-moment]');
+    await expect(moment.getByRole('heading')).toHaveText(/^V\d+ sent$/, { timeout: 6000 });
+    await expect(moment.locator('[data-tick-take]')).toHaveText('Hummingbird 12 is yours');
+    await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
+    await expect(moment.locator('[data-tick-level]')).toContainText('Level 1');
+    await expect(moment.locator('[data-tick-level]')).toContainText('90 XP to next');
+    await expect(moment.locator('[data-tick-pass]')).toHaveCount(0);
+    await expect(moment.locator('[data-tick-grade]')).toHaveCount(0); // no "new hardest" on a first send
+    expect(errors).toEqual([]);
+  });
+
+  test('the Individual map opens first; picking Crew is remembered', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.getByRole('radio', { name: 'Individual' })).toBeChecked();
+    await page.getByRole('radio', { name: 'Crew' }).click();
+    await expect(page).toHaveURL(/view=crew/);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.getByRole('radio', { name: 'Crew' })).toBeChecked();
+    expect(errors).toEqual([]);
+  });
+
+  test('after a log the piece on the map is in your colour, in the view the app opens on', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    const wall = piece('Zone 12');
+    let logged = false;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/log')) logged = true;
+    });
+    const mine = { key: `${wall.id}:BASE`, unit: wall.id, unitKind: 'wall', tier: 'BASE', holder: { userId: 'u1', displayName: 'Moss Back' }, heldPct: 1, contested: false, fading: false, standings: [{ userId: 'u1', displayName: 'Moss Back', live: 100 }] };
+    await page.route('**/api/gyms/sst/state', (r) => json(r, { asOf: 1, layers: logged ? [mine] : [] }));
+    await page.goto('/profile');
+    await pickPiece(page, 'Zone 12');
+    const sheet = page.locator('[data-wall-sheet]');
+    // Your ink on a wall you hold is indigo, printed only on the Individual map.
+    const inked = page.locator(`[data-wall-id="${wall.id}"][data-ink-a="#6F00FF"]`);
+    await expect(inked).toHaveCount(0);
+    await sheet.locator('[data-climbs="mine"] button[data-state]').first().click();
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect(page.locator('[data-tick-moment]')).toBeVisible({ timeout: 6000 });
+    await expect(inked.first()).toBeAttached({ timeout: 6000 });
     expect(errors).toEqual([]);
   });
 });

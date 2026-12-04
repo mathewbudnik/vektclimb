@@ -1675,7 +1675,7 @@ test.describe('individual view', () => {
     await expect(key).toContainText('Bo');
     await page.keyboard.press('Escape');
     await page.getByRole('radio', { name: 'Crew' }).click();
-    await expect(page).not.toHaveURL(/view=/);
+    await expect(page).toHaveURL(/view=crew/); // Individual leads now, so Crew is named in the URL
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
     await page.locator('[data-open-key]').click();
     await expect(page.locator('[data-individual-key]')).toHaveCount(0);

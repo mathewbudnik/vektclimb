@@ -8,7 +8,12 @@ export default defineConfig({
   // Every spec starts as a climber who already picked Silver Street; gym-select.spec.ts clears this to test the first-run question.
   use: {
     baseURL: 'http://localhost:4173',
-    storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] },
+    // Most specs were written with the Crew Map open, so they start as a climber who picked it. The app's own
+    // first-visit default (Individual) is covered by log-anywhere.spec, which starts without that choice.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'crew' }] }],
+    },
   },
   // @perf tests depend on frame timing (a throttled CPU, or a tap timed into an animation), so they only mean
   // something with nothing else running: they live in their own projects, which wait for the rest and then run one at a time.

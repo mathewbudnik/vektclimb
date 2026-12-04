@@ -53,17 +53,16 @@ type Props = {
 
 export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
   const tally = useRef<HTMLDivElement>(null);
-  const num = useRef<HTMLSpanElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
 
+  // No number over the wall: the points behind a take are not what the climber is paid in (XP), and two
+  // different numbers seconds apart read as a mistake. The line says what the log did.
   useLayoutEffect(() => {
     const t = tally.current!;
-    const n = num.current!;
     const finish = () => done.current();
 
     if (reduced) {
-      n.textContent = `+${run.points}`;
       const tl = gsap.timeline({ onComplete: finish });
       tl.fromTo(t, { opacity: 0 }, { opacity: 1, duration: 0.15, ease: 'none' }).to({}, { duration: PAYOFF_MS / 1000 - 0.15 });
       return () => {
@@ -72,19 +71,14 @@ export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
       };
     }
 
-    const count = { v: 0 };
-    const write = () => (n.textContent = `+${Math.round(count.v)}`);
-    write();
-
-    // 80 ms in, the haptic · 120–720 tally · 720–900 fade out.
+    // 80 ms in, the haptic · 120–720 the line · 720–900 fade out.
     const tl = gsap.timeline({ onComplete: finish });
     tl.call(() => haptic('commit'), [], 0.08)
       .fromTo(t, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.18, ease: springEase }, 0.12)
-      .to(count, { v: run.points, duration: 0.6, ease: 'power3.out', onUpdate: write }, 0.12)
       .to(t, { opacity: 0, duration: 0.18, ease: 'power1.in' }, 0.72);
     return () => {
       tl.kill();
-      gsap.killTweensOf([t, count]);
+      gsap.killTweensOf(t);
     };
   }, [run.id]);
 
@@ -98,17 +92,10 @@ export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
         className="absolute -translate-x-1/2 -translate-y-full"
         style={{ left: tx, top: Math.max(MIN_TOP, ty + (reduced ? 0 : lift) - 10), opacity: 0 }}
       >
-        <span
-          ref={num}
-          className="block text-[28px] leading-none font-semibold tabular-nums text-fg"
-          style={{ WebkitTextStroke: '5px var(--bg)', paintOrder: 'stroke fill' }}
-        >
-          +0
-        </span>
         {run.line && (
           <span
             data-payoff-line
-            className="mt-1 block max-w-[240px] text-center text-[15px] leading-tight font-semibold text-fg"
+            className="block max-w-[260px] text-center text-[18px] leading-tight font-semibold text-fg"
             style={{ WebkitTextStroke: '4px var(--bg)', paintOrder: 'stroke fill' }}
           >
             {run.line}

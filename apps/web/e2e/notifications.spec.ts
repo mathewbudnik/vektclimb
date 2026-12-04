@@ -197,6 +197,10 @@ async function serveMap(page: Page, me: typeof ME = ME) {
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
   await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: 'BAECAwQ' }))); // never the local worker's: its keys vary by checkout
   await mockProfile(page, me);
+  // The tick moment asks for your league floor, for its "XP to pass" line.
+  await page.route('**/api/gyms/sst/league*', (r) =>
+    r.fulfill(json({ gym: 'sst', week: 'this', floor: 0, floors: ['Bronze', 'Silver'], up: 0, down: 0, endsAt: Date.now() + 86_400_000, rows: [], me: null, lastResult: null })),
+  );
   await page.route('**/api/recap', (r) => r.fulfill(json({ items: [] })));
   await page.route('**/api/replay**', (r) => r.fulfill(json({ events: [] })));
   await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));

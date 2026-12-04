@@ -180,10 +180,10 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/',
     component: MapScreen,
-    // `?view=individual` prints each climber's own ink; anything else (or nothing) is the crew view.
+    // `?view=individual` prints each climber's own ink and `?view=crew` the crews'; with neither, the remembered choice holds (Individual at first).
     // `?log=true` is the tab bar's Log button: the map asks where you climbed.
     validateSearch: (search: Record<string, unknown>): { view?: MapView; log?: true } => ({
-      ...(search.view === 'individual' ? { view: 'individual' as const } : {}),
+      ...(search.view === 'individual' || search.view === 'crew' ? { view: search.view as MapView } : {}),
       ...(logFromSearch(search) ? { log: true as const } : {}),
     }),
   }),

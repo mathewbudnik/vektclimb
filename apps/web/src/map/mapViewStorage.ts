@@ -5,9 +5,10 @@ const KEY = 'vekt:mapView';
 
 export function readMapView(): MapView {
   try {
-    return localStorage.getItem(KEY) === 'individual' ? 'individual' : 'crew';
+    // Individual leads (owner, 2026-12-03): your own walls in your colour. Crew holds only once you pick it.
+    return localStorage.getItem(KEY) === 'crew' ? 'crew' : 'individual';
   } catch {
-    return 'crew';
+    return 'individual';
   }
 }
 
