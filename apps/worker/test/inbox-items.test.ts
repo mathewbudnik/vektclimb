@@ -101,6 +101,20 @@ describe('inboxItems', () => {
     ]);
   });
 
+  it("shows climbers' names for Plastic's: a Zone wall and a region of Zones", async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'ana', 'Ana');
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('w15', 'sst', 'Zone 15', '[]', '{}', 15)`);
+    f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('rg1', 'sst', 'Zone 6 / Zone 7', '[]', 0)`);
+    lost(me.id, 'ana', NOW - HOUR, 'sst', 'w15');
+    lost(me.id, 'ana', NOW - 2 * HOUR, 'sst', 'rg1');
+    const got = await items(me.id, 'sst', 'selected');
+    expect(got.map((i) => [i.title, i.wall])).toEqual([
+      ['Ana took Comp Wall 15', 'Comp Wall 15'],
+      ['Ana took the Hummingbird', 'Hummingbird'],
+    ]);
+  });
+
   it('uses unit names passed in instead of loading them', async () => {
     const me = await player('Mat');
     const ana = await player('Ana');

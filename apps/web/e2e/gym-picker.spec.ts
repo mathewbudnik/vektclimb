@@ -45,7 +45,7 @@ const wall = (page: Page, name: string) => page.locator(`[data-layer="base"] [da
     await serve(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(wall(page, 'Portside')).toHaveCount(1);
+    await expect(wall(page, 'Pearl Portside')).toHaveCount(1);
     await page.getByRole('button', { name: 'Gym: Silver Street, change' }).click();
     await page.getByRole('radio', { name: 'Memorial City' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { GymWall, LayerStateDTO } from '@vekt/shared';
+import type { GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
 import { projector } from '@vekt/geometry';
-import { emphasisFor, fitView, initials, layerDensity, planAt, tierOf, wallKey, wallReadout, zoomAt } from './model';
+import { emphasisFor, fitView, initials, layerDensity, planAt, shownGym, tierOf, wallKey, wallReadout, zoomAt } from './model';
 
 const bands = [
   { tier: 'BASE' as const, min: 0, max: 2 },
@@ -84,5 +85,30 @@ describe('emphasisFor', () => {
   });
   it('highlights the hovered wall and mutes the rest', () => {
     expect([...emphasisFor('a', null, ['a', 'b'])]).toEqual([['a', 'hover'], ['b', 'muted']]);
+  });
+});
+
+describe('shownGym', () => {
+  const raw = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
+  const shown = shownGym('sst', raw);
+
+  it("gives all 25 of SST's walls a distinct climber-facing name", () => {
+    expect(shown.walls).toHaveLength(25);
+    expect(new Set(shown.walls.map((w) => w.name)).size).toBe(25);
+    expect(shown.walls.map((w) => w.name)).toEqual(expect.arrayContaining(['Comp Wall 15', 'Hummingbird 7', 'Pearl Portside', 'Arch', 'Arch 1', 'Geo 19', 'Wave Wall 4']));
+    expect(shown.walls.some((w) => /^Zone /.test(w.name))).toBe(false);
+  });
+
+  it('keeps the map tags exactly as the raw names gave them, all 25 distinct', () => {
+    const tags = shown.walls.map((w) => wallKey(w.name));
+    expect(tags).toEqual(raw.walls.map((w) => wallKey(w.name)));
+    expect(new Set(tags).size).toBe(25);
+    expect(wallKey('Pearl Portside')).toBe('PO');
+  });
+
+  it('changes only names, and leaves another gym alone', () => {
+    expect(shown.walls.map((w) => w.id)).toEqual(raw.walls.map((w) => w.id));
+    expect(shown.climbs).toBe(raw.climbs);
+    expect(shownGym('katy', raw).walls.map((w) => w.name)).toEqual(raw.walls.map((w) => w.name));
   });
 });

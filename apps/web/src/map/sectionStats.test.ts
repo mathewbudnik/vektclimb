@@ -24,38 +24,38 @@ const stats = (m: CrewMapDTO, id: string, w: Who = me) => sectionStats(m, id, w,
 describe('sectionStats sentence', () => {
   it('holding crew, not contested', () => {
     const m = mapOf([sec('a', 'Arch', 'me', [std('me', 300), std('rd', 280)])]);
-    expect(text(stats(m, 'a').sentence)).toBe('You hold Arch by 20.');
+    expect(text(stats(m, 'a').sentence)).toBe('You hold the Arch by 20.');
   });
 
   it('holding crew, contested, names the runner-up and its sends', () => {
     const m = mapOf([sec('a', 'Arch', 'me', [std('me', 300), std('rd', 280)], true)]);
-    expect(text(stats(m, 'a').sentence)).toBe('You hold Arch by 20. Redpoint is 1 send from taking it.');
+    expect(text(stats(m, 'a').sentence)).toBe('You hold the Arch by 20. Redpoint is 1 send from taking it.');
   });
 
   it('other crew: the sends to take it', () => {
     const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 150)])]);
-    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes Arch.');
+    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes the Arch.');
   });
 
   it('other crew, with a knock-on', () => {
-    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 500), std('me', 400)]), sec('p', 'Portside', 'me', [std('me', 300), std('rd', 250)])]);
-    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes Arch. Portside would go to Redpoint.');
+    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 500), std('me', 400)]), sec('p', 'Pearl', 'me', [std('me', 300), std('rd', 250)])]);
+    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes the Arch. The Pearl would go to Redpoint.');
   });
 
   it('a knock-on of 3 names two, then counts the rest', () => {
-    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 150)]), sec('p', 'Portside', 'me', [std('me', 300)]), sec('z', 'Zones 4–5', 'me', [std('me', 300)]), sec('b', 'Big', 'me', [std('me', 300)])]);
+    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 150)]), sec('p', 'Pearl', 'me', [std('me', 300)]), sec('z', 'Wave Wall', 'me', [std('me', 300)]), sec('b', 'Big', 'me', [std('me', 300)])]);
     vi.mocked(engine.takeSection).mockReturnValueOnce({
       sends: 2,
       loses: [{ section: 'p', to: 'rd' }, { section: 'z', to: null }, { section: 'b', to: 'gr' }],
       gains: [],
     });
-    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes Arch. Portside would go to Redpoint, Zones 4–5 would go open, and 1 more section would change hands.');
+    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes the Arch. The Pearl would go to Redpoint, the Wave Wall would go open, and 1 more wall would change hands.');
   });
 
   it('a knock-on of 2 joins with "and"', () => {
-    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 150)]), sec('p', 'Portside', 'me', [std('me', 300)]), sec('z', 'Zones 4–5', 'me', [std('me', 300)])]);
+    const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 150)]), sec('p', 'Pearl', 'me', [std('me', 300)]), sec('z', 'Wave Wall', 'me', [std('me', 300)])]);
     vi.mocked(engine.takeSection).mockReturnValueOnce({ sends: 2, loses: [{ section: 'p', to: 'rd' }, { section: 'z', to: 'gr' }], gains: [] });
-    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes Arch. Portside would go to Redpoint and Zones 4–5 would go to Granite.');
+    expect(text(stats(m, 'a').sentence)).toBe('2 sends takes the Arch. The Pearl would go to Redpoint and the Wave Wall would go to Granite.');
   });
 
   it('open and past the cap', () => {
@@ -81,19 +81,19 @@ describe('sectionStats sentence', () => {
     const s = sec('s', 'S', 'me', [{ side: 'me', raw: 300, repeat: 0, adjusted: 150, held: 2 }, { side: 'rd', raw: 200, repeat: 0, adjusted: 200, held: 0 }]);
     const t = sec('t', 'T', 'me', [{ side: 'me', raw: 250, repeat: 0, adjusted: 125, held: 2 }, { side: 'gr', raw: 100, repeat: 0, adjusted: 100, held: 0 }]);
     const out = stats(mapOf([s, t]), 's');
-    expect(text(out.sentence)).toBe('You hold S.');
+    expect(text(out.sentence)).toBe('You hold the S.');
     expect(out.share).toBeCloseTo(150 / 350);
   });
 
   it('a margin that rounds to 0 reads no "by 0"', () => {
     const s = sec('s', 'S', 'me', [{ side: 'me', raw: 400, repeat: 0, adjusted: 200.4, held: 2 }, { side: 'rd', raw: 200, repeat: 0, adjusted: 200, held: 0 }]);
-    expect(text(stats(mapOf([s]), 's').sentence)).toBe('You hold S.');
+    expect(text(stats(mapOf([s]), 's').sentence)).toBe('You hold the S.');
   });
 
   it('an exact tie never tells a non-holder "0 sends"', () => {
     const m = mapOf([sec('a', 'Arch', 'rd', [std('rd', 200), std('me', 200)])]);
     vi.mocked(engine.takeSection).mockReturnValueOnce({ sends: 0, loses: [], gains: [] });
-    expect(text(stats(m, 'a').sentence)).toBe('1 send takes Arch.');
+    expect(text(stats(m, 'a').sentence)).toBe('1 send takes the Arch.');
   });
 
   it('signed out: no sentence, but the scores', () => {

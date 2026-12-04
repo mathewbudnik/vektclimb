@@ -4,6 +4,8 @@ import {
   CREW_MAX_MEMBERS,
   DEFAULT_GYM,
   isGymSlug,
+  pieceName,
+  regionName,
   CreateCrewSchema,
   InkIdSchema,
   JoinCrewSchema,
@@ -87,7 +89,9 @@ export async function unitNames(db: D1Database, gymId: string): Promise<Map<stri
     db.prepare('SELECT id, name FROM walls WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string }>(),
     db.prepare('SELECT id, name FROM regions WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string }>(),
   ]);
-  return new Map([...r.results, ...w.results].map((x) => [x.id, x.name]));
+  // Plastic's stored names become climbers' names here, where a name is shown.
+  const shown = (x: { id: string; name: string }, convert: typeof pieceName) => [x.id, isGymSlug(gymId) ? convert(gymId, x.name) : x.name] as const;
+  return new Map([...r.results.map((x) => shown(x, regionName)), ...w.results.map((x) => shown(x, pieceName))]);
 }
 
 type CrewRow = { id: string; name: string; invite_code: string; ink: string | null };
@@ -229,7 +233,8 @@ crewRoutes.post('/ink', async (c) => {
   return c.json({ ok: true });
 });
 
-type FeedRow = { id: string; user_id: string; label: string; at: number; wall: string };
+type FeedRow = { id: string; user_id: string; label: string; at: number; wall: string; gym: string };
+const feedWall = (r: FeedRow) => (isGymSlug(r.gym) ? pieceName(r.gym, r.wall) : r.wall);
 
 /** Sends, banners and FAs of these members, with reactions. Anyone blockedWith `me` is left out, as author and as reactor. */
 async function feedFor(db: D1Database, memberIds: string[], names: Map<string, string>, me: string, now: number): Promise<CrewFeedItem[]> {
@@ -240,7 +245,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
   const [asc, ban, fa] = await Promise.all([
     db
       .prepare(
-        `SELECT a.id, a.user_id, c.grade_label AS label, a.logged_at AS at, w.name AS wall
+        `SELECT a.id, a.user_id, c.grade_label AS label, a.logged_at AS at, w.name AS wall, w.gym_id AS gym
          FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id
          WHERE a.user_id IN (${ids}) AND a.source = 'vekt' AND a.is_repeat = 0 AND a.counts_for_territory = 1 AND a.logged_at > ?
          ORDER BY a.logged_at DESC LIMIT ?`,
@@ -249,7 +254,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
       .all<FeedRow>(),
     db
       .prepare(
-        `SELECT b.id, b.user_id, b.tier AS label, b.created_at AS at, w.name AS wall
+        `SELECT b.id, b.user_id, b.tier AS label, b.created_at AS at, w.name AS wall, w.gym_id AS gym
          FROM banners b JOIN sets s ON s.id = b.set_id JOIN walls w ON w.id = s.wall_id
          WHERE b.user_id IN (${ids}) AND b.created_at > ? ORDER BY b.created_at DESC LIMIT ?`,
       )
@@ -257,7 +262,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
       .all<FeedRow>(),
     db
       .prepare(
-        `SELECT c.id, c.fa_user_id AS user_id, c.fa_name AS label, c.fa_at AS at, w.name AS wall
+        `SELECT c.id, c.fa_user_id AS user_id, c.fa_name AS label, c.fa_at AS at, w.name AS wall, w.gym_id AS gym
          FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
          WHERE c.fa_user_id IN (${ids}) AND c.fa_name IS NOT NULL AND s.status != 'archived' AND s.ended_at IS NULL
            AND (c.fa_user_id = ? OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL))
@@ -287,7 +292,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
       counts[r.kind]++;
       if (r.user_id === me) mine.push(r.kind);
     }
-    return { targetType: i.targetType, targetId: i.id, who: names.get(i.user_id) ?? '', own: i.user_id === me, wall: i.wall, label: i.label, at: i.at, counts, mine };
+    return { targetType: i.targetType, targetId: i.id, who: names.get(i.user_id) ?? '', own: i.user_id === me, wall: feedWall(i), label: i.label, at: i.at, counts, mine };
   });
 }
 

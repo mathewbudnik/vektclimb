@@ -46,17 +46,17 @@ export function sectionBadge(s: Section, viewerSide: string | null, sides: Sides
 export const badgeLine = (b: SectionBadge): string =>
   b.line === 'holds' ? `${b.holder} holds` : b.line === 'Contested' ? `${b.holder} holds, contested` : b.line;
 
-/** What a screen reader says for a badge: "Arch section, contested, Low Tide and Granite". */
+/** What a screen reader says for a badge: "Arch, contested, Low Tide and Granite". */
 export const badgeAriaLabel = (b: SectionBadge): string =>
-  b.line === 'Contested' ? `${b.name} section, contested, ${[b.holder, b.challenger].filter(Boolean).join(' and ')}` : b.line === 'holds' ? `${b.name} section, ${b.holder} holds` : `${b.name} section, open`;
+  b.line === 'Contested' ? `${b.name}, contested, ${[b.holder, b.challenger].filter(Boolean).join(' and ')}` : b.line === 'holds' ? `${b.name}, ${b.holder} holds` : `${b.name}, open`;
 
 const heldBy = (map: CrewMapDTO, side: string) => map.sections.filter((s) => s.holder === side).length;
 
-/** "Low Tide holds 3 of 6 sections": your side when it holds any, else the gym's leader. */
+/** "Low Tide holds 3 of 6 walls": your side when it holds any, else the gym's leader. */
 export function crewHeader(map: CrewMapDTO, viewerSide: string | null, sides: Sides): string {
   const leader = viewerSide && heldBy(map, viewerSide) > 0 ? viewerSide : (map.gym.holder ?? map.sections.find((s) => s.holder)?.holder ?? null);
-  if (leader === null) return viewerSide ? 'Nobody holds a section yet' : 'No crew holds a section yet';
-  return `${sides[leader]?.name ?? 'A crew'} holds ${heldBy(map, leader)} of ${map.sections.length} sections`;
+  if (leader === null) return viewerSide ? 'Nobody holds a wall yet' : 'No crew holds a wall yet';
+  return `${sides[leader]?.name ?? 'A crew'} holds ${heldBy(map, leader)} of ${map.sections.length} walls`;
 }
 
 export type LegendRow = { side: string; name: string; ink: string; held: number };

@@ -14,13 +14,13 @@ describe('the map key', () => {
 
   it('says each signal in plain words, as the spec lists them', () => {
     expect(texts(renderToStaticMarkup(<MapKeyRows view="crew" />))).toEqual([
-      'Floor ink — the crew holding that section',
-      'Badge — who holds the section, or Open',
+      'Floor ink — the crew holding that wall',
+      'Badge — who holds the wall, or Open',
       'Two inks and swords — another crew is close, and sent here in the last two days',
       "Yellow — what you've selected",
     ]);
     expect(texts(renderToStaticMarkup(<MapKeyRows view="individual" />))).toEqual([
-      'Wall ink — who holds the wall',
+      'Wall ink — who holds that piece of wall',
       'Darker dots — held more strongly; it thins as the holder fades',
       'Two inks and swords — someone is within one send of taking it',
       "Yellow — what you've selected",

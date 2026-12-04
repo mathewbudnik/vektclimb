@@ -1,6 +1,6 @@
 // The words for areas and the gym: who holds what, in sentences. Sides are crews (or a player with no
 // crew). Signed out, nobody is "you": names only. Pure, so the copy is tested without a screen.
-import type { CrewMapDTO, LayerStateDTO, Territory, TerritoryState } from '@vekt/shared';
+import { withThe, type CrewMapDTO, type LayerStateDTO, type Territory, type TerritoryState } from '@vekt/shared';
 import { areaName, sectionBase, sectionName, word } from './areaName';
 import { sectionInk } from './crewMapView';
 import { readableInk } from './print';
@@ -61,7 +61,7 @@ export const daysLeftText = (endsAt: number, now: number, timeZone?: string): st
 export const monthName = (endsAt: number, timeZone?: string): string =>
   new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: zoneOr(timeZone) }).format(endsAt - 1);
 
-const more = (n: number) => `${word(n)[0]!.toUpperCase()}${word(n).slice(1)} more ${n === 1 ? 'wall' : 'walls'} takes it.`;
+const more = (n: number) => `${word(n)[0]!.toUpperCase()}${word(n).slice(1)} more ${n === 1 ? 'piece' : 'pieces'} takes it.`;
 const parts = (...items: (string | Part)[]): Part[] => items.map((i) => (typeof i === 'string' ? { t: i } : i));
 
 /**
@@ -72,13 +72,13 @@ export function gymSentence(gym: Territory['gym'], w: Who, now: number, timeZone
   const days = daysLeftText(gym.endsAt, now, timeZone);
   const ranks = ranked(gym.counts);
   const holder = gym.holder;
-  if (!holder) return parts('Nobody holds the gym yet. One wall takes it. ', days);
+  if (!holder) return parts('Nobody holds the gym yet. One piece takes it. ', days);
   const held = gym.counts[holder] ?? 0;
   const out: (string | Part)[] = [
     { t: subject(holder, w), ink: w.mine ? inkOf(holder, w) : undefined },
     ` ${verb(holder, w, 'holds', 'hold')} the gym with `,
     { t: String(held), ink: w.mine ? inkOf(holder, w) : undefined },
-    held === 1 ? ' wall' : ' walls',
+    held === 1 ? ' piece' : ' pieces',
   ];
   const mineCount = w.mine ? (gym.counts[w.mine] ?? 0) : 0;
   const rival = w.mine && holder !== w.mine && mineCount > 0 ? ([w.mine, mineCount] as const) : ranks.find(([id]) => id !== holder);
@@ -124,7 +124,7 @@ export function areaRow(a: Area, w: Who): { name: string; holder: string; ink: '
 export type CrewSection = CrewMapDTO['sections'][number];
 export type StandingRow = { side: string; name: string; raw: string; adjusted: string; held: string; mine: boolean };
 
-const sections = (n: number) => `${n} ${n === 1 ? 'section' : 'sections'}`;
+const sections = (n: number) => `${n} ${n === 1 ? 'wall' : 'walls'}`;
 
 /** A section's crew standings, best first as the server sent them: raw score, adjusted score, sections held. */
 export function sectionStandings(s: CrewSection, w: Who): StandingRow[] {
@@ -165,21 +165,21 @@ export function crewSectionRow(s: CrewSection, w: Who): { regionId: string; name
   };
 }
 
-/** The wall sheet's line on the Crew Map: "Counts toward the Zones 6–12 section." `raw` is the region's stored name. */
-export const countsTowardLine = (raw: string): string => `Counts toward the ${sectionBase(raw)} section.`;
+/** The wall sheet's line on the Crew Map: "Counts toward the Hummingbird." `raw` is the region's stored name. */
+export const countsTowardLine = (raw: string): string => `Counts toward ${withThe(sectionBase(raw))}.`;
 
 /** The sentence under an area's name: "Your crew holds it with 3 of 7 walls. Ana has 2, and two are open." */
 export function areaSentence(a: Area, w: Who): Part[] {
   const n = total(a, a.open);
   const holder = a.holder;
-  if (!holder) return parts(`Nobody holds it yet. All ${word(n)} walls are open.`);
+  if (!holder) return parts(`Nobody holds it yet. All ${word(n)} pieces are open.`);
   const held = a.counts[holder] ?? 0;
   const others = ranked(a.counts).filter(([id]) => id !== holder).slice(0, 2);
   const out: (string | Part)[] = [
     { t: subject(holder, w), ink: w.mine ? inkOf(holder, w) : undefined },
     ` ${verb(holder, w, 'holds', 'hold')} it with `,
     { t: String(held), ink: w.mine ? inkOf(holder, w) : undefined },
-    ` of ${n} ${n === 1 ? 'wall' : 'walls'}.`,
+    ` of ${n} ${n === 1 ? 'piece' : 'pieces'}.`,
   ];
   const tail: (string | Part)[] = [];
   others.forEach(([id, c], i) => {
@@ -242,7 +242,7 @@ export const clockTime = (ms: number): string =>
 
 /** Individual Map: how much of this band is held, naming no one. "1 of 4 walls held on this band, 3 open." */
 export function bandHeldLine(held: number, total: number): string {
-  if (held === 0) return total === 1 ? 'The one wall is open.' : `All ${total} walls are open.`;
-  if (held === total) return total === 1 ? 'Its one wall is held on this band.' : `All ${total} walls held on this band.`;
-  return `${held} of ${total} ${total === 1 ? 'wall' : 'walls'} held on this band, ${total - held} open.`;
+  if (held === 0) return total === 1 ? 'The one piece is open.' : `All ${total} pieces are open.`;
+  if (held === total) return total === 1 ? 'Its one piece is held on this band.' : `All ${total} pieces held on this band.`;
+  return `${held} of ${total} ${total === 1 ? 'piece' : 'pieces'} held on this band, ${total - held} open.`;
 }

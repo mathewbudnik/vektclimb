@@ -641,10 +641,10 @@ test.describe('the log reaction', () => {
     await mockApi(page, () => (logged ? youHold : [{ ...heldByRival[0]!, standings: [{ userId: 'rival', displayName: 'Ana', live: 150 }] }]));
     await page.goto('/');
     const sheet = await tapTwo(page);
-    await expect(sheet.locator('[data-race]')).toContainText('Ana holds Arch with 150');
+    await expect(sheet.locator('[data-race]')).toContainText('Ana holds the Arch with 150');
     logged = true;
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(sheet.locator('[data-race]')).toContainText('You hold Arch with 200');
+    await expect(sheet.locator('[data-race]')).toContainText('You hold the Arch with 200');
     await expect(page.locator('[data-flood]')).toHaveCount(0, { timeout: 6000 }); // settled by the answer, before the 8 s fallback
   });
 

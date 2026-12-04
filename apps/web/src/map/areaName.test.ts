@@ -25,12 +25,12 @@ describe('areaName', () => {
 });
 
 describe('sectionName', () => {
-  it("areaName formats a region as 'Zones 6–12 section'", () => {
-    expect(sectionName('Zone 12 / Zone 6 / Zone 9')).toBe('Zones 6–12 section');
-    expect(sectionName('Portside')).toBe('Portside section');
+  it("names a region as 'Zones 6–12' with no 'section'", () => {
+    expect(sectionName('Zone 12 / Zone 6 / Zone 9')).toBe('Zones 6–12');
+    expect(sectionName('Hummingbird')).toBe('Hummingbird');
   });
   it('a mixed group is named by its first wall', () => {
     expect(sectionBase('Arch / Zone 1 / Zone 2 / Zone 3')).toBe('Arch');
-    expect(sectionName('Arch / Zone 1 / Zone 2 / Zone 3')).toBe('Arch section');
+    expect(sectionName('Arch / Zone 1 / Zone 2 / Zone 3')).toBe('Arch');
   });
 });

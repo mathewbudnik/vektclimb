@@ -617,7 +617,7 @@ describe('a taken wall nudges the loser\'s push', () => {
     expect(waitUntil).toHaveBeenCalledOnce();
     await waitUntil.mock.calls[0]![0];
     expect(sendPush.mock.calls.map(([, sub, payload]) => [sub.endpoint, payload.body])).toEqual([
-      ['https://push.example.invalid/ana', 'Mat took Arch'],
+      ['https://push.example.invalid/ana', 'Mat took the Arch'],
     ]);
   });
 

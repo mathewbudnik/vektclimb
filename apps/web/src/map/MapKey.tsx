@@ -59,7 +59,7 @@ function SwatchArt({ kind }: { kind: Swatch }) {
 /** The key lists exactly the signals the view draws, in plain words (spec "Signals per view"). */
 export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: string }[]> = {
   individual: [
-    { swatch: 'ink', title: 'Wall ink', text: 'who holds the wall' },
+    { swatch: 'ink', title: 'Wall ink', text: 'who holds that piece of wall' },
     { swatch: 'dots', title: 'Darker dots', text: 'held more strongly; it thins as the holder fades' },
     { swatch: 'swords', title: 'Two inks and swords', text: 'someone is within one send of taking it' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
@@ -67,8 +67,8 @@ export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: s
     { swatch: 'flash', title: 'Lightning bounty', text: 'send the marked climb for extra XP' },
   ],
   crew: [
-    { swatch: 'ink', title: 'Floor ink', text: 'the crew holding that section' },
-    { swatch: 'badge', title: 'Badge', text: 'who holds the section, or Open' },
+    { swatch: 'ink', title: 'Floor ink', text: 'the crew holding that wall' },
+    { swatch: 'badge', title: 'Badge', text: 'who holds the wall, or Open' },
     { swatch: 'swords', title: 'Two inks and swords', text: 'another crew is close, and sent here in the last two days' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
   ],

@@ -30,7 +30,7 @@ import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
-import { bandLabel, climbsByWall, tierOf, type TierName } from '../map/model';
+import { bandLabel, climbsByWall, shownGym, tierOf, type TierName } from '../map/model';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
@@ -60,7 +60,7 @@ const schemas = () => import('@vekt/shared');
 
 export async function fetchGym(slug: GymSlug): Promise<GymPayload> {
   const [body, api] = await Promise.all([getJson(`/api/gyms/${slug}`), schemas()]);
-  return api.GymPayloadSchema.parse(body);
+  return shownGym(slug, api.GymPayloadSchema.parse(body));
 }
 
 export const noRetryIfMissing = (failures: number, error: Error) => !(error instanceof GymNotFoundError) && failures < 1;
@@ -441,7 +441,7 @@ export function MapScreen() {
           keyExtra={view === 'individual' ? <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} bare /> : undefined}
           tools={
             !wall && !zonesOpen && (live.territory || offline) ? (
-              <ToolButton icon="sections" label="Sections" data-open-zones onClick={() => setZonesOpen(true)} />
+              <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />
             ) : undefined
           }
         />

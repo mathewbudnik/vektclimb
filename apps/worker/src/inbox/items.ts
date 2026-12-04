@@ -3,7 +3,7 @@
 // so a push always reads exactly like its inbox row.
 // Lost walls, new sets, crew sends and bounty payouts span every gym; league weeks follow `leagueGyms`;
 // "bounties are up" is the home gym only.
-import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, type InboxItem } from '@vekt/shared';
+import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, pieceName, theIfNamed, type InboxItem } from '@vekt/shared';
 import { namesSeenBy } from '../names';
 import { unitNames } from '../routes/crew';
 
@@ -137,6 +137,8 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
     ...sends.results.map((r) => r.who_id),
   ]);
   const plain = { wallId: null, hasTaker: false };
+  // Sets and sends carry the stored wall name; climbers read Plastic's "Zone 15" as "Comp Wall 15".
+  for (const r of [...sets.results, ...sends.results]) if (isGymSlug(r.slug)) r.wall = pieceName(r.slug, r.wall);
   const items: SourcedItem[] = [
     ...lost.results.flatMap((r): SourcedItem[] => {
       const wall = units.get(r.unit);
@@ -146,7 +148,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         id: `lost:${r.id}`,
         kind: 'wall_taken',
         at: r.at,
-        title: `${r.prev_user_id ? `${names.get(r.prev_user_id)} took ${wall}` : `You lost ${wall}`}${atGym(r.slug, selectedGym)}`,
+        title: `${r.prev_user_id ? `${names.get(r.prev_user_id)} took ${theIfNamed(wall)}` : `You lost ${theIfNamed(wall)}`}${atGym(r.slug, selectedGym)}`,
         detail: tier.success ? cap(tier.data) : null,
         wall,
         gymSlug: r.slug,
@@ -158,7 +160,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
       id: `set:${r.id}`,
       kind: 'new_set',
       at: r.at,
-      title: `New set on ${r.wall}`,
+      title: `New set on ${theIfNamed(r.wall)}`,
       detail: r.open > 0 ? `${r.open} ${r.open === 1 ? 'climb' : 'climbs'} to scout` : null,
       wall: r.wall,
       gymSlug: r.slug,
@@ -182,7 +184,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         id: `send:${r.id}`,
         kind: 'crew_send',
         at: r.at,
-        title: `${names.get(r.who_id)} ${r.flash ? 'flashed' : 'sent'} ${what} on ${r.wall}${atGym(r.slug, selectedGym)}`,
+        title: `${names.get(r.who_id)} ${r.flash ? 'flashed' : 'sent'} ${what} on ${theIfNamed(r.wall)}${atGym(r.slug, selectedGym)}`,
         detail: null,
         wall: r.wall,
         gymSlug: r.slug,
@@ -195,7 +197,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         id: `bountypaid:${r.slug}:${r.week_start}`,
         kind: 'bounty_paid',
         at: r.at,
-        title: `You held ${wall ?? `${r.n} bounty ${r.n === 1 ? 'wall' : 'walls'}`} to the week's end${atGym(r.slug, selectedGym)}`,
+        title: `You held ${wall ? theIfNamed(wall) : `${r.n} bounty ${r.n === 1 ? 'wall' : 'walls'}`} to the week's end${atGym(r.slug, selectedGym)}`,
         detail: `Bounties +${r.xp}`,
         ...(wall ? { wall } : {}),
         gymSlug: r.slug,

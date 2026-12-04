@@ -120,7 +120,7 @@ describe('league route', () => {
     addPlayer(f.db, 'sam', 'Sam');
     row(me.id, LAST_MON, 1, { result: 'stay', rank: 2, veks: 80 });
     row(me.id, THIS_MON, 1);
-    f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Portside', '["w1"]', 0), ('r:2', 'sst', 'Arch', '["w2"]', 0)`);
+    f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Portside / Starboard', '["w1"]', 0), ('r:2', 'sst', 'Arch', '["w2"]', 0)`);
     const pod = (user: string, region: string, place: number, xpv: number, at = THIS_MON - 1) =>
       f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('p${++seq}', '${user}', 'sst', ${xpv}, 'podium', 'podium:sst:${LAST_MON}:${region}:CORE:${place}', ${at})`);
     pod(me.id, 'r1', 2, 20);
@@ -128,7 +128,7 @@ describe('league route', () => {
     pod(me.id, 'r1', 1, 30, LAST_MON - 1); // the week before: not shown
     pod('sam', 'r1', 1, 30); // someone else's
     const b = await board('', me.cookie);
-    expect(b.lastResult?.podiums).toEqual([{ place: 1, area: 'Arch', xp: 30 }, { place: 2, area: 'Portside', xp: 20 }]);
+    expect(b.lastResult?.podiums).toEqual([{ place: 1, area: 'Arch', xp: 30 }, { place: 2, area: 'Pearl', xp: 20 }]);
   });
 
   it('lastResult sums your bounty XP from last week: hold payout and climb rewards, not other weeks or players', async () => {

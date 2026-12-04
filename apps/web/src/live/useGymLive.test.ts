@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerStateDTO } from '@vekt/shared';
-import { applyLive, emptyLive } from './useGymLive';
+import { applyLive, emptyLive, shownTerritory } from './useGymLive';
 
 const L = (holder: string | null): LayerStateDTO => ({
   key: 'w:BASE', unit: 'w', unitKind: 'wall', tier: 'BASE', holder: holder ? { userId: holder, displayName: holder } : null,
@@ -35,5 +35,21 @@ describe('applyLive', () => {
     const t = { territory: [], sides: {}, crewMap };
     expect(applyLive(emptyLive(), { type: 'snapshot', layers: [], asOf: 1, ...t }).territory?.crewMap).toEqual(crewMap);
     expect(applyLive(emptyLive(), { type: 'territory', ...t }).territory?.crewMap).toEqual(crewMap);
+  });
+});
+
+describe('shownTerritory', () => {
+  const territory = [{ tier: 'CORE', areas: [{ regionId: 'r1', name: 'Zone 6 / Zone 7', holder: null, counts: {}, open: 2 }], gym: { holder: null, counts: {}, endsAt: 0 } }] as never;
+  const crewMap = { sections: [{ regionId: 'r1', name: 'Zone 13 / Zone 14' }, { regionId: 'r2', name: 'Cave' }], gym: { holder: null, counts: {}, endsAt: 0 } } as never;
+
+  it('names regions as climbers say them, in the territory and the crew map', () => {
+    const t = shownTerritory('sst', { territory, crewMap }) as { territory: { areas: { name: string }[] }[]; crewMap: { sections: { name: string }[] } };
+    expect(t.territory[0]!.areas[0]!.name).toBe('Hummingbird');
+    expect(t.crewMap.sections.map((x) => x.name)).toEqual(['Comp Wall', 'Cave']);
+  });
+  it('leaves another gym alone, and tolerates a payload with no crew map', () => {
+    const t = shownTerritory('katy', { territory }) as { territory: { areas: { name: string }[] }[] };
+    expect(t.territory[0]!.areas[0]!.name).toBe('Zone 6 / Zone 7');
+    expect('crewMap' in t).toBe(false);
   });
 });

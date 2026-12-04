@@ -1,6 +1,6 @@
 // The copy maths for the wall sheet: how many sends hold a wall, how many more win it, and the one
 // sentence that says so. Ties stay with the holder, so winning takes strictly more.
-import type { LayerStateDTO } from '@vekt/shared';
+import { withThe, type LayerStateDTO } from '@vekt/shared';
 import { climberHex, readableInk, type Viewer } from './print';
 
 /** `ink: 'c'` is you and your crew (indigo); anyone else carries `hex`, their own ink as readable text. */
@@ -16,7 +16,7 @@ const pts = (n: number) => String(Math.round(n));
 const takes = (n: number) => `${word(n)} ${n === 1 ? 'send takes' : 'sends take'} it`;
 
 /**
- * The race in one sentence, as text and as parts: "Ana holds Zone 8 with 300. You have 220, one send takes it."
+ * The race in one sentence, as text and as parts: "Ana holds Comp Wall 15 with 300. You have 220, one send takes it."
  * Names and points carry the ink of whoever they belong to (cobalt you and your crew, vermilion anyone
  * else). You hold it, or signed out: no gap clause. Unheld: "Open. One send takes it."
  */
@@ -48,7 +48,7 @@ export function raceSentence(
   const holderInk = inkOf(holder.userId, holder.ink ?? standing(holder.userId)?.ink);
   add(nameOf(holder.userId, holder.displayName), holderInk);
   add(youHold ? ' hold ' : ' holds ');
-  add(`${wallName} with `);
+  add(`${withThe(wallName)} with `);
   add(pts(heldLive), holderInk);
   add('.');
 

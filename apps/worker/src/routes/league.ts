@@ -1,6 +1,6 @@
 // Divisions league: GET /api/gyms/:slug/league and POST /api/gyms/:slug/league/seen (spec 2026-11-25).
 import { moves, rank, weekOf } from '@vekt/engine';
-import { GymSlugSchema, type LeagueBoard, type LeagueRow } from '@vekt/shared';
+import { GymSlugSchema, isGymSlug, regionName, type LeagueBoard, type LeagueRow } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { requirePlayer } from '../auth';
 import { ensureBounties } from '../bounties';
@@ -150,7 +150,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
         .first<{ xp: number }>(),
     ]);
     bountyXp = bounty?.xp ?? 0;
-    const name = new Map(names.results.map((r) => [r.id, r.name]));
+    const name = new Map(names.results.map((r) => [r.id, isGymSlug(gym.slug) ? regionName(gym.slug, r.name) : r.name]));
     for (const r of rows.results) {
       const parts = r.ref_id.split(':'); // podium:{gym}:{week}:{region}:{tier}:{place}
       const place = Number(parts.at(-1));

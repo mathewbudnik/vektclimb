@@ -51,7 +51,7 @@ describe('days left are calendar days in the gym zone', () => {
 describe('a viewer in a crew that holds nothing', () => {
   const quiet: Who = { sides, mine: 'cQuiet', crewed: true }; // no sides entry: the crew holds no wall
   it('is still "your crew", never "you"', () => {
-    expect(text(gymSentence(gym({ cA: 4 }, 'cA'), quiet, NOW))).toBe('Ana holds the gym with 4 walls. Five more walls takes it. 8 days left.');
+    expect(text(gymSentence(gym({ cA: 4 }, 'cA'), quiet, NOW))).toBe('Ana holds the gym with 4 pieces. Five more pieces takes it. 8 days left.');
     expect(text(areaSentence(area({ cA: 2 }, 'cA', 1), quiet))).not.toMatch(/\bYou\b/);
   });
 });
@@ -69,41 +69,41 @@ describe('the tie note names who it stays with', () => {
 
 describe('gymSentence', () => {
   it('matches the brief: another crew holds it, with your count and what takes it', () => {
-    expect(text(gymSentence(gym({ cA: 11, cMine: 8 }, 'cA'), MY_CREW, NOW))).toBe("Ana holds the gym with 11 walls to your crew's 8. Four more walls takes it. 8 days left.");
+    expect(text(gymSentence(gym({ cA: 11, cMine: 8 }, 'cA'), MY_CREW, NOW))).toBe("Ana holds the gym with 11 pieces to your crew's 8. Four more pieces takes it. 8 days left.");
   });
   it('says you hold it, naming the runner-up', () => {
-    expect(text(gymSentence(gym({ cMine: 11, cA: 8 }, 'cMine'), MY_CREW, NOW))).toBe("Your crew holds the gym with 11 walls to Ana's 8. 8 days left.");
+    expect(text(gymSentence(gym({ cMine: 11, cA: 8 }, 'cMine'), MY_CREW, NOW))).toBe("Your crew holds the gym with 11 pieces to Ana's 8. 8 days left.");
   });
   it('a crewless player is "you"', () => {
-    expect(text(gymSentence(gym({ cA: 5, me: 4 }, 'cA'), SOLO, NOW))).toBe("Ana holds the gym with 5 walls to your 4. Two more walls takes it. 8 days left.");
-    expect(text(gymSentence(gym({ me: 5, cA: 4 }, 'me'), SOLO, NOW))).toBe("You hold the gym with 5 walls to Ana's 4. 8 days left.");
+    expect(text(gymSentence(gym({ cA: 5, me: 4 }, 'cA'), SOLO, NOW))).toBe("Ana holds the gym with 5 pieces to your 4. Two more pieces takes it. 8 days left.");
+    expect(text(gymSentence(gym({ me: 5, cA: 4 }, 'me'), SOLO, NOW))).toBe("You hold the gym with 5 pieces to Ana's 4. 8 days left.");
   });
   it('a tie stays with the holder, so one more takes it', () => {
-    expect(text(gymSentence(gym({ cA: 6, cMine: 6 }, 'cA'), MY_CREW, NOW))).toContain("to your crew's 6. One more wall takes it.");
+    expect(text(gymSentence(gym({ cA: 6, cMine: 6 }, 'cA'), MY_CREW, NOW))).toContain("to your crew's 6. One more piece takes it.");
   });
   it('signed out is names only', () => {
     const s = text(gymSentence(gym({ cA: 11, cB: 8 }, 'cA'), OUT, NOW));
-    expect(s).toBe("Ana holds the gym with 11 walls to Low Tide's 8. 8 days left.");
+    expect(s).toBe("Ana holds the gym with 11 pieces to Low Tide's 8. 8 days left.");
     expect(s).not.toMatch(/you/i);
   });
   it('nobody holds it', () => {
-    expect(text(gymSentence(gym({}, null), OUT, END - 1000))).toBe('Nobody holds the gym yet. One wall takes it. Last day.');
+    expect(text(gymSentence(gym({}, null), OUT, END - 1000))).toBe('Nobody holds the gym yet. One piece takes it. Last day.');
   });
   it('a missing name is Someone, and the holder carries its ink', () => {
     const p = gymSentence(gym({ ghost: 2 }, 'ghost'), MY_CREW, NOW);
-    expect(text(p)).toMatch(/^Someone holds the gym with 2 walls\./);
+    expect(text(p)).toMatch(/^Someone holds the gym with 2 pieces\./);
     expect(p[0]).toEqual({ t: 'Someone', ink: 'v' });
   });
   it('uses words for twelve and digits after', () => {
-    expect(text(gymSentence(gym({ cA: 15, cMine: 3 }, 'cA'), MY_CREW, NOW))).toContain('13 more walls takes it.');
-    expect(text(gymSentence(gym({ cA: 14, cMine: 3 }, 'cA'), MY_CREW, NOW))).toContain('Twelve more walls takes it.');
+    expect(text(gymSentence(gym({ cA: 15, cMine: 3 }, 'cA'), MY_CREW, NOW))).toContain('13 more pieces takes it.');
+    expect(text(gymSentence(gym({ cA: 14, cMine: 3 }, 'cA'), MY_CREW, NOW))).toContain('Twelve more pieces takes it.');
   });
 });
 
 describe('area rows and sentences', () => {
   it('a row: holder and counts', () => {
     const a = area({ cMine: 3, cA: 2 }, 'cMine', 2);
-    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island section', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: null });
+    expect(areaRow(a, MY_CREW)).toMatchObject({ name: 'Middle island', holder: 'Your crew', ink: 'c', counts: '3 yours, 2 theirs, 2 open', tied: null });
     expect(areaRow(area({ cA: 2 }, 'cA', 1), MY_CREW)).toMatchObject({ holder: 'Ana', ink: 'v', counts: '2 theirs, 1 open' });
   });
   it('an open area', () => {
@@ -118,14 +118,14 @@ describe('area rows and sentences', () => {
     expect(countsText(area({ cA: 3, cB: 2 }, 'cA', 2), OUT)).toBe('5 held, 2 open');
   });
   it('the area sentence, as in the brief', () => {
-    expect(text(areaSentence(area({ cMine: 3, cA: 2 }, 'cMine', 2), MY_CREW))).toBe('Your crew holds it with 3 of 7 walls. Ana has 2, and two are open.');
+    expect(text(areaSentence(area({ cMine: 3, cA: 2 }, 'cMine', 2), MY_CREW))).toBe('Your crew holds it with 3 of 7 pieces. Ana has 2, and two are open.');
   });
   it('lists a second rival and the open count only when there is one', () => {
-    expect(text(areaSentence(area({ cA: 3, cB: 2, cMine: 1 }, 'cA', 0), MY_CREW))).toBe('Ana holds it with 3 of 6 walls. Low Tide has 2, your crew has 1.');
-    expect(text(areaSentence(area({ cMine: 3 }, 'cMine', 4), MY_CREW))).toBe('Your crew holds it with 3 of 7 walls. Four are open.');
+    expect(text(areaSentence(area({ cA: 3, cB: 2, cMine: 1 }, 'cA', 0), MY_CREW))).toBe('Ana holds it with 3 of 6 pieces. Low Tide has 2, your crew has 1.');
+    expect(text(areaSentence(area({ cMine: 3 }, 'cMine', 4), MY_CREW))).toBe('Your crew holds it with 3 of 7 pieces. Four are open.');
   });
   it('nobody holds it', () => {
-    expect(text(areaSentence(area({}, null, 7), OUT))).toBe('Nobody holds it yet. All seven walls are open.');
+    expect(text(areaSentence(area({}, null, 7), OUT))).toBe('Nobody holds it yet. All seven pieces are open.');
   });
 });
 
@@ -191,7 +191,7 @@ describe('the section sheet on the Crew Map', () => {
   type Section = CrewMapDTO['sections'][number];
   const section = (o: Partial<Section> = {}): Section => ({ regionId: 'r', name: 'Zone 6 / Zone 7', holder: 'cA', contested: false, challenger: null, standings: [], contributions: [], ...o });
 
-  it('standings: name, raw, adjusted and sections held, your crew as "Your crew"', () => {
+  it('standings: name, raw, adjusted and walls held, your crew as "Your crew"', () => {
     const s = section({
       standings: [
         { side: 'cA', raw: 412.5, repeat: 0, adjusted: 206.3, held: 2 },
@@ -200,9 +200,9 @@ describe('the section sheet on the Crew Map', () => {
       ],
     });
     expect(sectionStandings(s, MY_CREW)).toEqual([
-      { side: 'cA', name: 'Ana', raw: '412.5', adjusted: '206.3', held: '2 sections', mine: false },
-      { side: 'cMine', name: 'Your crew', raw: '300', adjusted: '150', held: '1 section', mine: true },
-      { side: 'cB', name: 'Low Tide', raw: '90', adjusted: '90', held: '0 sections', mine: false },
+      { side: 'cA', name: 'Ana', raw: '412.5', adjusted: '206.3', held: '2 walls', mine: false },
+      { side: 'cMine', name: 'Your crew', raw: '300', adjusted: '150', held: '1 wall', mine: true },
+      { side: 'cB', name: 'Low Tide', raw: '90', adjusted: '90', held: '0 walls', mine: false },
     ]);
   });
 
@@ -223,9 +223,10 @@ describe('the section sheet on the Crew Map', () => {
 });
 
 describe('the crew wall sheet line', () => {
-  it('crew wall sheet adds Counts toward the Zones 6–12 section.', () => {
-    expect(countsTowardLine('Zone 6 / Zone 9 / Zone 12')).toBe('Counts toward the Zones 6–12 section.');
-    expect(countsTowardLine('Arch / Zone 1 / Zone 2')).toBe('Counts toward the Arch section.');
+  it('crew wall sheet adds Counts toward the Hummingbird.', () => {
+    expect(countsTowardLine('Hummingbird')).toBe('Counts toward the Hummingbird.');
+    expect(countsTowardLine('Geo')).toBe('Counts toward Geo.');
+    expect(countsTowardLine('Zone 6 / Zone 9 / Zone 12')).toBe('Counts toward Zones 6–12.');
   });
 });
 
@@ -242,7 +243,7 @@ describe('the Crew Map gym sheet copy', () => {
   });
 
   it('a section row: holder name in its ink, or Open, with Contested noted', () => {
-    expect(crewSectionRow(sec({ holder: 'cA', contested: true, challenger: 'cMine' }), inks)).toMatchObject({ name: 'Zones 6–7 section', holder: 'Ana', contested: true });
+    expect(crewSectionRow(sec({ holder: 'cA', contested: true, challenger: 'cMine' }), inks)).toMatchObject({ name: 'Zones 6–7', holder: 'Ana', contested: true });
     expect(crewSectionRow(sec({ holder: 'cA' }), inks).hex).toBeDefined();
     expect(crewSectionRow(sec({ holder: 'cMine' }), inks)).toMatchObject({ holder: 'Your crew', hex: '#6F00FF' });
     expect(crewSectionRow(sec({}), inks)).toMatchObject({ holder: 'Open', hex: null, contested: false });
@@ -251,13 +252,13 @@ describe('the Crew Map gym sheet copy', () => {
 
 describe('bandHeldLine on the Individual Map', () => {
   it('names no one: how much of the band is held, and how much is open', () => {
-    expect(bandHeldLine(1, 4)).toBe('1 of 4 walls held on this band, 3 open.');
-    expect(bandHeldLine(0, 7)).toBe('All 7 walls are open.');
-    expect(bandHeldLine(5, 5)).toBe('All 5 walls held on this band.');
+    expect(bandHeldLine(1, 4)).toBe('1 of 4 pieces held on this band, 3 open.');
+    expect(bandHeldLine(0, 7)).toBe('All 7 pieces are open.');
+    expect(bandHeldLine(5, 5)).toBe('All 5 pieces held on this band.');
   });
-  it('has singular forms for a one-wall band', () => {
-    expect(bandHeldLine(0, 1)).toBe('The one wall is open.');
-    expect(bandHeldLine(1, 1)).toBe('Its one wall is held on this band.');
-    expect(bandHeldLine(1, 2)).toBe('1 of 2 walls held on this band, 1 open.');
+  it('has singular forms for a one-piece band', () => {
+    expect(bandHeldLine(0, 1)).toBe('The one piece is open.');
+    expect(bandHeldLine(1, 1)).toBe('Its one piece is held on this band.');
+    expect(bandHeldLine(1, 2)).toBe('1 of 2 pieces held on this band, 1 open.');
   });
 });

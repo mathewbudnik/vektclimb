@@ -80,19 +80,19 @@ describe('takeLine', () => {
   });
 
   it('a solo viewer never gets an area line', () => {
-    const area = { name: 'Portside', holder: 'crew2', counts: { crew2: 3, me: 1 }, walls: 7 };
+    const area = { name: 'Hummingbird', holder: 'crew2', counts: { crew2: 3, me: 1 }, walls: 7 };
     const l = layer('ana', { ana: 500, me: 0 });
     expect(takeLine({ ...base, batch: 0, prediction: pred(), layer: l, viewer: solo, area, mySide: 'me' })).toBe('500 from taking the Cave');
     expect(takeLine({ ...base, prediction: pred({ claim: true, flip: true }), layer: undefined, viewer: solo, area, mySide: 'me' })).toBe('The Cave is yours');
   });
 
   describe('crew member', () => {
-    const area = { name: 'Portside', holder: 'crew2', counts: { crew2: 3, crew1: 2 }, walls: 7 };
+    const area = { name: 'Hummingbird', holder: 'crew2', counts: { crew2: 3, crew1: 2 }, walls: 7 };
 
     it('a flip that makes the crew the area holder: the area line wins', () => {
       const l = layer('ana', { ana: 50, me: 0 });
       const one = { ...area, counts: { crew2: 3, crew1: 3 } };
-      expect(takeLine({ ...base, prediction: pred({ flip: true }), layer: l, viewer: crewed, area: one, mySide: 'crew1' })).toBe('Low Tide took Portside');
+      expect(takeLine({ ...base, prediction: pred({ flip: true }), layer: l, viewer: crewed, area: one, mySide: 'crew1' })).toBe('Low Tide took the Hummingbird');
     });
 
     it('a flip that only ties the area keeps the wall line', () => {
@@ -113,13 +113,13 @@ describe('takeLine', () => {
 
     it('a mate holds the wall: crew progress line, counting nothing extra', () => {
       const l = layer('mate', { mate: 200, me: 0 });
-      expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed, area, mySide: 'crew1' })).toBe('Low Tide holds 2 of 7 in Portside');
+      expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed, area, mySide: 'crew1' })).toBe('Low Tide holds 2 of 7 in the Hummingbird');
     });
 
     it('a mate holds the wall and the crew already holds the area: it took it already, so progress', () => {
       const l = layer('mate', { mate: 200, me: 0 });
       const held = { ...area, holder: 'crew1', counts: { crew1: 4, crew2: 3 } };
-      expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed, area: held, mySide: 'crew1' })).toBe('Low Tide holds 4 of 7 in Portside');
+      expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed, area: held, mySide: 'crew1' })).toBe('Low Tide holds 4 of 7 in the Hummingbird');
     });
 
     it('no area data: no area line', () => {

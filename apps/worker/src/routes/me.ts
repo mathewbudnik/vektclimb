@@ -12,6 +12,7 @@ import {
   type Profile,
   type StyleId,
   type StyleName,
+  pieceName,
 } from '@vekt/shared';
 import { rank, weekOf } from '@vekt/engine';
 import { Hono } from 'hono';
@@ -240,40 +241,40 @@ meRoutes.get('/profile', async (c) => {
       .all<{ tags: string; wall_id: string; gym_id: string; locked_at: number | null; consensus: string | null; own_vote: string | null }>(),
     db
       .prepare(
-        `SELECT b.set_id, w.name AS wall, b.tier, b.is_champion, b.created_at FROM banners b
+        `SELECT b.set_id, w.name AS wall, w.gym_id AS gym_id, b.tier, b.is_champion, b.created_at FROM banners b
          JOIN sets s ON s.id = b.set_id JOIN walls w ON w.id = s.wall_id
          WHERE b.user_id = ? ORDER BY b.created_at DESC, b.id`,
       )
       .bind(u.id)
-      .all<{ set_id: string; wall: string; tier: Tier; is_champion: number; created_at: number }>(),
+        .all<{ set_id: string; wall: string; gym_id: string; tier: Tier; is_champion: number; created_at: number }>(),
     db
       .prepare(
-        `SELECT c.id, c.fa_name, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+        `SELECT c.id, c.fa_name, w.name AS wall, w.gym_id AS gym_id FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
          WHERE c.fa_user_id = ? AND c.fa_name IS NOT NULL AND s.status != 'archived' AND s.ended_at IS NULL
          ORDER BY c.fa_at DESC, c.id`,
       )
       .bind(u.id)
-      .all<{ id: string; fa_name: string; wall: string }>(),
+      .all<{ id: string; fa_name: string; wall: string; gym_id: string }>(),
     db
       .prepare(
-        `SELECT c.id, c.grade_label, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+        `SELECT c.id, c.grade_label, w.name AS wall, w.gym_id AS gym_id FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
          WHERE c.is_feature = 1 AND c.fa_name IS NULL AND c.removed_at IS NULL AND s.status != 'archived' AND s.ended_at IS NULL
            AND (SELECT a.user_id FROM ascents a WHERE a.climb_id = c.id AND a.source = 'vekt' AND a.counts_for_territory = 1
                 ORDER BY a.effective_at, a.logged_at, a.id LIMIT 1) = ?
          ORDER BY w.display_order, c.spatial_index`,
       )
       .bind(u.id)
-      .all<{ id: string; grade_label: string; wall: string }>(),
+      .all<{ id: string; grade_label: string; wall: string; gym_id: string }>(),
     db
       .prepare(
-        `SELECT e.set_id, w.name AS wall, e.tier, SUM(e.xp) AS xp, MAX(e.created_at) AS at,
+        `SELECT e.set_id, w.name AS wall, w.gym_id AS gym_id, e.tier, SUM(e.xp) AS xp, MAX(e.created_at) AS at,
                 EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id AND b.tier = e.tier AND b.is_champion = 1) AS champion,
                 EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id) AS recap
          FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
          WHERE e.user_id = ? GROUP BY e.set_id, e.tier ORDER BY at DESC, e.set_id, e.tier LIMIT 100`,
       )
       .bind(u.id)
-      .all<{ set_id: string; wall: string; tier: Tier; xp: number; at: number; champion: number; recap: number }>(),
+      .all<{ set_id: string; wall: string; gym_id: string; tier: Tier; xp: number; at: number; champion: number; recap: number }>(),
     db
       .prepare('SELECT week_start, floor, group_no, result, final_veks FROM league_members WHERE gym_id = ? AND user_id = ? ORDER BY week_start ASC')
       .bind(gym.id, u.id)
@@ -359,6 +360,8 @@ meRoutes.get('/profile', async (c) => {
   }
 
   const xp = Number(xpRow?.xp ?? 0);
+  // Plastic's wall names become climbers' names where the row goes out.
+  const shown = (r: { wall: string; gym_id: string }) => (isGymSlug(r.gym_id) ? pieceName(r.gym_id, r.wall) : r.wall);
   const profile: Profile = {
     ...levelOf(xp),
     xp,
@@ -366,11 +369,11 @@ meRoutes.get('/profile', async (c) => {
     styleSends,
     wallMap: [...gymCfgs.values()].some((g) => Object.keys(g.byWall).length > 0),
     titles,
-    banners: banners.results.map((b) => ({ setId: b.set_id, wall: b.wall, tier: b.tier, champion: b.is_champion === 1, at: b.created_at })),
-    faNames: faNames.results.map((r) => ({ climbId: r.id, name: r.fa_name, wall: r.wall })),
-    faRights: faRights.results.map((r) => ({ climbId: r.id, grade: r.grade_label, wall: r.wall })),
+    banners: banners.results.map((b) => ({ setId: b.set_id, wall: shown(b), tier: b.tier, champion: b.is_champion === 1, at: b.created_at })),
+    faNames: faNames.results.map((r) => ({ climbId: r.id, name: r.fa_name, wall: shown(r) })),
+    faRights: faRights.results.map((r) => ({ climbId: r.id, grade: r.grade_label, wall: shown(r) })),
     history: history.results.map((h) => ({
-      setId: h.set_id, wall: h.wall, tier: h.tier, xp: Number(h.xp), champion: h.champion === 1, recap: h.recap === 1, at: h.at,
+      setId: h.set_id, wall: shown(h), tier: h.tier, xp: Number(h.xp), champion: h.champion === 1, recap: h.recap === 1, at: h.at,
     })),
     division: {
       floor: curFloor,

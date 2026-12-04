@@ -68,14 +68,14 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   const box = await base('Portside').locator('[data-face]').first().boundingBox();
   await page.keyboard.press('Tab'); // keep focus off the sheet trigger; the click below opens it
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-  const sheet = page.getByRole('dialog', { name: 'Portside' });
+  const sheet = page.getByRole('dialog', { name: 'Pearl Portside' });
   await expect(sheet).toBeVisible();
   // One quiet sentence, signed out: names only, never "you".
-  await expect(sheet.locator('[data-race]')).toHaveText('Bo Climber holds Portside with 120. Zed Second has 70.');
+  await expect(sheet.locator('[data-race]')).toHaveText('Bo Climber holds Pearl Portside with 120. Zed Second has 70.');
   // The full readout belongs to the selected wall alone (Portside is small enough on screen for the full label to fit; larger walls fall back to the tag).
   await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
   await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
-  await expect(page.locator('[data-label="focus"]')).toHaveText('Portside, base 52% contested');
+  await expect(page.locator('[data-label="focus"]')).toHaveText('Pearl Portside, base 52% contested');
 });
 
 test('a flip over the socket updates the wall and plays the wipe', async ({ page }) => {

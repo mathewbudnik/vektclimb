@@ -1,6 +1,6 @@
 // Live gym state: a WebSocket to the GymRoom (snapshot, then diffs) with reconnect backoff.
 // While the socket is down it polls /state every 30 s, so the map is never more than that stale.
-import type { GymState, LayerStateDTO, LiveMessage, TerritoryState } from '@vekt/shared';
+import { regionName, type GymSlug, type GymState, type LayerStateDTO, type LiveMessage, type TerritoryState } from '@vekt/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type LiveState = {
@@ -35,6 +35,16 @@ export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
     return { layers, flips, territory: s.territory };
   }
   return s;
+}
+
+/** A territory payload with its region names as climbers say them ("Zone 13 / Zone 14" → "Comp Wall"). Done once, where the state arrives. */
+export function shownTerritory<T extends Partial<Pick<TerritoryState, 'territory' | 'crewMap'>>>(slug: string, t: T): T {
+  const s = slug as GymSlug;
+  return {
+    ...t,
+    ...(t.territory ? { territory: t.territory.map((x) => ({ ...x, areas: x.areas.map((a) => ({ ...a, name: regionName(s, a.name) })) })) } : {}),
+    ...(t.crewMap ? { crewMap: { ...t.crewMap, sections: t.crewMap.sections.map((x) => ({ ...x, name: regionName(s, x.name) })) } } : {}),
+  };
 }
 
 const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
@@ -81,7 +91,7 @@ export function useGymLive(
         }
         const body = (await res.json()) as GymState;
         if (!closed && Array.isArray(body.layers)) {
-          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, territory: body.territory, sides: body.sides, timeZone: body.timeZone, crewMap: body.crewMap }));
+          setLive((s) => applyLive(s, { type: 'snapshot', layers: body.layers, asOf: body.asOf, sides: body.sides, timeZone: body.timeZone, ...shownTerritory(slug, { territory: body.territory, crewMap: body.crewMap }) }));
           setLastUpdate(Date.now());
           setFailed(false);
           clearTimeout(recoverTimer);
@@ -128,7 +138,8 @@ export function useGymLive(
         // A new, reset or flipped set changes which layers exist: take a fresh snapshot.
         if (msg.type === 'set') void fetchState();
         else {
-          setLive((s) => applyLive(s, msg));
+          const shown = msg.type === 'snapshot' || msg.type === 'territory' ? shownTerritory(slug, msg) : msg;
+          setLive((s) => applyLive(s, shown));
           setLastUpdate(Date.now());
           // A live socket is live data, so a message clears `failed` even when the last /state request failed.
           setFailed(false);

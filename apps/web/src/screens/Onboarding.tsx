@@ -29,7 +29,7 @@ const HOWTO: Record<After, { head: string; body: string; icon: IconName }> = {
   },
   'howto-3': {
     head: 'Play every week',
-    body: 'Your sends earn XP in a weekly division: finish near the top to move up a floor. Join a crew to hold whole sections together. Bounties pay extra XP on marked walls.',
+    body: 'Your sends earn XP in a weekly division: finish near the top to move up a floor. Join a crew to hold whole walls together. Bounties pay extra XP on marked walls.',
     icon: 'divisions',
   },
 };

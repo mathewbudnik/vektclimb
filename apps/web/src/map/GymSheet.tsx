@@ -85,7 +85,7 @@ type Props = {
 function CloseSheet({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null;
   return (
-    <button type="button" aria-label="Close sections" data-close-zones onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">
+    <button type="button" aria-label="Close walls" data-close-zones onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">
       <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
         <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
       </svg>
@@ -122,7 +122,7 @@ export function GymSheet(p: Props) {
 
   return (
     <motion.section
-      aria-label={areaId ? 'Section' : 'Gym territory'}
+      aria-label={areaId ? 'Wall' : 'Gym territory'}
       data-gym-sheet
       {...motionProps}
       className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-tile lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
@@ -190,7 +190,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
           )}
         </header>
         {offline ? null : (
-          <ul aria-label="Sections" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+          <ul aria-label="Walls" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
             {crewMap.sections.map((sec) => {
               const r = crewSectionRow(sec, who);
               return (
@@ -237,7 +237,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
           territory && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-                {firstDay ? `${firstDay.month} starts today, so every wall in ${tierName} is open. Send any ${firstDay.band} to take its wall.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
+                {firstDay ? `${firstDay.month} starts today, so every piece in ${tierName} is open. Send any ${firstDay.band} to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
               </p>
             </Enter>
           )
@@ -257,7 +257,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
           ))}
         </ul>
       ) : (
-      <ul aria-label="Sections" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+      <ul aria-label="Walls" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
         {(territory?.areas ?? []).map((a) => {
           // The Individual Map has no section holder: name and counts only, the same for everyone.
           const individual = view === 'individual';
@@ -297,7 +297,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
                     <li key={b.id}>
                       <button type="button" data-bounty-row={b.id} onClick={() => onWall(b.wallId)} className="vekt-press flex min-h-11 w-full flex-col justify-center py-1 text-left">
                         <span className="flex items-baseline justify-between gap-3">
-                          <span className="text-[15px] font-medium">{wall?.name ?? 'Wall'}</span>
+                          <span className="text-[15px] font-medium">{wall?.name ?? 'Piece'}</span>
                           {b.kind === 'climb' && <span data-bounty-flag className="text-[14px] font-semibold text-yours">{climbFlag(b)}</span>}
                         </span>
                         <span className="text-[13px] text-fg-muted tabular-nums">{b.kind === 'hold' ? holdLine(b) : climb ? `${climb.grade} ${holdName(climb.holdColor)}`.trim() : 'Bounty climb'}</span>
@@ -371,12 +371,12 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
         <OfflineSlot>{offline && <OfflineNotice short since={offline.since} onRetry={offline.onRetry} />}</OfflineSlot>
         <div className="flex items-center justify-between">
           <button type="button" data-all-areas onClick={() => onArea(null)} className={`${TEXT_ACTION} -ml-2`}>
-            All sections
+            All walls
           </button>
           <CloseSheet onClose={onClose} />
         </div>
         <h2 ref={heading} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
-          {name ? `${sectionName(name)}, ${members.length} ${members.length === 1 ? 'wall' : 'walls'}` : 'Section'}
+          {name ? `${sectionName(name)}, ${members.length} ${members.length === 1 ? 'piece' : 'pieces'}` : 'Wall'}
         </h2>
         {!section && area && (
           <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
@@ -408,7 +408,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
                 );
               })}
             </ol>
-            <p data-standing-note className="mt-1 text-[13px] leading-[1.4] text-fg-muted">Highest score takes the section. Each section a crew already holds lowers its score here, so a small crew can still win one.</p>
+            <p data-standing-note className="mt-1 text-[13px] leading-[1.4] text-fg-muted">Highest score takes the wall. Each wall a crew already holds lowers its score here, so a small crew can still win one.</p>
           </Enter>
         )}
         {added && (
@@ -429,7 +429,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           </Enter>
         )}
       </header>
-      <ul aria-label="Walls in this section" className={section ? 'shrink-0 px-4 pb-3 lg:px-6' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6'}>
+      <ul aria-label="Pieces of this wall" className={section ? 'shrink-0 px-4 pb-3 lg:px-6' : 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6'}>
         {members.map((w) => {
           const layer = w.setStatus === 'turf' ? layerFor(w) : undefined;
           const holder = layer?.holder;

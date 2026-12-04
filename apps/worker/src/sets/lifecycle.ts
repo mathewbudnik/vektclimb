@@ -10,6 +10,7 @@ import {
   type Tier,
   type Wall,
 } from '@vekt/engine';
+import { isGymSlug, pieceName } from '@vekt/shared';
 import type { Env } from '../index';
 import { ownNames } from '../names';
 import { renderRecapCard } from '../recap/card';
@@ -118,7 +119,7 @@ type RecapInput = {
 async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
   if (r.events.length === 0) return;
   try {
-    const wall = await env.DB.prepare('SELECT name FROM walls WHERE id = ?').bind(r.wallId).first<{ name: string }>();
+    const wall = await env.DB.prepare('SELECT name, gym_id FROM walls WHERE id = ?').bind(r.wallId).first<{ name: string; gym_id: string }>();
     const userIds = [...new Set(r.events.map((e) => e.userId))];
     const names = await ownNames(env.DB, userIds); // each card is its player's own: real name, even while held or private
     const scored = scoreLayers({ ascents: r.ascents, climbs: r.climbs, walls: r.walls, cfg: r.cfg, now: r.at, turfStartAt: r.turfStartAt });
@@ -132,7 +133,7 @@ async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
       const live = standings.find((p) => p.userId === userId)?.live ?? 0;
       const svg = renderRecapCard({
         user: names.get(userId) ?? '',
-        wall: wall?.name ?? '',
+        wall: wall ? (isGymSlug(wall.gym_id) ? pieceName(wall.gym_id, wall.name) : wall.name) : '',
         tier,
         heldPct: total > 0 ? live / total : 0,
         xp: mine.reduce((s, e) => s + e.xp, 0),

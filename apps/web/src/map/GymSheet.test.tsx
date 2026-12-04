@@ -8,13 +8,13 @@ const sides = { cA: { name: 'Granite', crew: true, ink: 'orange' as const }, cMi
 const territory: Territory = {
   tier: 'CORE',
   gym: { holder: 'cA', counts: { cA: 3 }, endsAt: Date.UTC(2026, 11, 1) },
-  areas: [{ regionId: 'r1', name: 'Zone 6 / Zone 7 / Zone 12', holder: 'cA', counts: { cA: 2 }, open: 1, ranked: ['cA', 'cMine'] }],
+  areas: [{ regionId: 'r1', name: 'Hummingbird', holder: 'cA', counts: { cA: 2 }, open: 1, ranked: ['cA', 'cMine'] }],
 } as unknown as Territory;
 const crewMap: CrewMapDTO = {
   sections: [
     {
       regionId: 'r1',
-      name: 'Zone 6 / Zone 7 / Zone 12',
+      name: 'Hummingbird',
       holder: 'cA',
       contested: true,
       challenger: 'cMine',
@@ -63,9 +63,9 @@ describe('GymSheet words', () => {
     }
   });
 
-  it('the Crew Map section sheet shows standings and what your crew added, and omits the podium (no per-climber podium feed yet)', () => {
+  it('the Crew Map wall sheet shows standings and what your crew added, and omits the podium (no per-climber podium feed yet)', () => {
     const html = plain(render('r1', 'crew'));
-    expect(html).toContain('Zones 6–12 section, 0 walls');
+    expect(html).toContain('Hummingbird, 0 pieces');
     expect(html).toContain('Granite');
     expect(html).toContain('What your crew added this set');
     expect(html).toContain('You');
@@ -93,9 +93,9 @@ describe('GymSheet words', () => {
 
   it('the Crew Map gym sheet shows the crew header, the gym holder this month and a row per section, with no tier wording', () => {
     const html = plain(render(null, 'crew'));
-    expect(html).toContain('Granite holds 1 of 1 sections');
+    expect(html).toContain('Granite holds 1 of 1 walls');
     expect(html).toContain('Granite holds the gym in December'.replace('December', new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(Date.UTC(2026, 11, 1) - 1)));
-    expect(html).toContain('Zones 6–12 section');
+    expect(html).toContain('Hummingbird');
     expect(html).toContain('Contested');
     expect(html).not.toMatch(/\b(Base|Core|Prime|Apex|CORE|tier)\b/);
   });
@@ -103,7 +103,7 @@ describe('GymSheet words', () => {
   it('the Individual gym sheet still reads the tier territory', () => {
     const html = plain(render(null, 'individual'));
     expect(html).toContain('Core');
-    expect(html).toContain('2 of 3 walls held on this band, 1 open.');
+    expect(html).toContain('2 of 3 pieces held on this band, 1 open.');
     expect(html).not.toContain('holds');
   });
 });

@@ -1,6 +1,6 @@
 // The one line a log earns (territory-bounties spec, step 1): what this log did to the wall or the area,
 // predicted on the phone from the layer it already has, so it works offline. Whole points, no fractions.
-import type { LayerStateDTO } from '@vekt/shared';
+import { withThe, type LayerStateDTO } from '@vekt/shared';
 import type { Prediction } from '../map/logReaction';
 import type { Viewer } from '../map/print';
 
@@ -21,9 +21,6 @@ export type TakeLineArgs = {
   sideName: (id: string) => string;
 };
 
-/** "the Cave", but "Zone 5": a wall named with a number takes no article. */
-const the = (name: string, capital = false) => (/\d$/.test(name) ? name : `${capital ? 'The' : 'the'} ${name}`);
-
 export function takeLine({ prediction, wallName, batch, layer, viewer, area, mySide, sideName }: TakeLineArgs): string | null {
   const me = viewer.userId;
   if (me === null) return null;
@@ -42,16 +39,16 @@ export function takeLine({ prediction, wallName, batch, layer, viewer, area, myS
   const crewName = crewSide ? nameOf(crewSide, 'Your crew') : '';
 
   // The area outranks the wall: a take that flips the area is the bigger news, and the wall line would otherwise always win.
-  if (crewSide && area && added && area.holder !== crewSide && crewCount > bestOther) return `${crewName} took ${area.name}`;
-  if (prediction.claim) return `${the(wallName, true)} is yours`;
-  if (holder && holder.userId !== me && !mateHolds && prediction.flip) return `You took ${the(wallName)} from ${nameOf(holder.userId, holder.displayName)}`;
+  if (crewSide && area && added && area.holder !== crewSide && crewCount > bestOther) return `${crewName} took ${withThe(area.name)}`;
+  if (prediction.claim) return `${withThe(wallName, true)} is yours`;
+  if (holder && holder.userId !== me && !mateHolds && prediction.flip) return `You took ${withThe(wallName)} from ${nameOf(holder.userId, holder.displayName)}`;
   if (holder && holder.userId !== me && !mateHolds) {
     const short = rival ? Math.max(1, Math.round(rival.live - mine - batch)) : 1;
-    return `${short} from taking ${the(wallName)}`;
+    return `${short} from taking ${withThe(wallName)}`;
   }
   if (holder?.userId === me && rival && rival.live > 0) {
-    return `You hold ${the(wallName)}, ${Math.round(mine + batch - rival.live)} ahead of ${nameOf(rival.userId, rival.displayName)}`;
+    return `You hold ${withThe(wallName)}, ${Math.round(mine + batch - rival.live)} ahead of ${nameOf(rival.userId, rival.displayName)}`;
   }
-  if (crewSide && area && crewCount > 0) return `${crewName} holds ${crewCount} of ${area.walls} in ${area.name}`;
+  if (crewSide && area && crewCount > 0) return `${crewName} holds ${crewCount} of ${area.walls} in ${withThe(area.name)}`;
   return null;
 }

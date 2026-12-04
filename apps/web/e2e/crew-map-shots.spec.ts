@@ -33,7 +33,7 @@ test('crew map, section sheet, individual and key', async ({ page }, info) => {
   await page.locator('[data-sheet-view="area"]').waitFor();
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${OUT}/section-sheet-390.png` });
-  await page.getByRole('button', { name: 'Close sections' }).click();
+  await page.getByRole('button', { name: 'Close walls' }).click();
   await page.getByRole('radio', { name: 'Individual' }).click();
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${OUT}/individual-390.png` });

@@ -37,12 +37,12 @@ test('an open section has no ink', () => expect(sectionInk(null, 'c1', sides)).t
 test('an open section has no initials and a dashed badge', () => expect(sectionBadge(open, 'c1', sides)).toMatchObject({ initials: null, line: 'Open', ink: null }));
 test('a held section carries the holder initials and "holds"', () => expect(sectionBadge(section({ regionId: 'r', holder: 'c2' }), 'c1', sides)).toMatchObject({ initials: 'LT', line: 'holds', ink: '#00838A', challengerInk: null }));
 test('a contested section names both inks', () => expect(sectionBadge(fight, 'c1', sides)).toMatchObject({ line: 'Contested', ink: '#6F00FF', challengerInk: '#00838A' }));
-test('header: "Low Tide holds 3 of 6 sections"', () => expect(crewHeader(map, 'c2', sides)).toBe('Low Tide holds 3 of 6 sections'));
-test('header names the gym leader when your side holds none', () => expect(crewHeader(map, 'c3', sides)).toBe('Low Tide holds 3 of 6 sections'));
+test('header: "Low Tide holds 3 of 6 walls"', () => expect(crewHeader(map, 'c2', sides)).toBe('Low Tide holds 3 of 6 walls'));
+test('header names the gym leader when your side holds none', () => expect(crewHeader(map, 'c3', sides)).toBe('Low Tide holds 3 of 6 walls'));
 test('header when nothing is held', () => {
   const none: CrewMapDTO = { sections: [open], gym: { holder: null, counts: {}, endsAt: 0 } };
-  expect(crewHeader(none, 'c1', sides)).toBe('Nobody holds a section yet');
-  expect(crewHeader(none, null, sides)).toBe('No crew holds a section yet');
+  expect(crewHeader(none, 'c1', sides)).toBe('Nobody holds a wall yet');
+  expect(crewHeader(none, null, sides)).toBe('No crew holds a wall yet');
 });
 test('legend lists the crews on the map, yours first then by sections held', () => {
   expect(crewLegend(map, sides, 'c1')).toEqual([
@@ -72,10 +72,10 @@ test('the line under a badge name', () => {
   expect(badgeLine(sectionBadge(fight, 'c1', sides))).toBe('Granite holds, contested');
   expect(badgeLine(sectionBadge(open, 'c1', sides))).toBe('Open');
 });
-test('a badge reads aloud as a section and its state', () => {
-  expect(badgeAriaLabel(sectionBadge({ ...fight, name: 'Arch' }, 'c1', sides))).toBe('Arch section, contested, Granite and Low Tide');
-  expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Zones 6–12', holder: 'c1' }), 'c2', sides))).toBe('Zones 6–12 section, Granite holds');
-  expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Zones 4–5' }), 'c2', sides))).toBe('Zones 4–5 section, open');
+test('a badge reads aloud as a wall and its state', () => {
+  expect(badgeAriaLabel(sectionBadge({ ...fight, name: 'Arch' }, 'c1', sides))).toBe('Arch, contested, Granite and Low Tide');
+  expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Hummingbird', holder: 'c1' }), 'c2', sides))).toBe('Hummingbird, Granite holds');
+  expect(badgeAriaLabel(sectionBadge(section({ regionId: 'r', name: 'Wave Wall' }), 'c2', sides))).toBe('Wave Wall, open');
 });
 test('a contested badge carries the holder\'s share, an uncontested one carries 1', () => {
   const std = (side: string, adjusted: number) => ({ side, raw: adjusted, repeat: 0, adjusted, held: 1 });

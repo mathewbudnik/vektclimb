@@ -1,7 +1,7 @@
 // The stats block in a section's sheet: the two scores, how close the fight is, and one sentence on
 // what it takes to win the section and what that costs elsewhere. Pure, so the copy is tested without a screen.
 import { takeSection, type SectionRaw, type TakeResult } from '@vekt/engine';
-import type { CrewMapDTO } from '@vekt/shared';
+import { withThe, type CrewMapDTO } from '@vekt/shared';
 import { sectionBase } from './areaName';
 import { sectionInk } from './crewMapView';
 import { readableInk } from './print';
@@ -56,7 +56,7 @@ function sentenceFor(map: CrewMapDTO, s: Section, w: Who, perSend: number, holde
   if (s.holder === mine) {
     // The runner-up pays a smaller divisor, so the holder's score can sit at or below it: no margin to claim then.
     const margin = holder && runnerUp ? holder.score - runnerUp.score : 0;
-    const out: Part[] = [{ t: 'You', ink: 'c' }, { t: ` hold ${base}${margin > 0 ? ` by ${margin}` : ''}.` }];
+    const out: Part[] = [{ t: 'You', ink: 'c' }, { t: ` hold ${withThe(base)}${margin > 0 ? ` by ${margin}` : ''}.` }];
     const closing = s.contested && runnerUp ? takeSection(raws, s.regionId, runnerUp.side, perSend, SEND_CAP).sends : null;
     if (closing !== null) out.push({ t: ' ' }, paint(runnerUp!.side, w), { t: ` is ${sends(closing)} from taking it.` });
     return out;
@@ -66,18 +66,18 @@ function sentenceFor(map: CrewMapDTO, s: Section, w: Who, perSend: number, holde
   if (take.sends === null) return [{ t: `${open ? 'Open. ' : ''}More than ${sends(SEND_CAP)}.` }];
   if (open) return [{ t: `Open. ${sends(take.sends)} takes it.` }];
   // On an exact tie the client's allocation can put the viewer ahead of the server's holder: still one send to be sure.
-  return [{ t: `${sends(Math.max(1, take.sends))} takes ${base}.` }, ...knockOn(take, map, w)];
+  return [{ t: `${sends(Math.max(1, take.sends))} takes ${withThe(base)}.` }, ...knockOn(take, map, w)];
 }
 
-/** "Portside would go to Redpoint, Zones 4–5 would go open, and 1 more section would change hands." */
+/** "The Pearl would go to Redpoint, the Wave Wall would go open, and 1 more wall would change hands." */
 function knockOn({ loses }: TakeResult, map: CrewMapDTO, w: Who): Part[] {
   if (loses.length === 0) return [];
-  const named = loses.slice(0, NAMED).map((l): Part[] => {
-    const name = sectionBase(map.sections.find((x) => x.regionId === l.section)?.name ?? l.section);
+  const named = loses.slice(0, NAMED).map((l, i): Part[] => {
+    const name = withThe(sectionBase(map.sections.find((x) => x.regionId === l.section)?.name ?? l.section), i === 0);
     return l.to === null ? [{ t: `${name} would go open` }] : [{ t: `${name} would go to ` }, paint(l.to, w)];
   });
   const rest = loses.length - NAMED;
-  const items: Part[][] = rest > 0 ? [...named, [{ t: `${rest} more ${rest === 1 ? 'section' : 'sections'} would change hands` }]] : named;
+  const items: Part[][] = rest > 0 ? [...named, [{ t: `${rest} more ${rest === 1 ? 'wall' : 'walls'} would change hands` }]] : named;
   const out: Part[] = [{ t: ' ' }];
   items.forEach((item, i) => {
     if (i > 0) out.push({ t: items.length > 2 && i === items.length - 1 ? ', and ' : i === items.length - 1 ? ' and ' : ', ' });

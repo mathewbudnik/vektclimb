@@ -1,7 +1,7 @@
 // GET /api/replay?since=<ms>&gym=<slug>: what changed for this player since their last visit (spec §4.4):
 // layers they gained or lost, layers that turned CONTESTED with them in the running, FAs they named
 // and sets banked for them. Newest first, 50 at most, looking back 14 days at the furthest.
-import { TierSchema, type ReplayEvent } from '@vekt/shared';
+import { TierSchema, isGymSlug, pieceName, type ReplayEvent } from '@vekt/shared';
 import { Hono } from 'hono';
 import * as z from 'zod';
 import { requirePlayer } from '../auth';
@@ -70,6 +70,7 @@ replayRoutes.get('/', async (c) => {
     const p = TierSchema.safeParse(t);
     return p.success ? p.data : null;
   };
+  const shown = (wall: string) => (isGymSlug(gym.id) ? pieceName(gym.id, wall) : wall);
   const events: ReplayEvent[] = [
     ...layers.results.flatMap((r): ReplayEvent[] => {
       const tier = tierOf(r.tier);
@@ -77,10 +78,10 @@ replayRoutes.get('/', async (c) => {
       const by = r.type === 'contested' ? undefined : r.prev_user_id ? names.get(r.prev_user_id) : undefined;
       return [{ type: r.type, wall: units.get(r.unit) ?? '', layerKey: r.layer_key, tier, at: r.at, ...(by && { by }) }];
     }),
-    ...fa.results.map((r): ReplayEvent => ({ type: 'fa', wall: r.wall, layerKey: null, tier: null, at: r.at, name: r.name })),
+    ...fa.results.map((r): ReplayEvent => ({ type: 'fa', wall: shown(r.wall), layerKey: null, tier: null, at: r.at, name: r.name })),
     ...banked.results.flatMap((r): ReplayEvent[] => {
       const tier = tierOf(r.tier);
-      return tier ? [{ type: 'banked', wall: r.wall, layerKey: null, tier, at: r.at }] : [];
+      return tier ? [{ type: 'banked', wall: shown(r.wall), layerKey: null, tier, at: r.at }] : [];
     }),
   ]
     .filter((e) => e.wall) // a layer whose wall or region is gone can't be shown

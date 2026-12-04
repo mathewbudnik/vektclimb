@@ -47,7 +47,7 @@ test.describe('Crew Map', () => {
     await waitForMapReady(page);
     await expect(page.getByRole('radio', { name: 'Crew' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('radiogroup', { name: 'Tier' })).toHaveCount(0);
-    await expect(page.locator('[data-map-header]')).toHaveText('Low Tide holds 2 of 6 sections');
+    await expect(page.locator('[data-map-header]')).toHaveText('Low Tide holds 2 of 6 walls');
     await expect(page.locator('[data-crew-legend] li')).toHaveCount(3);
     await expect(page.locator('[data-area-markers] [data-area-id]')).toHaveCount(6);
   });
@@ -58,7 +58,7 @@ test.describe('Crew Map', () => {
     const b = badge(page, OPEN);
     await expect(b.locator('[data-badge="open"]')).toBeAttached();
     await expect(b.locator('[data-marker-line]')).toHaveText('Open');
-    await expect(b).toHaveAttribute('aria-label', /section, open$/);
+    await expect(b).toHaveAttribute('aria-label', /, open$/);
   });
 
   test('a contested section badge has swords and names its holder', async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe('Crew Map', () => {
     const b = badge(page, ARCH);
     await expect(b.locator('[data-badge="contested"]')).toBeAttached();
     await expect(b.locator('[data-marker-line]')).toHaveText('Low Tide holds, contested');
-    await expect(b).toHaveAttribute('aria-label', 'Arch section, contested, Low Tide and Granite');
+    await expect(b).toHaveAttribute('aria-label', 'Arch, contested, Low Tide and Granite');
     await expect(b).toHaveAttribute('data-badge-state', 'Contested');
   });
 
@@ -91,7 +91,7 @@ test.describe('Crew Map', () => {
     const arch = gym.walls.find((w) => w.name === 'Arch')!;
     const p = (await wallHitPoint(page, arch.id))!;
     await page.mouse.click(p.x, p.y);
-    await expect(page.locator('[data-area-line]')).toHaveText(/^Counts toward the Arch section\.$/);
+    await expect(page.locator('[data-area-line]')).toHaveText(/^Counts toward the Arch\.$/);
     expect(wallsIn(ARCH).length).toBeGreaterThan(0);
   });
 
@@ -165,8 +165,8 @@ test('a section sheet says what it takes, and what it costs', async ({ page }) =
   await waitForMapReady(page);
   await badge(page, ARCH).click();
   const stats = page.locator('[data-gym-sheet] [data-section-stats]');
-  await expect(stats.locator('[data-section-sentence]')).toContainText('2 sends takes Arch.');
-  await expect(stats.locator('[data-section-sentence]')).toContainText('Portside would go to');
+  await expect(stats.locator('[data-section-sentence]')).toContainText('2 sends takes the Arch.');
+  await expect(stats.locator('[data-section-sentence]')).toContainText('The Pearl would go to');
   await expect(stats.locator('[data-section-bar]')).toBeVisible();
 });
 

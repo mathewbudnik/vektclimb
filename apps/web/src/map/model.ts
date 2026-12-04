@@ -1,5 +1,5 @@
 // Pure helpers over the gym payload: tiers, per-wall climbs, label text, view math.
-import type { GymClimb, GymPayload, GymWall, LayerStateDTO, TierName } from '@vekt/shared';
+import { pieceName, plasticName, type GymSlug, type GymClimb, type GymPayload, type GymWall, type LayerStateDTO, type TierName } from '@vekt/shared';
 
 export type { TierName };
 export type Pt = [number, number];
@@ -27,8 +27,12 @@ export function climbsByWall(climbs: GymClimb[]): Map<string, GymClimb[]> {
   return m;
 }
 
+/** The gym payload as the app shows it: every wall under its climbers' name ("Zone 15" → "Comp Wall 15"). Done once, where the payload arrives. */
+export const shownGym = (slug: GymSlug, payload: GymPayload): GymPayload => ({ ...payload, walls: payload.walls.map((w) => ({ ...w, name: pieceName(slug, w.name) })) });
+
 /** Short key for a wall's callout tag: its trailing number ("Zone 14" → "14"), else two letters. */
-export function wallKey(name: string): string {
+export function wallKey(shown: string): string {
+  const name = plasticName(shown);
   const n = /(\d+)\s*$/.exec(name);
   if (n) return n[1]!.padStart(2, '0');
   return name.replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase() || '··';

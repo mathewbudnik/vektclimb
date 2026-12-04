@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { defaultInk, inkHex, type GymPayload } from '@vekt/shared';
+import { defaultInk, inkHex, pieceName, type GymPayload } from '@vekt/shared';
 import { CREW, ME_IN_CREW, blendLayers, layer, mockCrew, mockMap } from './crew.fixture';
 import { areaLayers, crewMapState, mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
 import { waitForMapReady } from './ready';
@@ -100,7 +100,7 @@ test('a wall with nothing at your tier lists its stand-in climbs: Prime counts a
   expect(stand.length).toBeGreaterThan(0);
   await page.locator(`[data-layer="base"] [data-wall-id="${portside.id}"]`).focus();
   await page.keyboard.press('Enter');
-  const sheet = page.getByRole('dialog', { name: 'Portside' });
+  const sheet = page.getByRole('dialog', { name: 'Pearl Portside' });
   await expect(sheet.locator('[data-stand-in]')).toHaveText('No Apex climbs here this set. Prime climbs count as Apex.');
   await expect(sheet.locator('[data-climb-grade]')).toHaveCount(stand.length);
   // Another tier's map is browsing: it lists by the map's tier, with no stand-in line.
@@ -121,9 +121,9 @@ test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s
   const p = await wallPoint(page, wall.id);
   await page.mouse.click(p.x, p.y);
 
-  const sheet = page.getByRole('dialog', { name: wall.name });
+  const sheet = page.getByRole('dialog', { name: pieceName('sst', wall.name) });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: wall.name })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: pieceName('sst', wall.name) })).toBeVisible();
   await expect(sheet.locator('[data-race]')).toContainText(/holds|Nobody holds|^Open\./);
   await expect(sheet).toContainText('Base, this month');
 
@@ -166,12 +166,12 @@ test('a tapped wall shows its climbs in a tile above it, clear of the sheet, at 
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
   const p = (await wallHitPoint(page, wall.id)) ?? (await wallPoint(page, wall.id));
   await page.mouse.click(p.x, p.y);
-  const sheet = page.getByRole('dialog', { name: wall.name });
+  const sheet = page.getByRole('dialog', { name: pieceName('sst', wall.name) });
   await expect(sheet).toBeVisible();
 
   const tile = page.locator('[data-climb-tile]');
   await expect(tile).toBeVisible({ timeout: 6000 });
-  await expect(tile).toContainText(wall.name);
+  await expect(tile).toContainText(pieceName('sst', wall.name));
   await expect(tile.locator('[data-hold-group]').first()).toBeVisible();
   // Inside the map: below the gym name, above the phone sheet or left of the desk panel, and above its wall.
   const t = (await tile.boundingBox())!;
@@ -202,7 +202,7 @@ test('with a wall open at 390, the tile carries the focus line and no floating t
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
   const p = (await wallHitPoint(page, wall.id)) ?? (await wallPoint(page, wall.id));
   await page.mouse.click(p.x, p.y);
-  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
   const tile = page.locator('[data-climb-tile]');
   await expect(tile).toBeVisible({ timeout: 6000 });
   // The wall's state line sits in the tile, under its title.
@@ -220,7 +220,7 @@ test('tapping a wall glides the camera to it and drops the other walls back to 3
   const before = await page.locator('[data-layer="base"] > g').getAttribute('transform');
   const p = await wallPoint(page, wall.id);
   await page.mouse.click(p.x, p.y);
-  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
   // The glide ends in a closer view that frames the wall, in the part of the map the sheet leaves free.
   await expect.poll(() => page.locator('[data-layer="base"] > g').getAttribute('transform')).not.toBe(before);
   await expect
@@ -247,7 +247,7 @@ test('tapping a climb row lights its tick on the wall', async ({ page }) => {
   const wall = bigWall();
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
-  const sheet = page.getByRole('dialog', { name: wall.name });
+  const sheet = page.getByRole('dialog', { name: pieceName('sst', wall.name) });
   await expect(sheet).toBeVisible();
   await expect(page.locator('[data-pin][data-picked]')).toHaveCount(0);
   await sheet.locator('[data-climb-row]').nth(1).click();
@@ -265,7 +265,7 @@ test('reduced motion opens the sheet with no transform animation', async ({ page
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toBeVisible();
   const p = await wallPoint(page, wall.id);
   await page.mouse.click(p.x, p.y);
-  await expect(page.getByRole('dialog', { name: wall.name })).toBeAttached();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeAttached();
 
   // Sample every frame for 400 ms: the sheet and the lifted wall never carry a transform.
   const transforms = await page.evaluate(
@@ -416,7 +416,7 @@ test('a wall sheet says why the walls dimmed, and Try again restores', async ({ 
   await expect(page.locator(WALLS)).not.toHaveAttribute('style', /visibility/, { timeout: 6000 });
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
-  const sheet = page.getByRole('dialog', { name: wall.name });
+  const sheet = page.getByRole('dialog', { name: pieceName('sst', wall.name) });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText(/Can.t reach VEKT/)).toHaveCount(0);
   await page.unroute('**/api/gyms/sst');
@@ -467,7 +467,7 @@ test('first of the month shows every wall open', async ({ page }) => {
   const recent = ['Zone 10', 'Zone 3', 'Starboard', 'Portside'].map((n) => gym.walls.find((w) => w.name === n)!);
   const sets = Object.fromEntries(recent.map((w, i) => [w.id, D(28 + (i % 3))]));
   const core = (id: string, setId: string | null) => gym.climbs.filter((c) => c.wallId === id && c.setId === setId && c.gradeNumeric !== null && c.gradeNumeric >= 3 && c.gradeNumeric <= 4).length;
-  const counts = recent.map((w) => ({ name: w.name, n: core(w.id, w.setId) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1)).slice(0, 3);
+  const counts = recent.map((w) => ({ name: pieceName('sst', w.name), n: core(w.id, w.setId) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : 1)).slice(0, 3);
   expect(counts.length).toBeGreaterThan(0);
 
   await page.clock.install({ time: Date.UTC(2026, 11, 1, 12) });
@@ -482,7 +482,7 @@ test('first of the month shows every wall open', async ({ page }) => {
   await page.getByRole('radio', { name: /Core/ }).click();
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
-  await expect(sheet.getByText('December starts today, so every wall in Core is open. Send any V3 or V4 to take its wall.')).toBeVisible({ timeout: 10_000 });
+  await expect(sheet.getByText('December starts today, so every piece in Core is open. Send any V3 or V4 to take its piece.')).toBeVisible({ timeout: 10_000 });
   await expect(sheet.locator('[data-sheet-view]')).toHaveCSS('opacity', '1'); // the sheet has followed the load-in
   const rows = sheet.locator('[data-new-wall]');
   await expect(rows).toHaveCount(counts.length);
@@ -696,7 +696,7 @@ test('a selected wall turns with the map: its lifted copy stays on the wall', as
   const wall = bigWall();
   await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
   await page.locator('[data-map-viewport]').focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', '90');
@@ -757,7 +757,7 @@ test('a turned map still hovers, selects and lifts its walls', async ({ page }, 
     await expect(page.locator(`[data-layer="base"] [data-zone-of="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
   }
   await page.mouse.click(p!.x, p!.y);
-  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
   await expect(page.locator('[data-layer="lift"] [data-face]').first()).toBeVisible();
 });
@@ -809,9 +809,9 @@ test('the sheet takes focus, gives it back to the wall, and holds the map inert 
   const el = page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`);
   await el.focus();
   await page.keyboard.press('Enter');
-  const sheet = page.getByRole('dialog', { name: wall.name });
+  const sheet = page.getByRole('dialog', { name: pieceName('sst', wall.name) });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: wall.name })).toBeFocused();
+  await expect(sheet.getByRole('heading', { name: pieceName('sst', wall.name) })).toBeFocused();
   const phone = info.project.name === 'mobile';
   await expect(sheet).toHaveAttribute('aria-modal', phone ? 'true' : 'false');
   const region = page.locator('[data-map-region]');
@@ -836,7 +836,7 @@ test('switching walls resets the chip marks', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.locator(`[data-layer="base"] [data-wall-id="${b!.id}"]`).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog', { name: b!.name })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', b!.name) })).toBeVisible();
   await expect(page.locator('[role="dialog"] button[data-state="sent"]')).toHaveCount(0);
 });
 
@@ -866,9 +866,9 @@ test('a wall without a zone renders and opens', async ({ page }) => {
     const p = await wallHitPoint(page, wall.id);
     expect(p, `a point where ${wall.name} is hit`).not.toBeNull();
     await page.mouse.click(p!.x, p!.y);
-    await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: wall.name })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeHidden();
   }
 });
 
@@ -880,7 +880,7 @@ test("tapping a zone opens its wall's sheet", async ({ page }) => {
   const p = await zonePoint(page, wall.id);
   expect(p, 'a point on the zone not covered by a wall').not.toBeNull();
   await page.mouse.click(p!.x, p!.y);
-  await expect(page.getByRole('dialog', { name: wall.name })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
 });
 
@@ -931,7 +931,7 @@ test('no hover emphasis while a wall is selected: the other walls stay muted', a
   }
   const b = bigWall();
   await page.mouse.click(pa!.x, pa!.y);
-  await expect(page.getByRole('dialog', { name: a.name })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: pieceName('sst', a.name) })).toBeVisible();
   // The sheet and pan can cover walls on phones: hover whichever other wall is reachable.
   let pb = null;
   for (const w of [b, ...gym.walls]) {
@@ -1043,7 +1043,7 @@ test('the map opens whole; the Zones button brings up the sheet and its X closes
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
   await expect(sheet).toBeVisible();
-  await page.getByRole('button', { name: 'Close sections' }).click();
+  await page.getByRole('button', { name: 'Close walls' }).click();
   await expect(sheet).toHaveCount(0);
   await page.locator('[data-open-zones]').click();
   await expect(sheet).toBeVisible();
@@ -1073,14 +1073,14 @@ test('the Zones button opens the gym sheet: the sentence, one row per area, in p
   await expect(sheet.getByRole('heading')).toHaveText(gym.gym.name);
   await expect(sheet.locator('[data-month]')).toHaveText(/^Base, [A-Z][a-z]+$/);
   // The Individual Map names no gym holder: how much of the band is held, and nothing else.
-  await expect(sheet.locator('[data-gym-line]')).toHaveText('14 of 25 walls held on this band, 11 open.');
+  await expect(sheet.locator('[data-gym-line]')).toHaveText('14 of 25 pieces held on this band, 11 open.');
   await expect(sheet).not.toContainText('holds');
   await expect(sheet.locator('[data-area-row]')).toHaveCount(regionIds.length);
   const row = (id: string) => sheet.locator(`[data-area-row="${id}"]`);
-  await expect(row(BIG)).toContainText('Zones 6–12');
+  await expect(row(BIG)).toContainText('Hummingbird');
   await expect(row(BIG)).toContainText('5 held, 2 open');
   await expect(row(BIG)).not.toContainText('Ana');
-  await expect(row('sst-r4488')).toContainText('Arch section');
+  await expect(row('sst-r4488')).toContainText('Arch');
   await expect(row('sst-r4488')).not.toContainText('Your crew');
   await expect(row('sst-r4490')).toContainText('open');
   await expect(sheet.locator('[data-holder], [data-tied]')).toHaveCount(0); // no section has a holder here
@@ -1158,8 +1158,8 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   // The sheet swapped: the gym content is gone, the area's is in, and its rows are the area's walls.
   await expect(sheet.locator('[data-sheet-view="gym"]')).toHaveCount(0);
   await expect(sheet.locator('[data-area-row]')).toHaveCount(0);
-  await expect(sheet.getByRole('heading')).toHaveText('Zones 6–12 section, 7 walls');
-  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 walls held on this band, 2 open.');
+  await expect(sheet.getByRole('heading')).toHaveText('Hummingbird, 7 pieces');
+  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 pieces held on this band, 2 open.');
   await expect(sheet.locator('[data-area-wall]')).toHaveCount(wallsIn(BIG).length);
   // The walls outside the area drop to 32 %, the ones inside stay whole.
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('opacity', /^0\.32/);
@@ -1180,7 +1180,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   // All areas: the gym content returns and the camera glides back to the gym framing.
   const inArea = await stageView(page);
   await startRecording(page);
-  await sheet.getByRole('button', { name: 'All sections' }).click();
+  await sheet.getByRole('button', { name: 'All walls' }).click();
   await expect(sheet.locator('[data-sheet-view="gym"]')).toBeVisible();
   await expect(sheet.locator('[data-sheet-view="area"]')).toHaveCount(0);
   await expect.poll(() => stageView(page)).not.toBe(inArea);
@@ -1242,7 +1242,7 @@ test('the wall sheet names the area in its area line, and its race sentence does
   await page.locator(`[data-area-wall="${wallsIn(BIG)[0]!.id}"]`).click();
   const wall = page.getByRole('dialog');
   await expect(wall.locator('[data-race]')).not.toContainText(/Held as part of|pooled/);
-  await expect(wall.locator('[data-race]')).toContainText('Ana holds Zone 6 with 140');
+  await expect(wall.locator('[data-race]')).toContainText('Ana holds Hummingbird 6 with 140');
   await expect(wall.locator('[data-area-line]')).toHaveText(''); // no section line on the Individual Map
 });
 
@@ -1252,11 +1252,11 @@ test('signed out, the gym and area sheets use names only', async ({ page }) => {
   await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const sheet = page.locator('[data-gym-sheet]');
-  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^14 of 25 walls held on this band, 11 open\./);
+  await expect(sheet.locator('[data-gym-line]')).toHaveText(/^14 of 25 pieces held on this band, 11 open\./);
   await expect(sheet).not.toContainText(/\byou(r)?\b/i);
   await expect(page.locator(`[data-area-row="${BIG}"]`)).toContainText('6 held'.slice(0, 0) + '5 held, 2 open');
   await page.locator(`[data-area-row="${BIG}"]`).click();
-  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 walls held on this band, 2 open.');
+  await expect(sheet.locator('[data-area-line]')).toHaveText('5 of 7 pieces held on this band, 2 open.');
   await expect(sheet).not.toContainText(/\byou(r)?\b|holds/i);
 });
 
@@ -1281,7 +1281,7 @@ test('each section gets one badge: holder initials in their ink, the short name,
   for (const m of info) {
     expect(m.family).toMatch(/Chivo/);
     expect(m.name).not.toMatch(/\/| more$/);
-    if (m.id === BIG) expect(m).toMatchObject({ ink: inkHex(defaultInk('cA')), badge: 'held', name: 'Zones 6–12', line: 'Granite holds' });
+    if (m.id === BIG) expect(m).toMatchObject({ ink: inkHex(defaultInk('cA')), badge: 'held', name: 'Hummingbird', line: 'Granite holds' });
     if (m.id === 'sst-r4500') expect(m).toMatchObject({ ink: '#6F00FF', badge: 'held', line: 'Low Tide holds' }); // your crew prints indigo
     if (m.id === 'sst-r4488') expect(m).toMatchObject({ badge: 'contested', name: 'Arch', line: 'Low Tide holds, contested' });
     if (m.id === 'sst-r4490') expect(m).toMatchObject({ ink: null, badge: 'open', line: 'Open' });
@@ -1367,7 +1367,7 @@ test('a territory message on the live socket updates the gym sheet and the area 
   await page.goto('/?view=individual');
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   const line = page.locator('[data-gym-line]');
-  await expect(line).toHaveText('14 of 25 walls held on this band, 11 open.');
+  await expect(line).toHaveText('14 of 25 pieces held on this band, 11 open.');
   const { territoryState } = await import('./areas.fixture');
   const next = territoryState();
   const t = next.territory[0]!;
@@ -1376,7 +1376,7 @@ test('a territory message on the live socket updates the gym sheet and the area 
   big.open -= 2;
   expect(ws).toBeDefined();
   ws!.send(JSON.stringify({ type: 'territory', ...next }));
-  await expect(line).toHaveText('16 of 25 walls held on this band, 9 open.');
+  await expect(line).toHaveText('16 of 25 pieces held on this band, 9 open.');
 });
 
 // ----- final review fixes -----
@@ -1821,7 +1821,7 @@ test.describe('the HUD and the corner tools on a phone', () => {
     await page.goto('/');
     await waitForMapReady(page);
     const boxes = [];
-    for (const name of ['Sections', 'Key', 'Fit']) {
+    for (const name of ['Walls', 'Key', 'Fit']) {
       const button = page.getByRole('button', { name, exact: true });
       await expect(button).toBeVisible();
       const b = (await button.boundingBox())!;
@@ -1847,7 +1847,7 @@ test.describe('the HUD and the corner tools on a phone', () => {
     await page.goto('/');
     await waitForMapReady(page);
     const status = page.locator('[data-map-header]');
-    await expect(status).toHaveText('Low Tide holds 2 of 6 sections');
+    await expect(status).toHaveText('Low Tide holds 2 of 6 walls');
     const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
     expect(fit).toEqual({ w: true, h: true });
     const row = (await status.locator('..').boundingBox())!;
@@ -1878,9 +1878,9 @@ test.describe('the HUD and the corner tools on a phone', () => {
     await page.goto('/');
     await waitForMapReady(page);
     await expect(page.locator('[data-map-hud]')).toBeVisible();
-    await page.getByRole('button', { name: 'Sections', exact: true }).click();
+    await page.getByRole('button', { name: 'Walls', exact: true }).click();
     await expect(page.locator('[data-map-hud]')).not.toBeVisible();
-    await page.getByRole('button', { name: 'Close sections' }).first().click();
+    await page.getByRole('button', { name: 'Close walls' }).first().click();
     await expect(page.locator('[data-map-hud]')).toBeVisible();
   });
 

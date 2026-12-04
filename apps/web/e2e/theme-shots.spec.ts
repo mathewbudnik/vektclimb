@@ -62,7 +62,7 @@ for (const theme of THEMES) {
       await page.locator('[data-sheet-view="area"]').waitFor();
       await page.waitForTimeout(900);
       await shot(page, 'section-sheet', theme);
-      await page.getByRole('button', { name: 'Close sections' }).click();
+      await page.getByRole('button', { name: 'Close walls' }).click();
       await page.getByRole('radio', { name: 'Individual' }).click();
       await page.waitForTimeout(900);
       await shot(page, 'individual-map', theme);

@@ -1,6 +1,6 @@
 // GET /api/me/sessions: the player's ascents at every gym, grouped by (gym, gym-local calendar day) (a "session"),
 // newest first, over the last 12 weeks, plus sends per local week for the last 8 weeks. Derived at read time; nothing stored.
-import { DEFAULT_GYM, LOG_REASONS, holdName, isGymSlug, type PlayerSession, type SessionClimb, type Sessions } from '@vekt/shared';
+import { DEFAULT_GYM, LOG_REASONS, holdName, isGymSlug, pieceName, type PlayerSession, type SessionClimb, type Sessions } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
@@ -62,12 +62,13 @@ sessionsRoutes.get('/', async (c) => {
 
     const scored = r.counts === 1 && (r.hold_until === null || r.hold_until <= now);
     const reasonParsed = LOG_REASONS.find((x) => x === r.reason) ?? null;
+    const wall = pieceName(r.slug, r.wall);
     const climb: SessionClimb = {
       ascentId: r.id,
       at: r.at,
       grade: r.label ?? '',
       hold: r.color ? holdName(r.color) : '',
-      wall: r.wall,
+      wall,
       flash: r.flash === 1,
       scored,
       reason: scored ? null : reasonParsed,
@@ -81,7 +82,7 @@ sessionsRoutes.get('/', async (c) => {
     s.flashes += climb.flash ? 1 : 0;
     s.scored += scored ? 1 : 0;
     s.xp += r.xp;
-    if (!s.walls.includes(r.wall)) s.walls.push(r.wall);
+    if (!s.walls.includes(wall)) s.walls.push(wall);
     s.climbs.push(climb);
   }
 
