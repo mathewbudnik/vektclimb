@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextAttemptDue, reduceCheckIn, shouldApply, stateFrom } from "./checkIn";
+import { canTake, nextAttemptDue, reduceCheckIn, shouldApply, stateFrom, tappedAtFor } from "./checkIn";
 
 const res = (state: "checked_in" | "not_at_gym" | "closed") => ({
   state,
@@ -58,4 +58,29 @@ describe('reduceCheckIn', () => {
   it('a reset (null stored) takes the next state', () => {
     expect(reduceCheckIn(null, 'can_ask', null)).toEqual({ state: 'can_ask', stored: null });
   });
+});
+
+describe("canTake", () => {
+  it("is true today when checked in, with or without a fresh fix", () => {
+    expect(canTake("checked_in", "today", false)).toBe(true);
+    expect(canTake("checked_in", "today", true)).toBe(true);
+  });
+  it("is true today with a fresh fix and no check-in", () =>
+    expect(canTake("not_checked_in", "today", true)).toBe(true));
+  it("is false today with neither a check-in nor a fresh fix", () => {
+    expect(canTake("not_checked_in", "today", false)).toBe(false);
+    expect(canTake("can_ask", "today", false)).toBe(false);
+    expect(canTake("unknown", "today", false)).toBe(false);
+  });
+  it("is false for yesterday, whatever the state", () => {
+    expect(canTake("checked_in", "yesterday", true)).toBe(false);
+    expect(canTake("not_checked_in", "yesterday", true)).toBe(false);
+  });
+});
+
+describe("tappedAtFor", () => {
+  const now = new Date(2026, 11, 3, 15, 30).getTime();
+  it("is now for today", () => expect(tappedAtFor("today", now)).toBe(now));
+  it("is local midnight minus 60 s for yesterday", () =>
+    expect(tappedAtFor("yesterday", now)).toBe(new Date(2026, 11, 3).getTime() - 60_000));
 });

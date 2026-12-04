@@ -1,0 +1,190 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { CheckInRequest, GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import { waitForMapReady } from './ready';
+
+// The check-in line on the map and in the log sheet, and logging an earlier day, against a mocked API.
+const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
+const gym = JSON.parse(fixture) as GymPayload;
+const SST = { latitude: 29.7712244, longitude: -95.3774621 };
+const FAR = { latitude: 30.2672, longitude: -97.7431 };
+const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+/** Signed in at Silver Street. /api/checkin says checked_in for a position within 0.01 degrees of the gym; /api/log marks a send stale when it is from before today. */
+async function mockApi(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
+  const posts: LogRequest[] = [];
+  const checkins: string[] = [];
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
+  await page.route('**/api/me?gym=*', (r) =>
+    json(r, {
+      id: 'u1',
+      displayName: 'Moss Back',
+      birthYear: 1990,
+      profileComplete: true,
+      termsAccepted: true,
+      tier: { tier: 'BASE', provisional: true },
+      kaya: { linked: false },
+      crewId: null,
+      grade: { consistent: null, hardest: null },
+    }),
+  );
+  await page.route('**/api/checkin*', (r) => {
+    const req = r.request();
+    checkins.push(req.method());
+    if (req.method() === 'GET') return json(r, { state: 'not_at_gym', day: '2026-12-03' });
+    const body = req.postDataJSON() as CheckInRequest;
+    const near = Math.abs(body.geo.lat - SST.latitude) < 0.01 && Math.abs(body.geo.lng - SST.longitude) < 0.01;
+    return json(r, { state: near ? 'checked_in' : 'not_at_gym', day: '2026-12-03' });
+  });
+  await page.route('**/api/log', (r) => {
+    const req = r.request().postDataJSON() as LogRequest;
+    posts.push(req);
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const res: LogResponse = {
+      accepted: req.sends.map((s) => {
+        const stale = s.tappedAt < midnight.getTime();
+        return {
+          clientId: s.clientId,
+          ascentId: `a-${s.clientId}`,
+          points: stale ? 0 : 100,
+          kind: 'at' as const,
+          countsForTerritory: !stale,
+          xp: 10,
+          ...(stale ? { reason: 'stale' as const } : {}),
+        };
+      }),
+      rejected: [],
+      tier: { tier: 'BASE', provisional: true },
+    };
+    return json(r, res);
+  });
+  return { posts, checkins };
+}
+
+/** How many times the page asked the phone for a position. */
+const countPositionAsks = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { __asks: number };
+    w.__asks = 0;
+    const real = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+    navigator.geolocation.getCurrentPosition = (ok, fail, opts) => {
+      w.__asks++;
+      real(ok, fail, opts);
+    };
+  });
+const asks = (page: Page) => page.evaluate(() => (window as unknown as { __asks: number }).__asks);
+
+/** The Arch's sheet with its first graded climb marked. */
+async function markOne(page: Page) {
+  await waitForMapReady(page);
+  const wall = gym.walls.find((w) => w.name === 'Arch')!;
+  await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: wall.name });
+  await expect(sheet).toBeVisible();
+  await sheet.locator('button[data-state]:not([aria-label*="ungraded"])').first().click();
+  await expect(sheet.getByRole('button', { name: 'LOG 1' })).toBeEnabled();
+  return sheet;
+}
+
+test.describe('at the gym, location allowed', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+
+  test('"Checked in at Silver Street" on the map and in the log sheet', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+    const sheet = await markOne(page);
+    await expect(sheet.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+  });
+
+  test('checked in, then far away: a logged climb still takes the piece', async ({ page, context }) => {
+    await mockApi(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+    await context.setGeolocation(FAR);
+    const sheet = await markOne(page);
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect(page.locator('[data-payoff-line]')).toHaveText('The Arch is yours');
+    await expect(page.locator('[data-tick-moment]').locator('[data-tick-take]')).toHaveText('The Arch is yours', { timeout: 6000 });
+    await expect(page.locator('[data-tick-moment]').locator('[data-tick-note]')).toHaveCount(0);
+  });
+
+  test('Yesterday: the send is saved and the screen says walls need a same-day check-in', async ({ page }) => {
+    const { posts } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await markOne(page);
+    const today = sheet.locator('[data-log-when="today"]');
+    const yesterday = sheet.locator('[data-log-when="yesterday"]');
+    await expect(today).toHaveAttribute('aria-pressed', 'true');
+    await expect(yesterday).toHaveAttribute('aria-pressed', 'false');
+    await yesterday.click();
+    await expect(yesterday).toHaveAttribute('aria-pressed', 'true');
+    const before = Date.now();
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect(page.locator('[data-payoff-line]')).toHaveCount(0);
+    await expect(sheet.locator('[data-log-result]')).toContainText('1 sent, saved', { timeout: 6000 });
+    await expect(sheet.locator('[data-log-notice]')).toContainText('same-day check-in');
+    expect(posts).toHaveLength(1);
+    const midnight = new Date(before);
+    midnight.setHours(0, 0, 0, 0);
+    expect(posts[0]!.sends[0]!.tappedAt).toBe(midnight.getTime() - 60_000);
+  });
+});
+
+test.describe('at the gym with the rest of the world far away', () => {
+  test.use({ geolocation: FAR, permissions: ['geolocation'] });
+
+  test('location granted far away: "Not checked in"', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-checkin="not_checked_in"]')).toHaveText('Not checked in');
+  });
+});
+
+test.describe('location not asked yet', () => {
+  test('"Not checked in" with a Check in button, and no permission prompt until it is pressed', async ({ page, context }) => {
+    await mockApi(page);
+    await countPositionAsks(page);
+    await context.setGeolocation(SST);
+    await page.goto('/');
+    await waitForMapReady(page);
+    const line = page.locator('[data-checkin="can_ask"]');
+    await expect(line).toContainText('Not checked in');
+    expect(await asks(page)).toBe(0);
+    const button = line.getByRole('button', { name: 'Check in' });
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await context.grantPermissions(['geolocation']);
+    await button.click();
+    await expect(page.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+    expect(await asks(page)).toBe(1);
+  });
+
+  test('no check-in and no position: the map shows no "You took" line before the server answers', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    const sheet = await markOne(page);
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect(sheet.locator('[data-log-result]')).toContainText('1 sent', { timeout: 6000 });
+    await expect(page.locator('[data-payoff-line]')).toHaveCount(0);
+  });
+});
+
+test.describe('location refused', () => {
+  test('says so, in words', async ({ page, context }) => {
+    await mockApi(page);
+    await context.clearPermissions();
+    await page.addInitScript(() => {
+      navigator.permissions.query = () => Promise.resolve({ state: 'denied' } as PermissionStatus);
+    });
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-checkin="location_off"]')).toHaveText('Location is off. Allow it in your browser settings.');
+  });
+});

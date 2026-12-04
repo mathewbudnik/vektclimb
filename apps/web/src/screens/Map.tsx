@@ -39,6 +39,7 @@ import { readMapView, writeMapView } from '../map/mapViewStorage';
 import type { MapView } from '../map/print';
 import { TierSelector } from '../map/TierSelector';
 import { ViewSwitch } from '../map/ViewSwitch';
+import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
@@ -210,6 +211,7 @@ export function MapScreen() {
   }, [toast]);
   // A flush nobody was waiting on (offline, then back online; or a later app open) pays out as a toast too.
   const { lateBounties } = useLogQueue();
+  const { state: checkInState } = useCheckIn();
   useEffect(() => {
     if (!lateBounties) return;
     setToast({ id: -lateBounties.seq, lines: lateBounties.beats.map(beatLine) });
@@ -468,8 +470,13 @@ export function MapScreen() {
               <div className="pointer-events-auto shrink-0">
                 <ViewSwitch view={view} onChange={setView} />
               </div>
-              {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
-              {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId, tier)} />}
+              <div className="flex min-w-0 flex-col gap-0.5">
+                {checkInState !== 'location_off' && view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
+                {checkInState !== 'location_off' && view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId, tier)} />}
+                <div className="pointer-events-auto w-fit max-w-full">
+                  <CheckInStatus />
+                </div>
+              </div>
             </div>
             {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
             {view === 'individual' && (

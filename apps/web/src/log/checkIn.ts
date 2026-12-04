@@ -44,3 +44,17 @@ export function reduceCheckIn(
   if (stored && (res === null || res.day === stored.day)) return { state: 'checked_in', stored };
   return { state: next, stored: null };
 }
+
+export type LogWhen = 'today' | 'yesterday';
+
+/** A log takes territory only for today, and only when the gym has seen the climber (a check-in) or the phone just gave a position. */
+export const canTake = (state: CheckInState, when: LogWhen, hasFreshFix: boolean): boolean =>
+  when === 'today' && (state === 'checked_in' || hasFreshFix);
+
+/** The tap time sent with a log: now, or for yesterday the device's local midnight minus 60 s. */
+export function tappedAtFor(when: LogWhen, now: number): number {
+  if (when === 'today') return now;
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  return midnight.getTime() - 60_000;
+}
