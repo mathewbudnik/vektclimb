@@ -28,6 +28,8 @@ export interface GymConfig {
   outlier: { tierJump: number; holdHours: number };
   resetRemovedPct: number;
   xpPerSend: number;
+  /** XP for taking a piece, and for taking the last piece of a wall (on top of the send's own XP). */
+  captureXp: { piece: number; wall: number };
   /** Weekly bounties (Territory bounties): picks per tier band, XP values, claim cap, sealed draw. */
   bounties: {
     holdPerTier: number;

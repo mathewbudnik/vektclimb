@@ -32,6 +32,10 @@ const OLD_SET_END = NOW - 2 * HOUR;
 let db: DatabaseSync;
 let env: Env;
 let applied: unknown[][];
+/** What the GymRoom stub returns: the diffs of applyAscents, the layers of getState, or a failure. */
+let roomDiffs: unknown[];
+let roomLayers: unknown[];
+let roomFails: boolean;
 let ipSeq = 0;
 
 function seed() {
@@ -70,7 +74,20 @@ beforeEach(() => {
   db = migratedDb();
   seed();
   applied = [];
-  const room = { applyAscents: async (a: unknown[]) => void applied.push(a) };
+  roomDiffs = [];
+  roomLayers = [];
+  roomFails = false;
+  const room = {
+    applyAscents: async (a: unknown[]) => {
+      applied.push(a);
+      if (roomFails) throw new Error('room down');
+      return roomDiffs;
+    },
+    getState: async () => {
+      if (roomFails) throw new Error('room down');
+      return { layers: roomLayers, asOf: NOW, version: 1 };
+    },
+  };
   env = {
     DB: d1(db),
     ENVIRONMENT: 'preview',
@@ -758,5 +775,119 @@ describe('a taken wall nudges the loser\'s push', () => {
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
     expect(waitUntil).not.toHaveBeenCalled();
     expect(sendPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('XP for taking a piece and a wall', () => {
+  const layer = (unit: string, holder: string | null, tier = 'CORE') => ({
+    key: `${unit}:${tier}`, unit, unitKind: 'wall', tier, holder: holder ? { userId: holder, displayName: 'x' } : null,
+    heldPct: 1, contested: false, fading: false, standings: [],
+  });
+  /** A diff that hands `unit` to `holder`. */
+  const takes = (unit: string, holder: string) => ({ key: `${unit}:CORE`, before: null, after: layer(unit, holder), flipped: true });
+  const capture = () => db.prepare("select kind, xp, ref_id from xp_ledger where kind like 'capture%' order by kind").all() as { kind: string; xp: number; ref_id: string }[];
+  const wallOfPieces = () => {
+    db.exec(`insert into regions (id, gym_id, name, wall_ids_json) values ('r1', 'sst', 'Front', '["w1","w2"]')`);
+    db.exec(`update walls set region_id = 'r1'`);
+  };
+
+  it('taking a piece pays 15 on top of the send: xp 25, one capture row', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(25);
+    const a = ascent(r.accepted[0]!.clientId);
+    expect(capture()).toEqual([{ kind: 'capture', xp: 15, ref_id: a.id }]);
+  });
+
+  it('a send that takes nothing pays 10 and writes no capture row', async () => {
+    const me = await player();
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  /** A climb on Cave (w2), whose live set is s3. */
+  const caveClimb = (id: string) =>
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values ('${id}', 's3', 50, 0, 0, 'V1', 1, '#000')`);
+
+  it('taking the last piece of a wall pays 15 + 30: xp 55', async () => {
+    const me = await player();
+    wallOfPieces();
+    caveClimb('cave1');
+    roomDiffs = [takes('w1', me.id), takes('w2', me.id)];
+    roomLayers = [layer('w1', me.id), layer('w2', me.id)];
+    const r = await log(me.cookie, [send('v1'), send('cave1')]);
+    expect(r.accepted.map((a) => a.xp)).toEqual([25, 55]);
+    expect(capture().map((c) => [c.kind, c.xp])).toEqual([['capture', 15], ['capture', 15], ['capture_wall', 30]]);
+  });
+
+  it('a wall with a piece the player does not hold pays no wall bonus', async () => {
+    const me = await player();
+    wallOfPieces();
+    roomDiffs = [takes('w1', me.id)];
+    roomLayers = [layer('w1', me.id), layer('w2', 'someone-else')];
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(25);
+    expect(capture().map((c) => c.kind)).toEqual(['capture']);
+  });
+
+  it('two sends on one piece in a batch: the bonus is on the first only (25 and 10)', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v1'), send('v1b')]);
+    expect(r.accepted.map((a) => a.xp)).toEqual([25, 10]);
+    expect(capture()).toHaveLength(1);
+  });
+
+  it('Review Focus: the same queue posted twice returns 25 again and writes no second row', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const q = [send('v1')];
+    expect((await log(me.cookie, q)).accepted[0]!.xp).toBe(25);
+    expect((await log(me.cookie, q)).accepted[0]!.xp).toBe(25);
+    expect(capture()).toHaveLength(1);
+  });
+
+  it('GymRoom throwing pays the send XP only and the log still succeeds', async () => {
+    const me = await player();
+    roomFails = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it('a diff that flips a piece this request did not send on pays nothing', async () => {
+    const me = await player();
+    roomDiffs = [takes('w2', me.id)];
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it('a diff that hands the piece to someone else pays nothing', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', 'someone-else')];
+    expect((await log(me.cookie, [send('v1')])).accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it('a held send pays no capture XP', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v5')]); // two tiers above a new player: held
+    expect(ascent(r.accepted[0]!.clientId).reason).toBe('held');
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it('a repeat pays nothing even when its piece flips', async () => {
+    const me = await player();
+    await log(me.cookie, [send('v1')]);
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v1', { isRepeat: true })]);
+    expect(r.accepted[0]!.xp).toBe(0);
+    expect(capture()).toEqual([]);
   });
 });

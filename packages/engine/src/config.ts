@@ -32,6 +32,7 @@ export const DEFAULT_CONFIG: GymConfig = {
   outlier: { tierJump: 2, holdHours: 24 },
   resetRemovedPct: 0.5,
   xpPerSend: 10,
+  captureXp: { piece: 15, wall: 30 },
   bounties: {
     holdPerTier: 2,
     climbPerTier: 2,

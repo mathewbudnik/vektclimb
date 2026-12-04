@@ -19,6 +19,8 @@ import {
   type LogRequest,
   type LogResponse,
   type LogSend,
+  type LayerDiff,
+  type LayerStateDTO,
 } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
@@ -112,6 +114,73 @@ export const SEND_XP_SQL = `INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind
     SELECT 1 FROM xp_ledger x JOIN ascents a ON a.id = x.ref_id
     WHERE x.kind = 'send' AND x.user_id = ?2 AND a.climb_id = ?7)`;
 
+/**
+ * Capture XP, once per (kind, ascent). Binds: id, user, gym, xp, kind, ascent id, now. Race-safe like
+ * SEND_XP_SQL: a parallel request that paid the same row makes this a no-op.
+ */
+const CAPTURE_XP_SQL = `INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at)
+  SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+  WHERE NOT EXISTS (SELECT 1 FROM xp_ledger WHERE kind = ?5 AND ref_id = ?6)`;
+
+/**
+ * The XP this request's sends earn for taking territory, by ascent id. Only a piece this request has a
+ * counting, non-repeat, not-held send on can pay: a diff on any other piece (someone else's send, a held
+ * send's later flip) pays nothing. Taking a piece pays `captureXp.piece` on the first such send on it; when
+ * that leaves the player holding every piece of a wall at that tier, `captureXp.wall` on top (once per wall
+ * and tier). A piece with no layer at that tier is open, which is how the territory summary counts it too,
+ * so it blocks the wall bonus.
+ */
+async function payCapture(
+  x: Ctx,
+  ledger: LedgerAscent[],
+  diffs: LayerDiff[],
+  readLayers: () => Promise<{ layers: LayerStateDTO[] }>,
+): Promise<Map<string, number>> {
+  const { db, userId, gym, cfg, now } = x;
+  const paid = new Map<string, number>();
+  const firstOnPiece = new Map<string, string>();
+  for (const l of ledger) {
+    if (l.countsForTerritory && !l.isRepeat && l.holdUntil === null && !firstOnPiece.has(l.wallId)) firstOnPiece.set(l.wallId, l.id);
+  }
+  const taken = diffs.filter((d) => d.flipped && d.after.unitKind === 'wall' && d.after.holder?.userId === userId && firstOnPiece.has(d.after.unit));
+  if (taken.length === 0) return paid;
+
+  const rows: Array<{ xp: number; kind: 'capture' | 'capture_wall'; ascentId: string }> = [];
+  const pieces = new Set<string>();
+  for (const d of taken) {
+    if (pieces.has(d.after.unit)) continue;
+    pieces.add(d.after.unit);
+    rows.push({ xp: cfg.captureXp.piece, kind: 'capture', ascentId: firstOnPiece.get(d.after.unit)! });
+  }
+
+  const { results: regionRows } = await db
+    .prepare('SELECT id, wall_ids_json FROM regions WHERE gym_id = ?')
+    .bind(gym.id)
+    .all<{ id: string; wall_ids_json: string }>();
+  const regions = regionRows.map((r) => ({ id: r.id, wallIds: JSON.parse(r.wall_ids_json) as string[] }));
+  const held = new Set((await readLayers()).layers.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).map((l) => l.key));
+  // The wall bonus rides on the latest of its taken pieces' sends: the one that completed it.
+  const order = new Map(ledger.map((l, i) => [l.id, i]));
+  const walled = new Map<string, string>();
+  for (const d of taken) {
+    const ascentId = firstOnPiece.get(d.after.unit)!;
+    for (const r of regions) {
+      if (!r.wallIds.includes(d.after.unit) || !r.wallIds.every((w) => held.has(`${w}:${d.after.tier}`))) continue;
+      const once = `${r.id}:${d.after.tier}`;
+      const prior = walled.get(once);
+      if (prior === undefined || order.get(ascentId)! > order.get(prior)!) walled.set(once, ascentId);
+    }
+  }
+  for (const ascentId of walled.values()) rows.push({ xp: cfg.captureXp.wall, kind: 'capture_wall', ascentId });
+
+  const insert = db.prepare(CAPTURE_XP_SQL);
+  const results = await db.batch(rows.map((r) => insert.bind(crypto.randomUUID(), userId, gym.id, r.xp, r.kind, r.ascentId, now)));
+  rows.forEach((r, i) => {
+    if (results[i]!.meta.changes > 0) paid.set(r.ascentId, (paid.get(r.ascentId) ?? 0) + r.xp);
+  });
+  return paid;
+}
+
 // ---------- the request ----------
 
 type Ctx = {
@@ -137,7 +206,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     .prepare(
       `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
               a.reason, c.grade_numeric,
-              COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = a.id), 0) AS xp
+              COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
     )
     .bind(...sends.map((s) => s.clientId))
@@ -330,10 +399,20 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const tier = { tier: next.tier, provisional: next.provisional };
 
   // 5. Live state. The ledger is already the truth, so a GymRoom hiccup doesn't fail the log.
+  const gymRoom = x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug));
+  let diffs: LayerDiff[] = [];
   try {
-    await x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug)).applyAscents(ledger, gym.slug);
+    diffs = (await gymRoom.applyAscents(ledger, gym.slug)) ?? [];
   } catch (e) {
     console.error('GymRoom.applyAscents failed', e);
+  }
+
+  // 5a. Taking a piece pays on top of the send. Best effort, like the push nudge: the send is saved.
+  try {
+    const paid = await payCapture(x, ledger, diffs, () => gymRoom.getState(gym.slug));
+    for (const a of accepted) a.xp = (a.xp ?? 0) + (paid.get(a.ascentId) ?? 0);
+  } catch (e) {
+    console.error('capture XP failed', e);
   }
 
   // 5b. Whoever just lost a wall to this player hears now, not at the next cron sweep. The push sweep claims
