@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keepCheckedIn, nextAttemptDue, stateFrom } from "./checkIn";
+import { nextAttemptDue, reduceCheckIn, shouldApply, stateFrom } from "./checkIn";
 
 const res = (state: "checked_in" | "not_at_gym" | "closed") => ({
   state,
@@ -35,42 +35,27 @@ describe("stateFrom", () => {
     expect(stateFrom("granted", null)).toBe("unknown"));
 });
 
-describe("keepCheckedIn", () => {
-  it("keeps checked_in for the same day against a later not_checked_in", () => {
-    expect(
-      keepCheckedIn(
-        { state: "checked_in", day: "2026-12-03" },
-        "not_checked_in",
-        "2026-12-03",
-      ),
-    ).toBe("checked_in");
+describe('shouldApply', () => {
+  it('applies the current generation', () => expect(shouldApply(3, 3)).toBe(true));
+  it('drops a stale generation', () => expect(shouldApply(2, 3)).toBe(false));
+});
+
+describe('reduceCheckIn', () => {
+  const stored = { day: '2026-12-03' };
+  it('a checked_in answer stores its day', () => {
+    expect(reduceCheckIn(null, 'checked_in', res('checked_in'))).toEqual({ state: 'checked_in', stored });
   });
-  it("keeps checked_in against can_ask and unknown the same day", () => {
-    expect(
-      keepCheckedIn(
-        { state: "checked_in", day: "2026-12-03" },
-        "can_ask",
-        "2026-12-03",
-      ),
-    ).toBe("checked_in");
-    expect(
-      keepCheckedIn(
-        { state: "checked_in", day: "2026-12-03" },
-        "unknown",
-        "2026-12-03",
-      ),
-    ).toBe("checked_in");
+  it('survives not_at_gym and closed with the same day', () => {
+    expect(reduceCheckIn(stored, 'not_checked_in', res('not_at_gym')).state).toBe('checked_in');
+    expect(reduceCheckIn(stored, 'not_checked_in', res('closed')).state).toBe('checked_in');
   });
-  it("does not keep it on a new day", () => {
-    expect(
-      keepCheckedIn(
-        { state: "checked_in", day: "2026-12-02" },
-        "not_checked_in",
-        "2026-12-03",
-      ),
-    ).toBe("not_checked_in");
+  it('survives a failed request', () => {
+    expect(reduceCheckIn(stored, 'unknown', null)).toEqual({ state: 'checked_in', stored });
   });
-  it("passes the next state through when nothing is stored", () => {
-    expect(keepCheckedIn(null, "can_ask", "2026-12-03")).toBe("can_ask");
+  it('a response with a different day replaces it', () => {
+    expect(reduceCheckIn(stored, 'not_checked_in', { state: 'not_at_gym', day: '2026-12-04' })).toEqual({ state: 'not_checked_in', stored: null });
+  });
+  it('a reset (null stored) takes the next state', () => {
+    expect(reduceCheckIn(null, 'can_ask', null)).toEqual({ state: 'can_ask', stored: null });
   });
 });

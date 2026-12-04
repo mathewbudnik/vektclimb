@@ -25,19 +25,22 @@ export function stateFrom(
   return res ? "not_checked_in" : "unknown";
 }
 
-/** A checked_in stored for today stays; a later answer never downgrades it. A new day starts fresh. */
-export function keepCheckedIn(
-  stored: { state: CheckInState; day: string } | null,
-  next: CheckInState,
-  today: string,
-): CheckInState {
-  return stored?.state === "checked_in" && stored.day === today
-    ? "checked_in"
-    : next;
-}
+/** A run's result counts only if no gym switch, sign-in change or tap has started a newer generation. */
+export const shouldApply = (runGeneration: number, currentGeneration: number): boolean => runGeneration === currentGeneration;
 
-/** The device's local calendar day, YYYY-MM-DD. */
-export function localDay(now: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+/** What is stored about today's check-in: the gym's own calendar day, as the server reported it. */
+export type StoredCheckIn = { day: string } | null;
+
+/**
+ * Folds one answer into the stored check-in. A checked_in for day D stays until a successful answer
+ * carries another day; not_at_gym, closed and a failed request (res null) never downgrade it.
+ */
+export function reduceCheckIn(
+  stored: StoredCheckIn,
+  next: CheckInState,
+  res: CheckInResponse | null,
+): { state: CheckInState; stored: StoredCheckIn } {
+  if (res?.state === 'checked_in') return { state: 'checked_in', stored: { day: res.day } };
+  if (stored && (res === null || res.day === stored.day)) return { state: 'checked_in', stored };
+  return { state: next, stored: null };
 }

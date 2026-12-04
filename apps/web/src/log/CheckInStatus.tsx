@@ -14,12 +14,13 @@ import {
 import { useGym } from "../gym/GymContext";
 import { useMe } from "../session";
 import {
-  keepCheckedIn,
-  localDay,
   nextAttemptDue,
+  reduceCheckIn,
+  shouldApply,
   stateFrom,
   type CheckInState,
   type LocationPermission,
+  type StoredCheckIn,
 } from "./checkIn";
 import { getFix } from "./useLogQueue";
 
@@ -35,7 +36,7 @@ const CheckInContext = createContext<Ctx>({
 export const useCheckIn = () => useContext(CheckInContext);
 
 async function readAnswer(res: Response): Promise<CheckInResponse | null> {
-  if (!res.ok) return null;
+  if (!res.ok) throw new Error(`/api/checkin → ${res.status}`); // like a network error: the line keeps what it shows
   const [body, api] = await Promise.all([res.json(), schemas()]);
   return api.CheckInResponseSchema.parse(body);
 }
@@ -78,43 +79,42 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
   const signedIn = Boolean(me.data?.profileComplete);
   const [state, setState] = useState<CheckInState>("unknown");
   const lastAttempt = useRef<number | null>(null);
-  const stored = useRef<{ state: CheckInState; day: string } | null>(null);
-  const busy = useRef(false);
-
-  const apply = useCallback((next: CheckInState) => {
-    const today = localDay(new Date());
-    const kept = keepCheckedIn(stored.current, next, today);
-    stored.current = { state: kept, day: today };
-    setState(kept);
-  }, []);
+  const stored = useRef<StoredCheckIn>(null);
+  // Bumped by a gym or sign-in change and by every tap on Check in; an older run's result is dropped.
+  const generation = useRef(0);
 
   const run = useCallback(
     async (forceAsk: boolean) => {
-      if (busy.current) return;
-      busy.current = true;
+      const mine = generation.current;
+      const current = () => shouldApply(mine, generation.current);
+      const apply = (next: CheckInState, answer: CheckInResponse | null) => {
+        const out = reduceCheckIn(stored.current, next, answer);
+        stored.current = out.stored;
+        setState(out.state);
+      };
       try {
         lastAttempt.current = Date.now();
         const permission = await readPermission();
-        let answer: CheckInResponse | null = null;
-        if (
-          permission === "granted" ||
-          (forceAsk && permission !== "unsupported" && permission !== "denied")
-        ) {
+        if (!current()) return;
+        if (permission === 'granted' || (forceAsk && permission === 'prompt')) {
           const fix = await getFix();
-          if (fix) answer = await postCheckIn(slug, fix);
+          if (!current()) return;
+          const answer = fix ? await postCheckIn(slug, fix) : null;
+          if (!current()) return;
           // A refused or failed prompt: learn the permission afresh.
-          apply(stateFrom(fix ? "granted" : await readPermission(), answer));
+          const after = fix ? 'granted' : await readPermission();
+          if (!current()) return;
+          apply(stateFrom(after, answer), answer);
           return;
         }
-        answer = await getCheckIn(slug);
-        apply(stateFrom(permission, answer));
+        const answer = await getCheckIn(slug);
+        if (!current()) return;
+        apply(stateFrom(permission, answer), answer);
       } catch {
         // Offline or a bad answer: keep what is shown and try again at the next trigger.
-      } finally {
-        busy.current = false;
       }
     },
-    [slug, apply],
+    [slug],
   );
 
   const attempt = useCallback(() => {
@@ -124,10 +124,12 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
 
   // A new gym or sign-in starts over; the stored check-in belonged to the other gym.
   useEffect(() => {
+    generation.current += 1;
     stored.current = null;
     lastAttempt.current = null;
     setState("unknown");
     attempt();
+  // Deliberately keyed on slug and signedIn only: `attempt` changes with them, and listing it would also reset on its own identity changes.
   }, [slug, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -139,7 +141,9 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
   }, [attempt]);
 
   const ask = useCallback(() => {
-    if (signedIn) void run(true);
+    if (!signedIn) return;
+    generation.current += 1;
+    void run(true);
   }, [signedIn, run]);
 
   const value = useMemo(
