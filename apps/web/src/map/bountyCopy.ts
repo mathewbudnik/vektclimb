@@ -5,7 +5,7 @@ import type { Bounty, ClimbScoutDTO, GymWall } from '@vekt/shared';
 /** One reward the server paid for a send, as the tick moment plays it. */
 export type BountyBeat = { kind: 'full' | 'share'; xp: number; sealed: boolean };
 
-export const holdLine = (b: Bounty): string => `Hold this at Monday's close: +${b.rewardXp}`;
+export const holdLine = (b: Bounty): string => `Hold this at Wednesday's close: +${b.rewardXp}`;
 
 /** A climb row's flag. Sealed shows no number until you have claimed it; once the full reward is gone, the share is what is left. */
 export function climbFlag(b: Bounty): string {
@@ -28,4 +28,7 @@ export const beatLine = (b: BountyBeat): string => {
   return `${before}${xp}${after}`;
 };
 
+/** "Held 3 wall pieces +30": the weekly pay for what you still held at the close. */
+export const weekHeldLine = (held: { pieces: number; xp: number } | undefined): string | null =>
+  held && held.pieces > 0 ? `Held ${held.pieces} wall ${held.pieces === 1 ? 'piece' : 'pieces'} +${held.xp}` : null;
 export const weekBountyLine = (bountyXp: number | undefined): string | null => (bountyXp && bountyXp > 0 ? `Bounties +${bountyXp}` : null);

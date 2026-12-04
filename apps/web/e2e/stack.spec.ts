@@ -217,6 +217,53 @@ test('the week result shows once, Continue posts seen and reveals the board', as
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('the week result says what holding paid, in rows under the rank and XP slabs', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await serve(page, true, () =>
+    board({ floor: 3, me: { floor: 3, maxFloor: 3, rank: 6 }, lastResult: { fromFloor: 2, toFloor: 3, rank: 2, veks: 340, result: 'up', podiums: [{ place: 1, area: 'Arch', xp: 30 }], held: { pieces: 3, xp: 30 }, bountyXp: 40 } }),
+  );
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto('/stack');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('[data-week-move]')).toHaveText(/Gold\s*Platinum/);
+    await expect(dialog.locator('[data-week-rays]')).toBeVisible();
+    await expect(dialog.locator('[data-week-slabs]')).toContainText('340');
+    await expect(dialog.locator('[data-week-held]')).toHaveText('Held 3 wall pieces +30');
+    await expect(dialog.locator('[data-week-paid] li')).toHaveCount(3);
+    const y = async (t: string) => (await dialog.getByText(t).boundingBox())!.y;
+    expect(await y('Held 3 wall pieces +30')).toBeGreaterThan(await y('340 XP'));
+    await expect(dialog.getByRole('button', { name: 'Continue' })).toBeInViewport();
+    await page.waitForTimeout(1500); // the crest lands and the XP finishes counting
+    await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-up-${scheme}-${info.project.name}.png` });
+  }
+  // Mid-burst, for the record: the shards are out and the count is running.
+  await page.goto('/stack');
+  await expect(page.getByRole('dialog').locator('[data-week-rays]')).toBeVisible();
+  await page.waitForTimeout(420);
+  await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-up-burst-${info.project.name}.png` });
+  expect(errors).toEqual([]);
+});
+
+test('the week result stays quiet for a drop and fits a small phone', async ({ page }, info) => {
+  await serve(page, true, () => board({ lastResult: { fromFloor: 3, toFloor: 2, rank: 28, veks: 40, result: 'down', podiums: [], held: { pieces: 1, xp: 10 } } }));
+  await page.goto('/stack');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('You dropped to Gold');
+  await expect(dialog.locator('[data-week-rays]')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/week-result-down-${info.project.name}.png` });
+  if (info.project.name !== 'mobile') return;
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/stack');
+  await expect(dialog.getByRole('button', { name: 'Continue' })).toBeInViewport();
+  await expect(dialog.locator('[data-week-held]')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'docs/screenshots/step5-2026-12-04/week-result-down-320.png' });
+});
+
 test('the week result says stayed and dropped', async ({ page }) => {
   await serve(page, true, () => board({ lastResult: { fromFloor: 3, toFloor: 2, rank: 28, veks: 40, result: 'down', podiums: [] } }));
   await page.goto('/stack');

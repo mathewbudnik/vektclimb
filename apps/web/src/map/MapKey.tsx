@@ -60,10 +60,10 @@ function SwatchArt({ kind }: { kind: Swatch }) {
 export const KEY_LINES: Record<MapView, { swatch: Swatch; title: string; text: string }[]> = {
   individual: [
     { swatch: 'ink', title: 'Wall ink', text: 'who holds that piece of wall' },
-    { swatch: 'dots', title: 'Darker dots', text: 'held more strongly; it thins as the holder fades' },
+    { swatch: 'dots', title: 'Darker dots', text: 'the holder has more of the points on that piece' },
     { swatch: 'swords', title: 'Two inks and swords', text: 'someone is within one send of taking it' },
     { swatch: 'citron', title: 'Yellow', text: "what you've selected" },
-    { swatch: 'trophy', title: 'Trophy bounty', text: 'hold the wall at Monday\'s close for extra XP' },
+    { swatch: 'trophy', title: 'Trophy bounty', text: 'hold the wall at Wednesday\'s close for extra XP' },
     { swatch: 'flash', title: 'Lightning bounty', text: 'send the marked climb for extra XP' },
   ],
   crew: [

@@ -2,6 +2,41 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_LEAGUE, closeGroup, countdown, dealGroups, moves, rank, weekOf } from '../src';
 
 describe('league', () => {
+  describe('the week ends on Wednesday night (owner, 2026-12-02)', () => {
+    const tz = 'America/Chicago';
+    const chi = (y: number, m: number, d: number, h = 0) => Date.UTC(y, m - 1, d, h + 6); // CST is UTC-6
+    it('runs Thursday 00:00 to Thursday 00:00 from 10 December 2026', () => {
+      expect(weekOf(chi(2026, 12, 16, 23), tz)).toEqual({ start: chi(2026, 12, 10), endsAt: chi(2026, 12, 17) }); // Wednesday 23:00
+      expect(weekOf(chi(2026, 12, 17), tz)).toEqual({ start: chi(2026, 12, 17), endsAt: chi(2026, 12, 24) }); // Thursday 00:00
+    });
+    it('keeps a Monday week from before the change as it was', () => {
+      for (const start of [chi(2026, 11, 16), chi(2026, 11, 23)]) {
+        expect(weekOf(start, tz)).toEqual({ start, endsAt: start + 7 * 86_400_000 });
+        expect(weekOf(start + 7 * 86_400_000 - 1, tz).start).toBe(start);
+      }
+    });
+    it('joins the two with one bridge week, Monday 30 November to Thursday 10 December', () => {
+      const bridge = { start: chi(2026, 11, 30), endsAt: chi(2026, 12, 10) };
+      expect(weekOf(chi(2026, 11, 30), tz)).toEqual(bridge);
+      expect(weekOf(chi(2026, 12, 4, 12), tz)).toEqual(bridge);
+      expect(weekOf(bridge.endsAt - 1, tz)).toEqual(bridge);
+    });
+    it('leaves no gap and no overlap across the change', () => {
+      let w = weekOf(chi(2026, 11, 10), tz);
+      for (let i = 0; i < 8; i++) {
+        const next = weekOf(w.endsAt, tz);
+        expect(next.start).toBe(w.endsAt);
+        expect(weekOf(w.start - 1, tz).endsAt).toBe(w.start);
+        w = next;
+      }
+    });
+    it('is a full week across a clock change', () => {
+      const w = weekOf(Date.UTC(2027, 2, 14, 12), tz); // Sunday 14 March 2027, the day the clocks go forward
+      expect(w.endsAt - w.start).toBe(7 * 86_400_000 - 3_600_000);
+      expect(weekOf(w.endsAt, tz).start).toBe(w.endsAt);
+    });
+  });
+
   it('weekOf starts at gym-local Monday midnight', () => {
     const w = weekOf(Date.UTC(2026, 10, 18, 18), 'America/Chicago'); // Wed 18 Nov, 12:00 CST
     expect(w.start).toBe(Date.UTC(2026, 10, 16, 6)); // Mon 16 Nov 00:00 CST

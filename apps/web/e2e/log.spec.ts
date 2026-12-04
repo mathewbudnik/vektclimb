@@ -817,12 +817,12 @@ test.describe('bounties', () => {
     await expect(page.locator('[data-bounties-row]')).toContainText('2 this week');
     await expect(page.locator('[data-bounty-row]')).toHaveCount(2);
     await expect(page.locator('[data-bounty-flag]')).toHaveText('Sealed');
-    await expect(page.locator('[data-bounties-list]')).toContainText("Hold this at Monday's close: +40");
+    await expect(page.locator('[data-bounties-list]')).toContainText("Hold this at Wednesday's close: +40");
     await page.locator('[data-bounty-row]').first().click();
 
     // Wall sheet: the hold line and the climb row's flag.
     const sheet = page.getByRole('dialog', { name: arch.name });
-    await expect(sheet.locator('[data-bounty-hold]')).toHaveText("Hold this at Monday's close: +40");
+    await expect(sheet.locator('[data-bounty-hold]')).toHaveText("Hold this at Wednesday's close: +40");
     await expect(sheet.locator(`[data-climb="${target.id}"] [data-climb-bounty]`)).toHaveText('Sealed');
     expect(await sheet.innerText()).not.toMatch(/Bounty \+/);
     await page.screenshot({ path: test.info().outputPath('bounty-sheet.png') });

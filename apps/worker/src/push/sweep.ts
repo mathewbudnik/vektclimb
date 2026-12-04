@@ -125,7 +125,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   const already = new Set(sentRows.map((r) => r.item_id));
   const timeZone = player.timezone ?? FALLBACK_TIME_ZONE;
   const quiet = player.push_quiet === 1 && isQuiet(now, timeZone);
-  // Weeks close at Monday 00:00, always inside quiet hours, so a league result waits (unrecorded) for 08:00
+  // Weeks close at Thursday 00:00 (Wednesday night), always inside quiet hours, so a league result waits (unrecorded) for 08:00
   // instead of being skipped. Every other kind that comes due in quiet hours is skipped (spec).
   const unsent = items.filter((i) => !already.has(sentKey(i)) && !(quiet && i.kind === 'league_week'));
   if (unsent.length === 0) return 0;

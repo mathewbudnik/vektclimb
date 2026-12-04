@@ -188,7 +188,7 @@ describe('league route', () => {
     const u = await player('Ada');
     row(u.id, LAST_MON, 0);
     xp(u.id, 10, LAST_MON + DAY);
-    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => { throw new Error('room down'); }, podiumAt: async () => [] });
+    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => { throw new Error('room down'); }, podiumAt: async () => [], heldAt: async () => [] });
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
     expect(err).toHaveBeenCalled();
@@ -205,7 +205,7 @@ describe('league route', () => {
     xp(u.id, 10, LAST_MON + DAY);
     f.db.exec('drop table bounties');
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => [], holdBountiesAt: async () => [] });
+    (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => [], heldAt: async () => [], holdBountiesAt: async () => [] });
     await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
     err.mockRestore();
     expect(f.db.prepare('select result from league_members where week_start = ? and user_id = ?').get(LAST_MON, u.id)).not.toEqual({ result: null });
@@ -228,7 +228,7 @@ describe('league route', () => {
         values ('${BOUNTY}', 'sst', ${LAST_MON}, 'CORE', 'hold', 'h1', 'w1', 40, 0, ${LAST_MON})`);
     }
     const room = (holdBountiesAt: () => Promise<unknown>) => {
-      (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => [], holdBountiesAt });
+      (f.env.GYM_ROOM as unknown as { get: () => unknown }).get = () => ({ getState: async () => ({ layers: [] }), podiumAt: async () => [], heldAt: async () => [], holdBountiesAt });
     };
 
     it('lands before the league close, so it changes who goes up', async () => {
@@ -279,6 +279,7 @@ describe('league route', () => {
     (f.env.GYM_ROOM as unknown as { get: (n: string) => unknown }).get = (n: string) => ({
       getState: async () => ({ layers: [] }),
       podiumAt: async () => { if (n === 'sst') throw new Error('room down'); return []; },
+      heldAt: async () => [],
     });
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);

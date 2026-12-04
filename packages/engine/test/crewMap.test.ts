@@ -39,8 +39,10 @@ type Setup = {
   prev?: Map<string, string>;
   now?: number;
   timeZone?: string;
+  cfg?: typeof cfg;
 };
-const build = ({ ascents, regions, wallList, side = {}, prev = new Map(), now = NOW, timeZone = 'UTC' }: Setup) => {
+const build = ({ ascents, regions, wallList, side = {}, prev = new Map(), now = NOW, timeZone = 'UTC', cfg: c = cfg }: Setup) => {
+  const cfg = c;
   const walls: Wall[] = wallList ?? regions.flatMap((r) => r.wallIds.map((id) => ({ id, regionId: r.id })));
   const climbs = climbsFor(walls.map((w) => w.id));
   const turfStartAt = { s1: 0 };
@@ -82,11 +84,11 @@ describe('crewMap scoring', () => {
     expect(utc.section('s1').standings[0]!.repeat).toBeCloseTo(30 * (1 + 1 + 0.7 + 0.5));
   });
 
-  it('a repeat is scaled by the fade multiplier on that wall and tier', () => {
+  it('a repeat is scaled by the fade multiplier on that wall and tier, for a gym that sets a fade', () => {
     // the repeat 6 days ago is the last activity, so the wall's fade has been running for ~2 days
     const first = NOW - 10 * 24 * H;
     const rep = NOW - 6 * 24 * H;
-    const { section, layers } = build({ ascents: [send('u', 'w1', 'CORE', 0, first), send('u', 'w1', 'CORE', 0, rep, { isRepeat: true })], regions: one });
+    const { section, layers } = build({ ascents: [send('u', 'w1', 'CORE', 0, first), send('u', 'w1', 'CORE', 0, rep, { isRepeat: true })], regions: one, cfg: { ...cfg, fadePerDay: 0.1 } });
     const m = layers.get('w1:CORE')!.standings[0]!.multiplier;
     expect(m).toBeLessThan(1);
     expect(section('s1').standings[0]!.repeat).toBeCloseTo(30 * m);

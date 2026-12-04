@@ -20,7 +20,7 @@ export const DEFAULT_CONFIG: GymConfig = {
   ],
   points: { atTier: 100, flash: 120, stretch: 130, warmup: 25, warmupCapPerWall: 2 },
   shieldHours: 96,
-  fadePerDay: 0.1,
+  fadePerDay: 0, // a capture lasts until the wall is stripped (owner, 2026-12-02)
   contestedWithinPoints: 100,
   contestedWindowHours: 48,
   crew: { repeatShare: 0.3, repeatTaper: [1, 1, 0.7, 0.5, 0.35], repeatRefreshDays: 7 },
@@ -32,6 +32,8 @@ export const DEFAULT_CONFIG: GymConfig = {
   outlier: { tierJump: 2, holdHours: 24 },
   resetRemovedPct: 0.5,
   xpPerSend: 10,
+  xpPerHeldPiece: 10,
+  comebackAfterDays: 21,
   bounties: {
     holdPerTier: 2,
     climbPerTier: 2,

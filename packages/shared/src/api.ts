@@ -321,6 +321,8 @@ export const LeagueBoardSchema = z.object({
       podiums: z.array(z.object({ place: z.union([z.literal(1), z.literal(2), z.literal(3)]), area: z.string(), xp: z.number().int() })),
       /** Hold-bounty XP paid at that week's close. */
       bountyXp: z.number().int().optional(),
+      /** Wall pieces you held at that week's close, and what holding them paid. */
+      held: z.object({ pieces: z.number().int(), xp: z.number().int() }).optional(),
     })
     .nullable(),
 });
@@ -565,6 +567,8 @@ export const InboxItemSchema = z.object({
   wall: z.string().optional(),
   /** Where a tap opens: the wall that was taken, the league, or the gym's map. Absent when the list is the place. */
   href: z.string().optional(),
+  /** A lost wall piece you can still take back: the words on its button. The tap goes to `href`. */
+  cta: z.string().optional(),
 });
 /** `unread`: items newer than the player's last POST /api/me/inbox/seen. */
 export const InboxSchema = z.object({ items: z.array(InboxItemSchema), unread: z.number().int().min(0) });

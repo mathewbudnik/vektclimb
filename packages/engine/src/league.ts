@@ -3,7 +3,12 @@ import { localMidnight, partsIn } from './territory';
 
 const HOUR = 3_600_000;
 
-/** The league week holding `now`: gym-local Monday 00:00 to the next Monday 00:00. */
+/**
+ * The week holding `now`, for Divisions and territory alike: gym-local Thursday 00:00 to the next, so it
+ * ends on Wednesday night, before the Thursday strip (owner, 2026-12-02). Weeks before the change ran
+ * Monday to Monday and still do, so a stored Monday start reads back as the week it was. One bridge week
+ * joins them: Monday 30 November 2026 to Thursday 10 December.
+ */
 export function weekOf(now: number, timeZone: string): { start: number; endsAt: number } {
   let zone = timeZone;
   try {
@@ -11,9 +16,12 @@ export function weekOf(now: number, timeZone: string): { start: number; endsAt: 
   } catch {
     zone = 'UTC';
   }
+  const bridge = { start: localMidnight(2026, 11, 30, zone), endsAt: localMidnight(2026, 12, 10, zone) };
+  if (now >= bridge.start && now < bridge.endsAt) return bridge;
   const { y, m, d } = partsIn(now, zone);
   const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = Sunday
-  const back = (dow + 6) % 7;
+  const firstDay = now < bridge.start ? 1 : 4; // Monday before the change, Thursday after
+  const back = (dow + 7 - firstDay) % 7;
   return { start: localMidnight(y, m, d - back, zone), endsAt: localMidnight(y, m, d - back + 7, zone) };
 }
 

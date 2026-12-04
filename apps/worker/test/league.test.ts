@@ -132,3 +132,61 @@ describe('ensureWeek podium payout', () => {
     expect(t.rows(LAST_MON).map((r) => r.final_veks)).toEqual([40, 50]);
   });
 });
+
+describe('ensureWeek hold pay (owner, 2026-12-02: holding pays weekly points)', () => {
+  const seedWeek = () => {
+    const t = setup(['u1', 'u2']);
+    for (const u of ['u1', 'u2']) t.row(u, LAST_MON, 0);
+    t.xp('u1', 40, LAST_MON + DAY);
+    t.xp('u2', 30, LAST_MON + DAY);
+    return t;
+  };
+  const piece = (userId: string, wallId: string) => ({ userId, wallId, tier: 'CORE' as const });
+  const ledger = (t: ReturnType<typeof setup>) =>
+    t.f.db.prepare("select id, user_id, xp, kind, ref_id, created_at from xp_ledger where kind = 'hold' order by id").all() as Record<string, unknown>[];
+
+  it('each piece held at the close pays 10 XP in the closing week, before ranking', async () => {
+    const t = seedWeek();
+    const seen: number[] = [];
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async (endsAt) => (seen.push(endsAt), [piece('u2', 'w1'), piece('u2', 'w2')]));
+    expect(seen).toEqual([THIS_MON]);
+    const ref = `hold:sst:${LAST_MON}:w1:CORE`;
+    expect(ledger(t)[0]).toEqual({ id: `${ref}:u2`, user_id: 'u2', xp: 10, kind: 'hold', ref_id: ref, created_at: THIS_MON - 1 });
+    expect(t.rows(LAST_MON).map((r) => [r.user_id, r.final_rank, r.final_veks])).toEqual([['u1', 2, 40], ['u2', 1, 50]]);
+  });
+
+  it('run twice or in parallel, a piece is paid once; a game character is never paid', async () => {
+    const t = seedWeek();
+    const held = async () => [piece('u1', 'w1'), piece('char-sst-base-1', 'w2')];
+    await Promise.all([ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held), ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held)]);
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held);
+    expect(ledger(t).map((r) => r.user_id)).toEqual(['u1']);
+  });
+
+  it('a throw leaves the week open, and the next tick pays and closes it', async () => {
+    const t = seedWeek();
+    await expect(ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    expect(t.rows(LAST_MON).every((r) => r.result === null)).toBe(true);
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async () => [piece('u1', 'w1')]);
+    expect(t.rows(LAST_MON).map((r) => r.final_veks)).toEqual([50, 30]);
+  });
+});
+
+describe('ensureWeek across the change to a Wednesday-night close', () => {
+  const BRIDGE = Date.UTC(2026, 10, 30, 6); // Mon 30 Nov 00:00 CST: the last Monday start
+  const THU_10 = Date.UTC(2026, 11, 10, 6); // Thu 10 Dec 00:00 CST: the bridge week ends, Thursday weeks begin
+
+  it('the week that opened Monday 30 November stays open through Wednesday 9 December, then closes once', async () => {
+    const t = setup(['u1']);
+    t.row('u1', BRIDGE, 0);
+    t.xp('u1', 40, BRIDGE + DAY);
+    t.xp('u1', 10, BRIDGE + 8 * DAY); // Tuesday 8 December still counts in it
+    await ensureWeek(t.db, 'sst', THU_10 - HOUR);
+    expect(t.rows(BRIDGE)).toMatchObject([{ user_id: 'u1', result: null }]);
+    const seen: number[] = [];
+    await ensureWeek(t.db, 'sst', THU_10 + HOUR, undefined, async (endsAt) => (seen.push(endsAt), []));
+    expect(seen).toEqual([THU_10]);
+    expect(t.rows(BRIDGE)).toMatchObject([{ user_id: 'u1', final_veks: 50 }]);
+    expect(t.rows(THU_10).map((r) => r.user_id)).toEqual(['u1']); // carried into the first Thursday week
+  });
+});

@@ -34,6 +34,8 @@ type Ctx = {
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** A wall piece and the climber holding it at one tier. */
+export type HeldPiece = { userId: string; wallId: string; tier: Tier };
 /** One climber's weekly section-podium pay: `place` and `xp` come from `sectionPodium`. */
 export type PodiumPayout = { userId: string; regionId: string; tier: Tier; place: 1 | 2 | 3; xp: number };
 
@@ -661,6 +663,22 @@ export class GymRoom extends DurableObject<Env> {
         }
       }
       return out.sort((a, b) => cmp(a.bountyId, b.bountyId) || cmp(a.userId, b.userId));
+    });
+  }
+
+  /**
+   * Every wall piece a real climber held when the week closed at `endsAt`, one row per piece and tier: what the
+   * weekly hold pay reads. A game character's piece pays nobody. Reads only; only sets live now are seen.
+   */
+  heldAt(endsAt: number, slug?: string): Promise<HeldPiece[]> {
+    return this.serial(async () => {
+      await this.bind(slug);
+      await this.load();
+      const { scored } = await this.standingsAt(endsAt);
+      return [...scored.values()]
+        .filter((l) => l.holder && !isCharacterId(l.holder))
+        .map((l) => ({ userId: l.holder!, wallId: l.unit, tier: l.tier }))
+        .sort((a, b) => cmp(a.wallId, b.wallId) || cmp(a.tier, b.tier));
     });
   }
 

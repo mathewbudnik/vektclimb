@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, type Tier } from '@vekt/engine';
 import { GAME_CHARACTERS, isCharacterId, type GameCharacter, type LayerStateDTO } from '@vekt/shared';
 import { ensureBounties } from '../src/bounties';
-import { MAX_PIECES, MAX_SENDS_PER_PIECE, SEND_EVERY_MS, decideSends, runCharacters, type CharClimb, type CharSend } from '../src/characters';
+import { LEFT_ALONE_MS, MAX_PIECES, MAX_SENDS_PER_PIECE, SEND_EVERY_MS, decideSends, runCharacters, type CharClimb, type CharSend } from '../src/characters';
 import { GymRoom } from '../src/gym-room';
 import { inboxItems } from '../src/inbox/items';
 import { ensureWeek } from '../src/league';
@@ -20,8 +20,8 @@ const ORIGIN = 'http://localhost';
 
 // ---------- the rulebook ----------
 
-const layer = (wall: string, tier: Tier, holder: string | null, live = 0, fading = false): LayerStateDTO => ({
-  key: `${wall}:${tier}`, unit: wall, unitKind: 'wall', tier, heldPct: 1, contested: false, fading,
+const layer = (wall: string, tier: Tier, holder: string | null, live = 0): LayerStateDTO => ({
+  key: `${wall}:${tier}`, unit: wall, unitKind: 'wall', tier, heldPct: 1, contested: false, fading: false,
   holder: holder ? { userId: holder, displayName: holder } : null,
   standings: holder ? [{ userId: holder, displayName: holder, live }] : [],
 });
@@ -37,7 +37,10 @@ const base = {
   now: T0,
   active: {},
   sendPoints: 100,
+  holderSentAt: {} as Record<string, number>,
 };
+/** The real holder of w2 last sent there eight days ago: left alone. */
+const left = { 'w2:BASE': T0 - 8 * DAY };
 const sent = (wall: string, climbId: string, at = T0 - 30 * HOUR, who = 'char-x-1'): CharSend => ({
   characterId: who, wallId: wall, setId: `set-${wall}`, climbId, tier: 'BASE', effectiveAt: at, live: true,
 });
@@ -52,33 +55,40 @@ describe('decideSends', () => {
     expect(wallsPicked({ climbs: [climb('c1', 'w1'), climb('c3', 'w3')] })).toEqual(['w1']);
   });
 
-  it('an open piece beats a fading one, but a home fading piece beats an open piece elsewhere', () => {
-    const fading = layer('w2', 'BASE', 'real', 90, true);
-    expect(wallsPicked({ layers: [fading] })).toEqual(['w2']); // home, fading, 100 > 90
-    expect(wallsPicked({ layers: [fading], climbs: [climb('c1', 'w1'), climb('c2', 'w2')], roster: [ch('char-x-1', 'BASE', 'Arch')] })).toEqual(['w1']); // home open first
+  it('an open piece beats one left alone, but a home piece left alone beats an open piece elsewhere', () => {
+    const held = layer('w2', 'BASE', 'real', 90);
+    expect(wallsPicked({ layers: [held], holderSentAt: left })).toEqual(['w2']); // home, left alone, 100 > 90
+    expect(wallsPicked({ layers: [held], holderSentAt: left, climbs: [climb('c1', 'w1'), climb('c2', 'w2')], roster: [ch('char-x-1', 'BASE', 'Arch')] })).toEqual(['w1']); // home open first
   });
 
-  it('only takes a fading piece the send puts strictly ahead of (a tie is not enough)', () => {
-    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 100, true)], climbs: [climb('c2', 'w2')] })).toEqual([]);
-    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 99.9, true)], climbs: [climb('c2', 'w2')] })).toEqual(['w2']);
-    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50, false)], climbs: [climb('c2', 'w2')] })).toEqual([]); // not fading
+  it('only takes a piece left alone that the send puts strictly ahead of (a tie is not enough)', () => {
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 100)], holderSentAt: left, climbs: [climb('c2', 'w2')] })).toEqual([]);
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 99.9)], holderSentAt: left, climbs: [climb('c2', 'w2')] })).toEqual(['w2']);
+  });
+
+  it('a holder who sent on the piece within a week keeps it, however few points they have', () => {
+    const c = [climb('c2', 'w2')];
+    expect(LEFT_ALONE_MS).toBe(7 * DAY);
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], holderSentAt: { 'w2:BASE': T0 - 7 * DAY + 1 }, climbs: c })).toEqual([]);
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], holderSentAt: { 'w2:BASE': T0 - 7 * DAY }, climbs: c })).toEqual(['w2']);
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], climbs: c })).toEqual([]); // no record of the holder's send: left as it is
   });
 
   it('never targets a piece another character holds', () => {
-    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'char-y-1', 50, true)], climbs: [climb('c2', 'w2')] })).toEqual([]);
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'char-y-1', 50)], holderSentAt: left, climbs: [climb('c2', 'w2')] })).toEqual([]);
   });
 
   it('never has more than two sends on one piece', () => {
     const two = [sent('w2', 'c2'), sent('w2', 'c9')];
     expect(MAX_SENDS_PER_PIECE).toBe(2);
-    expect(wallsPicked({ sends: two, layers: [layer('w2', 'BASE', 'real', 10, true)], climbs: [climb('c2', 'w2'), climb('c8', 'w2')] })).toEqual([]);
+    expect(wallsPicked({ sends: two, layers: [layer('w2', 'BASE', 'real', 10)], holderSentAt: left, climbs: [climb('c2', 'w2'), climb('c8', 'w2')] })).toEqual([]);
   });
 
-  it('a second send on a piece is 200 points: it beats a fading 150 but not a fading 200', () => {
+  it('a second send on a piece is 200 points: it beats 150 left alone but not 200', () => {
     const one = [sent('w2', 'c9')];
     const c = [climb('c2', 'w2')];
-    expect(wallsPicked({ sends: one, layers: [layer('w2', 'BASE', 'real', 150, true)], climbs: c })).toEqual(['w2']);
-    expect(wallsPicked({ sends: one, layers: [layer('w2', 'BASE', 'real', 200, true)], climbs: c })).toEqual([]);
+    expect(wallsPicked({ sends: one, layers: [layer('w2', 'BASE', 'real', 150)], holderSentAt: left, climbs: c })).toEqual(['w2']);
+    expect(wallsPicked({ sends: one, layers: [layer('w2', 'BASE', 'real', 200)], holderSentAt: left, climbs: c })).toEqual([]);
   });
 
   it('skips a climb it has already sent', () => {
@@ -157,14 +167,14 @@ function addWalls(names: string[]) {
 }
 
 /** A real player's counting BASE send; the room takes it up through applyAscents. */
-async function realSend(user: string, wall: string, climbId: string, at = Date.now() - HOUR) {
+async function realSend(user: string, wall: string, climbId: string, at = Date.now() - HOUR, isFlash = false) {
   const id = `r${++seq}`;
   db.prepare(
     `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tier_at_send, logged_at, effective_at, geo_status, hold_until, counts_for_territory)
-     values (?, ?, ?, ?, ?, ?, 'sst', 'vekt', 0, 0, 'BASE', ?, ?, 'verified', null, 1)`,
-  ).run(id, `c-${id}`, user, climbId, `s-${wall}`, `w-${wall}`, at, at);
+     values (?, ?, ?, ?, ?, ?, 'sst', 'vekt', ?, 0, 'BASE', ?, ?, 'verified', null, 1)`,
+  ).run(id, `c-${id}`, user, climbId, `s-${wall}`, `w-${wall}`, isFlash ? 1 : 0, at, at);
   return r.applyAscents([
-    { id, userId: user, climbId, wallId: `w-${wall}`, setId: `s-${wall}`, tierAtSend: 'BASE', isFlash: false, isRepeat: false, effectiveAt: at, countsForTerritory: true },
+    { id, userId: user, climbId, wallId: `w-${wall}`, setId: `s-${wall}`, tierAtSend: 'BASE', isFlash, isRepeat: false, effectiveAt: at, countsForTerritory: true },
   ]);
 }
 
@@ -191,7 +201,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('game characters', () => {
-  it('take and lose: a character takes an open piece, a climber takes it with two sends, the character wins it back as the climber fades', async () => {
+  it('take and lose: a character takes an open piece, a climber takes it with one flash, and the character wins it back once the climber has left it alone for a week', async () => {
     addWalls(['Arch']);
     setCharacters(true);
     await tick(T0);
@@ -199,22 +209,58 @@ describe('game characters', () => {
     expect(await layerOf('Arch')).toMatchObject({ holder: { userId: 'char-sst-base-1', displayName: 'Pebble', character: true } });
     expect(db.prepare('select display_name, is_character, show_name from players where id = ?').get('char-sst-base-1')).toEqual({ display_name: 'Pebble', is_character: 1, show_name: 1 });
 
-    await realSend('ua', 'Arch', 'Arch-1');
-    expect((await layerOf('Arch'))!.holder!.userId).toBe('ua'); // 100 alone does not take it
-    await realSend('ua', 'Arch', 'Arch-2');
-    expect((await layerOf('Arch'))!.holder!.userId).toBe('ua');
+    await realSend('ua', 'Arch', 'Arch-1', T0 - HOUR, true);
+    expect((await layerOf('Arch'))!.holder!.userId).toBe('ua'); // a flash is 120 against 100
 
-    await tick(T0 + 2 * DAY); // inside the shield: Ada has not faded, so nothing moves
+    await tick(T0 + 6 * DAY); // Ada sent here within the week: nothing moves, and her 120 has not faded
     expect(charSends()).toHaveLength(1);
+    expect((await layerOf('Arch'))!.standings[0]).toMatchObject({ userId: 'ua', live: 120 });
 
-    await tick(T0 + 5 * DAY); // past the 96 hour shield: Ada is at about 180 and the character's second send makes 200
+    await tick(T0 + 8 * DAY); // left alone for a week: the character's second send makes 200
     await r.rebuild();
     expect(charSends()).toHaveLength(2);
     expect(await layerOf('Arch')).toMatchObject({ holder: { userId: 'char-sst-base-1', character: true } });
     expect(db.prepare("select user_id, prev_user_id from layer_events where type = 'lost' and user_id = 'ua'").all()).toEqual([{ user_id: 'ua', prev_user_id: 'char-sst-base-1' }]);
 
-    const [item] = (await inboxItems(env.DB, 'ua', { since: 0, now: T0 + 5 * DAY, selectedGym: 'sst', leagueGyms: 'selected', limit: 10 })).filter((i) => i.kind === 'wall_taken');
+    const [item] = (await inboxItems(env.DB, 'ua', { since: 0, now: T0 + 8 * DAY, selectedGym: 'sst', leagueGyms: 'selected', limit: 10 })).filter((i) => i.kind === 'wall_taken');
     expect(item!.title).toContain('Pebble (game character) took');
+  });
+
+  it('re-sending the same climb does not keep a character off: only a new climb counts as coming back', async () => {
+    addWalls(['Arch']);
+    setCharacters(true);
+    await tick(T0);
+    await realSend('ua', 'Arch', 'Arch-1', T0 - HOUR, true);
+    // A repeat five days on, stored the way the log route stores one.
+    db.prepare(
+      `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tier_at_send, logged_at, effective_at, geo_status, hold_until, counts_for_territory)
+       values ('rep1', 'c-rep1', 'ua', 'Arch-1', 's-Arch', 'w-Arch', 'sst', 'vekt', 0, 1, 'BASE', ?, ?, 'verified', null, 1)`,
+    ).run(T0 + 5 * DAY, T0 + 5 * DAY);
+    await tick(T0 + 8 * DAY);
+    await r.rebuild();
+    expect(charSends()).toHaveLength(2);
+    expect((await layerOf('Arch'))!.holder!.userId).toBe('char-sst-base-1');
+  });
+
+  it('a piece held with two sends is safe: weeks on, the character has not taken it back and nothing has faded', async () => {
+    addWalls(['Arch']);
+    setCharacters(true);
+    await tick(T0);
+    await realSend('ua', 'Arch', 'Arch-1', T0 - HOUR);
+    await realSend('ua', 'Arch', 'Arch-2', T0 - HOUR);
+    for (const d of [8, 16, 30]) await tick(T0 + d * DAY);
+    expect(charSends()).toHaveLength(1);
+    expect((await layerOf('Arch'))!.standings[0]).toMatchObject({ userId: 'ua', live: 200 });
+  });
+
+  it('hold pay reads only real holders: a character\'s piece is left out', async () => {
+    addWalls(['Arch', 'Geo', 'Slab', 'Cave']); // the three BASE characters take the first three
+    setCharacters(true);
+    await tick(T0);
+    await realSend('ua', 'Cave', 'Cave-1', T0 - HOUR);
+    expect((await r.getState()).layers.filter((l) => l.holder?.character)).toHaveLength(3);
+    expect(await r.heldAt(T0 + DAY)).toEqual([{ userId: 'ua', wallId: 'w-Cave', tier: 'BASE' }]);
+    expect(await r.heldAt(T0 - 2 * HOUR)).toEqual([]); // as at the close: a send from then on is left out
   });
 
   it('a character never lands in the ascents table', async () => {
@@ -312,6 +358,89 @@ describe('game characters', () => {
     expect((await publicPlayers(env.DB, ['char-sst-base-1'])).get('char-sst-base-1')).toMatchObject({ name: 'Pebble', character: true });
     expect((await publicNames(env.DB, ['char-sst-base-1'])).get('char-sst-base-1')).toBe('Pebble (game character)');
     expect((await publicPlayers(env.DB, ['ua'])).get('ua')!.character).toBeUndefined();
+  });
+});
+
+describe('a climber against a game character, through the real routes', () => {
+  it('POST /api/log takes the piece, /state labels the character, and after the climber leaves it alone for a week the inbox says who took it', async () => {
+    addWalls(['Arch']);
+    setCharacters(true);
+    // Open every day and placed where the phone is, so the sends count for territory.
+    const all = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, ['00:00', '23:59']]));
+    db.prepare('update gyms set lat = ?, lng = ?, open_hours_json = ? where id = ?').run(29.7712244, -95.3774621, JSON.stringify(all), 'sst');
+    Object.assign(env, { ENVIRONMENT: 'preview', KAYA_IMPORT_ENABLED: 'false', BETTER_AUTH_SECRET: 's'.repeat(64), PREVIEW_LOGIN_KEY: 'a'.repeat(32) });
+    await tick(T0);
+    expect((await layerOf('Arch'))!.holder!.userId).toBe('char-sst-base-1');
+
+    const call = (method: 'GET' | 'POST', path: string, body?: unknown, cookie?: string) =>
+      app.request(`${ORIGIN}${path}`, { method, headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': `10.9.0.${++seq}`, ...(cookie ? { cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }, env);
+    const login = await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name: 'Real' });
+    const cookie = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    expect((await call('POST', '/api/me/profile', { displayName: 'Real', birthYear: 1990 }, cookie)).status).toBe(200);
+    const { id: me } = db.prepare("select id from players where display_name = 'Real'").get() as { id: string };
+
+    const sendOf = (climbId: string) => ({ clientId: crypto.randomUUID(), climbId, isFlash: true, isRepeat: false, tappedAt: Date.now() - 60_000, geo: { lat: 29.7712244, lng: -95.3774621, accuracy: 20 } });
+    const res = await call('POST', '/api/log', { gym: 'sst', sends: [sendOf('Arch-2')] }, cookie); // one flash: 120 against the character's 100
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { accepted: { countsForTerritory: boolean; reason?: string }[]; rejected: unknown[] };
+    expect(body.rejected).toEqual([]);
+    expect(body.accepted.map((a) => [a.countsForTerritory, a.reason ?? null])).toEqual([[true, null]]);
+
+    // The public state: the climber holds it, and the character below them is still labelled.
+    const state = (await (await call('GET', '/api/gyms/sst/state')).json()) as { layers: LayerStateDTO[] };
+    const arch = state.layers.find((l) => l.key === 'w-Arch:BASE')!;
+    expect(arch.holder!.userId).toBe(me);
+    expect(arch.standings.find((x) => x.userId === 'char-sst-base-1')).toMatchObject({ displayName: 'Pebble', character: true, live: 100 });
+    // A character has nothing to be told and nothing to be paid.
+    expect(db.prepare("select count(*) as n from xp_ledger where user_id like 'char-%'").get()).toEqual({ n: 0 });
+
+    await tick(T0 + 8 * DAY); // the climber has left the piece alone for a week
+    await r.rebuild();
+    expect((await layerOf('Arch'))!.holder!.userId).toBe('char-sst-base-1');
+    // A session lasts a week, so the climber signs in again (the same name is the same player).
+    const again = (await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name: 'Real' })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const inbox = (await (await call('GET', '/api/me/inbox?gym=sst', undefined, again)).json()) as { items: { kind: string; title: string; detail: string; cta?: string; href?: string }[] };
+    const lost = inbox.items.filter((i) => i.kind === 'wall_taken');
+    expect(lost.map((i) => i.title)).toEqual([expect.stringContaining('Pebble (game character) took')]);
+    // The lost-wall report: 120 against the character's 200, so one more send takes it back, and the row opens the piece.
+    expect(lost[0]).toMatchObject({ detail: '1 more send takes it back', cta: 'Take it back', href: '/?gym=sst&wall=w-Arch' });
+
+    // Taking it back through the log route: the same row now says so and offers nothing more.
+    vi.setSystemTime(T0 + 8 * DAY + HOUR);
+    expect((await call('POST', '/api/log', { gym: 'sst', sends: [{ ...sendOf('Arch-3'), isFlash: false }] }, again)).status).toBe(200);
+    expect((await layerOf('Arch'))!.holder!.userId).toBe(me);
+    const after = (await (await call('GET', '/api/me/inbox?gym=sst', undefined, again)).json()) as typeof inbox;
+    const row = after.items.find((i) => i.kind === 'wall_taken')!;
+    expect(row.detail).toBe('You took it back');
+    expect(row.cta).toBeUndefined();
+  });
+});
+
+describe('a comeback send, through the real routes', () => {
+  it('re-logging a climb three weeks on counts once for the piece; before that, and after it, a re-log adds nothing', async () => {
+    addWalls(['Arch']);
+    const all = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, ['00:00', '23:59']]));
+    db.prepare('update gyms set lat = ?, lng = ?, open_hours_json = ? where id = ?').run(29.7712244, -95.3774621, JSON.stringify(all), 'sst');
+    Object.assign(env, { ENVIRONMENT: 'preview', KAYA_IMPORT_ENABLED: 'false', BETTER_AUTH_SECRET: 's'.repeat(64), PREVIEW_LOGIN_KEY: 'a'.repeat(32) });
+    const call = (method: 'GET' | 'POST', path: string, body?: unknown, cookie?: string) =>
+      app.request(`${ORIGIN}${path}`, { method, headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': `10.9.1.${++seq}`, ...(cookie ? { cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }, env);
+    const signIn = async () => (await call('POST', '/api/auth/preview', { key: 'a'.repeat(32), name: 'Real' })).headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    expect((await call('POST', '/api/me/profile', { displayName: 'Real', birthYear: 1990 }, await signIn())).status).toBe(200);
+    const logArch1 = async () => {
+      const res = await call('POST', '/api/log', { gym: 'sst', sends: [{ clientId: crypto.randomUUID(), climbId: 'Arch-1', isFlash: false, isRepeat: false, tappedAt: Date.now() - 60_000, geo: { lat: 29.7712244, lng: -95.3774621, accuracy: 20 } }] }, await signIn());
+      expect(res.status).toBe(200);
+      await r.rebuild();
+      return (await layerOf('Arch'))!.standings[0]!.live;
+    };
+    expect(await logArch1()).toBe(100);
+    vi.setSystemTime(T0 + 20 * DAY);
+    expect(await logArch1()).toBe(100); // not three weeks yet
+    vi.setSystemTime(T0 + 22 * DAY);
+    expect(await logArch1()).toBe(200); // the comeback
+    vi.setSystemTime(T0 + 50 * DAY);
+    expect(await logArch1()).toBe(200); // only once
+    // A re-send pays no XP: the ledger has the first send only.
+    expect(db.prepare("select count(*) as n from xp_ledger where kind = 'send'").get()).toEqual({ n: 1 });
   });
 });
 

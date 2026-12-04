@@ -17,6 +17,8 @@ export type ScoredSend = {
   setId: string;
   tier: Tier; // the ascent's tierAtSend
   kind: 'first' | 'repeat';
+  /** A comeback send: the one re-send of a climb that counts again, three weeks or more after the first. Scored as a first send, never a flash. */
+  comeback?: true;
   /** first: sendPoints after the warm-up cap; repeat: 0 */
   points: number;
   /** repeat: the points this user's first send of the climb scored; first: same as points */
@@ -60,26 +62,39 @@ export function scoreSends(args: {
   };
 
   const firstPointsByClimb = new Map<string, number>(); // user|climb|set -> what the first send scored
+  const firstAt = new Map<string, number>(); // user|climb|set -> when that first send was
+  const cameBack = new Set<string>(); // user|climb|set whose one comeback send is spent
   const warmups = new Map<string, number>();
   const sends: ScoredSend[] = [];
+
+  /** A counted send's points, after the warm-up cap. */
+  const score = (a: Ascent, c: Climb, isFlash: boolean): number => {
+    const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, isFlash, cfg, standInFor(c.wallId, c.setId, a.tierAtSend));
+    if (kind !== 'warmup') return points;
+    const wk = `${a.userId}|${c.wallId}|${c.setId}`;
+    const n = warmups.get(wk) ?? 0;
+    warmups.set(wk, n + 1);
+    return n >= cfg.points.warmupCapPerWall ? 0 : points;
+  };
 
   for (const a of eligible) {
     const c = climbById.get(a.climbId)!;
     const dupKey = `${a.userId}|${c.id}|${c.setId}`;
     const base = { ascent: a, wallId: c.wallId, setId: c.setId, tier: a.tierAtSend, at: activityAt(a, c.setId) };
     if (a.isRepeat || firstPointsByClimb.has(dupKey)) {
+      const first = firstAt.get(dupKey);
+      if (first !== undefined && !cameBack.has(dupKey) && base.at - first >= cfg.comebackAfterDays * DAY_MS) {
+        cameBack.add(dupKey);
+        const pts = score(a, c, false);
+        sends.push({ ...base, kind: 'first', comeback: true, points: pts, firstPoints: firstPointsByClimb.get(dupKey) ?? 0 });
+        continue;
+      }
       sends.push({ ...base, kind: 'repeat', points: 0, firstPoints: firstPointsByClimb.get(dupKey) ?? 0 });
       continue;
     }
-    const { points, kind } = sendPoints(tierForGrade(c.grade, cfg), a.tierAtSend, a.isFlash, cfg, standInFor(c.wallId, c.setId, a.tierAtSend));
-    let pts = points;
-    if (kind === 'warmup') {
-      const wk = `${a.userId}|${c.wallId}|${c.setId}`;
-      const n = warmups.get(wk) ?? 0;
-      warmups.set(wk, n + 1);
-      if (n >= cfg.points.warmupCapPerWall) pts = 0;
-    }
+    const pts = score(a, c, a.isFlash);
     firstPointsByClimb.set(dupKey, pts);
+    firstAt.set(dupKey, base.at);
     sends.push({ ...base, kind: 'first', points: pts, firstPoints: pts });
   }
   return sends;

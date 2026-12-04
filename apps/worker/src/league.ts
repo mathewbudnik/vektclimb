@@ -1,12 +1,14 @@
 // Divisions league storage (spec 2026-11-25): floors live in league_members, scores are summed live
 // from xp_ledger. ensureWeek closes finished weeks, opens the current one and adds mid-week joins.
 // Every write is INSERT OR IGNORE or `WHERE result IS NULL`, so parallel or repeated calls agree.
-import type { PodiumPayout } from './gym-room';
+import type { HeldPiece, PodiumPayout } from './gym-room';
 import { isCharacterId } from '@vekt/shared';
 import { DEFAULT_CONFIG, closeGroup, dealGroups, leagueOf, weekOf, type GymConfig, type LeagueConfig } from '@vekt/engine';
 
 export type Score = { veks: number; sends: number; reachedAt: number };
 export type PodiumsFn = (weekStart: number, endsAt: number) => Promise<PodiumPayout[]>;
+/** Who held each wall piece when the week closed (GymRoom.heldAt). */
+export type HeldFn = (endsAt: number) => Promise<HeldPiece[]>;
 type Row = { user_id: string; week_start: number; floor: number; group_no: number; result: 'up' | 'stay' | 'down' | null; final_veks: number | null };
 
 export async function gymLeague(db: D1Database, gymId: string) {
@@ -35,7 +37,8 @@ export async function standings(db: D1Database, gymId: string, start: number, en
 const after = (r: Pick<Row, 'floor' | 'result'>) => r.floor + (r.result === 'up' ? 1 : r.result === 'down' ? -1 : 0);
 
 /** Write results for every group of a finished week that still has open rows. */
-async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: string, L: LeagueConfig, podiums?: PodiumsFn) {
+async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: string, cfg: GymConfig, podiums?: PodiumsFn, held?: HeldFn) {
+  const L = leagueOf(cfg);
   const { endsAt } = weekOf(weekStart, tz);
   const { results: rows } = await db
     .prepare('SELECT user_id, floor, group_no FROM league_members WHERE gym_id = ? AND week_start = ? AND result IS NULL')
@@ -54,6 +57,20 @@ async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: s
           return db
             .prepare("INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'podium', ?, ?)")
             .bind(`${ref}:${p.userId}`, p.userId, gymId, p.xp, ref, endsAt - 1);
+        }),
+      );
+    }
+  }
+  // Hold pay (owner, 2026-12-02): each piece held at the close pays its holder, in the closing week like the podiums.
+  if (held) {
+    const pieces = (await held(endsAt)).filter((p) => !isCharacterId(p.userId));
+    if (pieces.length) {
+      await db.batch(
+        pieces.map((p) => {
+          const ref = `hold:${gymId}:${weekStart}:${p.wallId}:${p.tier}`;
+          return db
+            .prepare("INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'hold', ?, ?)")
+            .bind(`${ref}:${p.userId}`, p.userId, gymId, cfg.xpPerHeldPiece, ref, endsAt - 1);
         }),
       );
     }
@@ -91,7 +108,7 @@ async function lastFloor(db: D1Database, gymId: string, userId: string, before: 
 }
 
 /** Roll the league forward to the week holding `now`. Safe to call on every read. */
-export async function ensureWeek(db: D1Database, gymId: string, now: number, podiums?: PodiumsFn): Promise<void> {
+export async function ensureWeek(db: D1Database, gymId: string, now: number, podiums?: PodiumsFn, held?: HeldFn): Promise<void> {
   const g = await gymLeague(db, gymId);
   if (!g) return;
   const { tz, L } = g;
@@ -102,7 +119,7 @@ export async function ensureWeek(db: D1Database, gymId: string, now: number, pod
     .prepare('SELECT DISTINCT week_start FROM league_members WHERE gym_id = ? AND week_start < ? AND result IS NULL ORDER BY week_start')
     .bind(gymId, cur.start)
     .all<{ week_start: number }>();
-  for (const w of open) await closeWeek(db, gymId, w.week_start, tz, L, podiums);
+  for (const w of open) await closeWeek(db, gymId, w.week_start, tz, g.cfg, podiums, held);
 
   // 2. Open this week from last week's rows, leaving out anyone with 0 veks in each of their last
   //    `inactiveWeeks` weeks (they keep their floor and come back on their next vek).

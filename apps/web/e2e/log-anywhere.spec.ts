@@ -100,6 +100,31 @@ test.describe('Log from anywhere', () => {
     });
   }
 
+  test('the lost-wall report: Take it back opens that piece’s sheet, ready to log', async ({ page }, info) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    const lost = piece('Zone 15');
+    await page.route('**/api/me/inbox?gym=*', (r) =>
+      json(r, {
+        unread: 1,
+        items: [{ id: 'lost:1', kind: 'wall_taken', at: Date.now() - 3_600_000, title: `Pebble (game character) took ${pieceName('sst', 'Zone 15')}`, detail: '1 more send takes it back', href: `/?gym=sst&wall=${lost.id}`, cta: 'Take it back' }],
+      }),
+    );
+    await page.route('**/api/me/inbox/seen', (r) => json(r, { ok: true }));
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/inbox');
+      await page.locator('[data-inbox-cta]').click();
+      const sheet = page.getByRole('dialog', { name: pieceName('sst', 'Zone 15') });
+      await expect(sheet).toBeVisible();
+      await expect(sheet.locator('[data-climbs] button').first()).toBeVisible(); // climbs to log, one tap away
+      await expect(page).toHaveURL((u) => u.pathname === '/');
+      await page.waitForTimeout(700); // the camera settles on the piece
+      await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/take-it-back-opens-piece-${scheme}-${info.project.name}.png` });
+    }
+    expect(errors).toEqual([]);
+  });
+
   test('the tab bar’s Log steps aside while a piece’s sheet is open, and marks survive', async ({ page }) => {
     const errors = watchErrors(page);
     await mockApi(page);

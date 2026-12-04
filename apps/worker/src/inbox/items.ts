@@ -4,6 +4,7 @@
 // Lost walls, new sets, crew sends and bounty payouts span every gym; league weeks follow `leagueGyms`;
 // "bounties are up" is the home gym only.
 import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, pieceName, theIfNamed, type InboxItem } from '@vekt/shared';
+import { weekOf, type Tier } from '@vekt/engine';
 import { namesSeenBy } from '../names';
 import { unitNames } from '../routes/crew';
 
@@ -15,7 +16,7 @@ const DAY_MS = 86_400_000;
 const MORNING_MS = 8 * 3_600_000;
 
 /** An inbox item plus what the push sweep needs: its gym, the lost unit (wall_taken only) and whether someone took it. */
-export type SourcedItem = InboxItem & { gymSlug: string; wallId: string | null; hasTaker: boolean };
+export type SourcedItem = InboxItem & { gymSlug: string; wallId: string | null; hasTaker: boolean; tier?: Tier };
 
 export type InboxOptions = {
   since: number;
@@ -38,7 +39,7 @@ const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
 type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
 type SetRow = { id: string; wall: string; at: number; open: number; slug: string };
-type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null; slug: string };
+type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null; slug: string; tz: string };
 type SendRow = { id: string; who_id: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
 type PaidRow = { week_start: number; slug: string; xp: number; n: number; wall_id: string; at: number };
 type UpRow = { week_start: number; slug: string; n: number };
@@ -81,7 +82,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
     // A week row closes 7 days after it starts; only rows closed inside the window count.
     db
       .prepare(
-        `SELECT lm.week_start, lm.floor, lm.result, lm.final_rank, g.slug AS slug
+        `SELECT lm.week_start, lm.floor, lm.result, lm.final_rank, g.slug AS slug, g.timezone AS tz
          FROM league_members lm JOIN gyms g ON g.id = lm.gym_id
          WHERE (?1 = 'all' OR g.slug = ?2) AND lm.user_id = ?3 AND lm.result IS NOT NULL AND lm.week_start + ?4 > ?5
          ORDER BY lm.week_start DESC LIMIT ?6`,
@@ -154,6 +155,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         gymSlug: r.slug,
         wallId: r.unit,
         hasTaker: r.prev_user_id != null,
+        ...(tier.success ? { tier: tier.data } : {}),
       }];
     }),
     ...sets.results.map((r): SourcedItem => ({
@@ -171,7 +173,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
       return {
         id: `league:${r.week_start}`,
         kind: 'league_week',
-        at: r.week_start + 7 * DAY_MS,
+        at: weekOf(r.week_start, r.tz).endsAt, // not always 7 days on: clock changes, and the one bridge week
         title: `${r.final_rank ? `Week ended: you finished ${ordinal(r.final_rank)}` : 'Week ended'}${atGym(r.slug, selectedGym)}`,
         detail: r.result === 'up' ? `Promoted to ${to}` : r.result === 'down' ? `Moved down to ${to}` : `Stayed in ${to}`,
         gymSlug: r.slug,

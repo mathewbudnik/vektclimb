@@ -15,14 +15,20 @@ const asc = (id: string, userId: string, c: Climb, tier: Tier, at: number, o: Pa
 });
 const walls: Wall[] = [{ id: 'A', regionId: 'R' }, { id: 'B', regionId: 'R' }];
 const core = [1, 2, 3, 4, 5].map((i) => climb(`c${i}`, 'A', 3));
-const run = (ascents: Ascent[], now = T0 + H, climbs: Climb[] = core, turf: Record<string, number | null> = {}) =>
-  scoreLayers({ ascents, climbs, walls, cfg, now, turfStartAt: turf });
+const run = (ascents: Ascent[], now = T0 + H, climbs: Climb[] = core, turf: Record<string, number | null> = {}, c = cfg) =>
+  scoreLayers({ ascents, climbs, walls, cfg: c, now, turfStartAt: turf });
+/** The fade is off by default (a capture lasts until the strip); a gym's config can still set one. */
+const fades = { ...cfg, fadePerDay: 0.1 };
+const runFading = (ascents: Ascent[], now: number) => run(ascents, now, core, {}, fades);
 
 describe('fadeMultiplier', () => {
-  it('shield then linear fade to 0', () => {
-    expect(fadeMultiplier(T0, T0 + 96 * H, cfg)).toBe(1);
-    expect(fadeMultiplier(T0, T0 + 96 * H + 2 * D, cfg)).toBeCloseTo(0.8);
-    expect(fadeMultiplier(T0, T0 + 96 * H + 12 * D, cfg)).toBe(0);
+  it('shield then linear fade to 0, for a gym that sets a fade', () => {
+    expect(fadeMultiplier(T0, T0 + 96 * H, fades)).toBe(1);
+    expect(fadeMultiplier(T0, T0 + 96 * H + 2 * D, fades)).toBeCloseTo(0.8);
+    expect(fadeMultiplier(T0, T0 + 96 * H + 12 * D, fades)).toBe(0);
+  });
+  it('by default a capture never fades', () => {
+    expect(fadeMultiplier(T0, T0 + 400 * D, cfg)).toBe(1);
   });
 });
 
@@ -64,8 +70,8 @@ describe('scoreLayers', () => {
   it('a repeat resets the shield', () => {
     const a = asc('1', 'u', core[0], 'CORE', T0);
     const r = asc('2', 'u', core[0], 'CORE', T0 + 5 * D, { isRepeat: true });
-    expect(run([a], T0 + 7 * D).get('A:CORE')!.standings[0].multiplier).toBeLessThan(1);
-    const s = run([a, r], T0 + 7 * D).get('A:CORE')!.standings[0];
+    expect(runFading([a], T0 + 7 * D).get('A:CORE')!.standings[0].multiplier).toBeLessThan(1);
+    const s = runFading([a, r], T0 + 7 * D).get('A:CORE')!.standings[0];
     expect(s.multiplier).toBe(1);
     expect(s.raw).toBe(100);
   });
@@ -123,7 +129,7 @@ describe('scoreLayers', () => {
   });
 
   it('zero-live layer has no holder and heldPct 0', () => {
-    const l = run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 96 * H + 20 * D).get('A:CORE')!;
+    const l = runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 96 * H + 20 * D).get('A:CORE')!;
     expect(l.holder).toBeNull();
     expect(l.heldPct).toBe(0);
     expect(l.contested).toBe(false);
@@ -206,8 +212,15 @@ describe('scoreLayers', () => {
   });
 
   it('fading flag set after shield', () => {
-    expect(run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 100 * H).get('A:CORE')!.fading).toBe(true);
-    expect(run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * H).get('A:CORE')!.fading).toBe(false);
+    expect(runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 100 * H).get('A:CORE')!.fading).toBe(true);
+    expect(runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * H).get('A:CORE')!.fading).toBe(false);
+  });
+
+  it('a capture lasts until the strip: months on, the holder still holds at full points', () => {
+    const l = run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * D).get('A:CORE')!;
+    expect(l.holder).toBe('u');
+    expect(l.standings[0]!.live).toBe(100);
+    expect(l.fading).toBe(false);
   });
 });
 
@@ -250,5 +263,42 @@ describe('scoreSends', () => {
       climbs: core, cfg, turfStartAt: {},
     });
     expect(sends.map((s) => [s.kind, s.points, s.firstPoints])).toEqual([['first', 120, 120], ['repeat', 0, 120]]);
+  });
+});
+
+describe('comeback sends (owner, 2026-12-02): after three weeks, one re-send of a climb counts again', () => {
+  const first = asc('1', 'u', core[0], 'CORE', T0, { isFlash: true });
+  const again = (id: string, at: number) => asc(id, 'u', core[0], 'CORE', at, { isRepeat: true });
+  const rawAt = (ascents: Ascent[], now: number) => run(ascents, now).get('A:CORE')!.standings[0]!.raw;
+
+  it('a re-send 21 days on adds a plain send (never a flash)', () => {
+    expect(rawAt([first, again('2', T0 + 21 * D)], T0 + 22 * D)).toBe(120 + 100);
+  });
+
+  it('a day short of three weeks, a re-send is still a repeat worth nothing', () => {
+    expect(rawAt([first, again('2', T0 + 21 * D - 1)], T0 + 22 * D)).toBe(120);
+  });
+
+  it('only once: a second re-send, however late, adds nothing', () => {
+    expect(rawAt([first, again('2', T0 + 21 * D), again('3', T0 + 60 * D)], T0 + 61 * D)).toBe(220);
+  });
+
+  it('an early repeat does not spend the comeback', () => {
+    expect(rawAt([first, again('2', T0 + 2 * D), again('3', T0 + 25 * D)], T0 + 26 * D)).toBe(220);
+  });
+
+  it('it can take a piece back: 100 against a rival on 200 becomes 300 with the comeback and one new climb', () => {
+    const rival = [asc('r1', 'v', core[1], 'CORE', T0 + D), asc('r2', 'v', core[2], 'CORE', T0 + D, { isRepeat: false })];
+    const mine = asc('1', 'u', core[0], 'CORE', T0);
+    expect(run([mine, ...rival], T0 + 2 * D).get('A:CORE')!.holder).toBe('v');
+    const l = run([mine, ...rival, asc('2', 'u', core[0], 'CORE', T0 + 30 * D, { isRepeat: true }), asc('3', 'u', core[3], 'CORE', T0 + 30 * D)], T0 + 31 * D).get('A:CORE')!;
+    expect(l.standings.map((x) => [x.userId, x.raw])).toEqual([['u', 300], ['v', 200]]);
+  });
+
+  it('is marked as a comeback in the per-send rows, and a re-send whose first send never counted stays a repeat', () => {
+    const rows = scoreSends({ ascents: [first, again('2', T0 + 21 * D)], climbs: core, cfg, turfStartAt: {} });
+    expect(rows.map((r) => [r.kind, r.comeback ?? false, r.points])).toEqual([['first', false, 120], ['first', true, 100]]);
+    const lone = scoreSends({ ascents: [again('2', T0 + 30 * D)], climbs: core, cfg, turfStartAt: {} });
+    expect(lone.map((r) => [r.kind, r.points])).toEqual([['repeat', 0]]);
   });
 });

@@ -72,6 +72,32 @@ test.describe('Notifications inbox', () => {
     await expect(page).not.toHaveURL(/\/inbox/);
   });
 
+  test('the lost-wall report: a lost piece says what it needs and has a Take it back button that opens it; one already taken back has none', async ({ page }, info) => {
+    const items: Inbox['items'] = [
+      { id: 'lost:9', kind: 'wall_taken', at: T - 1 * H, title: 'Pebble (game character) took Pearl Portside', detail: '1 more send takes it back', wall: 'Pearl Portside', href: '/?gym=sst&wall=w-arch', cta: 'Take it back' },
+      { id: 'lost:8', kind: 'wall_taken', at: T - 5 * H, title: 'Ana took Comp Wall 15', detail: '3 more sends take it back', wall: 'Comp Wall 15', href: '/?gym=sst&wall=w-comp', cta: 'Take it back' },
+      { id: 'lost:7', kind: 'wall_taken', at: T - 26 * H, title: 'Bo took the Hummingbird', detail: 'You took it back', wall: 'the Hummingbird', href: '/?gym=sst&wall=w-hum' },
+      ...FULL.items.slice(2),
+    ];
+    await mockInbox(page, ME, { unread: 2, items });
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/inbox');
+      const rows = page.locator('[data-inbox-item="wall_taken"]');
+      await expect(rows).toHaveCount(3);
+      await expect(rows.nth(0)).toContainText('1 more send takes it back');
+      await expect(rows.locator('[data-inbox-cta]')).toHaveText(['Take it back', 'Take it back']);
+      await expect(rows.nth(2)).toContainText('You took it back');
+      await expect(rows.nth(2).locator('[data-inbox-cta]')).toHaveCount(0);
+      const cta = await rows.nth(0).locator('[data-inbox-cta]').boundingBox();
+      expect(cta!.height).toBeGreaterThanOrEqual(40);
+      expect(cta!.x + cta!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      await page.screenshot({ path: `docs/screenshots/step5-2026-12-04/lost-report-${scheme}-${info.project.name}.png` });
+    }
+    await expect(page.locator('[data-inbox-item="wall_taken"]').nth(0).getByRole('link')).toHaveAttribute('href', '/?gym=sst&wall=w-arch');
+    // That the tap opens the piece's sheet is checked against the real gym in log-anywhere.spec.ts.
+  });
+
   test('no unread: no dot, and opening does not post seen', async ({ page }) => {
     const state = await mockInbox(page, ME, { ...FULL, unread: 0 });
     await page.goto('/inbox');

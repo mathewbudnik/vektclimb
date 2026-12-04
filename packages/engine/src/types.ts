@@ -28,6 +28,10 @@ export interface GymConfig {
   outlier: { tierJump: number; holdHours: number };
   resetRemovedPct: number;
   xpPerSend: number;
+  /** A climb sent again at least this many days after the first send counts for territory once more, and never again (owner, 2026-12-02). */
+  comebackAfterDays: number;
+  /** XP for each wall piece held when the week closes (owner, 2026-12-02; the value is a proposal). */
+  xpPerHeldPiece: number;
   /** Weekly bounties (Territory bounties): picks per tier band, XP values, claim cap, sealed draw. */
   bounties: {
     holdPerTier: number;

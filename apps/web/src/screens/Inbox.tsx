@@ -33,11 +33,16 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
       <div className="min-w-0 flex-1">
         <p className="text-[16px] leading-[1.3] font-bold">{item.title}</p>
         {item.detail && <p className="text-[14px] leading-[1.3] text-fg-muted">{item.detail}</p>}
+        {item.cta && item.href && (
+          <span data-inbox-cta className="mt-2 inline-flex h-10 items-center rounded-xl bg-indigo px-4 text-[15px] font-bold text-white">
+            {item.cta}
+          </span>
+        )}
       </div>
       <time dateTime={new Date(item.at).toISOString()} className="shrink-0 pt-0.5 text-[12px] tabular-nums text-fg-muted">
         {relativeTime(item.at, now)}
       </time>
-      {item.href && <Icon name="caretDown" className="mt-0.5 size-5 shrink-0 -rotate-90 text-fg-muted" />}
+      {item.href && !item.cta && <Icon name="caretDown" className="mt-0.5 size-5 shrink-0 -rotate-90 text-fg-muted" />}
     </>
   );
   const row = 'flex min-h-14 items-start gap-3 px-4 py-3 lg:px-8';

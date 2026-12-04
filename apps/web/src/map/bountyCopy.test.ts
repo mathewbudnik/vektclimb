@@ -1,6 +1,6 @@
 import type { Bounty } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { beatLine, beatParts, climbFlag, faOpen, holdLine, weekBountyLine } from './bountyCopy';
+import { beatLine, beatParts, climbFlag, faOpen, holdLine, weekBountyLine, weekHeldLine } from './bountyCopy';
 
 const b = (over: Partial<Bounty> = {}): Bounty => ({
   id: 'sst:2026-11-23:BASE:c1',
@@ -17,8 +17,8 @@ const b = (over: Partial<Bounty> = {}): Bounty => ({
 });
 
 describe('holdLine', () => {
-  it('names the Monday close and the pay', () => {
-    expect(holdLine(b({ kind: 'hold', climbId: null, rewardXp: 40 }))).toBe("Hold this at Monday's close: +40");
+  it('names the Wednesday close and the pay', () => {
+    expect(holdLine(b({ kind: 'hold', climbId: null, rewardXp: 40 }))).toBe("Hold this at Wednesday's close: +40");
   });
 });
 
@@ -65,5 +65,14 @@ describe('weekBountyLine', () => {
     expect(weekBountyLine(90)).toBe('Bounties +90');
     expect(weekBountyLine(0)).toBeNull();
     expect(weekBountyLine(undefined)).toBeNull();
+  });
+});
+
+describe('weekHeldLine: the weekly pay for holding', () => {
+  it('counts the pieces and the XP, and says nothing when none were held', () => {
+    expect(weekHeldLine({ pieces: 3, xp: 30 })).toBe('Held 3 wall pieces +30');
+    expect(weekHeldLine({ pieces: 1, xp: 10 })).toBe('Held 1 wall piece +10');
+    expect(weekHeldLine({ pieces: 0, xp: 0 })).toBeNull();
+    expect(weekHeldLine(undefined)).toBeNull();
   });
 });

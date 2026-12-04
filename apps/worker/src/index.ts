@@ -95,7 +95,7 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
         layers: async () => (await room.getState(g.slug)).layers,
         holdPay: (w, e, holds) => room.holdBountiesAt(w, e, holds, g.slug),
       });
-      await ensureWeek(env.DB, g.id, controller.scheduledTime, (w, e) => room.podiumAt(w, e, g.slug));
+      await ensureWeek(env.DB, g.id, controller.scheduledTime, (w, e) => room.podiumAt(w, e, g.slug), (e) => room.heldAt(e, g.slug));
     } catch (err) {
       console.error(`league close failed for gym ${g.id}`, err); // the week stays open; the next tick retries
     }

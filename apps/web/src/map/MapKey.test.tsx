@@ -21,10 +21,10 @@ describe('the map key', () => {
     ]);
     expect(texts(renderToStaticMarkup(<MapKeyRows view="individual" />))).toEqual([
       'Wall ink — who holds that piece of wall',
-      'Darker dots — held more strongly; it thins as the holder fades',
+      'Darker dots — the holder has more of the points on that piece',
       'Two inks and swords — someone is within one send of taking it',
       "Yellow — what you've selected",
-      "Trophy bounty — hold the wall at Monday's close for extra XP",
+      "Trophy bounty — hold the wall at Wednesday's close for extra XP",
       'Lightning bounty — send the marked climb for extra XP',
     ]);
   });

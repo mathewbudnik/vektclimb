@@ -38,7 +38,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
       layers: async () => (await room.getState(gym.slug)).layers,
       holdPay: (w, e, holds) => room.holdBountiesAt(w, e, holds, gym.slug),
     });
-    await ensureWeek(db, gym.id, now, (w, e) => room.podiumAt(w, e, gym.slug));
+    await ensureWeek(db, gym.id, now, (w, e) => room.podiumAt(w, e, gym.slug), (e) => room.heldAt(e, gym.slug));
   } catch (err) {
     console.error(`league close failed for gym ${gym.id}`, err); // serve what is stored; the cron retries
   }
@@ -137,8 +137,9 @@ leagueRoutes.get('/:slug/league', async (c) => {
 
   const podiums: { place: 1 | 2 | 3; area: string; xp: number }[] = [];
   let bountyXp = 0;
+  let held = { pieces: 0, xp: 0 };
   if (user && minePrev?.result && minePrev.seen_at == null) {
-    const [rows, names, bounty] = await Promise.all([
+    const [rows, names, bounty, hold] = await Promise.all([
       db
         .prepare(`SELECT ref_id, xp FROM xp_ledger WHERE gym_id = ? AND user_id = ? AND kind = 'podium' AND created_at >= ? AND created_at < ?`)
         .bind(gym.id, user.id, prev.start, prev.endsAt)
@@ -148,8 +149,13 @@ leagueRoutes.get('/:slug/league', async (c) => {
         .prepare(`SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE gym_id = ? AND user_id = ? AND kind = 'bounty' AND created_at >= ? AND created_at < ?`)
         .bind(gym.id, user.id, prev.start, prev.endsAt)
         .first<{ xp: number }>(),
+      db
+        .prepare(`SELECT COUNT(*) AS pieces, COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE gym_id = ? AND user_id = ? AND kind = 'hold' AND created_at >= ? AND created_at < ?`)
+        .bind(gym.id, user.id, prev.start, prev.endsAt)
+        .first<{ pieces: number; xp: number }>(),
     ]);
     bountyXp = bounty?.xp ?? 0;
+    held = hold ?? held;
     const name = new Map(names.results.map((r) => [r.id, isGymSlug(gym.slug) ? regionName(gym.slug, r.name) : r.name]));
     for (const r of rows.results) {
       const parts = r.ref_id.split(':'); // podium:{gym}:{week}:{region}:{tier}:{place}
@@ -172,7 +178,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
     me: user && myFloor != null ? { floor: myFloor, maxFloor: Math.max(myFloor, Math.min(top, stats?.max_floor ?? 0)), rank: myRank } : null,
     lastResult:
       minePrev?.result && minePrev.seen_at == null
-        ? { fromFloor: minePrev.floor, toFloor: after(minePrev), rank: minePrev.final_rank ?? 0, veks: minePrev.final_veks ?? 0, result: minePrev.result, podiums, ...(bountyXp > 0 ? { bountyXp } : {}) }
+        ? { fromFloor: minePrev.floor, toFloor: after(minePrev), rank: minePrev.final_rank ?? 0, veks: minePrev.final_veks ?? 0, result: minePrev.result, podiums, ...(bountyXp > 0 ? { bountyXp } : {}), ...(held.pieces > 0 ? { held } : {}) }
         : null,
   };
   c.header('Cache-Control', 'no-store');
