@@ -378,7 +378,7 @@ test.describe('Log from anywhere', () => {
     // The spin really played before the end frame, not a jump straight to it.
     const seen = await helixFrames(page);
     expect(seen.some((name) => /^s\d\d$/.test(name))).toBe(true);
-    await expect(moment.locator('[data-tick-level]')).toHaveText('Level4Level 5');
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level5Level up');
     expect(errors).toEqual([]);
   });
 
@@ -389,7 +389,28 @@ test.describe('Log from anywhere', () => {
     const helix = moment.locator('[data-mini-helix]');
     await expect(helix).toHaveAttribute('data-done', '', { timeout: 5000 });
     await expect(helix).toHaveAttribute('data-frame', frameOf(levelProgress(600)));
-    await expect(moment.locator('[data-tick-level]')).toHaveText('Level1Level 3');
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level3Level up');
+    expect(errors).toEqual([]);
+  });
+
+  test('switching theme mid-play finishes on the new theme without fetching undecoded frames', async ({ page }) => {
+    const errors = watchErrors(page);
+    const darkFrames: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/assets/helix-mini/dark/')) darkFrames.push(req.url());
+    });
+    const moment = await logWithLevel(page, { level: 4, xp: 1590, xpToNext: 10 }, 25);
+    const helix = moment.locator('[data-mini-helix]');
+    // Wait until the spin is on screen, then flip the theme.
+    await expect(helix).toHaveAttribute('data-frame', /^s\d\d$/, { timeout: 5000 });
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await expect(helix).toHaveAttribute('data-done', '', { timeout: 1000 });
+    await expect(helix).toHaveAttribute('data-frame', frameOf(levelProgress(1615)));
+    const img = helix.locator('img');
+    await expect(img).toHaveAttribute('src', /\/helix-mini\/dark\//);
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    await page.waitForTimeout(700);
+    expect(darkFrames.length).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   });
 

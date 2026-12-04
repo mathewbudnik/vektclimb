@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fillStep, frameIndexAt, framesFor, miniFrameUrl } from './miniFrames';
+import { FILL_MS, SPIN_MS, fillStep, frameIndexAt, framesFor, miniFrameUrl, miniView, segmentsOf, shouldPlay, type MiniShown } from './miniFrames';
 
 describe('mini helix frame sequence', () => {
   test('maps progress to a fill step with a 5 floor and a 50 ceiling', () => {
@@ -66,5 +66,65 @@ describe('frameIndexAt', () => {
     expect(frameIndexAt(450, 10, 17, 900, 600)).toBe(5);
     expect(frameIndexAt(900, 10, 17, 900, 600)).toBe(10);
     expect(frameIndexAt(99999, 10, 17, 900, 600)).toBe(26);
+  });
+});
+
+describe('segmentsOf', () => {
+  test('a one-step fill before a level-up spin moves straight into the spin', () => {
+    // 1590 of level 4 (900..1600) is 98.6 percent: f49, f50, then the spin.
+    const { fill, spin } = segmentsOf(framesFor({ from: 690 / 700, to: 1, levelUp: true, remainder: 15 / 900 }));
+    expect(fill.names).toEqual(['f49', 'f50']);
+    expect(fill.ms).toBeLessThan(150);
+    expect(spin.ms).toBe(SPIN_MS);
+  });
+
+  test('fill time grows with the frames and tops out at 0.9 s', () => {
+    const short = segmentsOf(framesFor({ from: 0.4, to: 0.46, levelUp: false, remainder: 0 })).fill;
+    expect(short.names).toHaveLength(4);
+    expect(short.ms).toBeLessThan(FILL_MS);
+    const fullUp = segmentsOf(framesFor({ from: 0, to: 1, levelUp: true, remainder: 0 })).fill.ms;
+    expect(fullUp).toBeGreaterThan(800);
+    expect(fullUp).toBeLessThanOrEqual(FILL_MS);
+    expect(segmentsOf(framesFor({ from: 0, to: 1, levelUp: false, remainder: 0 })).fill.ms).toBe(FILL_MS);
+    expect(FILL_MS).toBe(900);
+    expect(SPIN_MS).toBe(600);
+  });
+});
+
+describe('miniView', () => {
+  const names = ['f20', 'f21', 'f22', 'f23'];
+  const key = 'k';
+  const playing: MiniShown = { key, name: 'f21', glow: 0, done: false, theme: 'light' };
+
+  test('shows the first frame, still playing, before this play has drawn anything', () => {
+    expect(miniView({ names, key, run: true, reduced: false, theme: 'light', shown: null })).toEqual({ name: 'f20', glow: 0, done: false });
+  });
+
+  test('shows the last frame at once when not running or with reduced motion', () => {
+    expect(miniView({ names, key, run: false, reduced: false, theme: 'light', shown: playing })).toEqual({ name: 'f23', glow: 0, done: true });
+    expect(miniView({ names, key, run: true, reduced: true, theme: 'light', shown: null })).toEqual({ name: 'f23', glow: 0, done: true });
+  });
+
+  test('shows the frame being played in the theme it was decoded for', () => {
+    expect(miniView({ names, key, run: true, reduced: false, theme: 'light', shown: playing })).toEqual({ name: 'f21', glow: 0, done: false });
+  });
+
+  test('a theme switch mid-play lands on the last frame, done, instead of drawing undecoded frames', () => {
+    expect(miniView({ names, key, run: true, reduced: false, theme: 'dark', shown: playing })).toEqual({ name: 'f23', glow: 0, done: true });
+  });
+
+  test('a stopped play stays on its last frame when run comes back', () => {
+    const stopped: MiniShown = { ...playing, done: true };
+    expect(miniView({ names, key, run: true, reduced: false, theme: 'light', shown: stopped })).toEqual({ name: 'f23', glow: 0, done: true });
+  });
+});
+
+describe('shouldPlay', () => {
+  test('plays a new play once, and never again when run flips false then true', () => {
+    expect(shouldPlay({ run: true, reduced: false, key: 'k', startedKey: null })).toBe(true);
+    expect(shouldPlay({ run: true, reduced: false, key: 'k', startedKey: 'k' })).toBe(false);
+    expect(shouldPlay({ run: true, reduced: false, key: 'other', startedKey: 'k' })).toBe(true);
+    expect(shouldPlay({ run: false, reduced: false, key: 'k', startedKey: null })).toBe(false);
+    expect(shouldPlay({ run: true, reduced: true, key: 'k', startedKey: null })).toBe(false);
   });
 });

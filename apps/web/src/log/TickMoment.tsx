@@ -272,11 +272,11 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
               label="Level"
               value={
                 <span className="flex items-center gap-2.5">
-                  <span>{lvl.level}</span>
+                  <span>{levelUp ? finalLevel : lvl.level}</span>
                   <MiniHelix size={56} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />
                 </span>
               }
-              aside={<span className={ASIDE}>{levelUp ? `Level ${finalLevel}` : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}
+              aside={<span className={ASIDE}>{levelUp ? 'Level up' : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}
             />
           )}
           {myRow && board && (
