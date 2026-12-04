@@ -11,6 +11,7 @@ import { exportRoutes } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
 import { leagueRoutes } from './routes/league';
 import { ensureBounties } from './bounties';
+import { runCharacters } from './characters';
 import { ensureWeek } from './league';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
@@ -98,6 +99,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     } catch (err) {
       console.error(`league close failed for gym ${g.id}`, err); // the week stays open; the next tick retries
     }
+  }
+  try {
+    await runCharacters(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('game characters failed', err); // the next tick retries
   }
   try {
     await lockDueScouts(env.DB, controller.scheduledTime);

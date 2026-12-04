@@ -8,6 +8,18 @@ const L = (holder: string | null): LayerStateDTO => ({
 });
 
 describe('applyLive', () => {
+  it('a game character is labelled on its name, in snapshots, diffs and sides', () => {
+    const held = { ...L('a'), holder: { userId: 'char-sst-base-1', displayName: 'Pebble', character: true }, standings: [{ userId: 'char-sst-base-1', displayName: 'Pebble', live: 100, character: true }, { userId: 'u', displayName: 'Mat', live: 50 }] };
+    let s = applyLive(emptyLive(), { type: 'snapshot', layers: [held], asOf: 1, territory: {} as never, sides: { 'char-sst-base-1': { name: 'Pebble', crew: false, character: true }, u: { name: 'Mat', crew: false } } });
+    const l = s.layers.get(held.key)!;
+    expect(l.holder!.displayName).toBe('Pebble (game character)');
+    expect(l.standings.map((x) => x.displayName)).toEqual(['Pebble (game character)', 'Mat']);
+    expect(s.territory!.sides['char-sst-base-1']!.name).toBe('Pebble (game character)');
+    expect(s.territory!.sides.u!.name).toBe('Mat');
+    s = applyLive(emptyLive(), { type: 'diff', diffs: [{ key: held.key, before: L('a'), after: held, flipped: true }] });
+    expect(s.layers.get(held.key)!.holder!.displayName).toBe('Pebble (game character)');
+  });
+
   it('replaces layers on a snapshot and merges diffs, counting flips per layer', () => {
     let s = applyLive(emptyLive(), { type: 'snapshot', layers: [L('a')], asOf: 1 });
     expect(s.layers.get('w:BASE')?.holder?.userId).toBe('a');

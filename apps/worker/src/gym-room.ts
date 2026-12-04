@@ -3,7 +3,7 @@
 // in its own storage (so getState survives eviction without a D1 read), and fans diffs out to sockets.
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, crewMap, monthOf, scoreLayers, scoreSends, sectionPodium, territorySummary, weekOf, type Ascent, type Climb, type GymConfig, type LayerKey, type LayerState, type Tier, type Wall } from '@vekt/engine';
-import { CREW_MAX_MEMBERS, InkIdSchema, TIERS, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
+import { CREW_MAX_MEMBERS, InkIdSchema, TIERS, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
 import type { Env } from './index';
 import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicPlayers } from './names';
@@ -70,6 +70,8 @@ export class GymRoom extends DurableObject<Env> {
   private names = new Map<string, string>();
   /** Each cached player's map ink, filled and dropped with `names`: null while their name is hidden. */
   private inks = new Map<string, InkId | null>();
+  /** Which cached players are game characters, filled and dropped with `names`. */
+  private chars = new Set<string>();
   /** Areas and the gym per tier, with the display name of each side. Derived from `layers` and the crews. */
   private territory: TerritoryState | null = null;
   /** Set by a recompute that changed `territory`; `announce` sends it on and clears it. */
@@ -164,7 +166,7 @@ export class GymRoom extends DurableObject<Env> {
     if (!gym) throw new Error(`unknown gym ${slug}`);
     const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym.config_json) as Partial<GymConfig>) };
     const now = Date.now();
-    const [w, rg, s, c, a] = await Promise.all([
+    const [w, rg, s, c, a, ch] = await Promise.all([
       db.prepare('SELECT id, region_id FROM walls WHERE gym_id = ?').bind(gym.id).all<{ id: string; region_id: string | null }>(),
       db.prepare('SELECT id, name, wall_ids_json FROM regions WHERE gym_id = ?').bind(gym.id).all<{ id: string; name: string; wall_ids_json: string }>(),
       db
@@ -191,6 +193,17 @@ export class GymRoom extends DurableObject<Env> {
         )
         .bind(gym.id, now)
         .all<{ id: string; user_id: string; climb_id: string; wall_id: string; set_id: string; tier_at_send: Tier; is_flash: number; is_repeat: number; effective_at: number }>(),
+      // Game characters' sends, read only when the gym has them on; same live-set filter as the ascents.
+      cfg.characters
+        ? db
+            .prepare(
+              `SELECT c.id, c.character_id, c.climb_id, c.wall_id, c.set_id, c.tier, c.effective_at
+               FROM character_sends c JOIN sets s ON s.id = c.set_id
+               WHERE c.gym_id = ? AND s.status IN ('turf', 'fresh') AND s.ended_at IS NULL`,
+            )
+            .bind(gym.id)
+            .all<{ id: string; character_id: string; climb_id: string; wall_id: string; set_id: string; tier: Tier; effective_at: number }>()
+        : Promise.resolve({ results: [] as never[] }),
     ]);
     return {
       gymId: gym.id,
@@ -208,8 +221,8 @@ export class GymRoom extends DurableObject<Env> {
         styleTags: JSON.parse(r.style_tags_json) as string[],
         ...(r.removed_at === null ? {} : { removed: true }),
       })),
-      ascents: new Map(
-        a.results.filter((r) => !exclude?.has(r.id)).map((r) => [
+      ascents: new Map<string, Ascent>([
+        ...a.results.filter((r) => !exclude?.has(r.id)).map((r): [string, Ascent] => [
           r.id,
           {
             id: r.id,
@@ -224,7 +237,23 @@ export class GymRoom extends DurableObject<Env> {
             countsForTerritory: true,
           },
         ]),
-      ),
+        // The prefix keeps a character's send from ever sharing a key with a real ascent.
+        ...ch.results.map((r): [string, Ascent] => [
+          `char:${r.id}`,
+          {
+            id: `char:${r.id}`,
+            userId: r.character_id,
+            climbId: r.climb_id,
+            wallId: r.wall_id,
+            setId: r.set_id,
+            tierAtSend: r.tier,
+            isFlash: false,
+            isRepeat: false,
+            effectiveAt: r.effective_at,
+            countsForTerritory: true,
+          },
+        ]),
+      ]),
       turfStartAt: Object.fromEntries(s.results.map((r) => [r.id, r.status === 'fresh' ? null : (r.turf_started_at ?? r.started_at)])),
     };
   }
@@ -238,6 +267,7 @@ export class GymRoom extends DurableObject<Env> {
       for (const [id, p] of await publicPlayers(this.env.DB, chunk)) {
         this.names.set(id, p.name);
         this.inks.set(id, p.ink);
+        if (p.character) this.chars.add(id);
       }
     }
   }
@@ -247,15 +277,20 @@ export class GymRoom extends DurableObject<Env> {
     return [...(l.holder ? [l.holder.userId] : []), ...l.standings.map((s) => s.userId)];
   }
 
+  /** `{ character: true }` for a game character, so the label travels with every name that shows one. */
+  private charFlag(id: string) {
+    return this.chars.has(id) ? { character: true as const } : {};
+  }
+
   /** `l` with the names in `this.names` and inks in `this.inks`; the same object when nothing in it changes. */
   private withNames(l: LayerStateDTO): LayerStateDTO {
     const name = (id: string, was: string) => this.names.get(id) ?? was;
     // `has`, not `??`: a cached null (hidden) must replace the old ink, not fall back to it.
     const ink = (id: string, was: InkId | null | undefined) => (this.inks.has(id) ? this.inks.get(id)! : was);
     const holder = l.holder
-      ? { ...l.holder, displayName: name(l.holder.userId, l.holder.displayName), ink: ink(l.holder.userId, l.holder.ink) }
+      ? { ...l.holder, displayName: name(l.holder.userId, l.holder.displayName), ink: ink(l.holder.userId, l.holder.ink), ...this.charFlag(l.holder.userId) }
       : null;
-    const standings = l.standings.map((s) => ({ ...s, displayName: name(s.userId, s.displayName), ink: ink(s.userId, s.ink) }));
+    const standings = l.standings.map((s) => ({ ...s, displayName: name(s.userId, s.displayName), ink: ink(s.userId, s.ink), ...this.charFlag(s.userId) }));
     const next = { ...l, holder, standings };
     return dtoJson(next) === dtoJson(l) ? l : next;
   }
@@ -264,11 +299,14 @@ export class GymRoom extends DurableObject<Env> {
   private hideSavedNames() {
     this.names.clear();
     this.inks.clear();
+    this.chars.clear();
+    // A game character keeps its label even here (the name is hidden, the fact is not).
+    const flag = (id: string) => (isCharacterId(id) ? { character: true as const } : {});
     for (const [k, l] of this.layers) {
       this.layers.set(k, {
         ...l,
-        holder: l.holder ? { ...l.holder, displayName: HIDDEN_NAME, ink: null } : null,
-        standings: l.standings.map((s) => ({ ...s, displayName: HIDDEN_NAME, ink: null })),
+        holder: l.holder ? { ...l.holder, displayName: HIDDEN_NAME, ink: null, ...flag(l.holder.userId) } : null,
+        standings: l.standings.map((s) => ({ ...s, displayName: HIDDEN_NAME, ink: null, ...flag(s.userId) })),
       });
     }
     if (!this.territory) return;
@@ -287,6 +325,7 @@ export class GymRoom extends DurableObject<Env> {
     const ids = [...this.layers.values()].flatMap((l) => GymRoom.shownIds(l));
     this.names.clear();
     this.inks.clear();
+    this.chars.clear();
     await this.fillNames(ids);
     const fixed = [...this.layers].map(([k, l]) => [k, this.withNames(l)] as const);
     const changed = fixed.filter(([k, l]) => l !== this.layers.get(k));
@@ -303,7 +342,7 @@ export class GymRoom extends DurableObject<Env> {
         id,
         v.crew
           ? { ...v, name: crewNames.get(id) ?? v.name, ...(crewNames.get(id) === HIDDEN_CREW && { ink: null }) }
-          : { ...v, name: this.names.get(id) ?? '', ink: this.inks.get(id) ?? null },
+          : { ...v, name: this.names.get(id) ?? '', ink: this.inks.get(id) ?? null, ...this.charFlag(id) },
       ]),
     );
     const fixedMap = crewMap && {
@@ -318,7 +357,7 @@ export class GymRoom extends DurableObject<Env> {
   private toDto(l: LayerState): LayerStateDTO {
     const name = (id: string) => this.names.get(id) ?? '';
     const ink = (id: string) => this.inks.get(id) ?? null;
-    const holder = l.holder ? { userId: l.holder, displayName: name(l.holder), ink: ink(l.holder) } : null;
+    const holder = l.holder ? { userId: l.holder, displayName: name(l.holder), ink: ink(l.holder), ...this.charFlag(l.holder) } : null;
     return {
       key: l.key,
       unit: l.unit,
@@ -330,7 +369,7 @@ export class GymRoom extends DurableObject<Env> {
       fading: l.fading,
       standings: l.standings
         .slice(0, STANDINGS_SHOWN)
-        .map((s) => ({ userId: s.userId, displayName: name(s.userId), live: Math.round(s.live * 10) / 10, ink: ink(s.userId) })),
+        .map((s) => ({ userId: s.userId, displayName: name(s.userId), live: Math.round(s.live * 10) / 10, ink: ink(s.userId), ...this.charFlag(s.userId) })),
     };
   }
 
@@ -396,7 +435,7 @@ export class GymRoom extends DurableObject<Env> {
       sides[id] =
         crew !== undefined
           ? { name: crew, crew: true, ink: crew === HIDDEN_CREW ? null : (crewInks.get(id) ?? null) }
-          : { name: this.names.get(id) ?? '', crew: false, ink: this.inks.get(id) ?? null };
+          : { name: this.names.get(id) ?? '', crew: false, ink: this.inks.get(id) ?? null, ...this.charFlag(id) };
     }
     const round = (n: number) => Math.round(n * 10) / 10;
     const regionNames = new Map(x.regions.map((r) => [r.id, r.name]));
@@ -581,7 +620,8 @@ export class GymRoom extends DurableObject<Env> {
       await this.bind(slug);
       await this.load();
       const { x, ascents, scored } = await this.standingsAt(endsAt);
-      const sends = scoreSends({ ascents, climbs: x.climbs, cfg: x.cfg, turfStartAt: x.turfStartAt });
+      // A game character is never ranked or paid, so its sends leave the podium count (the fade still sees them).
+      const sends = scoreSends({ ascents, climbs: x.climbs, cfg: x.cfg, turfStartAt: x.turfStartAt }).filter((s) => !isCharacterId(s.ascent.userId));
       const out: PodiumPayout[] = [];
       for (const tier of TIERS) {
         for (const { regionId, userId, place, xp } of sectionPodium({ sends, layers: scored, regions: x.regions, tier, weekStart, endsAt })) {
@@ -612,7 +652,7 @@ export class GymRoom extends DurableObject<Env> {
       const out: Array<{ bountyId: string; userId: string }> = [];
       for (const h of holds) {
         const holder = layerOf.get(`${h.wallId}|${h.tier}`)?.holder;
-        if (!holder) continue;
+        if (!holder || isCharacterId(holder)) continue; // a game character's hold pays nobody
         const sent = new Set(
           ascents.filter((a) => a.wallId === h.wallId && a.tierAtSend === h.tier && a.effectiveAt >= weekStart).map((a) => a.userId),
         );
@@ -662,6 +702,7 @@ export class GymRoom extends DurableObject<Env> {
       for (const id of ids) {
         this.names.delete(id);
         this.inks.delete(id);
+        this.chars.delete(id);
       }
       await this.fillNames([...ids]);
       const diffs: LayerDiff[] = [];
@@ -684,7 +725,7 @@ export class GymRoom extends DurableObject<Env> {
           const name = this.names.get(id) ?? '';
           const ink = this.inks.get(id) ?? null;
           if (side.name !== name || (side.ink ?? null) !== ink) {
-            sides[id] = { ...side, name, ink };
+            sides[id] = { ...side, name, ink, ...this.charFlag(id) };
             moved = true;
           }
         }

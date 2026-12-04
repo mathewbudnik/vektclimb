@@ -338,4 +338,64 @@ test.describe('Log from anywhere', () => {
     await expect(inked.first()).toBeAttached({ timeout: 6000 });
     expect(errors).toEqual([]);
   });
+
+  test('one map, your bracket: the other brackets stay behind one button, and hiding them returns to yours', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    const mine = page.locator('[data-bracket]');
+    await expect(mine).toHaveText(/Base\s*V0–2/);
+    await expect(page.getByRole('radiogroup', { name: 'Tier' })).toHaveCount(0);
+    await mine.click();
+    await page.getByRole('radio', { name: /Core/ }).click();
+    await expect(page.getByRole('radio', { name: /Core/ })).toBeChecked();
+    await page.getByRole('button', { name: 'Hide the other brackets' }).click();
+    await expect(page.locator('[data-bracket]')).toHaveText(/Base/);
+    expect(errors).toEqual([]);
+  });
+
+  test('a game character is always labelled: on the piece it holds, and when you take the piece from it', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    const wall = piece('Zone 12');
+    const pebble = { userId: 'char-sst-base-1', displayName: 'Pebble', character: true };
+    const me = { userId: 'u1', displayName: 'Moss Back' };
+    let logged = false;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/log')) logged = true;
+    });
+    const layer = (holder: typeof me, standings: object[]) => ({ key: `${wall.id}:BASE`, unit: wall.id, unitKind: 'wall', tier: 'BASE', holder, heldPct: 0.6, contested: true, fading: false, standings });
+    await page.route('**/api/gyms/sst/state', (r) =>
+      json(r, { asOf: 1, layers: [logged ? layer(me, [{ ...me, live: 200 }, { ...pebble, live: 100 }]) : layer(pebble, [{ ...pebble, live: 100 }])] }),
+    );
+    await page.goto('/');
+    await pickPiece(page, 'Zone 12');
+    const sheet = page.locator('[data-wall-sheet]');
+    await expect(sheet).toContainText('Pebble (game character)');
+    await expect(sheet.getByRole('button', { name: /More about|Report|Block/ })).toHaveCount(0); // not a person: nothing to report
+    const chips = sheet.locator('[data-climbs="mine"] button[data-state]');
+    await chips.nth(0).click();
+    await chips.nth(1).click();
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const moment = page.locator('[data-tick-moment]');
+    await expect(moment.locator('[data-tick-take]')).toHaveText('You took Hummingbird 12 from Pebble (game character)', { timeout: 6000 });
+    expect(errors).toEqual([]);
+  });
+
+  test('losing a piece to a game character: the sheet names it, labelled, and says what takes it back', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    const wall = piece('Zone 12');
+    const pebble = { userId: 'char-sst-base-1', displayName: 'Pebble', character: true };
+    await page.route('**/api/gyms/sst/state', (r) =>
+      json(r, { asOf: 1, layers: [{ key: `${wall.id}:BASE`, unit: wall.id, unitKind: 'wall', tier: 'BASE', holder: pebble, heldPct: 0.6, contested: true, fading: false, standings: [{ ...pebble, live: 200 }, { userId: 'u1', displayName: 'Moss Back', live: 140 }] }] }),
+    );
+    await page.goto('/');
+    await pickPiece(page, 'Zone 12');
+    const sheet = page.locator('[data-wall-sheet]');
+    await expect(sheet).toContainText('Pebble (game character) holds Hummingbird 12');
+    await expect(sheet).toContainText('one send takes it');
+    expect(errors).toEqual([]);
+  });
 });

@@ -148,7 +148,26 @@ export const players = sqliteTable('players', {
   // Terms (0022): the TERMS_VERSION the player agreed to, and when; null = not yet.
   termsVersion: text('terms_version'),
   termsAcceptedAt: integer('terms_accepted_at'),
+  // Game characters (0025): computer-run rivals, always labelled. Never paid, never in the league.
+  isCharacter: bool('is_character').notNull().default(false),
 });
+
+// Sends by game characters (0025). Apart from `ascents` on purpose: that ledger feeds first ascents, grade
+// badges and send counts. Only GymRoom reads this, when it scores.
+export const characterSends = sqliteTable(
+  'character_sends',
+  {
+    id: text('id').primaryKey(),
+    characterId: text('character_id').notNull().references(() => players.id),
+    gymId: text('gym_id').notNull(),
+    wallId: text('wall_id').notNull(),
+    setId: text('set_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    tier: text('tier', { enum: ['BASE', 'CORE', 'PRIME', 'APEX'] }).notNull(),
+    effectiveAt: integer('effective_at').notNull(),
+  },
+  (t) => [index('character_sends_gym_idx').on(t.gymId), uniqueIndex('character_sends_unique').on(t.characterId, t.climbId, t.setId)],
+);
 
 export const playerTiers = sqliteTable(
   'player_tiers',

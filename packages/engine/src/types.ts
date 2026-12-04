@@ -42,6 +42,8 @@ export interface GymConfig {
   /** PROFILE style classification. Tag first, then wall. byWall stays empty until the owner confirms a map. */
   /** Weekly league (Divisions). Absent means DEFAULT_LEAGUE. */
   league?: LeagueConfig;
+  /** Game characters hold some wall pieces (spec: territory-first plan). Off unless a gym turns it on. */
+  characters?: boolean;
   styles?: { byTag: Record<string, string>; byWall: Record<string, string> };
 }
 

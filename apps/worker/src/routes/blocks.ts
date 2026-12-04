@@ -1,6 +1,7 @@
 // /api/blocks: block, unblock and list (C1 safety). A block hides two players' sends and reactions from
 // each other and stops reactions and crew joins between them. Walls, boards and podiums never read it.
 import { Hono } from 'hono';
+import { isCharacterId } from '@vekt/shared';
 import * as z from 'zod';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
@@ -28,6 +29,7 @@ blockRoutes.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid', field: 'userId' }, 400);
   const { userId } = parsed.data;
   if (userId === player.id) return c.json({ error: 'self' }, 400);
+  if (isCharacterId(userId)) return c.json({ error: 'invalid', field: 'userId' }, 400); // a game character is no one to block
   const db = c.env.DB;
   if (!(await db.prepare('SELECT 1 AS x FROM players WHERE id = ?').bind(userId).first())) return c.json({ error: 'not_found' }, 404);
   await db.prepare('INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)').bind(player.id, userId, Date.now()).run();

@@ -1,4 +1,4 @@
-import { HIDDEN_GREY, TIERS, gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { HIDDEN_GREY, TIERS, gymInfo, holdName, isCharacterId, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
@@ -193,6 +193,8 @@ function Sentence({ wall, layer, viewer, perSend }: Pick<Props, 'wall' | 'layer'
 /** The "…" for the wall's holder, by the name you see. */
 function HolderMenu({ holder }: { holder: { userId: string; displayName: string } }) {
   const nameFor = useNameFor();
+  // A game character is not a person: nothing to report or block.
+  if (isCharacterId(holder.userId)) return null;
   return <PersonMenu userId={holder.userId} name={nameFor(holder.userId, holder.displayName)} className="-my-2.5 -mr-3" />;
 }
 

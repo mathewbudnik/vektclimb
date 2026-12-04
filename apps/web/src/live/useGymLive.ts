@@ -1,6 +1,6 @@
 // Live gym state: a WebSocket to the GymRoom (snapshot, then diffs) with reconnect backoff.
 // While the socket is down it polls /state every 30 s, so the map is never more than that stale.
-import { regionName, type GymSlug, type GymState, type LayerStateDTO, type LiveMessage, type TerritoryState } from '@vekt/shared';
+import { CHARACTER_LABEL, regionName, type GymSlug, type GymState, type LayerStateDTO, type LiveMessage, type TerritoryState } from '@vekt/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type LiveState = {
@@ -18,18 +18,26 @@ export const RECOVER_MS = [5_000, 10_000, 20_000, 30_000];
 
 export const emptyLive = (): LiveState => ({ layers: new Map(), flips: new Map(), territory: null });
 
+// A game character is never shown as a climber (owner: no hidden bots). The label is put on the name here,
+// where the state arrives, so every sheet, key and sentence that prints the name carries it.
+const labelled = <T extends { displayName: string; character?: boolean }>(p: T): T => (p.character ? { ...p, displayName: `${p.displayName} (${CHARACTER_LABEL.toLowerCase()})` } : p);
+export const shownLayer = (l: LayerStateDTO): LayerStateDTO =>
+  l.holder?.character || l.standings.some((x) => x.character) ? { ...l, holder: l.holder && labelled(l.holder), standings: l.standings.map(labelled) } : l;
+const shownSides = (sides: TerritoryState['sides']): TerritoryState['sides'] =>
+  Object.fromEntries(Object.entries(sides).map(([id, x]) => [id, x.character ? { ...x, name: `${x.name} (${CHARACTER_LABEL.toLowerCase()})` } : x]));
+
 /** Fold one server message into the state. Pure; a 'set' event is handled by the caller (refetch). */
 export function applyLive(s: LiveState, msg: LiveMessage): LiveState {
   if (msg.type === 'snapshot') {
     const { territory, sides, timeZone, crewMap } = msg;
-    return { layers: new Map(msg.layers.map((l) => [l.key, l])), flips: s.flips, territory: territory && sides ? { territory, sides, timeZone, crewMap } : s.territory };
+    return { layers: new Map(msg.layers.map((l) => [l.key, shownLayer(l)])), flips: s.flips, territory: territory && sides ? { territory, sides: shownSides(sides), timeZone, crewMap } : s.territory };
   }
-  if (msg.type === 'territory') return { ...s, territory: { territory: msg.territory, sides: msg.sides, timeZone: msg.timeZone, crewMap: msg.crewMap } };
+  if (msg.type === 'territory') return { ...s, territory: { territory: msg.territory, sides: shownSides(msg.sides), timeZone: msg.timeZone, crewMap: msg.crewMap } };
   if (msg.type === 'diff') {
     const layers = new Map(s.layers);
     const flips = new Map(s.flips);
     for (const d of msg.diffs) {
-      layers.set(d.key, d.after);
+      layers.set(d.key, shownLayer(d.after));
       if (d.flipped) flips.set(d.key, (flips.get(d.key) ?? 0) + 1);
     }
     return { layers, flips, territory: s.territory };

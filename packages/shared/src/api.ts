@@ -137,14 +137,14 @@ export const LayerStateSchema = z.object({
   unit: z.string(),
   unitKind: z.enum(['wall', 'region']),
   tier: TierSchema,
-  /** `ink`: missing = an older server sent none; null = the climber is hidden. */
-  holder: z.object({ userId: z.string(), displayName: z.string(), ink: InkIdSchema.nullable().optional() }).nullable(),
+  /** `ink`: missing = an older server sent none; null = the climber is hidden. `character`: a game character, always labelled as one. */
+  holder: z.object({ userId: z.string(), displayName: z.string(), ink: InkIdSchema.nullable().optional(), character: z.boolean().optional() }).nullable(),
   heldPct: z.number(),
   contested: z.boolean(),
   fading: z.boolean(),
   /** Top 5 by live points. */
   standings: z.array(
-    z.object({ userId: z.string(), displayName: z.string(), live: z.number(), ink: InkIdSchema.nullable().optional() }),
+    z.object({ userId: z.string(), displayName: z.string(), live: z.number(), ink: InkIdSchema.nullable().optional(), character: z.boolean().optional() }),
   ),
 });
 
@@ -190,7 +190,7 @@ export type CrewMapDTO = z.infer<typeof CrewMapSchema>;
 export const TerritoryStateSchema = z.object({
   territory: z.array(TerritorySchema),
   /** Display names only: a crew's name, or a crewless player's. `ink` is the crew's (crews.ink) or the player's own; null = hidden or none. */
-  sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean(), ink: InkIdSchema.nullable().optional() })),
+  sides: z.record(z.string(), z.object({ name: z.string(), crew: z.boolean(), ink: InkIdSchema.nullable().optional(), character: z.boolean().optional() })),
   /** The Crew Map. Optional so older payloads parse. */
   crewMap: CrewMapSchema.optional(),
   /** The gym's IANA zone (`gyms.timezone`). Optional so older payloads parse; the client then counts days in UTC. */

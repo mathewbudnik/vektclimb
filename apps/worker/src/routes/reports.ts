@@ -3,7 +3,7 @@
 // tells the reported person: a hold reads exactly like name privacy. A review keeps the reports as history and
 // stamps the hold's reviewed_at: after it, only reporters whose one report on the item is newer count, so the
 // same accounts can't hide it again, and the daily limit still counts every report filed.
-import { AdminResolveSchema, ReportSchema, type AdminReports, type ReportTarget } from '@vekt/shared';
+import { AdminResolveSchema, ReportSchema, isCharacterId, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requireOwner, requirePlayer } from '../auth';
 import type { Env } from '../index';
@@ -67,6 +67,7 @@ reportRoutes.post('/', async (c) => {
   const parsed = ReportSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
   const { targetType, targetId, reason } = parsed.data;
+  if (targetType === 'player' && isCharacterId(targetId)) return c.json({ error: 'invalid', field: 'targetId' }, 400); // a game character is no one to report
   const note = parsed.data.note || null;
   const db = c.env.DB;
 

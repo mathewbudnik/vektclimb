@@ -2,6 +2,7 @@
 // from xp_ledger. ensureWeek closes finished weeks, opens the current one and adds mid-week joins.
 // Every write is INSERT OR IGNORE or `WHERE result IS NULL`, so parallel or repeated calls agree.
 import type { PodiumPayout } from './gym-room';
+import { isCharacterId } from '@vekt/shared';
 import { DEFAULT_CONFIG, closeGroup, dealGroups, leagueOf, weekOf, type GymConfig, type LeagueConfig } from '@vekt/engine';
 
 export type Score = { veks: number; sends: number; reachedAt: number };
@@ -44,7 +45,8 @@ async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: s
   // Zone-podium XP lands in the closing week first, so it counts when the groups are ranked. A throw here
   // leaves the week open and the next tick retries; the ids make a repeat or a parallel run a no-op.
   if (podiums) {
-    const paid = await podiums(weekStart, endsAt);
+    // A game character is never paid, whatever the room hands over.
+    const paid = (await podiums(weekStart, endsAt)).filter((p) => !isCharacterId(p.userId));
     if (paid.length) {
       await db.batch(
         paid.map((p) => {
@@ -121,6 +123,7 @@ export async function ensureWeek(db: D1Database, gymId: string, now: number, pod
     for (const r of past) byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r]);
     const floors = new Map<number, string[]>();
     for (const [userId, rs] of byUser) {
+      if (isCharacterId(userId)) continue; // never enrolled
       const last = rs.find((r) => r.week_start === weeks[0]);
       if (!last) continue; // left the board already
       const idle = rs.length === L.inactiveWeeks && rs.every((r) => (r.final_veks ?? 0) === 0);
@@ -145,7 +148,7 @@ export async function ensureWeek(db: D1Database, gymId: string, now: number, pod
 
   // 3. Mid-week joins: anyone with veks this week and no row, on their last floor, in its smallest group.
   const { results: joiners } = await db
-    .prepare(`SELECT DISTINCT x.user_id FROM xp_ledger x WHERE x.gym_id = ? AND x.created_at >= ? AND x.created_at < ?
+    .prepare(`SELECT DISTINCT x.user_id FROM xp_ledger x WHERE x.gym_id = ? AND x.created_at >= ? AND x.created_at < ? AND x.user_id NOT LIKE 'char-%'
               AND NOT EXISTS (SELECT 1 FROM league_members m WHERE m.gym_id = x.gym_id AND m.week_start = ? AND m.user_id = x.user_id)
               ORDER BY x.user_id`)
     .bind(gymId, cur.start, cur.endsAt, cur.start)

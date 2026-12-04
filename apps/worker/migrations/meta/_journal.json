@@ -162,6 +162,13 @@
       "when": 1796669153723,
       "tag": "0023_gym_pads",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796669273723,
+      "tag": "0025_game_characters",
+      "breakpoints": true
     }
   ]
 }

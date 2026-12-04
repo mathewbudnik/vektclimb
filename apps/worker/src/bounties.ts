@@ -2,7 +2,7 @@
 // ensureBounties is safe to call on every read and every cron tick: picks are INSERT OR IGNORE on a
 // deterministic id, and a week that already has bounties is never re-picked.
 import { fullOrShare, pickBounties, tierForGrade, weekOf, type GymConfig, type Tier } from '@vekt/engine';
-import type { LayerStateDTO, LogResponse } from '@vekt/shared';
+import { isCharacterId, type LayerStateDTO, type LogResponse } from '@vekt/shared';
 import { gymLeague } from './league';
 
 export type LayersFn = () => Promise<LayerStateDTO[]>;
@@ -123,7 +123,8 @@ async function settleHolds(db: D1Database, gymId: string, curWeek: number, now: 
   for (const b of results) weeks.set(b.week_start, [...(weeks.get(b.week_start) ?? []), b]);
   for (const [weekStart, holds] of weeks) {
     const { endsAt } = weekOf(weekStart, tz);
-    const paid = await holdPay(weekStart, endsAt, holds.map((b) => ({ bountyId: b.id, wallId: b.wall_id, tier: b.tier })));
+    // A game character is never paid, whatever the room hands over.
+    const paid = (await holdPay(weekStart, endsAt, holds.map((b) => ({ bountyId: b.id, wallId: b.wall_id, tier: b.tier })))).filter((p) => !isCharacterId(p.userId));
     const xpOf = new Map(holds.map((b) => [b.id, b.reward_xp]));
     // Payouts and the settled stamp go in one batch: a throw earlier leaves the week open for the next tick.
     await db.batch([

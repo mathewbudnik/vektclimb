@@ -48,6 +48,7 @@ export const DEFAULT_CONFIG: GymConfig = {
   },
   regionThresholdPx: 40,
   league: DEFAULT_LEAGUE,
+  characters: false,
   styles: {
     byTag: {
       slab: 'SLAB', crimp: 'CRIMP', crimps: 'CRIMP', overhang: 'OVERHANG',

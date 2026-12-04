@@ -1,4 +1,4 @@
-import { defaultInk, InkIdSchema, type InkId } from '@vekt/shared';
+import { CHARACTER_LABEL, defaultInk, InkIdSchema, type InkId } from '@vekt/shared';
 import type { Env } from './index';
 
 // The one place that decides what name a stranger sees. Routes read names through here, never from players.display_name.
@@ -36,17 +36,18 @@ async function heldIds(db: D1Database, type: 'player' | 'crew', ids: string[]): 
 /** How a viewer sees a player: a stranger, a crewmate (private names show), or themselves (held and private names show). */
 type View = 'public' | 'crew' | 'self';
 
-type Shown = { name: string; ink: InkId | null };
+/** `character`: a game character. Its name is never hidden, and every text that carries it says what it is. */
+type Shown = { name: string; ink: InkId | null; character?: true };
 
-/** The one hidden check: a hidden player shows HIDDEN_NAME and no ink; a shown one their pick, else their default ink. */
+/** The one hidden check: a hidden player shows HIDDEN_NAME and no ink; a shown one their pick, else their default ink. A game character is never hidden. */
 async function playerViews(db: D1Database, ids: string[], viewOf: (id: string) => View): Promise<Map<string, Shown>> {
   const unique = [...new Set(ids)];
   const [rows, held] = await Promise.all([
     inChunks(unique, async (chunk) => {
       const { results } = await db
-        .prepare(`SELECT id, display_name, show_name, deleted_at, ink FROM players WHERE id IN (${marks(chunk.length)})`)
+        .prepare(`SELECT id, display_name, show_name, deleted_at, ink, is_character FROM players WHERE id IN (${marks(chunk.length)})`)
         .bind(...chunk)
-        .all<{ id: string; display_name: string; show_name: number; deleted_at: number | null; ink: string | null }>();
+        .all<{ id: string; display_name: string; show_name: number; deleted_at: number | null; ink: string | null; is_character: number }>();
       return results;
     }),
     heldIds(db, 'player', unique),
@@ -56,6 +57,7 @@ async function playerViews(db: D1Database, ids: string[], viewOf: (id: string) =
     unique.map((id): [string, Shown] => {
       const r = byId.get(id);
       const view = viewOf(id);
+      if (r?.is_character === 1) return [id, { name: r.display_name, ink: InkIdSchema.safeParse(r.ink).data ?? defaultInk(id), character: true }];
       const hidden =
         !r || r.deleted_at != null || (view !== 'self' && held.has(id)) || (view === 'public' && r.show_name === 0);
       return [id, hidden ? { name: HIDDEN_NAME, ink: null } : { name: r.display_name, ink: InkIdSchema.safeParse(r.ink).data ?? defaultInk(id) }];
@@ -65,7 +67,8 @@ async function playerViews(db: D1Database, ids: string[], viewOf: (id: string) =
 
 async function playerNames(db: D1Database, ids: string[], viewOf: (id: string) => View): Promise<Map<string, string>> {
   const views = await playerViews(db, ids, viewOf);
-  return new Map([...views].map(([id, v]) => [id, v.name]));
+  // Names inside a sentence ("Vesper (game character) took ...") carry the label with them.
+  return new Map([...views].map(([id, v]) => [id, v.character ? `${v.name} (${CHARACTER_LABEL.toLowerCase()})` : v.name]));
 }
 
 /** What a stranger sees, name and map ink: A climber and a null ink for private, deleted, held or missing players. */
