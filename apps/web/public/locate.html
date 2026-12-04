@@ -1,0 +1,164 @@
+<!doctype html>
+<!-- A test page, not part of the app: draws the phone's live position and how sure the phone is of it,
+     on a grid in metres. Nothing is saved or sent anywhere. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>VEKT location test</title>
+<style>
+  :root { --bg: #DDD4FF; --tile: #EEE8FF; --fg: #171326; --muted: #5B5470; --hair: #B9ADE6; --dot: #5B21E6; --ring: rgba(91, 33, 230, 0.16); }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171326; --tile: #221C38; --fg: #F3EFFF; --muted: #A79FC2; --hair: #3A3158; --dot: #B79CFF; --ring: rgba(183, 156, 255, 0.18); }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
+  header { padding: 12px 16px 8px; padding-top: max(12px, env(safe-area-inset-top)); }
+  h1 { margin: 0; font-size: 22px; line-height: 1.15; font-weight: 600; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  canvas { flex: 1; min-height: 0; width: 100%; display: block; touch-action: none; }
+  footer { background: var(--tile); border-top: 1px solid var(--hair); padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; margin: 0 0 12px; }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #status { margin: 0 0 12px; min-height: 21px; }
+  .row { display: flex; gap: 8px; }
+  button { flex: 1; min-height: 48px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); font: inherit; font-weight: 600; }
+  button.quiet { background: transparent; color: var(--fg); }
+  button:disabled { opacity: 0.4; }
+  button:focus-visible { outline: 2px solid var(--dot); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Location test</h1>
+  <p>Each small square is 1 metre. The pale circle is how far off the phone says it could be.</p>
+</header>
+<canvas id="c" aria-label="Your position on a grid in metres"></canvas>
+<footer>
+  <dl>
+    <div><dt>Could be off by</dt><dd id="acc">–</dd></div>
+    <div><dt>From start</dt><dd id="dist">–</dd></div>
+    <div><dt>Readings</dt><dd id="n">0</dd></div>
+  </dl>
+  <p id="status" role="status">Tap Start, then allow location.</p>
+  <div class="row">
+    <button id="start" type="button">Start</button>
+    <button id="mark" type="button" class="quiet" disabled>Mark this spot</button>
+  </div>
+</footer>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('c');
+  const ctx = canvas.getContext('2d');
+  let origin = null; // the first reading: everything is drawn in metres from it
+  const trail = []; // { x, y } in metres, east and north of the origin
+  const marks = []; // spots the tester stood on, numbered
+  let here = null; // { x, y, acc }
+
+  const toMetres = (lat, lon) => ({
+    x: (lon - origin.lon) * 111320 * Math.cos((origin.lat * Math.PI) / 180),
+    y: (lat - origin.lat) * 110540,
+  });
+
+  function draw() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const css = getComputedStyle(document.documentElement);
+    const v = (name) => css.getPropertyValue(name).trim();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    // Fit everything seen so far, and never zoom in past a 12 m wide view.
+    const pts = [...trail, ...marks];
+    const reach = Math.max(6, ...pts.map((p) => Math.hypot(p.x, p.y) + 1), here ? Math.min(here.acc, 40) : 0);
+    const scale = Math.min(w, h) / 2 / reach; // px per metre
+    const px = (p) => [w / 2 + p.x * scale, h / 2 - p.y * scale];
+    const step = scale < 6 ? 5 : 1;
+    ctx.lineWidth = 1;
+    for (let m = -Math.ceil(reach * 2); m <= reach * 2; m += step) {
+      ctx.strokeStyle = v('--hair');
+      ctx.globalAlpha = m % 5 === 0 ? 1 : 0.45;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + m * scale, 0);
+      ctx.lineTo(w / 2 + m * scale, h);
+      ctx.moveTo(0, h / 2 + m * scale);
+      ctx.lineTo(w, h / 2 + m * scale);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = v('--muted');
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText(step === 5 ? 'Squares are 5 m' : 'Squares are 1 m, bold lines every 5 m', 16, h - 12);
+    if (!here) return;
+    if (trail.length > 1) {
+      ctx.strokeStyle = v('--dot');
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      trail.forEach((p, i) => (i ? ctx.lineTo(...px(p)) : ctx.moveTo(...px(p))));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    marks.forEach((m, i) => {
+      const [x, y] = px(m);
+      ctx.strokeStyle = ctx.fillStyle = v('--fg');
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 6, y - 6, 12, 12);
+      ctx.font = '600 15px system-ui, sans-serif';
+      ctx.fillText(String(i + 1), x + 10, y + 5);
+    });
+    const [x, y] = px(here);
+    ctx.fillStyle = v('--ring');
+    ctx.beginPath();
+    ctx.arc(x, y, here.acc * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = v('--dot');
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function onFix(pos) {
+    const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+    if (!origin) origin = { lat, lon };
+    here = { ...toMetres(lat, lon), acc: accuracy };
+    trail.push({ x: here.x, y: here.y });
+    if (trail.length > 600) trail.shift();
+    $('acc').textContent = `${accuracy < 10 ? accuracy.toFixed(1) : Math.round(accuracy)} m`;
+    $('dist').textContent = `${Math.hypot(here.x, here.y).toFixed(1)} m`;
+    $('n').textContent = String(Number($('n').textContent) + 1);
+    $('status').textContent =
+      accuracy <= 5 ? 'Good enough to tell one wall piece from the next.' : accuracy <= 12 ? 'Good enough to tell one wall from another, not one piece from the next.' : 'Too rough to tell walls apart.';
+    $('mark').disabled = false;
+    draw();
+  }
+
+  function onError(err) {
+    $('status').textContent =
+      err.code === 1 ? 'Location is blocked for this page. Allow it in the browser’s site settings, then reload.' : 'No position yet. Keep the page open; it will keep trying.';
+    if (err.code === 1) $('start').disabled = false;
+  }
+
+  $('start').addEventListener('click', () => {
+    if (!('geolocation' in navigator)) return void ($('status').textContent = 'This browser has no location support.');
+    $('start').disabled = true;
+    $('status').textContent = 'Waiting for the first reading.';
+    navigator.geolocation.watchPosition(onFix, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  });
+  $('mark').addEventListener('click', () => {
+    if (!here) return;
+    marks.push({ x: here.x, y: here.y });
+    draw();
+  });
+  window.addEventListener('resize', draw);
+  draw();
+</script>
+</body>
+</html>
