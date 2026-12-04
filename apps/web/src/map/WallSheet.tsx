@@ -25,7 +25,7 @@ import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
 import { climberHex, individualInks, readableInk, type MapView, type Viewer } from './print';
-import { takeLine } from '../log/takeLine';
+import { takeStatus } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
 import { twinNumbers } from './twins';
@@ -473,15 +473,17 @@ function SheetContent({
     const shownName = (id: string) =>
       sideName?.(id) || nameFor(id, [layer?.holder, ...(layer?.standings ?? [])].find((p) => p?.userId === id)?.displayName ?? '');
     const prediction = takes ? predicted : { ...predicted, claim: false, flip: false, shareAfter: predicted.shareBefore };
-    const line = !takes ? null : takeLine({ prediction, wallName: wall.name, batch: points, perSend, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
+    const take = !takes ? null : takeStatus({ prediction, wallName: wall.name, batch: points, perSend, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
+    const line = take ? `${take.status} ${take.detail}`.trim() : null;
     onPayoff(wall.id, points, prediction, line);
     const tickId = onLogged?.({
       takeLine: line,
+      take,
       wallId: wall.id,
       wallName: wall.name,
       tierLabel: tier.charAt(0) + tier.slice(1).toLowerCase(),
       sends: picks.length,
-      flashes: picks.filter((x) => x.isFlash).length,
+      flashIds: picks.filter((x) => x.isFlash).map((x) => x.clientId),
       startedAt: tappedAt,
       // Still claimable by you: a bounty on a climb you have not yet been paid for. No number until the server answers.
       bountyClimb: picks.some((p) => climbBounty(p.climb.id)?.youClaimed === null),
@@ -496,7 +498,6 @@ function SheetContent({
         canScout: climb.scout ? climb.scout.lockedAt === null && climb.scout.scouts < climb.scout.cap && !climb.scout.youScouted : false,
       })),
       level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
-      topGrade: picks.reduce<GymClimb | null>((top, { climb }) => (climb.gradeNumeric !== null && (top === null || climb.gradeNumeric > top.gradeNumeric!) ? climb : top), null)?.grade ?? null,
       hardestBefore: me.data.grade.hardest,
     });
     setMarks({});

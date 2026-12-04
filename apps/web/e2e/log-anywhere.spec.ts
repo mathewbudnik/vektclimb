@@ -263,14 +263,15 @@ test.describe('Log from anywhere', () => {
     await sheet.locator(`[data-climb="${harder.id}"] button[data-state]`).click();
     await sheet.getByRole('button', { name: 'LOG 1' }).click();
     // No points number over the wall: only what the log did.
-    await expect(page.locator('[data-payoff]')).toHaveText('Hummingbird 12 is yours');
+    await expect(page.locator('[data-payoff]')).toHaveText('Held first send here');
     const moment = page.locator('[data-tick-moment]');
-    await expect(moment.getByRole('heading')).toHaveText(`${harder.grade} sent`, { timeout: 6000 });
-    await expect(moment.locator('[data-tick-take]')).toHaveText('Hummingbird 12 is yours');
-    await expect(moment.locator('[data-tick-grade]')).toHaveText('New hardest: V4');
+    await expect(moment.getByRole('heading')).toHaveText('Hummingbird 12', { timeout: 6000 });
+    await expect(moment.locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Held');
+    await expect(moment.locator('[data-tick-take] [data-tick-detail]')).toHaveText('first send here');
+    await expect(moment.locator('[data-tick-grade]')).toHaveText('GradeV4New hardest');
     await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
-    await expect(moment.locator('[data-tick-pass]')).toHaveText('27 XP to pass Bo');
-    await expect(moment.locator('[data-tick-division]')).toContainText('3rd in Bronze');
+    await expect(moment.locator('[data-tick-pass]')).toHaveText('27 XP to 2nd');
+    await expect(moment.locator('[data-tick-division]')).toHaveText('Bronze3rd27 XP to 2nd');
     // The sheet leaves the wall in view above it on a phone, and sits in the side panel on desktop.
     const box = (await moment.boundingBox())!;
     const view = page.viewportSize()!;
@@ -292,11 +293,10 @@ test.describe('Log from anywhere', () => {
     await sheet.locator('[data-climbs="mine"] button[data-state]').first().click();
     await sheet.getByRole('button', { name: 'LOG 1' }).click();
     const moment = page.locator('[data-tick-moment]');
-    await expect(moment.getByRole('heading')).toHaveText(/^V\d+ sent$/, { timeout: 6000 });
-    await expect(moment.locator('[data-tick-take]')).toHaveText('Hummingbird 12 is yours');
+    await expect(moment.getByRole('heading')).toHaveText('Hummingbird 12', { timeout: 6000 });
+    await expect(moment.locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Held');
     await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
-    await expect(moment.locator('[data-tick-level]')).toContainText('Level 1');
-    await expect(moment.locator('[data-tick-level]')).toContainText('90 XP to next');
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level190 to 2');
     await expect(moment.locator('[data-tick-pass]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-grade]')).toHaveCount(0); // no "new hardest" on a first send
     expect(errors).toEqual([]);

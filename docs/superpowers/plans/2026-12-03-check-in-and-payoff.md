@@ -244,34 +244,65 @@ test('Yesterday: the send is saved and the screen says walls need a same-day che
 - [ ] **Step 4: Run** `npx playwright test check-in log-anywhere log map shell`. Expected: all pass.
 - [ ] **Step 5: Commit.** `git commit -m "feat(log): check-in state on the map and log sheet; log yesterday's climbs"`
 
-### Task 6: The after-logging screen says it in the approved words
+### Task 6: The after-logging sheet as stat rows
+
+Rewritten 2026-12-03 after the owner saw the merged sheet (commit 845f0e1) and a mock. Owner: the one-line sentences ("The Arch is yours", "6th in Gold", "2 climbs, hardest V4") read as cheesy; present information as label and value. Colour: indigo only; no seafoam. Reference mock: `/Users/mathewbudnik/vektclimb/art/mockups/payoff-sheet.html` and `payoff-sheet.png` beside it (left pair, "Indigo only"). The mock's map is a stand-in; do not change the real map.
 
 **Files:**
-- Modify: `apps/web/src/log/takeLine.ts`, `apps/web/src/log/takeLine.test.ts`, `apps/web/src/log/TickMoment.tsx`, the e2e spec that asserts the tick moment's note
-
-Read `TickMoment.tsx`, `takeLine.ts` and `takeLine.test.ts` as they are at the worktree's base commit before changing them. This task was written from an uncommitted draft of those files; where the committed code differs, keep its structure and apply only the wording and rendering rules below.
+- Modify: `apps/web/src/log/takeLine.ts`, `apps/web/src/log/takeLine.test.ts`, `apps/web/src/log/tickView.ts` (and its test), `apps/web/src/log/TickMoment.tsx`, `apps/web/src/map/WallSheet.tsx` (only where it builds the tick run and the payoff line), `apps/web/src/log/Payoff.tsx` (only the line's text source), and the e2e specs that assert the old wording
+- Create: `apps/web/src/log/TickRows.tsx` if `TickMoment.tsx` would otherwise grow; keep `ScoutStep` and `BountyBeatLine` where they are
 
 **Interfaces:**
-- Consumes: `accepted[].reason`, `.kind`, `.xp` from the log response (Tasks 2 and 3).
-- Produces: `noteFor(reasons: (LogReason | undefined)[], kinds: LogAccepted['kind'][]): string | null` exported from `takeLine.ts`.
+- Produces, in `takeLine.ts`: `type TakeStatus = { status: string; detail: string }` and `takeStatus(args: TakeLineArgs): TakeStatus | null`, same arguments and same branch order as today's `takeLine`. `takeLine(args)` stays exported and returns `status + ' ' + detail` trimmed (or null), so the map's floating line and any other caller keep working.
+- Produces, in `tickView.ts`: `noteStatus(accepted): TakeStatus | null` for a log where nothing took territory.
+- `TickRun` gains `take?: TakeStatus | null` beside `takeLine`; `WallSheet` fills both from one `takeStatus` call.
 
-`noteFor` returns, first match:
+`takeStatus`, by today's `takeLine` branch, in the same order:
 
-| When | Line |
-|---|---|
-| every send is `unverified`, `stale` or `outside_hours` | `Saved. Walls need a check-in at the gym the same day.` |
-| every send is a `repeat` | `You've sent this one.` when one, `You've sent these.` when several |
-| otherwise | today's wording for `old_set`, `ungraded`, `held`, unchanged; `null` when none applies |
+| Branch today | status | detail |
+|---|---|---|
+| crew took the area | `Taken` | `{Area} is {Crew}'s` → write as `{Area} · {Crew}` |
+| claim of an open piece | `Held` | `first send here` |
+| flip from a holder | `Taken` | `from {Holder}` |
+| behind a holder | `Behind` | `{n} {send|sends} to take it` |
+| you hold, rival close | `Held` | `{Rival} needs {n} {send|sends}` |
+| crew holds part of an area | `Held` | `{count} of {total} in {Area} · {Crew}` |
 
-`takeLine` keeps its lines. Two change to the design's wording: still behind becomes `{Piece}: {Holder} leads by {n} {send|sends}`, and holding with a rival becomes `You still hold {Piece}, now {n} {send|sends} ahead of {Rival}`.
+`noteStatus`, first match, when the server's answer has no send that earns territory:
 
-In `TickMoment.tsx`: `[data-tick-note]` renders `noteFor(…)` in `text-fg-muted`, in the place the take line occupies when there is one. The XP tile shows the summed `xp` (capture XP is already inside it) and renders even when the sum is 0, without a `+`. `[data-tick-level]` and `[data-tick-pass]` always render once the response is in. No new element, tile or animation.
+| When | status | detail |
+|---|---|---|
+| every send is `unverified`, `stale` or `outside_hours` | `Saved` | `Walls need a same-day check-in` |
+| every send is a repeat | `Repeat` | `Already sent` |
+| every send is `old_set` | `Saved` | `That set has been replaced` |
+| every send is `ungraded` | `Saved` | `Ungraded climbs take no wall` |
+| every send is `held` | `Pending` | `Counts in 24 hours` |
+| a mix of the above | `Saved` | `No change to the wall` |
 
-- [ ] **Step 1: Write the failing unit tests** in `takeLine.test.ts`: one per row of the `noteFor` table (with exact strings), a mixed batch (one counted, one unverified) returns `null`, and the two reworded `takeLine` lines with n = 1 and n = 2.
-- [ ] **Step 2: Run and see them fail.** `npm test -w apps/web -- takeLine`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** `npm test -w apps/web && npx playwright test`. Expected: all pass; update only assertions whose text this task changed.
-- [ ] **Step 5: Commit.** `git commit -m "feat(tick): the after-logging screen states what the send did, in the approved words"`
+The sheet, top to bottom (keep the sheet container, its sizes, its slide-in and the `Continue` button exactly as they are):
+
+1. **Head.** Left: the piece name (`run.wallName`) at 28–30 px extrabold in `text-fg`. Right, baseline-aligned: the status word, 15 px extrabold, uppercase, tracked, `text-yours`. Under it one muted 15 px line: the detail. The status and detail come from `run.take` while saving or queued, and from `noteStatus` once the server says nothing took territory; a failed log shows status `Not saved` and today's failed sentence as the detail. The head carries `data-tick-take`; the status word carries `data-tick-status-word`.
+2. **Sends line.** One row: each accepted send's grade as text (`V4`, `V3`, in the order logged, at most six then `+N`), a flash marked with a small `F` after the grade; right-aligned muted label `{n} send` / `{n} sends`. Keep `data-tick-tile="Climbs"` on the count. Hold-colour dots only if the run already carries the colour; do not add new data plumbing for them.
+3. **Rows**, each a three-column grid: small uppercase muted label, bold value, muted right-aligned aside. A hairline above each. A row renders only when it has data.
+   - `XP` — value empty, aside replaced by the gain at 20 px extrabold in `text-fg`: `+{xp}` with the existing count-up; `0` with no plus when nothing was paid. `data-tick-tile="XP"`.
+   - `Level` — value the level number, then the bar (existing before/after logic; the earlier part in indigo at 45% opacity, the part this log added in solid indigo), aside `{n} to {level+1}`, or `Level {level+1}` on a level-up. `data-tick-level`.
+   - Division — label is the division's name (for example `Gold`), value the rank as an ordinal (`6th`), aside `{n} XP to {ordinal of rank−1}`, or `Top this week` at rank 1. `data-tick-division` on the row, `data-tick-pass` on the aside.
+   - `Grade` — only on a new hardest: value `V{n}`, aside `New hardest`. `data-tick-grade`.
+   - `First ascent` — only when the server counted one: value `Open until now`, no aside. `data-tick-fa`.
+   - Bounties and "Bounty climb": keep the existing elements and their `data-tick-bounty` attributes, placed after the rows, restyled only as far as needed to sit on the hairline grid.
+4. `Saving…`, `Saved, counts once synced.` and the scout step keep their behaviour and attributes. `[data-tick-note]` renders the `noteStatus` detail's fuller sentence only if a spec needs it; otherwise the head carries the message and `data-tick-note` moves onto the head's detail line in that state.
+
+Remove: the green tick seal image, the gold XP slab and gold bar segment, the division material chip and crest, every spring `bounce`, and the headline builder (`Climbs logged!`, `{n} climbs, hardest {g}`, `Flashed it!`). No exclamation marks remain anywhere on the sheet. `data-tick-badge` goes with the seal: remove the assertions on it and list them in the report.
+
+The map's floating line (`[data-payoff-line]`) shows `takeLine(...)`, which is now `"{status} {detail}"`, for example `Taken from Lena`.
+
+- [ ] **Step 1: Write the failing unit tests.** `takeLine.test.ts`: one test per `takeStatus` row with exact strings, n = 1 and n = 2 where a count appears, and `takeLine` equals the joined form. `tickView` test: one per `noteStatus` row, and null when any send earns territory.
+- [ ] **Step 2: Run and see them fail.** `npm test -w apps/web -- takeLine tickView`.
+- [ ] **Step 3: Implement** the two functions, then the sheet.
+- [ ] **Step 4: Update the e2e specs** whose assertions name removed wording or the removed seal. Change only those assertions; a spec that checked "a take line is shown" now checks the status word and detail.
+- [ ] **Step 5: Run** `npm test -w apps/web`, `npm run typecheck`, and Playwright for `check-in.spec log.spec log-anywhere.spec log-bounties.spec map.spec shell.spec notifications.spec` on the mobile and desktop projects, on your own port. Expected: all pass. Restore any tracked screenshot under `docs/` that a spec rewrote.
+- [ ] **Step 6: Look at it.** Save a 390 × 844 and a 1920 × 1080 screenshot of the sheet after a log that takes a piece, in Light and Dark, to the scratchpad. Compare with the mock's "Indigo only" pair: head, sends line, hairline rows, one accent colour.
+- [ ] **Step 7: Commit.** `git commit -m "feat(tick): the after-logging sheet shows label and value rows, not sentences"`
 
 ### Task 7: Check it the way a climber would
 
@@ -280,11 +311,11 @@ In `TickMoment.tsx`: `[data-tick-note]` renders `noteFor(…)` in `text-fg-muted
 - [ ] **Step 1:** Apply migration `0024` to the **local** D1 only. Start the worker and the web app with `preview_start` (`worker`, then `dev` from `.claude/launch.json`).
 - [ ] **Step 2:** At 390 px and at desktop width, in Light and in Dark, walk these and screenshot the end state of each. Use the branch's `/locate.html` page or Playwright's geolocation option to set the position; say which was used.
   1. Open the app at the gym: the map shows `Checked in at Silver Street`.
-  2. Move the position far away, press Log, log one climb on a piece someone else holds with enough sends to take it: the screen leads with `You took …`, the XP tile reads 25 or more, level and Divisions rows show.
-  3. Sign in as a second seeded player with no check-in, far away, log one climb: the grey line reads `Saved. Walls need a check-in at the gym the same day.` and the XP tile reads 10.
-  4. Log the same climb again: `You've sent this one.`, XP tile 0 with no `+`.
+  2. Move the position far away, press Log, log one climb on a piece someone else holds with enough sends to take it: the sheet's head reads the piece name with `Taken` and `from …`, the XP row reads `+25` or more, and the Level and division rows show.
+  3. Sign in as a second seeded player with no check-in, far away, log one climb: the head reads `Saved` with `Walls need a same-day check-in`, and the XP row reads `+10`.
+  4. Log the same climb again: the head reads `Repeat` with `Already sent`, and the XP row reads `0` with no `+`.
   5. With location permission not yet granted: `Not checked in` and the `Check in` button; no prompt on load.
-  6. In walk 3, also confirm the map showed no `You took …` line before the screen appeared.
+  6. In walk 3, also confirm the map showed no floating take line before the sheet appeared.
 - [ ] **Step 2b:** Safari on a real iPhone is not covered by any of this. Report it as "not verified on iPhone" and list what the owner should try on their phone: open the app at the gym, see whether it checks in without a tap, and whether it does again on the next visit.
 - [ ] **Step 3:** Read the browser console and the worker log for errors in each walk. Fix what is found, re-run that task's tests, and repeat the walk.
 - [ ] **Step 4:** Report: what was checked, the screenshots, and anything not verified with the reason.

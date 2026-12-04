@@ -81,7 +81,7 @@ test('log two climbs, celebrate, then the wall and You update', async ({ page })
   await shot(page, '4-reaction');
   const moment = page.locator('[data-tick-moment]');
   await expect(moment).toBeVisible({ timeout: 6000 });
-  await expect(moment.getByRole('heading')).toHaveText(/^\d+ climbs, hardest V\d+$/);
+  await expect(moment.getByRole('heading')).toHaveText(arch.name);
   await page.waitForTimeout(1600);
   await shot(page, '5-moment');
 
