@@ -1,5 +1,6 @@
 export * from './api';
 export * from './divisions';
+export * from './dna';
 export * from './gyms';
 export * from './holdName';
 export * from './inks';
