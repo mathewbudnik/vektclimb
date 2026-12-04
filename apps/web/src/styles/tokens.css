@@ -68,14 +68,14 @@
 [data-surface="paper"] {
   --vk-lit: #C3A8FF;
   --vk-mid: #6F00FF;
-  --vk-spark: #E5D849;
+  --vk-spark: #D99B16; /* citron melts into the periwinkle page (1.04 to 1): a deeper gold on light surfaces */
   --vk-rival: #F15060;
   --vk-rival-sh: #171326;
   --vk-shadow: #171326;
   --vk-send: #6F00FF;
   --vk-gold-sh: #F15060;
   --vk-spark-sh: #F15060;
-  --vk-bolt-hi: #E5D849;
+  --vk-bolt-hi: #D99B16;
   --vk-bolt-mid: #6F00FF;
   --vk-bolt-sh: #171326;
 }
