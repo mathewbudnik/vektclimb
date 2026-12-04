@@ -15,7 +15,7 @@ import { clearPendingMarks, pendingMarksFor, savePendingMarks } from './pendingM
 import { predictLog, type Prediction } from './logReaction';
 import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
-import { canTake, tappedAtFor, type LogWhen } from '../log/checkIn';
+import { canTake, fixAtGym, tappedAtFor, type LogWhen } from '../log/checkIn';
 import { useGym } from '../gym/GymContext';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
@@ -455,8 +455,8 @@ function SheetContent({
     }
     const fix = cachedFix();
     const tappedAt = Date.now();
-    // Without a check-in or a fresh position, or for an earlier day, the server will not give the wall: the map must not promise it.
-    const takes = canTake(checkIn, when, fix !== null);
+    // Without a check-in or a position at the gym, or for an earlier day, the server will not give the wall: the map must not promise it.
+    const takes = canTake(checkIn, when, fixAtGym(fix, gymInfo(slug)));
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
     const predicted = predictLog({

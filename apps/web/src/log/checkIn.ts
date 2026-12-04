@@ -1,5 +1,6 @@
 // Pure rules for the check-in line; the provider in CheckInStatus.tsx does the I/O.
-import type { CheckInResponse } from "@vekt/shared";
+import { DEFAULT_CONFIG, isGeoVerified } from "@vekt/engine";
+import type { CheckInResponse, GeoFix } from "@vekt/shared";
 
 export type CheckInState =
   "checked_in" | "not_checked_in" | "can_ask" | "location_off" | "unknown";
@@ -47,9 +48,13 @@ export function reduceCheckIn(
 
 export type LogWhen = 'today' | 'yesterday';
 
-/** A log takes territory only for today, and only when the gym has seen the climber (a check-in) or the phone just gave a position. */
-export const canTake = (state: CheckInState, when: LogWhen, hasFreshFix: boolean): boolean =>
-  when === 'today' && (state === 'checked_in' || hasFreshFix);
+/** True when the position is one the server would accept as at the gym (the same check as POST /api/checkin). */
+export const fixAtGym = (fix: GeoFix | null, gym: { lat: number; lng: number }): boolean =>
+  isGeoVerified(fix, gym, DEFAULT_CONFIG);
+
+/** A log takes territory only for today, and only when the gym has seen the climber (a check-in) or a position just read puts the phone at the gym. */
+export const canTake = (state: CheckInState, when: LogWhen, atGym: boolean): boolean =>
+  when === 'today' && (state === 'checked_in' || atGym);
 
 /** The tap time sent with a log: now, or for yesterday the device's local midnight minus 60 s. */
 export function tappedAtFor(when: LogWhen, now: number): number {

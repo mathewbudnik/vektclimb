@@ -15,6 +15,8 @@ async function mockApi(page: Page) {
   await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
   const posts: LogRequest[] = [];
   const checkins: string[] = [];
+  /** While set, /api/log waits for it before answering. */
+  const hold: { gate: Promise<void> | null } = { gate: null };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
   await page.route('**/api/me?gym=*', (r) =>
@@ -38,7 +40,8 @@ async function mockApi(page: Page) {
     const near = Math.abs(body.geo.lat - SST.latitude) < 0.01 && Math.abs(body.geo.lng - SST.longitude) < 0.01;
     return json(r, { state: near ? 'checked_in' : 'not_at_gym', day: '2026-12-03' });
   });
-  await page.route('**/api/log', (r) => {
+  await page.route('**/api/log', async (r) => {
+    if (hold.gate) await hold.gate;
     const req = r.request().postDataJSON() as LogRequest;
     posts.push(req);
     const midnight = new Date();
@@ -61,7 +64,7 @@ async function mockApi(page: Page) {
     };
     return json(r, res);
   });
-  return { posts, checkins };
+  return { posts, checkins, hold };
 }
 
 /** How many times the page asked the phone for a position. */
@@ -166,15 +169,52 @@ test.describe('location not asked yet', () => {
     expect(await asks(page)).toBe(1);
   });
 
-  test('no check-in and no position: the map shows no "You took" line before the server answers', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/');
-    const sheet = await markOne(page);
-    await sheet.getByRole('button', { name: 'LOG 1' }).click();
-    await expect(sheet.locator('[data-log-result]')).toContainText('1 sent', { timeout: 6000 });
-    await expect(page.locator('[data-payoff-line]')).toHaveCount(0);
+  test('no check-in and no position: no "You took" line while the server has not answered', async ({ page }) => {
+    const { hold } = await mockApi(page);
+    await expectNoTakeLineWhilePending(page, hold);
   });
 });
+
+test.describe('location allowed, far away, not checked in', () => {
+  test.use({ geolocation: FAR, permissions: ['geolocation'] });
+
+  test('no check-in and far away: no "You took" line while the server has not answered', async ({ page }) => {
+    const { hold } = await mockApi(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-checkin="not_checked_in"]')).toHaveText('Not checked in');
+    await expectNoTakeLineWhilePending(page, hold, false);
+  });
+});
+
+/** Logs one climb with /api/log held: the plain reaction plays, no take line shows, and releasing the answer leaves it so. */
+async function expectNoTakeLineWhilePending(page: Page, hold: { gate: Promise<void> | null }, visit = true) {
+  let release!: () => void;
+  hold.gate = new Promise<void>((r) => (release = r));
+  if (visit) await page.goto('/');
+  const sheet = await markOne(page);
+  // Sample every frame for 1.5 s (the payoff lives 0.9 s) from before the click, so a line that flashes up and goes is caught.
+  const watch = page.evaluate(
+    () =>
+      new Promise<{ payoff: boolean; line: boolean }>((done) => {
+        const seen = { payoff: false, line: false };
+        const start = performance.now();
+        const frame = () => {
+          if (document.querySelector('[data-payoff]')) seen.payoff = true;
+          if (document.querySelector('[data-payoff-line]')) seen.line = true;
+          if (performance.now() - start > 1500) done(seen);
+          else requestAnimationFrame(frame);
+        };
+        frame();
+      }),
+  );
+  await sheet.getByRole('button', { name: 'LOG 1' }).click();
+  await expect(sheet.locator('[data-log-result]')).toContainText('syncing'); // the request is still held
+  expect(await watch).toEqual({ payoff: true, line: false });
+  release();
+  await expect(sheet.locator('[data-log-result]')).toContainText('1 sent', { timeout: 6000 });
+  await expect(page.locator('[data-payoff-line]')).toHaveCount(0);
+}
 
 test.describe('location refused', () => {
   test('says so, in words', async ({ page, context }) => {

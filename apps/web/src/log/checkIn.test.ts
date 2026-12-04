@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTake, nextAttemptDue, reduceCheckIn, shouldApply, stateFrom, tappedAtFor } from "./checkIn";
+import { canTake, fixAtGym, nextAttemptDue, reduceCheckIn, shouldApply, stateFrom, tappedAtFor } from "./checkIn";
 
 const res = (state: "checked_in" | "not_at_gym" | "closed") => ({
   state,
@@ -61,13 +61,13 @@ describe('reduceCheckIn', () => {
 });
 
 describe("canTake", () => {
-  it("is true today when checked in, with or without a fresh fix", () => {
+  it("is true today when checked in, with or without a position at the gym", () => {
     expect(canTake("checked_in", "today", false)).toBe(true);
     expect(canTake("checked_in", "today", true)).toBe(true);
   });
-  it("is true today with a fresh fix and no check-in", () =>
+  it("is true today at the gym and no check-in", () =>
     expect(canTake("not_checked_in", "today", true)).toBe(true));
-  it("is false today with neither a check-in nor a fresh fix", () => {
+  it("is false today with neither a check-in nor a position at the gym", () => {
     expect(canTake("not_checked_in", "today", false)).toBe(false);
     expect(canTake("can_ask", "today", false)).toBe(false);
     expect(canTake("unknown", "today", false)).toBe(false);
@@ -83,4 +83,13 @@ describe("tappedAtFor", () => {
   it("is now for today", () => expect(tappedAtFor("today", now)).toBe(now));
   it("is local midnight minus 60 s for yesterday", () =>
     expect(tappedAtFor("yesterday", now)).toBe(new Date(2026, 11, 3).getTime() - 60_000));
+});
+
+describe("fixAtGym", () => {
+  const gym = { lat: 29.7712244, lng: -95.3774621 };
+  it("is true for a position at the gym", () =>
+    expect(fixAtGym({ lat: 29.7712, lng: -95.3774, accuracy: 20 }, gym)).toBe(true));
+  it("is false for a position about 12 km away", () =>
+    expect(fixAtGym({ lat: 29.8792, lng: -95.3774, accuracy: 20 }, gym)).toBe(false));
+  it("is false without a position", () => expect(fixAtGym(null, gym)).toBe(false));
 });
