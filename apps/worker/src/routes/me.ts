@@ -5,6 +5,7 @@ import {
   PUSH_DEFAULTS,
   StyleConfigSchema,
   isGymSlug,
+  levelOf,
   STYLE_IDS,
   STYLE_NAMES,
   TERMS_VERSION,
@@ -183,12 +184,6 @@ meRoutes.post('/home-gym', async (c) => {
 
 const TITLE_AT = [10, 25, 50] as const;
 const ROMAN = ['I', 'II', 'III'] as const;
-
-/** level = floor(sqrt(xp / 100)) + 1; xpToNext is the XP still missing for the next level. */
-function levelOf(xp: number) {
-  const level = Math.floor(Math.sqrt(Math.max(0, xp) / 100)) + 1;
-  return { level, xpToNext: level * level * 100 - xp };
-}
 
 const BUCKET_NODE: Record<StyleName, StyleId> = {
   SLAB: 'terrain-slab',

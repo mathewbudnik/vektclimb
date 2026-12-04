@@ -357,7 +357,13 @@ export const LogRequestSchema = z.object({
   sends: z.array(LogSendSchema).min(1).max(LOG_MAX_SENDS),
 });
 
-/** Why a saved send earns no territory, or (`held`) not yet. First that applies, in this order. */
+/**
+ * Why a saved send earns no territory, or (`held`) not yet. First that applies, in this order.
+ * A send counts when the player has a visit for the gym's local day of the send and logs it that same
+ * day, or when its own position was at the gym while open. `stale`: over the backdate limit, or from an
+ * earlier gym day without a position at the gym. `outside_hours`: a position at the gym while it was
+ * closed, no visit. `unverified`: no visit and no position at the gym.
+ */
 export const LOG_REASONS = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
 export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id'] as const;
 
@@ -390,6 +396,19 @@ export type LogRequest = z.infer<typeof LogRequestSchema>;
 export type LogResponse = z.infer<typeof LogResponseSchema>;
 export type LogAccepted = LogResponse['accepted'][number];
 export type LogReason = (typeof LOG_REASONS)[number];
+
+/** POST /api/checkin: "I'm at the gym". GET /api/checkin?gym= answers the same shape without a position. */
+export const CheckInRequestSchema = z.object({
+  gym: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  geo: GeoFixSchema,
+});
+export const CheckInResponseSchema = z.object({
+  state: z.enum(['checked_in', 'not_at_gym', 'closed']),
+  /** The gym's local calendar day, YYYY-MM-DD. */
+  day: z.string(),
+});
+export type CheckInRequest = z.infer<typeof CheckInRequestSchema>;
+export type CheckInResponse = z.infer<typeof CheckInResponseSchema>;
 
 /** POST /api/fa-name: 3–24 chars of letters, digits, spaces and . ' _ - (the word filter runs server-side). */
 export const FaNameSchema = z.object({

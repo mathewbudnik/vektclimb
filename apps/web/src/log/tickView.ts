@@ -2,6 +2,7 @@
 // Points and XP show only for what the server granted; offline or slow, no number shows at all.
 import type { LogAccepted, LogReason } from '@vekt/shared';
 import type { BountyBeat } from '../map/bountyCopy';
+import type { TakeStatus } from './takeLine';
 import type { LogOutcome } from './useLogQueue';
 
 /** How long the tick moment waits for the server's answer before it says "counts once synced". */
@@ -17,9 +18,9 @@ export type TickView =
       climbs: number;
       /** Null when nothing earned points. */
       points: number | null;
-      /** What the server paid in XP, sends that took no territory included. Null when none, or the server didn't say. */
+      /** What the server paid in XP, sends that took no territory included; 0 when it paid none. Null when the server didn't say. */
       xp: number | null;
-      /** Why some or all of it earned nothing, in plain words. */
+      /** Some sends took territory and some didn't: "1 of 2 took no territory". Null otherwise (noteStatus covers none). */
       note: string | null;
       /** What the server paid in bounties for this log, once it has answered. Absent when none. */
       bounties?: BountyBeat[];
@@ -27,35 +28,30 @@ export type TickView =
       firstAscent?: true;
     };
 
-/** A held send counts later, so it earns nothing yet. */
-const earns = (a: LogAccepted) => a.countsForTerritory && a.reason !== 'held';
-
-const BECAUSE: Record<Exclude<LogReason, 'held'>, string> = {
-  outside_hours: 'the gym’s closed',
-  unverified: 'your phone didn’t confirm you’re at the gym',
-  stale: 'the tap was too long ago',
-  old_set: 'that set has been replaced',
-  ungraded: 'the climb has no grade',
-};
+/** A held send counts later, and a repeat adds nothing, so neither earns territory now. */
+const earns = (a: LogAccepted) => a.countsForTerritory && a.reason !== 'held' && a.kind !== 'repeat';
 
 /** What to do about an unconfirmed location, shared with the wall sheet's notice. */
 export const LOCATION_FIX = 'To take territory, allow location for VEKT and log from inside the gym.';
 
-const ORDER: LogReason[] = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'];
+const NO_CHECK_IN: readonly (LogReason | undefined)[] = ['unverified', 'stale', 'outside_hours'];
 
-function noteFor(accepted: LogAccepted[]): string | null {
-  const unpaid = accepted.filter((a) => !earns(a));
-  if (unpaid.length === 0) return null;
-  const reason = ORDER.find((r) => unpaid.some((a) => a.reason === r));
-  if (!reason) return null;
-  const all = unpaid.length === accepted.length;
-  if (reason === 'held') {
-    return all ? 'Saved. A send this far above your tier waits a day before it takes territory.' : `${unpaid.length} held for a day before taking territory.`;
-  }
-  const because = BECAUSE[reason];
-  const fix = reason === 'unverified' ? ` ${LOCATION_FIX}` : '';
-  if (all) return `Saved. ${because.charAt(0).toUpperCase()}${because.slice(1)}, so ${accepted.length === 1 ? 'this doesn’t' : 'these don’t'} count for territory.${fix}`;
-  return `${unpaid.length} of ${accepted.length} didn’t count for territory: ${because}.${fix}`;
+/** Why nothing took territory, as the sheet's status and detail; null when some send earns it. First match wins. */
+export function noteStatus(accepted: readonly LogAccepted[]): TakeStatus | null {
+  if (accepted.length === 0 || accepted.some(earns)) return null;
+  const every = (test: (a: LogAccepted) => boolean) => accepted.every(test);
+  if (every((a) => NO_CHECK_IN.includes(a.reason))) return { status: 'Saved', detail: 'Walls need a same-day check-in' };
+  if (every((a) => a.kind === 'repeat')) return { status: 'Repeat', detail: 'Already sent' };
+  if (every((a) => a.reason === 'old_set')) return { status: 'Saved', detail: 'That set has been replaced' };
+  if (every((a) => a.reason === 'ungraded' || a.kind === 'ungraded')) return { status: 'Saved', detail: 'Ungraded climbs take no wall' };
+  if (every((a) => a.reason === 'held')) return { status: 'Pending', detail: 'Counts in 24 hours' };
+  return { status: 'Saved', detail: 'No change to the wall' };
+}
+
+/** Some sends took territory and some didn't: how many didn't, as a plain fact. Null otherwise. */
+function partialNote(accepted: readonly LogAccepted[]): string | null {
+  const unpaid = accepted.filter((a) => !earns(a)).length;
+  return unpaid > 0 && unpaid < accepted.length ? `${unpaid} of ${accepted.length} took no territory` : null;
 }
 
 /** The predicted take line stands while the answer is pending, and only if the server counted something; queued, failed and not-counted logs show none. */
@@ -76,15 +72,15 @@ export function tickView(outcome: LogOutcome | undefined, waited: boolean, first
   // XP is paid per new climb whether or not it took territory, so it shows whenever the server says.
   const xpKnown = accepted.every((a) => a.xp !== undefined);
   const bounties = (outcome.bounties ?? []).map(({ kind, xp, sealed }) => ({ kind, xp, sealed }));
-  // The XP tile and level bar count the bounty XP too, so they match the "Bounty!" line above them.
+  // The XP row and level bar count the bounty XP too, so they match the bounty rows.
   const xp = xpKnown ? accepted.reduce((s, a) => s + (a.xp ?? 0), 0) + bounties.reduce((s, b) => s + b.xp, 0) : null;
   const firstAscent = paying.some((a) => firstAscents.includes(a.clientId));
   return {
     kind: 'synced',
     climbs: accepted.length,
     points,
-    xp: xp && xp > 0 ? xp : null,
-    note: noteFor(accepted),
+    xp,
+    note: partialNote(accepted),
     ...(bounties.length > 0 ? { bounties } : {}),
     ...(firstAscent ? { firstAscent: true as const } : {}),
   };

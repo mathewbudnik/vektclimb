@@ -19,6 +19,8 @@ import {
   type LogRequest,
   type LogResponse,
   type LogSend,
+  type LayerDiff,
+  type LayerStateDTO,
 } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
@@ -27,31 +29,12 @@ import type { Env } from '../index';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
+import { hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
+
+export { isOpenAt, type OpenHours } from '../visits';
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
-
-// ---------- open hours ----------
-
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
-/** `{mon: ["06:00", "23:00"], …}` in the gym's local time; a missing day is closed. */
-export type OpenHours = Partial<Record<(typeof DAYS)[number], [open: string, close: string]>>;
-
-const fmtCache = new Map<string, Intl.DateTimeFormat>();
-
-/** Is the gym open at `ms`, read on the gym's own wall clock (DST included)? Close is exclusive. */
-export function isOpenAt(ms: number, timeZone: string, hours: OpenHours): boolean {
-  let fmt = fmtCache.get(timeZone);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    fmtCache.set(timeZone, fmt);
-  }
-  const parts = Object.fromEntries(fmt.formatToParts(ms).map((p) => [p.type, p.value]));
-  const day = hours[parts.weekday!.toLowerCase() as (typeof DAYS)[number]];
-  if (!day) return false;
-  const hhmm = `${parts.hour}:${parts.minute}`;
-  return hhmm >= day[0] && hhmm < day[1];
-}
 
 // ---------- rows ----------
 
@@ -131,6 +114,80 @@ export const SEND_XP_SQL = `INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind
     SELECT 1 FROM xp_ledger x JOIN ascents a ON a.id = x.ref_id
     WHERE x.kind = 'send' AND x.user_id = ?2 AND a.climb_id = ?7)`;
 
+/**
+ * Capture XP, once per (kind, ascent). Binds: id, user, gym, xp, kind, ascent id, now. Race-safe like
+ * SEND_XP_SQL: a parallel request that paid the same row makes this a no-op.
+ */
+const CAPTURE_XP_SQL = `INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at)
+  SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+  WHERE NOT EXISTS (SELECT 1 FROM xp_ledger WHERE kind = ?5 AND ref_id = ?6)`;
+
+/**
+ * The XP this request's sends earn for taking territory, by ascent id. Only a piece this request has a
+ * counting, non-repeat, not-held send on can pay: a diff on any other piece (someone else's send, a held
+ * send's later flip) pays nothing. Taking a piece pays `captureXp.piece` on the first such send on it; when
+ * that leaves the player holding every piece of a wall at that tier, `captureXp.wall` on top (once per wall
+ * and tier). A piece with no layer at that tier is open, which is how the territory summary counts it too,
+ * so it blocks the wall bonus.
+ */
+async function payCapture(
+  x: Ctx,
+  ledger: LedgerAscent[],
+  diffs: LayerDiff[],
+  readLayers: () => Promise<{ layers: LayerStateDTO[] }>,
+): Promise<Map<string, number>> {
+  const { db, userId, gym, cfg, now } = x;
+  const paid = new Map<string, number>();
+  const firstOnPiece = new Map<string, string>();
+  const tierOnPiece = new Map<string, string>();
+  for (const l of ledger) {
+    if (l.countsForTerritory && !l.isRepeat && l.holdUntil === null && !firstOnPiece.has(l.wallId)) {
+      firstOnPiece.set(l.wallId, l.id);
+      tierOnPiece.set(l.wallId, l.tierAtSend);
+    }
+  }
+  // Only the layer at the send's own tier: a flip at another tier is not this send's take.
+  const taken = diffs.filter(
+    (d) => d.flipped && d.after.unitKind === 'wall' && d.after.holder?.userId === userId && tierOnPiece.get(d.after.unit) === d.after.tier,
+  );
+  if (taken.length === 0) return paid;
+
+  const rows: Array<{ xp: number; kind: 'capture' | 'capture_wall'; ascentId: string }> = [];
+  const pieces = new Set<string>();
+  for (const d of taken) {
+    if (pieces.has(d.after.unit)) continue;
+    pieces.add(d.after.unit);
+    rows.push({ xp: cfg.captureXp.piece, kind: 'capture', ascentId: firstOnPiece.get(d.after.unit)! });
+  }
+
+  const { results: regionRows } = await db
+    .prepare('SELECT id, wall_ids_json FROM regions WHERE gym_id = ?')
+    .bind(gym.id)
+    .all<{ id: string; wall_ids_json: string }>();
+  const regions = regionRows.map((r) => ({ id: r.id, wallIds: JSON.parse(r.wall_ids_json) as string[] }));
+  const held = new Set((await readLayers()).layers.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).map((l) => l.key));
+  // The wall bonus rides on the latest of its taken pieces' sends: the one that completed it.
+  const order = new Map(ledger.map((l, i) => [l.id, i]));
+  const walled = new Map<string, string>();
+  for (const d of taken) {
+    const ascentId = firstOnPiece.get(d.after.unit)!;
+    for (const r of regions) {
+      if (!r.wallIds.includes(d.after.unit) || !r.wallIds.every((w) => held.has(`${w}:${d.after.tier}`))) continue;
+      const once = `${r.id}:${d.after.tier}`;
+      const prior = walled.get(once);
+      if (prior === undefined || order.get(ascentId)! > order.get(prior)!) walled.set(once, ascentId);
+    }
+  }
+  for (const ascentId of walled.values()) rows.push({ xp: cfg.captureXp.wall, kind: 'capture_wall', ascentId });
+
+  const insert = db.prepare(CAPTURE_XP_SQL);
+  const results = await db.batch(rows.map((r) => insert.bind(crypto.randomUUID(), userId, gym.id, r.xp, r.kind, r.ascentId, now)));
+  rows.forEach((r, i) => {
+    if (results[i]!.meta.changes > 0) paid.set(r.ascentId, (paid.get(r.ascentId) ?? 0) + r.xp);
+  });
+  return paid;
+}
+
 // ---------- the request ----------
 
 type Ctx = {
@@ -156,7 +213,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     .prepare(
       `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
               a.reason, c.grade_numeric,
-              COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = a.id), 0) AS xp
+              COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
     )
     .bind(...sends.map((s) => s.clientId))
@@ -218,6 +275,28 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
      VALUES (?, ?, ?, ?, ?, ?, ?, 'vekt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertXp = db.prepare(SEND_XP_SQL);
+  // Gym-local days this player has a visit for: read once per day, and added to when a send proves one.
+  const visitedDays = new Map<string, boolean>();
+  const visitedOn = async (day: string) => {
+    if (!visitedDays.has(day)) visitedDays.set(day, await hasVisit(db, userId, gym.id, day));
+    return visitedDays.get(day)!;
+  };
+  const today = localDay(now, gym.timezone);
+  const provenAt = (s: LogSend, effectiveAt: number) =>
+    (s.geo !== null && isGeoVerified(s.geo, gym, cfg)) && isOpenAt(effectiveAt, gym.timezone, x.hours);
+  // Before judging any send: a day with a send proven at the tap (a saveable one: its climb is here and its
+  // set had not ended) is a visited day for the whole request, whatever order the sends arrive in.
+  for (const s of fresh) {
+    const climb = climbs.get(s.climbId);
+    const effectiveAt = Math.min(s.tappedAt, now);
+    if (!climb) continue;
+    if ((climb.ended_at !== null && effectiveAt >= climb.ended_at) || (climb.removed_at !== null && effectiveAt >= climb.removed_at)) continue;
+    const day = localDay(effectiveAt, gym.timezone);
+    if (provenAt(s, effectiveAt) && visitedDays.get(day) !== true) {
+      statements.push(visitStatement(db, userId, gym.id, day, effectiveAt));
+      visitedDays.set(day, true);
+    }
+  }
 
   for (const s of fresh) {
     const climb = climbs.get(s.climbId);
@@ -243,12 +322,17 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     const outlier =
       climb.grade_numeric !== null &&
       tierIndex(tierForGrade(climb.grade_numeric, cfg)) - tierIndex(before.tier) >= cfg.outlier.tierJump;
+    // A send takes territory when the gym saw its player that day (a visit) and it is logged the same
+    // day, or when the position sent with it, taken at the tap, was at the gym while it was open.
+    const sendDay = localDay(effectiveAt, gym.timezone);
+    const provenAtTap = provenAt(s, effectiveAt);
+    const visited = provenAtTap || (await visitedOn(sendDay));
     // First reason that applies wins: stale > old_set > outside_hours > unverified > ungraded > held.
     let reason: LogReason | null = null;
-    if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS) reason = 'stale';
+    if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS || (!provenAtTap && sendDay !== today)) reason = 'stale';
     else if (endedAt !== null) reason = 'old_set';
-    else if (!isOpenAt(effectiveAt, gym.timezone, x.hours)) reason = 'outside_hours';
-    else if (geoStatus !== 'verified') reason = 'unverified';
+    else if (!provenAtTap && !visited && geoStatus === 'verified' && !isOpenAt(effectiveAt, gym.timezone, x.hours)) reason = 'outside_hours';
+    else if (!provenAtTap && !visited) reason = 'unverified';
     else if (climb.grade_numeric === null) reason = 'ungraded';
     else if (outlier && !isRepeat) reason = 'held';
     // `held` still counts, once hold_until passes: every territory reader (Task 11's GymRoom
@@ -322,10 +406,20 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const tier = { tier: next.tier, provisional: next.provisional };
 
   // 5. Live state. The ledger is already the truth, so a GymRoom hiccup doesn't fail the log.
+  const gymRoom = x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug));
+  let diffs: LayerDiff[] = [];
   try {
-    await x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug)).applyAscents(ledger, gym.slug);
+    diffs = (await gymRoom.applyAscents(ledger, gym.slug)) ?? [];
   } catch (e) {
     console.error('GymRoom.applyAscents failed', e);
+  }
+
+  // 5a. Taking a piece pays on top of the send. Best effort, like the push nudge: the send is saved.
+  try {
+    const paid = await payCapture(x, ledger, diffs, () => gymRoom.getState(gym.slug));
+    for (const a of accepted) a.xp = (a.xp ?? 0) + (paid.get(a.ascentId) ?? 0);
+  } catch (e) {
+    console.error('capture XP failed', e);
   }
 
   // 5b. Whoever just lost a wall to this player hears now, not at the next cron sweep. The push sweep claims

@@ -1,6 +1,6 @@
 import type { LogAccepted } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { showsBountyClimb, showsTakeLine, tickView } from './tickView';
+import { noteStatus, showsBountyClimb, showsTakeLine, tickView } from './tickView';
 
 const a = (over: Partial<LogAccepted> = {}): LogAccepted => ({
   clientId: 'c',
@@ -24,15 +24,9 @@ describe('tickView', () => {
     expect(synced([a(), a({ points: 120, kind: 'flash' })])).toEqual({ kind: 'synced', climbs: 2, points: 220, xp: 20, note: null });
   });
 
-  it('none counting outside hours: no points, the XP the server paid, the reason', () => {
+  it('none counting outside hours: no points, the XP the server paid; the head says why, so no note line', () => {
     const none = a({ points: 0, countsForTerritory: false, reason: 'outside_hours' });
-    expect(synced([none, none])).toEqual({
-      kind: 'synced',
-      climbs: 2,
-      points: null,
-      xp: 20,
-      note: 'Saved. The gym’s closed, so these don’t count for territory.',
-    });
+    expect(synced([none, none])).toEqual({ kind: 'synced', climbs: 2, points: null, xp: 20, note: null });
   });
 
   it('held earns no points yet, but its XP is paid', () => {
@@ -40,22 +34,25 @@ describe('tickView', () => {
     expect(v).toMatchObject({ points: null, xp: 10 });
   });
 
-  it('unverified: the XP still shows, and the note says how to make the next ones count', () => {
+  it('unverified: the XP still shows', () => {
     const v = synced([a({ points: 0, countsForTerritory: false, reason: 'unverified' }), a({ points: 0, countsForTerritory: false, reason: 'unverified' })]);
-    expect(v).toMatchObject({
-      points: null,
-      xp: 20,
-      note: 'Saved. Your phone didn’t confirm you’re at the gym, so these don’t count for territory. To take territory, allow location for VEKT and log from inside the gym.',
-    });
+    expect(v).toMatchObject({ points: null, xp: 20, note: null });
   });
 
-  it('a repeat pays no XP, so no XP tile', () => {
-    expect(synced([a({ points: 0, countsForTerritory: false, xp: 0 })])).toMatchObject({ points: null, xp: null });
+  it('a repeat pays no XP and takes no territory: the server said 0, so XP is 0, not unknown', () => {
+    expect(synced([a({ points: 0, kind: 'repeat', xp: 0 })])).toMatchObject({ points: null, xp: 0 });
   });
 
-  it('a mix names how many did not count', () => {
+  it('the server paid 0 XP: 0; the server did not say: null', () => {
+    expect(synced([a({ xp: 0 })])).toMatchObject({ xp: 0 });
+    expect(synced([a({ xp: 0 }), a({ xp: undefined })])).toMatchObject({ xp: null });
+  });
+
+  it('a mix says how many took no territory, as a plain fact', () => {
     const v = synced([a(), a({ points: 0, countsForTerritory: false, reason: 'unverified' })]);
-    expect(v).toMatchObject({ points: 100, xp: 20, note: '1 of 2 didn’t count for territory: your phone didn’t confirm you’re at the gym. To take territory, allow location for VEKT and log from inside the gym.' });
+    expect(v).toMatchObject({ points: 100, xp: 20, note: '1 of 2 took no territory' });
+    const w = synced([a(), a({ points: 0, kind: 'repeat' }), a({ reason: 'held' })]);
+    expect(w).toMatchObject({ points: 100, note: '2 of 3 took no territory' });
   });
 
   it('no XP shown when the server did not say', () => {
@@ -116,5 +113,36 @@ describe('the bounty beat', () => {
     expect(showsBountyClimb(tickView({ status: 'queued' }, false))).toBe(true);
     expect(showsBountyClimb(answer([a()]))).toBe(false);
     expect(showsBountyClimb(tickView({ status: 'failed' }, false))).toBe(false);
+  });
+});
+
+describe('noteStatus', () => {
+  const no = (reason: LogAccepted['reason']) => a({ points: 0, countsForTerritory: false, reason });
+  const st = (status: string, detail: string) => ({ status, detail });
+
+  it('every send unverified, stale or outside hours: walls need a same-day check-in', () => {
+    expect(noteStatus([no('unverified')])).toEqual(st('Saved', 'Walls need a same-day check-in'));
+    expect(noteStatus([no('stale'), no('outside_hours'), no('unverified')])).toEqual(st('Saved', 'Walls need a same-day check-in'));
+  });
+  it('every send a repeat: Repeat, already sent', () => {
+    expect(noteStatus([a({ points: 0, kind: 'repeat' }), a({ points: 0, kind: 'repeat' })])).toEqual(st('Repeat', 'Already sent'));
+  });
+  it('every send on a replaced set', () => {
+    expect(noteStatus([no('old_set')])).toEqual(st('Saved', 'That set has been replaced'));
+  });
+  it('every send ungraded', () => {
+    expect(noteStatus([a({ points: 0, kind: 'ungraded', countsForTerritory: false, reason: 'ungraded' })])).toEqual(st('Saved', 'Ungraded climbs take no wall'));
+  });
+  it('every send held', () => {
+    expect(noteStatus([a({ reason: 'held' }), a({ reason: 'held' })])).toEqual(st('Pending', 'Counts in 24 hours'));
+  });
+  it('a mix of reasons: no change to the wall', () => {
+    expect(noteStatus([no('old_set'), a({ reason: 'held' })])).toEqual(st('Saved', 'No change to the wall'));
+    expect(noteStatus([no('unverified'), a({ points: 0, kind: 'repeat' })])).toEqual(st('Saved', 'No change to the wall'));
+  });
+  it('null when any send earns territory, or there are none', () => {
+    expect(noteStatus([a()])).toBeNull();
+    expect(noteStatus([a(), no('unverified')])).toBeNull();
+    expect(noteStatus([])).toBeNull();
   });
 });

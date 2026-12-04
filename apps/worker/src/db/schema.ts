@@ -181,6 +181,19 @@ export const playerTiers = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
 );
 
+/** One row per player, gym and local calendar day spent at the gym while it was open (0024). Holds no position. */
+export const visits = sqliteTable(
+  'visits',
+  {
+    userId: text('user_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    localDay: text('local_day').notNull(),
+    firstSeen: integer('first_seen').notNull(),
+    lastSeen: integer('last_seen').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gymId, t.localDay] })],
+);
+
 // ---------- ledgers (append-only; only `ascents.hold_until` clears by time) ----------
 // Triggers (migrations/0002_ledger_guards.sql) abort UPDATE/DELETE on xp_ledger and
 // bank_events, and DELETE on ascents.
@@ -237,7 +250,7 @@ export const xpLedger = sqliteTable(
     userId: text('user_id').notNull().references(() => players.id),
     gymId: text('gym_id').notNull().references(() => gyms.id),
     xp: integer('xp').notNull(),
-    kind: text('kind', { enum: ['send', 'bank', 'podium', 'scout', 'scout_accurate', 'bounty', 'hold'] }).notNull(),
+    kind: text('kind', { enum: ['send', 'bank', 'podium', 'scout', 'scout_accurate', 'bounty', 'hold', 'capture', 'capture_wall'] }).notNull(),
     refId: text('ref_id').notNull(), // ascent id, bank_event id or podium key
     createdAt: integer('created_at').notNull(),
   },

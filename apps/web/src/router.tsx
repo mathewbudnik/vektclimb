@@ -10,6 +10,7 @@ import { GymProvider } from './gym/GymContext';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
 import { useResolvedTheme } from './design/themeMode';
+import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import type { MapView } from './map/print';
 import { logFromSearch } from './map/wallParam';
@@ -129,6 +130,7 @@ function Shell() {
   return (
     <MotionConfig reducedMotion="user">
       <LogQueueProvider>
+        <CheckInProvider>
         <DitherDefs />
         <DeletedGate pathname={pathname} />
         <NameResetGate pathname={pathname} />
@@ -144,6 +146,7 @@ function Shell() {
             <TabBar />
           </div>
         </div>
+        </CheckInProvider>
       </LogQueueProvider>
     </MotionConfig>
   );

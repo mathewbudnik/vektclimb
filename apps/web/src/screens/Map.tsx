@@ -39,6 +39,7 @@ import { readBracketsOpen, readMapView, writeBracketsOpen, writeMapView } from '
 import type { MapView } from '../map/print';
 import { TierSelector } from '../map/TierSelector';
 import { ViewSwitch } from '../map/ViewSwitch';
+import { CheckInStatus } from '../log/CheckInStatus';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
@@ -597,7 +598,9 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title={<GymPicker />} action={<InboxBell />}>{body}</Frame>
+      <Frame title={<GymPicker />} caption={<CheckInStatus compact />} action={<InboxBell />}>
+        {body}
+      </Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}
       <div
         aria-hidden="true"

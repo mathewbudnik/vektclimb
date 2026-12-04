@@ -44,7 +44,7 @@ sessionsRoutes.get('/', async (c) => {
     .prepare(
       `SELECT a.id, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts, a.hold_until, a.reason,
               c.grade_label AS label, c.hold_color AS color, w.name AS wall, g.slug AS slug, g.timezone AS tz,
-              COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = a.id), 0) AS xp
+              COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
        WHERE a.user_id = ? AND a.logged_at > ? AND a.logged_at <= ?
        ORDER BY a.logged_at DESC, a.id DESC`,

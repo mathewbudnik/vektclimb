@@ -64,6 +64,16 @@ describe('export route', () => {
     expect(body.xp.map((x) => x.xp)).toEqual([30]);
   });
 
+  it('has your visits as gym, day and first and last seen, and no coordinates', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values
+      ('${me.id}', 'sst', '2026-11-25', ${NOW - 30 * HOUR}, ${NOW - 28 * HOUR}),
+      ('${other.id}', 'sst', '2026-11-25', ${NOW - 30 * HOUR}, ${NOW - 28 * HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { visits: unknown[] };
+    expect(body.visits).toEqual([{ gym: 'sst', localDay: '2026-11-25', firstSeen: NOW - 30 * HOUR, lastSeen: NOW - 28 * HOUR }]);
+  });
+
   it("leaves out another player's rows, and has no email", async () => {
     const me = await player('Mat');
     const other = await player('Zed');

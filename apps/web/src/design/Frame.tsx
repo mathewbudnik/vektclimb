@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 type FrameProps = {
   title: ReactNode;
+  /** One small line under the title, outside the heading (the map's check-in line). The bar keeps its height. */
+  caption?: ReactNode;
   /** Right-hand app-bar action (icon button). */
   action?: ReactNode;
   /** Left-hand app-bar control (back). */
@@ -25,12 +27,24 @@ export function Crosshair({ className }: { className: string }) {
  * The screen frame, modelled on Strava's app bar: a short title centred over a hairline,
  * an optional action on the right, then the screen edge to edge.
  */
-export function Frame({ title, action, back, children }: FrameProps) {
+export function Frame({ title, caption, action, back, children }: FrameProps) {
+  const heading = <h1 className="flex justify-center truncate text-[17px] font-bold">{title}</h1>;
   return (
     <section className="relative flex min-h-0 flex-1 flex-col">
-      <header className="relative box-content grid h-14 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 pt-[env(safe-area-inset-top)] lg:px-6">
+      {/* With a caption the bar sits over the screen below it, so a 44 px hit area in the caption can reach past the hairline. */}
+      <header
+        className={`relative box-content grid h-14 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 pt-[env(safe-area-inset-top)] lg:px-6 ${caption ? 'z-[5]' : ''}`}
+      >
         {back ?? <span aria-hidden="true" />}
-        <h1 className="flex justify-center truncate text-[17px] font-bold">{title}</h1>
+        {caption ? (
+          // The caption tucks into the title button's lower padding, so the bar stays 56 px.
+          <div className="flex min-w-0 flex-col items-center">
+            {heading}
+            <div className="-mt-2.5 max-w-full">{caption}</div>
+          </div>
+        ) : (
+          heading
+        )}
         <div className="flex justify-end">{action}</div>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>

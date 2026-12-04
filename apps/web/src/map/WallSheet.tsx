@@ -14,6 +14,8 @@ import { LOCATION_FIX } from '../log/tickView';
 import { clearPendingMarks, pendingMarksFor, savePendingMarks } from './pendingMarks';
 import { predictLog, type Prediction } from './logReaction';
 import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
+import { canTake, fixAtGym, tappedAtFor, type LogWhen } from '../log/checkIn';
 import { useGym } from '../gym/GymContext';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
@@ -23,7 +25,7 @@ import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
 import { climberHex, individualInks, readableInk, type MapView, type Viewer } from './print';
-import { takeLine } from '../log/takeLine';
+import { joinTake, takeStatus } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
 import { twinNumbers } from './twins';
@@ -327,6 +329,9 @@ function notices(r: LogResult): { code: string; text: string }[] {
   if (accepted.some((a) => a.reason === 'unverified')) {
     out.push({ code: 'unverified', text: `Unverified location. Saved, but no territory: your phone didn’t confirm you’re at the gym. ${LOCATION_FIX}` });
   }
+  if (accepted.some((a) => a.reason === 'stale')) {
+    out.push({ code: 'stale', text: 'Earlier day. Saved, but no territory: a wall changes only for a same-day check-in.' });
+  }
   if (accepted.some((a) => a.reason === 'outside_hours')) {
     out.push({ code: 'outside-hours', text: 'Outside hours. Saved, but no territory: it only counts while the gym is open.' });
   }
@@ -385,6 +390,9 @@ function SheetContent({
   const nameFor = useNameFor();
   const { log } = useLogQueue();
   const { slug, info, setGym } = useGym();
+  const { state: checkIn, closed } = useCheckIn();
+  /** Which day this LOG is for; a LOG and the sheet closing reset it to today. */
+  const [when, setWhen] = useState<LogWhen>('today');
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
   const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
   const canLog = me.data?.profileComplete === true;
@@ -449,9 +457,11 @@ function SheetContent({
     }
     const fix = cachedFix();
     const tappedAt = Date.now();
+    // Without a check-in or a position at the gym, or for an earlier day, the server will not give the wall: the map must not promise it.
+    const takes = canTake(checkIn, when, fixAtGym(fix, gymInfo(slug)), closed);
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
-    const prediction = predictLog({
+    const predicted = predictLog({
       picks: picks.map(({ climb, isFlash }) => ({
         climbId: climb.id,
         holdColor: climb.holdColor,
@@ -464,15 +474,18 @@ function SheetContent({
     // Names you see: a side you reported reads hidden, and your own and your crew's stay real.
     const shownName = (id: string) =>
       sideName?.(id) || nameFor(id, [layer?.holder, ...(layer?.standings ?? [])].find((p) => p?.userId === id)?.displayName ?? '');
-    const line = takeLine({ prediction, wallName: wall.name, batch: points, perSend, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
+    const prediction = takes ? predicted : { ...predicted, claim: false, flip: false, shareAfter: predicted.shareBefore };
+    const take = !takes ? null : takeStatus({ prediction, wallName: wall.name, batch: points, perSend, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
+    const line = take ? joinTake(take) : null;
     onPayoff(wall.id, points, prediction, line);
     const tickId = onLogged?.({
       takeLine: line,
+      take,
       wallId: wall.id,
       wallName: wall.name,
       tierLabel: tier.charAt(0) + tier.slice(1).toLowerCase(),
       sends: picks.length,
-      flashes: picks.filter((x) => x.isFlash).length,
+      flashIds: picks.filter((x) => x.isFlash).map((x) => x.clientId),
       startedAt: tappedAt,
       // Still claimable by you: a bounty on a climb you have not yet been paid for. No number until the server answers.
       bountyClimb: picks.some((p) => climbBounty(p.climb.id)?.youClaimed === null),
@@ -487,17 +500,18 @@ function SheetContent({
         canScout: climb.scout ? climb.scout.lockedAt === null && climb.scout.scouts < climb.scout.cap && !climb.scout.youScouted : false,
       })),
       level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
-      topGrade: picks.reduce<GymClimb | null>((top, { climb }) => (climb.gradeNumeric !== null && (top === null || climb.gradeNumeric > top.gradeNumeric!) ? climb : top), null)?.grade ?? null,
       hardestBefore: me.data.grade.hardest,
     });
     setMarks({});
+    setWhen('today');
     setDone((d) => new Map([...d, ...picks.map((p) => [p.climb.id, p.isFlash ? 'flash' : 'sent'] as const)]));
     setResult({ sends: picks.length, xp: 0, state: 'syncing' });
 
     // Saved to the queue at once; the position is asked for after and patched in.
     const outcome: LogOutcome = await log(
-      picks.map(({ climb, isFlash, clientId }) => ({ clientId, climbId: climb.id, isFlash, isRepeat: false, tappedAt })),
-      fix,
+      picks.map(({ climb, isFlash, clientId }) => ({ clientId, climbId: climb.id, isFlash, isRepeat: false, tappedAt: tappedAtFor(when, tappedAt) })),
+      // Today's position says nothing about yesterday: an earlier day's send goes out with none.
+      when === 'yesterday' ? false : fix,
     ).catch(() => ({ status: 'failed' }) as const);
     onSettled?.(wall.id, outcome.status);
     if (tickId !== undefined) onTickOutcome?.(tickId, outcome);
@@ -763,6 +777,19 @@ function SheetContent({
               Keep {info.name}
             </button>
           </div>
+        </div>
+      )}
+      {canLog && (
+        // wrap-reverse: when the check-in line doesn't fit beside the chips, it takes its own row above them.
+        <div data-log-when-row className="flex shrink-0 flex-wrap-reverse items-center gap-x-3 gap-y-1 border-t border-hair px-4 py-1 lg:px-6">
+          <div role="group" aria-label="When" className="flex shrink-0 gap-2">
+            {(['today', 'yesterday'] as const).map((w) => (
+              <button key={w} type="button" data-log-when={w} aria-pressed={when === w} onClick={() => setWhen(w)} className="vekt-chip px-3 text-[13px]">
+                {w === 'today' ? 'Today' : 'Yesterday'}
+              </button>
+            ))}
+          </div>
+          <CheckInStatus />
         </div>
       )}
       <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-2 lg:px-6 lg:py-3">

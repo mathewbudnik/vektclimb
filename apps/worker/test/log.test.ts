@@ -32,6 +32,10 @@ const OLD_SET_END = NOW - 2 * HOUR;
 let db: DatabaseSync;
 let env: Env;
 let applied: unknown[][];
+/** What the GymRoom stub returns: the diffs of applyAscents, the layers of getState, or a failure. */
+let roomDiffs: unknown[];
+let roomLayers: unknown[];
+let roomFails: boolean;
 let ipSeq = 0;
 
 function seed() {
@@ -70,7 +74,20 @@ beforeEach(() => {
   db = migratedDb();
   seed();
   applied = [];
-  const room = { applyAscents: async (a: unknown[]) => void applied.push(a) };
+  roomDiffs = [];
+  roomLayers = [];
+  roomFails = false;
+  const room = {
+    applyAscents: async (a: unknown[]) => {
+      applied.push(a);
+      if (roomFails) throw new Error('room down');
+      return roomDiffs;
+    },
+    getState: async () => {
+      if (roomFails) throw new Error('room down');
+      return { layers: roomLayers, asOf: NOW, version: 1 };
+    },
+  };
   env = {
     DB: d1(db),
     ENVIRONMENT: 'preview',
@@ -317,9 +334,10 @@ describe('a send that did not count does not use up the climb', () => {
 
   it('the same within one request', async () => {
     const { cookie, id } = await player();
-    const body = await log(cookie, [send('v1', { geo: null }), send('v1'), send('v1')]);
+    // Yesterday's tap with no position takes nothing (a same-day one would be covered by the verified send).
+    const body = await log(cookie, [send('v1', { geo: null, tappedAt: NOW - 20 * HOUR }), send('v1'), send('v1')]);
     expect(body.accepted.map((a) => [a.points, a.kind, a.reason])).toEqual([
-      [0, 'at', 'unverified'],
+      [0, 'at', 'stale'],
       [100, 'at', undefined],
       [0, 'repeat', undefined],
     ]);
@@ -411,6 +429,110 @@ describe('Review Focus: the client clock is wrong', () => {
   });
 });
 
+describe('check-in decides territory', () => {
+  const visit = (userId: string, day: string) =>
+    db.prepare("insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values (?, 'sst', ?, ?, ?)").run(userId, day, NOW - HOUR, NOW - HOUR);
+  const WED_2330 = Date.UTC(2026, 10, 19, 5, 30); // Wed 18 Nov 23:30 CST, the gym closed at 23:00
+
+  it('checked in earlier, logging from far away the same day: counts, no reason', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    const body = await log(cookie, [send('v1', { geo: FAR, tappedAt: NOW })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(body.accepted[0]!.reason).toBeUndefined();
+  });
+
+  it('checked in, logging with no position at all: counts', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    const body = await log(cookie, [send('v1', { geo: null })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+  });
+
+  it('checked in, logging after closing but before midnight: counts', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    vi.setSystemTime(WED_2330);
+    const body = await log(cookie, [send('v1', { geo: FAR, tappedAt: WED_2330 })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(body.accepted[0]!.reason).toBeUndefined();
+  });
+
+  it('no visit, far away: unverified, 0 points, still +10 XP', async () => {
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { geo: FAR })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: false, points: 0, reason: 'unverified', xp: 10 });
+  });
+
+  it('a verified tap while open records the visit and counts', async () => {
+    const { cookie, id } = await player();
+    expect(count('visits where user_id = ?', id)).toBe(0);
+    const body = await log(cookie, [send('v1')]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(db.prepare('select local_day, first_seen from visits where user_id = ?').all(id)).toEqual([
+      { local_day: '2026-11-18', first_seen: NOW - 60_000 },
+    ]);
+  });
+
+  it('Review Focus: tapped at the gym while open, synced after midnight with no visit row: counts, and a visit is written for the day of the tap', async () => {
+    const { cookie, id } = await player();
+    vi.setSystemTime(Date.UTC(2026, 10, 19, 13, 0)); // Thu 07:00 CST
+    const tappedAt = Date.UTC(2026, 10, 19, 3, 0); // Wed 21:00 CST
+    const body = await log(cookie, [send('v1', { tappedAt, geo: AT_GYM })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(body.accepted[0]!.reason).toBeUndefined();
+    expect(db.prepare('select local_day from visits where user_id = ?').all(id)).toEqual([{ local_day: '2026-11-18' }]);
+  });
+
+  it('send before midnight, request after midnight: stale, XP paid, takes nothing', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    vi.setSystemTime(Date.UTC(2026, 10, 19, 6, 5)); // Thu 00:05 CST
+    const body = await log(cookie, [send('v1', { tappedAt: Date.UTC(2026, 10, 19, 5, 50), geo: FAR })]); // Wed 23:50 CST
+    expect(body.accepted[0]).toMatchObject({ reason: 'stale', countsForTerritory: false, points: 0, xp: 10 });
+  });
+
+  it("yesterday's visit does not cover today", async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-17');
+    const body = await log(cookie, [send('v1', { geo: FAR })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'unverified', countsForTerritory: false });
+  });
+
+  it('a send with no position and a verified one in the same request both count, in either order', async () => {
+    const { cookie, id } = await player();
+    const a = await log(cookie, [send('v1', { geo: null }), send('v1b', { geo: AT_GYM })]);
+    expect(a.accepted.map((r) => r.countsForTerritory)).toEqual([true, true]);
+    expect(count('visits where user_id = ?', id)).toBe(1);
+    db.exec('delete from visits');
+    const b = await log(cookie, [send('v3a', { geo: AT_GYM }), send('v3b', { geo: null })]);
+    expect(b.accepted.map((r) => r.countsForTerritory)).toEqual([true, true]);
+  });
+
+  it('two proven sends on one day leave exactly one visit row', async () => {
+    const { cookie, id } = await player();
+    await log(cookie, [send('v1'), send('v1b')]);
+    expect(count('visits where user_id = ?', id)).toBe(1);
+  });
+
+  it('a proven send that is rejected (unknown climb) does not prove the day', async () => {
+    const { cookie, id } = await player();
+    const body = await log(cookie, [send('v1', { geo: null }), send('nope', { geo: AT_GYM })]);
+    expect(body.rejected).toHaveLength(1);
+    expect(body.accepted[0]).toMatchObject({ reason: 'unverified', countsForTerritory: false });
+    expect(count('visits where user_id = ?', id)).toBe(0);
+  });
+
+  it('a verified tap outside a closed gym with no visit: outside_hours, and no visit is written', async () => {
+    const { cookie, id } = await player();
+    const at = Date.UTC(2026, 10, 18, 11, 30); // Wed 05:30 CST
+    vi.setSystemTime(at);
+    const body = await log(cookie, [send('v1', { tappedAt: at, geo: AT_GYM })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'outside_hours', countsForTerritory: false });
+    expect(count('visits where user_id = ?', id)).toBe(0);
+  });
+});
+
 describe('open hours (gym timezone)', () => {
   it('a send outside hours, evaluated in Chicago time, earns no territory', async () => {
     const { cookie, id } = await player();
@@ -422,11 +544,12 @@ describe('open hours (gym timezone)', () => {
     expect(count('xp_ledger where user_id = ?', id)).toBe(1);
   });
 
-  it('outside_hours beats unverified', async () => {
+  it('outside_hours needs a position at the gym; with none, a closed gym reads unverified', async () => {
     const { cookie } = await player();
     vi.setSystemTime(Date.UTC(2026, 10, 18, 11, 30));
-    const body = await log(cookie, [send('v1', { tappedAt: Date.UTC(2026, 10, 18, 11, 30), geo: null })]);
-    expect(body.accepted[0]!.reason).toBe('outside_hours');
+    const at = Date.UTC(2026, 10, 18, 11, 30);
+    expect((await log(cookie, [send('v1', { tappedAt: at, geo: AT_GYM })])).accepted[0]!.reason).toBe('outside_hours');
+    expect((await log(cookie, [send('v1b', { tappedAt: at, geo: null })])).accepted[0]!.reason).toBe('unverified');
   });
 
   it('isOpenAt follows DST: Sunday 08:00 opening on both sides of the change', () => {
@@ -513,7 +636,8 @@ describe('fresh-set bar (spec §5.5)', () => {
   it('ignores sends that do not count: unverified, repeats, other walls', async () => {
     addFresh(5);
     const { cookie } = await player();
-    await log(cookie, [send('f0', { geo: FAR }), send('v1')]); // unverified; a turf wall
+    await log(cookie, [send('f0', { geo: FAR })]); // unverified
+    await log(cookie, [send('v1')]); // a turf wall
     expect(set3().fresh_progress).toBe(0);
     await log(cookie, [send('f1')]);
     await log(cookie, [send('f1')]); // repeat of a counted send
@@ -559,11 +683,12 @@ describe('climb bounties pay at the send', () => {
     addBounty('v1b');
     addBounty('v3a', { tier: 'CORE' });
     const { cookie } = await player();
-    const first = await log(cookie, [send('v1')]);
-    expect(first.bounties).toBeUndefined();
+    // Before any verified tap today: a visit made by the first send would cover the closed-hours one.
     const outside = await log(cookie, [send('v1b', { tappedAt: Date.UTC(2026, 10, 18, 11, 30) })]);
     expect(outside.accepted[0]).toMatchObject({ reason: 'outside_hours' });
     expect(outside.bounties).toBeUndefined();
+    const first = await log(cookie, [send('v1')]);
+    expect(first.bounties).toBeUndefined();
     const repeat = await log(cookie, [send('v1'), send('v1')]);
     expect(repeat.bounties).toBeUndefined();
     expect((await log(cookie, [send('v3a')])).bounties).toBeUndefined(); // BASE player, CORE bounty
@@ -650,5 +775,134 @@ describe('a taken wall nudges the loser\'s push', () => {
     const waitUntil = await logWithCtx(me.cookie, [send('v1')]);
     expect(waitUntil).not.toHaveBeenCalled();
     expect(sendPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('XP for taking a piece and a wall', () => {
+  // A new player's sends are at BASE: a take pays only at the send's own tier.
+  const layer = (unit: string, holder: string | null, tier = 'BASE') => ({
+    key: `${unit}:${tier}`, unit, unitKind: 'wall', tier, holder: holder ? { userId: holder, displayName: 'x' } : null,
+    heldPct: 1, contested: false, fading: false, standings: [],
+  });
+  /** A diff that hands `unit` to `holder`. */
+  const takes = (unit: string, holder: string) => ({ key: `${unit}:BASE`, before: null, after: layer(unit, holder), flipped: true });
+  const capture = () => db.prepare("select kind, xp, ref_id from xp_ledger where kind like 'capture%' order by kind").all() as { kind: string; xp: number; ref_id: string }[];
+  const wallOfPieces = () => {
+    db.exec(`insert into regions (id, gym_id, name, wall_ids_json) values ('r1', 'sst', 'Front', '["w1","w2"]')`);
+    db.exec(`update walls set region_id = 'r1'`);
+  };
+
+  it('taking a piece pays 15 on top of the send: xp 25, one capture row', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(25);
+    const a = ascent(r.accepted[0]!.clientId);
+    expect(capture()).toEqual([{ kind: 'capture', xp: 15, ref_id: a.id }]);
+  });
+
+  it('a send that takes nothing pays 10 and writes no capture row', async () => {
+    const me = await player();
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  /** A climb on Cave (w2), whose live set is s3. */
+  const caveClimb = (id: string) =>
+    db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values ('${id}', 's3', 50, 0, 0, 'V1', 1, '#000')`);
+
+  it('taking the last piece of a wall pays 15 + 30: xp 55', async () => {
+    const me = await player();
+    wallOfPieces();
+    caveClimb('cave1');
+    roomDiffs = [takes('w1', me.id), takes('w2', me.id)];
+    roomLayers = [layer('w1', me.id), layer('w2', me.id)];
+    const r = await log(me.cookie, [send('v1'), send('cave1')]);
+    expect(r.accepted.map((a) => a.xp)).toEqual([25, 55]);
+    expect(capture().map((c) => [c.kind, c.xp])).toEqual([['capture', 15], ['capture', 15], ['capture_wall', 30]]);
+  });
+
+  it('a wall with a piece the player does not hold pays no wall bonus', async () => {
+    const me = await player();
+    wallOfPieces();
+    roomDiffs = [takes('w1', me.id)];
+    roomLayers = [layer('w1', me.id), layer('w2', 'someone-else')];
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(25);
+    expect(capture().map((c) => c.kind)).toEqual(['capture']);
+  });
+
+  it('two sends on one piece in a batch: the bonus is on the first only (25 and 10)', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v1'), send('v1b')]);
+    expect(r.accepted.map((a) => a.xp)).toEqual([25, 10]);
+    expect(capture()).toHaveLength(1);
+  });
+
+  it('Review Focus: the same queue posted twice returns 25 again and writes no second row', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const q = [send('v1')];
+    expect((await log(me.cookie, q)).accepted[0]!.xp).toBe(25);
+    expect((await log(me.cookie, q)).accepted[0]!.xp).toBe(25);
+    expect(capture()).toHaveLength(1);
+  });
+
+  it('GymRoom throwing pays the send XP only and the log still succeeds', async () => {
+    const me = await player();
+    roomFails = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it('a diff that flips a piece this request did not send on pays nothing', async () => {
+    const me = await player();
+    roomDiffs = [takes('w2', me.id)];
+    const r = await log(me.cookie, [send('v1')]);
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it('a diff that hands the piece to someone else pays nothing', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', 'someone-else')];
+    expect((await log(me.cookie, [send('v1')])).accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it("a flip at another tier than the send's pays nothing; the send's own tier pays 15", async () => {
+    const me = await player();
+    roomDiffs = [{ key: 'w1:CORE', before: null, after: layer('w1', me.id, 'CORE'), flipped: true }];
+    const other = await log(me.cookie, [send('v1')]);
+    expect(ascent(other.accepted[0]!.clientId).tier_at_send).toBe('BASE'); // a new player
+    expect(other.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+    roomDiffs = [takes('w1', me.id)];
+    const same = await log(me.cookie, [send('v1b')]);
+    expect(ascent(same.accepted[0]!.clientId).tier_at_send).toBe('BASE');
+    expect(same.accepted[0]!.xp).toBe(25);
+    expect(capture().map((c) => [c.kind, c.xp])).toEqual([['capture', 15]]);
+  });
+
+  it('a held send pays no capture XP', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v5')]); // two tiers above a new player: held
+    expect(ascent(r.accepted[0]!.clientId).reason).toBe('held');
+    expect(r.accepted[0]!.xp).toBe(10);
+    expect(capture()).toEqual([]);
+  });
+
+  it('a repeat pays nothing even when its piece flips', async () => {
+    const me = await player();
+    await log(me.cookie, [send('v1')]);
+    roomDiffs = [takes('w1', me.id)];
+    const r = await log(me.cookie, [send('v1', { isRepeat: true })]);
+    expect(r.accepted[0]!.xp).toBe(0);
+    expect(capture()).toEqual([]);
   });
 });

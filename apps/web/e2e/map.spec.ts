@@ -1910,3 +1910,47 @@ test.describe('the HUD and the corner tools on a phone', () => {
     });
   }
 });
+
+// The same HUD limits with the check-in caption showing (not checked in, location not asked yet): it sits under the
+// gym's name in the top bar, so the HUD keeps its two rows and its status still wraps at 320 px.
+test.describe('the HUD with the check-in caption showing', () => {
+  const hudContent = (page: Page) => page.locator('[data-map-hud] > *').first();
+  const notCheckedIn = async (page: Page) => {
+    await page.route('**/api/checkin*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ state: 'not_at_gym', day: '2026-12-03' }) }));
+    await page.addInitScript(() => (navigator.permissions.query = () => Promise.resolve({ state: 'prompt' } as PermissionStatus)));
+  };
+
+  for (const size of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+    test(`the HUD is at most two rows: about 96 px, with the caption (${size.width}×${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await mockCrew(page, ME_IN_CREW, CREW);
+      await mockAreas(page, [...areaLayers(), ...blendLayers()], crewMapState());
+      await notCheckedIn(page);
+      for (const url of ['/', '/?view=individual']) {
+        await page.goto(url);
+        await waitForMapReady(page);
+        await expect(page.locator('[data-checkin-place="map"][data-checkin="can_ask"]')).toBeVisible();
+        if (url === '/') await expect(page.locator('[data-map-hud] [data-crew-legend]')).toBeVisible();
+        else await expect(page.getByRole('radiogroup', { name: 'Tier' })).toBeVisible();
+        const box = (await hudContent(page).boundingBox())!;
+        expect(box.height).toBeLessThanOrEqual(100);
+      }
+    });
+  }
+
+  test('the status beside the switch wraps to two lines at 320 px, never cut off, with the caption', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mockCrew(page, ME_IN_CREW, CREW);
+    await mockAreas(page, areaLayers(), crewMapState());
+    await notCheckedIn(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="can_ask"]')).toBeVisible();
+    const status = page.locator('[data-map-header]');
+    await expect(status).toHaveText('Low Tide holds 2 of 6 walls');
+    const fit = await status.evaluate((el) => ({ w: el.scrollWidth <= el.clientWidth, h: el.scrollHeight <= el.clientHeight }));
+    expect(fit).toEqual({ w: true, h: true });
+    const row = (await status.locator('..').boundingBox())!;
+    expect(row.height).toBeLessThanOrEqual(44.5);
+  });
+});
