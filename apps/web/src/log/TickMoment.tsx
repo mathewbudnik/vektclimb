@@ -4,7 +4,7 @@
 // bounties. One Continue button. Indigo is the only accent.
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ScoutResponse, StyleId } from '@vekt/shared';
+import { levelOf, levelProgress, type ScoutResponse, type StyleId } from '@vekt/shared';
 import { SCOUT_CAP } from '@vekt/shared/scout';
 import { useQueryClient } from '@tanstack/react-query';
 import { haptic } from '../design/haptics';
@@ -219,11 +219,14 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   // XP shows only from the server's answer: 0 when it paid none, no row when it didn't say.
   const xp = synced?.xp ?? null;
   const gained = xp ?? 0;
-  const before = lvl ? Math.min(1, lvl.xp / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
-  const after = lvl ? Math.min(1, (lvl.xp + gained) / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
-  const levelUp = lvl ? gained >= lvl.xpToNext : false;
-  // Where the helix lands after a level up: the run doesn't carry the next level's span, so a fixed 10 percent.
-  const remainder = 0.1;
+  // The helix fills with XP toward the next level (lvl.xp is lifetime XP). Crossing one level or more plays one
+  // fill, then lands on how far the final level already is.
+  const total = lvl ? lvl.xp + gained : 0;
+  const from = lvl ? levelProgress(lvl.xp) : 0;
+  const finalLevel = lvl ? levelOf(total).level : 0;
+  const levelUp = lvl ? finalLevel > lvl.level : false;
+  const to = levelUp ? 1 : levelProgress(total);
+  const remainder = levelUp ? levelProgress(total) : 0;
   const [scoutClosed, setScoutClosed] = useState(false);
   const target = !scoutClosed && accepted && run.scoutables ? scoutTarget(accepted, run.scoutables) : null;
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduced ? 0.12 : 0.2 } };
@@ -270,10 +273,10 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
               value={
                 <span className="flex items-center gap-2.5">
                   <span>{lvl.level}</span>
-                  <MiniHelix size={56} play={{ from: before, to: after, levelUp, remainder }} run={gained > 0} reduced={reduced} />
+                  <MiniHelix size={56} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />
                 </span>
               }
-              aside={<span className={ASIDE}>{levelUp ? `Level ${lvl.level + 1}` : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}
+              aside={<span className={ASIDE}>{levelUp ? `Level ${finalLevel}` : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}
             />
           )}
           {myRow && board && (

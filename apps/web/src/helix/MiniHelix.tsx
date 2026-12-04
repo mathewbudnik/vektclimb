@@ -101,7 +101,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700 }: MiniHelix
         const spinIndex = index - fill.names.length;
         const glow = inSpin ? glowAt((spinIndex + 0.5) / spin.names.length) : 0;
         const name = (inSpin ? spin.names[spinIndex] : fill.names[index]) ?? last;
-        setShown({ name, glow, done: false });
+        setShown((prev) => (prev.name === name && prev.glow === glow && !prev.done ? prev : { name, glow, done: false }));
         raf = requestAnimationFrame(tick);
       };
 
