@@ -14,7 +14,8 @@ import { useLeague } from '../stack/useLeague';
 import { likelyStyles, scoutTarget, styleName, stylesByPillar, type Scoutable } from './scout';
 import type { BountyBeat } from '../map/bountyCopy';
 import type { TakeStatus } from './takeLine';
-import { ASIDE, CountUp, GAIN, Head, LevelBar, Row, SendsLine, ordinal, type HeadState } from './TickRows';
+import { MiniHelix } from '../helix/MiniHelix';
+import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, ordinal, type HeadState } from './TickRows';
 import { TICK_WAIT_MS, noteStatus, showsBountyClimb, showsTakeLine, tickView } from './tickView';
 import type { LogOutcome } from './useLogQueue';
 
@@ -221,6 +222,8 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const before = lvl ? Math.min(1, lvl.xp / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
   const after = lvl ? Math.min(1, (lvl.xp + gained) / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
   const levelUp = lvl ? gained >= lvl.xpToNext : false;
+  // Where the helix lands after a level up: the run doesn't carry the next level's span, so a fixed 10 percent.
+  const remainder = 0.1;
   const [scoutClosed, setScoutClosed] = useState(false);
   const target = !scoutClosed && accepted && run.scoutables ? scoutTarget(accepted, run.scoutables) : null;
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduced ? 0.12 : 0.2 } };
@@ -267,7 +270,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
               value={
                 <span className="flex items-center gap-2.5">
                   <span>{lvl.level}</span>
-                  <LevelBar before={before} after={after} reduced={reduced} />
+                  <MiniHelix size={56} play={{ from: before, to: after, levelUp, remainder }} run={gained > 0} reduced={reduced} />
                 </span>
               }
               aside={<span className={ASIDE}>{levelUp ? `Level ${lvl.level + 1}` : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}

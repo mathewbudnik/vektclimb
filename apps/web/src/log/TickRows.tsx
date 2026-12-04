@@ -1,7 +1,7 @@
 // The after-logging sheet's facts as label-and-value rows (owner, 2026-12-03; mock art/mockups/payoff-sheet.html,
 // "Indigo only"): the head names the piece and what happened to it, a line lists the sends, then one hairline
 // row per fact. Indigo is the only accent.
-import { animate, motion } from 'motion/react';
+import { animate } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { TakeStatus } from './takeLine';
 
@@ -87,22 +87,6 @@ export function SendsLine({ sends, count }: { sends: { grade: string; flash: boo
         {count} {count === 1 ? 'send' : 'sends'}
       </span>
     </div>
-  );
-}
-
-/** The level bar: the earlier part in faded indigo, the part this log added in solid indigo. */
-export function LevelBar({ before, after, reduced }: { before: number; after: number; reduced: boolean }) {
-  return (
-    <span className="relative block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-hair">
-      <span className="absolute inset-y-0 left-0 bg-indigo opacity-45" style={{ width: `${before * 100}%` }} />
-      <motion.span
-        className="absolute inset-y-0 origin-left bg-indigo"
-        style={{ left: `${before * 100}%`, width: `${Math.max(0, after - before) * 100}%` }}
-        initial={{ scaleX: reduced ? 1 : 0 }}
-        animate={{ scaleX: 1 }}
-        transition={{ duration: 0.25, delay: reduced ? 0 : 0.7, ease: 'easeOut' }}
-      />
-    </span>
   );
 }
 

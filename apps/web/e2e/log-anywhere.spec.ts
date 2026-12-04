@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { pieceName, type GymPayload, type LogRequest, type LogResponse } from '@vekt/shared';
+import { fillStep } from '../src/helix/miniFrames';
 import { ZERO_PROFILE } from './profile.fixture';
 import { waitForMapReady } from './ready';
 
@@ -299,6 +300,87 @@ test.describe('Log from anywhere', () => {
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level190 to 2');
     await expect(moment.locator('[data-tick-pass]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-grade]')).toHaveCount(0); // no "new hardest" on a first send
+    expect(errors).toEqual([]);
+  });
+
+  /** Log one of your own climbs on Zone 12 with this level before it and this XP paid per send; returns the sheet. */
+  async function logWithLevel(page: Page, level: { level: number; xp: number; xpToNext: number }, xpEach: number) {
+    await mockApi(page);
+    await page.route('**/api/me/profile', (r) => json(r, { ...ZERO_PROFILE, ...level }));
+    await page.route('**/api/gyms/sst/league*', (r) => json(r, { gym: 'sst', week: 'this', floor: 0, floors: ['Bronze', 'Silver'], up: 0, down: 0, endsAt: Date.now() + 86_400_000, rows: [], me: null, lastResult: null }));
+    await page.route('**/api/log', (r) => {
+      const req = r.request().postDataJSON() as LogRequest;
+      const res: LogResponse = {
+        accepted: req.sends.map((s) => ({ clientId: s.clientId, ascentId: `a-${s.clientId}`, points: 100, kind: 'at' as const, countsForTerritory: true, xp: xpEach })),
+        rejected: [],
+        tier: { tier: 'BASE', provisional: true },
+      };
+      return json(r, res);
+    });
+    await page.goto('/');
+    await pickPiece(page, 'Zone 12');
+    const sheet = page.locator('[data-wall-sheet]');
+    await sheet.locator('[data-climbs="mine"] button[data-state]').first().click();
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    const moment = page.locator('[data-tick-moment]');
+    await expect(moment.getByRole('heading')).toHaveText('Hummingbird 12', { timeout: 6000 });
+    return moment;
+  }
+
+  test('the mini helix fills in place of the level bar when XP is paid', async ({ page }) => {
+    const errors = watchErrors(page);
+    const moment = await logWithLevel(page, { level: 4, xp: 30, xpToNext: 70 }, 10);
+    const helix = moment.locator('[data-mini-helix]');
+    await expect(helix).toBeVisible();
+    await expect(helix).toHaveAttribute('data-done', '', { timeout: 5000 });
+    // 30 of 100 before, 40 of 100 after: the fill ends on step 20.
+    const step = `f${String(fillStep(40 / 100)).padStart(2, '0')}`;
+    await expect(helix).toHaveAttribute('data-frame', step);
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level460 to 5');
+    await expect(moment.locator('[data-tick-level] .bg-hair')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a level up spins the mini helix and ends on the next level’s first frame', async ({ page }) => {
+    const errors = watchErrors(page);
+    const moment = await logWithLevel(page, { level: 4, xp: 95, xpToNext: 5 }, 10);
+    const helix = moment.locator('[data-mini-helix]');
+    await expect(helix).toHaveAttribute('data-done', '', { timeout: 5000 });
+    await expect(helix).toHaveAttribute('data-frame', `f${String(fillStep(0.1)).padStart(2, '0')}`);
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level4Level 5');
+    expect(errors).toEqual([]);
+  });
+
+  test('a repeat that pays no XP leaves the mini helix still', async ({ page }) => {
+    const errors = watchErrors(page);
+    const moment = await logWithLevel(page, { level: 4, xp: 30, xpToNext: 70 }, 0);
+    const helix = moment.locator('[data-mini-helix]');
+    await expect(helix).toBeVisible();
+    const first = await helix.getAttribute('data-frame');
+    await page.waitForTimeout(1500);
+    expect(await helix.getAttribute('data-frame')).toBe(first);
+    expect(first).toBe(`f${String(fillStep(0.3)).padStart(2, '0')}`);
+    expect(errors).toEqual([]);
+  });
+
+  test('with reduced motion the mini helix shows its last frame at once', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const moment = await logWithLevel(page, { level: 4, xp: 30, xpToNext: 70 }, 10);
+    const helix = moment.locator('[data-mini-helix]');
+    await expect(helix).toHaveAttribute('data-done', '', { timeout: 100 });
+    await expect(helix).toHaveAttribute('data-frame', 'f20');
+    expect(errors).toEqual([]);
+  });
+
+  test('Continue mid-play closes the sheet cleanly', async ({ page }) => {
+    const errors = watchErrors(page);
+    const moment = await logWithLevel(page, { level: 4, xp: 95, xpToNext: 5 }, 10);
+    await expect(moment.locator('[data-mini-helix]')).toBeVisible();
+    await page.waitForTimeout(800);
+    await moment.getByRole('button', { name: 'Continue' }).click();
+    await expect(moment).toHaveCount(0);
+    await page.waitForTimeout(1500);
     expect(errors).toEqual([]);
   });
 
