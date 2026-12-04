@@ -170,19 +170,40 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** One quiet line: where the check-in stands. Nothing while unknown. `compact`: the map's short, one-line form. */
+/**
+ * One quiet line: where the check-in stands. Nothing while unknown. `compact`: the map's one-line caption under
+ * the gym's name, with Check in as an underlined text button; otherwise the log sheet's line with a chip.
+ */
 export function CheckInStatus({ compact = false }: { compact?: boolean }) {
   const { state, unsupported, gymName, ask } = useCheckIn();
   const label = checkInLabel(state, { gymName, compact, unsupported });
   if (label === null) return null;
+  if (compact)
+    return (
+      <p data-checkin={state} data-checkin-place="map" className="text-[12px] leading-4 font-normal whitespace-nowrap text-fg-muted">
+        <span data-checkin-label>{label}</span>
+        {state === "can_ask" && (
+          <>
+            {" · "}
+            {/* 44 px tall for the thumb, reaching down past the bar; its margins give the line back its 16 px. */}
+            <button
+              type="button"
+              onClick={ask}
+              className="-mt-1 -mb-6 inline-flex h-11 items-start px-1 pt-1 align-top text-fg-muted underline underline-offset-2"
+            >
+              Check in
+            </button>
+          </>
+        )}
+      </p>
+    );
   return (
     <p
       data-checkin={state}
+      data-checkin-place="sheet"
       className="flex items-center gap-2 text-[13px] leading-[1.35] text-fg-muted"
     >
-      <span data-checkin-label className={compact ? "truncate whitespace-nowrap" : undefined}>
-        {label}
-      </span>
+      <span data-checkin-label>{label}</span>
       {state === "can_ask" && (
         <button type="button" className="vekt-chip shrink-0 text-[13px]" onClick={ask}>
           Check in

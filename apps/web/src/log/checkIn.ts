@@ -45,15 +45,16 @@ export async function answerFor(
 export const shownAfterFailure = (shown: CheckInState): CheckInState => (shown === 'unknown' ? 'not_checked_in' : shown);
 
 /**
- * The words of the check-in line. `compact` is the map's one short line; the log sheet says what to do
- * about location. `unsupported`: the browser has no location at all (only the sheet tells it apart).
+ * The words of the check-in line. `compact` is the map's caption under the gym's name, so it doesn't repeat
+ * the name; the log sheet names the gym and says what to do about location. `unsupported`: the browser has no
+ * location at all (only the sheet tells it apart).
  */
 export function checkInLabel(
   state: CheckInState,
   { gymName, compact, unsupported }: { gymName: string; compact: boolean; unsupported: boolean },
 ): string | null {
   if (state === 'unknown') return null;
-  if (state === 'checked_in') return `Checked in at ${gymName}`;
+  if (state === 'checked_in') return compact ? 'Checked in' : `Checked in at ${gymName}`;
   if (state !== 'location_off') return 'Not checked in';
   if (compact) return 'Location is off';
   return unsupported ? 'Location is not available in this browser.' : 'Location is off. Allow it in your browser settings.';

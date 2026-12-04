@@ -118,8 +118,8 @@ describe("checkInLabel", () => {
     expect(checkInLabel("unknown", at(true))).toBeNull();
     expect(checkInLabel("unknown", at(false))).toBeNull();
   });
-  it("checked in names the gym, on the map and in the sheet", () => {
-    expect(checkInLabel("checked_in", at(true))).toBe("Checked in at Silver Street");
+  it("checked in: the map's caption sits under the gym's name, so only the sheet names it", () => {
+    expect(checkInLabel("checked_in", at(true))).toBe("Checked in");
     expect(checkInLabel("checked_in", at(false))).toBe("Checked in at Silver Street");
   });
   it("not checked in, with or without the Check in button", () => {

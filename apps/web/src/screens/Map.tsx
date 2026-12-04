@@ -39,7 +39,7 @@ import { readMapView, writeMapView } from '../map/mapViewStorage';
 import type { MapView } from '../map/print';
 import { TierSelector } from '../map/TierSelector';
 import { ViewSwitch } from '../map/ViewSwitch';
-import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
+import { CheckInStatus } from '../log/CheckInStatus';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
@@ -209,8 +209,6 @@ export function MapScreen() {
     const t = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(t);
   }, [toast]);
-  // Two text rows at most beside the view switch: with the check-in line under it, the header keeps to one.
-  const checkInShown = useCheckIn().state !== 'unknown';
   // A flush nobody was waiting on (offline, then back online; or a later app open) pays out as a toast too.
   const { lateBounties } = useLogQueue();
   useEffect(() => {
@@ -471,13 +469,8 @@ export function MapScreen() {
               <div className="pointer-events-auto shrink-0">
                 <ViewSwitch view={view} onChange={setView} />
               </div>
-              <div className="flex min-w-0 flex-col gap-0.5">
-                {view === 'crew' && <MapHeader oneLine={checkInShown} text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
-                {view === 'individual' && viewer.userId && <MapHeader oneLine={checkInShown} text={individualHeader(layers, viewer.userId, tier)} />}
-                <div className="pointer-events-auto w-fit max-w-full">
-                  <CheckInStatus compact />
-                </div>
-              </div>
+              {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
+              {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId, tier)} />}
             </div>
             {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
             {view === 'individual' && (
@@ -575,7 +568,9 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title={<GymPicker />} action={<InboxBell />}>{body}</Frame>
+      <Frame title={<GymPicker />} caption={<CheckInStatus compact />} action={<InboxBell />}>
+        {body}
+      </Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}
       <div
         aria-hidden="true"

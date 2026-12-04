@@ -101,16 +101,16 @@ test.describe('at the gym, location allowed', () => {
     await mockApi(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="checked_in"]')).toHaveText('Checked in');
     const sheet = await markOne(page);
-    await expect(sheet.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+    await expect(sheet.locator('[data-checkin-place="sheet"][data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
   });
 
   test('checked in, then far away: a logged climb still takes the piece', async ({ page, context }) => {
     await mockApi(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="checked_in"]')).toHaveText('Checked in');
     await context.setGeolocation(FAR);
     const sheet = await markOne(page);
     await sheet.getByRole('button', { name: 'LOG 1' }).click();
@@ -170,7 +170,7 @@ test.describe('at the gym with the rest of the world far away', () => {
     await mockApi(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-checkin="not_checked_in"]')).toHaveText('Not checked in');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="not_checked_in"]')).toHaveText('Not checked in');
   });
 });
 
@@ -181,14 +181,14 @@ test.describe('location not asked yet', () => {
     await context.setGeolocation(SST);
     await page.goto('/');
     await waitForMapReady(page);
-    const line = page.locator('[data-checkin="can_ask"]');
-    await expect(line).toContainText('Not checked in');
+    const line = page.locator('[data-checkin-place="map"][data-checkin="can_ask"]');
+    await expect(line).toHaveText('Not checked in · Check in');
     expect(await asks(page)).toBe(0);
     const button = line.getByRole('button', { name: 'Check in' });
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await context.grantPermissions(['geolocation']);
     await button.click();
-    await expect(page.locator('[data-checkin="checked_in"]')).toHaveText('Checked in at Silver Street');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="checked_in"]')).toHaveText('Checked in');
     expect(await asks(page)).toBe(1);
   });
 
@@ -205,7 +205,7 @@ test.describe('location allowed, far away, not checked in', () => {
     const { hold } = await mockApi(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-checkin="not_checked_in"]')).toHaveText('Not checked in');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="not_checked_in"]')).toHaveText('Not checked in');
     await expectNoTakeLineWhilePending(page, hold, false);
   });
 });
@@ -248,10 +248,10 @@ test.describe('location refused', () => {
     });
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-map-hud] [data-checkin="location_off"]')).toHaveText('Location is off');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="location_off"]')).toHaveText('Location is off');
     await expect(page.locator('[data-map-hud] [data-map-header]')).toBeVisible();
     const sheet = await markOne(page);
-    await expect(sheet.locator('[data-checkin="location_off"]')).toHaveText('Location is off. Allow it in your browser settings.');
+    await expect(sheet.locator('[data-checkin-place="sheet"][data-checkin="location_off"]')).toHaveText('Location is off. Allow it in your browser settings.');
   });
 
   test('a browser without location says that, not "allow it"', async ({ page }) => {
@@ -259,14 +259,14 @@ test.describe('location refused', () => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', { value: undefined, configurable: true }));
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-map-hud] [data-checkin="location_off"]')).toHaveText('Location is off');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="location_off"]')).toHaveText('Location is off');
     const sheet = await markOne(page);
-    await expect(sheet.locator('[data-checkin="location_off"]')).toHaveText('Location is not available in this browser.');
+    await expect(sheet.locator('[data-checkin-place="sheet"][data-checkin="location_off"]')).toHaveText('Location is not available in this browser.');
   });
 });
 
-// The phone layout of the check-in line in each state, on the map (under a real crew header) and in the log sheet.
-// The map's HUD keeps to two text rows; in the sheet the line and the When chips never overlap or scroll sideways.
+// The phone layout of the check-in line in each state: on the map a one-line caption under the gym's name (the HUD
+// under it is the map's own), and in the log sheet a line beside the When chips that never overlaps or scrolls sideways.
 const SHOTS = [
   { state: 'checked_in', geo: SST, query: null },
   { state: 'not_checked_in', geo: FAR, query: null },
@@ -274,15 +274,12 @@ const SHOTS = [
   { state: 'location_off', geo: SST, query: 'denied' },
 ] as const;
 
-/** Text rows in the map's HUD: the header's lines plus the check-in label's lines. */
-const hudTextRows = (page: Page) =>
-  page.evaluate(() => {
-    const header = document.querySelector<HTMLElement>('[data-map-hud] [data-map-header]');
-    const label = document.querySelector<HTMLElement>('[data-map-hud] [data-checkin-label]');
-    const headerRows = header ? Math.round(header.getBoundingClientRect().height / parseFloat(getComputedStyle(header).lineHeight)) : 0;
-    const labelRows = label ? label.getClientRects().length : 0;
-    return { headerRows, labelRows };
-  });
+/** The map's top bar and the check-in caption under the gym's name. */
+const banner = (page: Page) => page.locator('[data-map-root] header').first();
+const caption = (page: Page) => page.locator('[data-checkin-place="map"]');
+/** Lines the caption takes: its height over its line height. */
+const captionLines = (page: Page) =>
+  caption(page).evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
 
 const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -299,17 +296,16 @@ for (const shot of SHOTS) {
       if (shot.query) await page.addInitScript((state) => (navigator.permissions.query = () => Promise.resolve({ state } as PermissionStatus)), shot.query);
       await page.goto('/');
       await waitForMapReady(page);
-      const line = page.locator(`[data-map-hud] [data-checkin="${shot.state}"]`);
+      const line = page.locator(`[data-checkin-place="map"][data-checkin="${shot.state}"]`);
       await expect(line).toBeVisible();
       await expect(page.locator('[data-map-hud] [data-map-header]')).not.toHaveText('Crew Map loading');
-      const rows = await hudTextRows(page);
-      expect(rows.labelRows).toBe(1);
-      expect(rows.headerRows + rows.labelRows).toBeLessThanOrEqual(2);
+      expect(await captionLines(page)).toBe(1);
+      expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(57);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
       await page.screenshot({ path: `docs/screenshots/check-in-2026-12-03/state-${shot.state}-map-light-mobile.png` });
 
       const sheet = await markOne(page);
-      const status = sheet.locator(`[data-checkin="${shot.state}"]`);
+      const status = sheet.locator(`[data-checkin-place="sheet"][data-checkin="${shot.state}"]`);
       await expect(status).toBeVisible();
       const chips = (await sheet.getByRole('group', { name: 'When' }).boundingBox())!;
       const box = (await status.boundingBox())!;
@@ -332,8 +328,76 @@ test.describe('location refused, on the Individual map', () => {
     });
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-map-hud] [data-checkin="location_off"]')).toHaveText('Location is off');
+    await expect(page.locator('[data-checkin-place="map"][data-checkin="location_off"]')).toHaveText('Location is off');
     await expect(page.locator('[data-map-hud] [data-map-header]')).toBeVisible();
     await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/walk5-location-off-light-mobile.png' });
   });
 });
+
+test.describe('the caption under the gym name, not yet asked', () => {
+  test.use({ geolocation: SST });
+
+  for (const width of [390, 320]) {
+    test(`at ${width} px: one line, no sideways scroll, a 44 px Check in that the thumb reaches`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockApi(page);
+      await page.addInitScript(() => (navigator.permissions.query = () => Promise.resolve({ state: 'prompt' } as PermissionStatus)));
+      await page.goto('/');
+      await waitForMapReady(page);
+      await expect(caption(page)).toHaveText('Not checked in · Check in');
+      expect(await captionLines(page)).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      const button = caption(page).getByRole('button', { name: 'Check in' });
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // The whole 44 px is the button's: the top bar is drawn over the map, so its lowest point still lands on it.
+      const hits = await page.evaluate(
+        ({ x, top, bottom }) => [top, bottom].map((y) => document.elementFromPoint(x, y)?.closest('button')?.textContent ?? null),
+        { x: box.x + box.width / 2, top: box.y + 2, bottom: box.y + box.height - 2 },
+      );
+      expect(hits).toEqual(['Check in', 'Check in']);
+    });
+  }
+
+  test('the top bar keeps its height and the bell stays put with the caption', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockApi(page);
+    await page.addInitScript(() => (navigator.permissions.query = () => Promise.resolve({ state: 'prompt' } as PermissionStatus)));
+    // First with no answer yet: no caption.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    await page.route('**/api/checkin*', async (r) => {
+      await gate;
+      await r.fallback();
+    });
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(caption(page)).toHaveCount(0);
+    const bell = banner(page).locator(':scope > :last-child > *').first(); // the right-hand cell: the inbox bell
+    const before = { bar: (await banner(page).boundingBox())!, bell: (await bell.boundingBox())! };
+    release();
+    await expect(caption(page)).toHaveText('Not checked in · Check in');
+    const after = { bar: (await banner(page).boundingBox())!, bell: (await bell.boundingBox())! };
+    console.log(`banner height: ${before.bar.height} px without the caption, ${after.bar.height} px with it`);
+    expect(after.bar.height).toBe(before.bar.height);
+    expect(after.bell).toEqual(before.bell);
+  });
+});
+
+test.describe('dark mode', () => {
+  test.use({ geolocation: SST, colorScheme: 'dark' });
+
+  test('the can_ask caption in dark', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
+    await mockApi(page);
+    await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: areaLayers(), asOf: Date.now(), ...crewMapState() }));
+    await page.addInitScript(() => (navigator.permissions.query = () => Promise.resolve({ state: 'prompt' } as PermissionStatus)));
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(caption(page)).toHaveText('Not checked in · Check in');
+    await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/state-can_ask-map-dark-mobile.png' });
+  });
+});
+
