@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Inbox } from '@vekt/shared';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { CREW, ME_IN_CREW, blendLayers, gym, mockCrew, mockMap } from './crew.fixture';
+import { board, rows } from './fixtures/league';
 import { PROGRESS } from './profile.fixture';
 
 const OUT = 'docs/screenshots/icon-audit-2026-12-04';
@@ -139,6 +140,117 @@ test.describe('icons on their backgrounds', () => {
       await shot('you');
       writeFileSync(`${OUT}/readings-${scheme}.json`, JSON.stringify(all, null, 1));
       const bad = all.filter(fails).map((r) => `${r.where} | ${r.icon} ${r.size}px on ${r.behind}: best ${r.best}, lost ${r.lost}%`);
+      expect([...new Set(bad)]).toEqual([]);
+    });
+  }
+});
+
+export type CrestReading = { where: string; crest: string; size: number; on: string; reads: number; strong: number; mid: number };
+
+/**
+ * Division crests are drawn in their own colours, so they are measured by pixels: one screenshot with the
+ * crests, one without, and the contrast of every crest pixel against what was behind it.
+ * `reads` is the share of the crest at 1.5 to 1 or better, `strong` at 3 to 1 or better, `mid` the median.
+ */
+async function readCrests(page: Page, where: string): Promise<CrestReading[]> {
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll<SVGSVGElement>('svg[data-crest]')]
+      .map((svg) => {
+        const b = svg.getBoundingClientRect();
+        const mat = svg.closest('[data-material], [data-week-plate]');
+        const chip = svg.closest('[data-floor-pick]');
+        const on = mat ? (mat.hasAttribute('data-week-plate') ? 'plate' : `${mat.getAttribute('data-material')} card`) : chip?.getAttribute('aria-pressed') === 'true' ? 'picked chip' : 'page';
+        return { crest: svg.dataset.crest ?? '?', x: b.x, y: b.y, w: b.width, h: b.height, on };
+      })
+      // On screen and not under the tab bar or a header.
+      .filter((b) => b.w >= 4 && b.x >= 0 && b.y >= 0 && b.x + b.w <= innerWidth && b.y + b.h <= innerHeight && !!document.elementFromPoint(b.x + b.w / 2, b.y + b.h / 2)?.closest('svg[data-crest]')),
+  );
+  const shown = await page.screenshot();
+  const hide = await page.addStyleTag({ content: 'svg[data-crest]{visibility:hidden!important}' });
+  const hidden = await page.screenshot();
+  await hide.evaluate((el) => (el as Element).remove());
+  return page.evaluate(
+    async ({ a, b, boxes, where }) => {
+      const pixels = async (b64: string) => {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
+        ctx.drawImage(bmp, 0, 0);
+        return ctx.getImageData(0, 0, bmp.width, bmp.height);
+      };
+      const [A, B] = [await pixels(a), await pixels(b)];
+      const k = A.width / innerWidth;
+      const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      const lum = (d: Uint8ClampedArray, i: number) => 0.2126 * f(d[i]!) + 0.7152 * f(d[i + 1]!) + 0.0722 * f(d[i + 2]!);
+      return boxes.map((box) => {
+        const ratios: number[] = [];
+        for (let y = Math.floor(box.y * k); y < Math.ceil((box.y + box.h) * k); y += 1) {
+          for (let x = Math.floor(box.x * k); x < Math.ceil((box.x + box.w) * k); x += 1) {
+            const i = (y * A.width + x) * 4;
+            if (Math.max(Math.abs(A.data[i]! - B.data[i]!), Math.abs(A.data[i + 1]! - B.data[i + 1]!), Math.abs(A.data[i + 2]! - B.data[i + 2]!)) < 10) continue;
+            const [p, q] = [lum(A.data, i), lum(B.data, i)];
+            ratios.push((Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05));
+          }
+        }
+        ratios.sort((m, n) => m - n);
+        const share = (min: number) => (ratios.length ? Math.round((ratios.filter((r) => r >= min).length / ratios.length) * 100) : 0);
+        return { where, crest: box.crest, size: Math.round(box.w), on: box.on, reads: share(1.5), strong: share(3), mid: Math.round((ratios[ratios.length >> 1] ?? 1) * 10) / 10 };
+      });
+    },
+    { a: shown.toString('base64'), b: hidden.toString('base64'), boxes, where },
+  );
+}
+
+test.describe('division crests on their backgrounds', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`every crest reads on what it sits on, ${scheme}`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'mobile', 'the crests and their backgrounds are the same on desktop');
+      test.setTimeout(120_000);
+      mkdirSync(OUT, { recursive: true });
+      // Reduced motion holds the crest's sheen and sparks still, so both screenshots show the same frame.
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await mockCrew(page, ME_IN_CREW, { ...CREW, members: CREW.members.map((m, i) => ({ ...m, maxFloor: [0, 3, 5, 8][i] })) });
+      await mockMap(page, blendLayers());
+      await page.route('**/api/gyms/sst/league*', (r) => {
+        const floor = Number(new URL(r.request().url()).searchParams.get('floor') ?? 3);
+        // Rows carry every division's crest, so each one is also measured small on the page.
+        const list = rows(9, 2).map((row, i) => ({ ...row, maxFloor: i }));
+        return r.fulfill(json(board({ floor, rows: list, me: { floor: 3, maxFloor: 8, rank: 2 } })));
+      });
+      const all: CrestReading[] = [];
+      await page.goto('/stack');
+      await expect(page.locator('[data-league-card]')).toBeVisible();
+      for (let floor = 0; floor < 9; floor += 1) {
+        await page.locator(`[data-floor-pick="${floor}"]`).click();
+        await expect(page.locator(`[data-league-card][data-material]`)).toBeVisible();
+        await page.waitForTimeout(500);
+        all.push(...(await readCrests(page, `divisions floor ${floor}`)));
+        await page.screenshot({ path: `${OUT}/crests-floor-${floor}-${scheme}.png` });
+      }
+      // You: the division card in every material.
+      let mine = 0;
+      await page.route('**/api/me/profile', (r) =>
+        r.fulfill(json({ ...PROGRESS, division: { floor: mine, maxFloor: mine, rank: 2, veksThisWeek: 120, promotions: 1, podiums: 0, floorPlayers: 9, totalPlayers: 40 } })),
+      );
+      for (mine = 0; mine < 9; mine += 1) {
+        await page.goto('/profile');
+        await page.locator('[data-division-card] svg[data-crest]').scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        all.push(...(await readCrests(page, `you floor ${mine}`)));
+        if (mine === 2) await page.screenshot({ path: `${OUT}/crests-you-${scheme}.png` });
+      }
+      // Crew: the roster's small crests on the page.
+      await page.goto('/crew');
+      await page.locator('[data-roster] svg[data-crest]').first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      all.push(...(await readCrests(page, 'crew')));
+      await page.screenshot({ path: `${OUT}/crests-crew-${scheme}.png` });
+      writeFileSync(`${OUT}/crest-readings-${scheme}.json`, JSON.stringify(all, null, 1));
+      expect(all.length).toBeGreaterThan(60);
+      // Before crests followed their surface, the weak ones read 39 to 58% with a median of 1.1 to 1.6.
+      const bad = all.filter((r) => r.reads < 60 || r.mid < 1.7).map((r) => `${r.where} | ${r.crest} ${r.size}px on ${r.on}: ${r.reads}% reads, median ${r.mid}`);
       expect([...new Set(bad)]).toEqual([]);
     });
   }

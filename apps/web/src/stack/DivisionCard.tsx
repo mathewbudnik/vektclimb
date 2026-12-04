@@ -18,7 +18,7 @@ type CardProps = HTMLAttributes<HTMLDivElement> & {
 export function MaterialCard({ meta, cut = 14, v = 10, pad = '14px 14px 22px', className = '', style, children, ...rest }: CardProps) {
   const m = materialOf(meta);
   return (
-    <div {...rest} data-material={meta.id} className={`group relative p-[2px] ${className}`} style={{ ...style, clipPath: crestClip(cut, v), background: m.rim, color: m.ink }}>
+    <div {...rest} data-material={meta.id} data-crest-on={meta.dark ? 'dark' : 'light'} className={`group relative p-[2px] ${className}`} style={{ ...style, clipPath: crestClip(cut, v), background: m.rim, color: m.ink }}>
       <div className="relative h-full overflow-hidden" style={{ clipPath: crestClip(cut - 1, v), background: m.face, padding: pad }}>
         {m.sheen && (
           <div

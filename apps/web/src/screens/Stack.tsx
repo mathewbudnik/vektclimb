@@ -138,6 +138,7 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
             key={name}
             type="button"
             data-floor-pick={i}
+            data-crest-on={on ? (meta.dark ? 'dark' : 'light') : undefined}
             aria-pressed={on}
             onClick={() => onPick(i)}
             title={name}

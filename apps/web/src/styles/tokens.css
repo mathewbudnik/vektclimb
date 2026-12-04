@@ -221,6 +221,35 @@
   from { opacity: 0; transform: translateY(4px); }
 }
 
+/*
+ * Division crests change with what they sit on (owner, 2026-12-04). Each crest carries its four palette
+ * tones (--crest-*-n, set by DivisionCrest). On a light surface it is drawn a step deeper with a dark
+ * outline, on a dark surface as written with a light outline. The theme decides for the page; a card or
+ * plate with its own colour says which it is with data-crest-on.
+ */
+svg[data-crest] {
+  --crest-hi: var(--crest-mid-n);
+  --crest-mid: color-mix(in srgb, var(--crest-mid-n), var(--crest-sh-n));
+  --crest-sh: color-mix(in srgb, var(--crest-sh-n), var(--crest-dark-n));
+  --crest-dark: var(--crest-dark-n);
+  --crest-key: var(--crest-dark-n);
+}
+:root[data-theme="dark"] svg[data-crest],
+:root [data-crest-on="dark"] svg[data-crest] {
+  --crest-hi: var(--crest-hi-n);
+  --crest-mid: var(--crest-mid-n);
+  --crest-sh: var(--crest-sh-n);
+  --crest-dark: var(--crest-dark-n);
+  --crest-key: var(--crest-hi-n);
+}
+:root [data-crest-on="light"] svg[data-crest] {
+  --crest-hi: var(--crest-mid-n);
+  --crest-mid: color-mix(in srgb, var(--crest-mid-n), var(--crest-sh-n));
+  --crest-sh: color-mix(in srgb, var(--crest-sh-n), var(--crest-dark-n));
+  --crest-dark: var(--crest-dark-n);
+  --crest-key: var(--crest-dark-n);
+}
+
 @layer components {
   /* Hardware-switch press: compress in 60 ms, spring back on release (spec §8.4). */
   .vekt-press {

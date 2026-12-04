@@ -1,0 +1,1055 @@
+[
+ {
+  "where": "divisions floor 0",
+  "crest": "bronze",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.9
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "silver",
+  "size": 27,
+  "on": "page",
+  "reads": 85,
+  "strong": 59,
+  "mid": 3.1
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "gold",
+  "size": 27,
+  "on": "page",
+  "reads": 88,
+  "strong": 43,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "platinum",
+  "size": 27,
+  "on": "page",
+  "reads": 90,
+  "strong": 40,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "diamond",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 39,
+  "mid": 2.5
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "bronze",
+  "size": 40,
+  "on": "bronze card",
+  "reads": 90,
+  "strong": 59,
+  "mid": 3.3
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 0",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "bronze",
+  "size": 27,
+  "on": "page",
+  "reads": 92,
+  "strong": 75,
+  "mid": 4.5
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "silver",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 87,
+  "strong": 53,
+  "mid": 3.1
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "gold",
+  "size": 27,
+  "on": "page",
+  "reads": 88,
+  "strong": 43,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "platinum",
+  "size": 27,
+  "on": "page",
+  "reads": 90,
+  "strong": 40,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "diamond",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 39,
+  "mid": 2.5
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "silver",
+  "size": 40,
+  "on": "silver card",
+  "reads": 89,
+  "strong": 61,
+  "mid": 3.3
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 1",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "bronze",
+  "size": 27,
+  "on": "page",
+  "reads": 92,
+  "strong": 76,
+  "mid": 4.6
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "silver",
+  "size": 27,
+  "on": "page",
+  "reads": 85,
+  "strong": 59,
+  "mid": 3.1
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "gold",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 85,
+  "strong": 28,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "platinum",
+  "size": 27,
+  "on": "page",
+  "reads": 90,
+  "strong": 40,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "diamond",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 40,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "gold",
+  "size": 40,
+  "on": "gold card",
+  "reads": 73,
+  "strong": 29,
+  "mid": 2.1
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 2",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "silver",
+  "size": 27,
+  "on": "page",
+  "reads": 84,
+  "strong": 58,
+  "mid": 3.1
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "gold",
+  "size": 27,
+  "on": "page",
+  "reads": 88,
+  "strong": 43,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "platinum",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "diamond",
+  "size": 27,
+  "on": "page",
+  "reads": 83,
+  "strong": 37,
+  "mid": 2.4
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "spectre",
+  "size": 27,
+  "on": "page",
+  "reads": 87,
+  "strong": 55,
+  "mid": 3.2
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "platinum",
+  "size": 40,
+  "on": "platinum card",
+  "reads": 92,
+  "strong": 46,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 3",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "gold",
+  "size": 27,
+  "on": "page",
+  "reads": 88,
+  "strong": 43,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "platinum",
+  "size": 27,
+  "on": "page",
+  "reads": 90,
+  "strong": 40,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "diamond",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 92,
+  "strong": 41,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "spectre",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 70,
+  "mid": 4.4
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "jade",
+  "size": 27,
+  "on": "page",
+  "reads": 81,
+  "strong": 44,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "diamond",
+  "size": 40,
+  "on": "diamond card",
+  "reads": 91,
+  "strong": 44,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 4",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "platinum",
+  "size": 27,
+  "on": "page",
+  "reads": 80,
+  "strong": 31,
+  "mid": 2.1
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "diamond",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 40,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "spectre",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 79,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "jade",
+  "size": 27,
+  "on": "page",
+  "reads": 81,
+  "strong": 42,
+  "mid": 2.5
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "terranova",
+  "size": 27,
+  "on": "page",
+  "reads": 86,
+  "strong": 69,
+  "mid": 5.1
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "spectre",
+  "size": 40,
+  "on": "spectre card",
+  "reads": 83,
+  "strong": 53,
+  "mid": 3.2
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 5",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "diamond",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 40,
+  "mid": 2.6
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "spectre",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 72,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "jade",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 84,
+  "strong": 54,
+  "mid": 3.1
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "terranova",
+  "size": 27,
+  "on": "page",
+  "reads": 86,
+  "strong": 67,
+  "mid": 4.7
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "alphane",
+  "size": 27,
+  "on": "page",
+  "reads": 62,
+  "strong": 5,
+  "mid": 1.7
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "jade",
+  "size": 40,
+  "on": "jade card",
+  "reads": 86,
+  "strong": 46,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 6",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "spectre",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 72,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "jade",
+  "size": 27,
+  "on": "page",
+  "reads": 81,
+  "strong": 44,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "terranova",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 77,
+  "strong": 55,
+  "mid": 3.5
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "alphane",
+  "size": 27,
+  "on": "page",
+  "reads": 69,
+  "strong": 7,
+  "mid": 1.9
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "terranova",
+  "size": 40,
+  "on": "terranova card",
+  "reads": 78,
+  "strong": 56,
+  "mid": 3.4
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 7",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "spectre",
+  "size": 27,
+  "on": "page",
+  "reads": 91,
+  "strong": 72,
+  "mid": 4.8
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "jade",
+  "size": 27,
+  "on": "page",
+  "reads": 81,
+  "strong": 44,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "terranova",
+  "size": 27,
+  "on": "page",
+  "reads": 86,
+  "strong": 68,
+  "mid": 5.1
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "alphane",
+  "size": 27,
+  "on": "picked chip",
+  "reads": 72,
+  "strong": 20,
+  "mid": 2.2
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "alphane",
+  "size": 40,
+  "on": "alphane card",
+  "reads": 71,
+  "strong": 6,
+  "mid": 1.9
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "bronze",
+  "size": 26,
+  "on": "page",
+  "reads": 90,
+  "strong": 76,
+  "mid": 4.9
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "silver",
+  "size": 26,
+  "on": "page",
+  "reads": 81,
+  "strong": 65,
+  "mid": 3.8
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "gold",
+  "size": 26,
+  "on": "page",
+  "reads": 91,
+  "strong": 47,
+  "mid": 2.8
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "platinum",
+  "size": 26,
+  "on": "page",
+  "reads": 86,
+  "strong": 42,
+  "mid": 2.7
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "diamond",
+  "size": 26,
+  "on": "page",
+  "reads": 89,
+  "strong": 38,
+  "mid": 2.3
+ },
+ {
+  "where": "divisions floor 8",
+  "crest": "spectre",
+  "size": 26,
+  "on": "page",
+  "reads": 84,
+  "strong": 70,
+  "mid": 4.7
+ },
+ {
+  "where": "you floor 0",
+  "crest": "bronze",
+  "size": 58,
+  "on": "bronze card",
+  "reads": 94,
+  "strong": 63,
+  "mid": 3.6
+ },
+ {
+  "where": "you floor 1",
+  "crest": "silver",
+  "size": 58,
+  "on": "silver card",
+  "reads": 89,
+  "strong": 73,
+  "mid": 4
+ },
+ {
+  "where": "you floor 2",
+  "crest": "gold",
+  "size": 58,
+  "on": "gold card",
+  "reads": 76,
+  "strong": 34,
+  "mid": 2.2
+ },
+ {
+  "where": "you floor 3",
+  "crest": "platinum",
+  "size": 58,
+  "on": "platinum card",
+  "reads": 92,
+  "strong": 55,
+  "mid": 3.2
+ },
+ {
+  "where": "you floor 4",
+  "crest": "diamond",
+  "size": 58,
+  "on": "diamond card",
+  "reads": 92,
+  "strong": 43,
+  "mid": 2.6
+ },
+ {
+  "where": "you floor 5",
+  "crest": "spectre",
+  "size": 58,
+  "on": "spectre card",
+  "reads": 85,
+  "strong": 55,
+  "mid": 3.4
+ },
+ {
+  "where": "you floor 6",
+  "crest": "jade",
+  "size": 58,
+  "on": "jade card",
+  "reads": 81,
+  "strong": 37,
+  "mid": 2.4
+ },
+ {
+  "where": "you floor 7",
+  "crest": "terranova",
+  "size": 58,
+  "on": "terranova card",
+  "reads": 84,
+  "strong": 61,
+  "mid": 4
+ },
+ {
+  "where": "you floor 8",
+  "crest": "alphane",
+  "size": 58,
+  "on": "alphane card",
+  "reads": 71,
+  "strong": 7,
+  "mid": 1.9
+ },
+ {
+  "where": "crew",
+  "crest": "bronze",
+  "size": 28,
+  "on": "page",
+  "reads": 91,
+  "strong": 73,
+  "mid": 4.7
+ },
+ {
+  "where": "crew",
+  "crest": "platinum",
+  "size": 28,
+  "on": "page",
+  "reads": 88,
+  "strong": 37,
+  "mid": 2.5
+ }
+]

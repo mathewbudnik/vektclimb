@@ -135,6 +135,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
             animate={{ scale: 1, rotate: 0, y: 0, opacity: 1 }}
             transition={up ? { type: 'spring', visualDuration: 0.45, bounce: 0.5 } : { duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             data-week-plate
+            data-crest-on="dark"
             className="relative drop-shadow-[0_10px_18px_rgb(0_0_0/0.35)]"
           >
             {/* The plate: a frame cut from the division's own material, in the crest's outline, around a deep

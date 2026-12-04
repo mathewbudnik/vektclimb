@@ -3,7 +3,7 @@
 // and an optional 60fps Canvas energy/lightning layer for hero surfaces (WeekResult, Board, Profile).
 import { divisionMeta } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 
 type Palette = { hi: string; mid: string; sh: string; dark: string; glow: string };
 
@@ -166,6 +166,11 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
   const reduced = useReducedMotion() ?? false;
   const idx = Math.max(0, Math.min(RANK_PALETTE.length - 1, Math.floor(floor)));
   const r = RANK_PALETTE[idx]!;
+  // The art is drawn in four tones the surface picks (styles/tokens.css): deeper on a light surface, the
+  // palette as written on a dark one, with the outline in the tone that separates it from what is behind.
+  const c = { hi: 'var(--crest-hi)', mid: 'var(--crest-mid)', sh: 'var(--crest-sh)', dark: 'var(--crest-dark)' };
+  // The outline never thins below about 0.8 px, however small the crest is drawn.
+  const line = Math.max(idx === 0 ? 1.5 : 2.1, (0.8 * 140) / size);
   const meta = divisionMeta(idx);
   const anim = animated && !reduced && !locked && size >= 28;
   const id = (name: string) => `${uid}-${name}`;
@@ -173,7 +178,7 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
   const g = meta.gradient;
   const stops = g
     ? { l: [g[0], g[1], g[2]], r: [g[2], g[1], g[0]], c: [g[0], g[1]] }
-    : { l: [r.hi, r.mid, r.sh], r: [r.mid, r.sh, r.dark], c: [r.hi, r.mid] };
+    : { l: [c.hi, c.mid, c.sh], r: [c.mid, c.sh, c.dark], c: [c.hi, c.mid] };
 
   let art: ReactNode;
   if (idx === 0) {
@@ -182,9 +187,9 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
       <>
         <polygon points="34,36 48,36 70,74 70,94" fill={`url(#${id('l')})`} />
         <polygon points="106,36 92,36 70,74 70,94" fill={`url(#${id('r')})`} />
-        <polygon points="48,36 70,66 70,74" fill={r.dark} opacity="0.55" />
-        <polygon points="92,36 70,66 70,74" fill={r.dark} opacity="0.75" />
-        <polyline points="34,36 70,94 106,36" fill="none" stroke={r.hi} strokeWidth="1" opacity="0.55" />
+        <polygon points="48,36 70,66 70,74" fill={c.dark} opacity="0.55" />
+        <polygon points="92,36 70,66 70,74" fill={c.dark} opacity="0.75" />
+        <polyline points="34,36 70,94 106,36" fill="none" stroke={c.hi} strokeWidth="1" opacity="0.55" />
       </>
     );
   } else if (idx === 1) {
@@ -194,7 +199,7 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
         <polygon points="36,28 52,32 63,56 63,94 48,80 46,52" fill={`url(#${id('l')})`} />
         <polygon points="104,28 88,32 77,56 77,94 92,80 94,52" fill={`url(#${id('r')})`} />
         <polygon points="36,28 52,32 54,48 42,42" fill="#FFFFFF" opacity="0.65" />
-        <polygon points="104,28 88,32 86,48 98,42" fill={r.hi} opacity="0.35" />
+        <polygon points="104,28 88,32 86,48 98,42" fill={c.hi} opacity="0.35" />
       </>
     );
   } else if (idx === 2) {
@@ -203,8 +208,8 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
       <>
         <polygon points="28,24 52,34 62,58 62,98 46,84 42,50" fill={`url(#${id('l')})`} />
         <polygon points="112,24 88,34 78,58 78,98 94,84 98,50" fill={`url(#${id('r')})`} />
-        <polygon points="28,24 44,44 36,52 24,36" fill={r.hi} />
-        <polygon points="112,24 96,44 104,52 116,36" fill={r.mid} />
+        <polygon points="28,24 44,44 36,52 24,36" fill={c.hi} />
+        <polygon points="112,24 96,44 104,52 116,36" fill={c.mid} />
         <polygon points="70,28 80,44 70,62 60,44" fill={`url(#${id('c')})`} />
         {anim && (
           <g clipPath={`url(#${id('cp')})`}>
@@ -222,7 +227,7 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
         <polygon points="22,26 52,38 56,56 34,48" fill={`url(#${id('l')})`} />
         <polygon points="118,26 88,38 84,56 106,48" fill={`url(#${id('r')})`} />
         <polygon points="70,18 82,42 70,82 58,42" fill={`url(#${id('c')})`} />
-        <polygon points="70,18 82,42 70,82" fill={r.sh} opacity="0.35" />
+        <polygon points="70,18 82,42 70,82" fill={c.sh} opacity="0.35" />
         {anim && (
           <g clipPath={`url(#${id('cp')})`}>
             <rect className="div-sheen" x="0" y="0" width="26" height="120" fill="#FFFFFF" opacity="0.5" />
@@ -234,13 +239,13 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
     // Diamond: Stepped horizontal crystal wing shelves + cut faceted core
     art = (
       <>
-        <polygon points="12,34 44,34 54,54 24,52" fill={r.hi} />
+        <polygon points="12,34 44,34 54,54 24,52" fill={c.hi} />
         <polygon points="128,34 96,34 86,54 116,52" fill={`url(#${id('r')})`} />
         <polygon points="24,56 54,58 70,92 70,108 32,74" fill={`url(#${id('l')})`} />
         <polygon points="116,56 86,58 70,92 70,108 108,74" fill={`url(#${id('r')})`} />
         <polygon points="70,14 90,42 70,86 50,42" fill={`url(#${id('c')})`} />
         <polygon points="70,14 90,42 70,42" fill="#FFFFFF" opacity="0.75" />
-        <polygon points="50,42 70,42 70,86" fill={r.mid} opacity="0.45" />
+        <polygon points="50,42 70,42 70,86" fill={c.mid} opacity="0.45" />
         {anim && (
           <g clipPath={`url(#${id('cp')})`}>
             <rect className="div-sheen" x="0" y="0" width="28" height="120" fill="#FFFFFF" opacity="0.55" />
@@ -249,15 +254,15 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
       </>
     );
   } else if (idx === 5) {
-    // Spectre (Riso Magenta): Dark obsidian armor wings backlit in Magenta + suspended core shard
+    // Spectre (Riso Magenta): lit magenta armor wings edged in Magenta + suspended core shard (obsidian wings vanished on the Dark page)
     art = (
       <>
-        <polygon points="8,24 46,38 42,64 16,48" fill="#1C0C16" stroke={r.mid} strokeWidth="1.6" />
-        <polygon points="132,24 94,38 98,64 124,48" fill="#1C0C16" stroke={r.mid} strokeWidth="1.6" />
+        <polygon points="8,24 46,38 42,64 16,48" fill={`url(#${id('l')})`} stroke={c.mid} strokeWidth="1.6" />
+        <polygon points="132,24 94,38 98,64 124,48" fill={`url(#${id('r')})`} stroke={c.mid} strokeWidth="1.6" />
         <polygon points="22,58 42,64 70,92 70,110" fill={`url(#${id('l')})`} />
         <polygon points="118,58 98,64 70,92 70,110" fill={`url(#${id('r')})`} />
         <polygon points="70,14 84,42 70,80 56,42" fill={`url(#${id('c')})`} />
-        <polygon points="70,22 77,42 70,68 63,42" fill={r.mid} />
+        <polygon points="70,22 77,42 70,68 63,42" fill={c.mid} />
         {anim && (
           <g clipPath={`url(#${id('cp')})`}>
             <rect className="div-sheen" x="0" y="0" width="24" height="120" fill="#FFFFFF" opacity="0.48" />
@@ -285,8 +290,8 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
       <>
         <polygon points="4,18 46,32 38,50 10,36" fill={`url(#${id('l')})`} />
         <polygon points="136,18 94,32 102,50 130,36" fill={`url(#${id('r')})`} />
-        <polygon points="12,44 52,54 46,72 18,62" fill="#210810" stroke={r.mid} strokeWidth="1.4" />
-        <polygon points="128,44 88,54 94,72 122,62" fill="#210810" stroke={r.mid} strokeWidth="1.4" />
+        <polygon points="12,44 52,54 46,72 18,62" fill="#210810" stroke={c.mid} strokeWidth="1.4" />
+        <polygon points="128,44 88,54 94,72 122,62" fill="#210810" stroke={c.mid} strokeWidth="1.4" />
         <polygon points="28,68 48,74 70,96 70,114" fill={`url(#${id('l')})`} />
         <polygon points="112,68 92,74 70,96 70,114" fill={`url(#${id('r')})`} />
         <polygon points="70,8 88,42 70,86 52,42" fill={`url(#${id('c')})`} />
@@ -320,7 +325,7 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
       aria-hidden="true"
       className={canvasFx ? `relative z-10 ${className ?? ''}` : className}
       data-crest={meta.id}
-      style={{ opacity: locked ? 0.36 : 1, flexShrink: 0 }}
+      style={{ opacity: locked ? 0.36 : 1, flexShrink: 0, '--crest-hi-n': r.hi, '--crest-mid-n': r.mid, '--crest-sh-n': r.sh, '--crest-dark-n': r.dark } as CSSProperties}
     >
       <defs>
         <linearGradient id={id('l')} x1="0" y1="0" x2="1" y2="1">
@@ -342,7 +347,7 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
           <rect x="0" y="0" width="140" height="120" />
         </clipPath>
       </defs>
-      <g stroke={r.dark} strokeWidth={idx === 0 ? 1.5 : 2.1} strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
+      <g stroke="var(--crest-key)" strokeWidth={line} strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
         {art}
       </g>
     </svg>
