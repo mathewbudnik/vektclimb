@@ -112,6 +112,14 @@
   --vk-bolt-sh: #171326;
 }
 
+/* The send arrow on indigo: white, a yellow strip on the shaft, one lilac fold. The near-black facet muddied it at 18 px. */
+[data-surface="indigo"] .vp-send,
+.vekt-cta:not(:disabled) .vp-send {
+  --vk-send: #FFFFFF;
+  --vk-spark: #E5D849;
+  --vk-shadow: #C3A8FF;
+}
+
 [data-surface="coral"] {
   --vk-lit: #FFFFFF;
   --vk-mid: #DDD4FF;
