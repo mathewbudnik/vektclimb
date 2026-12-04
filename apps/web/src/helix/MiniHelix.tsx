@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDomTheme } from '../design/useDomTheme';
-import { framesFor, miniFrameUrl, type MiniPlay } from './miniFrames';
+import { frameIndexAt, framesFor, miniFrameUrl, type MiniPlay } from './miniFrames';
 
 const FRAME_WIDTH = 176;
 const FRAME_HEIGHT = 224;
@@ -61,6 +61,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700 }: MiniHelix
 
   const [shown, setShown] = useState<Shown>(() => {
     const names = framesFor({ from, to, levelUp, remainder });
+    if (!run || reduced) return { name: lastOf(names), glow: 0, done: true };
     return { name: names[0] ?? 'f05', glow: 0, done: false };
   });
 
@@ -82,8 +83,6 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700 }: MiniHelix
 
     const animate = () => {
       const { fill, spin, tail } = segmentsOf(names);
-      const fillEach = fill.names.length > 0 ? fill.ms / fill.names.length : 0;
-      const spinEach = spin.names.length > 0 ? spin.ms / spin.names.length : 0;
       const total = fill.ms * Number(fill.names.length > 0) + spin.ms * Number(spin.names.length > 0);
       const startedAt = performance.now();
       let index = 0;
@@ -96,11 +95,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700 }: MiniHelix
           return;
         }
         // Advance at most one frame per animation frame so none is skipped silently.
-        const fillMs = fill.names.length > 0 ? fill.ms : 0;
-        const wanted =
-          elapsed < fillMs
-            ? Math.floor(elapsed / fillEach)
-            : fill.names.length + Math.min(spin.names.length - 1, Math.floor((elapsed - fillMs) / spinEach));
+        const wanted = frameIndexAt(elapsed, fill.names.length, spin.names.length, fill.ms, spin.ms);
         index = Math.max(index, Math.min(wanted, index + 1));
         const inSpin = index >= fill.names.length;
         const spinIndex = index - fill.names.length;

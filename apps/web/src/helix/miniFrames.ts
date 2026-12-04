@@ -52,3 +52,23 @@ export const framesFor = (play: MiniPlay): string[] => {
 
 export const miniFrameUrl = (theme: 'light' | 'dark', name: string): string =>
   `/assets/helix-mini/${theme}/${name}.webp`;
+
+// Index of the frame to show `elapsed` ms into a play: fill frames share
+// `fillMs`, spin frames share `spinMs`. Empty segments are skipped, and the
+// result is always an integer in [0, fillCount + spinCount - 1].
+export const frameIndexAt = (
+  elapsed: number,
+  fillCount: number,
+  spinCount: number,
+  fillMs: number,
+  spinMs: number,
+): number => {
+  const total = fillCount + spinCount;
+  if (total === 0) return 0;
+  const fillSpan = fillCount > 0 ? fillMs : 0;
+  let index: number;
+  if (fillCount > 0 && elapsed < fillSpan) index = Math.floor((elapsed / fillSpan) * fillCount);
+  else if (spinCount > 0) index = fillCount + Math.floor(((elapsed - fillSpan) / spinMs) * spinCount);
+  else index = fillCount - 1;
+  return Number.isFinite(index) ? Math.min(total - 1, Math.max(0, index)) : 0;
+};

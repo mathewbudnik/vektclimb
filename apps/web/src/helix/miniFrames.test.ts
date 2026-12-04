@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fillStep, framesFor, miniFrameUrl } from './miniFrames';
+import { fillStep, frameIndexAt, framesFor, miniFrameUrl } from './miniFrames';
 
 describe('mini helix frame sequence', () => {
   test('maps progress to a fill step with a 5 floor and a 50 ceiling', () => {
@@ -50,5 +50,21 @@ describe('mini helix frame sequence', () => {
 
   test('builds the public webp url for a theme and frame', () => {
     expect(miniFrameUrl('dark', 'f07')).toBe('/assets/helix-mini/dark/f07.webp');
+  });
+});
+
+describe('frameIndexAt', () => {
+  test('lands on the last fill index at exactly fillMs with no spin frames', () => {
+    expect(frameIndexAt(900, 4, 0, 900, 600)).toBe(3);
+  });
+
+  test('handles a spin-only play at elapsed 0', () => {
+    expect(frameIndexAt(0, 0, 17, 900, 600)).toBe(0);
+  });
+
+  test('moves from fill into spin and clamps at the end', () => {
+    expect(frameIndexAt(450, 10, 17, 900, 600)).toBe(5);
+    expect(frameIndexAt(900, 10, 17, 900, 600)).toBe(10);
+    expect(frameIndexAt(99999, 10, 17, 900, 600)).toBe(26);
   });
 });
