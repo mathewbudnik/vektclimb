@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTake, fixAtGym, nextAttemptDue, reduceCheckIn, shouldApply, stateFrom, tappedAtFor } from "./checkIn";
+import { answerFor, canTake, checkInLabel, fixAtGym, nextAttemptDue, reduceCheckIn, shouldApply, shownAfterFailure, stateFrom, tappedAtFor } from "./checkIn";
 
 const res = (state: "checked_in" | "not_at_gym" | "closed") => ({
   state,
@@ -62,19 +62,79 @@ describe('reduceCheckIn', () => {
 
 describe("canTake", () => {
   it("is true today when checked in, with or without a position at the gym", () => {
-    expect(canTake("checked_in", "today", false)).toBe(true);
-    expect(canTake("checked_in", "today", true)).toBe(true);
+    expect(canTake("checked_in", "today", false, false)).toBe(true);
+    expect(canTake("checked_in", "today", true, false)).toBe(true);
   });
   it("is true today at the gym and no check-in", () =>
-    expect(canTake("not_checked_in", "today", true)).toBe(true));
+    expect(canTake("not_checked_in", "today", true, false)).toBe(true));
   it("is false today with neither a check-in nor a position at the gym", () => {
-    expect(canTake("not_checked_in", "today", false)).toBe(false);
-    expect(canTake("can_ask", "today", false)).toBe(false);
-    expect(canTake("unknown", "today", false)).toBe(false);
+    expect(canTake("not_checked_in", "today", false, false)).toBe(false);
+    expect(canTake("can_ask", "today", false, false)).toBe(false);
+    expect(canTake("unknown", "today", false, false)).toBe(false);
   });
   it("is false for yesterday, whatever the state", () => {
-    expect(canTake("checked_in", "yesterday", true)).toBe(false);
-    expect(canTake("not_checked_in", "yesterday", true)).toBe(false);
+    expect(canTake("checked_in", "yesterday", true, false)).toBe(false);
+    expect(canTake("not_checked_in", "yesterday", true, false)).toBe(false);
+  });
+  it("is false at the gym while it is closed and not checked in", () =>
+    expect(canTake("not_checked_in", "today", true, true)).toBe(false));
+  it("is true while closed when already checked in today", () =>
+    expect(canTake("checked_in", "today", true, true)).toBe(true));
+});
+
+describe("answerFor (one attempt that tried for a position)", () => {
+  const post = async () => res("checked_in");
+  it("posts the position when there is one", async () =>
+    expect(await answerFor("granted", { lat: 1, lng: 2, accuracy: 10 }, post, async () => res("not_at_gym"))).toEqual(res("checked_in")));
+  it("location allowed but no position (a timeout), GET not_at_gym: not_checked_in", async () => {
+    const answer = await answerFor("granted", null, post, async () => res("not_at_gym"));
+    expect(stateFrom("granted", answer)).toBe("not_checked_in");
+  });
+  it("location allowed but no position, GET checked_in: checked_in", async () => {
+    const answer = await answerFor("granted", null, post, async () => res("checked_in"));
+    expect(stateFrom("granted", answer)).toBe("checked_in");
+  });
+  it("a refused or dismissed prompt asks nothing: the permission decides", async () => {
+    let asked = 0;
+    const get = async () => (asked++, res("not_at_gym"));
+    expect(stateFrom("denied", await answerFor("denied", null, post, get))).toBe("location_off");
+    expect(stateFrom("prompt", await answerFor("prompt", null, post, get))).toBe("can_ask");
+    expect(asked).toBe(0);
+  });
+});
+
+describe("shownAfterFailure (the request threw or was not ok)", () => {
+  it("keeps a checked_in that is showing", () =>
+    expect(shownAfterFailure("checked_in")).toBe("checked_in"));
+  it("keeps any other line that is showing", () =>
+    expect(shownAfterFailure("can_ask")).toBe("can_ask"));
+  it("with nothing shown yet: not_checked_in", () =>
+    expect(shownAfterFailure("unknown")).toBe("not_checked_in"));
+});
+
+describe("checkInLabel", () => {
+  const at = (compact: boolean, unsupported = false) => ({ gymName: "Silver Street", compact, unsupported });
+  it("says nothing while unknown", () => {
+    expect(checkInLabel("unknown", at(true))).toBeNull();
+    expect(checkInLabel("unknown", at(false))).toBeNull();
+  });
+  it("checked in names the gym, on the map and in the sheet", () => {
+    expect(checkInLabel("checked_in", at(true))).toBe("Checked in at Silver Street");
+    expect(checkInLabel("checked_in", at(false))).toBe("Checked in at Silver Street");
+  });
+  it("not checked in, with or without the Check in button", () => {
+    for (const compact of [true, false]) {
+      expect(checkInLabel("not_checked_in", at(compact))).toBe("Not checked in");
+      expect(checkInLabel("can_ask", at(compact))).toBe("Not checked in");
+    }
+  });
+  it("location off: short on the map, whatever the reason", () => {
+    expect(checkInLabel("location_off", at(true))).toBe("Location is off");
+    expect(checkInLabel("location_off", at(true, true))).toBe("Location is off");
+  });
+  it("location off in the sheet: refused says where to allow it, unsupported says so", () => {
+    expect(checkInLabel("location_off", at(false))).toBe("Location is off. Allow it in your browser settings.");
+    expect(checkInLabel("location_off", at(false, true))).toBe("Location is not available in this browser.");
   });
 });
 

@@ -209,9 +209,10 @@ export function MapScreen() {
     const t = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(t);
   }, [toast]);
+  // Two text rows at most beside the view switch: with the check-in line under it, the header keeps to one.
+  const checkInShown = useCheckIn().state !== 'unknown';
   // A flush nobody was waiting on (offline, then back online; or a later app open) pays out as a toast too.
   const { lateBounties } = useLogQueue();
-  const { state: checkInState } = useCheckIn();
   useEffect(() => {
     if (!lateBounties) return;
     setToast({ id: -lateBounties.seq, lines: lateBounties.beats.map(beatLine) });
@@ -471,10 +472,10 @@ export function MapScreen() {
                 <ViewSwitch view={view} onChange={setView} />
               </div>
               <div className="flex min-w-0 flex-col gap-0.5">
-                {checkInState !== 'location_off' && view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
-                {checkInState !== 'location_off' && view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId, tier)} />}
+                {view === 'crew' && <MapHeader oneLine={checkInShown} text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
+                {view === 'individual' && viewer.userId && <MapHeader oneLine={checkInShown} text={individualHeader(layers, viewer.userId, tier)} />}
                 <div className="pointer-events-auto w-fit max-w-full">
-                  <CheckInStatus />
+                  <CheckInStatus compact />
                 </div>
               </div>
             </div>

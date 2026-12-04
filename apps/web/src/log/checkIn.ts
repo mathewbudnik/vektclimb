@@ -26,6 +26,39 @@ export function stateFrom(
   return res ? "not_checked_in" : "unknown";
 }
 
+/**
+ * The answer of an attempt that tried for a position. With one, POST it. Without one while location is
+ * allowed (the position timed out), GET still says whether today is already checked in. A refused or
+ * dismissed prompt asks nothing: the permission alone decides the line.
+ */
+export async function answerFor(
+  permission: LocationPermission,
+  fix: GeoFix | null,
+  post: (fix: GeoFix) => Promise<CheckInResponse | null>,
+  get: () => Promise<CheckInResponse | null>,
+): Promise<CheckInResponse | null> {
+  if (fix) return post(fix);
+  return permission === 'granted' ? get() : null;
+}
+
+/** After a request that threw or was not ok: keep the line that shows; with none yet, Not checked in rather than nothing. */
+export const shownAfterFailure = (shown: CheckInState): CheckInState => (shown === 'unknown' ? 'not_checked_in' : shown);
+
+/**
+ * The words of the check-in line. `compact` is the map's one short line; the log sheet says what to do
+ * about location. `unsupported`: the browser has no location at all (only the sheet tells it apart).
+ */
+export function checkInLabel(
+  state: CheckInState,
+  { gymName, compact, unsupported }: { gymName: string; compact: boolean; unsupported: boolean },
+): string | null {
+  if (state === 'unknown') return null;
+  if (state === 'checked_in') return `Checked in at ${gymName}`;
+  if (state !== 'location_off') return 'Not checked in';
+  if (compact) return 'Location is off';
+  return unsupported ? 'Location is not available in this browser.' : 'Location is off. Allow it in your browser settings.';
+}
+
 /** A run's result counts only if no gym switch, sign-in change or tap has started a newer generation. */
 export const shouldApply = (runGeneration: number, currentGeneration: number): boolean => runGeneration === currentGeneration;
 
@@ -52,9 +85,12 @@ export type LogWhen = 'today' | 'yesterday';
 export const fixAtGym = (fix: GeoFix | null, gym: { lat: number; lng: number }): boolean =>
   isGeoVerified(fix, gym, DEFAULT_CONFIG);
 
-/** A log takes territory only for today, and only when the gym has seen the climber (a check-in) or a position just read puts the phone at the gym. */
-export const canTake = (state: CheckInState, when: LogWhen, atGym: boolean): boolean =>
-  when === 'today' && (state === 'checked_in' || atGym);
+/**
+ * A log takes territory only for today, and only when the gym has seen the climber (a check-in) or a position
+ * just read puts the phone at the gym while it is open (`closed`: the last check-in answer said closed).
+ */
+export const canTake = (state: CheckInState, when: LogWhen, atGym: boolean, closed: boolean): boolean =>
+  when === 'today' && (state === 'checked_in' || (atGym && !closed));
 
 /** The tap time sent with a log: now, or for yesterday the device's local midnight minus 60 s. */
 export function tappedAtFor(when: LogWhen, now: number): number {

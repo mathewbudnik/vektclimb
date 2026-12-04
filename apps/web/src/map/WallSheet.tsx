@@ -388,8 +388,8 @@ function SheetContent({
   const nameFor = useNameFor();
   const { log } = useLogQueue();
   const { slug, info, setGym } = useGym();
-  const { state: checkIn } = useCheckIn();
-  /** Which day this LOG is for; the sheet closing resets it. */
+  const { state: checkIn, closed } = useCheckIn();
+  /** Which day this LOG is for; a LOG and the sheet closing reset it to today. */
   const [when, setWhen] = useState<LogWhen>('today');
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
   const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
@@ -456,7 +456,7 @@ function SheetContent({
     const fix = cachedFix();
     const tappedAt = Date.now();
     // Without a check-in or a position at the gym, or for an earlier day, the server will not give the wall: the map must not promise it.
-    const takes = canTake(checkIn, when, fixAtGym(fix, gymInfo(slug)));
+    const takes = canTake(checkIn, when, fixAtGym(fix, gymInfo(slug)), closed);
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
     const predicted = predictLog({
@@ -501,13 +501,15 @@ function SheetContent({
       hardestBefore: me.data.grade.hardest,
     });
     setMarks({});
+    setWhen('today');
     setDone((d) => new Map([...d, ...picks.map((p) => [p.climb.id, p.isFlash ? 'flash' : 'sent'] as const)]));
     setResult({ sends: picks.length, xp: 0, state: 'syncing' });
 
     // Saved to the queue at once; the position is asked for after and patched in.
     const outcome: LogOutcome = await log(
       picks.map(({ climb, isFlash, clientId }) => ({ clientId, climbId: climb.id, isFlash, isRepeat: false, tappedAt: tappedAtFor(when, tappedAt) })),
-      fix,
+      // Today's position says nothing about yesterday: an earlier day's send goes out with none.
+      when === 'yesterday' ? false : fix,
     ).catch(() => ({ status: 'failed' }) as const);
     onSettled?.(wall.id, outcome.status);
     if (tickId !== undefined) onTickOutcome?.(tickId, outcome);
@@ -776,7 +778,8 @@ function SheetContent({
         </div>
       )}
       {canLog && (
-        <div className="flex shrink-0 items-center gap-3 border-t border-hair px-4 py-1 lg:px-6">
+        // wrap-reverse: when the check-in line doesn't fit beside the chips, it takes its own row above them.
+        <div data-log-when-row className="flex shrink-0 flex-wrap-reverse items-center gap-x-3 gap-y-1 border-t border-hair px-4 py-1 lg:px-6">
           <div role="group" aria-label="When" className="flex shrink-0 gap-2">
             {(['today', 'yesterday'] as const).map((w) => (
               <button key={w} type="button" data-log-when={w} aria-pressed={when === w} onClick={() => setWhen(w)} className="vekt-chip px-3 text-[13px]">

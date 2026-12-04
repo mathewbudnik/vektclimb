@@ -987,7 +987,6 @@ test.describe('bounties', () => {
       expect(l.ink, `${l.text} is wider than its column`).toBeLessThanOrEqual(l.client);
       expect(l.lines, `${l.text} wraps`).toBe(1);
     }
-    console.log('label widths', JSON.stringify(labels));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
     await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/rows-long-labels-light-mobile.png' });
   });

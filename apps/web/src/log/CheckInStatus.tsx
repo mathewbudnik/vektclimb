@@ -14,9 +14,12 @@ import {
 import { useGym } from "../gym/GymContext";
 import { useMe } from "../session";
 import {
+  answerFor,
+  checkInLabel,
   nextAttemptDue,
   reduceCheckIn,
   shouldApply,
+  shownAfterFailure,
   stateFrom,
   type CheckInState,
   type LocationPermission,
@@ -26,9 +29,12 @@ import { getFix } from "./useLogQueue";
 
 const schemas = () => import("@vekt/shared");
 
-type Ctx = { state: CheckInState; gymName: string; ask: () => void };
+/** `closed`: the last check-in answer said the gym is closed. `unsupported`: the browser has no location at all. */
+type Ctx = { state: CheckInState; closed: boolean; unsupported: boolean; gymName: string; ask: () => void };
 const CheckInContext = createContext<Ctx>({
   state: "unknown",
+  closed: false,
+  unsupported: false,
   gymName: "",
   ask: () => {},
 });
@@ -78,6 +84,8 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
   const { slug, info } = useGym();
   const signedIn = Boolean(me.data?.profileComplete);
   const [state, setState] = useState<CheckInState>("unknown");
+  const [closed, setClosed] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
   const lastAttempt = useRef<number | null>(null);
   const stored = useRef<StoredCheckIn>(null);
   // Bumped by a gym or sign-in change and by every tap on Check in; an older run's result is dropped.
@@ -94,24 +102,30 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
       };
       try {
         lastAttempt.current = Date.now();
-        const permission = await readPermission();
+        let permission = await readPermission();
         if (!current()) return;
+        setUnsupported(permission === "unsupported");
         if (permission === 'granted' || (forceAsk && permission === 'prompt')) {
           const fix = await getFix();
           if (!current()) return;
-          const answer = fix ? await postCheckIn(slug, fix) : null;
-          if (!current()) return;
           // A refused or failed prompt: learn the permission afresh.
-          const after = fix ? 'granted' : await readPermission();
+          permission = fix ? 'granted' : await readPermission();
           if (!current()) return;
-          apply(stateFrom(after, answer), answer);
+          const answer = await answerFor(permission, fix, (f) => postCheckIn(slug, f), () => getCheckIn(slug));
+          if (!current()) return;
+          // Only POST knows the hours; a GET (no position) leaves what it said.
+          if (fix) setClosed(answer?.state === "closed");
+          apply(stateFrom(permission, answer), answer);
           return;
         }
         const answer = await getCheckIn(slug);
         if (!current()) return;
         apply(stateFrom(permission, answer), answer);
       } catch {
-        // Offline or a bad answer: keep what is shown and try again at the next trigger.
+        // Offline or a bad answer: keep what is shown (or say something), and let the next trigger try again at once.
+        if (!current()) return;
+        lastAttempt.current = null;
+        setState(shownAfterFailure);
       }
     },
     [slug],
@@ -128,6 +142,7 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
     stored.current = null;
     lastAttempt.current = null;
     setState("unknown");
+    setClosed(false);
     attempt();
   // Deliberately keyed on slug and signedIn only: `attempt` changes with them, and listing it would also reset on its own identity changes.
   }, [slug, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,32 +162,29 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
   }, [signedIn, run]);
 
   const value = useMemo(
-    () => ({ state, gymName: info.name, ask }),
-    [state, info.name, ask],
+    () => ({ state, closed, unsupported, gymName: info.name, ask }),
+    [state, closed, unsupported, info.name, ask],
   );
   return (
     <CheckInContext.Provider value={value}>{children}</CheckInContext.Provider>
   );
 }
 
-/** One quiet line: where the check-in stands. Nothing while unknown. */
-export function CheckInStatus() {
-  const { state, gymName, ask } = useCheckIn();
-  if (state === "unknown") return null;
-  const label =
-    state === "checked_in"
-      ? `Checked in at ${gymName}`
-      : state === "location_off"
-        ? "Location is off. Allow it in your browser settings."
-        : "Not checked in";
+/** One quiet line: where the check-in stands. Nothing while unknown. `compact`: the map's short, one-line form. */
+export function CheckInStatus({ compact = false }: { compact?: boolean }) {
+  const { state, unsupported, gymName, ask } = useCheckIn();
+  const label = checkInLabel(state, { gymName, compact, unsupported });
+  if (label === null) return null;
   return (
     <p
       data-checkin={state}
       className="flex items-center gap-2 text-[13px] leading-[1.35] text-fg-muted"
     >
-      <span>{label}</span>
+      <span data-checkin-label className={compact ? "truncate whitespace-nowrap" : undefined}>
+        {label}
+      </span>
       {state === "can_ask" && (
-        <button type="button" className="vekt-chip text-[13px]" onClick={ask}>
+        <button type="button" className="vekt-chip shrink-0 text-[13px]" onClick={ask}>
           Check in
         </button>
       )}

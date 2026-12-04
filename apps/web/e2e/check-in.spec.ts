@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { CheckInRequest, GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import { areaLayers, crewMapState } from './areas.fixture';
 import { waitForMapReady } from './ready';
 
 // The check-in line on the map and in the log sheet, and logging an earlier day, against a mocked API.
@@ -138,6 +139,27 @@ test.describe('at the gym, location allowed', () => {
     const midnight = new Date(before);
     midnight.setHours(0, 0, 0, 0);
     expect(posts[0]!.sends[0]!.tappedAt).toBe(midnight.getTime() - 60_000);
+    // Today's position says nothing about yesterday.
+    expect(posts[0]!.sends[0]!.geo).toBeNull();
+  });
+
+  test('after a Yesterday log, the next climb on the same piece goes out as today', async ({ page }) => {
+    const { posts } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await markOne(page);
+    await sheet.locator('[data-log-when="yesterday"]').click();
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect(sheet.locator('[data-log-result]')).toContainText('1 sent, saved', { timeout: 6000 });
+    const moment = page.locator('[data-tick-moment]');
+    await moment.getByRole('button', { name: 'Continue' }).click();
+    await expect(moment).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await sheet.locator('button[data-state="idle"]:not([aria-label*="ungraded"])').first().click();
+    await expect(sheet.locator('[data-log-when="today"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(sheet.locator('[data-log-when="yesterday"]')).toHaveAttribute('aria-pressed', 'false');
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect.poll(() => posts.length, { timeout: 6000 }).toBe(2);
+    expect(Math.abs(posts[1]!.sends[0]!.tappedAt - Date.now())).toBeLessThan(5000);
   });
 });
 
@@ -226,6 +248,92 @@ test.describe('location refused', () => {
     });
     await page.goto('/');
     await waitForMapReady(page);
-    await expect(page.locator('[data-checkin="location_off"]')).toHaveText('Location is off. Allow it in your browser settings.');
+    await expect(page.locator('[data-map-hud] [data-checkin="location_off"]')).toHaveText('Location is off');
+    await expect(page.locator('[data-map-hud] [data-map-header]')).toBeVisible();
+    const sheet = await markOne(page);
+    await expect(sheet.locator('[data-checkin="location_off"]')).toHaveText('Location is off. Allow it in your browser settings.');
+  });
+
+  test('a browser without location says that, not "allow it"', async ({ page }) => {
+    await mockApi(page);
+    await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', { value: undefined, configurable: true }));
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-map-hud] [data-checkin="location_off"]')).toHaveText('Location is off');
+    const sheet = await markOne(page);
+    await expect(sheet.locator('[data-checkin="location_off"]')).toHaveText('Location is not available in this browser.');
+  });
+});
+
+// The phone layout of the check-in line in each state, on the map (under a real crew header) and in the log sheet.
+// The map's HUD keeps to two text rows; in the sheet the line and the When chips never overlap or scroll sideways.
+const SHOTS = [
+  { state: 'checked_in', geo: SST, query: null },
+  { state: 'not_checked_in', geo: FAR, query: null },
+  { state: 'can_ask', geo: SST, query: 'prompt' },
+  { state: 'location_off', geo: SST, query: 'denied' },
+] as const;
+
+/** Text rows in the map's HUD: the header's lines plus the check-in label's lines. */
+const hudTextRows = (page: Page) =>
+  page.evaluate(() => {
+    const header = document.querySelector<HTMLElement>('[data-map-hud] [data-map-header]');
+    const label = document.querySelector<HTMLElement>('[data-map-hud] [data-checkin-label]');
+    const headerRows = header ? Math.round(header.getBoundingClientRect().height / parseFloat(getComputedStyle(header).lineHeight)) : 0;
+    const labelRows = label ? label.getClientRects().length : 0;
+    return { headerRows, labelRows };
+  });
+
+const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+for (const shot of SHOTS) {
+  test.describe(`at 390 px, ${shot.state}`, () => {
+    test.use({ geolocation: shot.geo, permissions: shot.query ? [] : ['geolocation'] });
+
+    test(`map and log sheet: ${shot.state}`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
+      await mockApi(page);
+      // A real crew header, not "Crew Map loading".
+      await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: areaLayers(), asOf: Date.now(), ...crewMapState() }));
+      if (shot.query) await page.addInitScript((state) => (navigator.permissions.query = () => Promise.resolve({ state } as PermissionStatus)), shot.query);
+      await page.goto('/');
+      await waitForMapReady(page);
+      const line = page.locator(`[data-map-hud] [data-checkin="${shot.state}"]`);
+      await expect(line).toBeVisible();
+      await expect(page.locator('[data-map-hud] [data-map-header]')).not.toHaveText('Crew Map loading');
+      const rows = await hudTextRows(page);
+      expect(rows.labelRows).toBe(1);
+      expect(rows.headerRows + rows.labelRows).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      await page.screenshot({ path: `docs/screenshots/check-in-2026-12-03/state-${shot.state}-map-light-mobile.png` });
+
+      const sheet = await markOne(page);
+      const status = sheet.locator(`[data-checkin="${shot.state}"]`);
+      await expect(status).toBeVisible();
+      const chips = (await sheet.getByRole('group', { name: 'When' }).boundingBox())!;
+      const box = (await status.boundingBox())!;
+      expect(overlaps(chips, box)).toBe(false);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(await sheet.locator('[data-log-when-row]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      await page.screenshot({ path: `docs/screenshots/check-in-2026-12-03/state-${shot.state}-sheet-light-mobile.png` });
+    });
+  });
+}
+
+test.describe('location refused, on the Individual map', () => {
+  test('walk 5 again: the map line is short and the header stays', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
+    await mockApi(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('vekt:mapView', 'individual');
+      navigator.permissions.query = () => Promise.resolve({ state: 'denied' } as PermissionStatus);
+    });
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-map-hud] [data-checkin="location_off"]')).toHaveText('Location is off');
+    await expect(page.locator('[data-map-hud] [data-map-header]')).toBeVisible();
+    await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/walk5-location-off-light-mobile.png' });
   });
 });

@@ -4,9 +4,9 @@ import { crewLegend } from './crewMapView';
 import type { Sides } from './territoryCopy';
 
 /** The one line over the map, beside the view switch: "Low Tide holds 3 of 6 sections" on the Crew Map, "4 held · 2 contested" on the Individual Map. */
-export function MapHeader({ text }: { text: string }) {
+export function MapHeader({ text, oneLine = false }: { text: string; oneLine?: boolean }) {
   return (
-    <p data-map-header role="status" className="line-clamp-2 min-w-0 text-[13px] leading-tight text-fg-muted">
+    <p data-map-header role="status" className={`${oneLine ? 'line-clamp-1' : 'line-clamp-2'} min-w-0 text-[13px] leading-tight text-fg-muted`}>
       {text}
     </p>
   );
