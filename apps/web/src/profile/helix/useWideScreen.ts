@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 const WIDE = '(min-width: 1024px)';
 
-const matchesWide = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(WIDE).matches;
+export const matchesWide = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(WIDE).matches;
 
 export function useWideScreen(): boolean {
   const [wide, setWide] = useState(matchesWide);

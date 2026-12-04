@@ -8,7 +8,7 @@ import {
   type InkId,
   type Profile,
 } from '@vekt/shared';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
 import { InkPicker } from '../profile/InkPicker';
@@ -28,7 +28,10 @@ import { useLeague } from '../stack/useLeague';
 
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
-const date = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+// One formatter for every date on the tab: toLocaleDateString builds a new one per call, which cost
+// about 60 ms on a phone when You opened.
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const date = (ms: number) => DATE.format(ms);
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -159,6 +162,20 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
   const { level, xpToNext, titles, banners, faNames, faRights, history, division } = profile;
   const lvl = levelSentence(tier, provisional, level, xpToNext);
   const mastery = useMemo(() => helixFromProfile(profile), [profile]);
+  // The tab mounts over three frames: the name and level, then the helix block, then everything under it
+  // (off screen on a phone). Building and laying out the whole page on the tap was one long task.
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      setStep(1);
+      second = requestAnimationFrame(() => setStep(2));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, []);
   return (
     <div className="grid min-w-0 gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
       <div className="flex min-w-0 flex-col gap-3 lg:col-span-4">
@@ -194,10 +211,10 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
-        <MasteryHelix mastery={mastery} />
-      </div>
+      <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">{step >= 1 && <MasteryHelix mastery={mastery} />}</div>
 
+      {step >= 2 && (
+        <>
       <div className="flex flex-col gap-3 lg:col-span-12">
         <Section title="Your ink">
           <InkPicker current={ink} />
@@ -297,6 +314,8 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
       <div className="lg:hidden">
         <Account />
       </div>
+        </>
+      )}
     </div>
   );
 }

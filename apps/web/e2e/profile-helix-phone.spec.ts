@@ -185,8 +185,9 @@ test.describe('Mastery Helix on phones', () => {
   });
 
   test.describe(() => {
-    // Opening You also pays for work outside the helix, mainly Profile.tsx formatting dates with
-    // toLocaleDateString per call, so a run next to other load can spike past 50 ms. Retries absorb that.
+    // Opening You is a whole-screen swap, so a run next to other load can still spike past 50 ms; retries
+    // absorb that. The known causes are fixed (2026-12-04): the 3D chunk no longer loads on phones, dates
+    // share one formatter, and the tab mounts over three frames.
     test.describe.configure({ retries: 2 });
 
     for (const [who, me, profile] of [

@@ -17,8 +17,9 @@ const NOT_SCORED: Record<LogReason, string> = {
 };
 
 /** "2026-11-26" is a gym-local calendar day, so format it in UTC to keep it that day. */
+const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayLabel = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
+  DAY.format(new Date(`${day}T00:00:00Z`)).replace(',', '');
 
 /** One card per gym-day: the same day at two gyms is two sessions. */
 export const sessionKey = (s: Pick<PlayerSession, 'gym' | 'day'>) => `${s.gym}-${s.day}`;
