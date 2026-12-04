@@ -462,7 +462,7 @@ function SheetContent({
     // Names you see: a side you reported reads hidden, and your own and your crew's stay real.
     const shownName = (id: string) =>
       sideName?.(id) || nameFor(id, [layer?.holder, ...(layer?.standings ?? [])].find((p) => p?.userId === id)?.displayName ?? '');
-    const line = takeLine({ prediction, wallName: wall.name, batch: points, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
+    const line = takeLine({ prediction, wallName: wall.name, batch: points, perSend, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
     onPayoff(wall.id, points, prediction, line);
     const tickId = onLogged?.({
       takeLine: line,
@@ -485,6 +485,8 @@ function SheetContent({
         canScout: climb.scout ? climb.scout.lockedAt === null && climb.scout.scouts < climb.scout.cap && !climb.scout.youScouted : false,
       })),
       level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
+      topGrade: picks.reduce<GymClimb | null>((top, { climb }) => (climb.gradeNumeric !== null && (top === null || climb.gradeNumeric > top.gradeNumeric!) ? climb : top), null)?.grade ?? null,
+      hardestBefore: me.data.grade.hardest,
     });
     setMarks({});
     setDone((d) => new Map([...d, ...picks.map((p) => [p.climb.id, p.isFlash ? 'flash' : 'sent'] as const)]));

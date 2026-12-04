@@ -198,14 +198,14 @@ test.describe('the tick moment is honest about the outcome', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(moment(page).getByRole('heading')).toHaveText('Climbs logged!', { timeout: 6000 });
+    await expect(moment(page).getByRole('heading')).toHaveText(/^2 climbs, hardest V\d+$/, { timeout: 6000 });
     await expect(moment(page).locator('[data-tick-tile="Points"]')).toHaveCount(0);
     await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20');
     await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
     await expect(moment(page).locator('[data-tick-note]')).toHaveCount(0);
   });
 
-  test('an open wall: "The Arch is yours" with the tally and under the headline', async ({ page }) => {
+  test('an open wall: "The Arch is yours" over the wall and under the headline', async ({ page }) => {
     await mockApi(page);
     await page.goto('/');
     const sheet = await tapTwo(page);
@@ -214,13 +214,13 @@ test.describe('the tick moment is honest about the outcome', () => {
     await expect(moment(page).locator('[data-tick-take]')).toHaveText('The Arch is yours', { timeout: 6000 });
   });
 
-  test('short of the holder: "100 from taking the Arch"', async ({ page }) => {
+  test('short of the holder: the gap in sends, "2 more sends take the Arch"', async ({ page }) => {
     const ana = { userId: 'ana', displayName: 'Ana' };
     await mockApi(page, [layer('Arch', 'BASE', 'Ana', { standings: [{ ...ana, live: 300 }, { userId: 'u1', displayName: 'Moss Back', live: 0 }] })]);
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(moment(page).locator('[data-tick-take]')).toHaveText('100 from taking the Arch', { timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-take]')).toHaveText('2 more sends take the Arch', { timeout: 6000 });
   });
 
   test('outside hours: the take line is dropped once the server says it did not count', async ({ page }) => {
@@ -262,7 +262,7 @@ test.describe('the tick moment is honest about the outcome', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(moment(page).getByRole('heading')).toHaveText('Climbs logged!', { timeout: 6000 });
+    await expect(moment(page).getByRole('heading')).toHaveText(/^2 climbs, hardest V\d+$/, { timeout: 6000 });
     await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
     await expect(moment(page).locator('[data-tick-note]')).toHaveText(
       'Saved. The gym’s closed, so these don’t count for territory.',
@@ -313,7 +313,7 @@ test.describe('scout and lock', () => {
     expect(votes).toEqual([{ gradeOffset: 1, styles: ['holds-crimp'] }]);
   });
 
-  test('on a 375×667 phone the scout grade row sits above Continue; a tall phone keeps the big badge', async ({ page }) => {
+  test('on a 375×667 phone the scout step and Continue both fit in the sheet without scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     const { net } = await mockApi(page);
     net.scout = () => scoutState({ scouts: 1 });
@@ -322,16 +322,12 @@ test.describe('scout and lock', () => {
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(moment(page).locator('[data-scout-step]')).toBeVisible({ timeout: 6000 });
-    const badge = moment(page).locator('[data-tick-badge]');
-    // The badge springs in; poll until it settles at the short-phone size.
-    await expect.poll(async () => Math.round((await badge.boundingBox())!.height)).toBe(96);
-    await page.waitForTimeout(1500); // count-ups settle before the layout reads below
-    const harder = moment(page).locator('[data-scout-step]').getByRole('button', { name: 'Harder' });
-    const cont = moment(page).getByRole('button', { name: 'Continue' });
-    const h = (await harder.boundingBox())!;
-    expect(h.y + h.height).toBeLessThanOrEqual((await cont.boundingBox())!.y);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => Math.round((await badge.boundingBox())!.height)).toBe(144);
+    await page.waitForTimeout(1500); // the sheet slides in and count-ups settle before the layout reads below
+    const box = async (name: string) => (await moment(page).getByRole('button', { name }).boundingBox())!;
+    const [harder, send, cont] = [await box('Harder'), await box('Send scout'), await box('Continue')];
+    expect(harder.y).toBeGreaterThanOrEqual(56); // under the header, not scrolled out of the sheet
+    expect(send.y + send.height).toBeLessThanOrEqual(cont.y);
+    expect(cont.y + cont.height).toBeLessThanOrEqual(667);
   });
 
   test('outside hours: no scout step', async ({ page }) => {
@@ -481,7 +477,7 @@ test.describe('offline', () => {
   });
 });
 
-test('reduced motion: the payoff is a fade of the tally, the wall does not move', async ({ page }) => {
+test('reduced motion: the payoff is a fade of the line, the wall does not move', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockApi(page);
   await page.goto('/');
@@ -489,8 +485,9 @@ test('reduced motion: the payoff is a fade of the tally, the wall does not move'
   await sheet.getByRole('button', { name: 'LOG 2' }).click();
   const payoff = page.locator('[data-payoff]');
   await expect(payoff).toBeVisible();
-  await expect(payoff.locator('svg')).toHaveCount(0);
-  await expect(payoff).toContainText('+200'); // the first two BASE climbs, both at tier
+  // No points number over the wall. The predicted line may already be gone: this log has no position, so the server says it did not count.
+  expect((await payoff.textContent().catch(() => '')) ?? '').not.toMatch(/\+\d/);
+  expect(await payoff.locator('svg').count()).toBe(0);
 });
 
 test.describe('the app closes while the position is still coming', () => {

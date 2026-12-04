@@ -21,7 +21,7 @@ const layer = (holder: string | null, live: Record<string, number>): LayerStateD
   standings: Object.entries(live).map(([userId, v]) => ({ userId, displayName: names[userId] ?? userId, live: v })),
 });
 const pred = (over: Partial<Prediction> = {}): Prediction => ({ climbId: 'c', holdColor: '#000', claim: false, flip: false, shareBefore: 0, shareAfter: 0, ...over });
-const base = { wallName: 'Cave', batch: 100, mySide: null as string | null, sideName };
+const base = { wallName: 'Cave', batch: 100, perSend: 100, mySide: null as string | null, sideName };
 
 describe('takeLine', () => {
   it('a wall named with a number takes no article: "Zone 5", while "the Cave" keeps it', () => {
@@ -29,8 +29,8 @@ describe('takeLine', () => {
     const l = layer('ana', { ana: 230, me: 100 });
     expect(takeLine({ ...zone, prediction: pred({ claim: true, flip: true }), layer: undefined, viewer: solo })).toBe('Zone 5 is yours');
     expect(takeLine({ ...zone, prediction: pred({ flip: true }), layer: layer('ana', { ana: 150, me: 100 }), viewer: solo })).toBe('You took Zone 5 from Ana');
-    expect(takeLine({ ...zone, prediction: pred(), layer: l, viewer: solo })).toBe('30 from taking Zone 5');
-    expect(takeLine({ ...zone, prediction: pred(), layer: layer('me', { me: 100, ana: 60 }), viewer: solo })).toBe('You hold Zone 5, 140 ahead of Ana');
+    expect(takeLine({ ...zone, prediction: pred(), layer: l, viewer: solo })).toBe('1 more send takes Zone 5');
+    expect(takeLine({ ...zone, prediction: pred(), layer: layer('me', { me: 100, ana: 60 }), viewer: solo })).toBe('You hold Zone 5. Ana needs 2 sends to take it');
   });
 
   it('took the wall from a solo player: names the player', () => {
@@ -48,25 +48,21 @@ describe('takeLine', () => {
     expect(takeLine({ ...base, prediction: pred({ claim: true, flip: true }), layer: undefined, viewer: solo })).toBe('The Cave is yours');
   });
 
-  it('short of taking it: whole points to pass the holder, a tie still short by one', () => {
+  it('short of taking it: the gap in sends, a tie still short by one', () => {
     const l = layer('ana', { ana: 230, me: 100 });
-    expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: solo })).toBe('30 from taking the Cave');
-    expect(takeLine({ ...base, batch: 130, prediction: pred(), layer: l, viewer: solo })).toBe('1 from taking the Cave');
+    expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: solo })).toBe('1 more send takes the Cave');
+    expect(takeLine({ ...base, batch: 130, prediction: pred(), layer: l, viewer: solo })).toBe('1 more send takes the Cave');
+    expect(takeLine({ ...base, prediction: pred(), layer: layer('ana', { ana: 450, me: 100 }), viewer: solo })).toBe('3 more sends take the Cave');
   });
 
-  it('rounds fractional points', () => {
-    const l = layer('ana', { ana: 230.4, me: 100.2 });
-    expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: solo })).toBe('30 from taking the Cave');
-  });
-
-  it('already held: how far ahead of the best rival', () => {
+  it('already held: how many sends the best rival needs', () => {
     const l = layer('me', { me: 100, ana: 60 });
-    expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: solo })).toBe('You hold the Cave, 140 ahead of Ana');
+    expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: solo })).toBe('You hold the Cave. Ana needs 2 sends to take it');
   });
 
   it('already held: a crewmate is never the rival, the best other side is', () => {
     const l = layer('me', { me: 100, mate: 90, ana: 60 });
-    expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed })).toBe('You hold the Cave, 140 ahead of Ana');
+    expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed })).toBe('You hold the Cave. Ana needs 2 sends to take it');
     expect(takeLine({ ...base, prediction: pred(), layer: layer('me', { me: 100, mate: 90 }), viewer: crewed })).toBeNull();
   });
 
@@ -82,7 +78,7 @@ describe('takeLine', () => {
   it('a solo viewer never gets an area line', () => {
     const area = { name: 'Hummingbird', holder: 'crew2', counts: { crew2: 3, me: 1 }, walls: 7 };
     const l = layer('ana', { ana: 500, me: 0 });
-    expect(takeLine({ ...base, batch: 0, prediction: pred(), layer: l, viewer: solo, area, mySide: 'me' })).toBe('500 from taking the Cave');
+    expect(takeLine({ ...base, batch: 0, prediction: pred(), layer: l, viewer: solo, area, mySide: 'me' })).toBe('6 more sends take the Cave');
     expect(takeLine({ ...base, prediction: pred({ claim: true, flip: true }), layer: undefined, viewer: solo, area, mySide: 'me' })).toBe('The Cave is yours');
   });
 
@@ -108,7 +104,7 @@ describe('takeLine', () => {
 
     it('short: the wall line first, not the area', () => {
       const l = layer('ana', { ana: 230, me: 0 });
-      expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed, area, mySide: 'crew1' })).toBe('130 from taking the Cave');
+      expect(takeLine({ ...base, prediction: pred(), layer: l, viewer: crewed, area, mySide: 'crew1' })).toBe('2 more sends take the Cave');
     });
 
     it('a mate holds the wall: crew progress line, counting nothing extra', () => {

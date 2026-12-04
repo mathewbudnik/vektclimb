@@ -201,7 +201,7 @@ test('picking a crew ink in Crew recolours that crew\'s sections for other viewe
   const other = await browser.newContext({
     ...info.project.use,
     baseURL: 'http://localhost:4173',
-    storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] },
+    storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'crew' }] }] },
   });
   const b = await other.newPage();
   await mockCrew(b, { ...ME, id: 'u9', crewId: 'cB' }, { ...CREW, id: 'cB', name: 'Driftwood' });

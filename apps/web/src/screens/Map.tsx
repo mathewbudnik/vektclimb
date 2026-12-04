@@ -69,12 +69,12 @@ export function MapScreen() {
   const { slug, info } = useGym();
   const search = useSearch({ from: '/' });
   const navigate = useNavigate();
-  // The URL wins; without one the remembered choice holds. Crew is the bare URL.
+  // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
   const view: MapView = search.view ?? readMapView();
   const setView = useCallback(
     (next: MapView) => {
       writeMapView(next);
-      void navigate({ to: '/', search: next === 'individual' ? { view: 'individual' } : {}, replace: true });
+      void navigate({ to: '/', search: { view: next }, replace: true });
     },
     [navigate],
   );
