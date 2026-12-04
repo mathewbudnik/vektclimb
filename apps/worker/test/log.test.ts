@@ -411,6 +411,86 @@ describe('Review Focus: the client clock is wrong', () => {
   });
 });
 
+describe('check-in decides territory', () => {
+  const visit = (userId: string, day: string) =>
+    db.prepare("insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values (?, 'sst', ?, ?, ?)").run(userId, day, NOW - HOUR, NOW - HOUR);
+  const WED_2330 = Date.UTC(2026, 10, 19, 5, 30); // Wed 18 Nov 23:30 CST, the gym closed at 23:00
+
+  it('checked in earlier, logging from far away the same day: counts, no reason', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    const body = await log(cookie, [send('v1', { geo: FAR, tappedAt: NOW })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(body.accepted[0]!.reason).toBeUndefined();
+  });
+
+  it('checked in, logging with no position at all: counts', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    const body = await log(cookie, [send('v1', { geo: null })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+  });
+
+  it('checked in, logging after closing but before midnight: counts', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    vi.setSystemTime(WED_2330);
+    const body = await log(cookie, [send('v1', { geo: FAR, tappedAt: WED_2330 })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(body.accepted[0]!.reason).toBeUndefined();
+  });
+
+  it('no visit, far away: unverified, 0 points, still +10 XP', async () => {
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { geo: FAR })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: false, points: 0, reason: 'unverified', xp: 10 });
+  });
+
+  it('a verified tap while open records the visit and counts', async () => {
+    const { cookie, id } = await player();
+    expect(count('visits where user_id = ?', id)).toBe(0);
+    const body = await log(cookie, [send('v1')]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(db.prepare('select local_day, first_seen from visits where user_id = ?').all(id)).toEqual([
+      { local_day: '2026-11-18', first_seen: NOW - 60_000 },
+    ]);
+  });
+
+  it('Review Focus: tapped at the gym while open, synced after midnight with no visit row: counts, and a visit is written for the day of the tap', async () => {
+    const { cookie, id } = await player();
+    vi.setSystemTime(Date.UTC(2026, 10, 19, 13, 0)); // Thu 07:00 CST
+    const tappedAt = Date.UTC(2026, 10, 19, 3, 0); // Wed 21:00 CST
+    const body = await log(cookie, [send('v1', { tappedAt, geo: AT_GYM })]);
+    expect(body.accepted[0]).toMatchObject({ countsForTerritory: true, points: 100 });
+    expect(body.accepted[0]!.reason).toBeUndefined();
+    expect(db.prepare('select local_day from visits where user_id = ?').all(id)).toEqual([{ local_day: '2026-11-18' }]);
+  });
+
+  it('send before midnight, request after midnight: stale, XP paid, takes nothing', async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-18');
+    vi.setSystemTime(Date.UTC(2026, 10, 19, 6, 5)); // Thu 00:05 CST
+    const body = await log(cookie, [send('v1', { tappedAt: Date.UTC(2026, 10, 19, 5, 50), geo: FAR })]); // Wed 23:50 CST
+    expect(body.accepted[0]).toMatchObject({ reason: 'stale', countsForTerritory: false, points: 0, xp: 10 });
+  });
+
+  it("yesterday's visit does not cover today", async () => {
+    const { cookie, id } = await player();
+    visit(id, '2026-11-17');
+    const body = await log(cookie, [send('v1', { geo: FAR })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'unverified', countsForTerritory: false });
+  });
+
+  it('a verified tap outside a closed gym with no visit: outside_hours, and no visit is written', async () => {
+    const { cookie, id } = await player();
+    const at = Date.UTC(2026, 10, 18, 11, 30); // Wed 05:30 CST
+    vi.setSystemTime(at);
+    const body = await log(cookie, [send('v1', { tappedAt: at, geo: AT_GYM })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'outside_hours', countsForTerritory: false });
+    expect(count('visits where user_id = ?', id)).toBe(0);
+  });
+});
+
 describe('open hours (gym timezone)', () => {
   it('a send outside hours, evaluated in Chicago time, earns no territory', async () => {
     const { cookie, id } = await player();
@@ -422,11 +502,12 @@ describe('open hours (gym timezone)', () => {
     expect(count('xp_ledger where user_id = ?', id)).toBe(1);
   });
 
-  it('outside_hours beats unverified', async () => {
+  it('outside_hours needs a position at the gym; with none, a closed gym reads unverified', async () => {
     const { cookie } = await player();
     vi.setSystemTime(Date.UTC(2026, 10, 18, 11, 30));
-    const body = await log(cookie, [send('v1', { tappedAt: Date.UTC(2026, 10, 18, 11, 30), geo: null })]);
-    expect(body.accepted[0]!.reason).toBe('outside_hours');
+    const at = Date.UTC(2026, 10, 18, 11, 30);
+    expect((await log(cookie, [send('v1', { tappedAt: at, geo: AT_GYM })])).accepted[0]!.reason).toBe('outside_hours');
+    expect((await log(cookie, [send('v1b', { tappedAt: at, geo: null })])).accepted[0]!.reason).toBe('unverified');
   });
 
   it('isOpenAt follows DST: Sunday 08:00 opening on both sides of the change', () => {
@@ -559,11 +640,12 @@ describe('climb bounties pay at the send', () => {
     addBounty('v1b');
     addBounty('v3a', { tier: 'CORE' });
     const { cookie } = await player();
-    const first = await log(cookie, [send('v1')]);
-    expect(first.bounties).toBeUndefined();
+    // Before any verified tap today: a visit made by the first send would cover the closed-hours one.
     const outside = await log(cookie, [send('v1b', { tappedAt: Date.UTC(2026, 10, 18, 11, 30) })]);
     expect(outside.accepted[0]).toMatchObject({ reason: 'outside_hours' });
     expect(outside.bounties).toBeUndefined();
+    const first = await log(cookie, [send('v1')]);
+    expect(first.bounties).toBeUndefined();
     const repeat = await log(cookie, [send('v1'), send('v1')]);
     expect(repeat.bounties).toBeUndefined();
     expect((await log(cookie, [send('v3a')])).bounties).toBeUndefined(); // BASE player, CORE bounty

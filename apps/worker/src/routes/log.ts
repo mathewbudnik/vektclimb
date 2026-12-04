@@ -27,7 +27,7 @@ import type { Env } from '../index';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
-import { isOpenAt, type OpenHours } from '../visits';
+import { hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
 
 export { isOpenAt, type OpenHours } from '../visits';
 
@@ -199,6 +199,13 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
      VALUES (?, ?, ?, ?, ?, ?, ?, 'vekt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertXp = db.prepare(SEND_XP_SQL);
+  // Gym-local days this player has a visit for: read once per day, and added to when a send proves one.
+  const visitedDays = new Map<string, boolean>();
+  const visitedOn = async (day: string) => {
+    if (!visitedDays.has(day)) visitedDays.set(day, await hasVisit(db, userId, gym.id, day));
+    return visitedDays.get(day)!;
+  };
+  const today = localDay(now, gym.timezone);
 
   for (const s of fresh) {
     const climb = climbs.get(s.climbId);
@@ -224,12 +231,21 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     const outlier =
       climb.grade_numeric !== null &&
       tierIndex(tierForGrade(climb.grade_numeric, cfg)) - tierIndex(before.tier) >= cfg.outlier.tierJump;
+    // A send takes territory when the gym saw its player that day (a visit) and it is logged the same
+    // day, or when the position sent with it, taken at the tap, was at the gym while it was open.
+    const sendDay = localDay(effectiveAt, gym.timezone);
+    const provenAtTap = geoStatus === 'verified' && isOpenAt(effectiveAt, gym.timezone, x.hours);
+    if (provenAtTap && visitedDays.get(sendDay) !== true) {
+      statements.push(visitStatement(db, userId, gym.id, sendDay, effectiveAt));
+      visitedDays.set(sendDay, true);
+    }
+    const visited = provenAtTap || (await visitedOn(sendDay));
     // First reason that applies wins: stale > old_set > outside_hours > unverified > ungraded > held.
     let reason: LogReason | null = null;
-    if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS) reason = 'stale';
+    if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS || (!provenAtTap && sendDay !== today)) reason = 'stale';
     else if (endedAt !== null) reason = 'old_set';
-    else if (!isOpenAt(effectiveAt, gym.timezone, x.hours)) reason = 'outside_hours';
-    else if (geoStatus !== 'verified') reason = 'unverified';
+    else if (!provenAtTap && !visited && geoStatus === 'verified' && !isOpenAt(effectiveAt, gym.timezone, x.hours)) reason = 'outside_hours';
+    else if (!provenAtTap && !visited) reason = 'unverified';
     else if (climb.grade_numeric === null) reason = 'ungraded';
     else if (outlier && !isRepeat) reason = 'held';
     // `held` still counts, once hold_until passes: every territory reader (Task 11's GymRoom

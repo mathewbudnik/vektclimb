@@ -355,7 +355,13 @@ export const LogRequestSchema = z.object({
   sends: z.array(LogSendSchema).min(1).max(LOG_MAX_SENDS),
 });
 
-/** Why a saved send earns no territory, or (`held`) not yet. First that applies, in this order. */
+/**
+ * Why a saved send earns no territory, or (`held`) not yet. First that applies, in this order.
+ * A send counts when the player has a visit for the gym's local day of the send and logs it that same
+ * day, or when its own position was at the gym while open. `stale`: over the backdate limit, or from an
+ * earlier gym day without a position at the gym. `outside_hours`: a position at the gym while it was
+ * closed, no visit. `unverified`: no visit and no position at the gym.
+ */
 export const LOG_REASONS = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
 export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id'] as const;
 
