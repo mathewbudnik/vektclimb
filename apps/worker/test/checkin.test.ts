@@ -119,6 +119,33 @@ describe('POST /api/checkin', () => {
     expect((await checkIn(cookie, FAR)).state).toBe('closed');
   });
 
+  it('after a check-in, a POST from far away answers checked_in and writes nothing', async () => {
+    const { cookie } = await player();
+    await checkIn(cookie, AT_GYM);
+    vi.setSystemTime(NOW + HOUR);
+    expect(await checkIn(cookie, FAR)).toEqual({ state: 'checked_in', day: '2026-11-18' });
+    expect(visits()).toMatchObject([{ first_seen: NOW, last_seen: NOW }]);
+  });
+
+  it('after a check-in, a POST while the gym is closed answers checked_in and writes nothing', async () => {
+    const { cookie } = await player();
+    await checkIn(cookie, AT_GYM);
+    // 23:30 the same Wednesday in Houston: closed since 23:00, still the same local day.
+    vi.setSystemTime(Date.UTC(2026, 10, 19, 5, 30, 0));
+    expect(await checkIn(cookie, AT_GYM)).toEqual({ state: 'checked_in', day: '2026-11-18' });
+    expect(await checkIn(cookie, FAR)).toEqual({ state: 'checked_in', day: '2026-11-18' });
+    expect(visits()).toMatchObject([{ first_seen: NOW, last_seen: NOW }]);
+  });
+
+  it("yesterday's visit does not answer for today", async () => {
+    const { cookie } = await player();
+    await checkIn(cookie, AT_GYM);
+    vi.setSystemTime(NOW + 24 * HOUR);
+    expect(await checkIn(cookie, FAR)).toEqual({ state: 'not_at_gym', day: '2026-11-19' });
+    vi.setSystemTime(Date.UTC(2026, 10, 19, 9, 0, 0)); // Thursday 03:00: closed
+    expect(await checkIn(cookie, AT_GYM)).toEqual({ state: 'closed', day: '2026-11-19' });
+  });
+
   it('is 401 without a session, 404 for an unknown gym, 400 on a bad body', async () => {
     expect((await post('/api/checkin', { gym: 'sst', geo: AT_GYM })).status).toBe(401);
     expect((await request('GET', '/api/checkin?gym=sst')).status).toBe(401);

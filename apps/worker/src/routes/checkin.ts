@@ -28,10 +28,16 @@ checkinRoutes.post('/', async (c) => {
   const now = Date.now();
   const day = localDay(now, gym.timezone);
   const hours = JSON.parse(gym.open_hours_json) as OpenHours;
+  const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym.config_json) as Partial<GymConfig>) };
+  const here = isOpenAt(now, gym.timezone, hours) && isGeoVerified(geo, gym, cfg);
+  // Today's visit stands whatever the hour or the position: the log route counts it all day.
+  if (await hasVisit(c.env.DB, player.id, gym.id, day)) {
+    if (here) await recordVisit(c.env.DB, player.id, gym, hours, now);
+    return c.json<CheckInResponse>({ state: 'checked_in', day });
+  }
   // Closed is answered before the position is looked at.
   if (!isOpenAt(now, gym.timezone, hours)) return c.json<CheckInResponse>({ state: 'closed', day });
-  const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym.config_json) as Partial<GymConfig>) };
-  if (!isGeoVerified(geo, gym, cfg)) return c.json<CheckInResponse>({ state: 'not_at_gym', day });
+  if (!here) return c.json<CheckInResponse>({ state: 'not_at_gym', day });
 
   await recordVisit(c.env.DB, player.id, gym, hours, now);
   return c.json<CheckInResponse>({ state: 'checked_in', day });

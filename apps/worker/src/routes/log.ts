@@ -139,10 +139,17 @@ async function payCapture(
   const { db, userId, gym, cfg, now } = x;
   const paid = new Map<string, number>();
   const firstOnPiece = new Map<string, string>();
+  const tierOnPiece = new Map<string, string>();
   for (const l of ledger) {
-    if (l.countsForTerritory && !l.isRepeat && l.holdUntil === null && !firstOnPiece.has(l.wallId)) firstOnPiece.set(l.wallId, l.id);
+    if (l.countsForTerritory && !l.isRepeat && l.holdUntil === null && !firstOnPiece.has(l.wallId)) {
+      firstOnPiece.set(l.wallId, l.id);
+      tierOnPiece.set(l.wallId, l.tierAtSend);
+    }
   }
-  const taken = diffs.filter((d) => d.flipped && d.after.unitKind === 'wall' && d.after.holder?.userId === userId && firstOnPiece.has(d.after.unit));
+  // Only the layer at the send's own tier: a flip at another tier is not this send's take.
+  const taken = diffs.filter(
+    (d) => d.flipped && d.after.unitKind === 'wall' && d.after.holder?.userId === userId && tierOnPiece.get(d.after.unit) === d.after.tier,
+  );
   if (taken.length === 0) return paid;
 
   const rows: Array<{ xp: number; kind: 'capture' | 'capture_wall'; ascentId: string }> = [];
