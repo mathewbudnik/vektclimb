@@ -426,7 +426,7 @@ test('an unverified notice is brought into view when the list was scrolled down'
   await mockApi(page);
   await page.goto('/');
   const sheet = await tapTwo(page);
-  const scrolled = await sheet.locator('[data-climbs]').evaluate((ul) => {
+  const scrolled = await sheet.locator('[data-climbs="mine"]').evaluate((ul) => {
     for (let p = ul.parentElement; p; p = p.parentElement) {
       if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { p.scrollTop = p.scrollHeight; return p.scrollTop; }
     }

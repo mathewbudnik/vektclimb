@@ -241,6 +241,11 @@
     line-height: 0.86;
   }
 
+  /* A piece's sheet has its own Log; the tab bar's steps aside so there is one Log on screen and marks aren't lost to a second pick. */
+  html:has([data-wall-sheet]) [data-log-anywhere] {
+    visibility: hidden;
+  }
+
   /* Duolingo-style tactile 3D-lipped primary CTA & KAYA/Strava crisp pill chip (min 44px touch friendly). */
   .vekt-cta {
     display: inline-flex;

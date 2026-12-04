@@ -102,14 +102,14 @@ test('a wall with nothing at your tier lists its stand-in climbs: Prime counts a
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog', { name: 'Pearl Portside' });
   await expect(sheet.locator('[data-stand-in]')).toHaveText('No Apex climbs here this set. Prime climbs count as Apex.');
-  await expect(sheet.locator('[data-climb-grade]')).toHaveCount(stand.length);
+  await expect(sheet.locator('[data-climbs="mine"] [data-climb-grade]')).toHaveCount(stand.length);
   // Another tier's map is browsing: it lists by the map's tier, with no stand-in line.
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await page.getByRole('radio', { name: /Core/ }).click();
   await page.locator(`[data-layer="base"] [data-wall-id="${portside.id}"]`).focus();
   await page.keyboard.press('Enter');
-  await expect(sheet.locator('[data-climbs]')).toBeVisible();
+  await expect(sheet.locator('[data-climbs="mine"]')).toBeVisible();
   await expect(sheet.locator('[data-stand-in]')).toHaveCount(0);
 });
 
@@ -133,12 +133,16 @@ test('tapping a wall opens its sheet: the race in one sentence, then the tier\'s
     .sort((a, b) => a.spatialIndex - b.spatialIndex);
   // Twin climbs (same grade and holds) carry their pin's number.
   const twins = twinNumbers(gym.climbs.filter((c) => c.wallId === wall.id).sort((a, b) => a.spatialIndex - b.spatialIndex));
-  await expect(sheet.locator('[data-climb-grade]')).toHaveText(
+  await expect(sheet.locator('[data-climbs="mine"] [data-climb-grade]')).toHaveText(
     mine.map((c) => new RegExp(`^${c.grade} [A-Z][a-z]+${twins.has(c.id) ? ` #${twins.get(c.id)}` : ''}$`)),
   );
   expect(twins.size).toBeGreaterThan(0);
-  const other = gym.climbs.filter((c) => c.wallId === wall.id).length - mine.length;
-  if (other > 0) await expect(sheet.locator('[data-other-tiers]')).toHaveText(`${other} more in other tiers`);
+  // The rest of the wall stays loggable: harder climbs listed under your own, easier and ungraded ones folded.
+  const rest = gym.climbs.filter((c) => c.wallId === wall.id && !c.isFeature && !mine.includes(c));
+  const harder = rest.filter((c) => c.gradeNumeric !== null && band.max !== null && c.gradeNumeric > band.max);
+  await expect(sheet.locator('[data-climbs="harder"] [data-climb]')).toHaveCount(harder.length);
+  await expect(sheet.locator('[data-more-climbs]')).toHaveCount(rest.length > harder.length ? 1 : 0);
+  await expect(sheet.locator('[data-climbs="more"]')).toHaveCount(0);
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
 
   // The sheet is plain: no button shows a border.

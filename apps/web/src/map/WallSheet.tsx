@@ -1,4 +1,4 @@
-import { HIDDEN_GREY, gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
+import { HIDDEN_GREY, TIERS, gymInfo, holdName, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
@@ -233,6 +233,7 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, sid
   return (
     <motion.section
       role="dialog"
+      data-wall-sheet
       // Phones: the sheet owns the screen and the map behind it is inert. Desktop: a side
       // panel next to a live map, so not modal.
       aria-modal={!wide}
@@ -410,7 +411,22 @@ function SheetContent({
   // Only on your own tier's map: another tier's map is browsing and lists by the map's tier.
   const standIn = me.data && tier === me.data.tier.tier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
   const mine = standIn ? climbs.filter((c) => tierOf(c.gradeNumeric, bands) === standIn) : climbs.filter(inTier);
-  const others = climbs.length - mine.length;
+  // The rest of the wall, still loggable: harder climbs sit under your own (the send people chase), easier
+  // and ungraded ones fold behind one row. Features have their own list below.
+  const rank = (c: GymClimb) => {
+    const t = tierOf(c.gradeNumeric, bands);
+    return t ? TIERS.indexOf(t) : -1;
+  };
+  const rest = climbs.filter((c) => !c.isFeature && !mine.includes(c));
+  const harder = rest.filter((c) => rank(c) > TIERS.indexOf(tier));
+  const more = rest.filter((c) => !harder.includes(c));
+  const ungraded = more.filter((c) => c.gradeNumeric === null).length;
+  const easier = more.length - ungraded;
+  const moreLabel = [easier > 0 && `${easier} easier`, ungraded > 0 && `${ungraded} ungraded`].filter(Boolean).join(' and ') + (more.length === 1 ? ' climb' : ' climbs');
+  const [moreOpened, setMoreOpen] = useState(false);
+  // A mark on a folded climb (kept from before sign-in, say) keeps the fold open, so nothing is logged unseen.
+  const moreOpen = moreOpened || more.some((c) => (marks[c.id] ?? 'idle') !== 'idle');
+  const ownTier = me.data?.tier.tier === tier;
   const twins = twinNumbers(climbs);
   const holdBounty = bounties.find((b) => b.kind === 'hold');
   const climbBounty = (id: string) => bounties.find((b) => b.kind === 'climb' && b.climbId === id);
@@ -558,8 +574,44 @@ function SheetContent({
             No {label(tier)} climbs here this set. {label(standIn)} climbs count as {label(tier)}.
           </p>
         )}
-        <ul aria-label={`${tier} climbs, left to right on the wall`} data-climbs className="mt-1">
-          {mine.map((c) => {
+        {[
+          { key: 'mine', list: mine, open: true, label: `${tier} climbs, left to right on the wall`, head: null },
+          {
+            key: 'harder',
+            list: harder,
+            open: true,
+            label: 'Harder climbs, left to right on the wall',
+            head: harder.length > 0 && (
+              <div data-harder-head className="mt-4 border-t border-hair pt-3">
+                <h3 className="text-[13px] font-semibold text-fg-muted">Harder than {label(tier)}</h3>
+                {ownTier && <p className="text-[13px] leading-[1.4] text-fg-muted">A send above your bracket scores more than one in it.</p>}
+              </div>
+            ),
+          },
+          {
+            key: 'more',
+            list: more,
+            open: moreOpen,
+            label: 'Easier and ungraded climbs, left to right on the wall',
+            head: more.length > 0 && (
+              <button
+                type="button"
+                data-more-climbs
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((o) => !o)}
+                className="vekt-press mt-4 flex min-h-[52px] w-full items-baseline justify-between gap-3 border-t border-hair py-3.5 text-left"
+              >
+                <span className="text-[16px] font-medium tabular-nums">{moreLabel}</span>
+                <span className="text-[14px] text-fg-muted">{moreOpen ? 'Hide' : 'Show'}</span>
+              </button>
+            ),
+          },
+        ].map((group) => (
+          <Fragment key={group.key}>
+            {group.head}
+            {group.open && (group.key === 'mine' || group.list.length > 0) && (
+        <ul aria-label={group.label} data-climbs={group.key} className="mt-1">
+          {group.list.map((c) => {
             const state = marks[c.id] ?? 'idle';
             const saved = done.get(c.id);
             const twin = twins.get(c.id);
@@ -573,14 +625,14 @@ function SheetContent({
               <li
                 key={c.id}
                 data-climb={c.id}
-                className={`grid grid-cols-[1fr_auto] items-center gap-3 border-t border-hair py-1 pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--indigo)]' : ''}`}
+                className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-hair py-1 pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--indigo)]' : ''}`}
               >
                 <button
                   type="button"
                   data-climb-row
                   aria-pressed={picked === c.id}
                   onClick={() => onPick(picked === c.id ? null : c.id)}
-                  className="vekt-press flex min-h-[52px] items-center gap-3 text-left"
+                  className="vekt-press flex min-h-[52px] min-w-0 items-center gap-3 text-left"
                 >
                   <span
                     aria-hidden="true"
@@ -589,7 +641,7 @@ function SheetContent({
                     style={{ backgroundColor: c.holdColor }}
                   />
                   <span className="flex min-w-0 flex-col justify-center">
-                    <span data-climb-grade className={`text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
+                    <span data-climb-grade className={`truncate text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
                       {looks}
                       {twin && (
                         <span data-climb-twin={twin} className="text-fg-muted tabular-nums">
@@ -597,7 +649,7 @@ function SheetContent({
                         </span>
                       )}
                     </span>
-                    <span className="text-[13px] text-fg-muted">{setLine}</span>
+                    <span className="truncate text-[13px] text-fg-muted">{setLine}</span>
                   </span>
                   <span className="text-[13px] text-fg-muted">
                     {[
@@ -618,29 +670,43 @@ function SheetContent({
                     {saved === 'flash' ? 'Flashed' : 'Sent'}
                   </span>
                 ) : (
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {/* Shown beside a sent row only: once flashed, the main chip says so. */}
+                    {state === 'sent' && (
+                      <button
+                        type="button"
+                        data-flash-toggle
+                        aria-label={`${name}, mark as a flash`}
+                        onPointerDown={() => pressFeedback('tick')}
+                        onClick={() => setMarks((m) => ({ ...m, [c.id]: 'flash' }))}
+                        className="vekt-chip px-2.5 text-[13px]"
+                      >
+                        <VektGlyph name="flash" size={14} />
+                        <span>Flash</span>
+                      </button>
+                    )}
                   <button
-                    type="button"
-                    data-state={state}
-                    data-active={state !== 'idle' || undefined}
-                    aria-label={`${name}, ${state === 'idle' ? 'not sent' : state}`}
-                    onPointerDown={() => pressFeedback('tick')}
-                    onClick={() => setMarks((m) => ({ ...m, [c.id]: nextChipState(state) }))}
-                    className="vekt-chip min-w-[82px] text-[14px]"
-                  >
-                    {state !== 'idle' && <VektGlyph name={state === 'flash' ? 'flash' : 'send'} size={15} />}
-                    <span>{ACTION_TEXT[state]}</span>
-                  </button>
+                      type="button"
+                      data-state={state}
+                      data-active={state !== 'idle' || undefined}
+                      aria-label={`${name}, ${state === 'idle' ? 'not sent' : state}`}
+                      onPointerDown={() => pressFeedback('tick')}
+                      onClick={() => setMarks((m) => ({ ...m, [c.id]: nextChipState(state) }))}
+                      className="vekt-chip min-w-[82px] text-[14px]"
+                    >
+                      {state !== 'idle' && <VektGlyph name={state === 'flash' ? 'flash' : 'send'} size={15} />}
+                      <span>{ACTION_TEXT[state]}</span>
+                    </button>
+                  </span>
                 )}
               </li>
             );
           })}
         </ul>
-        {mine.length === 0 && <p className="mt-2 text-[15px] leading-[1.4]">No {tier} climbs on this wall right now.</p>}
-        {others > 0 && (
-          <p data-other-tiers className="mt-2 border-t border-hair pt-3 text-[13px] text-fg-muted tabular-nums">
-            {others} more in other tiers
-          </p>
-        )}
+            )}
+            {group.key === 'mine' && mine.length === 0 && <p className="mt-2 text-[15px] leading-[1.4]">No {tier} climbs on this wall right now.</p>}
+          </Fragment>
+        ))}
         {features.length > 0 && (
           <ul aria-label="Features" data-features className="mt-4 grid gap-1 border-t border-hair pt-3 text-[13px]">
             {features.map((c) => {
@@ -716,7 +782,7 @@ function SheetContent({
             </span>
           </p>
         ) : (
-          <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">Tap what you sent. Twice is a flash.</p>
+          <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">Tap what you sent. Mark a first try as a flash.</p>
         )}
       </footer>
     </>

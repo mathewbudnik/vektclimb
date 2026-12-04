@@ -61,7 +61,8 @@ test('shell has no drafting chrome, and everything is set in Chivo', async ({ pa
       const filled = [...nav.querySelectorAll('*')]
         .filter((el) => {
           const bg = getComputedStyle(el).backgroundColor;
-          return bg !== 'rgba(0, 0, 0, 0)' && !el.hasAttribute('aria-hidden');
+          // The Log button is the bar's one filled control.
+          return bg !== 'rgba(0, 0, 0, 0)' && !el.hasAttribute('aria-hidden') && !el.closest('[data-log-anywhere]');
         })
         .map((el) => el.tagName);
       return {

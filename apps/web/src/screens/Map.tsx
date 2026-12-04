@@ -23,7 +23,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
-import { wallFromSearch, withoutWallParam } from '../map/wallParam';
+import { logFromSearch, wallFromSearch, withoutLogParam, withoutWallParam } from '../map/wallParam';
 import { pendingWall } from '../map/pendingMarks';
 import { bandPhrase, countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
@@ -160,6 +160,17 @@ export function MapScreen() {
     if (id) setZonesOpen(true);
   }, []);
   const close = useCallback(() => setSelected(null), []);
+  // The tab bar's Log button: the map asks where you climbed until a piece is tapped or the ask is closed.
+  const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
+  const endLogging = useCallback(() => {
+    const { pathname, search } = router.state.location;
+    void router.navigate({ to: pathname, search: withoutLogParam(search as Record<string, unknown>), replace: true } as never);
+  }, [router]);
+  useEffect(() => {
+    if (!logging) return;
+    if (selected) endLogging();
+    else setZonesOpen(false); // the whole map shows, so every piece can be tapped
+  }, [logging, selected, endLogging]);
   /** The climb picked in the sheet; its tick lights on the wall. */
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [selected, tier]);
@@ -474,6 +485,18 @@ export function MapScreen() {
           </div>
         </div>
         </div>
+        {logging && !wall && (
+          <div data-log-ask role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-16">
+            <div className="pointer-events-auto flex items-center border border-hair-strong bg-tile pl-4 text-[15px] font-semibold">
+              <span>Tap where you climbed</span>
+              <button type="button" aria-label="Stop logging" onClick={endLogging} className="vekt-press grid size-11 place-items-center text-fg">
+                <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true">
+                  <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
         <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} onQuiet={setReplayQuietFor} />
         <AnimatePresence>
           {!wall && zonesOpen && (live.territory || offline) && (
