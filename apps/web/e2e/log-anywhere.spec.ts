@@ -263,7 +263,7 @@ test.describe('Log from anywhere', () => {
     await sheet.locator(`[data-climb="${harder.id}"] button[data-state]`).click();
     await sheet.getByRole('button', { name: 'LOG 1' }).click();
     // No points number over the wall: only what the log did.
-    await expect(page.locator('[data-payoff]')).toHaveText('Held first send here');
+    await expect(page.locator('[data-payoff]')).toHaveText('Held · first send here');
     const moment = page.locator('[data-tick-moment]');
     await expect(moment.getByRole('heading')).toHaveText('Hummingbird 12', { timeout: 6000 });
     await expect(moment.locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Held');

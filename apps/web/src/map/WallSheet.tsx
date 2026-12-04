@@ -25,7 +25,7 @@ import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
 import { climberHex, individualInks, readableInk, type MapView, type Viewer } from './print';
-import { takeStatus } from '../log/takeLine';
+import { joinTake, takeStatus } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
 import { twinNumbers } from './twins';
@@ -474,7 +474,7 @@ function SheetContent({
       sideName?.(id) || nameFor(id, [layer?.holder, ...(layer?.standings ?? [])].find((p) => p?.userId === id)?.displayName ?? '');
     const prediction = takes ? predicted : { ...predicted, claim: false, flip: false, shareAfter: predicted.shareBefore };
     const take = !takes ? null : takeStatus({ prediction, wallName: wall.name, batch: points, perSend, layer, viewer, mySide: viewer.sideId ?? null, sideName: shownName });
-    const line = take ? `${take.status} ${take.detail}`.trim() : null;
+    const line = take ? joinTake(take) : null;
     onPayoff(wall.id, points, prediction, line);
     const tickId = onLogged?.({
       takeLine: line,

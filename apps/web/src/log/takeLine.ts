@@ -28,6 +28,9 @@ export type TakeLineArgs = {
 /** What a log did to the piece or area, as a status word and a short detail ("Taken", "from Lena"). */
 export type TakeStatus = { status: string; detail: string };
 
+/** "Taken · from Lena": the status and detail as two parts of one line. */
+export const joinTake = (t: TakeStatus): string => `${t.status} · ${t.detail}`;
+
 const sends = (n: number) => `${n} ${n === 1 ? 'send' : 'sends'}`;
 
 export function takeStatus({ prediction, batch, perSend, layer, viewer, area, mySide, sideName }: TakeLineArgs): TakeStatus | null {
@@ -65,8 +68,8 @@ export function takeStatus({ prediction, batch, perSend, layer, viewer, area, my
   return null;
 }
 
-/** The status and detail as one line, for the map's floating line over the piece ("Taken from Lena"). */
+/** The status and detail as one line, for the map's floating line over the piece ("Taken · from Lena"). */
 export function takeLine(args: TakeLineArgs): string | null {
   const t = takeStatus(args);
-  return t ? `${t.status} ${t.detail}`.trim() : null;
+  return t ? joinTake(t) : null;
 }

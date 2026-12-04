@@ -27,8 +27,10 @@ export const ASIDE = 'text-right text-[14px] text-fg-muted tabular-nums';
 /** One fact: small label, bold value, an aside on the right (styled ASIDE or GAIN by the caller), a hairline above. */
 export function Row({ label, value, aside, ...data }: { label: string; value?: ReactNode; aside?: ReactNode } & Record<`data-${string}`, string | undefined>) {
   return (
-    <div {...data} className="grid grid-cols-[78px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-hair py-3">
-      <span className={`${LABEL} truncate`}>{label}</span>
+    <div {...data} className="grid grid-cols-[104px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-hair py-3">
+      <span data-tick-label className={`${LABEL} whitespace-nowrap`}>
+        {label}
+      </span>
       <span className="min-w-0 truncate text-[17px] font-extrabold tabular-nums">{value}</span>
       {aside ?? <span />}
     </div>

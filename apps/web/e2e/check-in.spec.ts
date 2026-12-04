@@ -113,7 +113,7 @@ test.describe('at the gym, location allowed', () => {
     await context.setGeolocation(FAR);
     const sheet = await markOne(page);
     await sheet.getByRole('button', { name: 'LOG 1' }).click();
-    await expect(page.locator('[data-payoff-line]')).toHaveText('Held first send here');
+    await expect(page.locator('[data-payoff-line]')).toHaveText('Held · first send here');
     await expect(page.locator('[data-tick-moment]').locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Held', { timeout: 6000 });
     await expect(page.locator('[data-tick-moment]').locator('[data-tick-take] [data-tick-detail]')).toHaveText('first send here');
     await expect(page.locator('[data-tick-moment]').locator('[data-tick-note]')).toHaveCount(0);

@@ -106,9 +106,12 @@ describe('takeStatus', () => {
 
 describe('takeLine', () => {
   it('is the status and detail joined, for the map line', () => {
-    expect(takeLine({ ...base, prediction: pred({ flip: true }), layer: layer('ana', { ana: 150, me: 100 }), viewer: solo })).toBe('Taken from Ana');
-    expect(takeLine({ ...base, prediction: pred({ claim: true, flip: true }), layer: undefined, viewer: solo })).toBe('Held first send here');
-    expect(takeLine({ ...base, prediction: pred(), layer: layer('ana', { ana: 330, me: 100 }), viewer: solo })).toBe('Behind 2 sends to take it');
+    expect(takeLine({ ...base, prediction: pred({ flip: true }), layer: layer('ana', { ana: 150, me: 100 }), viewer: solo })).toBe('Taken · from Ana');
+    expect(takeLine({ ...base, prediction: pred({ claim: true, flip: true }), layer: undefined, viewer: solo })).toBe('Held · first send here');
+    expect(takeLine({ ...base, prediction: pred(), layer: layer('ana', { ana: 330, me: 100 }), viewer: solo })).toBe('Behind · 2 sends to take it');
+  });
+  it('joins with a middle dot, so status and detail read as two parts', () => {
+    expect(takeLine({ ...base, prediction: pred(), layer: layer('me', { me: 100, ana: 60 }), viewer: solo })).toBe('Held · Ana needs 2 sends');
   });
   it('is null when there is no status', () => {
     expect(takeLine({ ...base, prediction: pred(), layer: layer('me', { me: 100 }), viewer: solo })).toBeNull();

@@ -205,12 +205,12 @@ test.describe('the tick moment is honest about the outcome', () => {
     await expect(moment(page).locator('[data-tick-note]')).toHaveCount(0);
   });
 
-  test('an open wall: "Held first send here" over the wall, and as status and detail in the head', async ({ page }) => {
+  test('an open wall: "Held · first send here" over the wall, and as status and detail in the head', async ({ page }) => {
     await mockApi(page);
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(page.locator('[data-payoff-line]')).toHaveText('Held first send here');
+    await expect(page.locator('[data-payoff-line]')).toHaveText('Held · first send here');
     await expect(moment(page).locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Held', { timeout: 6000 });
     await expect(moment(page).locator('[data-tick-take] [data-tick-detail]')).toHaveText('first send here');
   });
@@ -242,7 +242,7 @@ test.describe('the tick moment is honest about the outcome', () => {
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(page.locator('[data-payoff-line]')).toHaveText('Held first send here'); // predicted while the answer is pending
+    await expect(page.locator('[data-payoff-line]')).toHaveText('Held · first send here'); // predicted while the answer is pending
     // Some moment while the payoff is still up has no line.
     await page.waitForFunction(() => document.querySelector('[data-payoff]') && !document.querySelector('[data-payoff-line]'), null, { timeout: 1500 });
   });
@@ -891,14 +891,14 @@ test.describe('bounties', () => {
     await expect(page.getByRole('dialog', { name: arch.name }).locator(`[data-climb="${target.id}"] [data-climb-bounty]`)).toHaveText('Bounty +100');
   });
 
-  test('a late sender gets "+10 bounty share"', async ({ page }) => {
+  test('a late sender gets a "Bounty share +10" row', async ({ page }) => {
     const { net } = await mockApi(page);
     net.bounties = [bounty({ fullTaken: true })];
     net.logBounties = answers('share', 10);
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(moment(page).locator('[data-tick-bounty="share"]')).toHaveText('+10 bounty share', { timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-bounty="share"]')).toHaveText('Bounty share+10', { timeout: 6000 });
   });
 
   test('the answer after Continue arrives as a toast with the same line', async ({ page }) => {
@@ -915,7 +915,7 @@ test.describe('bounties', () => {
     await expect(page.locator('[data-bounty-toast]')).toHaveText('Bounty! +50', { timeout: 10_000 });
   });
 
-  test('logged offline: "Bounty climb", then back online the flush pays out as a toast, once', async ({ page, context }) => {
+  test('logged offline: a Bounty / Pending row, then back online the flush pays out as a toast, once', async ({ page, context }) => {
     const { net, posts } = await mockApi(page);
     net.bounties = [bounty({})];
     net.logBounties = answers('full', 50);
@@ -924,7 +924,7 @@ test.describe('bounties', () => {
     await context.setOffline(true);
     net.offline = true;
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
-    await expect(moment(page).locator('[data-tick-bounty="climb"]')).toHaveText('Bounty climb', { timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-bounty="climb"]')).toHaveText('BountyPending', { timeout: 6000 });
     await moment(page).getByRole('button', { name: 'Continue' }).click();
     await expect(page.locator('[data-bounty-toast]')).toHaveCount(0);
     await context.setOffline(false);
@@ -953,6 +953,43 @@ test.describe('bounties', () => {
     await expect(toast).toHaveCount(0, { timeout: 8000 });
     await page.waitForTimeout(1500);
     await expect(toast).toHaveCount(0);
+  });
+
+  test('long row labels (First ascent, Bounty share, Terranova) fit at phone width, unclipped', async ({ page }) => {
+    test.skip(page.viewportSize()!.width > 500, 'phone width only');
+    await page.emulateMedia({ colorScheme: 'light' });
+    const { net } = await mockApi(page);
+    net.freshArch = true;
+    net.scout = () => scoutState({ scouts: 0 });
+    net.bounties = [bounty({ fullTaken: true })];
+    net.logBounties = answers('share', 10);
+    const row = (rank: number, userId: string, displayName: string, veks: number) => ({ rank, userId, displayName, grade: { consistent: null, hardest: null }, sends: 1, veks, result: null });
+    const floors = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Spectre', 'Jade', 'Terranova', 'Alphane'];
+    await page.route('**/api/gyms/sst/league*', (r) =>
+      json(r, { gym: 'sst', week: 'this', floor: 7, floors, up: 1, down: 1, endsAt: Date.now() + 86_400_000, rows: [row(1, 'a', 'Ana', 140), row(2, 'u1', 'Moss Back', 70)], me: { floor: 7, maxFloor: 7, rank: 2 }, lastResult: null }),
+    );
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-fa]')).toBeVisible({ timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-bounty="share"]')).toBeVisible();
+    await expect(moment(page).locator('[data-tick-division]')).toBeVisible();
+    await page.waitForTimeout(1500); // the slide-in and count-ups settle
+    const labels = await moment(page).locator('[data-tick-label]').evaluateAll((els) => els.map((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return { text: e.textContent, scroll: e.scrollWidth, client: e.clientWidth, ink: Math.ceil(range.getBoundingClientRect().width), lines: range.getClientRects().length };
+      }),
+    );
+    expect(labels.map((l) => l.text)).toEqual(expect.arrayContaining(['First ascent', 'Bounty share', 'Terranova']));
+    for (const l of labels) {
+      expect(l.scroll, `${l.text} is clipped`).toBeLessThanOrEqual(l.client);
+      expect(l.ink, `${l.text} is wider than its column`).toBeLessThanOrEqual(l.client);
+      expect(l.lines, `${l.text} wraps`).toBe(1);
+    }
+    console.log('label widths', JSON.stringify(labels));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    await page.screenshot({ path: 'docs/screenshots/check-in-2026-12-03/rows-long-labels-light-mobile.png' });
   });
 
   test('no bounty: no bounty line at all', async ({ page }) => {
