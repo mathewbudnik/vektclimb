@@ -206,6 +206,21 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     return visitedDays.get(day)!;
   };
   const today = localDay(now, gym.timezone);
+  const provenAt = (s: LogSend, effectiveAt: number) =>
+    (s.geo !== null && isGeoVerified(s.geo, gym, cfg)) && isOpenAt(effectiveAt, gym.timezone, x.hours);
+  // Before judging any send: a day with a send proven at the tap (a saveable one: its climb is here and its
+  // set had not ended) is a visited day for the whole request, whatever order the sends arrive in.
+  for (const s of fresh) {
+    const climb = climbs.get(s.climbId);
+    const effectiveAt = Math.min(s.tappedAt, now);
+    if (!climb) continue;
+    if ((climb.ended_at !== null && effectiveAt >= climb.ended_at) || (climb.removed_at !== null && effectiveAt >= climb.removed_at)) continue;
+    const day = localDay(effectiveAt, gym.timezone);
+    if (provenAt(s, effectiveAt) && visitedDays.get(day) !== true) {
+      statements.push(visitStatement(db, userId, gym.id, day, effectiveAt));
+      visitedDays.set(day, true);
+    }
+  }
 
   for (const s of fresh) {
     const climb = climbs.get(s.climbId);
@@ -234,11 +249,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     // A send takes territory when the gym saw its player that day (a visit) and it is logged the same
     // day, or when the position sent with it, taken at the tap, was at the gym while it was open.
     const sendDay = localDay(effectiveAt, gym.timezone);
-    const provenAtTap = geoStatus === 'verified' && isOpenAt(effectiveAt, gym.timezone, x.hours);
-    if (provenAtTap && visitedDays.get(sendDay) !== true) {
-      statements.push(visitStatement(db, userId, gym.id, sendDay, effectiveAt));
-      visitedDays.set(sendDay, true);
-    }
+    const provenAtTap = provenAt(s, effectiveAt);
     const visited = provenAtTap || (await visitedOn(sendDay));
     // First reason that applies wins: stale > old_set > outside_hours > unverified > ungraded > held.
     let reason: LogReason | null = null;

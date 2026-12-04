@@ -317,9 +317,10 @@ describe('a send that did not count does not use up the climb', () => {
 
   it('the same within one request', async () => {
     const { cookie, id } = await player();
-    const body = await log(cookie, [send('v1', { geo: null }), send('v1'), send('v1')]);
+    // Yesterday's tap with no position takes nothing (a same-day one would be covered by the verified send).
+    const body = await log(cookie, [send('v1', { geo: null, tappedAt: NOW - 20 * HOUR }), send('v1'), send('v1')]);
     expect(body.accepted.map((a) => [a.points, a.kind, a.reason])).toEqual([
-      [0, 'at', 'unverified'],
+      [0, 'at', 'stale'],
       [100, 'at', undefined],
       [0, 'repeat', undefined],
     ]);
@@ -481,6 +482,30 @@ describe('check-in decides territory', () => {
     expect(body.accepted[0]).toMatchObject({ reason: 'unverified', countsForTerritory: false });
   });
 
+  it('a send with no position and a verified one in the same request both count, in either order', async () => {
+    const { cookie, id } = await player();
+    const a = await log(cookie, [send('v1', { geo: null }), send('v1b', { geo: AT_GYM })]);
+    expect(a.accepted.map((r) => r.countsForTerritory)).toEqual([true, true]);
+    expect(count('visits where user_id = ?', id)).toBe(1);
+    db.exec('delete from visits');
+    const b = await log(cookie, [send('v3a', { geo: AT_GYM }), send('v3b', { geo: null })]);
+    expect(b.accepted.map((r) => r.countsForTerritory)).toEqual([true, true]);
+  });
+
+  it('two proven sends on one day leave exactly one visit row', async () => {
+    const { cookie, id } = await player();
+    await log(cookie, [send('v1'), send('v1b')]);
+    expect(count('visits where user_id = ?', id)).toBe(1);
+  });
+
+  it('a proven send that is rejected (unknown climb) does not prove the day', async () => {
+    const { cookie, id } = await player();
+    const body = await log(cookie, [send('v1', { geo: null }), send('nope', { geo: AT_GYM })]);
+    expect(body.rejected).toHaveLength(1);
+    expect(body.accepted[0]).toMatchObject({ reason: 'unverified', countsForTerritory: false });
+    expect(count('visits where user_id = ?', id)).toBe(0);
+  });
+
   it('a verified tap outside a closed gym with no visit: outside_hours, and no visit is written', async () => {
     const { cookie, id } = await player();
     const at = Date.UTC(2026, 10, 18, 11, 30); // Wed 05:30 CST
@@ -594,7 +619,8 @@ describe('fresh-set bar (spec §5.5)', () => {
   it('ignores sends that do not count: unverified, repeats, other walls', async () => {
     addFresh(5);
     const { cookie } = await player();
-    await log(cookie, [send('f0', { geo: FAR }), send('v1')]); // unverified; a turf wall
+    await log(cookie, [send('f0', { geo: FAR })]); // unverified
+    await log(cookie, [send('v1')]); // a turf wall
     expect(set3().fresh_progress).toBe(0);
     await log(cookie, [send('f1')]);
     await log(cookie, [send('f1')]); // repeat of a counted send
