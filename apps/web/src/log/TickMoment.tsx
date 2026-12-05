@@ -1,22 +1,22 @@
-// The tick moment (plan 2026-12-02, step 3): a sheet in the piece sheet's place, so the wall stays in
-// view above it while it changes. Top to bottom it answers what the send did: the grade, the wall,
-// the XP, and how far the next person or level is. One Continue button. The badge is the green tick
-// seal from the mark suite (vekt_marks/ticks_offset_twin).
-import { animate, motion, useReducedMotion } from 'motion/react';
+// The tick moment (plan 2026-12-02, step 3; rows 2026-12-03): a sheet in the piece sheet's place, so the wall
+// stays in view above it while it changes. Top to bottom it answers what the log did, as label-and-value rows
+// (log/TickRows): the piece and its status, the sends, then XP, level, division, grade, first ascent and
+// bounties. One Continue button. Indigo is the only accent.
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { divisionMeta, type ScoutResponse, type StyleId } from '@vekt/shared';
+import { levelOf, levelProgress, type ScoutResponse, type StyleId } from '@vekt/shared';
 import { SCOUT_CAP } from '@vekt/shared/scout';
 import { useQueryClient } from '@tanstack/react-query';
 import { haptic } from '../design/haptics';
 import { PROFILE_KEY } from '../profile/useProfile';
-import { useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
-import { DivisionCrest } from '../stack/DivisionCrest';
-import { materialOf, tagClip } from '../stack/divisionMaterial';
 import { useLeague } from '../stack/useLeague';
 import { likelyStyles, scoutTarget, styleName, stylesByPillar, type Scoutable } from './scout';
-import { beatParts, type BountyBeat } from '../map/bountyCopy';
-import { TICK_WAIT_MS, showsBountyClimb, showsTakeLine, tickView } from './tickView';
+import type { BountyBeat } from '../map/bountyCopy';
+import type { TakeStatus } from './takeLine';
+import { MiniHelix } from '../helix/MiniHelix';
+import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, ordinal, type HeadState } from './TickRows';
+import { TICK_WAIT_MS, noteStatus, showsBountyClimb, showsTakeLine, tickView } from './tickView';
 import type { LogOutcome } from './useLogQueue';
 
 export type TickRun = {
@@ -25,58 +25,41 @@ export type TickRun = {
   wallName: string;
   tierLabel: string;
   sends: number;
-  flashes: number;
+  /** Client ids of the sends logged as flashes: the sends line marks them with an F. */
+  flashIds?: string[];
   /** When LOG was pressed: the wait for the server's answer counts from here. */
   startedAt: number;
   /** The server's answer, once it has one. Points and XP show only from it, never from the local prediction. */
   outcome?: LogOutcome;
   /** The logged climbs, so a counting send can offer the scout step. */
   scoutables?: Scoutable[];
-  /** What this log did to the wall or area, predicted on the phone (log/takeLine). */
+  /** What this log did to the wall or area, predicted on the phone (log/takeLine), as one line for the map. */
   takeLine?: string | null;
+  /** The same prediction as a status word and detail, for the sheet's head. */
+  take?: TakeStatus | null;
   /** A logged climb carries a bounty for you: "Bounty climb" stands, with no number, until the server answers. */
   bountyClimb?: boolean;
-  /** Client ids of sends on climbs whose first ascent was still open: "First ascent!" if the server counts one. */
+  /** Client ids of sends on climbs whose first ascent was still open: a First ascent row if the server counts one. */
   firstAscents?: string[];
   /** Level and XP before this log, when the profile is loaded. */
   level?: { level: number; xp: number; xpToNext: number };
-  /** The hardest graded climb in this log, as its grade reads ("V4"); null when none is graded. */
-  topGrade?: string | null;
   /** Your hardest counting send before this log (a V number), or null with none yet. */
   hardestBefore?: number | null;
 };
 
-function CountUp({ to, prefix = '', run }: { to: number; prefix?: string; run: boolean }) {
-  const [n, setN] = useState(run ? 0 : to);
-  useEffect(() => {
-    if (!run) return setN(to);
-    const c = animate(0, to, { duration: 0.8, delay: 0.35, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setN(Math.round(v)) });
-    return () => c.stop();
-  }, [to, run]);
-  return (
-    <>
-      {prefix}
-      {n}
-    </>
-  );
-}
-
-/** One bounty the server paid: "Bounty! +50", the sealed reveal counting up, or "+10 bounty share". Reduced motion: the plain number. */
+/** One bounty the server paid, as a row: "Bounty +50" (a sealed reward counts up) or "Bounty share +10". Reduced motion: the plain number. */
 function BountyBeatLine({ beat, reduced }: { beat: BountyBeat; reduced: boolean }) {
-  const { before, xp, after } = beatParts(beat);
   return (
-    <motion.p
+    <Row
       data-tick-bounty={beat.kind}
       data-sealed={beat.sealed ? '' : undefined}
-      initial={reduced ? false : { scale: 0.7, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.4, delay: reduced ? 0 : 0.3 }}
-      className="origin-left text-[20px] leading-snug font-extrabold text-yours tabular-nums"
-    >
-      {before}
-      <CountUp to={xp} run={!reduced && beat.sealed} />
-      {after}
-    </motion.p>
+      label={beat.kind === 'full' ? 'Bounty' : 'Bounty share'}
+      aside={
+        <span className={GAIN}>
+          <CountUp to={beat.xp} prefix="+" run={!reduced && beat.sealed} />
+        </span>
+      }
+    />
   );
 }
 
@@ -179,6 +162,8 @@ function ScoutStep({ target, onDone }: { target: Scoutable; onDone: () => void }
   );
 }
 
+const FAILED = 'This didn’t save. Check the wall sheet and tap them again.';
+
 export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () => void }) {
   const reduced = useReducedMotion() ?? false;
   const titleId = useId();
@@ -196,39 +181,31 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   }, [run.outcome, run.startedAt]);
   const view = tickView(run.outcome, waited, run.firstAscents);
   const synced = view.kind === 'synced' ? view : null;
+  const accepted = run.outcome?.status === 'synced' ? run.outcome.accepted : null;
 
-  // Grade first: it is what climbers chase. An ungraded log keeps the plain headline.
-  // Once the server has answered, the count and the grade are of the sends it accepted, so a refused
-  // send never lends its grade to the headline.
-  const kept = run.outcome?.status === 'synced' && run.scoutables ? new Set(run.outcome.accepted.map((a) => a.clientId)) : null;
-  const vOf = (grade: string) => (/^V\d+$/.test(grade) ? Number(grade.slice(1)) : -1);
-  const keptTop = kept ? run.scoutables!.filter((c) => kept.has(c.clientId) && vOf(c.grade) >= 0).sort((a, b) => vOf(b.grade) - vOf(a.grade))[0] : undefined;
-  const g = kept ? (keptTop?.grade ?? null) : run.topGrade;
+  // The head: the phone's prediction only while it may stand; once the server says nothing took territory, why.
+  const note = synced && accepted ? noteStatus(accepted) : null;
+  const head: HeadState | null =
+    view.kind === 'failed'
+      ? { status: 'Not saved', detail: FAILED, kind: 'failed' }
+      : note
+        ? { ...note, kind: 'note' }
+        : run.take && showsTakeLine(view)
+          ? { ...run.take, kind: 'take' }
+          : synced
+            ? { status: 'Saved', detail: 'Counted', kind: 'counted' }
+            : null;
+
+  // Once the server has answered, the sends are the ones it accepted, so a refused send never shows.
+  const kept = accepted ? new Set(accepted.map((a) => a.clientId)) : null;
+  const sends = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId)).map((c) => ({ grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false }));
   const count = kept ? kept.size : run.sends;
-  const allFlash = run.flashes === run.sends;
-  const headline =
-    view.kind === 'failed' || count === 0
-      ? 'Not saved'
-      : count === 1
-        ? g
-          ? `${g} ${allFlash ? 'flashed' : 'sent'}`
-          : allFlash
-            ? 'Flashed it!'
-            : 'Climb logged!'
-        : g
-          ? `${count} climbs, hardest ${g}`
-          : allFlash
-            ? 'All flashed!'
-            : 'Climbs logged!';
-  const subline = [run.wallName, count > 1 && allFlash && 'all flashed', run.flashes > 0 && !allFlash && `${run.flashes} flash${run.flashes > 1 ? 'es' : ''}`]
-    .filter(Boolean)
-    .join(', ');
+
   // "New hardest" waits for the server's own grade to move: a send that did not count never claims it.
   const me = useMe().data;
   const hardestNow = me?.grade.hardest ?? null;
   const newHardest = synced && run.hardestBefore != null && hardestNow !== null && hardestNow > run.hardestBefore ? hardestNow : null;
-  // The next person on your league floor, from a board fetched after this log; else the level bar below.
-  const nameFor = useNameFor();
+  // Your place on your league floor, from a board fetched after this log.
   const league = useLeague(null, 'this');
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
   useEffect(() => {
@@ -237,16 +214,22 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const board = synced && syncedAt !== null && !league.isFetching && league.dataUpdatedAt >= syncedAt ? league.data : undefined;
   const myRow = board && me ? board.rows.find((r) => r.userId === me.id) : undefined;
   const ahead = myRow ? board!.rows.find((r) => r.rank === myRow.rank - 1) : undefined;
-  const passLine = myRow && ahead ? `${ahead.veks - myRow.veks + 1} XP to pass ${nameFor(ahead.userId, ahead.displayName)}` : myRow && myRow.rank === 1 && board!.rows.length > 1 ? 'Top of the floor this week' : null;
-  const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
-  const material = board ? materialOf(divisionMeta(board.floor)) : null;
+  const passAside = myRow ? (myRow.rank === 1 ? 'Top this week' : ahead ? `${ahead.veks - myRow.veks + 1} XP to ${ordinal(myRow.rank - 1)}` : null) : null;
   const lvl = run.level;
-  const xp = synced?.xp ?? 0;
-  const before = lvl ? Math.min(1, lvl.xp / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
-  const after = lvl ? Math.min(1, (lvl.xp + xp) / Math.max(1, lvl.xp + lvl.xpToNext)) : 0;
+  // XP shows only from the server's answer: 0 when it paid none, no row when it didn't say.
+  const xp = synced?.xp ?? null;
+  const gained = xp ?? 0;
+  // The helix fills with XP toward the next level (lvl.xp is lifetime XP). Crossing one level or more plays one
+  // fill, then lands on how far the final level already is.
+  const total = lvl ? lvl.xp + gained : 0;
+  const from = lvl ? levelProgress(lvl.xp) : 0;
+  const finalLevel = lvl ? levelOf(total).level : 0;
+  const levelUp = lvl ? finalLevel > lvl.level : false;
+  const to = levelUp ? 1 : levelProgress(total);
+  const remainder = levelUp ? levelProgress(total) : 0;
   const [scoutClosed, setScoutClosed] = useState(false);
-  const target = !scoutClosed && run.outcome?.status === 'synced' && run.scoutables ? scoutTarget(run.outcome.accepted, run.scoutables) : null;
-  const levelUp = lvl ? xp >= lvl.xpToNext : false;
+  const target = !scoutClosed && accepted && run.scoutables ? scoutTarget(accepted, run.scoutables) : null;
+  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduced ? 0.12 : 0.2 } };
 
   // The layer keeps the map behind from taking taps; the map shows through above the sheet. On phones the
   // sheet is at least the piece sheet's height and grows up to the header when the scout step needs the room.
@@ -263,141 +246,62 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
       className="absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:top-14 lg:left-auto lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
     >
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto pb-4">
-        <div className="flex items-center gap-3">
-          <motion.div
-            aria-hidden="true"
-            initial={reduced ? false : { scale: 0.3, rotate: -12, opacity: 0 }}
-            animate={{ scale: 1, rotate: 0, opacity: 1 }}
-            transition={{ type: 'spring', visualDuration: 0.45, bounce: 0.5 }}
-            className="size-14 shrink-0"
-            data-tick-badge
-          >
-            <img src="/assets/sprites/vekt_marks/ticks_offset_twin.svg" alt="" className="size-full" draggable={false} />
-          </motion.div>
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-[28px] leading-[1.15] font-extrabold tracking-[-0.01em] text-yours">
-              {headline}
-            </h2>
-            <p className="text-[15px] leading-[1.4] text-fg-muted">
-              {subline}
-              {(view.kind === 'queued' || synced) && (
-                <>
-                  {', '}
-                  <span data-tick-tile="Climbs" className="tabular-nums">
-                    {synced ? synced.climbs : run.sends} {(synced ? synced.climbs : run.sends) === 1 ? 'climb' : 'climbs'}
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-
-        {newHardest !== null && (
-          <motion.p data-tick-grade initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="text-[18px] leading-snug font-bold text-yours">
-            New hardest: V{newHardest}
-          </motion.p>
-        )}
-
-        {run.takeLine && showsTakeLine(view) && (
-          <motion.p
-            data-tick-take
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: reduced ? 0.15 : 0.25, delay: reduced ? 0 : 0.2 }}
-            className="text-[18px] leading-snug font-semibold text-fg"
-          >
-            {run.takeLine}
-          </motion.p>
-        )}
-
-        {synced?.firstAscent && (
-          <p data-tick-fa className="text-[18px] leading-snug font-bold text-yours">
-            First ascent!
-          </p>
-        )}
-        {run.bountyClimb && showsBountyClimb(view) && (
-          <p data-tick-bounty="climb" className="text-[16px] font-semibold text-fg">
-            Bounty climb
-          </p>
-        )}
-        {synced?.bounties?.map((beat, i) => <BountyBeatLine key={i} beat={beat} reduced={reduced} />)}
+        <Head titleId={titleId} piece={run.wallName} head={head} />
+        {view.kind !== 'failed' && <SendsLine sends={sends} count={count} />}
 
         {view.kind === 'saving' && (
           <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[16px] text-fg-muted">
             Saving…
           </p>
         )}
-        {view.kind === 'failed' && (
-          <p data-tick-status="failed" className="text-[16px] text-fg-muted">
-            This didn’t save. Check the wall sheet and tap them again.
-          </p>
-        )}
-        {/* The pay: one slab cut like the division cards, the XP counting up beside the level it feeds.
-            The bar's gold part is what this log added. One score name, XP (owner, 2026-11-28). */}
-        {(view.kind === 'queued' || synced) && (
-          <div data-tick-tiles className="flex w-full items-stretch gap-4 empty:hidden">
-            {synced?.xp != null && (
-              <motion.div
-                initial={reduced ? false : { scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', visualDuration: 0.3, bounce: 0.35, delay: 0.2 }}
-                className="shrink-0 p-[2px]"
-                style={{ clipPath: tagClip(12), background: '#E0A800' }}
-              >
-                <p className="flex h-full items-baseline gap-1.5 bg-tile px-4 py-2" style={{ clipPath: tagClip(11), color: 'var(--gold-text)' }}>
-                  <span data-tick-tile="XP" className="text-[34px] leading-none font-extrabold tabular-nums">
-                    <CountUp to={synced.xp} prefix="+" run={!reduced} />
-                  </span>
-                  <span className="text-[15px] font-bold">XP</span>
-                </p>
-              </motion.div>
-            )}
-            {lvl && synced?.xp != null && (
-              <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5" data-tick-level>
-                <div className="flex items-baseline justify-between gap-2 text-[15px] font-bold">
-                  <span>Level {levelUp ? lvl.level + 1 : lvl.level}</span>
-                  <span className="truncate text-[13px] font-medium text-fg-muted tabular-nums">{levelUp ? 'Level up!' : `${Math.max(0, lvl.xpToNext - xp)} XP to next`}</span>
-                </div>
-                <div className="relative h-3 w-full overflow-hidden bg-hair" style={{ clipPath: tagClip(4) }}>
-                  <div className="absolute inset-y-0 left-0 bg-indigo" style={{ width: `${before * 100}%` }} />
-                  <motion.div
-                    className="absolute inset-y-0 origin-left"
-                    style={{ left: `${before * 100}%`, width: `${Math.max(0, after - before) * 100}%`, background: '#E0A800' }}
-                    initial={{ scaleX: reduced ? 1 : 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.25, delay: 0.7, ease: 'easeOut' }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+
+        <motion.div data-tick-tiles {...fade} className="flex w-full flex-col empty:hidden">
+          {xp !== null && (
+            <Row
+              label="XP"
+              aside={
+                <span data-tick-tile="XP" className={GAIN}>
+                  {xp > 0 ? <CountUp to={xp} prefix="+" run={!reduced} /> : '0'}
+                </span>
+              }
+            />
+          )}
+          {lvl && xp !== null && (
+            <Row
+              data-tick-level=""
+              label="Level"
+              value={
+                <span className="flex items-center gap-2.5">
+                  <span>{lvl.level}</span>
+                  <MiniHelix size={56} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />
+                </span>
+              }
+              aside={<span className={ASIDE}>{levelUp ? `Level ${finalLevel}` : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}
+            />
+          )}
+          {myRow && board && (
+            <Row
+              data-tick-division=""
+              label={board.floors[board.floor] ?? 'Division'}
+              value={ordinal(myRow.rank)}
+              aside={passAside ? <span data-tick-pass className={ASIDE}>{passAside}</span> : undefined}
+            />
+          )}
+          {newHardest !== null && <Row data-tick-grade="" label="Grade" value={`V${newHardest}`} aside={<span className={ASIDE}>New hardest</span>} />}
+          {synced?.firstAscent && <Row data-tick-fa="" label="First ascent" value="Open until now" />}
+          {run.bountyClimb && showsBountyClimb(view) && <Row data-tick-bounty="climb" label="Bounty" value="Pending" />}
+          {synced?.bounties?.map((beat, i) => <BountyBeatLine key={i} beat={beat} reduced={reduced} />)}
+        </motion.div>
+
         {view.kind === 'queued' && (
           <p data-tick-status="queued" className="text-[16px] text-fg-muted">
             Saved, counts once synced.
           </p>
         )}
         {synced?.note && (
-          <p data-tick-note className="text-[16px] text-fg-muted">
+          <p data-tick-note className="text-[15px] text-fg-muted">
             {synced.note}
           </p>
-        )}
-
-        {/* Where you stand on your league floor, on a chip cut from that division's material. */}
-        {myRow && board && material && (
-          <motion.div data-tick-division initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="flex items-center gap-3">
-            <span className="shrink-0 p-[2px]" style={{ clipPath: tagClip(10), background: material.rim }}>
-              <span className="flex items-center gap-2 py-1 pr-3 pl-2 text-[15px] font-bold" style={{ clipPath: tagClip(9), background: material.face, color: material.ink }}>
-                <DivisionCrest floor={board.floor} size={26} animated={false} />
-                {ordinal(myRow.rank)} in {board.floors[board.floor] ?? 'your floor'}
-              </span>
-            </span>
-            {passLine && (
-              <p data-tick-pass className="min-w-0 text-[15px] font-semibold tabular-nums">
-                {passLine}
-              </p>
-            )}
-          </motion.div>
         )}
 
         {target && <ScoutStep key={target.climbId} target={target} onDone={() => setScoutClosed(true)} />}

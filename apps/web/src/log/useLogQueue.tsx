@@ -79,8 +79,8 @@ type Ctx = {
   dropped: number;
   /** Why nothing syncs right now, if it's the session. */
   blocked: Blocked;
-  /** `fix`: a position the caller already has, so the phone isn't asked twice. */
-  log: (sends: Omit<LogSend, 'geo'>[], fix?: GeoFix | null) => Promise<LogOutcome>;
+  /** `fix`: a position the caller already has, so the phone isn't asked twice; `false` sends no position at all. */
+  log: (sends: Omit<LogSend, 'geo'>[], fix?: GeoFix | null | false) => Promise<LogOutcome>;
   discardOthers: () => Promise<void>;
   dismissDropped: () => void;
   /** Bounty rewards from a flush that no live LOG was waiting on (background sync, reconnect, later open): each once. */
@@ -180,9 +180,9 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   }, [sync]);
 
   const logInner = useCallback(
-    async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null): Promise<LogOutcome> => {
+    async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null | false): Promise<LogOutcome> => {
       if (!userId) return { status: 'failed' };
-      const fix = knownFix ? () => Promise.resolve(knownFix) : getFix;
+      const fix = knownFix === false ? () => Promise.resolve(null) : knownFix ? () => Promise.resolve(knownFix) : getFix;
       const saved = await submit(queue, sends, userId, gym, fix, postLog, () => void refresh());
       const ids = new Set(sends.map((s) => s.clientId));
       let res: Pick<FlushResult, 'accepted' | 'rejected' | 'bounties'> & { dropped?: string[] };
@@ -213,7 +213,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   );
 
   const log = useCallback(
-    async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null): Promise<LogOutcome> => {
+    async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null | false): Promise<LogOutcome> => {
       if (!userId) return { status: 'failed' };
       const mine = sends.map((s) => s.clientId);
       for (const id of mine) waitingLogs.current.add(id);

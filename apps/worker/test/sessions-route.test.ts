@@ -71,6 +71,15 @@ describe('sessions route', () => {
     expect(r.weeks.every((w) => w.sends === 0)).toBe(true);
   });
 
+  it("a session's XP is its send XP plus any capture XP, as the climber was shown", async () => {
+    const me = await player('Mat');
+    const id = send(me.id, NOW - HOUR, { xp: 10 });
+    f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values
+      ('cap1', '${me.id}', 'sst', 15, 'capture', '${id}', ${NOW - HOUR}), ('cap2', '${me.id}', 'sst', 30, 'capture_wall', '${id}', ${NOW - HOUR})`);
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s[0]!.xp).toBe(55);
+  });
+
   it('two days make two sessions, newest first, with totals, walls and climbs', async () => {
     const me = await player('Mat');
     send(me.id, NOW - 2 * HOUR, { flash: true, xp: 30 });

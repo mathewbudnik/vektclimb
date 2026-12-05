@@ -34,6 +34,7 @@ export const DEFAULT_CONFIG: GymConfig = {
   xpPerSend: 10,
   xpPerHeldPiece: 10,
   comebackAfterDays: 21,
+  captureXp: { piece: 15, wall: 30 },
   bounties: {
     holdPerTier: 2,
     climbPerTier: 2,

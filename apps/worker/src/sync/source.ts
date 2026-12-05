@@ -1,4 +1,5 @@
-// Where a sync gets its Snapshot from. Only a recorded fixture exists for now: no network source yet.
+// Where a sync gets its Snapshot from. The recorded fixture is here; the network source (Plastic, read on the
+// cron) is plasticSource in scheduled.ts.
 import type { Snapshot } from '../db/snapshot';
 
 export type SyncSource = { name: string; load: () => Promise<unknown> };

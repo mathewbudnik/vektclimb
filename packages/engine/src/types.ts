@@ -32,6 +32,8 @@ export interface GymConfig {
   comebackAfterDays: number;
   /** XP for each wall piece held when the week closes (owner, 2026-12-02; the value is a proposal). */
   xpPerHeldPiece: number;
+  /** XP for taking a piece, and for taking the last piece of a wall (on top of the send's own XP). */
+  captureXp: { piece: number; wall: number };
   /** Weekly bounties (Territory bounties): picks per tier band, XP values, claim cap, sealed draw. */
   bounties: {
     holdPerTier: number;

@@ -89,6 +89,68 @@ describe('sync', () => {
     expect(f.db.prepare("select status from sets where id = 's2'").get()).toEqual({ status: 'turf' });
   });
 
+  describe('strip, then a new set on a later read', () => {
+    const sets = (wall: string) => all<{ id: string; status: string }>(`select id, status from sets where wall_id = '${wall}' order by started_at, id`);
+
+    it('an emptied wall changes nothing on the first read and banks on the second', async () => {
+      const first = await run(snap(['a', 'b', 'c', 'd'], []));
+      expect(first).toMatchObject({ frozen: false, pendingStrips: 1, strips: 0, removed: 0 });
+      expect(sets('w2')).toEqual([{ id: 's2', status: 'turf' }]);
+      expect(all("select id from climbs where set_id = 's2' and removed_at is not null")).toEqual([]);
+      expect(f.events).toEqual([]);
+
+      const second = await run(snap(['a', 'b', 'c', 'd'], []));
+      expect(second).toMatchObject({ frozen: false, pendingStrips: 0, strips: 1 });
+      expect(f.db.prepare("select status, ended_at from sets where id = 's2'").get()).toEqual({ status: 'archived', ended_at: NOW });
+      expect(f.events.map((e) => e.type)).toEqual(['reset']);
+      expect(n('climbs')).toBe(6); // nothing deleted
+    });
+
+    it('a wall that is empty once and back on the next read is left alone', async () => {
+      await run(snap(['a', 'b', 'c', 'd'], []));
+      const back = await run(snap(['a', 'b', 'c', 'd'], ['e', 'f']));
+      expect(back).toMatchObject({ pendingStrips: 0, strips: 0 });
+      await run(snap(['a', 'b', 'c', 'd'], [])); // empty again: the count starts over
+      expect(sets('w2')).toEqual([{ id: 's2', status: 'turf' }]);
+    });
+
+    it('new climbs on a stripped wall open a new set and never join the old one', async () => {
+      await run(snap(['a', 'b', 'c', 'd'], []));
+      await run(snap(['a', 'b', 'c', 'd'], []));
+      f.events.length = 0;
+      const opened = await run(snap(['a', 'b', 'c', 'd'], ['x', 'y']));
+      expect(opened).toMatchObject({ opened: 1, resets: 0, added: 0 });
+      const w2 = sets('w2');
+      expect(w2.map((s) => s.status).sort()).toEqual(['archived', 'fresh']);
+      const fresh = w2.find((s) => s.status === 'fresh')!;
+      expect(all<{ source_id: string }>(`select source_id from climbs where set_id = '${fresh.id}' order by source_id`).map((r) => r.source_id)).toEqual(['x', 'y']);
+      expect(all("select id from climbs where set_id = 's2' and source_id in ('x', 'y')")).toEqual([]);
+      expect(f.events.map((e) => e.type)).toEqual(['new_set']);
+      // later climbs join the new set
+      await run(snap(['a', 'b', 'c', 'd'], ['x', 'y', 'z']));
+      expect(f.db.prepare("select set_id from climbs where source_id = 'z'").get()).toEqual({ set_id: fresh.id });
+    });
+
+    it('a wall emptied on one read and re-set by the next is one reset', async () => {
+      await run(snap(['a', 'b', 'c', 'd'], []));
+      const sum = await run(snap(['a', 'b', 'c', 'd'], ['x', 'y']));
+      expect(sum).toMatchObject({ resets: 1, strips: 0, pendingStrips: 0 });
+      expect(sets('w2').map((s) => s.status).sort()).toEqual(['archived', 'fresh']);
+    });
+
+    it('a live set whose climbs were all removed earlier is banked when new climbs arrive', async () => {
+      f.db.exec(`update climbs set removed_at = ${NOW - DAY} where set_id = 's2'`);
+      const sum = await run(snap(['a', 'b', 'c', 'd'], ['x', 'y']));
+      expect(sum).toMatchObject({ resets: 1, added: 0 });
+      expect(f.db.prepare("select status from sets where id = 's2'").get()).toEqual({ status: 'archived' });
+    });
+
+    it('counts Plastic walls VEKT has no row for', async () => {
+      const sum = await run(snap(['a', 'b', 'c', 'd'], ['e', 'f'], (s) => s.walls.push({ ...s.walls[0]!, sourceId: '99', name: 'New' })));
+      expect(sum).toMatchObject({ unknownWalls: 1 });
+    });
+  });
+
   it('records an ascent-count change', async () => {
     await run(snap(['a', 'b', 'c', 'd'], ['e', 'f'], (s) => (s.climbs[0]!.ascentCount = 9)));
     expect(f.db.prepare("select kaya_ascent_total from climbs where source_id = 'a'").get()).toEqual({ kaya_ascent_total: 9 });

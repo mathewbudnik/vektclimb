@@ -65,6 +65,7 @@ test.describe('Division ranks', () => {
       });
     });
     await page.route('**/api/me?gym=*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }));
+    await page.route('**/api/checkin*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ state: 'not_at_gym', day: '2026-12-04' }) }));
 
     const tag = testInfo.project.name;
     await page.goto('/stack');
