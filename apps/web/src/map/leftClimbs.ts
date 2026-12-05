@@ -17,7 +17,8 @@ export function leftClimbs(climbs: GymClimb[], tier: TierName, bands: GymPayload
   return mine
     .filter((c) => !sent?.has(c.id))
     .sort((a, b) => (a.gradeNumeric ?? 0) - (b.gradeNumeric ?? 0) || a.spatialIndex - b.spatialIndex)
-    .map((c) => ({ id: c.id, grade: c.grade, hex: c.holdColor }));
+    // A climb the setter left ungraded ("V?") is in this bracket by the climbers' grade: the chip shows that grade.
+    .map((c) => ({ id: c.id, grade: /^V\d+$/.test(c.grade) ? c.grade : `V${c.gradeNumeric}`, hex: c.holdColor }));
 }
 
 /**
