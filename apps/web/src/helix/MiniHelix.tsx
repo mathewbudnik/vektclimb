@@ -13,11 +13,13 @@ type MiniHelixProps = {
   run: boolean;
   reduced: boolean;
   delayMs?: number;
-  /** Told when the play moves from filling to spinning to done, however it gets there. */
-  onPhase?: (phase: MiniPhase) => void;
+  /** Told each frame shown and the play's phase, however it gets there (play, theme switch, timeout, reduced motion). */
+  onFrame?: (frame: MiniFrame) => void;
 };
 
-// wait: on its first frame, not moving yet (the delay and the decode); fill; spin; done.
+export type MiniFrame = { name: string; phase: MiniPhase };
+
+// wait: on its first frame, not moving yet (the delay and the decode); fill (and the hold at the top); spin; done.
 export type MiniPhase = 'wait' | 'fill' | 'spin' | 'done';
 
 const lastOf = (names: string[]): string => names[names.length - 1] ?? 'f05';
@@ -33,7 +35,7 @@ const decodeFrame = (url: string): Promise<void> => {
   return img.decode().catch(() => undefined);
 };
 
-export function MiniHelix({ play, size, run, reduced, delayMs = 700, onPhase }: MiniHelixProps) {
+export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: MiniHelixProps) {
   const theme = useDomTheme();
   const themeRef = useRef(theme);
   useLayoutEffect(() => {
@@ -42,10 +44,9 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onPhase }: 
 
   const from = finiteOrZero(play.from);
   const to = finiteOrZero(play.to);
-  const remainder = finiteOrZero(play.remainder);
   const { levelUp } = play;
-  const key = `${from}|${to}|${levelUp}|${remainder}`;
-  const names = framesFor({ from, to, levelUp, remainder });
+  const key = `${from}|${to}|${levelUp}`;
+  const names = framesFor({ from, to, levelUp });
 
   // Only the play's own callbacks set this; the frame before a play starts, and after it stops, is derived.
   const [shown, setShown] = useState<MiniShown | null>(null);
@@ -53,7 +54,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onPhase }: 
 
   useEffect(() => {
     if (!shouldPlay({ run, reduced, key, startedKey: startedKey.current })) return;
-    const names = framesFor({ from, to, levelUp, remainder });
+    const names = framesFor({ from, to, levelUp });
     const last = lastOf(names);
 
     let cancelled = false;
@@ -62,8 +63,8 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onPhase }: 
     const finish = () => setShown((prev) => ({ key, name: last, glow: 0, done: true, theme: prev?.theme ?? themeRef.current }));
 
     const animate = (playTheme: MiniShown['theme']) => {
-      const { fill, spin } = segmentsOf(names);
-      const total = fill.ms * Number(fill.names.length > 0) + spin.ms * Number(spin.names.length > 0);
+      const { fill, hold, spin } = segmentsOf(names);
+      const total = fill.ms * Number(fill.names.length > 0) + hold.ms + spin.ms * Number(spin.names.length > 0);
       const startedAt = performance.now();
       let index = 0;
 
@@ -76,11 +77,12 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onPhase }: 
           return;
         }
         // Advance at most one frame per animation frame so none is skipped silently.
-        const wanted = frameIndexAt(elapsed, fill.names.length, spin.names.length, fill.ms, spin.ms);
+        const wanted = frameIndexAt(elapsed, fill.names.length, spin.names.length, fill.ms, spin.ms, hold.ms);
         index = Math.max(index, Math.min(wanted, index + 1));
         const inSpin = index >= fill.names.length;
         const spinIndex = index - fill.names.length;
-        const glow = inSpin ? glowAt((spinIndex + 0.5) / spin.names.length) : 0;
+        const holding = hold.ms > 0 && !inSpin && elapsed >= fill.ms;
+        const glow = inSpin ? glowAt((spinIndex + 0.5) / spin.names.length) : holding ? 0.5 : 0;
         const name = (inSpin ? spin.names[spinIndex] : fill.names[index]) ?? last;
         setShown((prev) =>
           prev && prev.key === key && prev.name === name && prev.glow === glow && !prev.done ? prev : { key, name, glow, done: false, theme: playTheme },
@@ -124,17 +126,17 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onPhase }: 
       // A play cut short (run went false, or the sheet changed) ends on its last frame and is not replayed.
       setShown((prev) => (prev && prev.key === key && !prev.done ? { ...prev, name: last, glow: 0, done: true } : prev));
     };
-  }, [key, from, to, levelUp, remainder, run, reduced, delayMs]);
+  }, [key, from, to, levelUp, run, reduced, delayMs]);
 
   const view = miniView({ names, key, run, reduced, theme, shown });
   const phase: MiniPhase = view.done ? 'done' : view.name.startsWith('s') ? 'spin' : view.name !== names[0] ? 'fill' : 'wait';
-  const onPhaseRef = useRef(onPhase);
+  const onFrameRef = useRef(onFrame);
   useLayoutEffect(() => {
-    onPhaseRef.current = onPhase;
-  }, [onPhase]);
+    onFrameRef.current = onFrame;
+  }, [onFrame]);
   useEffect(() => {
-    onPhaseRef.current?.(phase);
-  }, [phase]);
+    onFrameRef.current?.({ name: view.name, phase });
+  }, [view.name, phase]);
   const blur = size * 0.1 * view.glow;
 
   return (

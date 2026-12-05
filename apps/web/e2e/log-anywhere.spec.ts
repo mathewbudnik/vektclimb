@@ -273,7 +273,7 @@ test.describe('Log from anywhere', () => {
     await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
     await expect(moment.locator('[data-tick-pass]')).toHaveText('27 XP to 2nd');
     await expect(moment.locator('[data-tick-division]')).toHaveText('Bronze3rd27 XP to 2nd');
-    // The sheet leaves the wall in view above it on a phone, and sits in the side panel on desktop.
+    // With no level to show, the sheet leaves the wall in view above it on a phone, and sits in the side panel on desktop.
     const box = (await moment.boundingBox())!;
     const view = page.viewportSize()!;
     if (view.width < 1024) expect(box.y).toBeGreaterThan(view.height * 0.25);
@@ -298,7 +298,7 @@ test.describe('Log from anywhere', () => {
     await expect(moment.locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Held');
     await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level1');
-    await expect(moment.locator('[data-tick-next]')).toHaveText('To 290');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('90 to go');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-pass]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-grade]')).toHaveCount(0); // no "new hardest" on a first send
@@ -379,25 +379,29 @@ test.describe('Log from anywhere', () => {
     expect(seen.some((name) => name !== first && name !== last)).toBe(true);
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level4');
     await expect(moment.locator('[data-send-hold]')).toHaveCount(1);
-    await expect(moment.locator('[data-tick-next]')).toHaveText('To 5280');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('280 to go');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-level] .bg-hair')).toHaveCount(0);
+    // With the gauge, the send takes a phone's screen under the header (direction C, 2026-12-04).
+    if (page.viewportSize()!.width < 1024) expect((await moment.boundingBox())!.y).toBeLessThan(80);
     expect(errors).toEqual([]);
   });
 
-  test('a level up spins the mini helix and ends on the remainder within the next level', async ({ page }) => {
+  test('a level up spins the mini helix and ends full, the ruler on the next level', async ({ page }) => {
     const errors = watchErrors(page);
     await recordHelixFrames(page);
     await recordLevels(page);
     const moment = await logWithLevel(page, { level: 4, xp: 1590, xpToNext: 10 }, 25);
     const helix = moment.locator('[data-mini-helix]');
     await expect(helix).toHaveAttribute('data-done', '', { timeout: 5000 });
-    await expect(helix).toHaveAttribute('data-frame', frameOf(levelProgress(1615)));
+    await expect(helix).toHaveAttribute('data-frame', 'f50');
     // The spin really played before the end frame, not a jump straight to it.
     const seen = await helixFrames(page);
     expect(seen.some((name) => /^s\d\d$/.test(name))).toBe(true);
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level5');
-    await expect(moment.locator('[data-tick-next]')).toHaveText('To 6885');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('885 to go');
+    await expect(moment.locator('[data-tick-ruler-top]')).toHaveText('LV 6');
+    await expect(moment.locator('[data-tick-ruler-xp]')).toHaveText('1615');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(1);
     // The level ticks over as the helix spins: it shows 4 while filling, never 5 before the spin.
     expect(await page.evaluate(() => (window as unknown as { __levels: string[] }).__levels)).toEqual(['Level4', 'Level5']);
@@ -410,9 +414,9 @@ test.describe('Log from anywhere', () => {
     const moment = await logWithLevel(page, { level: 1, xp: 0, xpToNext: 100 }, 600);
     const helix = moment.locator('[data-mini-helix]');
     await expect(helix).toHaveAttribute('data-done', '', { timeout: 5000 });
-    await expect(helix).toHaveAttribute('data-frame', frameOf(levelProgress(600)));
+    await expect(helix).toHaveAttribute('data-frame', 'f50');
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level3');
-    await expect(moment.locator('[data-tick-next]')).toHaveText('To 4300');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('300 to go');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
@@ -429,7 +433,7 @@ test.describe('Log from anywhere', () => {
     await expect(helix).toHaveAttribute('data-frame', /^s\d\d$/, { timeout: 5000 });
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await expect(helix).toHaveAttribute('data-done', '', { timeout: 1000 });
-    await expect(helix).toHaveAttribute('data-frame', frameOf(levelProgress(1615)));
+    await expect(helix).toHaveAttribute('data-frame', 'f50');
     const img = helix.locator('img');
     await expect(img).toHaveAttribute('src', /\/helix-mini\/dark\//);
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
