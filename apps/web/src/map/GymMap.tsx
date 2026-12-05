@@ -40,8 +40,8 @@ import { holdGroups, placeTile, tileRoom, tileSize } from './tilePlacement';
 import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
-import { ClimbsLeft, spreadLeftMarks, type LeftMark } from './ClimbsLeft';
-import { leftClimbs } from './leftClimbs';
+import { ClimbsLeft, type LeftMark } from './ClimbsLeft';
+import { leftClimbs, pinsById } from './leftClimbs';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
 import { sectionShare } from './sectionStats';
 import type { Sides } from './territoryCopy';
@@ -732,21 +732,29 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     });
   }, [tv, committed, turning, bounties, allWalls]);
 
-  // Climbs left in the viewer's bracket, halfway up each wall piece (clear of any bounty badge).
+  // Climbs left in the viewer's bracket, each chip on its climb's own Plastic spot.
   /** The whole-gym view stays clean; the grade chips appear once the map is zoomed in on a few pieces, and only for the pieces in view. */
   const chipsOpen = committed !== null && minK > 0 && committed.k >= minK * 2.4;
   const leftMarks = useMemo<LeftMark[]>(() => {
     if (tv || view !== 'individual' || !committed || !size || turning || !chipsOpen || chipsOff) return [];
-    const marks = allWalls.flatMap((w) => {
-      const climbs = leftClimbs(byWall.get(w.id) ?? [], tier, bands, sentIds, ownTier);
+    const onScreen = ([x, y]: Pt) => x >= 0 && x <= size[0] && y >= 0 && y <= size[1];
+    return allWalls.flatMap((w) => {
+      const wallClimbs = byWall.get(w.id) ?? [];
+      const climbs = leftClimbs(wallClimbs, tier, bands, sentIds, ownTier);
       if (!climbs) return [];
       const [x, y] = toScreen(committed, w.iso.labelAnchor);
-      // A piece whose middle is off screen keeps its chips: they would only pile up along the edge.
-      if (x < 0 || x > size[0] || y < 0 || y > size[1]) return [];
-      return [{ wallId: w.id, at: [x, y + (w.prism.height * committed.k) / 2] as Pt, climbs }];
+      const mid: Pt = [x, y + (w.prism.height * committed.k) / 2];
+      const pins = pinsById(wallClimbs, w.iso.pins);
+      const chips = climbs.flatMap((c) => {
+        const pin = pins.get(c.id);
+        const at = pin ? toScreen(committed, pin) : null;
+        return at && onScreen(at) ? [{ ...c, at }] : [];
+      });
+      // A cleared piece shows its check while its middle is on screen; a piece whose chips are all off screen shows nothing.
+      if (climbs.length === 0 ? !onScreen(mid) : chips.length === 0) return [];
+      return [{ wallId: w.id, at: mid, climbs: chips }];
     });
-    return spreadLeftMarks(marks, bountyMarkers.map(bountyBox), size[0]);
-  }, [tv, view, committed, turning, allWalls, byWall, tier, bands, sentIds, ownTier, bountyMarkers, size, chipsOpen, chipsOff]);
+  }, [tv, view, committed, turning, allWalls, byWall, tier, bands, sentIds, ownTier, size, chipsOpen, chipsOff]);
 
   // Section badges (the Crew Map only), after the wall tags: each sits on its own section's floor, clear of every
   // other section's walls, and gives way to a tag. The Individual Map and the TV have none.

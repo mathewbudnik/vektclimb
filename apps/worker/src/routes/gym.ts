@@ -1,6 +1,6 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
-import { buildIsoPrism, isoProject, joinSeams, snapToParts, type IsoWall, type Pt } from '@vekt/geometry';
+import { buildIsoPrism, isoProject, joinSeams, type IsoWall, type Pt } from '@vekt/geometry';
 import { SCOUT_CAP, GymSlugSchema, PadsSchema, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
 import { getAuth } from '../auth';
 import { weekOf } from '@vekt/engine';
@@ -101,18 +101,15 @@ function parseParts(w: WallRow, slug: string): GymWall['parts'] {
 }
 
 /**
- * The seed snaps pins to the wall's outer outline. A wall with parts (the Arch: two ribs between
- * end blocks) has climbs on each rib, so its pins go on the part nearest each climb's raw pin.
- * Pins stay encoded at half height, like every wall's; the map raises a rib's mark to its face.
+ * Each climb's pin is where Plastic places it on the gym map (pin_x, pin_y), never snapped to the wall, so the map
+ * keeps Plastic's arrangement. Built from the live climbs on every read: pins[i] is the wall's climb i in
+ * spatial_index order, as the map pairs them, and a synced climb has its pin at once. Encoded at half height.
  */
-function pinsOnParts(iso: IsoWall, parts: NonNullable<GymWall['parts']>, climbs: ClimbRow[]): IsoWall {
-  const pins = [...iso.pins];
-  for (const c of climbs) {
-    if (c.spatial_index < 0 || c.spatial_index >= pins.length) continue;
-    const [x, y] = snapToParts([c.pin_x, c.pin_y], parts);
-    const [sx, sy] = isoProject([x, y, WALL_HEIGHT / 2]);
-    pins[c.spatial_index] = [Math.round(sx * 10) / 10 + 0, Math.round(sy * 10) / 10 + 0];
-  }
+function livePins(iso: IsoWall, climbs: ClimbRow[]): IsoWall {
+  const pins = climbs.map((c): Pt => {
+    const [sx, sy] = isoProject([c.pin_x, c.pin_y, WALL_HEIGHT / 2]);
+    return [Math.round(sx * 10) / 10 + 0, Math.round(sy * 10) / 10 + 0];
+  });
   return { ...iso, pins };
 }
 
@@ -257,7 +254,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
       labelAt: w.label_at_json ? (JSON.parse(w.label_at_json) as Pt) : null,
       zone: parseZone(w, gym.slug),
       parts,
-      iso: parts ? pinsOnParts(iso, parts, climbRows.results.filter((c) => c.wall_id === w.id)) : iso,
+      iso: livePins(iso, climbRows.results.filter((c) => c.wall_id === w.id)),
       prism: buildIsoPrism(polyline, WALL_HEIGHT),
       setId: w.set_id,
       setStatus: w.status ?? 'stripped',

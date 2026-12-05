@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GymClimb, GymPayload } from '@vekt/shared';
-import { spreadLeftMarks, type LeftMark } from './ClimbsLeft';
-import { leftClimbs } from './leftClimbs';
-import type { Box } from './model';
+import { leftClimbs, pinsById } from './leftClimbs';
+import type { Pt } from './model';
 
 const bands: GymPayload['gym']['config']['tierBands'] = [
   { tier: 'BASE', min: 0, max: 2 },
@@ -43,34 +42,22 @@ describe('leftClimbs', () => {
   });
 });
 
-describe('spreadLeftMarks', () => {
-  const mark = (wallId: string, x: number, y: number, n: number): LeftMark => ({ wallId, at: [x, y], climbs: Array.from({ length: n }, (_, i) => ({ id: `${wallId}${i}`, grade: 'V1', hex: '#000000' })) });
-  const boxOf = (m: LeftMark): Box => {
-    const n = m.climbs.length;
-    const cols = n <= 3 ? n : n === 4 ? 2 : 3;
-    const rows = Math.ceil(n / cols);
-    const w = cols * 21 + (cols - 1) * 1.5;
-    const h = rows * 13 + (rows - 1) * 1.5;
-    return [m.at[0] - w / 2, m.at[1] - h / 2, m.at[0] + w / 2, m.at[1] + h / 2];
-  };
-  const touch = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-
-  it('leaves a lone block where its piece is', () => {
-    expect(spreadLeftMarks([mark('a', 200, 300, 2)], [], 390)[0]!.at).toEqual([200, 300]);
+describe('pinsById', () => {
+  it('gives each chip its own climb\'s spot, whatever order the bracket and sort leave the chips in', () => {
+    // Spatial order (the order the wall's pins come in) differs from the chip order (easiest first).
+    const wall = [climb('c4', 4, 0), climb('b1', 1, 1), climb('c3b', 3, 2), climb('c3', 3, 3)];
+    const pins: Pt[] = [[10, 0], [20, 0], [30, 0], [40, 0]];
+    const at = pinsById(wall, pins);
+    expect(leftClimbs(wall, 'CORE', bands, undefined, false)!.map((c) => [c.id, at.get(c.id)])).toEqual([
+      ['c3b', [30, 0]],
+      ['c3', [40, 0]],
+      ['c4', [10, 0]],
+    ]);
   });
 
-  it('moves a block off another block and off a bounty badge', () => {
-    const badge: Box = [189, 289, 211, 311];
-    const out = spreadLeftMarks([mark('a', 200, 300, 3), mark('b', 205, 302, 3)], [badge], 390);
-    const [a, b] = out.map(boxOf);
-    expect(touch(a!, b!)).toBe(false);
-    expect(touch(a!, badge)).toBe(false);
-    expect(touch(b!, badge)).toBe(false);
-  });
-
-  it('keeps a block at the screen edge on screen', () => {
-    const [left, right] = spreadLeftMarks([mark('a', 2, 300, 3), mark('b', 388, 500, 3)], [], 390).map(boxOf);
-    expect(left![0]).toBeGreaterThanOrEqual(0);
-    expect(right![2]).toBeLessThanOrEqual(390);
+  it('leaves out a climb with no pin rather than borrowing another\'s', () => {
+    const at = pinsById([climb('a', 1, 0), climb('b', 1, 1)], [[5, 5]]);
+    expect(at.get('a')).toEqual([5, 5]);
+    expect(at.has('b')).toBe(false);
   });
 });
