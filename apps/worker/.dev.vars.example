@@ -5,3 +5,6 @@ OWNER_EMAILS=
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=
+# The Plastic login the set sync reads with (read-only). Paste the real value into .dev.vars or set it as a worker
+# secret, never here. Unset turns the sync off.
+PLASTIC_REFRESH_TOKEN=

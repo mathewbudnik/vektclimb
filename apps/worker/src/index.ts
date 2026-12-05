@@ -26,6 +26,8 @@ import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
 import { lockDueScouts } from './scout';
+import { adminSyncRoutes } from './routes/sync';
+import { SYNC_CRON, syncTurn } from './sync/scheduled';
 
 export type Env = {
   DB: D1Database;
@@ -48,6 +50,8 @@ export type Env = {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** The Plastic login the set sync reads with. A server secret, never in the repo. Unset turns the sync off. */
+  PLASTIC_REFRESH_TOKEN?: string;
 };
 
 export { GymRoom };
@@ -74,6 +78,7 @@ app.route('/api/blocks', blockRoutes);
 app.route('/api/push', pushRoutes);
 app.route('/api/reports', reportRoutes);
 app.route('/api/admin/reports', adminReportRoutes);
+app.route('/api/admin/sync', adminSyncRoutes);
 app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
 
@@ -86,7 +91,16 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) =>
 
 // Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), lock scouted climbs
 // that timed out, then purge accounts deleted more than 30 days ago.
+// A second trigger (SYNC_CRON) reads Plastic for set changes, apart from the rest so neither can hold the other up.
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
+  if (controller.cron === SYNC_CRON) {
+    try {
+      await syncTurn(env, controller.scheduledTime);
+    } catch (err) {
+      console.error('plastic sync turn failed', err); // the gym's next turn retries
+    }
+    return;
+  }
   const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
   for (const g of results) {
     const room = env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug));
