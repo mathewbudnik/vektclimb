@@ -5,7 +5,7 @@ Last updated: 2026-12-05.
 
 ## Live now
 
-vektclimb.com runs `main` at `3633bd8` (worker version `792f2d88`).
+vektclimb.com runs `main` at `32840be` (worker version `806be61c`).
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
