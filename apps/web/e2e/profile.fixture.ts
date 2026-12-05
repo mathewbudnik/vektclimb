@@ -28,6 +28,8 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 /** Mocks /api/me and GET /api/me/profile. `me` null = signed out; a number = that HTTP error. */
 export async function mockProfile(page: Page, me: typeof ME | null | number, profile: Profile | number = PROGRESS) {
+  // The app asks for the check-in when a signed-in climber opens it; unanswered, the preview server logs a 502.
+  await page.route('**/api/checkin*', (r) => r.fulfill(json({ state: 'not_at_gym', day: '2026-12-04' })));
   await page.route('**/api/me?gym=*', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/me/profile', (r) => r.fulfill(typeof profile === 'number' ? json({ error: 'boom' }, profile) : json(profile)));
 }

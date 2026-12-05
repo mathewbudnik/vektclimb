@@ -528,7 +528,8 @@ test.describe('Log from anywhere', () => {
     await chips.nth(1).click();
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     const moment = page.locator('[data-tick-moment]');
-    await expect(moment.locator('[data-tick-take]')).toHaveText('You took Hummingbird 12 from Pebble (game character)', { timeout: 6000 });
+    await expect(moment.locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Taken', { timeout: 6000 });
+    await expect(moment.locator('[data-tick-take] [data-tick-detail]')).toHaveText('from Pebble (game character)');
     expect(errors).toEqual([]);
   });
 
