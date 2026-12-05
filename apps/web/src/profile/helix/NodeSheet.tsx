@@ -1,10 +1,7 @@
 // Depth 3 NodeSheet, modelled on Strava's segment page with VEKT skill-system progression:
 // Rank I/II/Mastered badge, 5 discrete send-segments, V0-V10+ grade pyramid,
 // Goes with (linked styles), Your climbs, and Next milestone.
-import type { StyleId } from '@vekt/shared/styles';
-import { Link } from '@tanstack/react-router';
 import { Icon } from '../../design/icons';
-import { STYLE_BLURB } from './blurbs';
 import {
   GRADE_FROM,
   GRADE_TO,
@@ -125,8 +122,6 @@ export function NodeSheet({
               </span>
             </p>
 
-            <p className="mt-1.5 text-[15px] leading-[1.4]">{STYLE_BLURB[node.id as StyleId]}</p>
-
             {/* 5 discrete send-segments toward next level */}
             {lvl > 0 && lvl < 10 && (
               <div className="mt-2.5 flex items-center gap-2">
@@ -157,23 +152,16 @@ export function NodeSheet({
           </button>
         </header>
 
-        {!empty && (
         <div className="flex gap-3 border-y border-hair py-3">
           <Stat label="Total sends" value={String(node.sends)} />
           <Stat label="Flash rate" value={percent(node.flashRate)} icon={node.flashRate == null ? undefined : 'flash'} />
           <Stat label="Hardest" value={gradeLabel(node.hardest)} />
         </div>
-        )}
 
         {empty ? (
-          <div className="flex flex-col items-start gap-3">
-            <p className="text-[15px] leading-[1.4] text-fg-muted">
-              Not lit yet. Send a {node.name.toLowerCase()} climb and scout its style.
-            </p>
-            <Link to="/" className="vekt-press inline-flex min-h-11 items-center rounded-full bg-indigo px-5 text-[15px] font-semibold text-white">
-              Find a climb
-            </Link>
-          </div>
+          <p className="text-[15px] leading-[1.4] text-fg-muted">
+            No sends logged with {node.name.toLowerCase()} yet. Log a boulder carrying this tag to unlock Rank I.
+          </p>
         ) : (
           <>
             {node.pyramid.some((n) => n > 0) && (

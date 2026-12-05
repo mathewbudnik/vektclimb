@@ -182,15 +182,6 @@ export function buildChamferedRibbonData(
   };
 }
 
-/** Rung gaps between the middle of the Inspect stage and its first or last grade. */
-const INSPECT_HALF_RUNGS = 2.25;
-const INSPECT_LOW = yAtT(rungHeightT(INSPECT_HALF_RUNGS));
-const INSPECT_HIGH = yAtT(rungHeightT(RUNG_COUNT - 1 - INSPECT_HALF_RUNGS));
-/** World units the Inspect camera moves per unit of panY. */
-export const inspectPanRatio = (INSPECT_HIGH - INSPECT_LOW) / (rungY(RUNG_COUNT - 1) - rungY(0));
-/** Camera height for an Inspect panY: V0 to V8+ maps onto a shorter range, so the stage never shows empty space past the ends. */
-export const inspectCameraY = (panY: number): number => INSPECT_LOW + (panY - rungY(0)) * inspectPanRatio;
-
 /** Given an inspect panY and strand yaw, return the closest rung index (0..9). */
 export function rungClosestToY(y: number): number {
   let best = 0;

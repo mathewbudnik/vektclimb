@@ -16,29 +16,25 @@ export const PILLAR_TITLE: Record<PillarId, string> = {
   movement: 'Movement',
 };
 
-/** Strand colours: VEKT's own indigo, coral and citron, as the tab icons use them. Coral here is the Holds strand, not a rival. */
+/**
+ * Strand colours blend with VEKT Indigo (#6F00FF) and avoid red:
+ * - Terrain: cobalt (#3D7BFF)
+ * - Holds: teal (#19B5A5)
+ * - Movement: amber (#F2A541)
+ * Indigo is the only colour for lit and mastered states, so it stays the strongest thing on screen.
+ */
 export const PILLAR_COLOR: Record<PillarId, string> = {
-  terrain: 'var(--vk-mid)',
-  holds: 'var(--vk-rival)',
-  movement: 'var(--vk-spark)',
+  terrain: '#3D7BFF',
+  holds: '#19B5A5',
+  movement: '#F2A541',
 };
 
-/** The same colours as hex for three.js, which cannot read CSS variables. Keep in step with styles/index.css. */
-export function pillarHex(theme: ThemeName): Record<PillarId, string> {
-  return theme === 'dark'
-    ? { terrain: '#9D4DFF', holds: '#FF6B7B', movement: '#E5D849' }
-    : { terrain: '#6F00FF', holds: '#F15060', movement: '#E5D849' };
-}
-
-/** Flat shadow tones per pillar for the stepped tube shading. */
+/** Flat shadow tones per pillar for the stepped tube shading (never muddy black). */
 export const PILLAR_SHADE: Record<PillarId, string> = {
-  terrain: '#5A00D1',
-  holds: '#C93A4A',
-  movement: '#C4B52E',
+  terrain: '#366CE0',
+  holds: '#169F91',
+  movement: '#D59139',
 };
-
-/** Aubergine facet edge round every strand and ring; on the dark canvas it melts into the ground. */
-export const HELIX_EDGE = '#171326';
 
 export const PILLAR_UI_COLOR: Record<PillarId, string> = PILLAR_COLOR;
 
@@ -246,13 +242,6 @@ export function linkedNodesFor(m: HelixMastery, nodeId: string): Array<{ edgeId:
   );
 }
 
-/** The style to go for next: the lowest one not lit yet, else the one furthest from mastered. Null once all are mastered. */
-export function nextStyle(m: HelixMastery, pillar: PillarId | null): StyleNode | null {
-  const open = m.nodes.filter((n) => (pillar == null || n.pillar === pillar) && nodeState(n) !== 'mastered');
-  const locked = open.filter((n) => nodeState(n) === 'locked').sort((a, b) => a.rung - b.rung);
-  return locked[0] ?? open.sort((a, b) => a.mastery - b.mastery)[0] ?? null;
-}
-
 /** Edges between styles, lit when both ends have at least one send. */
 export function deriveEdges(nodes: readonly StyleNode[]): StyleEdge[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -270,6 +259,9 @@ export const RUNG_T_SPAN = 0.88;
 /** Normalized helix height (0..1) of a rung. */
 export const rungHeightT = (rung: number): number => RUNG_T_PAD + (rung / (RUNG_COUNT - 1)) * RUNG_T_SPAN;
 
+/** Day one shows only the first rungs as a short dashed wireframe, so the helix looks compact and ready to grow. */
+export const EMPTY_VISIBLE_RUNGS = 3;
+
 export type HelixMetrics = {
   totalSends: number;
   overallLevel: number;
@@ -277,8 +269,10 @@ export type HelixMetrics = {
   reachRung: number | null;
   /** 0..1 height of the solid strands. The helix is as tall as the grades you send. */
   solidHeight: number;
-  /** 0..1 height of the unlit strands above the solid part: the whole helix, so a new climber sees what there is to light. */
+  /** 0..1 height of the faint dashed wireframe above the solid part. Short on day one. */
   wireHeight: number;
+  /** Rungs drawn in 3D and listed in Inspect. All 10 once you have a send. */
+  visibleRungs: number;
   pillarSends: Record<PillarId, number>;
   pillarShare: Record<PillarId, number>;
   /** Tube radius per pillar, log-scaled by send volume and clamped so an empty strand stays a thin visible line. */
@@ -347,7 +341,8 @@ export function helixMetrics(m: HelixMastery): HelixMetrics {
   if (reachRung != null && m.hardestGrade != null) reachRung = Math.max(0, Math.min(RUNG_COUNT - 1, m.hardestGrade));
   const empty = totalSends === 0 || reachRung == null;
   const solidHeight = reachRung == null || empty ? 0 : solidHeightForRung(reachRung);
-  const wireHeight = 1;
+  const visibleRungs = empty ? EMPTY_VISIBLE_RUNGS : RUNG_COUNT;
+  const wireHeight = empty ? solidHeightForRung(EMPTY_VISIBLE_RUNGS - 1) : 1;
 
   const overallLevel = totalSends === 0 ? 1 : 1 + Math.floor(totalSends / 14);
   const litEdgeCount = m.edges.filter((e) => e.lit).length;
@@ -364,6 +359,7 @@ export function helixMetrics(m: HelixMastery): HelixMetrics {
     reachRung,
     solidHeight,
     wireHeight,
+    visibleRungs,
     pillarSends,
     pillarShare,
     strandRadius,

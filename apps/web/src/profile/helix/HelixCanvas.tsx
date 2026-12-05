@@ -1,12 +1,12 @@
 // Lazy-loaded Three.js / React Three Fiber 3D scene for the Mastery Helix.
-// - Strand colours are VEKT's palette: Terrain indigo, Holds lavender, Movement citron.
-//   Indigo (#6F00FF) also marks lit and mastered nodes and links.
-// - Height is the grades you send (solid up to your hardest grade, a thin tint of the pillar colour above);
+// - Flat strand colours that blend with Indigo: Terrain cobalt, Holds teal, Movement amber.
+//   Indigo (#6F00FF) is the only colour for lit and mastered nodes and links.
+// - Height is the grades you send (solid up to your hardest grade, dashed wireframe above);
 //   thickness is send volume per pillar.
 // - Non-muddy stepped dual-rail shader (shades toward a flat tone + paper highlight, never black mud)
 // - 5-segment send progress rings + solid Indigo checkmark medallions on Mastered nodes.
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import {
   HELIX_RADIUS,
@@ -15,8 +15,6 @@ import {
   buildChamferedRibbonData,
   edgeArcPoints,
   frontFacingRung,
-  inspectCameraY,
-  inspectPanRatio,
   nodePosition,
   rungClosestToY,
   rungT,
@@ -27,8 +25,10 @@ import {
 } from './geometry';
 import {
   HELIX_INDIGO,
+  PILLAR_COLOR,
   PILLAR_IDS,
   PILLAR_SHADE,
+  EMPTY_VISIBLE_RUNGS,
   RUNG_COUNT,
   SENDS_PER_LEVEL,
   helixMetrics,
@@ -49,7 +49,7 @@ export type ProjectionFrame = {
   width: number;
   height: number;
   /** Screen y of each rung (length RUNG_COUNT), level with the node its grade tick follows: the spotlit pillar's
-   *  style, else the rung's style nearest the camera. */
+   *  style, else the rung's style nearest the camera. Only the flat renderer fills it. */
   rungYs?: number[];
 };
 
@@ -61,19 +61,14 @@ type Props = {
   onRungFocus: (rung: number) => void;
   /** False while the stage is off screen or the tab is hidden: the render loop stops. */
   active?: boolean;
-  /** The overlay: inside the drawing, so a drag that starts on a label still turns the helix. */
-  children?: ReactNode;
 };
 
 const AUTO_SPIN_RAD_PER_SEC = 0.2;
 const TAP_SLOP_PX = 6;
 const PITCH_MAX = 1.18;
 const DIM_GRAY = '#D4D1C8';
-/** Inspect camera distance: far enough that the strands clear a phone's sides. */
-const INSPECT_Z = 6.2;
-/** Orbit camera distance: the whole canted helix stays inside the stage. */
-const ORBIT_Z = 10;
-const FOV = 38;
+/** Depth of the camera pull-in for the compact day-one helix. */
+const EMPTY_ZOOM_Z = 6.2;
 const DIM_SHADE = '#B8B5AC';
 
 const RAIL_VERTEX_SHADER = /* glsl */ `
@@ -150,6 +145,23 @@ function buildTube(pts: [number, number, number][], radius: number, tubularSegme
   return new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
 }
 
+function buildDashedStrand(pillar: PillarId, t0: number, t1: number, dashes = 46): THREE.BufferGeometry {
+  const positions: number[] = [];
+  if (t1 <= t0 + 0.005) return new THREE.BufferGeometry();
+  const span = t1 - t0;
+  for (let i = 0; i < dashes; i++) {
+    const a = t0 + (span * i) / dashes;
+    const b = t0 + (span * (i + 0.52)) / dashes;
+    if (b > t1) break;
+    const p1 = strandPoint(pillar, a);
+    const p2 = strandPoint(pillar, b);
+    positions.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geo;
+}
+
 function buildInnerChord(pillar: PillarId, t0: number, t1: number): THREE.BufferGeometry {
   const pts = sampleStrand(pillar, t0, t1, 72);
   const positions: number[] = [];
@@ -195,9 +207,6 @@ function angleDiff(target: number, current: number): number {
   return Math.atan2(Math.sin(target - current), Math.cos(target - current));
 }
 
-/** Scratch for the per-frame tick positions. */
-const rungDepth = new Float64Array(RUNG_COUNT);
-
 const SEGMENT_ARC = (Math.PI * 2) / SENDS_PER_LEVEL;
 const SEGMENT_FILL = SEGMENT_ARC * 0.72;
 
@@ -209,7 +218,7 @@ function HelixScene({
   onProject,
   onRungFocus,
 }: Props & { dragging: MutableRefObject<boolean> }) {
-  const { ink, paper, pillars } = useHelixColors();
+  const { ink, paper } = useHelixColors();
   const { camera, size, invalidate } = useThree();
   const tiltRef = useRef<THREE.Group>(null);
   const spinRef = useRef<THREE.Group>(null);
@@ -217,36 +226,31 @@ function HelixScene({
   const lastRungRef = useRef(controls.nav.focusRung);
   const tempVec = useMemo(() => new THREE.Vector3(), []);
 
-  // Unlit strands: the same colour, paled toward the tile.
-  const unlit = useMemo(() => {
-    const pale = (hex: string) => `#${new THREE.Color(hex).lerp(new THREE.Color(paper), 0.12).getHexString()}`;
-    return { terrain: pale(pillars.terrain), holds: pale(pillars.holds), movement: pale(pillars.movement) };
-  }, [pillars, paper]);
   const metrics = useMemo(() => helixMetrics(mastery), [mastery]);
   const axisGeo = useMemo(() => buildPolarAxis(metrics.wireHeight), [metrics.wireHeight]);
   // Per-frame projection output, allocated once per mastery and mutated every frame.
   const projectedFrame = useMemo<ProjectionFrame>(() => {
     const nodes: Record<string, ProjectedNode> = {};
     for (const n of mastery.nodes) nodes[n.id] = { id: n.id, x: 0, y: 0, frontness: 0, inView: false };
-    return { nodes, frontRung: 0, width: 0, height: 0, rungYs: new Array<number>(RUNG_COUNT).fill(0) };
+    return { nodes, frontRung: 0, width: 0, height: 0 };
   }, [mastery.nodes]);
   const rungRings = useMemo(
     () =>
-      Array.from({ length: RUNG_COUNT }, (_, r) => ({
+      Array.from({ length: metrics.visibleRungs }, (_, r) => ({
         rung: r,
         subtle: buildRungRing(r, true),
         active: buildRungRing(r, false),
       })),
-    [],
+    [metrics.visibleRungs],
   );
 
   const railMaterials = useMemo(
     () => ({
-      terrain: createRailMaterial(pillars.terrain, PILLAR_SHADE.terrain, ink, paper),
-      holds: createRailMaterial(pillars.holds, PILLAR_SHADE.holds, ink, paper),
-      movement: createRailMaterial(pillars.movement, PILLAR_SHADE.movement, ink, paper),
+      terrain: createRailMaterial(PILLAR_COLOR.terrain, PILLAR_SHADE.terrain, ink, paper),
+      holds: createRailMaterial(PILLAR_COLOR.holds, PILLAR_SHADE.holds, ink, paper),
+      movement: createRailMaterial(PILLAR_COLOR.movement, PILLAR_SHADE.movement, ink, paper),
     }),
-    [ink, paper, pillars],
+    [ink, paper],
   );
 
   // Shared 3D node progression geometries (5-segment arcs + Indigo completion seal + checkmark)
@@ -299,18 +303,13 @@ function HelixScene({
         chordGeo = buildInnerChord(pillar, 0, solidEnd);
       }
 
-      let unlitGeo: THREE.BufferGeometry | null = null;
-      let unlitEdgeGeo: THREE.EdgesGeometry | null = null;
-      if (solidEnd < wireEnd - 0.005) {
-        const data = buildChamferedRibbonData(pillar, solidEnd, wireEnd, 0.022, 0.046, 88);
-        unlitGeo = new THREE.BufferGeometry();
-        unlitGeo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
-        unlitGeo.setIndex(new THREE.BufferAttribute(data.indices, 1));
-        unlitEdgeGeo = new THREE.EdgesGeometry(unlitGeo, 30);
-      }
+      const dashGeo =
+        solidEnd < wireEnd - 0.005
+          ? buildDashedStrand(pillar, solidEnd, wireEnd, Math.max(10, Math.round((wireEnd - solidEnd) * 58)))
+          : null;
 
       const strutPositions: number[] = [];
-      for (let rung = 0; rung < RUNG_COUNT; rung++) {
+      for (let rung = 0; rung < metrics.visibleRungs; rung++) {
         const outer = strandPoint(pillar, rungT(rung), HELIX_RADIUS);
         const inner = nodePosition(pillar, rung);
         strutPositions.push(outer[0], outer[1], outer[2], inner[0], inner[1], inner[2]);
@@ -318,7 +317,7 @@ function HelixScene({
       const strutGeo = new THREE.BufferGeometry();
       strutGeo.setAttribute('position', new THREE.Float32BufferAttribute(strutPositions, 3));
 
-      return { pillar, solidGeo, edgeGeo, chordGeo, unlitGeo, unlitEdgeGeo, strutGeo };
+      return { pillar, solidGeo, edgeGeo, chordGeo, dashGeo, strutGeo };
     });
   }, [metrics]);
 
@@ -328,8 +327,7 @@ function HelixScene({
         s.solidGeo?.dispose();
         s.edgeGeo?.dispose();
         s.chordGeo?.dispose();
-        s.unlitGeo?.dispose();
-        s.unlitEdgeGeo?.dispose();
+        s.dashGeo?.dispose();
         s.strutGeo.dispose();
       }
     };
@@ -400,12 +398,12 @@ function HelixScene({
       const dimmed = Boolean(selectedNodeId) || (isPillarSpotlight && !isFocused);
       mat.uniforms.uDimmed!.value = dimmed ? 1 : 0;
       mat.uniforms.uOpacity!.value = dimmed ? 0.22 : 1;
-      mat.uniforms.uColor!.value.set(dimmed ? DIM_GRAY : pillars[p]);
+      mat.uniforms.uColor!.value.set(dimmed ? DIM_GRAY : PILLAR_COLOR[p]);
       mat.uniforms.uShade!.value.set(dimmed ? DIM_SHADE : PILLAR_SHADE[p]);
       mat.transparent = dimmed;
       mat.needsUpdate = true;
     }
-  }, [railMaterials, focusPillar, selectedNodeId, pillars]);
+  }, [railMaterials, focusPillar, selectedNodeId]);
 
   useEffect(() => {
     if (reduced) introProgress.current = 1;
@@ -450,9 +448,7 @@ function HelixScene({
       }
     }
 
-    // Upright once you are reading grades off it; the globe cant is for the orbit view.
-    const cant = nav.depth === 'orbit' ? GLOBE_CANT_Z : 0;
-    tilt.rotation.set(pitch.current, 0, reduced ? cant : tilt.rotation.z + (cant - tilt.rotation.z) * Math.min(1, dt * 8));
+    tilt.rotation.set(pitch.current, 0, GLOBE_CANT_Z);
     spin.rotation.y = yaw.current;
 
     if (targetPanY.current != null && !dragging.current) {
@@ -466,17 +462,25 @@ function HelixScene({
     }
 
     const narrow = size.height > 0 && size.width / size.height < 0.85;
+    const dayOne = metrics.totalSends === 0;
+    const orbitY = dayOne ? (HELIX_Y_MIN + yAtT(metrics.wireHeight)) / 2 : -0.22;
+    const desiredY = nav.depth === 'orbit' ? orbitY : nav.depth === 'node' ? panY.current - 0.65 : panY.current;
     const desiredZ =
       nav.depth === 'orbit'
-        ? ORBIT_Z
+        ? dayOne
+          ? narrow
+            ? EMPTY_ZOOM_Z + 0.8
+            : EMPTY_ZOOM_Z
+          : narrow
+            ? 9.8
+            : 9.1
         : nav.depth === 'node'
           ? narrow
             ? 5.2
             : 4.2
-          : INSPECT_Z;
-    // Node lifts the picked style into the strip the sheet leaves open (the flat helix does the same).
-    const nodeLift = 0.72 * desiredZ * Math.tan((FOV * Math.PI) / 360);
-    const desiredY = nav.depth === 'orbit' ? -0.22 : nav.depth === 'node' ? panY.current - nodeLift : inspectCameraY(panY.current);
+          : narrow
+            ? 5.6
+            : 4.6;
 
     if (reduced) {
       camera.position.set(0, desiredY, desiredZ);
@@ -490,8 +494,7 @@ function HelixScene({
     camera.updateMatrixWorld(true);
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
 
-    // Not while easing to a picked grade: the grades passed on the way would replace the pick.
-    if (nav.depth === 'inspect' && targetPanY.current == null) {
+    if (nav.depth === 'inspect') {
       const nearest = rungClosestToY(panY.current);
       if (nearest !== lastRungRef.current) {
         lastRungRef.current = nearest;
@@ -501,8 +504,6 @@ function HelixScene({
 
     tilt.updateMatrixWorld(true);
     const projected = projectedFrame.nodes;
-    const rungYs = projectedFrame.rungYs!;
-    rungDepth.fill(-Infinity);
     for (const n of mastery.nodes) {
       const pos = nodePositions.get(n.id)!;
       tempVec.set(pos[0], pos[1], pos[2]);
@@ -517,12 +518,6 @@ function HelixScene({
       slot.y = sy;
       slot.frontness = worldZ / HELIX_RADIUS;
       slot.inView = inView;
-      // Grade ticks sit level with the spotlit pillar's style, else the one nearest the camera.
-      const depth = focusPillar ? (n.pillar === focusPillar ? 1 : -1) : worldZ;
-      if (depth > rungDepth[n.rung]!) {
-        rungDepth[n.rung] = depth;
-        rungYs[n.rung] = sy;
-      }
     }
 
     projectedFrame.frontRung = frontFacingRung(yaw.current);
@@ -582,14 +577,9 @@ function HelixScene({
                   <lineBasicMaterial color={ink} transparent opacity={dimmed ? 0.05 : 0.16} />
                 </lineSegments>
               )}
-              {s.unlitGeo && (
-                <mesh geometry={s.unlitGeo}>
-                  <meshBasicMaterial color={unlit[s.pillar]} transparent={dimmed} opacity={dimmed ? 0.3 : 1} />
-                </mesh>
-              )}
-              {s.unlitEdgeGeo && (
-                <lineSegments geometry={s.unlitEdgeGeo}>
-                  <lineBasicMaterial color={ink} transparent opacity={dimmed ? 0.04 : 0.14} />
+              {s.dashGeo && (
+                <lineSegments geometry={s.dashGeo}>
+                  <lineBasicMaterial color={ink} transparent opacity={dimmed ? 0.08 : 0.28} />
                 </lineSegments>
               )}
               <lineSegments geometry={s.strutGeo}>
@@ -603,6 +593,7 @@ function HelixScene({
         {edgeAssets.map((ea) => {
           if (!ea) return null;
           const { edge, pillarA, pillarB, lineGeo, tubeGeo } = ea;
+          if (metrics.visibleRungs < RUNG_COUNT) return null;
           const touchesNode = selectedNodeId != null && (edge.a === selectedNodeId || edge.b === selectedNodeId);
           const touchesPillar = focusPillar != null && (pillarA === focusPillar || pillarB === focusPillar);
 
@@ -649,6 +640,7 @@ function HelixScene({
 
         {/* 30 style nodes: Locked -> 5-segment Rank I/II -> Indigo completion checkmark seal */}
         {mastery.nodes.map((node) => {
+          if (node.rung >= metrics.visibleRungs) return null;
           const pos = nodePositions.get(node.id)!;
           const st = nodeState(node);
           const lvl = nodeLevel(node);
@@ -673,8 +665,8 @@ function HelixScene({
                 </mesh>
               ) : st === 'locked' ? (
                 <mesh>
-                  <octahedronGeometry args={[0.055, 0]} />
-                  <meshBasicMaterial color={pillars[node.pillar]} />
+                  <octahedronGeometry args={[0.045, 0]} />
+                  <meshBasicMaterial color={ink} wireframe transparent opacity={0.24} />
                 </mesh>
               ) : st === 'mastered' ? (
                 /* Completed / Mastered (L8-10): solid Indigo octagonal seal + crisp paper 3D checkmark */
@@ -745,7 +737,7 @@ function HelixScene({
   );
 }
 
-export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus, active = true, children }: Props) {
+export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus, active = true }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   // Set from <Canvas onCreated>: with frameloop="demand" a drag or wheel must request its own frame.
@@ -759,18 +751,15 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
     pitch0: number;
     panY0: number;
   } | null>(null);
-  /** True from the start of a drag until the next press: the click it ends with must not open a style. */
-  const draggedRef = useRef(false);
   const twoFinger = useRef<{ dist: number; midY: number; panY0: number } | null>(null);
   const activePointers = useRef(new Map<number, { x: number; y: number }>());
 
   const { nav, yaw, pitch, panY, targetYaw, targetPitch, targetPanY, enterInspect, back } = controls;
-  const panBounds = useMemo(() => ({ min: rungY(0), max: rungY(RUNG_COUNT - 1) }), []);
+  const panBounds = useMemo(() => {
+    const dayOne = helixMetrics(mastery).totalSends === 0;
+    return { min: HELIX_Y_MIN + 0.4, max: dayOne ? rungY(EMPTY_VISIBLE_RUNGS - 1) : HELIX_Y_MAX - 0.4 };
+  }, [mastery]);
   const clampPan = (y: number) => Math.max(panBounds.min, Math.min(panBounds.max, y));
-  const panPerPx = () => {
-    const worldHeight = 2 * INSPECT_Z * Math.tan((FOV * Math.PI) / 360);
-    return worldHeight / (wrapRef.current?.clientHeight || 600) / inspectPanRatio;
-  };
   const inspecting = nav.depth !== 'orbit';
 
   useEffect(() => {
@@ -813,7 +802,6 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (activePointers.current.size === 1) draggedRef.current = false;
 
     if (activePointers.current.size === 2) {
       const pts = [...activePointers.current.values()];
@@ -860,7 +848,7 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
           return;
         }
         targetPanY.current = null;
-        panY.current = clampPan(twoFinger.current.panY0 + deltaMidY * panPerPx());
+        panY.current = clampPan(twoFinger.current.panY0 + deltaMidY * 0.01);
         invalidateRef.current();
       }
       return;
@@ -875,17 +863,10 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
     if (g.moved > TAP_SLOP_PX) {
       if (!dragging.current) capturePointer(e);
       dragging.current = true;
-      draggedRef.current = true;
       targetYaw.current = null;
       targetPitch.current = null;
       yaw.current = g.yaw0 + dx * 0.0085;
-      if (nav.depth === 'orbit') {
-        pitch.current = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, g.pitch0 + dy * 0.007));
-      } else if (nav.depth === 'inspect') {
-        // Inspect moves up and down the grades under the finger, as the flat helix does; it never tips over.
-        targetPanY.current = null;
-        panY.current = clampPan(g.panY0 + dy * panPerPx());
-      }
+      pitch.current = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, g.pitch0 + dy * 0.007));
       invalidateRef.current();
     }
   };
@@ -905,18 +886,10 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
     }
   };
 
-  const swallowDragClick = (e: React.MouseEvent) => {
-    if (!draggedRef.current) return;
-    draggedRef.current = false;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
   return (
     <div
       ref={wrapRef}
       data-helix-canvas
-      onClickCapture={swallowDragClick}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -927,11 +900,9 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
       className="relative h-full w-full select-none"
     >
       <Canvas
-        // No tone mapping: it greys the palette (lavender came out as dull grey).
-        flat
         dpr={[1, 2]}
         frameloop={!active ? 'never' : reduced ? 'demand' : 'always'}
-        camera={{ position: [0, -0.22, 9.2], fov: FOV, near: 0.1, far: 40 }}
+        camera={{ position: [0, -0.22, 9.2], fov: 38, near: 0.1, far: 40 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         onCreated={({ invalidate }) => {
           invalidateRef.current = invalidate;
@@ -946,7 +917,6 @@ export function HelixCanvas({ mastery, controls, reduced, onProject, onRungFocus
           onRungFocus={onRungFocus}
         />
       </Canvas>
-      {children}
     </div>
   );
 }

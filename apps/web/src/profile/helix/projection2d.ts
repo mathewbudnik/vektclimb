@@ -1,11 +1,9 @@
 // Pure 2D projection of the triple helix, so phones can draw it in SVG without three.js.
 // Mirrors the three.js camera: rotation.y = yaw, then a tilt about X by pitch.
 import type { ProjectionFrame } from './HelixCanvas';
-import { HELIX_RADIUS, HELIX_Y_MIN, frontFacingRung, inspectCameraY, inspectPanRatio, nodePosition, rungY, strandPoint, yAtT, type Vec3 } from './geometry';
+import { HELIX_RADIUS, HELIX_Y_MIN, frontFacingRung, nodePosition, rungY, strandPoint, yAtT, type Vec3 } from './geometry';
 import { PILLAR_IDS, RUNG_COUNT, type HelixMastery, type PillarId } from './model';
 import type { HelixDepth } from './useHelixNav';
-
-export { inspectPanRatio };
 
 export type FlatView = {
   yaw: number;
@@ -25,8 +23,6 @@ export type StrandRun = { pillar: PillarId; front: boolean; solid: boolean; d: s
 
 const ORBIT_TOP = 24;
 const ORBIT_BOTTOM_MARGIN = 72;
-/** How far above the middle a picked style sits, as a share of the stage height. */
-const NODE_LIFT = 0.36;
 const VIEW_MARGIN = 24;
 const DEFAULT_STEPS = 140;
 /** Per-rung depth of the node the grade tick follows; scratch reused by every projectFrame call. */
@@ -34,9 +30,8 @@ const rungDepth = new Float64Array(RUNG_COUNT);
 const rungPicked = new Uint8Array(RUNG_COUNT);
 
 export function flatCamera(view: FlatView): FlatCamera {
-  // Narrow enough to leave room for labels; Inspect also sits left of centre, as its labels read to the right.
-  const sx = Math.min(view.width * (view.depth === 'orbit' ? 0.21 : 0.22), 150) / HELIX_RADIUS;
-  const cx = view.width * (view.depth === 'orbit' ? 0.5 : 0.41);
+  const sx = Math.min(view.width * 0.28, 150) / HELIX_RADIUS;
+  const cx = view.width / 2;
   if (view.depth === 'orbit') {
     const yLow = HELIX_Y_MIN;
     const yHigh = yAtT(view.wireHeight);
@@ -50,10 +45,8 @@ export function flatCamera(view: FlatView): FlatCamera {
     };
   }
   // About 4.5 rung gaps visible in inspect and node.
-  const sy = (view.height - 136) / (rungY(4.5) - rungY(0));
-  // Node lifts the picked style into the strip the sheet leaves open.
-  const worldCy = view.depth === 'node' ? view.panY - (view.height * NODE_LIFT) / sy : inspectCameraY(view.panY);
-  return { sx, sy, cx, cy: view.height / 2, worldCy };
+  const sy = (view.height - 96) / (rungY(4.5) - rungY(0));
+  return { sx, sy, cx, cy: view.height / 2, worldCy: view.depth === 'node' ? view.panY - 0.65 : view.panY };
 }
 
 export function projectPoint(p: Vec3, view: FlatView, cam: FlatCamera): { x: number; y: number; z: number } {
@@ -153,8 +146,7 @@ export function projectFrame(
   // near styles down and far ones up, so ticks follow a real node to sit level with its label.
   const rungYs = (out.rungYs ??= new Array<number>(RUNG_COUNT).fill(0));
   for (let r = 0; r < RUNG_COUNT; r++) {
-    // Orbit turns on its own, so its ticks hold still on the axis.
-    const z1 = rungPicked[r] && view.depth !== 'orbit' ? rungDepth[r]! : 0;
+    const z1 = rungPicked[r] ? rungDepth[r]! : 0;
     rungYs[r] = cam.cy - (rungY(r) * cosPitch - z1 * sinPitch - cam.worldCy) * cam.sy;
   }
   out.frontRung = frontFacingRung(view.yaw);

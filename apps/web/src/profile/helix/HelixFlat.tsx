@@ -1,21 +1,21 @@
 // Light SVG helix for phones (<1024 px): the same nav refs and ProjectionFrame seam as HelixCanvas,
 // drawn with a 2D projection instead of three.js. Motion is one rAF loop writing attributes via refs,
 // so React never re-renders per frame and no CSS or WAAPI animation runs.
-import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import type { ProjectionFrame } from './HelixCanvas';
-import { edgeArcPoints, frontFacingRung, inspectPanRatio, nodePosition, rungClosestToY, rungY, type Vec3 } from './geometry';
+import { HELIX_Y_MAX, HELIX_Y_MIN, edgeArcPoints, frontFacingRung, nodePosition, rungClosestToY, rungY, type Vec3 } from './geometry';
 import {
-  HELIX_EDGE,
+  EMPTY_VISIBLE_RUNGS,
   HELIX_INDIGO,
   PILLAR_COLOR,
-  RUNG_COUNT,
+  PILLAR_SHADE,
   helixMetrics,
   nodeState,
   type HelixMastery,
   type StyleNode,
 } from './model';
 import { flatCamera, projectFrame, projectPoint, strandRuns, type FlatCamera, type FlatView, type StrandRun } from './projection2d';
-import { DEFAULT_PITCH, startRung, type HelixNavControls } from './useHelixNav';
+import { DEFAULT_PITCH, type HelixNavControls } from './useHelixNav';
 
 type Props = {
   mastery: HelixMastery;
@@ -23,8 +23,6 @@ type Props = {
   reduced: boolean;
   onProject: (f: ProjectionFrame) => void;
   onRungFocus: (rung: number) => void;
-  /** The overlay: inside the drawing, so a drag that starts on a label still turns the helix. */
-  children?: ReactNode;
 };
 
 // Same feel as HelixCanvas (not exported there, and a value import would pull three.js into this chunk).
@@ -36,7 +34,7 @@ const WHEEL_PAN_PER_DELTA = -0.004;
 const RUN_POOL = 24;
 const POOL_SLOTS = Array.from({ length: RUN_POOL }, (_, i) => i);
 /** Inspect and Node: strands outside the spotlit pillar, and links in Inspect, step back this far. */
-const DIM_STRAND_OPACITY = 0.22;
+const DIM_STRAND_OPACITY = 0.18;
 const INSPECT_LINK_OPACITY = 0.16;
 const NODE_LINK_OPACITY = 0.6;
 const ORBIT_LINK_OPACITY = 0.4;
@@ -46,13 +44,14 @@ const angleDiff = (target: number, current: number): number =>
 
 type StrandStyle = { stroke: string; width: number; opacity: number };
 
-const mix = (color: string, pct: number, into = 'var(--bg)') => `color-mix(in srgb, ${color} ${pct}%, ${into})`;
-
-/** Lit strands are thick and full colour; unlit ones are thinner and a little paler. The back of the helix recedes. */
-function strandStyle(run: StrandRun): StrandStyle {
-  const color = PILLAR_COLOR[run.pillar];
-  if (run.solid) return run.front ? { stroke: color, width: 10, opacity: 1 } : { stroke: mix(color, 70), width: 7, opacity: 1 };
-  return run.front ? { stroke: mix(color, 82, 'var(--tile)'), width: 6, opacity: 1 } : { stroke: mix(color, 45), width: 4, opacity: 1 };
+function strandStyle(run: StrandRun, dayOne: boolean): StrandStyle {
+  if (run.solid) {
+    return run.front
+      ? { stroke: PILLAR_COLOR[run.pillar], width: 6, opacity: 1 }
+      : { stroke: PILLAR_SHADE[run.pillar], width: 4, opacity: 0.45 };
+  }
+  if (dayOne) return { stroke: PILLAR_COLOR[run.pillar], width: run.front ? 3 : 2, opacity: 0.5 };
+  return run.front ? { stroke: 'var(--hair-strong)', width: 2, opacity: 1 } : { stroke: 'var(--hair-strong)', width: 1.5, opacity: 0.6 };
 }
 
 /** Eases yaw/pitch/panY toward their targets like HelixScene's useFrame. Returns true while a target is pending. */
@@ -98,31 +97,28 @@ function NodeMark({ node, dayOne }: { node: StyleNode; dayOne: boolean }) {
   if (state === 'mastered') {
     return (
       <>
-        <circle r={7.5} fill={HELIX_INDIGO} stroke="#fff" strokeWidth={1.5} />
+        <circle r={7} fill={HELIX_INDIGO} />
         <path d="M-3.2 0.2 L-1 2.4 L3.2 -2" fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
       </>
     );
   }
-  if (state === 'progress') return <circle r={5.5} fill="#fff" stroke={HELIX_INDIGO} strokeWidth={2.5} />;
-  // Day one: the three V0 styles are the way in, so they stand out from the rest.
-  if (dayOne && node.rung === 0) return <circle r={8} fill={PILLAR_COLOR[node.pillar]} stroke={HELIX_EDGE} strokeWidth={2} />;
-  return <circle r={3} style={{ fill: 'var(--tile)' }} stroke={HELIX_EDGE} strokeWidth={1.5} />;
+  if (state === 'progress') return <circle r={5} style={{ fill: 'var(--bg)' }} stroke={HELIX_INDIGO} strokeWidth={2} />;
+  if (dayOne) return <circle r={5} fill="none" stroke={PILLAR_COLOR[node.pillar]} strokeWidth={2} />;
+  return <circle r={3.5} fill="none" style={{ stroke: 'var(--hair-strong)' }} strokeWidth={1.5} />;
 }
 
 type Gesture = { id: number; x: number; y: number; moved: number; yaw0: number; panY0: number; active: boolean; abandoned: boolean };
 
-export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, children }: Props) {
+export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const backRunEls = useRef<(SVGPathElement | null)[]>([]);
   const frontRunEls = useRef<(SVGPathElement | null)[]>([]);
-  const frontGapEls = useRef<(SVGPathElement | null)[]>([]);
   const edgeEls = useRef<(SVGPathElement | null)[]>([]);
+  const backNodeEls = useRef(new Map<string, SVGGElement>());
   const frontNodeEls = useRef(new Map<string, SVGGElement>());
   const camRef = useRef<FlatCamera | null>(null);
   const dragging = useRef(false);
   const gesture = useRef<Gesture | null>(null);
-  /** True from the start of a drag until the next press: the click it ends with must not open a label. */
-  const draggedRef = useRef(false);
   const requestDraw = useRef<() => void>(() => {});
 
   // Pitch dragged in 3D has no meaning here; ease back to the default so it cannot stick until Back.
@@ -134,7 +130,7 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
   const orbit = nav.depth === 'orbit';
   const metrics = useMemo(() => helixMetrics(mastery), [mastery]);
   const dayOne = metrics.totalSends === 0;
-  const shownNodes = mastery.nodes;
+  const shownNodes = useMemo(() => mastery.nodes.filter((n) => n.rung < metrics.visibleRungs), [mastery.nodes, metrics.visibleRungs]);
   const litArcs = useMemo(() => {
     const byId = new Map(mastery.nodes.map((n) => [n.id, n]));
     const arcs: { id: string; a: string; b: string; pts: Vec3[] }[] = [];
@@ -147,15 +143,15 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
     return arcs;
   }, [mastery]);
   const panBounds = useMemo(
-    () => ({ min: rungY(0), max: rungY(RUNG_COUNT - 1) }),
-    [],
+    () => ({ min: HELIX_Y_MIN + 0.4, max: dayOne ? rungY(EMPTY_VISIBLE_RUNGS - 1) : HELIX_Y_MAX - 0.4 }),
+    [dayOne],
   );
   const clampPan = (y: number) => Math.max(panBounds.min, Math.min(panBounds.max, y));
 
   // The rAF loop reads the newest props through this ref, so it never restarts on a render.
-  const latest = useRef({ mastery, controls, reduced, onProject, onRungFocus, metrics, shownNodes, litArcs });
+  const latest = useRef({ mastery, controls, reduced, onProject, onRungFocus, metrics, shownNodes, litArcs, dayOne });
   useLayoutEffect(() => {
-    latest.current = { mastery, controls, reduced, onProject, onRungFocus, metrics, shownNodes, litArcs };
+    latest.current = { mastery, controls, reduced, onProject, onRungFocus, metrics, shownNodes, litArcs, dayOne };
   });
 
   useEffect(() => {
@@ -189,8 +185,7 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
       const cam = flatCamera(view);
       camRef.current = cam;
 
-      // Not while easing to a picked grade: the grades passed on the way would replace the pick.
-      if (c.nav.depth === 'inspect' && c.targetPanY.current == null) {
+      if (c.nav.depth === 'inspect') {
         const nearest = rungClosestToY(c.panY.current);
         if (nearest !== lastRung) {
           lastRung = nearest;
@@ -199,33 +194,20 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
       }
 
       const { depth, focusPillar, nodeId } = c.nav;
-      // Orbit packs ten grades into a short stage, so its strands are thinner.
-      const thick = depth === 'orbit' ? 0.7 : 1;
       const spotlit = depth !== 'orbit' ? focusPillar : null;
       let back = 0;
       let front = 0;
       for (const run of strandRuns(view, cam, L.metrics.solidHeight)) {
-        const i = run.front ? front++ : back++;
-        const el = (run.front ? frontRunEls : backRunEls).current[i];
+        const el = run.front ? frontRunEls.current[front++] : backRunEls.current[back++];
         if (!el) continue;
-        const s = strandStyle(run);
+        const s = strandStyle(run, L.dayOne);
         el.setAttribute('d', run.d);
         el.style.stroke = s.stroke;
-        el.style.strokeWidth = String(s.width * thick);
-        const dim = spotlit != null && run.pillar !== spotlit;
-        el.style.opacity = String(dim ? DIM_STRAND_OPACITY : s.opacity);
-        // Front strands carry an aubergine edge, as the faceted icons do, so the three read as woven and citron holds on periwinkle.
-        if (run.front) {
-          const gap = frontGapEls.current[i];
-          gap?.setAttribute('d', dim ? '' : run.d);
-          if (gap) gap.style.strokeWidth = String((s.width + 3.5) * thick);
-        }
+        el.style.strokeWidth = String(s.width);
+        el.style.opacity = String(spotlit && run.pillar !== spotlit ? DIM_STRAND_OPACITY : s.opacity);
       }
       for (let i = back; i < RUN_POOL; i++) backRunEls.current[i]?.setAttribute('d', '');
-      for (let i = front; i < RUN_POOL; i++) {
-        frontRunEls.current[i]?.setAttribute('d', '');
-        frontGapEls.current[i]?.setAttribute('d', '');
-      }
+      for (let i = front; i < RUN_POOL; i++) frontRunEls.current[i]?.setAttribute('d', '');
 
       L.litArcs.forEach((arc, i) => {
         const el = edgeEls.current[i];
@@ -249,11 +231,14 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
       projectFrame(L.mastery, view, cam, frame);
       for (const n of L.shownNodes) {
         const slot = frame.nodes[n.id];
+        const backEl = backNodeEls.current.get(n.id);
         const frontEl = frontNodeEls.current.get(n.id);
-        if (!slot || !frontEl) continue;
+        if (!slot || !backEl || !frontEl) continue;
         const isFront = slot.frontness > 0;
         const transform = `translate(${slot.x.toFixed(1)} ${slot.y.toFixed(1)})`;
+        backEl.setAttribute('transform', transform);
         frontEl.setAttribute('transform', transform);
+        backEl.setAttribute('visibility', isFront ? 'hidden' : 'visible');
         frontEl.setAttribute('visibility', isFront ? 'visible' : 'hidden');
       }
       L.onProject(frame);
@@ -339,7 +324,6 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
     if (!e.isPrimary) return;
     // A new press always starts fresh: a mouse released outside the helix never sent its pointerup.
     dragging.current = false;
-    draggedRef.current = false;
     gesture.current = {
       id: e.pointerId,
       x: e.clientX,
@@ -369,13 +353,12 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
         return;
       }
       g.active = true;
-      draggedRef.current = true;
       dragging.current = true;
       controls.targetYaw.current = null;
       if (panning) controls.targetPanY.current = null;
       // Rebase so the helix continues from where it is now (auto-spin or easing ran since pointer down).
       g.yaw0 = controls.yaw.current - dx * YAW_PER_PX;
-      g.panY0 = sy > 0 ? controls.panY.current - dy / (sy * inspectPanRatio) : controls.panY.current;
+      g.panY0 = sy > 0 ? controls.panY.current - dy / sy : controls.panY.current;
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -384,7 +367,7 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
     }
 
     controls.yaw.current = g.yaw0 + dx * YAW_PER_PX;
-    if (panning && sy > 0) controls.panY.current = clampPan(g.panY0 + dy / (sy * inspectPanRatio));
+    if (panning && sy > 0) controls.panY.current = clampPan(g.panY0 + dy / sy);
     requestDraw.current();
   };
 
@@ -393,20 +376,12 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
     if (!g || g.id !== e.pointerId) return;
     const tap = !g.active && !g.abandoned && g.moved <= TAP_SLOP_PX;
     endGesture();
-    if (!tap || nav.depth !== 'orbit' || (e.target as Element).closest('button, a')) return;
-    controls.enterInspect({ rung: dayOne ? startRung(mastery) : frontFacingRung(controls.yaw.current) });
+    if (tap && nav.depth === 'orbit') controls.enterInspect({ rung: frontFacingRung(controls.yaw.current) });
   };
 
   // Cancel (the browser took the touch for scrolling) and lost capture end the gesture without a tap.
   const handlePointerCancel = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (gesture.current?.id === e.pointerId) endGesture();
-  };
-
-  const swallowDragClick = (e: ReactMouseEvent) => {
-    if (!draggedRef.current) return;
-    draggedRef.current = false;
-    e.preventDefault();
-    e.stopPropagation();
   };
 
   const nodeRef = (map: Map<string, SVGGElement>, id: string) => (el: SVGGElement | null) => {
@@ -419,7 +394,6 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
       ref={rootRef}
       data-helix-canvas
       data-helix-renderer="flat"
-      onClickCapture={swallowDragClick}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -429,7 +403,7 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
       style={{ touchAction: orbit ? 'pan-y' : 'none' }}
       className="relative h-full w-full select-none"
     >
-      <svg className="block size-full" aria-hidden="true">
+      <svg className="size-full" aria-hidden="true">
         <g>
           {POOL_SLOTS.map((i) => (
             <path
@@ -443,19 +417,15 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
             />
           ))}
         </g>
-        <g>
-          {POOL_SLOTS.map((i) => (
-            <path
-              key={i}
-              ref={(el) => {
-                frontGapEls.current[i] = el;
-              }}
-              fill="none"
-              stroke={HELIX_EDGE}
-              strokeLinecap="round"
-            />
-          ))}
-        </g>
+        {orbit && (
+          <g opacity={0.5}>
+            {shownNodes.map((n) => (
+              <g key={n.id} ref={nodeRef(backNodeEls.current, n.id)} visibility="hidden">
+                <NodeMark node={n} dayOne={dayOne} />
+              </g>
+            ))}
+          </g>
+        )}
         <g>
           {litArcs.map((arc, i) => (
             <path
@@ -493,7 +463,6 @@ export function HelixFlat({ mastery, controls, reduced, onProject, onRungFocus, 
           </g>
         )}
       </svg>
-      {children}
     </div>
   );
 }

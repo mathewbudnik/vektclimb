@@ -121,71 +121,12 @@ test.describe('Mastery Helix on phones', () => {
     await openYou(page);
     const hint = page.locator('[data-day-one-hint]');
     await expect(hint).toBeVisible();
-    await expect(hint).toHaveText('Send a climb, then scout its style to light your first one.');
+    await expect(hint).toHaveText('Scout a climb you sent to light its style');
     const fits = await hint.evaluate((el) => el.scrollWidth <= el.clientWidth);
     expect(fits).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await expect(page.locator('[data-helix-archetype]')).toHaveText('Uncharted');
     await page.screenshot({ path: testInfo.outputPath('phone-day-one.png') });
-  });
-
-  test('day one: every way into Inspect opens on V0 with styles on screen', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile');
-    await mockProfile(page, ME, ZERO_PROFILE);
-    await openYou(page);
-    await expect(page.locator('[data-day-one-cta]')).toBeVisible();
-    const visible = () => page.locator('[data-target^="node:"]').evaluateAll((els) => els.filter((e) => (e as HTMLElement).style.visibility === 'visible').length);
-    const title = page.locator('[data-helix-inspect-title]');
-    for (const entry of ['[data-helix-inspect]', ...['terrain', 'holds', 'movement'].map((p) => `[data-pillar-pill="${p}"]`)]) {
-      await page.locator(entry).click();
-      await expect(title).toContainText('V0');
-      await expect.poll(visible).toBeGreaterThan(2);
-      for (const p of ['terrain', 'holds', 'movement', 'all']) {
-        await page.locator(`[data-inspect-pillar="${p}"]`).click();
-        await page.waitForTimeout(900);
-        await expect(title).toContainText('V0');
-        expect(await visible(), `${entry} then ${p}`).toBeGreaterThan(2);
-      }
-      await page.locator('[data-helix-back]').click();
-    }
-    // 3D: ticks line up with their styles there too.
-    await page.locator('[data-helix-inspect]').click();
-    await page.locator('[data-helix-3d]').click();
-    await expect(page.locator('[data-helix-renderer="3d"] canvas')).toBeVisible();
-    await page.waitForTimeout(2500);
-    expect(await visible()).toBeGreaterThan(2);
-    const jug = (await page.locator('[data-target="node:holds-jug"], [data-target="node:terrain-slab"], [data-target="node:movement-smearing"]').evaluateAll((els) =>
-      els.filter((e) => (e as HTMLElement).style.visibility === 'visible').map((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2),
-    ));
-    const tick = (await page.locator('[data-rung-scrub="0"]').boundingBox())!;
-    expect(Math.min(...jug.map((y) => Math.abs(y - (tick.y + tick.height / 2))))).toBeLessThanOrEqual(12);
-  });
-
-  test('a drag that starts on a label moves the helix and does not open the style', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile');
-    await mockProfile(page, ME, ZERO_PROFILE);
-    await openYou(page);
-    await page.locator('[data-pillar-pill="holds"]').click();
-    await page.waitForTimeout(1200);
-    const jug = page.locator('[data-target="node:holds-jug"]');
-    const before = (await jug.boundingBox())!;
-    await page.mouse.move(before.x + 40, before.y + 22);
-    await page.mouse.down();
-    await page.mouse.move(before.x + 40, before.y - 60, { steps: 6 });
-    await page.mouse.move(before.x + 40, before.y + 62, { steps: 6 });
-    await page.mouse.up();
-    await page.waitForTimeout(200);
-    await expect(root(page)).toHaveAttribute('data-depth', 'inspect');
-    await page.mouse.move(before.x + 40, before.y + 22);
-    await page.mouse.down();
-    await page.mouse.move(before.x + 80, before.y + 22, { steps: 6 });
-    await page.mouse.up();
-    await page.waitForTimeout(200);
-    await expect(root(page)).toHaveAttribute('data-depth', 'inspect');
-    expect(Math.abs((await jug.boundingBox())!.x - before.x)).toBeGreaterThan(10);
-    // A plain tap still opens the style.
-    await page.locator('[data-next-style]').click();
-    await expect(page.locator('[data-node-name]')).toHaveText('Jug');
   });
 
   test('a vertical swipe over the orbit helix stays in orbit', async ({ page }, testInfo) => {
@@ -223,11 +164,10 @@ test.describe('Mastery Helix on phones', () => {
         const stage = (await page.locator('[data-helix-stage]').boundingBox())!;
         const mix = (await page.locator('[data-helix-mix]').boundingBox())!;
         const pill = (await page.locator('[data-pillar-pill]').first().boundingBox())!;
-        expect(stage.height).toBeLessThanOrEqual(340);
+        expect(stage.height).toBeLessThanOrEqual(280);
         expect(pill.y).toBeLessThan(stage.y);
-        // The whole block, from the top of the mix row to the bottom of the stage, stays within 420 px.
-        // Was 360: the helix grew 60 px (2026-12-02) so all ten grades fit without squashing.
-        expect(stage.y + stage.height - Math.min(mix.y, pill.y)).toBeLessThanOrEqual(420);
+        // The whole block, from the top of the mix row to the bottom of the stage, stays within 360 px.
+        expect(stage.y + stage.height - Math.min(mix.y, pill.y)).toBeLessThanOrEqual(360);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       };
       await check();
