@@ -2,6 +2,7 @@
 // - Clean typographic hierarchy (no boxy badges around numbers or metadata)
 // - Rounded VEKT pill toggles for All / Terrain / Holds / Movement spotlight filtering
 // - Depth 1 inline Orbit -> Depth 2 full-screen Inspect -> Depth 3 Strava-style NodeSheet.
+import type { StyleId } from '@vekt/shared/styles';
 import { useReducedMotion } from 'motion/react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectionFrame } from './HelixCanvas';
@@ -15,8 +16,12 @@ import {
   RUNG_SPECS,
   findNode,
   helixMetrics,
+  nextStyle,
+  nodeState,
   type HelixMastery,
+  type PillarId,
 } from './model';
+import { STYLE_BLURB } from './blurbs';
 import { useHelixNav } from './useHelixNav';
 import { useWideScreen } from './useWideScreen';
 
@@ -105,6 +110,10 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
     };
   }, [expanded]);
 
+  const dayOne = metrics.totalSends === 0;
+  const litIn = (p: PillarId | null) => mastery.nodes.filter((n) => (p == null || n.pillar === p) && nodeState(n) !== 'locked').length;
+  const next = expanded ? nextStyle(mastery, nav.focusPillar) : null;
+
   const rungLabel = RUNG_SPECS[nav.focusRung]?.label ?? 'V4';
   const inspectTitle = selectedNode
     ? selectedNode.name
@@ -115,7 +124,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
   // Depth 1 pillar summary: thin proportion line + Map-style rounded pills. Phones read it before the drawing.
   const pillarMix = (
     <div data-helix-mix className={wide ? 'flex flex-col gap-2.5 pt-1' : 'flex flex-col gap-2.5'}>
-      {/* Day one has no mix to show: no grey line for data that is not there yet; the 0% pills stay. */}
+      {/* Day one has no mix to show: no grey line for data that is not there yet; the pills count styles instead. */}
       {metrics.totalSends > 0 && (
         <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair" aria-hidden="true">
           {PILLAR_IDS.map((p) => (
@@ -132,7 +141,6 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
 
       <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Inspect pillar">
         {PILLAR_IDS.map((p) => {
-          const pct = metrics.totalSends === 0 ? 0 : Math.round(metrics.pillarShare[p] * 100);
           return (
             <button
               key={p}
@@ -147,7 +155,9 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
                 aria-hidden="true"
               />
               <span>{PILLAR_TITLE[p]}</span>
-              <span className="font-normal text-fg-muted tabular-nums">{pct}%</span>
+              <span className="font-normal text-fg-muted tabular-nums">
+                {dayOne ? '0/10' : `${Math.round(metrics.pillarShare[p] * 100)}%`}
+              </span>
             </button>
           );
         })}
@@ -156,7 +166,18 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
   );
 
   const helixProps = { mastery, controls, reduced, onProject: handleProject, onRungFocus: handleRungFocus };
-  const orbitHeight = metrics.totalSends === 0 ? 'h-[200px]' : 'h-[280px]';
+  const overlay = (
+    <HelixOverlay
+      // Remount on a renderer swap so the old renderer's last positions never show while the new one loads.
+      key={use3d ? '3d' : 'flat'}
+      ref={overlayRef}
+      mastery={mastery}
+      nav={nav}
+      onInspect={() => enterInspect()}
+      onSelectNode={openNode}
+      onScrubRung={(rung) => focusRungAt(rung)}
+    />
+  );
 
   return (
     <div data-mastery-helix data-depth={nav.depth} className="flex min-w-0 flex-col gap-3">
@@ -167,12 +188,16 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
             {metrics.archetype}
           </h2>
           <p className="mt-0.5 text-[14px] text-fg-muted tabular-nums">
-            Level {metrics.overallLevel} · {metrics.masteredCount} mastered
+            {dayOne ? (
+              <span data-day-one-hint>Send a climb, then scout its style to light your first one.</span>
+            ) : (
+              `Level ${metrics.overallLevel} · ${metrics.masteredCount} mastered`
+            )}
           </p>
         </div>
         {/* Counts only sends of climbs with a style, so "0 sends" after real sends read as lost climbs. */}
         <span data-helix-sends className="shrink-0 text-[15px] text-fg-muted tabular-nums">
-          {metrics.totalSends === 0 ? 'No styles yet' : `${metrics.totalSends} ${metrics.totalSends === 1 ? 'send' : 'sends'}`}
+          {metrics.totalSends === 0 ? '0 of 30 styles' : `${metrics.totalSends} ${metrics.totalSends === 1 ? 'send' : 'sends'}`}
         </span>
       </div>
 
@@ -185,7 +210,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
         className={
           expanded
             ? 'fixed inset-x-0 top-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col bg-bg lg:top-0 lg:right-0 lg:bottom-0 lg:left-[240px]'
-            : `relative -mx-4 flex ${orbitHeight} flex-col border-y border-hair bg-bg lg:mx-0 lg:h-[500px] lg:border-y lg:border-hair`
+            : `relative -mx-4 flex h-[340px] flex-col border-y border-hair bg-bg lg:mx-0 lg:h-[500px] lg:border-y lg:border-hair`
         }
       >
         {expanded && (
@@ -229,27 +254,16 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
             <div data-helix-renderer="3d" className="size-full">
               {stageSeen ? (
                 <Suspense fallback={<HelixPending />}>
-                  <LazyHelixCanvas {...helixProps} active={stageActive} />
+                  <LazyHelixCanvas {...helixProps} active={stageActive}>
+                    {overlay}
+                  </LazyHelixCanvas>
                 </Suspense>
               ) : (
                 <HelixPending />
               )}
             </div>
           ) : (
-            <HelixFlat {...helixProps} />
-          )}
-
-          {drawReady && (
-            <HelixOverlay
-              // Remount on a renderer swap so the old renderer's last positions never show while the new one loads.
-              key={use3d ? '3d' : 'flat'}
-              ref={overlayRef}
-              mastery={mastery}
-              nav={nav}
-              onInspect={() => enterInspect()}
-              onSelectNode={openNode}
-              onScrubRung={(rung) => focusRungAt(rung)}
-            />
+            <HelixFlat {...helixProps}>{overlay}</HelixFlat>
           )}
 
           {selectedNode && nav.depth === 'node' && (
@@ -264,7 +278,27 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
 
         {/* Spotlight pillar switcher in expanded Inspect mode: VEKT rounded pill control */}
         {expanded && nav.depth === 'inspect' && (
-          <div className="flex shrink-0 justify-center border-t border-hair bg-bg px-3 py-2">
+          <div className="flex shrink-0 flex-col items-center gap-2 border-t border-hair bg-bg px-3 py-2">
+            {next && (
+              <button
+                type="button"
+                data-next-style={next.id}
+                onClick={() => openNode(next)}
+                className="vekt-press flex min-h-14 w-full max-w-[440px] items-center gap-3 rounded-2xl border border-hair-strong bg-tile px-3 py-2 text-left"
+              >
+                <span className="size-4 shrink-0 rounded-full" style={{ background: PILLAR_UI_COLOR[next.pillar] }} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] leading-tight font-bold">
+                    {dayOne ? 'Start with' : 'Next'}: {next.name}
+                    <span className="font-medium text-fg-muted"> · {RUNG_SPECS[next.rung]!.label}</span>
+                  </span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-fg-muted">{STYLE_BLURB[next.id as StyleId]}</span>
+                </span>
+                <span className="shrink-0 text-[13px] text-fg-muted tabular-nums">
+                  {litIn(nav.focusPillar)}/{nav.focusPillar ? 10 : 30} lit
+                </span>
+              </button>
+            )}
             <div
               className="grid w-full max-w-[440px] grid-cols-4 rounded-full border border-hair-strong p-0.5 text-[13px] font-semibold"
               role="group"

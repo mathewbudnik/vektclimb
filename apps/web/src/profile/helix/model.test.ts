@@ -86,11 +86,10 @@ describe('mastery helix model', () => {
     expect(sniper.litEdgeCount).toBeGreaterThan(0);
   });
 
-  it('makes the helix as tall as the hardest grade you send, with a short wireframe on day one', () => {
+  it('makes the helix as tall as the hardest grade you send, with the whole helix waiting above it', () => {
     const empty = helixMetrics(OPEN_MASTERY);
     expect(empty.solidHeight).toBe(0);
-    expect(empty.visibleRungs).toBeLessThan(10);
-    expect(empty.wireHeight).toBeLessThan(0.4);
+    expect(empty.wireHeight).toBe(1);
 
     const v0 = helixMetrics(buildHelixMastery({ 'terrain-slab': 0.2 }));
     const slab = helixMetrics(SLAB_SPECIALIST);
@@ -98,9 +97,7 @@ describe('mastery helix model', () => {
     expect(v0.solidHeight).toBeGreaterThan(0);
     expect(v0.solidHeight).toBeLessThan(slab.solidHeight);
     expect(slab.solidHeight).toBeLessThan(power.solidHeight);
-    // The wireframe above the solid part runs to the top once there is a send.
     expect(v0.wireHeight).toBe(1);
-    expect(v0.visibleRungs).toBe(10);
 
     // A hard send reaches high even with very low volume.
     const breakthrough = helixMetrics(BREAKTHROUGH_SNIPER);
@@ -147,8 +144,8 @@ describe('mastery helix model', () => {
     );
   });
 
-  it('uses strand colours that blend with indigo and contain no red', () => {
-    expect(PILLAR_COLOR).toEqual({ terrain: '#3D7BFF', holds: '#19B5A5', movement: '#F2A541' });
+  it('uses the VEKT palette for the strands, with no red (that means rivals)', () => {
+    expect(PILLAR_COLOR).toEqual({ terrain: 'var(--vk-mid)', holds: 'var(--vk-rival)', movement: 'var(--vk-spark)' });
   });
 
   it('clamps strand thickness so neglected strands stay visible', () => {

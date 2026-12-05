@@ -5,7 +5,9 @@
 import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectionFrame } from './HelixCanvas';
 import {
+  HELIX_EDGE,
   HELIX_INDIGO,
+  PILLAR_COLOR,
   RUNG_SPECS,
   helixMetrics,
   SENDS_PER_LEVEL,
@@ -18,6 +20,7 @@ import {
   type StyleNode,
 } from './model';
 import type { HelixNavState } from './useHelixNav';
+import { Link } from '@tanstack/react-router';
 import { useDomTheme } from '../../design/useDomTheme';
 
 export type OverlayHandle = {
@@ -53,9 +56,9 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
   { mastery, nav, onInspect, onSelectNode, onScrubRung },
   ref,
 ) {
-  const sigs = useMemo(() => signatureNodes(mastery, 3), [mastery]);
-  const { totalSends, visibleRungs } = useMemo(() => helixMetrics(mastery), [mastery]);
-  const dayOne = totalSends === 0;
+  const dayOne = useMemo(() => helixMetrics(mastery).totalSends === 0, [mastery]);
+  // Day one names the three V0 styles, the way in.
+  const sigs = useMemo(() => (dayOne ? mastery.nodes.filter((n) => n.rung === 0) : signatureNodes(mastery, 3)), [mastery, dayOne]);
   const dark = useDomTheme() === 'dark';
   const sigIds = useMemo(() => new Set(sigs.map((s) => s.id)), [sigs]);
 
@@ -68,6 +71,8 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
 
   const leaderRefs = useRef<Record<string, { line: SVGPathElement | null; tag: HTMLButtonElement | null }>>({});
   const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  /** Measured once per label; reading layout every frame would cost a reflow each. */
+  const labelWidths = useRef<Record<string, number>>({});
   const focalRef = useRef<HTMLSpanElement | null>(null);
   const lastFrontRung = useRef(-1);
   const navRef = useRef(nav);
@@ -75,7 +80,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
   const spotlightRef = useRef(spotlightIds);
   spotlightRef.current = spotlightIds;
   const lastFrameRef = useRef<ProjectionFrame | null>(null);
-  const tickRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const tickRefs = useRef<(HTMLElement | null)[]>([]);
   // Pinned: the renderer reports each rung's screen y, so Inspect ticks sit beside their rung instead of spread evenly.
   const [pinnedTicks, setPinnedTicks] = useState(false);
   const pinnedRef = useRef(false);
@@ -102,9 +107,9 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
 
           const visible = p.inView && p.frontness > 0.08 && p.y < frame.height - 56 && p.y > 22;
           const goRight = p.x >= cx;
-          const margin = Math.min(134, Math.round(frame.width * 0.34));
-          const elbowX = goRight ? Math.min(frame.width - margin - 14, p.x + 22) : Math.max(margin + 14, p.x - 22);
-          const endX = goRight ? Math.min(frame.width - margin, elbowX + 16) : Math.max(margin, elbowX - 16);
+          const margin = (labelWidths.current[`sig:${sig.id}`] ||= refs.tag?.offsetWidth ?? 0) + 6;
+          const elbowX = goRight ? Math.min(frame.width - margin, p.x + 14) : Math.max(margin, p.x - 14);
+          const endX = goRight ? Math.min(frame.width - margin, elbowX + 10) : Math.max(margin, elbowX - 10);
           const tagY = Math.max(20, Math.min(frame.height - 56, p.y - 8));
 
           if (refs.line) {
@@ -129,13 +134,17 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
         pinnedRef.current = pin;
         setPinnedTicks(pin);
       }
-      if (pin && curNav.depth !== 'orbit') {
+      if (pin) {
         const ys = frame.rungYs!;
+        let lastY = Infinity;
         tickRefs.current.forEach((el, rung) => {
           if (!el) return;
           const y = ys[rung];
           // Inset by half a 44 px tick so a tick is never half clipped at the stage edge.
-          const inStage = y != null && y >= TICK_HALF && y <= frame.height - TICK_HALF;
+          const inset = curNav.depth === 'orbit' ? 8 : TICK_HALF;
+          // The 3D perspective can bring two grades level: keep the lower one so labels never overlap.
+          const inStage = y != null && y >= inset && y <= frame.height - inset && lastY - y >= 14;
+          if (inStage) lastY = y;
           el.style.visibility = inStage ? 'visible' : 'hidden';
           if (inStage) el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) translate(0, -50%)`;
         });
@@ -166,11 +175,14 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
             continue;
           }
 
-          const clampedX = Math.max(24, Math.min(frame.width - 115, p.x));
+          // Where the label would run off the right edge it goes left of its ring, so the ring never leaves its style.
+          const labelWidth = (labelWidths.current[n.id] ||= el.offsetWidth);
+          const flip = p.x - 12 + labelWidth > frame.width - 4;
+          el.style.flexDirection = flip ? 'row-reverse' : 'row';
           el.style.visibility = 'visible';
           el.style.opacity = curNav.nodeId && curNav.nodeId !== n.id ? '0.85' : '1';
           el.style.pointerEvents = 'auto';
-          el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-12px, -50%)`;
+          el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(${flip ? 'calc(-100% + 12px)' : '-12px'}, -50%)`;
         }
       }
     },
@@ -188,7 +200,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
   }, [nav, applyFrame, pinnedTicks]);
 
   const isOrbit = nav.depth === 'orbit';
-  const pinned = pinnedTicks && !isOrbit;
+  const pinned = pinnedTicks;
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -198,14 +210,23 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
         aria-label="Grade elevation scale"
         className={
           pinned
-            ? 'pointer-events-auto absolute inset-y-0 left-3 z-10'
+            ? `absolute inset-y-0 left-3 z-10 ${isOrbit ? 'pointer-events-none opacity-65' : 'pointer-events-auto'}`
             : `absolute top-8 bottom-14 left-3 z-10 flex flex-col-reverse justify-between ${isOrbit ? 'pointer-events-none opacity-65' : 'pointer-events-auto'}`
         }
       >
-        {RUNG_SPECS.slice(0, visibleRungs).map((r) => {
+        {RUNG_SPECS.map((r) => {
           const active = !isOrbit && nav.focusRung === r.rung;
           return isOrbit ? (
-            <div key={r.rung} className="flex items-center gap-1.5">
+            // Every second grade: ten do not fit the short orbit stage.
+            <div
+              key={r.rung}
+              ref={(el) => {
+                // Day one labels the V0 styles where the V0 tick would sit.
+                tickRefs.current[r.rung] = r.rung % 2 === 0 && !(dayOne && r.rung === 0) ? el : null;
+              }}
+              style={pinned ? { visibility: 'hidden' } : undefined}
+              className={`items-center gap-1.5 ${r.rung % 2 === 0 ? 'flex' : 'hidden'} ${pinned ? 'absolute top-0 left-0' : ''}`}
+            >
               <span className="h-px w-2.5 bg-hair-strong" />
               <span className="text-[11px] font-medium tabular-nums text-fg-muted">{r.label}</span>
             </div>
@@ -268,13 +289,13 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               <span className="inline-flex items-center gap-1.5 rounded-full bg-tile/92 px-2 py-0.5">
                 <span
                   className="inline-grid size-3.5 place-items-center rounded-full text-[9px] font-bold text-white"
-                  style={{ background: HELIX_INDIGO }}
+                  style={{ background: dayOne ? PILLAR_COLOR[sig.pillar] : HELIX_INDIGO }}
                   aria-hidden="true"
                 >
                   {done ? '✓' : ''}
                 </span>
                 <span>{sig.name}</span>
-                <span className="font-normal text-fg-muted tabular-nums">L{lvl}</span>
+                <span className="font-normal text-fg-muted tabular-nums">{dayOne ? 'Start' : `L${lvl}`}</span>
               </span>
             </button>
           );
@@ -283,34 +304,36 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
       {/* Depth 1 bottom bar */}
       {isOrbit && (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-tile/90 px-3 py-1.5 text-[13px] text-fg-muted">
-            <span className="size-2 shrink-0 rounded-full bg-indigo" aria-hidden="true" />
-            {dayOne ? (
-              <span data-day-one-hint className="leading-snug font-medium text-fg">
-                Scout a climb you sent to light its style
-              </span>
-            ) : (
+          {dayOne ? (
+            <Link
+              to="/"
+              data-day-one-cta
+              className="vekt-press pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-indigo px-5 text-[15px] font-semibold text-white"
+            >
+              Find a climb
+            </Link>
+          ) : (
+            <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-tile/90 px-3 py-1.5 text-[13px] text-fg-muted">
+              <span className="size-2 shrink-0 rounded-full bg-indigo" aria-hidden="true" />
               <span ref={focalRef} data-focal-readout className="leading-snug font-medium text-fg tabular-nums">
                 {rungReadout(mastery, sigs[0]?.rung ?? 4)}
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <button
             type="button"
             data-helix-inspect
             onClick={onInspect}
             className="vekt-press pointer-events-auto min-h-11 shrink-0 rounded-full border border-hair-strong bg-tile px-4 text-[14px] font-semibold text-fg hover:border-fg"
           >
-            Inspect
+            {dayOne ? 'Explore styles' : 'Inspect'}
           </button>
         </div>
       )}
 
       {/* Depth 2 & 3: 5-segment progress dials + Indigo checkmark completion seals */}
       {!isOrbit &&
-        mastery.nodes
-          .filter((node) => node.rung < visibleRungs)
-          .map((node) => {
+        mastery.nodes.map((node) => {
           const st = nodeState(node);
           const lvl = nodeLevel(node);
           const segsLit = levelSegments(node);
@@ -352,16 +375,15 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
                   </>
                 ) : (
                   <>
+                    {st === 'locked' && <circle cx="13" cy="13" r={RING_R + 2} fill={HELIX_EDGE} />}
                     <circle
                       cx="13"
                       cy="13"
                       r={RING_R}
                       fill="var(--bg)"
-                      fillOpacity={st === 'locked' ? 0.72 : 0.96}
-                      stroke={st === 'locked' ? 'var(--ink-ink)' : 'none'}
-                      strokeOpacity={0.35}
-                      strokeWidth={1.25}
-                      strokeDasharray={st === 'locked' ? '3 2.5' : undefined}
+                      fillOpacity={0.96}
+                      stroke={st === 'locked' ? PILLAR_COLOR[node.pillar] : 'none'}
+                      strokeWidth={selected ? 4 : 3}
                     />
                     {st === 'progress' &&
                       Array.from({ length: SENDS_PER_LEVEL }, (_, i) => {
@@ -393,7 +415,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
                     : st === 'mastered'
                       ? 'border-indigo/60 bg-tile/95 font-semibold text-fg'
                       : st === 'locked'
-                        ? 'border-hair bg-tile/90 text-fg-muted'
+                        ? 'border-hair-strong bg-tile/95 text-fg'
                         : 'border-hair-strong bg-tile/95 font-semibold text-fg'
                 }`}
               >

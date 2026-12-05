@@ -2,7 +2,7 @@
 // Orbit (inline hero) <-> Inspect (full-screen zoomed, rotation stopped) <-> Node (Strava-style sheet).
 import { useCallback, useRef, useState, type MutableRefObject } from 'react';
 import { rungY, yawToFaceNode } from './geometry';
-import { type HelixMastery, type PillarId, type StyleNode } from './model';
+import { helixMetrics, nodeState, type HelixMastery, type PillarId, type StyleNode } from './model';
 
 export type HelixDepth = 'orbit' | 'inspect' | 'node';
 
@@ -48,13 +48,15 @@ const DEFAULT_STATE: HelixNavState = {
   nodeId: null,
 };
 
-/** Pick the most interesting rung for a given pillar (highest active node, or middle rung 4). */
+/** The rung Inspect opens on with no pillar picked: your hardest, or V0 when nothing is lit. */
+export const startRung = (mastery: HelixMastery): number => helixMetrics(mastery).reachRung ?? 0;
+
+/** Where Inspect opens for a pillar: its best lit style, or its first one when none is lit. */
 export function bestRungForPillar(mastery: HelixMastery, pillar: PillarId): { rung: number; node: StyleNode | null } {
-  const candidates = mastery.nodes
-    .filter((n) => n.pillar === pillar)
-    .sort((a, b) => b.mastery - a.mastery || b.rung - a.rung);
-  const top = candidates.find((n) => n.sends > 0) ?? candidates[4] ?? candidates[0] ?? null;
-  return { rung: top ? top.rung : 4, node: top };
+  const inPillar = mastery.nodes.filter((n) => n.pillar === pillar).sort((a, b) => a.rung - b.rung);
+  const lit = inPillar.filter((n) => nodeState(n) !== 'locked').sort((a, b) => b.mastery - a.mastery || b.rung - a.rung);
+  const top = lit[0] ?? inPillar[0] ?? null;
+  return { rung: top ? top.rung : 0, node: top };
 }
 
 export function useHelixNav(mastery: HelixMastery): HelixNavControls {
@@ -69,7 +71,7 @@ export function useHelixNav(mastery: HelixMastery): HelixNavControls {
   const enterInspect = useCallback(
     (opts?: { pillar?: PillarId | null; rung?: number }) => {
       const pillar = opts?.pillar ?? null;
-      let rung = opts?.rung ?? 4;
+      let rung = opts?.rung ?? startRung(mastery);
       if (pillar && opts?.rung == null) {
         const best = bestRungForPillar(mastery, pillar);
         rung = best.rung;

@@ -18,8 +18,9 @@ describe('projection2d', () => {
     const frame = projectFrame(POWER_CLIMBER, view, flatCamera(view));
     const n = frame.nodes['terrain-overhang']!;
     expect(n.frontness).toBeGreaterThan(0.8);
-    expect(Math.abs(n.x - 195)).toBeLessThan(2);
-    expect(Math.abs(n.y - 350)).toBeLessThan(2);
+    expect(Math.abs(n.x - 390 * 0.41)).toBeLessThan(2);
+    // Just above the middle: the camera eases toward the ends of the grades instead of centring on them.
+    expect(Math.abs(n.y - 350)).toBeLessThan(40);
   });
 
   it('orbit fits the whole helix', () => {
@@ -32,13 +33,13 @@ describe('projection2d', () => {
     }
   });
 
-  it('day one fills the stage with three rungs', () => {
+  it('day one shows the whole helix', () => {
     const view: FlatView = { ...baseView, wireHeight: helixMetrics(OPEN_MASTERY).wireHeight };
     const frame = projectFrame(OPEN_MASTERY, view, flatCamera(view));
     for (const n of OPEN_MASTERY.nodes) {
       const y = frame.nodes[n.id]!.y;
       if (n.rung === 0) expect(y).toBeGreaterThan(230);
-      if (n.rung === 2) expect(y).toBeLessThan(100);
+      if (n.rung === 9) expect(y).toBeLessThan(100);
     }
   });
 
@@ -62,12 +63,12 @@ describe('projection2d', () => {
     expect(projectFrame(POWER_CLIMBER, baseView, cam, f)).toBe(f);
   });
 
-  it('node depth looks 0.65 below the inspect camera', () => {
+  it('node depth lifts the picked style above the sheet', () => {
     const inspect: FlatView = { ...baseView, depth: 'inspect', height: 700, panY: 2 };
     const node: FlatView = { ...inspect, depth: 'node' };
     const a = flatCamera(inspect);
     const b = flatCamera(node);
-    expect(b.worldCy).toBeCloseTo(2 - 0.65);
+    expect(b.cy - (2 - b.worldCy) * b.sy).toBeCloseTo(700 * 0.14);
     expect(b.sy).toBe(a.sy);
     expect(b.cy).toBe(350);
   });
