@@ -298,7 +298,7 @@ test.describe('Log from anywhere', () => {
     await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
     await expect(moment.locator('[data-tick-pass]')).toHaveText('27 XP to 2nd');
     await expect(moment.locator('[data-tick-division]')).toHaveText('Bronze3rd27 XP to 2nd');
-    // With no level to show, the sheet leaves the wall in view above it on a phone, and sits in the side panel on desktop.
+    // The sheet leaves the wall in view above it on a phone, and sits in the side panel on desktop.
     const box = (await moment.boundingBox())!;
     const view = page.viewportSize()!;
     if (view.width < 1024) expect(box.y).toBeGreaterThan(view.height * 0.25);
@@ -407,8 +407,8 @@ test.describe('Log from anywhere', () => {
     await expect(moment.locator('[data-tick-next]')).toHaveText('280 to go');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-level] .bg-hair')).toHaveCount(0);
-    // With the gauge, the send takes a phone's screen under the header (direction C, 2026-12-04).
-    if (page.viewportSize()!.width < 1024) expect((await moment.boundingBox())!.y).toBeLessThan(80);
+    // With the gauge too, the wall stays in view above the sheet on a phone (owner, 2026-12-04).
+    if (page.viewportSize()!.width < 1024) expect((await moment.boundingBox())!.y).toBeGreaterThan(page.viewportSize()!.height * 0.2);
     expect(errors).toEqual([]);
   });
 
