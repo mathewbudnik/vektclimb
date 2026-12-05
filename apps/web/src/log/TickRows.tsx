@@ -91,3 +91,36 @@ export function SendsLine({ sends, count }: { sends: { grade: string; flash: boo
 }
 
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
+
+/**
+ * The send's payoff, built around the mini helix (owner, 2026-12-04): the helix large on a soft indigo halo, the
+ * level beside it, then how far the next level is (or "Level up") and the XP this log paid. Replaces the XP and
+ * Level rows when the level is known.
+ */
+export function LevelHero({ helix, level, aside, xp, reduced }: { helix: ReactNode; level: number; aside: string; xp: number; reduced: boolean }) {
+  return (
+    <div data-tick-hero="" className="flex items-center gap-3 border-t border-hair py-2">
+      {/* The halo stays inside the padded cell: the sheet scrolls, so anything outside it would be cut square. */}
+      <div className="relative grid shrink-0 place-items-center p-5">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: 'radial-gradient(closest-side, color-mix(in oklch, var(--indigo) 22%, transparent), transparent)' }}
+        />
+        <span className="relative">{helix}</span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div data-tick-level="" className="flex flex-col gap-1">
+          <span data-tick-label className={LABEL}>
+            Level
+          </span>
+          <span className="text-[56px] leading-[0.95] font-extrabold tracking-[-0.02em] text-fg tabular-nums">{level}</span>
+          <span className="text-[15px] font-semibold text-fg-muted tabular-nums">{aside}</span>
+        </div>
+        <span data-tick-tile="XP" className="text-[22px] leading-none font-extrabold text-yours tabular-nums">
+          {xp > 0 ? <CountUp to={xp} prefix="+" run={!reduced} /> : '0'} XP
+        </span>
+      </div>
+    </div>
+  );
+}

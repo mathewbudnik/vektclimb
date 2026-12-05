@@ -1,6 +1,6 @@
 // The tick moment (plan 2026-12-02, step 3; rows 2026-12-03): a sheet in the piece sheet's place, so the wall
 // stays in view above it while it changes. Top to bottom it answers what the log did, as label-and-value rows
-// (log/TickRows): the piece and its status, the sends, then XP, level, division, grade, first ascent and
+// (log/TickRows): the piece and its status, the sends, then the level hero (the helix, level and XP), division, grade, first ascent and
 // bounties. One Continue button. Indigo is the only accent.
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -15,9 +15,12 @@ import { likelyStyles, scoutTarget, styleName, stylesByPillar, type Scoutable } 
 import type { BountyBeat } from '../map/bountyCopy';
 import type { TakeStatus } from './takeLine';
 import { MiniHelix } from '../helix/MiniHelix';
-import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, ordinal, type HeadState } from './TickRows';
+import { ASIDE, CountUp, GAIN, Head, LevelHero, Row, SendsLine, ordinal, type HeadState } from './TickRows';
 import { TICK_WAIT_MS, noteStatus, showsBountyClimb, showsTakeLine, tickView } from './tickView';
 import type { LogOutcome } from './useLogQueue';
+
+// The helix's height in the send's hero, in CSS px.
+const HERO_HELIX = 144;
 
 export type TickRun = {
   id: number;
@@ -256,7 +259,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         )}
 
         <motion.div data-tick-tiles {...fade} className="flex w-full flex-col empty:hidden">
-          {xp !== null && (
+          {xp !== null && !lvl && (
             <Row
               label="XP"
               aside={
@@ -267,16 +270,12 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
             />
           )}
           {lvl && xp !== null && (
-            <Row
-              data-tick-level=""
-              label="Level"
-              value={
-                <span className="flex items-center gap-2.5">
-                  <span>{levelUp ? finalLevel : lvl.level}</span>
-                  <MiniHelix size={56} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />
-                </span>
-              }
-              aside={<span className={ASIDE}>{levelUp ? 'Level up' : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}
+            <LevelHero
+              level={levelUp ? finalLevel : lvl.level}
+              aside={levelUp ? 'Level up' : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}
+              xp={xp}
+              reduced={reduced}
+              helix={<MiniHelix size={HERO_HELIX} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />}
             />
           )}
           {myRow && board && (
