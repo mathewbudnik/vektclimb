@@ -1,0 +1,240 @@
+diff --git a/docs/brand/icon-directions.html b/docs/brand/icon-directions.html
+index 18b0438..35ee17e 100644
+--- a/docs/brand/icon-directions.html
++++ b/docs/brand/icon-directions.html
+@@ -3,8 +3,8 @@
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+ <style>
+-/* Layout: a sketchbook grid in four families. Every icon keeps Strava's discipline (one field colour, a white mark)
+-   and gets depth from one extra tone of white, the way a duotone icon does, never from extra colours. */
++/* Round three: three marks pushed. Each keeps Strava's discipline (one field colour, a white mark) and
++   gets depth from softer whites only. Each lead variant animates the way it would on a launch or a tick. */
+ :root {
+   --bg: #F4F3EE;
+   --fg: #171326;
+@@ -19,88 +19,172 @@
+ :root[data-theme="dark"] { --bg: #121016; --fg: #F4F3EE; --muted: rgb(244 243 238 / 0.62); --hair: rgb(244 243 238 / 0.14); --card: #1B1822; --accent: #C3A8FF; color-scheme: dark }
+ 
+ body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+-.page { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 36px; }
++.page { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.01em; }
+ .lede { margin: 0; color: var(--muted); max-width: 64ch; }
+ section { display: grid; gap: 14px; }
+-h2 { font-family: var(--display); font-weight: 700; font-size: 20px; margin: 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
++h2 { font-family: var(--display); font-weight: 700; font-size: 22px; margin: 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+ h2 small { font-family: var(--body); font-weight: 400; font-size: 14px; color: var(--muted); }
+ .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+ .card { background: var(--card); border: 1px solid var(--hair); border-radius: 14px; padding: 14px; display: grid; gap: 10px; align-content: start; }
+ .icons { display: flex; align-items: end; gap: 12px; }
+-.icons svg { display: block; }
+-.big { width: 120px; height: 120px; }
++.icons svg, .strip svg { display: block; }
+ .name { font-family: var(--display); font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: baseline; }
+ .num { font-family: var(--display); font-weight: 500; font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+ .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
++.strip { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
++.strip .label { font-size: 13px; color: var(--muted); margin-right: 4px; }
++.replay { font: 500 13px var(--body); color: var(--fg); background: transparent; border: 1px solid var(--hair); border-radius: 999px; padding: 6px 12px; cursor: pointer; justify-self: start; }
++.replay:hover { border-color: var(--accent); }
++details { border-top: 1px solid var(--hair); padding-top: 20px; }
++summary { font-family: var(--display); font-weight: 700; font-size: 18px; cursor: pointer; }
++details .grid { margin-top: 14px; }
+ footer { color: var(--muted); font-size: 14px; max-width: 64ch; border-top: 1px solid var(--hair); padding-top: 24px; }
+ footer b { color: var(--fg); }
++
++/* Motion: short, eased, and only on the lead variant of each mark. */
++svg * { transform-box: fill-box; }
++.play .unfold { animation: unfold 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: left center; }
++.play .unfold.p2 { animation-delay: 0.12s; }
++.play .unfold.p3 { animation-delay: 0.24s; }
++@keyframes unfold { from { transform: scaleX(0); opacity: 0 } to { transform: scaleX(1); opacity: 1 } }
++.play .rise { animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
++@keyframes rise { from { transform: translateY(14px) } to { transform: translateY(0) } }
++.play .slide { animation: slide 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
++.play .slide.s2 { animation-delay: 0.1s; --dx: 10px; --dy: -10px; }
++.play .slide.s3 { animation-delay: 0.2s; --dx: 10px; --dy: 10px; }
++@keyframes slide { from { transform: translate(var(--dx, 0px), var(--dy, 14px)); opacity: 0 } to { transform: none; opacity: 1 } }
++@media (prefers-reduced-motion: reduce) { .play * { animation: none !important; } }
+ </style>
+ 
+ <main class="page">
+   <header>
+-    <h1>Icon sketchbook</h1>
+-    <p class="lede">Sixteen marks in four families, with more angles, stretched shapes and depth. Each keeps Strava's discipline (one field colour, a white mark) and gets its depth from a second, softer white, the way a duotone icon does. The small icon beside each is the 32 px size. Reply with the numbers you like and I'll push those further.</p>
++    <h1>Icon sketchbook, round three</h1>
++    <p class="lede">The three marks I pointed to, pushed further: 01 Folded map, 09 Taken tile and 13 K shards. Each gets three shape variants, a strip on different field colours, and a short animation on the lead version (press Replay). The small icon beside each is the 32 px size. The first sixteen are at the bottom.</p>
+   </header>
+ </main>
+ 
+ <script>
+-// Each mark: [number, name, field colour, meaning, svg body]. W = white, T = soft white (depth), D = deep tone.
+ const W = '#fff', T = 'rgba(255,255,255,0.58)', D = 'rgba(255,255,255,0.3)';
+ const I = '#6F00FF', K = '#111111', R = '#F15060', G = '#00A95C', A = '#2A1B5E';
+-const p = (pts, f) => `<polygon points="${pts}" fill="${f}"/>`;
+-const families = [
+-  ['Folds and planes', 'paper and maps: depth from a crease', [
+-    [1, 'Folded map', I, 'A map folded in three, seen at an angle. VEKT is a map you fight over; this reads as one at a glance.',
+-      p('22,32 40,40 40,76 22,68', W) + p('40,40 58,32 58,68 40,76', T) + p('58,32 76,40 76,76 58,68', W)],
+-    [2, 'Dog-ear', K, 'A sheet with its corner turned down, marked as yours. The fold is the claim.',
+-      `<path d="M24 24H58V42H76V76H24Z" fill="${W}"/>` + p('58,24 58,42 76,42', T)],
+-    [3, 'Hinge', R, 'Two planes meeting at a crease, one lit and one in shade. Simple, solid, and it has a real light source.',
+-      p('22,36 50,50 50,80 22,66', W) + p('50,50 78,32 78,62 50,80', T)],
+-    [4, 'Ribbon', G, 'A strip that climbs, folds back and climbs again. A route with a turn in it.',
+-      p('24,78 40,78 56,40 40,40', W) + p('40,40 56,40 70,26 54,26', T) + p('54,26 70,26 76,40 60,40', D)],
+-  ]],
+-  ['Cuts and shards', 'stretched, irregular shapes split by one cut', [
+-    [5, 'Shear', I, 'An uneven square sliced on a slant, one piece pushed up. Ground that changed hands.',
+-      p('26,26 46,27.6 52,74.4 22,72', W) + `<g transform="translate(5 -6)">${p('46,27.6 76,30 72,76 52,74.4', T)}</g>`],
+-    [6, 'Two shards', K, 'A tall sliver and a short one racing up the same slope: you and a rival.',
+-      p('24,78 40,78 60,22 44,22', W) + p('50,78 66,78 78,44 62,44', T)],
+-    [7, 'Wedge', R, 'A disc with its slice pulled out. Your share of the section, taken.',
+-      `<path d="M46 54L72 54A26 26 0 1 1 59 31.5Z" fill="${W}"/><path d="M46 54L59 31.5A26 26 0 0 1 72 54Z" fill="${T}" transform="translate(6 -5)"/>`],
+-    [8, 'Overlap', A, 'Two squares fighting over the same ground; the contested patch is the soft one.',
+-      `<path d="M22 34H40V60H60V72H22Z" fill="${W}"/><path d="M40 22H78V60H60V34H40Z" fill="${W}"/>` + p('40,34 60,34 60,60 40,60', T)],
++const FIELDS = [I, K, R, G, A];
++const p = (pts, f, cls = '') => `<polygon points="${pts}" fill="${f}"${cls ? ` class="${cls}"` : ''}/>`;
++
++/* An isometric block: top rhombus centred on (cx, cy - z), half-width w, half-height h, sides `d` deep.
++   Lit top, soft left side, deep right side. */
++const block = (cx, cy, w, h, d, z = 0, top = W) => {
++  const y = cy - z;
++  // An opaque backing in the field colour, so the soft faces never show the block behind through them.
++  return `<polygon points="${cx},${y - h} ${cx + w},${y} ${cx + w},${y + d} ${cx},${y + h + d} ${cx - w},${y + d} ${cx - w},${y}" style="fill:var(--f)"/>` + p(`${cx},${y - h} ${cx + w},${y} ${cx},${y + h} ${cx - w},${y}`, top) +
++    p(`${cx - w},${y} ${cx},${y + h} ${cx},${y + h + d} ${cx - w},${y + d}`, T) +
++    p(`${cx},${y + h} ${cx + w},${y} ${cx + w},${y + d} ${cx},${y + h + d}`, D);
++};
++
++/* A strip of map panels: n panels between x0 and x1, zigzag between yA and yB, panels `len` tall. */
++const panels = (n, x0, x1, yA, yB, len, fills, cls = () => '') => {
++  const step = (x1 - x0) / n;
++  let s = '';
++  for (let i = 0; i < n; i++) {
++    const a = x0 + step * i, b = a + step;
++    const ta = i % 2 ? yB : yA, tb = i % 2 ? yA : yB;
++    s += p(`${a},${ta} ${b},${tb} ${b},${tb + len} ${a},${ta + len}`, fills[i % fills.length], cls(i));
++  }
++  return s;
++};
++
++// 2x2 floor, quadrant centres (back, left, right, front), drawn back to front.
++const QW = 18, QH = 10.4, QC = 50;
++const Q = [[50, QC - QH], [50 - QW, QC], [50 + QW, QC], [50, QC + QH]];
++const floor2 = (raised, topOf = () => W) => Q.map(([x, y], i) =>
++  i === raised ? `<g class="rise" clip-path="url(#below)">${block(x, y, QW, QH, 22, 14, W)}</g>` : block(x, y, QW, QH, 8, 0, topOf(i))).join('');
++const BELOW = '<clipPath id="below" clipPathUnits="userSpaceOnUse"><polygon points="0,0 100,0 100,58 86,58 50,78.8 14,58 0,58"/></clipPath>';
++
++const floor3 = () => {
++  const cells = [];
++  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) cells.push([r, c]);
++  // Back to front, so nearer tiles paint over farther ones.
++  return cells.sort((a, b) => a[0] + a[1] - (b[0] + b[1])).map(([r, c]) => {
++    const up = r === 1 && c === 1;
++    return block(50 + (c - r) * 12, 40 + (c + r) * 6.9, 12, 6.9, up ? 20 : 6, up ? 14 : 0, up ? W : T);
++  }).join('');
++};
++
++const marks = [
++  ['01', 'Folded map', 'VEKT is a map you fight over. Three ways to fold it.', [
++    ['01a', 'Three folds', I, 'The original, with the panels opening in order when it plays.',
++      panels(3, 22, 76, 32, 40, 36, [W, T, W], (i) => `unfold p${i + 1}`), true],
++    ['01b', 'Tall fold', K, 'Four narrow panels, stretched tall: more angle, less brochure.',
++      panels(4, 20, 80, 22, 32, 50, [W, T, W, T])],
++    ['01c', 'Claimed fold', R, 'Only the middle panel is lit. One section of the map is yours.',
++      panels(3, 22, 76, 32, 40, 36, [D, W, D])],
+   ]],
+-  ['Monochrome depth', 'isometric solids in three tones of one white', [
+-    [9, 'Taken tile', I, 'One section of the gym floor, with its corner lifted out. The territory game in one object.',
+-      p('50,30 64,38 50,46 64,54 50,62 22,46', W) + p('22,46 50,62 50,74 22,58', T) + p('50,62 64,54 64,66 50,74', D) +
+-      `<g transform="translate(4 -10)">${p('64,38 78,46 64,54 50,46', W) + p('50,46 64,54 64,58 50,50', T) + p('64,54 78,46 78,50 64,58', D)}</g>`],
+-    [10, 'Prism', K, 'A tall wedge, sharp on one side and shaded on the other. An edge you push toward.',
+-      p('30,78 56,78 56,22', W) + p('56,22 56,78 72,68 72,36', T)],
+-    [11, 'Steps', G, 'Three slabs stepping up and to the right, each with a lit top. Ranking up, without a trophy.',
+-      [0, 1, 2].map((i) => { const x = 20 + 18 * i, y = 62 - 14 * i; return `<rect x="${x}" y="${y}" width="16" height="${78 - y}" fill="${W}"/>` + p(`${x},${y} ${x + 16},${y} ${x + 22},${y - 5} ${x + 6},${y - 5}`, T) + p(`${x + 16},${y} ${x + 22},${y - 5} ${x + 22},${73} ${x + 16},78`, D); }).join('')],
+-    [12, 'Cube cut', R, 'A cube with one face carved away, so you see inside it. Solid and unusual at small sizes.',
+-      p('50,22 76,36 50,50 24,36', W) + p('24,36 50,50 50,78 24,64', T) + p('50,50 76,36 76,64 50,78', D) + p('50,50 63,43 63,57 50,64', W)],
++  ['09', 'Taken tile', 'A section of the floor rising when you take it. Territory as height, no lifted corner.', [
++    ['09a', 'Raised quarter', I, 'Four floor tiles, one rising into a column when it plays. No more "C".',
++      BELOW + floor2(2), true],
++    ['09b', 'Lit column', R, 'The same floor, but only your tile has a lit top; the others are in shade.',
++      BELOW + floor2(2, () => T)],
++    ['09c', 'Nine tiles', K, 'A bigger floor with the centre tile taken. Reads as a board, holds up at 32 px.',
++      floor3()],
+   ]],
+-  ['From the name', 'letters cut like Strava cut its A', [
+-    [13, 'K shards', I, 'The K of VEKT built from three shards, the lower arm in shade. A monogram with depth.',
+-      p('26,22 40,22 40,78 26,78', W) + p('44,50 68,22 80,22 56,50', W) + p('44,50 56,50 80,78 68,78', T)],
+-    [14, 'Stretched V', K, 'A V pulled tall and thin, its right stroke set back in shade. No longer the old blocky one.',
+-      p('24,22 36,22 52,78 44,78', W) + p('64,22 76,22 56,78 48,78', T)],
+-    [15, 'VK ligature', G, 'The V and the K sharing one stroke. Only VEKT could own this one.',
+-      `<g transform="translate(4.5 9) scale(0.82)">` + p('18,24 30,24 44,74 36,74', W) + p('38,74 46,74 58,24 50,24', T) + p('58,24 68,24 68,78 58,78', W) + p('70,50 82,26 92,26 78,52', T) + p('70,52 78,52 92,78 82,78', W) + '</g>'],
+-    [16, 'E bars', A, 'The E as three bars of different lengths, the middle one lit: a scoreboard with no numbers.',
+-      `<rect x="26" y="26" width="48" height="12" fill="${W}"/><rect x="26" y="44" width="34" height="12" fill="${T}"/><rect x="26" y="62" width="48" height="12" fill="${W}"/>`],
++  ['13', 'K shards', 'The K of VEKT cut from shards, the leg in shade.', [
++    ['13a', 'K shards', I, 'The original, with the arm and leg sliding into the stem when it plays.',
++      p('26,22 40,22 40,78 26,78', W, 'slide') + p('44,50 68,22 80,22 56,50', W, 'slide s2') + p('44,50 56,50 80,78 68,78', T, 'slide s3'), true],
++    ['13b', 'Leaning K', G, 'The same K leaning forward 10 degrees, like it is moving.',
++      `<g transform="translate(50 50) skewX(-10) translate(-50 -50)">${p('26,22 40,22 40,78 26,78', W) + p('44,50 68,22 80,22 56,50', W) + p('44,50 56,50 80,78 68,78', T)}</g>`],
++    ['13c', 'Cut K', A, 'The arm and leg stand off the stem, three separate shards with a gap between.',
++      p('24,22 38,22 38,78 24,78', W) + p('46,46 66,22 79,22 59,46', W) + p('46,54 59,54 79,78 66,78', T)],
+   ]],
+ ];
+-const icon = (field, body, size) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}" ${size > 40 ? 'class="big"' : ''} aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="${field}"/>${body}</svg>`;
++
++const svg = (field, body, size, cls = '') =>
++  `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true" style="--f:${field}"${cls ? ` class="${cls}"` : ''}><rect width="100" height="100" rx="22.5" fill="${field}"/>${body}</svg>`;
++
+ const main = document.querySelector('main');
+-for (const [title, note, marks] of families) {
++for (const [num, title, note, variants] of marks) {
+   const s = document.createElement('section');
+-  s.innerHTML = `<h2>${title} <small>${note}</small></h2><div class="grid">${marks.map(([n, name, field, meaning, body]) =>
+-    `<article class="card"><div class="icons">${icon(field, body, 120)}${icon(field, body, 32)}</div><div class="name"><span class="num">${String(n).padStart(2, '0')}</span>${name}</div><p>${meaning}</p></article>`).join('')}</div>`;
++  const lead = variants.find((v) => v[5]);
++  s.innerHTML = `<h2>${num} ${title} <small>${note}</small></h2>
++    <div class="grid">${variants.map(([n, name, field, meaning, body, anim]) => `
++      <article class="card">
++        <div class="icons">${svg(field, body, 120, anim ? 'play' : '')}${svg(field, body, 32)}</div>
++        <div class="name"><span class="num">${n}</span>${name}</div>
++        <p>${meaning}</p>
++        ${anim ? '<button class="replay" type="button">Replay</button>' : ''}
++      </article>`).join('')}</div>
++    <div class="strip"><span class="label">${lead[0]} on every field</span>${FIELDS.map((f) => svg(f, lead[4], 56)).join('')}</div>`;
+   main.append(s);
+ }
++
++main.addEventListener('click', (e) => {
++  const b = e.target.closest('.replay');
++  if (!b) return;
++  const icon = b.closest('.card').querySelector('svg.play');
++  icon.classList.remove('play');
++  void icon.getBoundingClientRect();
++  icon.classList.add('play');
++});
++
++// Round two, kept for reference.
++const OLD = [
++  [1, 'Folded map', I, p('22,32 40,40 40,76 22,68', W) + p('40,40 58,32 58,68 40,76', T) + p('58,32 76,40 76,76 58,68', W)],
++  [2, 'Dog-ear', K, `<path d="M24 24H58V42H76V76H24Z" fill="${W}"/>` + p('58,24 58,42 76,42', T)],
++  [3, 'Hinge', R, p('22,36 50,50 50,80 22,66', W) + p('50,50 78,32 78,62 50,80', T)],
++  [4, 'Ribbon', G, p('24,78 40,78 56,40 40,40', W) + p('40,40 56,40 70,26 54,26', T) + p('54,26 70,26 76,40 60,40', D)],
++  [5, 'Shear', I, p('26,26 46,27.6 52,74.4 22,72', W) + `<g transform="translate(5 -6)">${p('46,27.6 76,30 72,76 52,74.4', T)}</g>`],
++  [6, 'Two shards', K, p('24,78 40,78 60,22 44,22', W) + p('50,78 66,78 78,44 62,44', T)],
++  [7, 'Wedge', R, `<path d="M46 54L72 54A26 26 0 1 1 59 31.5Z" fill="${W}"/><path d="M46 54L59 31.5A26 26 0 0 1 72 54Z" fill="${T}" transform="translate(6 -5)"/>`],
++  [8, 'Overlap', A, `<path d="M22 34H40V60H60V72H22Z" fill="${W}"/><path d="M40 22H78V60H60V34H40Z" fill="${W}"/>` + p('40,34 60,34 60,60 40,60', T)],
++  [10, 'Prism', K, p('30,78 56,78 56,22', W) + p('56,22 56,78 72,68 72,36', T)],
++  [12, 'Cube cut', R, p('50,22 76,36 50,50 24,36', W) + p('24,36 50,50 50,78 24,64', T) + p('50,50 76,36 76,64 50,78', D) + p('50,50 63,43 63,57 50,64', W)],
++  [14, 'Stretched V', K, p('24,22 36,22 52,78 44,78', W) + p('64,22 76,22 56,78 48,78', T)],
++  [16, 'E bars', A, `<rect x="26" y="26" width="48" height="12" fill="${W}"/><rect x="26" y="44" width="34" height="12" fill="${T}"/><rect x="26" y="62" width="48" height="12" fill="${W}"/>`],
++];
++const d = document.createElement('details');
++d.innerHTML = `<summary>The rest of round two</summary><div class="grid">${OLD.map(([n, name, field, body]) =>
++  `<article class="card"><div class="icons">${svg(field, body, 72)}</div><div class="name"><span class="num">${String(n).padStart(2, '0')}</span>${name}</div></article>`).join('')}</div>`;
++main.append(d);
++
+ const f = document.createElement('footer');
+-f.innerHTML = '<b>Where I\'d look first:</b> 01 Folded map, 09 Taken tile and 13 K shards. Each says something only VEKT could say (a map, a section of ground, the name), and each has depth from tone alone, without looking like a toy. Pick any numbers, and I\'ll do a second pass on just those: angle, weight, field colour and how they animate.';
++f.innerHTML = '<b>My pick now:</b> 09a Raised quarter. It is the territory game in one object (take a section and it rises), it is unlike any app icon on a home screen, and the rise is a natural launch and tick animation. 01c is the backup if you want something flatter. Tell me one number and I\'ll make the final set: app icon sizes, a favicon, and the in-app animation.';
+ main.append(f);
+ </script>
