@@ -1,0 +1,242 @@
+// The tag step (spec 2026-12-03-climber-dna-design, section 6): after a send, "What did it use?", one climb at a
+// time, hardest first. Each chip tap saves the climb's whole row at once through the offline tag queue. When the
+// climb is the scout target, the scout step's grade question sits above the rows and "Send scout" votes with them.
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { DNA_SKILLS, MAX_TAG_CLIMBS, type ClimbTag, type LogAccepted, type MyTags, type ScoutResponse, type SkillsByStrand, type Strand, type StyleId } from '@vekt/shared';
+import { SCOUT_CAP } from '@vekt/shared/scout';
+import { PROFILE_KEY } from '../profile/useProfile';
+import { scoutTarget, type Scoutable } from './scout';
+import { skillLabel, suggestions, tagOrder } from './tags';
+import { tagQueue } from './tagQueue';
+import type { TickRun } from './TickMoment';
+
+type TagKey = keyof ClimbTag;
+
+const ROWS: { key: TagKey; strand: Strand; label: string }[] = [
+  { key: 'terrain', strand: 'terrain', label: 'Terrain' },
+  { key: 'hold', strand: 'holds', label: 'Holds' },
+  { key: 'movement', strand: 'movement', label: 'Movement' },
+];
+
+const EMPTY: ClimbTag = { terrain: null, hold: null, movement: null };
+const NONE: SkillsByStrand = { terrain: [], hold: [], movement: [] };
+
+const CHOICE = 'vekt-press inline-flex min-h-11 items-center justify-center rounded-xl border-2 px-3 text-[15px] font-semibold';
+/** A skill chip: narrower than CHOICE so three and More share a 375 px line; a long name ellipsizes rather than wrap. */
+const CHIP = 'vekt-press inline-flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-xl border-2 px-1.5 text-[14px] font-semibold';
+const chosen = (on: boolean) => (on ? 'border-indigo bg-indigo text-white' : 'border-hair');
+const LINK = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
+const GRADE_CHOICES = [
+  { offset: -1, text: 'Softer' },
+  { offset: 0, text: 'As set' },
+  { offset: 1, text: 'Harder' },
+] as const;
+
+/** "V5" reads 5; "V?" and anything else reads ungraded. */
+const gradeOf = (s: Scoutable) => {
+  const m = /^V(\d+)$/.exec(s.grade);
+  return m ? Number(m[1]) : null;
+};
+
+async function fetchTags(climbIds: string[]): Promise<MyTags> {
+  const res = await fetch(`/api/me/tags?climbs=${climbIds.map(encodeURIComponent).join(',')}`, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`tags ${res.status}`);
+  const { MyTagsSchema } = await import('@vekt/shared');
+  return MyTagsSchema.parse(await res.json()) as MyTags;
+}
+
+/** The sent climbs to ask about, once each, and the scout target among them. */
+function useClimbsToTag(run: TickRun, accepted: LogAccepted[]) {
+  const kept = new Set(accepted.map((a) => a.clientId));
+  const target = scoutTarget(accepted, run.scoutables ?? []);
+  const sent = (run.scoutables ?? []).filter((s) => kept.has(s.clientId));
+  // One entry per climb; a climb logged twice keeps the scout target's entry.
+  const byClimb = new Map<string, Scoutable>();
+  for (const s of sent) if (!byClimb.has(s.climbId) || s.clientId === target?.clientId) byClimb.set(s.climbId, s);
+  const climbs = [...byClimb.values()];
+  const asked = climbs.slice(0, MAX_TAG_CLIMBS).map((s) => s.climbId);
+  const tags = useQuery({ queryKey: ['tags', asked], queryFn: () => fetchTags(asked), enabled: asked.length > 0, retry: false, staleTime: Infinity });
+  const settled = tags.isSuccess || tags.isError;
+  const data = tags.data;
+  // A climb tagged before is left out, unless it is the scout target: its vote is asked here.
+  const tagged = new Set(climbs.filter((s) => s.clientId !== target?.clientId && data?.climbs[s.climbId]?.own).map((s) => s.clientId));
+  const order = settled ? tagOrder(climbs, gradeOf, tagged, target?.clientId ?? null) : [];
+  return { order, target, data };
+}
+
+export function TagStep({ run, accepted, onDone }: { run: TickRun; accepted: LogAccepted[]; onDone: () => void }) {
+  const { order, target, data } = useClimbsToTag(run, accepted);
+  const [at, setAt] = useState(0);
+  const [paid, setPaid] = useState<number | null>(null);
+  const climb = order[at];
+  const next = () => {
+    setAt((i) => i + 1);
+    if (at + 1 >= order.length) onDone();
+  };
+  const left = order.length - at - 1;
+  return (
+    <>
+      {paid !== null && (
+        <p data-scout-result role="status" className="text-center text-[16px] font-semibold text-yours">
+          {paid > 15 ? `+${paid} XP: scout, accurate` : `+${paid} XP scout`}
+        </p>
+      )}
+      {climb && (
+        <ClimbTags
+          key={climb.clientId}
+          climb={climb}
+          scout={climb.clientId === target?.clientId}
+          start={data?.climbs[climb.climbId]?.own ?? EMPTY}
+          common={data?.climbs[climb.climbId]?.common ?? NONE}
+          usual={data?.usual ?? NONE}
+          onPaid={setPaid}
+          onNext={next}
+        />
+      )}
+      {climb && left > 0 && (
+        <p data-tag-more className="-mt-2 text-center text-[14px] text-fg-muted">
+          {left} more to tag
+        </p>
+      )}
+    </>
+  );
+}
+
+type ClimbTagsProps = {
+  climb: Scoutable;
+  scout: boolean;
+  start: ClimbTag;
+  common: SkillsByStrand;
+  usual: SkillsByStrand;
+  onPaid: (xp: number) => void;
+  onNext: () => void;
+};
+
+/** One climb: the scout question when it is the scout target, then a row of chips per strand, Send scout and Skip. */
+function ClimbTags({ climb, scout, start, common, usual, onPaid, onNext }: ClimbTagsProps) {
+  const qc = useQueryClient();
+  const [tag, setTag] = useState<ClimbTag>(start);
+  const [open, setOpen] = useState<Partial<Record<TagKey, boolean>>>({});
+  // No wall knows its terrain yet, so that row waits behind a tap unless this climb already has one.
+  const [terrain, setTerrain] = useState(start.terrain !== null);
+  const [offset, setOffset] = useState<-1 | 0 | 1 | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pick = (key: TagKey, id: StyleId) => {
+    const row = { ...tag, [key]: tag[key] === id ? null : id };
+    setTag(row);
+    // Saved at once; the queue sends it when it can. Nothing here waits for it.
+    void tagQueue
+      .put(climb.climbId, row)
+      .then(() => tagQueue.flush())
+      .catch(() => undefined);
+  };
+
+  async function sendScout() {
+    setBusy(true);
+    const styles = [tag.hold, tag.movement].filter((s): s is StyleId => s !== null);
+    try {
+      const res = await fetch(`/api/climbs/${encodeURIComponent(climb.climbId)}/scout`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ gradeOffset: offset, styles }),
+      });
+      if (res.ok) {
+        const body = (await res.json()) as ScoutResponse;
+        qc.invalidateQueries({ queryKey: PROFILE_KEY });
+        qc.invalidateQueries({ queryKey: ['gym'] }); // the wall sheet's "Scout: n of 5"
+        onPaid(body.xp);
+      } // 403 / 409: the window moved on; move on quietly
+    } catch {
+      // offline: the vote is not sent; move on
+    }
+    onNext();
+  }
+
+  return (
+    <section
+      data-tag-step
+      data-scout-step={scout ? '' : undefined}
+      aria-label="What did it use?"
+      className="flex w-full flex-col gap-2 rounded-2xl border-2 border-hair p-3"
+    >
+      {scout && (
+        <>
+          <p className="text-[16px] font-semibold">
+            Be one of the first {SCOUT_CAP} to scout {climb.grade} {climb.holdName}.
+          </p>
+          <div role="group" aria-label="Grade against the setter" className="flex gap-2">
+            {GRADE_CHOICES.map((g) => (
+              <button
+                key={g.offset}
+                type="button"
+                aria-pressed={offset === g.offset}
+                onClick={() => setOffset(offset === g.offset ? null : g.offset)}
+                className={`${CHOICE} flex-1 ${chosen(offset === g.offset)}`}
+              >
+                {g.text}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {/* -my-1.5: the 44 px "+ Terrain" target may overhang the gaps rather than add height. */}
+      <div className="-my-1.5 flex items-center justify-between gap-2">
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[16px] font-semibold">What did it use?</span>
+          {/* The scout line above already names the climb. */}
+          {!scout && (
+            <span className="text-[14px] text-fg-muted">
+              {climb.grade} {climb.holdName}
+            </span>
+          )}
+        </p>
+        {!terrain && (
+          <button type="button" aria-expanded={false} onClick={() => setTerrain(true)} className={`${LINK} shrink-0`}>
+            + Terrain
+          </button>
+        )}
+      </div>
+      {ROWS.filter((row) => row.key !== 'terrain' || terrain).map(({ key, strand, label }) => {
+        const shown = open[key] ? DNA_SKILLS[strand] : suggestions(strand, common[key], usual[key]);
+        // A skill picked before (scout target already tagged) stays in view, in the third chip's place.
+        const ids = tag[key] && !shown.includes(tag[key]) ? [...shown.slice(0, 2), tag[key]] : shown;
+        return (
+          <div key={key} role="group" aria-label={label} data-tag-row={key} className="flex flex-col gap-0.5">
+            <p className="text-[13px] leading-4 font-bold text-fg-muted">{label}</p>
+            {/* Three chips and More on one line; all six (after More) may wrap. */}
+            <div className={`flex gap-1 ${open[key] ? 'flex-wrap' : ''}`}>
+              {ids.map((id) => (
+                <button key={id} type="button" aria-pressed={tag[key] === id} onClick={() => pick(key, id)} className={`${CHIP} ${chosen(tag[key] === id)}`}>
+                  <span className="truncate">{skillLabel(id)}</span>
+                </button>
+              ))}
+              {!open[key] && (
+                <button type="button" onClick={() => setOpen((o) => ({ ...o, [key]: true }))} className="vekt-press inline-flex min-h-11 shrink-0 items-center px-1 text-[15px] font-medium underline underline-offset-4">
+                  More
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <div className="flex items-center gap-2">
+        {scout && (
+          <button
+            type="button"
+            disabled={busy || (offset === null && tag.hold === null && tag.movement === null)}
+            onClick={() => void sendScout()}
+            className="vekt-press min-h-11 flex-1 rounded-xl bg-indigo px-3 text-[15px] font-bold text-white disabled:opacity-50"
+          >
+            Send scout
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={onNext} className={`${LINK} ${scout ? '' : 'ml-auto'}`}>
+          Skip
+        </button>
+      </div>
+    </section>
+  );
+}
