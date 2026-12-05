@@ -48,6 +48,7 @@ async function fakePushBrowser(page: Page, permission: NotificationPermission = 
 async function mockSettings(page: Page) {
   await mockProfile(page, { ...ME, push: PUSH } as typeof ME);
   await page.route('**/api/me/inbox?gym=*', (r) => r.fulfill(json({ items: [], unread: 0 })));
+  await page.route('**/api/me/sent?gym=*', (r) => r.fulfill(json({ climbIds: [] })));
   await page.route('**/api/me/sessions', (r) => r.fulfill(json({ sessions: [], weeks: [] })));
   await page.route('**/api/reports/mine', (r) => r.fulfill(json({ items: [] })));
   await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
@@ -207,6 +208,7 @@ async function serveMap(page: Page, me: typeof ME = ME) {
   await page.route('**/api/reports/mine', (r) => r.fulfill(json({ items: [] })));
   await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
   await page.route('**/api/me/inbox?gym=*', (r) => r.fulfill(json({ items: [], unread: 0 })));
+  await page.route('**/api/me/sent?gym=*', (r) => r.fulfill(json({ climbIds: [] })));
 }
 
 // A push about one taken wall opens the map at /?gym=sst&wall=<id>.

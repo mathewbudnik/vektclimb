@@ -88,9 +88,11 @@ test.describe('Crew Map', () => {
   test('tapping a wall on the Crew Map says which section it counts toward', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);
-    const arch = gym.walls.find((w) => w.name === 'Arch')!;
-    const p = (await wallHitPoint(page, arch.id))!;
-    await page.mouse.click(p.x, p.y);
+    // Any Arch-section wall a finger can reach: at phone width the Arch badge covers the Arch wall itself.
+    let p: { x: number; y: number } | null = null;
+    for (const w of wallsIn(ARCH)) if ((p = await wallHitPoint(page, w.id))) break;
+    expect(p).not.toBeNull();
+    await page.mouse.click(p!.x, p!.y);
     await expect(page.locator('[data-area-line]')).toHaveText(/^Counts toward the Arch\.$/);
     expect(wallsIn(ARCH).length).toBeGreaterThan(0);
   });

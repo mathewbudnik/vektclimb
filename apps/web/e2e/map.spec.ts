@@ -5,10 +5,13 @@ import { CREW, ME_IN_CREW, blendLayers, layer, mockCrew, mockMap } from './crew.
 import { areaLayers, crewMapState, mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
 import { waitForMapReady } from './ready';
 import { twinNumbers } from '../src/map/twins';
+import { openingAngle } from '../src/map/camera';
 
 // The real SST payload, regenerated from the seed with `npx tsx tools/gym-fixture.ts`.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
+/** The map's angle after `steps` 45° turns from Silver Street's opening angle (it opens on the diagonal). */
+const angleAt = (steps: number) => String((Math.round((openingAngle('sst') * 180) / Math.PI) + 45 * steps + 360) % 360);
 const gymFixtureText = () => fixture;
 
 async function serveGym(page: Page, body = fixture) {
@@ -592,7 +595,7 @@ test('dragging pans the map without selecting a wall', async ({ page }) => {
   await page.mouse.move(p.x - 40, p.y + 30, { steps: 6 });
   await page.mouse.up();
   await expect.poll(() => shownView(page)).not.toBe(before);
-  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', '45');
+  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', angleAt(0));
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -601,7 +604,7 @@ test('a mouse Shift-drag turns the map', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
   const vp = page.locator('[data-map-viewport]');
-  await expect(vp).toHaveAttribute('data-angle', '45');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(0));
   const box = (await vp.boundingBox())!;
   await page.keyboard.down('Shift');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -609,7 +612,7 @@ test('a mouse Shift-drag turns the map', async ({ page }) => {
   await page.mouse.move(box.x + box.width / 2 + 110, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await expect(vp).toHaveAttribute('data-angle', '90');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(1));
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -637,18 +640,18 @@ test('turning the map keeps every wall drawn', async ({ page }) => {
   const walls = page.locator('[data-layer="base"] [data-wall-id]');
   await expect(walls).toHaveCount(gym.walls.length);
   const vp = page.locator('[data-map-viewport]');
-  await expect(vp).toHaveAttribute('data-angle', '45');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(0));
   await vp.focus();
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('ArrowRight');
-    await expect(vp).toHaveAttribute('data-angle', String((45 + 45 * (i + 1)) % 360));
+    await expect(vp).toHaveAttribute('data-angle', angleAt(i + 1));
     await expect(walls).toHaveCount(gym.walls.length);
     await expect(page.locator('[data-layer="base"] [data-zone-of]')).not.toHaveCount(0);
   }
-  await expect(vp).toHaveAttribute('data-angle', '225');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(4));
   // Fit turns the map back to its opening angle (there is no north arrow).
   await page.getByRole('button', { name: 'Fit', exact: true }).click();
-  await expect(vp).toHaveAttribute('data-angle', '45');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(0));
   await expect(walls).toHaveCount(gym.walls.length);
 });
 
@@ -675,7 +678,7 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
   for (let i = 1; i <= 20; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at((i / 20) * 0.8) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   // 0.8 rad (46°) of twist lands on the next 45° step.
-  await expect(vp).toHaveAttribute('data-angle', '90');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(1));
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   const twisted = await drawing(page);
 
@@ -684,7 +687,7 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await vp.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(vp).toHaveAttribute('data-angle', '90');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(1));
   await page.waitForTimeout(400);
   expect(await drawing(page)).toEqual(twisted);
   await ctx.close();
@@ -701,7 +704,7 @@ test('a selected wall turns with the map: its lifted copy stays on the wall', as
   await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
   await page.locator('[data-map-viewport]').focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', '90');
+  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-angle', angleAt(1));
   const box = (sel: string) =>
     page.locator(sel).evaluateAll((els) => {
       const r = els.map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
@@ -731,7 +734,7 @@ test('reduced motion: interrupting the snap cross-fade never leaves the map dim'
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down(); // within the fade
   await page.mouse.up();
-  await expect(vp).toHaveAttribute('data-angle', '90');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(1));
   await expect(walls).toHaveCount(gym.walls.length);
   await expect
     .poll(() => page.locator('[data-stage]').evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity)))
@@ -747,7 +750,7 @@ test('a turned map still hovers, selects and lifts its walls', async ({ page }, 
   await vp.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(vp).toHaveAttribute('data-angle', '135');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(2));
   // Turned, a wall can sit off a phone's screen: take the first one that is reachable.
   let wall = bigWall();
   let p = null;
@@ -890,10 +893,16 @@ test('hovering a wall highlights it and its zone, mutes the rest', async ({ page
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
-  const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
-  const other = gym.walls.find((w) => w.id !== wall.id)!;
-  const p = await wallHitPoint(page, wall.id);
+  // Zone 10 if the pointer can reach it; at phone width a neighbour covers it, so the first wall that can be hovered.
+  let wall = gym.walls.find((w) => w.name === 'Zone 10')!;
+  let p = await wallHitPoint(page, wall.id);
+  for (const w of gym.walls) {
+    if (p) break;
+    wall = w;
+    p = await wallHitPoint(page, w.id);
+  }
   expect(p).not.toBeNull();
+  const other = gym.walls.find((w) => w.id !== wall.id)!;
   await page.mouse.move(p!.x, p!.y);
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
   await expect(page.locator(`[data-layer="base"] [data-zone-of="${wall.id}"]`)).toHaveAttribute('data-emphasis', 'hover');
@@ -1011,7 +1020,7 @@ test('holder ink survives a turn on the Individual Map (the twist is covered by 
   await vp.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(vp).toHaveAttribute('data-angle', '135');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(2));
   await expect(wall('Arch')).toHaveAttribute('data-ink-a', '#6F00FF');
   await expect(wall('Zone 2')).toHaveAttribute('data-ink-a', /^#[0-9A-F]{6}$/i);
   await expect(wall('Arch').locator('[data-p="ind"]').first()).toHaveAttribute('mask', 'url(#ht-dots)');
@@ -1035,6 +1044,16 @@ test('the map screen carries no drafting chrome: plain tier names, no // and no 
 
 const BIG = 'sst-r4487'; // Zones 6–12: Ana holds 4 of 7, your crew 1
 const stageView = (page: Page) => page.locator('[data-layer="base"] > g').getAttribute('transform');
+/** Where the map is shown: the drawn transform with the stage's own pan folded in. Opening Zones on a phone pans the
+ * stage without redrawing, so the same picture can be drawn at one place and shown at another. */
+const shownAt = (page: Page) =>
+  page.evaluate(() => {
+    const g = document.querySelector('[data-layer="base"] > g')?.getAttribute('transform') ?? '';
+    const st = (document.querySelector('[data-stage]') as HTMLElement | null)?.style.transform ?? '';
+    const [x, y, k] = (g.match(/-?[\d.]+/g) ?? []).map(Number) as [number, number, number];
+    const [tx = 0, ty = 0, s = 1] = (st.match(/-?[\d.]+/g) ?? []).map(Number);
+    return `${(s * x + tx).toFixed(1)} ${(s * y + ty).toFixed(1)} ${(s * k).toFixed(4)}`;
+  });
 
 test('the map opens whole; the Zones button brings up the sheet and its X closes it again', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
@@ -1135,6 +1154,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await page.waitForTimeout(400);
   const before = await stageView(page);
+  const shownBefore = await shownAt(page);
   const outside = gym.walls.find((w) => w.regionId !== BIG)!;
   const inside = wallsIn(BIG)[0]!;
 
@@ -1189,7 +1209,7 @@ test('tapping an area glides the camera in by interpolation, swaps the sheet, an
   await page.waitForTimeout(900);
   const back = await stopRecording(page);
   expect(new Set(back.map((r) => r.cam)).size).toBeGreaterThan(6);
-  await expect.poll(() => stageView(page)).toBe(before);
+  await expect.poll(() => shownAt(page)).toBe(shownBefore);
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${outside.id}"]`)).toHaveCSS('opacity', '1');
 });
 
@@ -1335,7 +1355,11 @@ test('reduced motion: the area glide is instant and the sheet swap is a 150 ms o
   await openZones(page); // the map opens whole; the sheet waits for the Zones button
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await page.waitForTimeout(400);
-  const before = await stageView(page);
+  // In the recording's own form (drawn|stage): opening Zones on a phone may leave the stage panned.
+  const before = await page.evaluate(() => {
+    const raw = (document.querySelector('[data-stage]') as HTMLElement | null)?.style.transform ?? '';
+    return `${document.querySelector('[data-layer="base"] > g')?.getAttribute('transform')}|${raw === 'translate(0px, 0px) scale(1)' ? '' : raw}`;
+  });
   await startRecording(page);
   await page.locator(`[data-area-row="${BIG}"]`).click();
   await expect(page.locator('[data-sheet-view="area"]')).toBeVisible();
@@ -1343,9 +1367,9 @@ test('reduced motion: the area glide is instant and the sheet swap is a 150 ms o
   const rec = await stopRecording(page);
   // The camera has no tween: only the start and the end ever appear (plus nothing in between).
   const cams = [...new Set(rec.map((r) => r.cam))];
-  expect(cams[0]).toBe(`${before}|`);
+  expect(cams[0]).toBe(before);
   expect(cams.length).toBeLessThanOrEqual(2);
-  expect(cams[cams.length - 1]).not.toBe(`${before}|`);
+  expect(cams[cams.length - 1]).not.toBe(before);
   // The sheet swap: the old view is gone before the new one is in (a cross-fade), the new one's opacity passes
   // through intermediate values over about 150 ms, and it never moves.
   const seen = rec.filter((r) => r.op !== null);
@@ -1612,9 +1636,9 @@ test.describe('individual view', () => {
     await vp.focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect(vp).toHaveAttribute('data-angle', '135');
+    await expect(vp).toHaveAttribute('data-angle', angleAt(2));
     await page.keyboard.press('ArrowLeft');
-    await expect(vp).toHaveAttribute('data-angle', '90');
+    await expect(vp).toHaveAttribute('data-angle', angleAt(1));
     const faces = await page.locator(`[data-layer="base"] [data-wall-id="${arch()}"] [data-p="ind"]`).evaluateAll((els) =>
       els.map((el) => ({ fill: el.getAttribute('fill'), mask: el.getAttribute('mask'), opacity: el.getAttribute('fill-opacity') })),
     );
@@ -1637,9 +1661,9 @@ test.describe('individual view', () => {
     await vp.focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect(vp).toHaveAttribute('data-angle', '135');
+    await expect(vp).toHaveAttribute('data-angle', angleAt(2));
     await page.keyboard.press('ArrowLeft');
-    await expect(vp).toHaveAttribute('data-angle', '90');
+    await expect(vp).toHaveAttribute('data-angle', angleAt(1));
     const turned = await axes();
     expect(turned.length).toBeGreaterThan(1);
     expect(new Set(turned).size).toBe(1);
@@ -1863,13 +1887,13 @@ test.describe('the HUD and the corner tools on a phone', () => {
     await waitForMapReady(page);
     await expect(page.getByRole('button', { name: 'Reset map direction' })).toHaveCount(0);
     const vp = page.locator('[data-map-viewport]');
-    await expect(vp).toHaveAttribute('data-angle', '45');
+    await expect(vp).toHaveAttribute('data-angle', angleAt(0));
     await vp.focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect(vp).toHaveAttribute('data-angle', '135');
+    await expect(vp).toHaveAttribute('data-angle', angleAt(2));
     await page.getByRole('button', { name: 'Fit', exact: true }).click();
-    await expect(vp).toHaveAttribute('data-angle', '45');
+    await expect(vp).toHaveAttribute('data-angle', angleAt(0));
     await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   });
 
