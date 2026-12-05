@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDomTheme } from '../design/useDomTheme';
 import { frameIndexAt, framesFor, miniFrameUrl, miniView, segmentsOf, shouldPlay, type MiniPlay, type MiniShown } from './miniFrames';
 
-const FRAME_WIDTH = 176;
-const FRAME_HEIGHT = 224;
+const FRAME_WIDTH = 504;
+const FRAME_HEIGHT = 640;
 const DECODE_TIMEOUT_MS = 1500;
 const GLOW_COLOR = '#E5D849';
 

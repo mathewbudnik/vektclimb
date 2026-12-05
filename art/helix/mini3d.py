@@ -114,7 +114,7 @@ cam=bpy.data.cameras.new('c'); cam.type='ORTHO'; cam.ortho_scale=5.1; co=bpy.dat
 sc.render.engine='CYCLES'; sc.cycles.use_denoising=True
 p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='METAL'; p.get_devices(); [setattr(d,'use',True) for d in p.devices]; sc.cycles.device='GPU'
 sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'; sc.render.image_settings.color_mode='RGBA'
-sc.cycles.samples=32; sc.cycles.seed=1; sc.render.resolution_x=440; sc.render.resolution_y=560
+sc.cycles.samples=32; sc.cycles.seed=1; sc.render.resolution_x=504; sc.render.resolution_y=640
 def shot(g,rot,path):
     for o in objs:
         d=o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(d)

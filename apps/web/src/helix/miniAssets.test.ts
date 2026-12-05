@@ -13,7 +13,8 @@ describe('mini helix frames', () => {
         ].sort(),
       );
       const total = names.reduce((n, f) => n + statSync(new URL(f, dir)).size, 0);
-      expect(total).toBeLessThanOrEqual(700 * 1024);
+      // 504x640 frames, sharp up to a 320 px helix at 2x (the send gauge); a play fetches at most 35 of them.
+      expect(total).toBeLessThanOrEqual(900 * 1024);
     });
   }
 });
