@@ -10,3 +10,6 @@ playwright-report/
 docs/checkpoints/SECRETS-LOCAL.md
 .claude/worktrees/
 *.tsbuildinfo
+
+# Python caches
+__pycache__/

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEKT body and forces</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Chivo, system-ui, sans-serif; background: #0d0b16; }
+  .panel { padding: 20px 16px 28px; background: var(--bg); color: var(--fg); }
+  .dark { --bg: #171326; --tile: #211B38; --fg: #F4F3EE; --muted: rgba(244,243,238,.5); --ink: #9D4DFF; --ink2: #C3A8FF; --rival: #FF6B7B;
+          --bronze: #C97B45; --silver: #C9CCD6; --gold: #E8BC45; }
+  .light { --bg: #DDD4FF; --tile: #EFEAFF; --fg: #171326; --muted: rgba(23,19,38,.45); --ink: #6F00FF; --ink2: #3E2878; --rival: #C9283D;
+           --bronze: #9A5524; --silver: #7E8496; --gold: #A87C0C; }
+  h1 { font-size: 17px; font-weight: 800; margin: 0 0 14px; }
+  .row { background: var(--tile); border-radius: 16px; padding: 14px 14px 12px; margin-bottom: 12px; }
+  .row h2 { font-size: 15px; font-weight: 800; margin: 0 0 2px; }
+  .row p { font-size: 13px; margin: 0 0 12px; color: var(--muted); }
+  .set { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; font-size: 11px; color: var(--muted); width: 76px; }
+  figure b { display: block; color: var(--fg); font-weight: 800; font-size: 12px; }
+  figure svg { display: block; margin: 0 auto 4px; width: 60px; height: 60px; }
+  .rank svg { width: 76px; height: 76px; }
+  .small svg { width: 26px; height: 26px; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+const I = 'var(--ink)', I2 = 'var(--ink2)', M = 'var(--muted)', R = 'var(--rival)';
+const svg = (b) => `<svg viewBox="0 0 48 48" fill="none" stroke-linecap="round">${b}</svg>`;
+const dot = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c}"/>`;
+const ln = (x1, y1, x2, y2, c = M, w = 1.4, dash = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${c};stroke-width:${w};stroke-dasharray:${dash}"/>`;
+const path = (d, c = M, w = 1.4, dash = '') => `<path d="${d}" style="stroke:${c};stroke-width:${w};stroke-dasharray:${dash}"/>`;
+
+// One body, nine situations. The thin lines are the diagram; the solid disc is you.
+const SCENES = [
+  ['Momentum', 'your weekly run', dot(20, 38.8, 1.8, I) + dot(23.5, 32.7, 2.8, I) + dot(27.5, 25.8, 4, I) + dot(32.5, 17, 6.5, I)],
+  ['Gravity', 'a held wall fading', ln(6, 41, 42, 41) + ln(24, 22, 24, 36, M, 1.4, '2 3') + path('M21 33 L24 37 L27 33', M) + dot(24, 14, 6.5, I)],
+  ['Balance', 'a wall you hold', `<polygon points="17,41 31,41 24,30" style="fill:${M}"/>` + ln(6, 41, 42, 41) + dot(24, 22.5, 7.5, I)],
+  ['Collision', 'a contested wall', dot(17, 26, 7.5, I) + dot(32, 26, 7.5, R) + ln(24.5, 11, 24.5, 15) + ln(24.5, 37, 24.5, 41) + ln(19, 13, 21, 16) + ln(30, 13, 28, 16)],
+  ['Trajectory', 'a quest', path('M7 40 Q 22 0 40 29', M, 1.4, '2 3') + `<circle cx="40" cy="30" r="5" style="stroke:${I};stroke-width:1.8"/>` + dot(21.5, 17.5, 5.5, I)],
+  ['Impulse', 'a flash', path('M5 38 H17 L22 12 L27 38 H43', M, 1.6) + dot(22, 10, 5, I)],
+  ['Orbit', 'your crew', `<ellipse cx="24" cy="24" rx="19" ry="8" transform="rotate(-28 24 24)" style="stroke:${M};stroke-width:1.4"/>` + dot(24, 24, 6, I) + dot(8.5, 31.5, 3, I2) + dot(38, 14.5, 3, I2)],
+  ['Escape', 'a level up', `<circle cx="16" cy="66" r="32" style="stroke:${M};stroke-width:1.4"/>` + path('M17 34 Q 20 20 31 13', M, 1.4, '2 3') + dot(33, 11.5, 6, I)],
+  ['Resultant', 'a crew score', ln(8, 40, 19, 24, I2, 1.6) + ln(19, 24, 36, 16, I2, 1.6) + ln(8, 40, 33, 18, I, 2.6) + dot(8, 40, 2.4, I) + dot(36.5, 14.5, 5.5, I)],
+];
+
+// Rank as height: the same body, held further above the ground each division. More height, more to lose.
+function height(t, c) {
+  const h = [9, 18, 27][t], y = 41 - h - 6;
+  let s = ln(8, 41, 40, 41) + ln(24, y + 6, 24, 41, M, 1.2, '2 3');
+  for (let k = 1; k <= t + 1; k++) s += ln(21, 41 - k * 9, 27, 41 - k * 9, M, 1.2);
+  return svg(s + dot(24, y, 6.5, c));
+}
+// Rank as orbit: the same body gathers one more ring each division.
+function orbit(t, c) {
+  let s = '';
+  for (let k = 0; k <= t; k++) s += `<ellipse cx="24" cy="24" rx="${12 + k * 4.5}" ry="${4.5 + k * 2.2}" transform="rotate(${-28 + k * 52} 24 24)" style="stroke:${c};stroke-width:1.5"/>`;
+  return svg(s + dot(24, 24, 6.5, c));
+}
+const TIERS = ['Bronze', 'Silver', 'Gold'], METAL = ['var(--bronze)', 'var(--silver)', 'var(--gold)'];
+const fig = (cls, art, name, sub = '') => `<figure class="${cls}">${art}<b>${name}</b>${sub}</figure>`;
+
+function panel(theme, name) {
+  return `<div class="panel ${theme}"><h1>One body, many forces, ${name}</h1>` +
+    `<section class="row"><h2>Nine situations</h2><p>The solid disc is you. Each game idea is a different thing that happens to it.</p><div class="set">` +
+    SCENES.map(([n, sub, art]) => fig('', svg(art), n, sub)).join('') + `</div></section>` +
+    `<section class="row"><h2>The same nine at tab-bar size</h2><p>26 px.</p><div class="set">` +
+    SCENES.map(([n, , art]) => fig('small', svg(art), n)).join('') + `</div></section>` +
+    `<section class="row"><h2>Rank as height</h2><p>The body is held higher above the ground each division.</p><div class="set">` +
+    TIERS.map((n, t) => fig('rank', height(t, METAL[t]), n)).join('') + `</div></section>` +
+    `<section class="row"><h2>Rank as orbit</h2><p>The body gathers one more ring each division.</p><div class="set">` +
+    TIERS.map((n, t) => fig('rank', orbit(t, METAL[t]), n)).join('') + `</div></section></div>`;
+}
+document.getElementById('out').innerHTML = panel('dark', 'dark theme') + panel('light', 'light theme');
+</script>
+</body>
+</html>

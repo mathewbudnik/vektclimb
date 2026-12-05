@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEKT vector forms</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Chivo, system-ui, sans-serif; background: #0d0b16; }
+  .panel { padding: 20px 16px 28px; background: var(--bg); color: var(--fg); }
+  .dark { --bg: #171326; --tile: #211B38; --fg: #F4F3EE; --muted: rgba(244,243,238,.5); --ink: #9D4DFF; --ink2: #C3A8FF; --rival: #FF6B7B;
+          --bronze: #C97B45; --silver: #C9CCD6; --gold: #E8BC45; }
+  .light { --bg: #DDD4FF; --tile: #EFEAFF; --fg: #171326; --muted: rgba(23,19,38,.45); --ink: #6F00FF; --ink2: #3E2878; --rival: #C9283D;
+           --bronze: #9A5524; --silver: #7E8496; --gold: #A87C0C; }
+  h1 { font-size: 17px; font-weight: 800; margin: 0 0 14px; }
+  .row { background: var(--tile); border-radius: 16px; padding: 14px 14px 12px; margin-bottom: 12px; }
+  .row h2 { font-size: 15px; font-weight: 800; margin: 0 0 2px; }
+  .row p { font-size: 13px; margin: 0 0 10px; color: var(--muted); }
+  .set { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; }
+  figure { margin: 0; text-align: center; font-size: 11px; color: var(--muted); }
+  figure svg { display: block; margin: 0 auto 2px; }
+  .crest svg { width: 84px; height: 84px; }
+  .icon svg { width: 28px; height: 28px; }
+  .icon { width: 52px; }
+  .gap { width: 6px; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+const A = 60 * Math.PI / 180, CX = Math.cos(A), SY = Math.sin(A), TAN = Math.tan(A);
+const f = (n) => Math.round(n * 100) / 100;
+const METAL = ['--bronze', '--silver', '--gold'];
+const v = (name) => `var(${name})`;
+
+// A drawn vector from one point to another: optional origin dot, line, solid head.
+function vecTo(x0, y0, x1, y1, sw, c, { dot = true, head = true, dash = '' } = {}) {
+  const L = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / L, dy = (y1 - y0) / L, h = head ? sw * 3.1 : 0;
+  const bx = x1 - dx * h, by = y1 - dy * h, px = -dy * h * 0.56, py = dx * h * 0.56;
+  return (dot ? `<circle cx="${f(x0)}" cy="${f(y0)}" r="${f(sw * 1.15)}" style="fill:${c}"/>` : '') +
+    `<line x1="${f(x0)}" y1="${f(y0)}" x2="${f(bx)}" y2="${f(by)}" style="stroke:${c};stroke-width:${sw};stroke-dasharray:${dash}"/>` +
+    (head ? `<polygon points="${f(x1)},${f(y1)} ${f(bx + px)},${f(by + py)} ${f(bx - px)},${f(by - py)}" style="fill:${c}"/>` : '');
+}
+const vec = (x, y, L, deg, sw, c, o) => vecTo(x, y, x + L * Math.cos(deg * Math.PI / 180), y - L * Math.sin(deg * Math.PI / 180), sw, c, o);
+const para = (x, y, w, h, c) => `<polygon points="${f(x + h / TAN)},${f(y)} ${f(x + w + h / TAN)},${f(y)} ${f(x + w)},${f(y + h)} ${f(x)},${f(y + h)}" style="fill:${c}"/>`;
+const rnd = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const svg = (box, body) => `<svg viewBox="0 0 ${box} ${box}" fill="none">${body}</svg>`;
+
+// B. The diagram: baseline, origin, angle arc, vector. Rank is magnitude.
+function bCrest(t, c, field = '') {
+  const L = 36 + t * 16, ex = 24 + L * CX, ey = 82 - L * SY, m = v('--muted');
+  let s = field + `<line x1="14" y1="82" x2="86" y2="82" style="stroke:${m};stroke-width:1"/>` +
+    `<path d="M40 82 A16 16 0 0 0 ${f(24 + 16 * CX)} ${f(82 - 16 * SY)}" style="stroke:${m};stroke-width:1"/>`;
+  if (t >= 1) s += `<line x1="${f(ex)}" y1="${f(ey)}" x2="${f(ex)}" y2="82" style="stroke:${m};stroke-width:1;stroke-dasharray:2 3"/>`;
+  if (t >= 2) for (let d = 17; d < L - 10; d += 17) s += `<line x1="${f(24 + d * CX - 4 * SY)}" y1="${f(82 - d * SY - 4 * CX)}" x2="${f(24 + d * CX + 4 * SY)}" y2="${f(82 - d * SY + 4 * CX)}" style="stroke:${c};stroke-width:1.5"/>`;
+  return svg(100, s + vec(24, 82, L, 60, 3, c));
+}
+const bIcons = (c, c2) => [
+  svg(24, vec(2.5, 20, 6, 60, 1.6, c, { dot: false, head: false }) + vec(5.5, 20, 10, 60, 1.6, c, { dot: false, head: false }) + vec(9.5, 20, 17, 60, 2.2, c)),
+  svg(24, vecTo(4, 20, 10, 9, 1.4, c2, { dot: false }) + vecTo(10, 9, 20, 5, 1.4, c2, { dot: false }) + vecTo(4, 20, 20, 5, 2.4, c)),
+  svg(24, vec(7, 20, 16, 60, 2.6, c)),
+];
+
+// C. The field: many small vectors. Rank is how dense and how aligned the field is.
+function field(t, c, sw, lo = 14, hi = 86) {
+  const n = 3 + t, cell = (hi - lo) / n, L = cell * 0.62, amp = (2 - t) * 30;
+  let s = '';
+  for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) {
+    const deg = 60 + (rnd(r * 9 + q + t * 31) - 0.5) * 2 * amp;
+    s += vec(lo + q * cell + cell * 0.3, lo + r * cell + cell * 0.8, L, deg, sw, c, { dot: false });
+  }
+  return s;
+}
+const cCrest = (t, c) => svg(100, field(t, c, 2.4 - t * 0.35));
+function contested() {
+  let s = '';
+  for (let r = 0; r < 5; r++) for (let q = 0; q < 6; q++) {
+    const mine = q < 3 + (r % 2 ? 0 : -1) + (r === 2 ? 1 : 0);
+    s += vec(10 + q * 14 + (mine ? 0 : 8), 22 + r * 15, 9, mine ? 40 : 140, 1.8, v(mine ? '--ink' : '--rival'), { dot: false });
+  }
+  return svg(100, s);
+}
+const cIcons = (c, c2) => [
+  svg(24, vec(3, 21, 7, 60, 1.5, c, { dot: false }) + vec(8, 21, 12, 60, 1.7, c, { dot: false }) + vec(13, 21, 18, 60, 2, c, { dot: false })),
+  svg(24, vec(3, 20, 11, 35, 1.6, c2, { dot: false }) + vec(21, 20, 11, 145, 1.6, c2, { dot: false }) + vec(12, 20, 15, 90, 2.2, c, { dot: false })),
+  svg(24, [0, 1, 2, 3].map((i) => vec(5 + (i % 2) * 9, 11 + (i >> 1) * 10, 8, 60, 1.7, c, { dot: false })).join('')),
+];
+
+// D. The angle: no arrows. Solid forms all cut on the one diagonal. Rank is how many bars.
+function dCrest(t, c) {
+  const n = t + 1, h = 14, gap = 6, top = 50 - (n * h + (n - 1) * gap) / 2;
+  let s = '';
+  for (let i = 0; i < n; i++) s += para(22, top + i * (h + gap), 48, h, c);
+  return svg(100, s);
+}
+const dIcons = (c, c2) => [
+  svg(24, para(1, 5, 3, 14, c) + para(6, 5, 5, 14, c) + para(13, 5, 8, 14, c)),
+  svg(24, para(1, 4, 10, 16, c2) + para(9, 4, 10, 16, c)),
+  svg(24, para(4, 3, 9, 18, c)),
+];
+
+// B + D. The vector as a solid object: a shaft cut on the diagonal with a wedge head, on a drawn baseline.
+function solid(x, base, w, H, wing, headL, c) {
+  const k = H / TAN, mx = x + w / 2 + k;
+  return `<polygon points="${f(x)},${f(base)} ${f(x + w)},${f(base)} ${f(x + w + k)},${f(base - H)} ${f(x + k)},${f(base - H)}" style="fill:${c}"/>` +
+    `<polygon points="${f(x + k - wing)},${f(base - H)} ${f(x + w + k + wing)},${f(base - H)} ${f(mx + headL * CX)},${f(base - H - headL * SY)}" style="fill:${c}"/>`;
+}
+function bdCrest(t, c) {
+  const m = v('--muted');
+  return svg(100, `<line x1="12" y1="84" x2="88" y2="84" style="stroke:${m};stroke-width:1"/>` +
+    `<path d="M52 84 A22 22 0 0 0 ${f(30 + 22 * CX)} ${f(84 - 22 * SY)}" style="stroke:${m};stroke-width:1"/>` + solid(22, 84, 15, 24 + t * 14, 8, 20, c));
+}
+const bdIcons = (c, c2) => [
+  svg(24, para(1, 9, 2.5, 12, c) + para(5, 9, 2.5, 12, c) + solid(9.5, 21, 4.5, 10, 2.6, 7, c)),
+  svg(24, solid(2, 21, 3.5, 6, 2, 5, c2) + solid(10, 21, 4.5, 11, 2.6, 7, c)),
+  svg(24, solid(5, 21, 5.5, 10, 3, 8, c)),
+];
+
+// C + D. A tile cut on the diagonal, filled with a field of ticks. Rank is the density.
+let clip = 0;
+function cdCrest(t, c) {
+  const id = 'k' + clip++, n = 3 + t, pts = `45,16 91,16 55,84 9,84`;
+  let s = '';
+  for (let r = 0; r < n + 1; r++) for (let q = -1; q < n + 3; q++) {
+    const cell = 68 / n;
+    s += para(4 + q * cell + (r % 2) * cell / 2, 16 + r * cell + cell * 0.15, cell * 0.16, cell * 0.7, c);
+  }
+  return svg(100, `<clipPath id="${id}"><polygon points="${pts}"/></clipPath><g clip-path="url(#${id})">${s}</g><polygon points="${pts}" style="stroke:${c};stroke-width:2.2"/>`);
+}
+const cdIcons = (c, c2) => [
+  svg(24, para(2, 13, 2.4, 8, c) + para(8, 9, 2.4, 12, c) + para(14, 4, 2.4, 17, c)),
+  svg(24, para(2, 4, 2.4, 16, c2) + para(7, 4, 2.4, 16, c2) + para(12, 4, 2.4, 16, c) + para(17, 4, 2.4, 16, c)),
+  svg(24, [0, 1, 2, 3, 4, 5].map((i) => para(3 + (i % 3) * 6, 4 + (i > 2 ? 9 : 0), 2.4, 7, c)).join('')),
+];
+
+const fig = (cls, art, cap) => `<figure class="${cls}">${art}<figcaption>${cap}</figcaption></figure>`;
+const TIERS = ['Bronze', 'Silver', 'Gold'], ICONS = ['Momentum', 'Crew', 'Veks'];
+function row(title, note, crest, icons, extra = '') {
+  return `<section class="row"><h2>${title}</h2><p>${note}</p><div class="set">` +
+    TIERS.map((n, t) => fig('crest', crest(t, v(METAL[t])), n)).join('') + extra + `<span class="gap"></span>` +
+    icons(v('--ink'), v('--ink2')).map((a, i) => fig('icon', a, ICONS[i])).join('') + `</div></section>`;
+}
+function panel(theme, name) {
+  return `<div class="panel ${theme}"><h1>Vector forms, ${name}</h1>` +
+    row('B. The diagram', 'Origin, line, head, angle arc. Rank is magnitude.', bCrest, bIcons) +
+    row('C. The field', 'Many small vectors. Rank is how dense and aligned.', cCrest, cIcons, fig('crest', contested(), 'Contested wall')) +
+    row('D. The angle', 'No arrows. Solid forms cut on one diagonal. Rank is bars.', dCrest, dIcons) +
+    row('B + D. The solid vector', 'The diagram’s vector as a heavy object, on a drawn baseline.', bdCrest, bdIcons) +
+    row('B + C. Resultant over a field', 'One bold vector drawn over the field it sums.', (t, c) => bCrest(t, c, field(t, v('--muted'), 1.1)), bIcons) +
+    row('C + D. The cut tile', 'A tile cut on the diagonal, filled with a field of ticks.', cdCrest, cdIcons) + `</div>`;
+}
+document.getElementById('out').innerHTML = panel('dark', 'dark theme') + panel('light', 'light theme');
+</script>
+</body>
+</html>

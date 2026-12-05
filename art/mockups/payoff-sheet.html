@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEKT after-logging sheet</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 40px; font-family: Chivo, system-ui, sans-serif; background: #0d0b16; color: #F4F3EE; }
+  h1 { font-size: 18px; font-weight: 800; margin: 0 0 4px; }
+  .lede { font-size: 14px; margin: 0 0 20px; color: rgba(244,243,238,.6); max-width: 60ch; }
+  .wall { display: flex; flex-wrap: wrap; gap: 28px 24px; }
+  figure { margin: 0; }
+  figcaption { font-size: 13px; margin-top: 10px; color: rgba(244,243,238,.7); }
+  figcaption b { color: #F4F3EE; font-weight: 800; }
+
+  .phone { width: 390px; height: 760px; border-radius: 28px; overflow: hidden; display: flex; flex-direction: column;
+           background: var(--bg); color: var(--fg); font-variant-numeric: tabular-nums; }
+  .light { --bg: #DDD4FF; --sheet: #EFEAFF; --fg: #171326; --muted: rgba(23,19,38,.55); --hair: rgba(23,19,38,.14);
+           --you: #6F00FF; --rival: #C9283D; --gain: var(--fg); --status: var(--you); --grid: rgba(23,19,38,.08); --piece: rgba(23,19,38,.16); }
+  .dark  { --bg: #171326; --sheet: #211B38; --fg: #F4F3EE; --muted: rgba(244,243,238,.55); --hair: rgba(244,243,238,.14);
+           --you: #9D4DFF; --rival: #FF6B7B; --gain: var(--fg); --status: var(--you); --grid: rgba(244,243,238,.07); --piece: rgba(244,243,238,.16); }
+  .light.sea { --gain: #0B7F6E; --status: #0B7F6E; }
+  .dark.sea  { --gain: #5FE0C0; --status: #5FE0C0; }
+
+  .bar { display: flex; justify-content: center; padding: 16px 0 12px; font-weight: 800; font-size: 16px; }
+  .map { flex: 0 0 236px; position: relative;
+         background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+         background-size: 22px 22px; }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sheet { flex: 1; background: var(--sheet); border-top: 1px solid var(--hair); padding: 20px 20px 18px; display: flex; flex-direction: column; }
+
+  .label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .head .piece { font-size: 30px; font-weight: 800; line-height: 1.05; }
+  .head .status { font-size: 15px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--status); }
+  .sub { font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .sub b { color: var(--fg); font-weight: 600; }
+
+  .sends { display: flex; gap: 14px; margin: 16px 0 4px; font-size: 15px; font-weight: 600; }
+  .sends span { display: inline-flex; align-items: center; gap: 6px; }
+  .sends i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .rows { margin-top: 12px; }
+  .row { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 10px; padding: 13px 0; border-top: 1px solid var(--hair); }
+  .row .val { font-size: 17px; font-weight: 800; }
+  .row .aside { font-size: 14px; color: var(--muted); text-align: right; }
+  .row .gain { font-size: 20px; font-weight: 800; color: var(--gain); text-align: right; }
+  .meter { height: 6px; border-radius: 3px; background: var(--hair); overflow: hidden; }
+  .meter b { display: block; height: 100%; width: 64%; background: var(--you); }
+  .lv { display: flex; align-items: center; gap: 10px; }
+  .lv .val { white-space: nowrap; }
+  .lv .meter { flex: 1; }
+
+  .cta { margin-top: auto; height: 52px; border: 0; border-radius: 14px; background: var(--you); color: #fff; font: 800 16px Chivo, sans-serif; }
+  .dark .cta { color: #171326; }
+</style>
+</head>
+<body>
+<h1>After logging: stat rows in place of sentences</h1>
+<p class="lede">Same send in all four. Left pair uses indigo only. Right pair gives seafoam one job: what you gained or hold. Nothing else changes.</p>
+<div class="wall" id="wall"></div>
+<script>
+const map = `
+<svg viewBox="0 0 390 236" fill="none">
+  <polygon points="24,70 120,44 150,80 54,108" style="fill:var(--piece)"/>
+  <polygon points="150,80 232,58 262,96 180,118" style="fill:var(--piece)"/>
+  <polygon points="262,96 350,72 372,112 286,136" style="fill:var(--rival);opacity:.55"/>
+  <polygon points="66,150 150,128 186,170 100,194" style="fill:var(--piece)"/>
+  <polygon points="186,170 268,148 300,188 218,212" style="fill:var(--you)"/>
+  <text x="243" y="186" text-anchor="middle" style="fill:#fff;font:800 13px Chivo,sans-serif">Arch 2</text>
+</svg>`;
+
+function phone(theme, sea) {
+  return `<div class="phone ${theme} ${sea ? 'sea' : ''}">
+    <div class="bar">Silver Street</div>
+    <div class="map">${map}</div>
+    <div class="sheet">
+      <div class="head"><span class="piece">Arch 2</span><span class="status">Taken</span></div>
+      <div class="sub">from <b>Lena</b> · ahead by 2 sends</div>
+      <div class="sends">
+        <span><i style="background:#1c1c1c;outline:1px solid var(--hair)"></i>V4</span>
+        <span><i style="background:#2E9E5B"></i>V3</span>
+        <span class="label" style="margin-left:auto">2 sends</span>
+      </div>
+      <div class="rows">
+        <div class="row"><span class="label">XP</span><span></span><span class="gain">+35</span></div>
+        <div class="row"><span class="label">Level</span><div class="lv"><span class="val">4</span><div class="meter"><b></b></div></div><span class="aside">70 to 5</span></div>
+        <div class="row"><span class="label">Gold</span><span class="val">6th</span><span class="aside">26 XP to 5th</span></div>
+        <div class="row"><span class="label">Streak</span><span class="val">3 weeks</span><span class="aside">2 of 3 sessions</span></div>
+      </div>
+      <button class="cta">Continue</button>
+    </div>
+  </div>`;
+}
+const frames = [
+  ['light', false, 'Indigo only', 'Light'],
+  ['dark', false, 'Indigo only', 'Dark'],
+  ['light', true, 'With seafoam', 'Light'],
+  ['dark', true, 'With seafoam', 'Dark'],
+];
+document.getElementById('wall').innerHTML = frames
+  .map(([t, s, name, mode]) => `<figure>${phone(t, s)}<figcaption><b>${name}</b> · ${mode}</figcaption></figure>`)
+  .join('');
+</script>
+</body>
+</html>
