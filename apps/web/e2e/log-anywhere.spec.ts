@@ -347,6 +347,18 @@ test.describe('Log from anywhere', () => {
     });
   }
 
+  /** Record every text the Level stat shows, from page load, into window.__levels. */
+  async function recordLevels(page: Page) {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { __levels: string[] }).__levels = seen;
+      new MutationObserver(() => {
+        const t = document.querySelector('[data-tick-level]')?.textContent;
+        if (t && seen[seen.length - 1] !== t) seen.push(t);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+  }
+
   const helixFrames = (page: Page) => page.evaluate(() => (window as unknown as { __helixFrames: string[] }).__helixFrames);
   const frameOf = (progress: number) => `f${String(fillStep(progress)).padStart(2, '0')}`;
 
@@ -366,6 +378,7 @@ test.describe('Log from anywhere', () => {
     expect(seen[0]).toBe(first);
     expect(seen.some((name) => name !== first && name !== last)).toBe(true);
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level4');
+    await expect(moment.locator('[data-send-hold]')).toHaveCount(1);
     await expect(moment.locator('[data-tick-next]')).toHaveText('To 5280');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-level] .bg-hair')).toHaveCount(0);
@@ -375,6 +388,7 @@ test.describe('Log from anywhere', () => {
   test('a level up spins the mini helix and ends on the remainder within the next level', async ({ page }) => {
     const errors = watchErrors(page);
     await recordHelixFrames(page);
+    await recordLevels(page);
     const moment = await logWithLevel(page, { level: 4, xp: 1590, xpToNext: 10 }, 25);
     const helix = moment.locator('[data-mini-helix]');
     await expect(helix).toHaveAttribute('data-done', '', { timeout: 5000 });
@@ -385,6 +399,8 @@ test.describe('Log from anywhere', () => {
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level5');
     await expect(moment.locator('[data-tick-next]')).toHaveText('To 6885');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(1);
+    // The level ticks over as the helix spins: it shows 4 while filling, never 5 before the spin.
+    expect(await page.evaluate(() => (window as unknown as { __levels: string[] }).__levels)).toEqual(['Level4', 'Level5']);
     expect(errors).toEqual([]);
   });
 

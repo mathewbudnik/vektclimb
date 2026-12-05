@@ -13,7 +13,12 @@ type MiniHelixProps = {
   run: boolean;
   reduced: boolean;
   delayMs?: number;
+  /** Told when the play moves from filling to spinning to done, however it gets there. */
+  onPhase?: (phase: MiniPhase) => void;
 };
+
+// wait: on its first frame, not moving yet (the delay and the decode); fill; spin; done.
+export type MiniPhase = 'wait' | 'fill' | 'spin' | 'done';
 
 const lastOf = (names: string[]): string => names[names.length - 1] ?? 'f05';
 
@@ -28,7 +33,7 @@ const decodeFrame = (url: string): Promise<void> => {
   return img.decode().catch(() => undefined);
 };
 
-export function MiniHelix({ play, size, run, reduced, delayMs = 700 }: MiniHelixProps) {
+export function MiniHelix({ play, size, run, reduced, delayMs = 700, onPhase }: MiniHelixProps) {
   const theme = useDomTheme();
   const themeRef = useRef(theme);
   useLayoutEffect(() => {
@@ -122,6 +127,14 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700 }: MiniHelix
   }, [key, from, to, levelUp, remainder, run, reduced, delayMs]);
 
   const view = miniView({ names, key, run, reduced, theme, shown });
+  const phase: MiniPhase = view.done ? 'done' : view.name.startsWith('s') ? 'spin' : view.name !== names[0] ? 'fill' : 'wait';
+  const onPhaseRef = useRef(onPhase);
+  useLayoutEffect(() => {
+    onPhaseRef.current = onPhase;
+  }, [onPhase]);
+  useEffect(() => {
+    onPhaseRef.current?.(phase);
+  }, [phase]);
   const blur = size * 0.1 * view.glow;
 
   return (

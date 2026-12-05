@@ -201,7 +201,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
 
   // Once the server has answered, the sends are the ones it accepted, so a refused send never shows.
   const kept = accepted ? new Set(accepted.map((a) => a.clientId)) : null;
-  const sends = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId)).map((c) => ({ grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false }));
+  const sends = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId)).map((c) => ({ grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, hex: c.holdColor }));
   const count = kept ? kept.size : run.sends;
 
   // "New hardest" waits for the server's own grade to move: a send that did not count never claims it.
@@ -271,12 +271,13 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
           )}
           {lvl && xp !== null && (
             <LevelHero
-              level={levelUp ? finalLevel : lvl.level}
               levelUp={levelUp}
-              next={levelUp ? levelOf(total).xpToNext : Math.max(0, lvl.xpToNext - gained)}
+              before={{ level: lvl.level, next: Math.max(0, lvl.xpToNext) }}
+              after={levelUp ? { level: finalLevel, next: levelOf(total).xpToNext } : { level: lvl.level, next: Math.max(0, lvl.xpToNext - gained) }}
               xp={xp}
+              run={gained > 0}
               reduced={reduced}
-              helix={<MiniHelix size={HERO_HELIX} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />}
+              helix={(onPhase) => <MiniHelix size={HERO_HELIX} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} onPhase={onPhase} />}
             />
           )}
           {myRow && board && (
