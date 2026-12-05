@@ -128,5 +128,54 @@ describe('a section badge on its floor', () => {
     });
     const placedPhone = placeAreaLabels(phone, { bounds: labelBounds(size, false), taken: [], avoidWalls: regions.flatMap((r) => faces(r, true)), allowSidesAndBelow: true });
     expect(placedPhone.map((p) => p.id).sort()).toEqual([...regions].sort());
+    // By shape, as the map places them: every section still gets a badge, each centred on its own floor.
+    const shapes = (regionId: string, own: boolean): Pt[][] =>
+      pw.filter((p) => (p.wall.regionId === regionId) === own).flatMap((p) => p.faces.filter((f) => !f.hidden && f.pts.length > 0).map((f) => f.pts.map((q) => toScreen(view, q))));
+    const byShape = placeAreaLabels(
+      phone.map((it) => ({ ...it, ownShapes: shapes(it.id, true) })),
+      { bounds: labelBounds(size, false), taken: [], avoidWalls: regions.flatMap((r) => faces(r, true)), wallShapes: regions.flatMap((r) => shapes(r, true)), allowSidesAndBelow: true },
+    );
+    expect(byShape.map((p) => p.id).sort()).toEqual([...regions].sort());
+    for (const p of byShape) {
+      const centre: Pt = [(p.box[0] + p.box[2]) / 2, p.box[1] + 20 * p.scale];
+      expect(phone.find((it) => it.id === p.id)!.floor.some((poly) => inPolygon(centre, poly)), p.id).toBe(true);
+    }
   });
+});
+
+describe('Memorial City badges on a phone', () => {
+  const gym = JSON.parse(readFileSync(new URL('../../e2e/fixtures/memorial-gym.json', import.meta.url), 'utf8')) as GymPayload;
+  const angle = openingAngle('memorial');
+  const at = project({ angle });
+  const regions = [...new Set(gym.walls.map((w) => w.regionId).filter((r): r is string => r !== null))];
+  const pads = gym.gym.pads!;
+
+  // The map's own sizes at phone width: the pane seen on 2026-12-05 (305 x 830) and a 390 x 844 phone.
+  for (const size of [[305, 830], [390, 736]] as [number, number][]) {
+    it(`puts every badge on its own pad at ${size[0]} x ${size[1]}`, () => {
+      const view = viewsFor(worldAt(gym.walls, { angle }), size, false, 0).open;
+      const scr = (x: number, y: number) => toScreen(view, at(x, y));
+      const pw = gym.walls.map((w) => placeWall(w, { angle }));
+      const faces = (regionId: string, own: boolean): Pt[][] =>
+        pw.filter((p) => (p.wall.regionId === regionId) === own).flatMap((p) => p.faces.filter((f) => !f.hidden && f.pts.length > 0).map((f) => f.pts.map((q) => toScreen(view, q))));
+      const boxOf = (q: Pt[]): Box => [Math.min(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[0])), Math.max(...q.map((p) => p[1]))];
+      const floorOf = (id: string): Pt[][] => [pads[id]!.outline.map(([x, y]) => scr(x, y))];
+      const items = regions.map((id) => {
+        const cluster = boxOf(faces(id, true).flat());
+        return { id, text: id, cluster, size: [64, 68] as [number, number], floor: floorOf(id), anchorY: 20, own: faces(id, true).map(boxOf), ownShapes: faces(id, true) };
+      });
+      const out = placeAreaLabels(items, {
+        bounds: labelBounds(size, false),
+        taken: [],
+        avoidWalls: regions.flatMap((r) => faces(r, true).map(boxOf)),
+        wallShapes: regions.flatMap((r) => faces(r, true)),
+        allowSidesAndBelow: true,
+      });
+      expect(out.map((p) => p.id).sort()).toEqual([...regions].sort());
+      for (const p of out) {
+        const centre: Pt = [(p.box[0] + p.box[2]) / 2, p.box[1] + 20 * p.scale];
+        expect(inPolygon(centre, floorOf(p.id)[0]!), p.id).toBe(true);
+      }
+    });
+  }
 });
