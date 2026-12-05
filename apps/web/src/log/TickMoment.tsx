@@ -20,7 +20,7 @@ import { TICK_WAIT_MS, noteStatus, showsBountyClimb, showsTakeLine, tickView } f
 import type { LogOutcome } from './useLogQueue';
 
 // The helix's height in the send's hero, in CSS px.
-const HERO_HELIX = 144;
+const HERO_HELIX = 160;
 
 export type TickRun = {
   id: number;
@@ -272,7 +272,8 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
           {lvl && xp !== null && (
             <LevelHero
               level={levelUp ? finalLevel : lvl.level}
-              aside={levelUp ? 'Level up' : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}
+              levelUp={levelUp}
+              next={levelUp ? levelOf(total).xpToNext : Math.max(0, lvl.xpToNext - gained)}
               xp={xp}
               reduced={reduced}
               helix={<MiniHelix size={HERO_HELIX} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />}

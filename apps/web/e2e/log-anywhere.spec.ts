@@ -297,7 +297,9 @@ test.describe('Log from anywhere', () => {
     await expect(moment.getByRole('heading')).toHaveText('Hummingbird 12', { timeout: 6000 });
     await expect(moment.locator('[data-tick-take] [data-tick-status-word]')).toHaveText('Held');
     await expect(moment.locator('[data-tick-tile="XP"]')).toContainText('+10');
-    await expect(moment.locator('[data-tick-level]')).toHaveText('Level190 to 2');
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level1');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('To 290');
+    await expect(moment.locator('[data-tick-levelup]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-pass]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-grade]')).toHaveCount(0); // no "new hardest" on a first send
     expect(errors).toEqual([]);
@@ -363,7 +365,9 @@ test.describe('Log from anywhere', () => {
     const seen = await helixFrames(page);
     expect(seen[0]).toBe(first);
     expect(seen.some((name) => name !== first && name !== last)).toBe(true);
-    await expect(moment.locator('[data-tick-level]')).toHaveText('Level4280 to 5');
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level4');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('To 5280');
+    await expect(moment.locator('[data-tick-levelup]')).toHaveCount(0);
     await expect(moment.locator('[data-tick-level] .bg-hair')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -378,7 +382,9 @@ test.describe('Log from anywhere', () => {
     // The spin really played before the end frame, not a jump straight to it.
     const seen = await helixFrames(page);
     expect(seen.some((name) => /^s\d\d$/.test(name))).toBe(true);
-    await expect(moment.locator('[data-tick-level]')).toHaveText('Level5Level up');
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level5');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('To 6885');
+    await expect(moment.locator('[data-tick-levelup]')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 
@@ -389,7 +395,9 @@ test.describe('Log from anywhere', () => {
     const helix = moment.locator('[data-mini-helix]');
     await expect(helix).toHaveAttribute('data-done', '', { timeout: 5000 });
     await expect(helix).toHaveAttribute('data-frame', frameOf(levelProgress(600)));
-    await expect(moment.locator('[data-tick-level]')).toHaveText('Level3Level up');
+    await expect(moment.locator('[data-tick-level]')).toHaveText('Level3');
+    await expect(moment.locator('[data-tick-next]')).toHaveText('To 4300');
+    await expect(moment.locator('[data-tick-levelup]')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 

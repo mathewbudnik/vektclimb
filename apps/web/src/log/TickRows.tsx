@@ -39,26 +39,24 @@ export function Row({ label, value, aside, ...data }: { label: string; value?: R
 
 export type HeadState = TakeStatus & { kind: 'take' | 'note' | 'failed' | 'counted' };
 
-/** The piece name, the status word on the right, the detail under them. */
+/** The status word leads (what the send did), the piece's name under it, then the detail. */
 export function Head({ titleId, piece, head }: { titleId: string; piece: string; head: HeadState | null }) {
   return (
-    <div data-tick-take={head?.kind === 'take' ? '' : undefined} className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={titleId} className="min-w-0 truncate text-[30px] leading-[1.1] font-extrabold tracking-[-0.01em] text-fg">
-          {piece}
-        </h2>
-        {head && (
-          <span data-tick-status-word className="shrink-0 text-[15px] font-extrabold tracking-[0.08em] text-yours uppercase">
-            {head.status}
-          </span>
-        )}
-      </div>
+    <div data-tick-take={head?.kind === 'take' ? '' : undefined} className="flex flex-col gap-0.5">
+      {head && (
+        <span data-tick-status-word className="text-[13px] font-extrabold tracking-[0.12em] text-yours uppercase">
+          {head.status}
+        </span>
+      )}
+      <h2 id={titleId} className="min-w-0 truncate text-[22px] leading-[1.15] font-extrabold tracking-[-0.01em] text-fg">
+        {piece}
+      </h2>
       {head && (
         <p
           data-tick-detail
           data-tick-note={head.kind === 'note' ? '' : undefined}
           data-tick-status={head.kind === 'failed' ? 'failed' : undefined}
-          className="text-[15px] leading-[1.4] text-fg-muted"
+          className="text-[14px] leading-[1.4] text-fg-muted"
         >
           {head.detail}
         </p>
@@ -92,35 +90,66 @@ export function SendsLine({ sends, count }: { sends: { grade: string; flash: boo
 
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
-/**
- * The send's payoff, built around the mini helix (owner, 2026-12-04): the helix large on a soft indigo halo, the
- * level beside it, then how far the next level is (or "Level up") and the XP this log paid. Replaces the XP and
- * Level rows when the level is known.
- */
-export function LevelHero({ helix, level, aside, xp, reduced }: { helix: ReactNode; level: number; aside: string; xp: number; reduced: boolean }) {
+// 45° chamfered corners, the identity pass's cut (division cards).
+const CHAMFER = 'polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px)';
+// The spin's glow colour: the level-up tag wears it.
+const SPARK = '#E5D849';
+
+function Stat({ label, children, ...data }: { label: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
   return (
-    <div data-tick-hero="" className="flex items-center gap-3 border-t border-hair py-2">
-      {/* The halo stays inside the padded cell: the sheet scrolls, so anything outside it would be cut square. */}
-      <div className="relative grid shrink-0 place-items-center p-5">
+    <div {...data} className="flex min-w-0 flex-col items-center gap-1 px-2 py-3">
+      <span className={`${LABEL} whitespace-nowrap`}>{label}</span>
+      <span className="text-[24px] leading-none font-extrabold text-fg tabular-nums">{children}</span>
+    </div>
+  );
+}
+
+/**
+ * The send's payoff, built around the mini helix (owner, 2026-12-04; Duolingo Lesson Complete, Gemini v2 send
+ * mock): the helix centre stage on the page's halftone screen with an indigo halo, a level-up tag in the spin's
+ * yellow, then three numbers: the XP this log paid, the level, and the XP to the next one.
+ */
+export function LevelHero({ helix, level, levelUp, next, xp, reduced }: { helix: ReactNode; level: number; levelUp: boolean; next: number; xp: number; reduced: boolean }) {
+  return (
+    <section data-tick-hero="" className="flex flex-col pt-1 pb-2">
+      <div className="relative grid place-items-center overflow-hidden bg-bg py-5" style={{ clipPath: CHAMFER }}>
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
-          style={{ background: 'radial-gradient(closest-side, color-mix(in oklch, var(--indigo) 22%, transparent), transparent)' }}
+          style={{
+            backgroundImage: 'radial-gradient(circle, var(--screen-page) 1.8px, transparent 2.2px)',
+            backgroundSize: '11px 11px',
+            maskImage: 'radial-gradient(closest-side, black 20%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(closest-side, black 20%, transparent 100%)',
+          }}
         />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: 'radial-gradient(closest-side, color-mix(in oklch, var(--indigo) 24%, transparent), transparent 80%)' }}
+        />
+        {levelUp && (
+          <span
+            data-tick-levelup=""
+            className="absolute top-3 left-3 px-2.5 py-1 text-[11px] font-extrabold tracking-[0.12em] text-[#171326] uppercase"
+            style={{ background: SPARK, clipPath: 'polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)' }}
+          >
+            Level up
+          </span>
+        )}
         <span className="relative">{helix}</span>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div data-tick-level="" className="flex flex-col gap-1">
-          <span data-tick-label className={LABEL}>
-            Level
-          </span>
-          <span className="text-[56px] leading-[0.95] font-extrabold tracking-[-0.02em] text-fg tabular-nums">{level}</span>
-          <span className="text-[15px] font-semibold text-fg-muted tabular-nums">{aside}</span>
-        </div>
-        <span data-tick-tile="XP" className="text-[22px] leading-none font-extrabold text-yours tabular-nums">
-          {xp > 0 ? <CountUp to={xp} prefix="+" run={!reduced} /> : '0'} XP
-        </span>
+      <div className="grid grid-cols-3 divide-x divide-hair">
+        <Stat data-tick-tile="XP" label="XP">
+          <span className="text-yours">{xp > 0 ? <CountUp to={xp} prefix="+" run={!reduced} /> : '0'}</span>
+        </Stat>
+        <Stat data-tick-level="" label="Level">
+          {level}
+        </Stat>
+        <Stat data-tick-next="" label={`To ${level + 1}`}>
+          {next}
+        </Stat>
       </div>
-    </div>
+    </section>
   );
 }
