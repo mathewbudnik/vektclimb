@@ -31,7 +31,8 @@
   ],
   "workers_dev": true,
   "preview_urls": true,
-  "triggers": { "crons": ["*/10 * * * *"] },
+  // The second trigger is the Plastic set sync (SYNC_CRON in src/sync/scheduled.ts): one gym per run.
+  "triggers": { "crons": ["*/10 * * * *", "5,35 * * * *"] },
   // ENVIRONMENT "production" hides the key-gated preview login (Google sign-in is live); "preview" brings it back.
   "vars": {
     "ENVIRONMENT": "production",

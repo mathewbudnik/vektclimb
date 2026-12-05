@@ -1,0 +1,121 @@
+// The cron's Plastic sync. Each run is one gym's turn, in rotation. A turn asks Plastic for the gym's wall list
+// (one request) and does a full read only when that list changed, a wall was seen empty last turn, or the last
+// full read is old. Without the PLASTIC_REFRESH_TOKEN secret it does nothing.
+import { GYMS, type GymInfo } from '@vekt/shared';
+import { ownerEmails } from '../auth';
+import type { Env } from '../index';
+import { fetchGymData, fetchWalls, PlasticError, plasticQuery, wallsFingerprint, type Fetch } from '../plastic/client';
+import { toSnapshot } from '../plastic/toSnapshot';
+import { sendPush, type PushSub } from '../push/webpush';
+import { PENDING_STRIPS_KEY, recordRun, runSync } from './apply';
+import { forgetBearer, PlasticAuthBlocked, plasticBearer } from './plasticAuth';
+import type { SyncSource } from './source';
+
+const MINUTE = 60_000;
+/** Must match SYNC_CRON: one turn per run. */
+const TURN_MS = 30 * MINUTE;
+export const SYNC_CRON = '5,35 * * * *';
+/** A full read at least this often, in case an edit does not show in the wall list. */
+const FULL_READ_EVERY_MS = 6 * 60 * MINUTE;
+/** A gym whose turns have failed or frozen for this long (two turns in a row) alerts the owner. */
+const ALERT_AFTER_MS = GYMS.length * TURN_MS;
+
+export type GymSyncState = {
+  fingerprint?: string;
+  /** Last full read that applied. */
+  fullAt?: number;
+  /** Last turn that reached Plastic and found the data sound. */
+  checkedAt?: number;
+  failingSince?: number;
+  lastError?: string;
+  alerted?: boolean;
+};
+export const syncStateKey = (slug: string) => `sync/${slug}/state`;
+export const sourceName = (slug: string) => `plastic:${slug}`;
+
+export type TurnOutcome = 'off' | 'not-seeded' | 'unchanged' | 'synced' | 'frozen' | 'failed';
+export type Notify = (env: Env, body: string, at: number) => Promise<void>;
+export type TurnOptions = { fetch?: Fetch; gapMs?: number; notify?: Notify };
+
+export const gymOnTurn = (at: number): GymInfo => GYMS[Math.floor(at / TURN_MS) % GYMS.length]!;
+
+/** A full read of one gym as a sync source. Any failed request throws, so a partial read is never applied. */
+export const plasticSource = (gym: GymInfo, load: () => Promise<Parameters<typeof toSnapshot>[0]>, at: number): SyncSource => ({
+  name: sourceName(gym.slug),
+  load: async () => toSnapshot(await load(), gym.slug, new Date(at).toISOString()),
+});
+
+/** One push to each of the owner's devices. Quietly does nothing when there is no owner list or no device. */
+export const notifyOwner: Notify = async (env, body, at) => {
+  const emails = [...ownerEmails(env)];
+  if (emails.length === 0) return;
+  const { results } = await env.DB
+    .prepare(
+      `SELECT s.endpoint, s.p256dh, s.auth FROM push_subscriptions s JOIN user u ON u.id = s.user_id
+       WHERE lower(u.email) IN (${emails.map(() => '?').join(', ')})`,
+    )
+    .bind(...emails)
+    .all<PushSub>();
+  await Promise.all(results.map((d) => sendPush(env, d, { title: 'VEKT sync', body, url: '/', tag: 'sync-health' }, at)));
+};
+
+export async function syncTurn(env: Env, at: number, opts: TurnOptions = {}): Promise<{ slug: string; outcome: TurnOutcome }> {
+  const gym = gymOnTurn(at);
+  const slug = gym.slug;
+  if (!env.PLASTIC_REFRESH_TOKEN) return { slug, outcome: 'off' };
+  const seeded = await env.DB
+    .prepare('SELECT 1 AS x FROM walls w JOIN gyms g ON g.id = w.gym_id WHERE g.slug = ? AND w.source_id IS NOT NULL LIMIT 1')
+    .bind(slug)
+    .first();
+  if (!seeded) return { slug, outcome: 'not-seeded' };
+
+  const f = opts.fetch ?? ((input, init) => fetch(input, init));
+  const state = JSON.parse((await env.BLOBS.get(syncStateKey(slug))) ?? '{}') as GymSyncState;
+  let outcome: TurnOutcome;
+  let error: string | undefined;
+  let recorded = false;
+  try {
+    const query = plasticQuery(f, await plasticBearer(env, f, at), opts.gapMs);
+    const walls = await fetchWalls(query, gym);
+    const fingerprint = wallsFingerprint(gym, walls);
+    const pendingStrip = (await env.BLOBS.get(PENDING_STRIPS_KEY(slug))) !== null;
+    if (fingerprint === state.fingerprint && !pendingStrip && at - (state.fullAt ?? 0) < FULL_READ_EVERY_MS) {
+      outcome = 'unchanged';
+    } else {
+      recorded = true; // runSync writes the sync_runs row, on success and on failure
+      const summary = await runSync(env, plasticSource(gym, () => fetchGymData(query, gym, walls), at), at);
+      if (summary.frozen) {
+        outcome = 'frozen';
+        error = summary.reason;
+      } else {
+        outcome = 'synced';
+        state.fingerprint = fingerprint;
+        state.fullAt = at;
+      }
+    }
+  } catch (e) {
+    outcome = 'failed';
+    error = e instanceof Error ? e.message : String(e);
+    if (e instanceof PlasticError && e.status === 401) await forgetBearer(env);
+    // A blocked sign-in already has its row from the turn that was rejected.
+    if (!recorded && !(e instanceof PlasticAuthBlocked)) await recordRun(env.DB, sourceName(slug), at, false, { error });
+    console.error(`plastic sync failed for ${slug}: ${error}`);
+  }
+
+  if (outcome === 'unchanged' || outcome === 'synced') {
+    if (state.alerted) await (opts.notify ?? notifyOwner)(env, `${gym.name}: set sync is working again.`, at);
+    delete state.failingSince;
+    delete state.lastError;
+    delete state.alerted;
+    state.checkedAt = at;
+  } else {
+    state.failingSince ??= at;
+    state.lastError = error;
+    if (!state.alerted && at - state.failingSince >= ALERT_AFTER_MS) {
+      await (opts.notify ?? notifyOwner)(env, `${gym.name}: set sync is ${outcome === 'frozen' ? 'frozen' : 'failing'}. ${error ?? ''}`.trim(), at);
+      state.alerted = true;
+    }
+  }
+  await env.BLOBS.put(syncStateKey(slug), JSON.stringify(state));
+  return { slug, outcome };
+}

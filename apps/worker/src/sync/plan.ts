@@ -30,21 +30,29 @@ const snapshotSchema = z.object({
 });
 
 export type LiveClimb = { id: string; sourceId: string; ascentTotal: number | null };
-export type WallState = { wallId: string; sourceId: string; setId: string; maxSpatial: number; climbs: LiveClimb[] };
-/** The gym's walls that have a live set, with that set's live (not removed) climbs. */
+/** `setId` is null for a stripped wall: its last set was banked and no new one has opened. */
+export type WallState = { wallId: string; sourceId: string; setId: string | null; maxSpatial: number; climbs: LiveClimb[] };
+/** The gym's Plastic walls, each with its live set's live (not removed) climbs. */
 export type SyncState = { gymSlug: string; walls: WallState[] };
 
 export type WallPlan = {
   wallId: string;
-  setId: string;
+  setId: string | null;
   added: NewClimb[];
   removed: LiveClimb[];
+  /** The set ends and banks, and a new one opens from `incoming`, in one go. */
   reset: boolean;
+  /** Every climb is gone and nothing is new, for the second read in a row: the set ends and banks. */
+  strip: boolean;
+  /** The first read that shows the wall empty. Nothing changes yet: banking cannot be undone. */
+  pendingStrip: boolean;
+  /** A stripped wall has climbs again: a new set opens from `incoming`. */
+  open: boolean;
   /** Every incoming climb of the wall, used to open the new set on a reset. */
   incoming: NewClimb[];
   ascentChanges: { climbId: string; sourceId: string; from: number | null; to: number }[];
 };
-export type SyncPlan = { frozen: true; reason: string } | { frozen: false; walls: WallPlan[] };
+export type SyncPlan = { frozen: true; reason: string } | { frozen: false; walls: WallPlan[]; /** Plastic walls VEKT has no row for. */ unknownWalls: number };
 
 /** Parse an unknown source payload as a Snapshot. Null when malformed. */
 export function parseSnapshot(raw: unknown): Snapshot | null {
@@ -76,12 +84,14 @@ function toNewClimb(c: Snapshot['climbs'][number], spatialIndex: number): NewCli
   };
 }
 
-export function planSync(state: SyncState, raw: unknown): SyncPlan {
+/** `pendingStrips` are the wall ids the previous read of this gym found empty. */
+export function planSync(state: SyncState, raw: unknown, pendingStrips: readonly string[] = []): SyncPlan {
   const snap = parseSnapshot(raw);
   if (!snap) return { frozen: true, reason: 'malformed snapshot' };
   if (snap.walls.length === 0 || snap.climbs.length === 0) return { frozen: true, reason: 'snapshot has no walls or no climbs' };
 
   const wallPlans: WallPlan[] = [];
+  let gone = 0;
   for (const ws of state.walls) {
     const wall = snap.walls.find((w) => w.sourceId === ws.sourceId);
     if (!wall) continue; // a wall Plastic no longer lists is left alone (see gaps in the report)
@@ -91,24 +101,31 @@ export function planSync(state: SyncState, raw: unknown): SyncPlan {
     const known = new Set(ws.climbs.map((c) => c.sourceId));
     const present = new Set(mine.map((c) => c.sourceId));
     const fresh = incoming.filter((c) => !known.has(c.sourceId!));
-    const removed = ws.climbs.filter((c) => !present.has(c.sourceId));
-    const reset = ws.climbs.length > 0 && fresh.length > 0 && removed.length / ws.climbs.length >= LOSS_SHARE;
-    const added = fresh.map((c, i) => ({ ...c, spatialIndex: ws.maxSpatial + 1 + i }));
+    const vanished = ws.climbs.filter((c) => !present.has(c.sourceId));
+    gone += vanished.length;
+    const hasSet = ws.setId !== null;
+    const emptied = hasSet && ws.climbs.length > 0 && mine.length === 0;
+    const strip = emptied && pendingStrips.includes(ws.wallId);
+    const open = !hasSet && incoming.length > 0;
+    // A live set with no live climbs left is an old strip: new climbs must not join it and inherit its captures.
+    const reset = hasSet && fresh.length > 0 && (ws.climbs.length === 0 || vanished.length / ws.climbs.length >= LOSS_SHARE);
+    const removed = emptied ? [] : vanished;
+    const added = hasSet ? fresh.map((c, i) => ({ ...c, spatialIndex: ws.maxSpatial + 1 + i })) : [];
     const ascentChanges = mine
       .map((c) => ({ c, live: ws.climbs.find((l) => l.sourceId === c.sourceId) }))
       .filter(({ c, live }) => live && c.ascentCount != null && c.ascentCount !== live.ascentTotal)
       .map(({ c, live }) => ({ climbId: live!.id, sourceId: c.sourceId, from: live!.ascentTotal, to: c.ascentCount! }));
-    wallPlans.push({ wallId: ws.wallId, setId: ws.setId, added, removed, reset, incoming, ascentChanges });
+    wallPlans.push({ wallId: ws.wallId, setId: ws.setId, added, removed, reset, strip, pendingStrip: emptied && !strip, open, incoming, ascentChanges });
   }
 
   const live = state.walls.reduce((n, w) => n + w.climbs.length, 0);
-  const gone = wallPlans.reduce((n, w) => n + w.removed.length, 0);
-  const arrived = wallPlans.reduce((n, w) => n + w.added.length, 0);
+  const arrived = wallPlans.reduce((n, w) => n + (w.open ? w.incoming.length : w.added.length), 0);
   if (live > 0 && gone / live > LOSS_SHARE && arrived === 0) {
     return { frozen: true, reason: `${gone} of ${live} live climbs vanished with no replacements` };
   }
-  return { frozen: false, walls: wallPlans };
+  const known = new Set(state.walls.map((w) => w.sourceId));
+  return { frozen: false, walls: wallPlans, unknownWalls: snap.walls.filter((w) => !known.has(w.sourceId)).length };
 }
 
 export const isEmptyPlan = (p: SyncPlan): boolean =>
-  !p.frozen && p.walls.every((w) => !w.reset && w.added.length === 0 && w.removed.length === 0 && w.ascentChanges.length === 0);
+  !p.frozen && p.walls.every((w) => !w.reset && !w.strip && !w.pendingStrip && !w.open && w.added.length === 0 && w.removed.length === 0 && w.ascentChanges.length === 0);
