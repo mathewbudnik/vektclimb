@@ -87,7 +87,7 @@ export function skillDetail(s: DnaSkill): string {
 export function dnaHeading(dna: Dna): { title: string; note: string | null } {
   if (dna.state === 'no_cap') return { title: 'No DNA yet', note: 'Check in and send one climb to start your DNA.' };
   if (dna.state === 'forming') return { title: 'Still forming', note: `${dna.taggedSends} of 10 tagged sends` };
-  return { title: dna.style ?? 'All-rounder', note: null };
+  return { title: dna.style ?? 'Compass', note: null };
 }
 
 /** The strongest link in words: "Overhang + Heel hook, V5". */

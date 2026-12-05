@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { axisTop, dnaHeading, drawnLinks, heightOf, skillDetail, strandCords } from './model';
 
 const skill = (over: Partial<DnaSkill>): DnaSkill => ({ id: 'holds-crimp', strand: 'holds', level: null, tip: null, sends: 0, next: null, ...over });
-const dna = (over: Partial<Dna>): Dna => ({ state: 'named', cap: 5, taggedSends: 12, style: 'Overhang crimper', top: [], skills: [], links: [], halves: [], ...over });
+const dna = (over: Partial<Dna>): Dna => ({ state: 'named', cap: 5, taggedSends: 12, style: 'Undertow', top: [], skills: [], links: [], halves: [], ...over });
 
 describe('DNA drawing rules', () => {
   test('heights match dna.py on a V8 axis and stay inside the helix on a taller one', () => {
@@ -39,7 +39,7 @@ describe('DNA drawing rules', () => {
   });
 
   test('the heading names the style, or says how far it is', () => {
-    expect(dnaHeading(dna({}))).toEqual({ title: 'Overhang crimper', note: null });
+    expect(dnaHeading(dna({}))).toEqual({ title: 'Undertow', note: null });
     expect(dnaHeading(dna({ state: 'forming', style: null, taggedSends: 4 }))).toEqual({ title: 'Still forming', note: '4 of 10 tagged sends' });
     expect(dnaHeading(dna({ state: 'no_cap', cap: null }))).toEqual({ title: 'No DNA yet', note: 'Check in and send one climb to start your DNA.' });
   });

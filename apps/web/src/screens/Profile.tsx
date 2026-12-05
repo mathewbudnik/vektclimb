@@ -14,9 +14,8 @@ import { InboxBell } from '../inbox/InboxBell';
 import { InkPicker } from '../profile/InkPicker';
 import { NameIt } from '../profile/NameIt';
 import { levelSentence, sentenceCase, titlesLine } from '../profile/copy';
-import { MasteryHelix } from '../profile/helix/MasteryHelix';
-import { OPEN_MASTERY } from '../profile/helix/fixtures';
-import { ClimberDna } from '../profile/dna/ClimberDna';
+import { ClimberDna, DnaView } from '../profile/dna/ClimberDna';
+import { MADE_UP_DNA } from '../profile/dna/fixtures';
 import { useProfile } from '../profile/useProfile';
 import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
@@ -94,14 +93,17 @@ function SignedOut() {
     <div className="grid min-w-0 gap-6 px-4 py-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-10">
       <div className="flex flex-col items-start gap-3 lg:col-span-4">
         <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">
-          Your mastery helix grows from the climbs you log. Banked sets, set banners and FA names collect here.
+          Your Climber DNA grows from the climbs you log. Banked sets, set banners and FA names collect here.
+        </p>
+        <p data-dna-example className="text-[15px] text-fg-muted">
+          The DNA here is an example climber.
         </p>
         <Link to="/onboarding" className={`${TEXT_ACTION} -ml-2`}>
           Sign in
         </Link>
       </div>
       <div className="min-w-0 lg:col-span-8">
-        <MasteryHelix mastery={OPEN_MASTERY} />
+        <DnaView dna={MADE_UP_DNA} />
       </div>
     </div>
   );

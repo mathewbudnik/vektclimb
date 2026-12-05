@@ -19,7 +19,7 @@ export const MADE_UP_DNA: Dna = {
   state: 'named',
   cap: 6,
   taggedSends: 41,
-  style: 'Overhang crimper',
+  style: 'Undertow',
   top: ['terrain-overhang', 'holds-crimp', 'movement-heel-hook'],
   skills: ST.map(([id, solid, best]) => ({
     id,

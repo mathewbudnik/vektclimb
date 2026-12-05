@@ -75,29 +75,29 @@ const NAMED_AT = 10;
 const LEVEL_SENDS = 3;
 const CLEAR_SENDS = 3;
 
-const TERRAIN_WORDS: Partial<Record<StyleId, string>> = {
-  'terrain-slab': 'Slab',
-  'terrain-vert': 'Vert',
-  'terrain-dihedral': 'Dihedral',
-  'terrain-arete': 'Arete',
-  'terrain-overhang': 'Overhang',
-  'terrain-roof': 'Roof',
+/** The climber's identity: one name per skill, given by their single strongest skill (owner, 2026-12-05). */
+const IDENTITIES: Record<string, string> = {
+  'terrain-slab': 'Stillwater',
+  'terrain-vert': 'Plumb Line',
+  'terrain-dihedral': 'Bookbinder',
+  'terrain-arete': 'Ridgeback',
+  'terrain-overhang': 'Undertow',
+  'terrain-roof': 'Low Sky',
+  'holds-jug': 'Deep Breath',
+  'holds-sidepull': 'Crosswind',
+  'holds-crimp': 'Fine Print',
+  'holds-pinch': 'The Vise',
+  'holds-sloper': 'Sandpaper',
+  'holds-pocket': 'Keyhole',
+  'movement-heel-hook': 'Spur',
+  'movement-toe-hook': 'Tripwire',
+  'movement-drop-knee': 'Hinge',
+  'movement-compression': 'Pressure System',
+  'movement-mantle': 'Shelf',
+  'movement-dyno': 'Liftoff',
 };
-
-const ENDINGS: Partial<Record<StyleId, string>> = {
-  'holds-crimp': 'Crimper',
-  'holds-pinch': 'Pincher',
-  'holds-jug': 'Jug climber',
-  'holds-sloper': 'Sloper climber',
-  'holds-sidepull': 'Sidepull climber',
-  'holds-pocket': 'Pocket climber',
-  'movement-mantle': 'Mantle climber',
-  'movement-drop-knee': 'Drop knee climber',
-  'movement-heel-hook': 'Heel hook climber',
-  'movement-toe-hook': 'Toe hook climber',
-  'movement-compression': 'Compression climber',
-  'movement-dyno': 'Dynamic climber',
-};
+/** No skill stands out. */
+const COMPASS = 'Compass';
 
 /** The counted skill per strand for one climb: the first source that has one (setter, own, crowd, then wall for terrain). */
 const countedSkills = (tags: DnaClimb['tags']): StyleId[] =>
@@ -133,21 +133,10 @@ const clearLead = (ranked: Tally[]): { best: Tally; byGrade: boolean } | null =>
   return null;
 };
 
+/** The strongest skill's identity, when it leads every other skill by a grade or by 3 sends; otherwise Compass. */
 const styleName = (tallies: Tally[]): string => {
-  const ranked = (strand: Strand) => tallies.filter((t) => t.skill.strand === strand).sort(byBest);
-  const terrain = clearLead(ranked('terrain'));
-  const hold = clearLead(ranked('holds'));
-  const movement = clearLead(ranked('movement'));
-  const bestLevel = Math.max(...tallies.map((t) => t.skill.level ?? NONE));
-  const movementWins = movement?.byGrade && movement.best.skill.level === bestLevel;
-  const ending = movementWins ? movement.best : hold?.best;
-
-  const adjective = terrain ? TERRAIN_WORDS[terrain.best.skill.id]! : null;
-  const endingWord = ending ? ENDINGS[ending.skill.id]! : null;
-  if (adjective && endingWord) return `${adjective} ${endingWord.toLowerCase()}`;
-  if (endingWord) return endingWord;
-  if (adjective) return `${adjective} climber`;
-  return 'All-rounder';
+  const lead = clearLead([...tallies].sort(byBest));
+  return (lead && IDENTITIES[lead.best.skill.id]) ?? COMPASS;
 };
 
 const tallySkill = (id: StyleId, grades: number[], latest: number, cap: number): Tally => {

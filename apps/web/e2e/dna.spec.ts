@@ -19,7 +19,7 @@ test('the DNA turns on You, unravels into bars, says a skill\'s next step, and w
   const errors = consoleErrors(page);
   await mockProfile(page, ME);
   await page.goto('/profile');
-  await expect(page.locator('[data-dna-style]')).toHaveText('Overhang crimper');
+  await expect(page.locator('[data-dna-style]')).toHaveText('Undertow');
   await expect(dna(page)).toHaveAttribute('data-dna-view', 'helix');
   await expect(page.locator('[data-dna-helix] canvas')).toBeVisible();
   await expect(page.locator('[data-dna-card]')).toContainText('Strongest pair: Overhang + Heel hook, V5');
@@ -30,6 +30,10 @@ test('the DNA turns on You, unravels into bars, says a skill\'s next step, and w
   await expect(dna(page)).toHaveAttribute('data-dna-view', 'bars');
   await expect(page.locator('[data-dna-bar]')).toHaveCount(18);
   await page.locator('[data-dna-bar="holds-crimp"]').click();
+  // Crimp's links stay at full strength; the card names them.
+  await expect(page.locator('[data-dna-bar="terrain-overhang"]')).toHaveAttribute('data-dna-linked', 'true');
+  await expect(page.locator('[data-dna-bar="terrain-slab"]')).not.toHaveAttribute('data-dna-linked');
+  await expect(page.locator('[data-dna-card-links]')).toContainText('Overhang at V4');
   await expect(page.locator('[data-dna-card]')).toContainText('Crimp V4');
   await expect(page.locator('[data-dna-card]')).toContainText('Best send V5. 2 of 3 V5 sends to reach Crimp V5.');
   await page.locator('[data-dna-card]').scrollIntoViewIfNeeded();
@@ -76,7 +80,7 @@ test('a DNA server error offers a retry and the rest of You still shows', async 
   await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
 });
 
-test('signed out on a wide screen without WebGL, the old helix draws flat instead of breaking', async ({ page }) => {
+test('signed out on a wide screen without WebGL, the example DNA shows as bars instead of breaking', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
@@ -87,6 +91,7 @@ test('signed out on a wide screen without WebGL, the old helix draws flat instea
   });
   await mockProfile(page, null);
   await page.goto('/profile');
-  await expect(page.locator('[data-helix-renderer="flat"]')).toBeVisible();
+  await expect(page.locator('[data-climber-dna]')).toHaveAttribute('data-dna-view', 'bars');
+  await expect(page.locator('[data-dna-wind]')).toHaveCount(0);
   await expect(page.getByText('Something went wrong')).toHaveCount(0);
 });

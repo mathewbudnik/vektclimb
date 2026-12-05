@@ -9,7 +9,7 @@ test('signed in: level, XP, titles, Climber DNA, history with recap links', asyn
   await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
   await expect(page.locator('[data-xp]')).toHaveText('480 XP');
   await expect(page.locator('[data-titles]')).toHaveText('Slab II, Crimp I, Overhang II.');
-  await expect(page.locator('[data-dna-style]')).toHaveText('Overhang crimper');
+  await expect(page.locator('[data-dna-style]')).toHaveText('Undertow');
   await expect(page.locator('[data-dna-top]')).toHaveText('Overhang V5Crimp V4Heel hook V4');
   await expect(page.locator('[data-mastery-helix]')).toHaveCount(0);
   await expect(page.locator('[data-recap-link]')).toHaveCount(2);
@@ -37,21 +37,21 @@ test('zero style points: no DNA yet, level 1, and a title sentence', async ({ pa
   await expect(page.locator('[data-titles]')).toHaveText('No style titles yet. Slab I comes at 10 sends.');
 });
 
-test('signed out: sign in, with the Uncharted helix scaffold', async ({ page }) => {
+test('signed out: sign in, with an example climber\'s DNA and never the old helix', async ({ page }) => {
   await mockProfile(page, null);
   await page.goto('/profile');
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(page.locator('[data-mastery-helix]')).toBeVisible();
-  await expect(page.locator('[data-helix-archetype]')).toHaveText('Uncharted');
+  await expect(page.locator('[data-climber-dna]')).toBeVisible();
+  await expect(page.locator('[data-dna-example]')).toHaveText('The DNA here is an example climber.');
+  await expect(page.locator('[data-mastery-helix]')).toHaveCount(0);
 });
 
 test('signed out on desktop: the intro sits at the top, level with the helix', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockProfile(page, null);
   await page.goto('/profile');
-  await expect(page.locator('[data-helix-archetype]')).toHaveText('Uncharted');
-  const intro = await page.getByText('Your mastery helix grows').boundingBox();
-  const helix = await page.locator('[data-mastery-helix]').boundingBox();
+  const intro = await page.getByText('Your Climber DNA grows').boundingBox();
+  const helix = await page.locator('[data-climber-dna]').boundingBox();
   expect(intro && helix && Math.abs(intro.y - helix.y)).toBeLessThanOrEqual(16);
 });
 

@@ -149,58 +149,37 @@ describe('state and style name', () => {
     expect(dna).toMatchObject({ state: 'forming', taggedSends: 9, style: null, cap: 10 });
   });
 
-  it('clear overhang and clear crimp: Overhang crimper', () => {
-    const dna = computeDna([...many(5, 4, 'terrain-overhang', 'holds-crimp'), ...many(5, 2, 'terrain-slab', 'holds-jug')], 10);
+  it('a skill a grade clear of every other names the climber: overhang is Undertow', () => {
+    const dna = computeDna([...many(5, 5, 'terrain-overhang'), ...many(5, 3, 'holds-crimp')], 10);
     expect(dna.state).toBe('named');
-    expect(dna.style).toBe('Overhang crimper');
+    expect(dna.style).toBe('Undertow');
   });
 
-  it('only crimp clear: Crimper', () => {
-    const dna = computeDna([...many(5, 4, 'terrain-overhang', 'holds-crimp'), ...many(5, 4, 'terrain-slab', 'holds-crimp')], 10);
-    expect(dna.style).toBe('Crimper');
-  });
-
-  it('only terrain clear: Overhang climber', () => {
-    const dna = computeDna([...many(5, 4, 'terrain-overhang', 'holds-crimp'), ...many(5, 4, 'holds-pinch'), ...many(5, 2, 'terrain-slab')], 10);
-    expect(dna.style).toBe('Overhang climber');
-  });
-
-  it('neither clear: All-rounder', () => {
-    const dna = computeDna([...many(5, 4, 'terrain-overhang', 'holds-crimp'), ...many(5, 4, 'terrain-roof', 'holds-pinch')], 10);
-    expect(dna.style).toBe('All-rounder');
-  });
-
-  it('dyno clear by a grade and level with the best: Overhang dynamic climber', () => {
-    const dna = computeDna(
-      [...many(5, 5, 'terrain-overhang', 'holds-crimp', 'movement-dyno'), ...many(5, 3, 'terrain-slab', 'holds-jug', 'movement-heel-hook')],
-      10,
-    );
-    expect(dna.style).toBe('Overhang dynamic climber');
-  });
-
-  it('movement alone: Dynamic climber; terrain with an X climber ending keeps it', () => {
-    const alone = computeDna(
-      [...many(5, 5, 'terrain-overhang', 'movement-dyno'), ...many(5, 5, 'terrain-slab', 'movement-mantle', 'holds-crimp')],
-      10,
-    );
-    // mantle and dyno tie, so movement is not clear; crimp is clear (only hold)
-    expect(alone.style).toBe('Crimper');
-    const dynamic = computeDna([...many(5, 5, 'terrain-overhang', 'movement-dyno'), ...many(5, 5, 'terrain-slab')], 10);
-    expect(dynamic.style).toBe('Dynamic climber');
-    const roof = computeDna([...many(5, 5, 'terrain-roof', 'movement-heel-hook'), ...many(5, 3, 'terrain-slab')], 10);
-    expect(roof.style).toBe('Roof heel hook climber');
-  });
-
-  it('movement a grade clear but below the best level does not replace the hold', () => {
-    const dna = computeDna([...many(5, 6, 'terrain-overhang', 'holds-crimp'), ...many(5, 4, 'movement-dyno')], 10);
-    expect(dna.style).toBe('Overhang crimper');
+  it('two skills level at the top: Compass', () => {
+    const dna = computeDna([...many(5, 4, 'terrain-overhang', 'holds-crimp'), ...many(5, 2, 'terrain-slab', 'holds-jug')], 10);
+    expect(dna.style).toBe('Compass');
   });
 
   it('clear lead by sends when levels match: 7 vs 4 clear, 6 vs 4 not', () => {
     const clear = computeDna([...many(7, 4, 'holds-crimp'), ...many(4, 4, 'holds-pinch')], 10);
-    expect(clear.style).toBe('Crimper');
+    expect(clear.style).toBe('Fine Print');
     const close = computeDna([...many(6, 4, 'holds-crimp'), ...many(4, 4, 'holds-pinch')], 10);
-    expect(close.style).toBe('All-rounder');
+    expect(close.style).toBe('Compass');
+  });
+
+  it('every skill has its own name', () => {
+    const ids = Object.values(DNA_SKILLS).flat();
+    const names = ids.map((id) => {
+      const other = id === 'terrain-slab' ? 'terrain-vert' : 'terrain-slab';
+      return computeDna([...many(5, 5, id), ...many(5, 2, other)], 10).style;
+    });
+    expect(names).not.toContain('Compass');
+    expect(new Set(names).size).toBe(18);
+    expect(names).toEqual([
+      'Stillwater', 'Plumb Line', 'Bookbinder', 'Ridgeback', 'Undertow', 'Low Sky',
+      'Deep Breath', 'Crosswind', 'Fine Print', 'The Vise', 'Sandpaper', 'Keyhole',
+      'Shelf', 'Hinge', 'Spur', 'Tripwire', 'Pressure System', 'Liftoff',
+    ]);
   });
 });
 
