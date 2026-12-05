@@ -8,7 +8,7 @@ import {
   type InkId,
   type Profile,
 } from '@vekt/shared';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
 import { InkPicker } from '../profile/InkPicker';
@@ -16,7 +16,7 @@ import { NameIt } from '../profile/NameIt';
 import { levelSentence, sentenceCase, titlesLine } from '../profile/copy';
 import { MasteryHelix } from '../profile/helix/MasteryHelix';
 import { OPEN_MASTERY } from '../profile/helix/fixtures';
-import { helixFromProfile } from '../profile/helix/fromProfile';
+import { ClimberDna } from '../profile/dna/ClimberDna';
 import { useProfile } from '../profile/useProfile';
 import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
@@ -161,7 +161,6 @@ function DivisionIdentity({ div, meId }: { div: DivisionProfile; meId: string | 
 function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge; ink: InkId; meId: string }) {
   const { level, xpToNext, titles, banners, faNames, faRights, history, division } = profile;
   const lvl = levelSentence(tier, provisional, level, xpToNext);
-  const mastery = useMemo(() => helixFromProfile(profile), [profile]);
   // The tab mounts over three frames: the name and level, then the helix block, then everything under it
   // (off screen on a phone). Building and laying out the whole page on the tap was one long task.
   const [step, setStep] = useState(0);
@@ -211,7 +210,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">{step >= 1 && <MasteryHelix mastery={mastery} />}</div>
+      <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">{step >= 1 && <ClimberDna />}</div>
 
       {step >= 2 && (
         <>

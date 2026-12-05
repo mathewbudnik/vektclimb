@@ -125,7 +125,7 @@ test.describe('Division ranks', () => {
     await expect(page.locator('[data-division-card]')).toContainText('Peak Alphane');
     await expect(page.locator('[data-division-card]')).not.toContainText('restige');
     await expect(page.locator('[data-division-ladder] [data-step]')).toHaveCount(9);
-    await expect(page.locator('[data-helix-canvas]')).toBeVisible();
+    await expect(page.locator('[data-climber-dna]')).toBeVisible();
     await page.waitForTimeout(850);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-profile-alphane.png`) });
 

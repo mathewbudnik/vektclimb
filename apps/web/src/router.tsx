@@ -38,6 +38,16 @@ const AgreeScreen = lazyRouteComponent(() => import('./legal/Legal'), 'AgreeScre
 
 const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
 
+const LazyDnaSpikeScreen = lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen })));
+
+function DnaSpikeRoute() {
+  return (
+    <Suspense fallback={<div className="p-4 text-[15px] text-fg-muted">Loading spike…</div>}>
+      <LazyDnaSpikeScreen />
+    </Suspense>
+  );
+}
+
 function MasteryProtoRoute() {
   return (
     <Suspense fallback={<div className="p-4 text-[15px] text-fg-muted">Loading prototype…</div>}>
@@ -196,6 +206,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
+  ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/dna-spike', component: DnaSpikeRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),

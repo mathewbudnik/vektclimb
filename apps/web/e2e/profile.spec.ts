@@ -1,30 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { ME, PROGRESS, WITH_RIGHTS, ZERO_PROFILE, mockProfile } from './profile.fixture';
+import { ME, NO_DNA, PROGRESS, WITH_RIGHTS, ZERO_PROFILE, mockProfile } from './profile.fixture';
 
-// PROFILE: level and XP, the 3D Mastery Helix, titles, banners, FA names, history. All data is mocked.
+// PROFILE: level and XP, the Climber DNA (signed in) or the Mastery Helix scaffold (signed out), titles, banners, FA names, history. All data is mocked.
 
-test('signed in: level, XP, titles, Mastery Helix, history with recap links', async ({ page }) => {
+test('signed in: level, XP, titles, Climber DNA, history with recap links', async ({ page }) => {
   await mockProfile(page, ME);
   await page.goto('/profile');
   await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
   await expect(page.locator('[data-xp]')).toHaveText('480 XP');
   await expect(page.locator('[data-titles]')).toHaveText('Slab II, Crimp I, Overhang II.');
-  await expect(page.locator('[data-mastery-helix]')).toBeVisible();
-  await expect(page.locator('[data-pillar-pill]')).toHaveCount(3);
+  await expect(page.locator('[data-dna-style]')).toHaveText('Overhang crimper');
+  await expect(page.locator('[data-dna-top]')).toHaveText('Overhang V5Crimp V4Heel hook V4');
+  await expect(page.locator('[data-mastery-helix]')).toHaveCount(0);
   await expect(page.locator('[data-recap-link]')).toHaveCount(2);
   await expect(page.locator('[data-recap-link]').first()).toHaveAttribute('href', '/api/recap/s3');
   await expect(page.getByText('Sunday Drive')).toBeVisible();
-});
-
-test('tapping a pillar pill opens Inspect spotlight for that strand', async ({ page }) => {
-  await mockProfile(page, ME);
-  await page.goto('/profile');
-  await expect(page.locator('[data-mastery-helix]')).toHaveAttribute('data-depth', 'orbit');
-  await page.locator('[data-pillar-pill="terrain"]').click();
-  await expect(page.locator('[data-mastery-helix]')).toHaveAttribute('data-depth', 'inspect');
-  await expect(page.locator('[data-inspect-pillar="terrain"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('[data-helix-back]').click();
-  await expect(page.locator('[data-mastery-helix]')).toHaveAttribute('data-depth', 'orbit');
 });
 
 test.describe('motion', () => {
@@ -32,17 +22,17 @@ test.describe('motion', () => {
   test('reduced motion leaves no animations running', async ({ page }) => {
     await mockProfile(page, ME);
     await page.goto('/profile');
-    await expect(page.locator('[data-mastery-helix]')).toBeVisible();
-    await page.waitForTimeout(300);
+    await expect(page.locator('[data-climber-dna]')).toBeVisible();
+    await page.waitForTimeout(400);
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   });
 });
 
-test('zero style points: Uncharted scaffold helix, level 1, and a title sentence', async ({ page }) => {
-  await mockProfile(page, ME, ZERO_PROFILE);
+test('zero style points: no DNA yet, level 1, and a title sentence', async ({ page }) => {
+  await mockProfile(page, ME, ZERO_PROFILE, NO_DNA);
   await page.goto('/profile');
-  await expect(page.locator('[data-mastery-helix]')).toBeVisible();
-  await expect(page.locator('[data-helix-archetype]')).toHaveText('Uncharted');
+  await expect(page.locator('[data-dna-style]')).toHaveText('No DNA yet');
+  await expect(page.locator('[data-dna-note]')).toHaveText('Check in and send one climb to start your DNA.');
   await expect(page.locator('[data-level]')).toHaveText('Level 1 in Core. 100 XP to level 2.');
   await expect(page.locator('[data-titles]')).toHaveText('No style titles yet. Slab I comes at 10 sends.');
 });

@@ -1,0 +1,144 @@
+// Climber DNA on You (spec section 5): the style name, the top three skills, then the DNA turning slowly.
+// Tap the DNA to unravel it into one bar per skill; tap Wind it up or press Escape to go back.
+// Without WebGL (or if the 3D context is lost) the bars show on their own, so You never breaks.
+import type { Dna, StyleId } from '@vekt/shared';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useDomTheme } from '../../design/useDomTheme';
+import { DnaBars, DnaCard } from './DnaBars';
+import { dnaHeading, skillWithGrade } from './model';
+import { useDna } from './useDna';
+
+const LazyDnaHelix3d = lazy(() => import('./DnaHelix3d').then((m) => ({ default: m.DnaHelix3d })));
+
+const ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
+
+/** Can this browser open a WebGL context? Checked once; the test context is released straight away. */
+let webglChecked: boolean | null = null;
+export function canUseWebGL(): boolean {
+  if (webglChecked !== null) return webglChecked;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGLRenderingContext | null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    webglChecked = gl != null;
+  } catch {
+    webglChecked = false;
+  }
+  return webglChecked;
+}
+
+/** Catches a 3D failure (no context, lost context) and hands it up instead of taking the page down. */
+class Catch3d extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function Heading({ dna }: { dna: Dna }) {
+  const { title, note } = dnaHeading(dna);
+  const top = dna.top.map((id) => dna.skills.find((s) => s.id === id)).filter((s) => s != null);
+  return (
+    <div className="flex flex-col gap-1">
+      <p data-dna-style className="text-[22px] leading-[1.15] font-extrabold tracking-wide uppercase">
+        {title}
+      </p>
+      {note && (
+        <p data-dna-note className="text-[15px] text-fg-muted">
+          {note}
+        </p>
+      )}
+      {top.length > 0 && (
+        <p data-dna-top className="flex flex-wrap gap-x-4 text-[15px] font-semibold tabular-nums">
+          {top.map((s) => (
+            <span key={s.id}>{skillWithGrade(s)}</span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function DnaView({ dna }: { dna: Dna }) {
+  const theme = useDomTheme();
+  const reduced = useReducedMotion() ?? false;
+  const [failed, setFailed] = useState(false);
+  const draw3d = useMemo(() => canUseWebGL(), []) && !failed;
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<StyleId | null>(null);
+  const unravelled = open || !draw3d;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: reduced ? 0.15 : 0.3 } };
+
+  return (
+    <section data-climber-dna data-dna-view={unravelled ? 'bars' : 'helix'} aria-label="Climber DNA" className="flex flex-col gap-3">
+      <Heading dna={dna} />
+      <AnimatePresence mode="wait" initial={false}>
+        {unravelled ? (
+          <motion.div key="bars" {...fade} className="flex flex-col gap-3">
+            {draw3d && (
+              <button type="button" data-dna-wind className={`${ACTION} -ml-2`} onClick={() => { setOpen(false); setSelected(null); }}>
+                Wind it up
+              </button>
+            )}
+            <DnaBars dna={dna} theme={theme} selected={selected} onSelect={setSelected} />
+            <DnaCard dna={dna} selected={selected} hint="Tap a skill for its next step." />
+          </motion.div>
+        ) : (
+          <motion.div key="helix" {...fade} className="flex flex-col gap-3">
+            <button
+              type="button"
+              data-dna-helix
+              aria-label="Climber DNA. Tap to see every skill."
+              onClick={() => setOpen(true)}
+              className="mx-auto h-[440px] w-full max-w-[420px] cursor-pointer lg:h-[520px]"
+            >
+              <Catch3d onError={() => setFailed(true)}>
+                <Suspense fallback={<span className="block h-full w-full" aria-busy="true" />}>
+                  <LazyDnaHelix3d dna={dna} theme={theme} spin={!reduced} onError={() => setFailed(true)} />
+                </Suspense>
+              </Catch3d>
+            </button>
+            <DnaCard dna={dna} selected={null} hint="Tap to see every skill." />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+export function ClimberDna() {
+  const dna = useDna(true);
+  if (dna.isPending) {
+    return (
+      <p className="text-[15px] text-fg-muted" aria-busy="true">
+        Reading your DNA.
+      </p>
+    );
+  }
+  if (dna.isError) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-[15px]">Your DNA didn't load.</p>
+        <button type="button" className={`${ACTION} -ml-2`} onClick={() => void dna.refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+  return <DnaView dna={dna.data} />;
+}

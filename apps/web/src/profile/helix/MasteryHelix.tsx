@@ -5,6 +5,7 @@
 import { useReducedMotion } from 'motion/react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectionFrame } from './HelixCanvas';
+import { canUseWebGL } from '../dna/ClimberDna';
 import { HelixFlat } from './HelixFlat';
 import { HelixOverlay, type OverlayHandle } from './HelixOverlay';
 import { NodeSheet } from './NodeSheet';
@@ -32,7 +33,8 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
   // Phones draw the light SVG helix; "3D" in the Inspect header swaps in three.js until the climber goes back to Orbit.
   const [force3d, setForce3d] = useState(false);
   if (nav.depth === 'orbit' && force3d) setForce3d(false);
-  const use3d = wide || force3d;
+  // Without WebGL the flat helix stays, so a browser that can't open a 3D context never breaks You.
+  const use3d = (wide || force3d) && canUseWebGL();
   // The 3D canvas mounts once the stage has been on screen, and its loop stops while off screen or the tab is hidden.
   const [stageSeen, setStageSeen] = useState(false);
   const [stageActive, setStageActive] = useState(true);
