@@ -19,6 +19,8 @@ export type AreaLabelInput = {
   anchorY?: number;
   /** The section's own wall boxes: a badge may overlap these, never another section's. */
   own?: Box[];
+  /** The section's own wall faces as screen polygons; with `wallShapes`, walls are tested by shape, not by box. */
+  ownShapes?: Pt[][];
 };
 
 export type PlacedArea = { id: string; text: string; box: Box; /** text start and baseline */ x: number; y: number; /** 1, or the shrink a crowded badge took to fit (the box is already the smaller size). */ scale: number };
@@ -66,14 +68,54 @@ export const CROWDED_SCALE = 0.75;
 
 const hit = (a: Box, b: Box, m = 0) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
 
-export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken: Box[]; avoidWalls?: Box[]; fontSize?: number; allowSidesAndBelow?: boolean }): PlacedArea[] {
+const cross = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const segsCross = (p: Pt, q: Pt, r: Pt, s: Pt) => cross(p, q, r) * cross(p, q, s) < 0 && cross(r, s, p) * cross(r, s, q) < 0;
+
+/** Does a box (grown by `m`) touch a polygon: a corner of one inside the other, or an edge crossing. */
+function touches(box: Box, poly: Pt[], m = 2): boolean {
+  const b: Box = [box[0] - m, box[1] - m, box[2] + m, box[3] + m];
+  const xs = poly.map((p) => p[0]);
+  const ys = poly.map((p) => p[1]);
+  if (!hit(b, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)])) return false;
+  if (poly.some(([x, y]) => x > b[0] && x < b[2] && y > b[1] && y < b[3])) return true;
+  const corners: Pt[] = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+  if (corners.some((c) => inPolygon(c, poly))) return true;
+  return poly.some((p, i) => {
+    const q = poly[(i + 1) % poly.length]!;
+    return corners.some((c, j) => segsCross(p, q, c, corners[(j + 1) % 4]!));
+  });
+}
+
+/** How much of a box lies over the polygons: the share of a 6 x 6 grid of points inside any of them. */
+function coverOf(box: Box, polys: Pt[][]): number {
+  let n = 0;
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 6; j++) {
+      const p: Pt = [box[0] + ((i + 0.5) * (box[2] - box[0])) / 6, box[1] + ((j + 0.5) * (box[3] - box[1])) / 6];
+      if (polys.some((poly) => inPolygon(p, poly))) n++;
+    }
+  }
+  return n;
+}
+
+const boxOfPts = (pts: Pt[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+
+const shapeKey = (poly: Pt[]) => poly.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+
+export function placeAreaLabels(
+  items: AreaLabelInput[],
+  o: { bounds: Box; taken: Box[]; avoidWalls?: Box[]; /** Every wall face as a screen polygon; when given, badges on a floor test walls by shape. */ wallShapes?: Pt[][]; fontSize?: number; allowSidesAndBelow?: boolean },
+): PlacedArea[] {
   const f = o.fontSize ?? AREA_FONT;
   const line = Math.round(f * 1.4);
   const taken = [...o.taken];
   const walls = o.avoidWalls ?? [];
   const out: PlacedArea[] = [];
-  // Bigger clusters first: their names matter most and are the likeliest to fit.
-  const order = [...items].sort((a, b) => (b.cluster[2] - b.cluster[0]) * (b.cluster[3] - b.cluster[1]) - (a.cluster[2] - a.cluster[0]) * (a.cluster[3] - a.cluster[1]) || (a.id < b.id ? -1 : 1));
+  const area = (b: Box) => (b[2] - b[0]) * (b[3] - b[1]);
+  const floorArea = (it: AreaLabelInput) => (it.floor?.length ? area(boxOfPts(it.floor.flat())) : Infinity);
+  // Bigger clusters first: their names matter most and are the likeliest to fit. Placing by shape, the tightest floors
+  // go first instead: they have the fewest spots, and a big floor still has room once they are down.
+  const order = [...items].sort((a, b) => (o.wallShapes ? floorArea(a) - floorArea(b) : 0) || area(b.cluster) - area(a.cluster) || (a.id < b.id ? -1 : 1));
   for (const it of order) {
     const [w, h] = it.size ?? [areaLabelWidth(it.text, f), line];
     const put = (box: Box, scale = 1) => {
@@ -86,7 +128,29 @@ export function placeAreaLabels(items: AreaLabelInput[], o: { bounds: Box; taken
     const ay = it.anchorY ?? h / 2;
     const onFloor = it.floor && it.floor.length > 0 ? floorSpots(it.floor) : [];
     const floorBoxes = (sc: number): Box[] => onFloor.map(([x, y]): Box => [x - (w * sc) / 2, y - ay * sc, x + (w * sc) / 2, y - ay * sc + h * sc]).filter(inBounds);
-    if (onFloor.length > 0) {
+    if (onFloor.length > 0 && o.wallShapes) {
+      // By shape: a clear spot on its own floor; else over its own walls; then the same two, smaller. A section with a
+      // floor never leaves it: when every spot touches another section's walls, it takes the one that covers least of them.
+      const ownKeys = new Set((it.ownShapes ?? []).map(shapeKey));
+      const otherShapes = o.wallShapes.filter((s) => !ownKeys.has(shapeKey(s)));
+      let box: Box | undefined;
+      let scale = 1;
+      for (const sc of [1, CROWDED_SCALE]) {
+        const boxes = floorBoxes(sc).filter((b) => !taken.some((t) => hit(t, b, GAP)));
+        box = boxes.find((b) => !o.wallShapes!.some((s) => touches(b, s))) ?? boxes.find((b) => !otherShapes.some((s) => touches(b, s)));
+        scale = sc;
+        if (box) break;
+      }
+      if (!box) {
+        const boxes = floorBoxes(CROWDED_SCALE).filter((b) => !taken.some((t) => hit(t, b, GAP)));
+        box = boxes.reduce<Box | undefined>((m, b) => (!m || coverOf(b, otherShapes) < coverOf(m, otherShapes) ? b : m), undefined);
+        scale = CROWDED_SCALE;
+      }
+      if (box) {
+        put(box, scale);
+        continue;
+      }
+    } else if (onFloor.length > 0) {
       // A clear spot on its own floor; else over its own walls; then the same two, smaller. Never over another section's walls.
       let placed = false;
       for (const sc of [1, CROWDED_SCALE]) {

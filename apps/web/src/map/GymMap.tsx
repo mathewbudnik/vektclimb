@@ -766,7 +766,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         const scr = f.pts.map((pt) => toScreen(committed, pt));
         const xs = scr.map((pt) => pt[0]);
         const ys = scr.map((pt) => pt[1]);
-        return { regionId: p.wall.regionId, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Box };
+        return { regionId: p.wall.regionId, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Box, shape: scr };
       }),
     );
     const byId = new Map<string, SectionBadge>();
@@ -778,7 +778,11 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       const boxes = members.map((w) => w.iso.bbox as Box);
       const [x0, y0] = toScreen(committed, [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1]))]);
       const [x1, y1] = toScreen(committed, [Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))]);
-      const floor = members.flatMap((w) => (w.zone ? [w.zone.map(([x, y]) => toScreen(committed, at(x, y)))] : []));
+      // A traced pad is the section's whole floor; without one, the walls' zones are.
+      const pad = payload.gym.pads?.[sec.regionId];
+      const floor = pad
+        ? [pad.outline.map(([x, y]) => toScreen(committed, at(x, y)))]
+        : members.flatMap((w) => (w.zone ? [w.zone.map(([x, y]) => toScreen(committed, at(x, y)))] : []));
       return [{
         id: sec.regionId,
         text: badge.name,
@@ -787,11 +791,12 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
         floor: floor.length > 0 ? floor : undefined,
         anchorY: BADGE_ANCHOR_Y,
         own: wallBoxes.filter((b) => b.regionId === sec.regionId).map((b) => b.box),
+        ownShapes: wallBoxes.filter((b) => b.regionId === sec.regionId).map((b) => b.shape),
       }];
     });
     const cover = selectedWallId ? [sheetRect(size)] : sheetUp ? [gymSheetRect(size)] : [];
-    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], avoidWalls: wallBoxes.map((b) => b.box), allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, badge: byId.get(p.id)!, scale: p.scale }));
-  }, [tv, view, committed, size, turning, crewMap, sides, viewer, areaWalls, angle, labels, bountyMarkers, selectedWallId, sheetUp, placed]);
+    return placeAreaLabels(items, { bounds: labelBounds(size, tv), taken: [...labels.map((l) => l.box), ...bountyMarkers.map(bountyBox), ...cover], avoidWalls: wallBoxes.map((b) => b.box), wallShapes: wallBoxes.map((b) => b.shape), allowSidesAndBelow: true }).map((p) => ({ id: p.id, box: p.box, badge: byId.get(p.id)!, scale: p.scale }));
+  }, [tv, view, committed, size, turning, crewMap, sides, viewer, areaWalls, angle, labels, bountyMarkers, selectedWallId, sheetUp, placed, payload.gym.pads]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
