@@ -137,33 +137,53 @@ describe('GET /api/gyms/:slug', () => {
     }
   });
 
-  it('puts pins on the nearest part when a wall has parts', async () => {
-    // Two ribs far from the outline: each climb's pin lands on the rib nearest its raw pin.
-    const row = db.prepare(`select c.spatial_index i, c.pin_x x, c.pin_y y from climbs c join sets s on s.id = c.set_id
-      where s.wall_id = 'sst-w4500' order by c.spatial_index`).all() as { i: number; x: number; y: number }[];
-    const ys = row.map((r) => r.y);
-    const mid = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const xs = row.map((r) => r.x);
-    const [x0, x1] = [Math.min(...xs) - 50, Math.max(...xs) + 50];
+  // Plastic's spot for each climb, encoded at half wall height: x' = (x - y) cos30, y' = (x + y) / 2 - 20.
+  const c30 = Math.cos(Math.PI / 6);
+  const expectedPin = (x: number, y: number): [number, number] => [(x - y) * c30, (x + y) * 0.5 - 20];
+  const pinRows = (wallId: string) =>
+    db.prepare(`select c.id, c.pin_x x, c.pin_y y from climbs c join sets s on s.id = c.set_id
+      where s.wall_id = ? and c.removed_at is null order by c.spatial_index`).all(wallId) as { id: string; x: number; y: number }[];
+
+  it('puts each pin at its climb\'s Plastic spot, unsnapped, even on a wall with parts', async () => {
+    const row = pinRows('sst-w4500');
+    // Ribs far from every climb: a pin snapped to a part would land 1000 units away.
     const parts = [
-      { kind: 'rib', line: [[x0, mid - 1000], [x1, mid - 1000]] },
-      { kind: 'rib', line: [[x0, mid + 1000], [x1, mid + 1000]] },
+      { kind: 'rib', line: [[0, -1000], [1000, -1000]] },
+      { kind: 'rib', line: [[0, 2000], [1000, 2000]] },
     ];
     db.exec(`update walls set parts_json = '${JSON.stringify(parts)}' where id = 'sst-w4500'`);
     try {
       const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
       const pins = body.walls.find((w) => w.id === 'sst-w4500')!.iso.pins;
-      const c30 = Math.cos(Math.PI / 6);
-      for (const r of row) {
-        const y = r.y < mid ? mid - 1000 : mid + 1000;
-        const [sx, sy] = [(r.x - y) * c30, (r.x + y) * 0.5 - 20];
-        expect(pins[r.i]![0]).toBeCloseTo(sx, 0);
-        expect(pins[r.i]![1]).toBeCloseTo(sy, 0);
-      }
-      const other = body.walls.find((w) => w.id === 'sst-w4501')!;
-      expect(other.iso.pins.every(([, y]) => Math.abs(y) < 1000)).toBe(true);
+      expect(pins).toHaveLength(row.length);
+      row.forEach((r, i) => {
+        const [sx, sy] = expectedPin(r.x, r.y);
+        expect(pins[i]![0]).toBeCloseTo(sx, 0);
+        expect(pins[i]![1]).toBeCloseTo(sy, 0);
+      });
+      // The pins pair with the payload's climbs for the wall in spatial order.
+      expect(body.climbs.filter((c) => c.wallId === 'sst-w4500').map((c) => c.id)).toEqual(row.map((r) => r.id));
     } finally {
       db.exec(`update walls set parts_json = null`);
+    }
+  });
+
+  it('gives a climb added after the import its pin at once (a Plastic sync adds climbs, not iso geometry)', async () => {
+    const set = db.prepare(`select c.set_id s, max(c.spatial_index) m from climbs c join sets s on s.id = c.set_id where s.wall_id = 'sst-w4501'`).get() as { s: string; m: number };
+    db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('synced-1', '${set.s}', 'p-new', ${set.m + 1}, 123.4, 56.7, 'V3', 3, '#ff0000', '[]', 0)`);
+    try {
+      const body = GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json());
+      const wall = body.walls.find((w) => w.id === 'sst-w4501')!;
+      const mine = body.climbs.filter((c) => c.wallId === 'sst-w4501');
+      expect(wall.iso.pins).toHaveLength(mine.length);
+      const i = mine.findIndex((c) => c.id === 'synced-1');
+      expect(i).toBe(mine.length - 1);
+      const [sx, sy] = expectedPin(123.4, 56.7);
+      expect(wall.iso.pins[i]![0]).toBeCloseTo(sx, 0);
+      expect(wall.iso.pins[i]![1]).toBeCloseTo(sy, 0);
+    } finally {
+      db.exec(`delete from climbs where id = 'synced-1'`);
     }
   });
 

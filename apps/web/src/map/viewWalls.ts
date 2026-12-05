@@ -1,7 +1,7 @@
 // Puts the payload's walls into the map's view. The server projects pins, label anchors and
 // bounding boxes with the fixed iso formula; the map now draws through `projector`, so each is
 // taken back to plan space and projected again, and the wall's faces come from `buildFaces`.
-import { buildFaces, depthAt, pinOnParts, wallParts, type Face, type View3 } from '@vekt/geometry';
+import { buildFaces, depthAt, wallParts, type Face, type View3 } from '@vekt/geometry';
 import type { GymWall } from '@vekt/shared';
 import type { Box, Pt } from './model';
 import { project } from './geometry';
@@ -29,14 +29,15 @@ export function placeWall(w: GymWall, view: View3, opts: { all?: boolean } = {})
     const [x, y] = planOfServerIso(p, z);
     return proj(x, y, z);
   };
-  // A rib's face rises off the floor toward its middle: its marks go up with it.
+  // Every climb at its own Plastic spot, on the floor: Plastic places climbs on the edge of the wall's floor zone,
+  // so the marks sit on the zone outline the map draws and keep Plastic's arrangement. The server encodes at h / 2.
   const pins = w.iso.pins.map((p) => {
-    if (!w.parts) return re(p, h / 2);
-    const [x, y, z] = pinOnParts(planOfServerIso(p, h / 2), w.parts, h);
-    return proj(x, y, z);
+    const [x, y] = planOfServerIso(p, h / 2);
+    return proj(x, y, 0);
   });
   const labelAnchor = re(w.iso.labelAnchor, h);
-  const all = [...faces.flatMap((f) => f.pts), ...pins, labelAnchor];
+  // The wall's own box: faces and label. Pins sit on the floor zone, off the wall, so they stay out of it (camera framing, hits).
+  const all = [...faces.flatMap((f) => f.pts), labelAnchor];
   const xs = all.map((p) => p[0]);
   const ys = all.map((p) => p[1]);
   const bbox: Box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
