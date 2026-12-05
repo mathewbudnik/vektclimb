@@ -25,6 +25,11 @@ describe('leftClimbs', () => {
     expect(leftClimbs(wall, 'BASE', bands, undefined, false)).toEqual([{ id: 'b1', grade: 'V1', hex: '#b1' }]);
   });
 
+  it('a climb with no setter grade ("V?") shows the climbers\' grade that put it in the bracket', () => {
+    const consensus: GymClimb = { ...climb('k', 1, 6), grade: 'V?' };
+    expect(leftClimbs([consensus], 'BASE', bands, undefined, false)).toEqual([{ id: 'k', grade: 'V1', hex: '#k' }]);
+  });
+
   it('takes sent climbs off; a cleared piece is an empty list, not null', () => {
     expect(ids(leftClimbs(wall, 'CORE', bands, new Set(['c3', 'p6']), false))).toEqual(['c3b', 'c4']);
     expect(leftClimbs(wall, 'BASE', bands, new Set(['b1']), false)).toEqual([]);
