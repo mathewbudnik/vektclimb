@@ -23,6 +23,18 @@
 
 ---
 
+## How we work (owner, 2026-12-05)
+
+- **`main` is what's live.** Nobody edits `main` directly, and deploys only ever come from an up-to-date `main`.
+- **One task = one session = one branch = one pull request.** Cut the branch from the latest `origin/main` in its own worktree. Commit small with clear messages. When the task is done: push, open a PR, merge it on GitHub, deploy if the owner says so, then delete the worktree and branch and archive the session.
+- **Keep tasks small:** hours, not days. When a chat gets long, write a short handoff note and start a fresh session from it.
+- **Two or three sessions at once, at most, on different areas** (map, You, Divisions...). Two agents never edit the same files.
+- **Deploy with `npm run deploy` from the repo root.** It builds the web app first; running it from `apps/worker` ships an old front end.
+- **`docs/STATUS.md` is where things stand:** live now, in progress (with branch and session), next. Read it before starting; update it when a task lands.
+- **Test runs rewrite `docs/screenshots/` and `apps/web/e2e/fixtures/sst-gym.json`.** Put them back with `git checkout --` unless the change was meant.
+
+---
+
 ## Verification rule (owner, 2026-11-23)
 
 Nothing is "done" until it has been checked the way a user would use it, with a screenshot as proof.
