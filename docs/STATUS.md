@@ -11,6 +11,7 @@ vektclimb.com runs `main` at `c9fd7fa` (worker version `cb1704b4`).
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
 - **Signed-out You:** shows the DNA of an example climber with a Sign in link.
 - **Map:** each grade chip sits at its climb's Plastic spot.
+- **Pad floors:** Silver Street draws its traced pads (imported to D1 on 2026-12-05). Pads are data in `gyms.pads_json`, not code: a deploy doesn't change them.
 
 ## In progress
 
@@ -18,7 +19,7 @@ vektclimb.com runs `main` at `c9fd7fa` (worker version `cb1704b4`).
 |---|---|---|
 | Show the climbers' grade instead of "V?" on ungraded climbs in Base | `claude/ungraded-chips` (worktree `plastic-positions`) | Built and checked by the map session; not committed |
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
-| Files rescued from the old main folder and finished worktrees | `chore/main-folder-rescue` | Committed locally, not pushed; owner to decide what goes to `main` |
+| Memorial City pad floors, closed from Plastic's floor lines (`apps/worker/data/memorial-pads.json`) | `claude/memorial-pads` (worktree `memorial-pads`) | Checked locally; needs a PR, merge, then the D1 import |
 
 ## Next
 
