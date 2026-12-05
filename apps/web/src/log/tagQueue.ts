@@ -20,6 +20,8 @@ export type TagQueue = {
    * the server yet) keeps it for the next flush. A call made during a run triggers one more run after it (calls coalesce).
    */
   flush(): Promise<void>;
+  /** The tags saved on this device and not yet accepted by the server, by climb. */
+  pending(): Promise<Record<string, ClimbTag>>;
 };
 
 /** Whether the server's answer means this tag will never be accepted. */
@@ -74,6 +76,13 @@ export function createTagQueue(name = 'vekt-tags'): TagQueue {
   return {
     async put(climbId, tag) {
       await (await open()).put(STORE, { climbId, tag });
+    },
+    async pending() {
+      try {
+        return Object.fromEntries((await (await open()).getAll(STORE)).map((row) => [row.climbId, row.tag]));
+      } catch {
+        return {}; // no IndexedDB: nothing is ever queued
+      }
     },
     flush() {
       if (!inFlight) return start();

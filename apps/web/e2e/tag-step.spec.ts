@@ -19,8 +19,11 @@ const noTags = { terrain: [], hold: [], movement: [] };
 
 type Put = { climbId: string; body: ClimbTag };
 
-/** Signed in at Silver Street; every log is accepted and counts. `own` marks climbs already tagged; `scout` opens scouting on every climb. */
-async function mockApi(page: Page, opts: { own?: Record<string, ClimbTag>; scout?: boolean } = {}) {
+/**
+ * Signed in at Silver Street; every log is accepted and counts. `own` marks climbs already tagged (a saved PUT
+ * tags one too); `usual` is the player's usual picks; `scout` opens scouting on every climb; `offline` drops tag PUTs.
+ */
+async function mockApi(page: Page, opts: { own?: Record<string, ClimbTag>; usual?: Partial<MyTags['usual']>; scout?: boolean; offline?: boolean } = {}) {
   await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
   const puts: Put[] = [];
   const votes: unknown[] = [];
@@ -53,10 +56,12 @@ async function mockApi(page: Page, opts: { own?: Record<string, ClimbTag>; scout
   await page.route('**/api/me/tags?*', (r) => {
     const ids = (new URL(r.request().url()).searchParams.get('climbs') ?? '').split(',');
     tagGets.push(...ids);
-    const body: MyTags = { climbs: Object.fromEntries(ids.map((id) => [id, { own: opts.own?.[id] ?? null, common: noTags }])), usual: noTags };
+    const saved = (id: string) => puts.filter((p) => p.climbId === id).at(-1)?.body ?? opts.own?.[id] ?? null;
+    const body: MyTags = { climbs: Object.fromEntries(ids.map((id) => [id, { own: saved(id), common: noTags }])), usual: { ...noTags, ...opts.usual } };
     return json(r, body);
   });
   await page.route('**/api/climbs/*/tag', (r) => {
+    if (opts.offline) return r.abort('internetdisconnected');
     puts.push({ climbId: decodeURIComponent(r.request().url().split('/').at(-2)!), body: r.request().postDataJSON() as ClimbTag });
     return json(r, { ok: true });
   });
@@ -77,9 +82,9 @@ function watchErrors(page: Page) {
   return errors;
 }
 
-/** Opens Zone 12, marks these climbs sent and logs them; returns the after-logging sheet. */
-async function logClimbs(page: Page, climbIds: string[]) {
-  await page.goto('/');
+/** Opens Zone 12, marks these climbs sent and logs them; returns the after-logging sheet. `again` logs from the map already open. */
+async function logClimbs(page: Page, climbIds: string[], again = false) {
+  if (!again) await page.goto('/');
   await waitForMapReady(page);
   await page.locator(`[data-layer="base"] [data-wall-id="${zone12.id}"]`).focus();
   await page.keyboard.press('Enter');
@@ -89,6 +94,13 @@ async function logClimbs(page: Page, climbIds: string[]) {
   const moment = page.locator('[data-tick-moment]');
   await expect(moment.getByRole('heading')).toHaveText('Hummingbird 12', { timeout: 6000 });
   return moment;
+}
+
+/** To another tab and back to the map, in the same app session (the query cache stays; the wall sheet starts over). */
+async function leaveAndComeBack(page: Page) {
+  await page.getByRole('link', { name: 'You' }).click();
+  await expect(page).toHaveURL(/\/profile/);
+  await page.getByRole('link', { name: 'Map' }).click();
 }
 
 const tagStep = (page: Page) => page.locator('[data-tag-step]');
@@ -203,9 +215,58 @@ test.describe('the tag step', () => {
       const tops = await tagStep(page).locator(`[data-tag-row="${key}"] button`).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(tops, key).toHaveLength(4);
       expect(new Set(tops).size, `${key} wraps`).toBe(1);
-      const cut = await tagStep(page).locator(`[data-tag-row="${key}"] button span`).evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+      const cut = await tagStep(page).locator(`[data-tag-row="${key}"] [data-chip-name]`).evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
       expect(cut, `${key} chip names cut off`).toEqual([]);
     }
+    expect(errors).toEqual([]);
+  });
+
+  test('a climb tagged a moment ago is not asked again when logged again', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { puts, tagGets } = await mockApi(page);
+    let moment = await logClimbs(page, [easy.id]);
+    await chip(page, 'Crimp').click();
+    await expect.poll(() => puts.length).toBe(1);
+    await moment.getByRole('button', { name: 'Continue' }).click();
+    await expect(moment).toHaveCount(0);
+    await leaveAndComeBack(page);
+    moment = await logClimbs(page, [easy.id], true);
+    await expect(moment.locator('[data-tick-tile="XP"]')).toBeVisible();
+    await expect.poll(() => tagGets.length).toBe(2); // asked the server again, not an older answer
+    await page.waitForTimeout(500);
+    await expect(tagStep(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('offline, a climb tagged on this phone is not asked again', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page, { offline: true });
+    let moment = await logClimbs(page, [easy.id]);
+    await chip(page, 'Crimp').click();
+    await moment.getByRole('button', { name: 'Continue' }).click();
+    await leaveAndComeBack(page);
+    moment = await logClimbs(page, [easy.id], true);
+    await expect(moment.locator('[data-tick-tile="XP"]')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(tagStep(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('at 375 px, long usual picks show two chips and More, never a cut name', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const errors = watchErrors(page);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await mockApi(page, { usual: { movement: ['movement-compression', 'movement-drop-knee', 'movement-heel-hook'] } });
+    await logClimbs(page, [easy.id]);
+    const row = tagStep(page).locator('[data-tag-row="movement"]');
+    await expect(row.getByRole('button', { name: 'Compression' })).toBeVisible();
+    const names = await row.locator('[data-chip-name]').evaluateAll((els) => els.map((e) => ({ text: e.textContent, cut: e.scrollWidth > e.clientWidth })));
+    expect(names.filter((n) => n.cut)).toEqual([]);
+    expect(names.length).toBeGreaterThanOrEqual(2);
+    const tops = await row.getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'one line').toBe(1);
+    await expect(row.getByRole('button', { name: 'More' })).toBeVisible();
+    await page.screenshot({ path: 'docs/screenshots/tag-step/long-names-light-375.png' });
     expect(errors).toEqual([]);
   });
 

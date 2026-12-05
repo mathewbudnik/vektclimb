@@ -33,6 +33,19 @@ describe('tag queue', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('pending lists what is saved here and not yet accepted, and forgets it once sent', async () => {
+    const q = fresh();
+    stub(async () => {
+      throw new TypeError('offline');
+    });
+    await q.put('c1', tag({ hold: 'holds-crimp' }));
+    await q.flush();
+    expect(await q.pending()).toEqual({ c1: tag({ hold: 'holds-crimp' }) });
+    stub(async () => answer(200));
+    await q.flush();
+    expect(await q.pending()).toEqual({});
+  });
+
   it('the latest put for a climb wins', async () => {
     const q = fresh();
     const fetch = stub(async () => answer(200));

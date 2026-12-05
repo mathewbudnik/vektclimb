@@ -1,9 +1,9 @@
 // The tag step (spec 2026-12-03-climber-dna-design, section 6): after a send, "What did it use?", one climb at a
 // time, hardest first. Each chip tap saves the climb's whole row at once through the offline tag queue. When the
 // climb is the scout target, the scout step's grade question sits above the rows and "Send scout" votes with them.
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DNA_SKILLS, MAX_TAG_CLIMBS, type ClimbTag, type LogAccepted, type MyTags, type ScoutResponse, type SkillsByStrand, type Strand, type StyleId } from '@vekt/shared';
+import { DNA_SKILLS, MAX_TAG_CLIMBS, MyTagsSchema, type ClimbTag, type LogAccepted, type MyTags, type ScoutResponse, type SkillsByStrand, type Strand, type StyleId } from '@vekt/shared';
 import { SCOUT_CAP } from '@vekt/shared/scout';
 import { PROFILE_KEY } from '../profile/useProfile';
 import { scoutTarget, type Scoutable } from './scout';
@@ -23,7 +23,7 @@ const EMPTY: ClimbTag = { terrain: null, hold: null, movement: null };
 const NONE: SkillsByStrand = { terrain: [], hold: [], movement: [] };
 
 const CHOICE = 'vekt-press inline-flex min-h-11 items-center justify-center rounded-xl border-2 px-3 text-[15px] font-semibold';
-/** A skill chip: narrower than CHOICE so three and More share a 375 px line; a long name ellipsizes rather than wrap. */
+/** A skill chip: narrower than CHOICE so three and More share a 375 px line. `truncate` only lets ChipRow measure a name that doesn't fit. */
 const CHIP = 'vekt-press inline-flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-xl border-2 px-1.5 text-[14px] font-semibold';
 const chosen = (on: boolean) => (on ? 'border-indigo bg-indigo text-white' : 'border-hair');
 const LINK = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
@@ -39,11 +39,19 @@ const gradeOf = (s: Scoutable) => {
   return m ? Number(m[1]) : null;
 };
 
-async function fetchTags(climbIds: string[]): Promise<MyTags> {
-  const res = await fetch(`/api/me/tags?climbs=${climbIds.map(encodeURIComponent).join(',')}`, { credentials: 'same-origin' });
-  if (!res.ok) throw new Error(`tags ${res.status}`);
-  const { MyTagsSchema } = await import('@vekt/shared');
-  return MyTagsSchema.parse(await res.json()) as MyTags;
+async function fetchTags(climbIds: string[]): Promise<MyTags | null> {
+  try {
+    const res = await fetch(`/api/me/tags?climbs=${climbIds.map(encodeURIComponent).join(',')}`, { credentials: 'same-origin' });
+    return res.ok ? (MyTagsSchema.parse(await res.json()) as MyTags) : null;
+  } catch {
+    return null; // offline: every climb reads untagged, unless this device tagged it
+  }
+}
+
+/** The server's tags for these climbs, and the ones this device saved that the server has not taken yet. */
+async function loadTags(climbIds: string[]) {
+  const [server, pending] = await Promise.all([fetchTags(climbIds), tagQueue.pending()]);
+  return { server, pending };
 }
 
 /** The sent climbs to ask about, once each, and the scout target among them. */
@@ -56,17 +64,20 @@ function useClimbsToTag(run: TickRun, accepted: LogAccepted[]) {
   for (const s of sent) if (!byClimb.has(s.climbId) || s.clientId === target?.clientId) byClimb.set(s.climbId, s);
   const climbs = [...byClimb.values()];
   const asked = climbs.slice(0, MAX_TAG_CLIMBS).map((s) => s.climbId);
-  const tags = useQuery({ queryKey: ['tags', asked], queryFn: () => fetchTags(asked), enabled: asked.length > 0, retry: false, staleTime: Infinity });
-  const settled = tags.isSuccess || tags.isError;
-  const data = tags.data;
+  // Fetched fresh for every sheet (a climb tagged a minute ago must read tagged), then once only: a refetch mid-step would reorder it.
+  const tags = useQuery({ queryKey: ['tags', asked], queryFn: () => loadTags(asked), enabled: asked.length > 0, retry: false, gcTime: 0, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const server = tags.data?.server ?? null;
+  const pending = tags.data?.pending ?? {};
+  /** This player's own row for a climb: the device's unsent one wins, being newer than the server's. */
+  const own = (climbId: string): ClimbTag | null => pending[climbId] ?? server?.climbs[climbId]?.own ?? null;
   // A climb tagged before is left out, unless it is the scout target: its vote is asked here.
-  const tagged = new Set(climbs.filter((s) => s.clientId !== target?.clientId && data?.climbs[s.climbId]?.own).map((s) => s.clientId));
-  const order = settled ? tagOrder(climbs, gradeOf, tagged, target?.clientId ?? null) : [];
-  return { order, target, data };
+  const tagged = new Set(climbs.filter((s) => s.clientId !== target?.clientId && own(s.climbId)).map((s) => s.clientId));
+  const order = tags.isSuccess ? tagOrder(climbs, gradeOf, tagged, target?.clientId ?? null) : [];
+  return { order, target, server, own };
 }
 
 export function TagStep({ run, accepted, onDone }: { run: TickRun; accepted: LogAccepted[]; onDone: () => void }) {
-  const { order, target, data } = useClimbsToTag(run, accepted);
+  const { order, target, server, own } = useClimbsToTag(run, accepted);
   const [at, setAt] = useState(0);
   const [paid, setPaid] = useState<number | null>(null);
   const climb = order[at];
@@ -87,9 +98,9 @@ export function TagStep({ run, accepted, onDone }: { run: TickRun; accepted: Log
           key={climb.clientId}
           climb={climb}
           scout={climb.clientId === target?.clientId}
-          start={data?.climbs[climb.climbId]?.own ?? EMPTY}
-          common={data?.climbs[climb.climbId]?.common ?? NONE}
-          usual={data?.usual ?? NONE}
+          start={own(climb.climbId) ?? EMPTY}
+          common={server?.climbs[climb.climbId]?.common ?? NONE}
+          usual={server?.usual ?? NONE}
           onPaid={setPaid}
           onNext={next}
         />
@@ -117,7 +128,6 @@ type ClimbTagsProps = {
 function ClimbTags({ climb, scout, start, common, usual, onPaid, onNext }: ClimbTagsProps) {
   const qc = useQueryClient();
   const [tag, setTag] = useState<ClimbTag>(start);
-  const [open, setOpen] = useState<Partial<Record<TagKey, boolean>>>({});
   // No wall knows its terrain yet, so that row waits behind a tap unless this climb already has one.
   const [terrain, setTerrain] = useState(start.terrain !== null);
   const [offset, setOffset] = useState<-1 | 0 | 1 | null>(null);
@@ -194,34 +204,22 @@ function ClimbTags({ climb, scout, start, common, usual, onPaid, onNext }: Climb
           )}
         </p>
         {!terrain && (
-          <button type="button" aria-expanded={false} onClick={() => setTerrain(true)} className={`${LINK} shrink-0`}>
+          <button type="button" onClick={() => setTerrain(true)} className={`${LINK} shrink-0`}>
             + Terrain
           </button>
         )}
       </div>
-      {ROWS.filter((row) => row.key !== 'terrain' || terrain).map(({ key, strand, label }) => {
-        const shown = open[key] ? DNA_SKILLS[strand] : suggestions(strand, common[key], usual[key]);
-        // A skill picked before (scout target already tagged) stays in view, in the third chip's place.
-        const ids = tag[key] && !shown.includes(tag[key]) ? [...shown.slice(0, 2), tag[key]] : shown;
-        return (
-          <div key={key} role="group" aria-label={label} data-tag-row={key} className="flex flex-col gap-0.5">
-            <p className="text-[13px] leading-4 font-bold text-fg-muted">{label}</p>
-            {/* Three chips and More on one line; all six (after More) may wrap. */}
-            <div className={`flex gap-1 ${open[key] ? 'flex-wrap' : ''}`}>
-              {ids.map((id) => (
-                <button key={id} type="button" aria-pressed={tag[key] === id} onClick={() => pick(key, id)} className={`${CHIP} ${chosen(tag[key] === id)}`}>
-                  <span className="truncate">{skillLabel(id)}</span>
-                </button>
-              ))}
-              {!open[key] && (
-                <button type="button" onClick={() => setOpen((o) => ({ ...o, [key]: true }))} className="vekt-press inline-flex min-h-11 shrink-0 items-center px-1 text-[15px] font-medium underline underline-offset-4">
-                  More
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })}
+      {ROWS.filter((row) => row.key !== 'terrain' || terrain).map(({ key, strand, label }) => (
+        <ChipRow
+          key={key}
+          tagKey={key}
+          label={label}
+          suggested={suggestions(strand, common[key], usual[key])}
+          all={DNA_SKILLS[strand]}
+          picked={tag[key]}
+          onPick={(id) => pick(key, id)}
+        />
+      ))}
       <div className="flex items-center gap-2">
         {scout && (
           <button
@@ -238,5 +236,45 @@ function ClimbTags({ climb, scout, start, common, usual, onPaid, onNext }: Climb
         </button>
       </div>
     </section>
+  );
+}
+
+type ChipRowProps = { tagKey: TagKey; label: string; suggested: StyleId[]; all: readonly StyleId[]; picked: StyleId | null; onPick: (id: StyleId) => void };
+
+/**
+ * One strand: its label, then three suggestions and More on one line. When three names don't fit the line whole
+ * (long ones on a phone), it shows two. More shows all six, which may wrap.
+ */
+function ChipRow({ tagKey, label, suggested, all, picked, onPick }: ChipRowProps) {
+  const [open, setOpen] = useState(false);
+  const [fit, setFit] = useState(suggested.length);
+  const line = useRef<HTMLDivElement>(null);
+  const shown = open ? [...all] : suggested.slice(0, fit);
+  // A skill picked before (scout target already tagged) stays in view, in the last chip's place.
+  const ids = picked && !shown.includes(picked) ? [...shown.slice(0, -1), picked] : shown;
+  // Measured before paint: a cut-off name drops the last suggestion, so no name is ever cut.
+  useLayoutEffect(() => {
+    if (open || fit <= 1 || !line.current) return;
+    const cut = [...line.current.querySelectorAll('[data-chip-name]')].some((el) => el.scrollWidth > el.clientWidth);
+    if (cut) setFit((n) => n - 1);
+  });
+  return (
+    <div role="group" aria-label={label} data-tag-row={tagKey} className="flex flex-col gap-0.5">
+      <p className="text-[13px] leading-4 font-bold text-fg-muted">{label}</p>
+      <div ref={line} className={`flex gap-1 ${open ? 'flex-wrap' : ''}`}>
+        {ids.map((id) => (
+          <button key={id} type="button" aria-pressed={picked === id} onClick={() => onPick(id)} className={`${CHIP} ${chosen(picked === id)}`}>
+            <span data-chip-name className="truncate">
+              {skillLabel(id)}
+            </span>
+          </button>
+        ))}
+        {!open && (
+          <button type="button" onClick={() => setOpen(true)} className="vekt-press inline-flex min-h-11 shrink-0 items-center px-1 text-[15px] font-medium underline underline-offset-4">
+            More
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
