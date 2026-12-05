@@ -17,7 +17,7 @@ export type TagQueue = {
   /**
    * PUTs every pending tag. A 2xx or 400 clears it, and so does any 403 but `no_send` (suspended:
    * retrying cannot succeed) and a 404. A network error, 5xx, or 403 `no_send` (the send isn't on
-   * the server yet) keeps it for the next flush. Concurrent calls share one run.
+   * the server yet) keeps it for the next flush. A call made during a run triggers one more run after it (calls coalesce).
    */
   flush(): Promise<void>;
 };
@@ -64,16 +64,24 @@ export function createTagQueue(name = 'vekt-tags'): TagQueue {
   }
 
   let inFlight: Promise<void> | null = null;
+  let rerun: Promise<void> | null = null;
+  const start = () =>
+    (inFlight = run()
+      .catch(() => undefined) // no IndexedDB: nothing is ever queued
+      .finally(() => {
+        inFlight = null;
+      }));
   return {
     async put(climbId, tag) {
       await (await open()).put(STORE, { climbId, tag });
     },
     flush() {
-      return (inFlight ??= run()
-        .catch(() => undefined) // no IndexedDB: nothing is ever queued
-        .finally(() => {
-          inFlight = null;
-        }));
+      if (!inFlight) return start();
+      // A run is under way and has already read its rows: ask for one more after it, shared by every caller meanwhile.
+      return (rerun ??= inFlight.then(() => {
+        rerun = null;
+        return start();
+      }));
     },
   };
 }

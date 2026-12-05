@@ -107,6 +107,27 @@ describe('tag queue', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('a flush asked for mid-run runs again after it, sending the newer tag', async () => {
+    const q = fresh();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const fetch = stub(async () => {
+      await gate;
+      return answer(200);
+    });
+    await q.put('c1', tag());
+    const first = q.flush();
+    await new Promise((r) => setTimeout(r, 20));
+    await q.put('c1', tag({ terrain: 'terrain-roof' }));
+    const second = q.flush();
+    const third = q.flush();
+    release();
+    await Promise.all([first, second, third]);
+    expect(fetch.mock.calls.map(([, i]) => JSON.parse(i.body as string).terrain)).toEqual(['terrain-slab', 'terrain-roof']);
+    await q.flush();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('a put made during a flush is sent, not lost', async () => {
     const q = fresh();
     let release!: () => void;
