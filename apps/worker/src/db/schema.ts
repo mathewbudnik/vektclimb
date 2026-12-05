@@ -194,6 +194,20 @@ export const visits = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.gymId, t.localDay] })],
 );
 
+/** One row per player and climb: the skill they tagged after a send in each strand (0027). Last write wins. */
+export const climbTags = sqliteTable(
+  'climb_tags',
+  {
+    userId: text('user_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    terrain: text('terrain'),
+    hold: text('hold'),
+    movement: text('movement'),
+    at: integer('at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.climbId] }), index('climb_tags_climb_idx').on(t.climbId)],
+);
+
 // ---------- ledgers (append-only; only `ascents.hold_until` clears by time) ----------
 // Triggers (migrations/0002_ledger_guards.sql) abort UPDATE/DELETE on xp_ledger and
 // bank_events, and DELETE on ascents.

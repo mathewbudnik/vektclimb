@@ -301,6 +301,9 @@ const WEEK = 7 * 24 * 3_600_000;
 async function serveLog(page: Page) {
   await serveMap(page, { ...ME, tier: { tier: 'BASE', provisional: true } });
   await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: 'BAECAwQ' })));
+  // The tick moment's tag step asks which logged climbs are already tagged: none are.
+  const none = { terrain: [], hold: [], movement: [] };
+  await page.route('**/api/me/tags?*', (r) => r.fulfill(json({ climbs: {}, usual: none })));
   const subscribed: unknown[] = [];
   await page.route('**/api/push/subscribe', (r) => (subscribed.push(r.request().postDataJSON()), r.fulfill(json({ ok: true }))));
   await page.route('**/api/log', (r) => {

@@ -10,6 +10,7 @@ import { LEAGUE_KEY } from '../stack/useLeague';
 import { useGym } from '../gym/GymContext';
 import { ME_KEY, useMe } from '../session';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
+import { tagQueue } from './tagQueue';
 
 const schemas = () => import('@vekt/shared');
 
@@ -115,6 +116,9 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   }, [queue, me.data]);
 
   useEffect(() => setAuthError(null), [userId]);
+  useEffect(() => {
+    if (userId) void tagQueue.flush(userId); // tags left from an earlier visit
+  }, [userId]);
 
   /** Bounties no live LOG will deliver go out as a toast, each once. `skipWaiting`: leave those of a LOG still waiting on its own answer. */
   const publishLate = useCallback((list: LogResponse['bounties'], skipWaiting: boolean) => {
@@ -143,6 +147,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
       }
       if (res) publishLate(res.bounties, true);
+      if (res && res.accepted.length > 0) void tagQueue.flush(userId); // tags wait for their send to be on the server
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
       await refresh();
@@ -171,13 +176,14 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     const online = () => {
       attempt.current = 0;
       void sync();
+      if (userId) void tagQueue.flush(userId); // a tag whose send is already on the server needn't wait for a log
     };
     window.addEventListener('online', online);
     return () => {
       window.removeEventListener('online', online);
       clearTimeout(timer.current);
     };
-  }, [sync]);
+  }, [sync, userId]);
 
   const logInner = useCallback(
     async (sends: Omit<LogSend, 'geo'>[], knownFix?: GeoFix | null | false): Promise<LogOutcome> => {
@@ -228,6 +234,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   const discardOthers = useCallback(async () => {
     if (!me.data) return;
     await queue.discardOthers(me.data.id);
+    await tagQueue.discardOthers(me.data.id).catch(() => undefined); // no IndexedDB: nothing is held
     await refresh();
   }, [queue, refresh, me.data]);
 
