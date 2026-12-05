@@ -57,6 +57,10 @@ const vote = (climbId: string, user: string, stylesJson: string) =>
   f.db.exec(`insert into climb_scouts (id, climb_id, user_id, ascent_id, grade_offset, styles_json, at)
     values ('cs${++seq}', '${climbId}', '${user}', (select id from ascents where user_id = '${user}' and climb_id = '${climbId}' limit 1), 0, '${stylesJson}', ${NOW})`);
 
+const tag = (climbId: string, user: string, t: { terrain?: string; hold?: string; movement?: string }) =>
+  f.db.exec(`insert into climb_tags (user_id, climb_id, terrain, hold, movement, at) values ('${user}', '${climbId}',
+    ${t.terrain ? `'${t.terrain}'` : 'null'}, ${t.hold ? `'${t.hold}'` : 'null'}, ${t.movement ? `'${t.movement}'` : 'null'}, ${NOW})`);
+
 const lock = (climbId: string, styles: string[]) =>
   f.db.exec(`update climbs set scout_locked_at = ${NOW}, consensus_styles_json = '${JSON.stringify(styles)}' where id = '${climbId}'`);
 
@@ -178,5 +182,41 @@ describe('GET /api/me/dna', () => {
     climb('c', 2); send(a.id, 'c'); vote('c', a.id, '["terrain-slab"]');
     const res = await call('GET', '/api/me/dna', undefined, a.cookie);
     expect(DnaSchema.safeParse(await res.json()).success).toBe(true);
+  });
+
+  it('counts a tag row with no scout vote', async () => {
+    const a = await player('Ada');
+    climb('t', 3); send(a.id, 't'); tag('t', a.id, { terrain: 'terrain-slab', hold: 'holds-jug' });
+    const d = await dna(a.cookie);
+    expect(skill(d, 'terrain-slab').sends).toBe(1);
+    expect(skill(d, 'holds-jug').sends).toBe(1);
+    expect(d.taggedSends).toBe(1);
+  });
+
+  it("a tag row's hold beats the vote's hold; the vote's movement counts while the row's is null", async () => {
+    const a = await player('Ada');
+    climb('t', 3); send(a.id, 't');
+    vote('t', a.id, '["holds-pinch","movement-dyno"]');
+    tag('t', a.id, { hold: 'holds-crimp' });
+    const d = await dna(a.cookie);
+    expect(skill(d, 'holds-crimp').sends).toBe(1);
+    expect(skill(d, 'holds-pinch').sends).toBe(0);
+    expect(skill(d, 'movement-dyno').sends).toBe(1);
+  });
+
+  it('names the climber after ten tagged climbs', async () => {
+    const a = await player('Ada');
+    for (let i = 0; i < 10; i++) { climb(`n${i}`, 3); send(a.id, `n${i}`); tag(`n${i}`, a.id, { hold: 'holds-crimp' }); }
+    const d = await dna(a.cookie);
+    expect(d.state).toBe('named');
+    expect(d.taggedSends).toBe(10);
+  });
+
+  it('ignores a tag on a climb the player only has a held send of', async () => {
+    const a = await player('Ada');
+    climb('v', 3); send(a.id, 'v');
+    climb('h', 3); send(a.id, 'h', { hold: NOW + HOUR }); tag('h', a.id, { hold: 'holds-pinch' });
+    const d = await dna(a.cookie);
+    expect(skill(d, 'holds-pinch').sends).toBe(0);
   });
 });
