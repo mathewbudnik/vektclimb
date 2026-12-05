@@ -10,6 +10,7 @@ import { LEAGUE_KEY } from '../stack/useLeague';
 import { useGym } from '../gym/GymContext';
 import { ME_KEY, useMe } from '../session';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
+import { tagQueue } from './tagQueue';
 
 const schemas = () => import('@vekt/shared');
 
@@ -115,6 +116,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   }, [queue, me.data]);
 
   useEffect(() => setAuthError(null), [userId]);
+  useEffect(() => void tagQueue.flush(), []); // tags left from an earlier visit
 
   /** Bounties no live LOG will deliver go out as a toast, each once. `skipWaiting`: leave those of a LOG still waiting on its own answer. */
   const publishLate = useCallback((list: LogResponse['bounties'], skipWaiting: boolean) => {
@@ -143,6 +145,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
       }
       if (res) publishLate(res.bounties, true);
+      if (res && res.accepted.length > 0) void tagQueue.flush(); // tags wait for their send to be on the server
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
       await refresh();
