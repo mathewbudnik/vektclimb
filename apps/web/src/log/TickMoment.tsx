@@ -1,6 +1,6 @@
 // The tick moment (plan 2026-12-02, step 3; rows 2026-12-03): a sheet in the piece sheet's place, so the wall
 // stays in view above it while it changes. Top to bottom it answers what the log did, as label-and-value rows
-// (log/TickRows): the piece and its status, the sends, then XP, level, division, grade, first ascent and
+// (log/TickRows): the piece and its status, the sends, then the level hero (the helix, level and XP), division, grade, first ascent and
 // bounties. One Continue button. Indigo is the only accent.
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -13,9 +13,13 @@ import type { BountyBeat } from '../map/bountyCopy';
 import type { TakeStatus } from './takeLine';
 import { MiniHelix } from '../helix/MiniHelix';
 import { TagStep } from './TagStep';
-import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, ordinal, type HeadState } from './TickRows';
+import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, Title, ordinal, type HeadState } from './TickRows';
+import { GAUGE_HELIX_DELAY_MS, SendGauge } from './SendGauge';
 import { TICK_WAIT_MS, noteStatus, showsBountyClimb, showsTakeLine, tickView } from './tickView';
 import type { LogOutcome } from './useLogQueue';
+
+// The helix's height in the gauge, in CSS px: as tall as the screen allows, 180 to 320.
+const gaugeHelixSize = (): number => (typeof window === 'undefined' ? 320 : Math.round(Math.min(320, Math.max(180, window.innerHeight - 520))));
 
 export type TickRun = {
   id: number;
@@ -97,7 +101,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
 
   // Once the server has answered, the sends are the ones it accepted, so a refused send never shows.
   const kept = accepted ? new Set(accepted.map((a) => a.clientId)) : null;
-  const sends = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId)).map((c) => ({ grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false }));
+  const sends = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId)).map((c) => ({ grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, hex: c.holdColor, hold: c.holdName }));
   const count = kept ? kept.size : run.sends;
 
   // "New hardest" waits for the server's own grade to move: a send that did not count never claims it.
@@ -117,6 +121,9 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const lvl = run.level;
   // XP shows only from the server's answer: 0 when it paid none, no row when it didn't say.
   const xp = synced?.xp ?? null;
+  // A send that will show the gauge takes the phone's screen under the header from the start; one that did not
+  // save (queued, failed) stays a sheet the height of what it says.
+  const fullScreen = Boolean(lvl) && view.kind !== 'queued' && view.kind !== 'failed';
   const gained = xp ?? 0;
   // The helix fills with XP toward the next level (lvl.xp is lifetime XP). Crossing one level or more plays one
   // fill, then lands on how far the final level already is.
@@ -125,11 +132,11 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const finalLevel = lvl ? levelOf(total).level : 0;
   const levelUp = lvl ? finalLevel > lvl.level : false;
   const to = levelUp ? 1 : levelProgress(total);
-  const remainder = levelUp ? levelProgress(total) : 0;
+  const [helixSize] = useState(gaugeHelixSize);
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduced ? 0.12 : 0.2 } };
 
-  // The layer keeps the map behind from taking taps; the map shows through above the sheet. On phones the
-  // sheet is at least the piece sheet's height and grows up to the header when the scout step needs the room.
+  // The layer keeps the map behind from taking taps. The sheet fills the screen under the header (the gauge needs
+  // the height); from lg it is the 440 px side panel, the map still in view beside it.
   return (
     <motion.div data-tick-layer exit={{ opacity: 0, transition: { duration: 0.15 } }} className="fixed inset-0 z-50">
     <motion.div
@@ -140,11 +147,13 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
       initial={reduced ? { opacity: 0 } : { y: '100%' }}
       animate={reduced ? { opacity: 1 } : { y: 0 }}
       transition={{ duration: reduced ? 0.12 : 0.22, ease: 'easeOut' }}
-      className="absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:top-14 lg:left-auto lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
+      className={`absolute inset-x-0 bottom-0 flex flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:left-auto lg:w-[440px] lg:border-t-0 lg:top-14 lg:border-l lg:px-6 lg:pt-6 ${fullScreen ? 'top-14' : 'max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] lg:max-h-none'}`}
     >
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto pb-4">
-        <Head titleId={titleId} piece={run.wallName} head={head} />
-        {view.kind !== 'failed' && <SendsLine sends={sends} count={count} />}
+        <div className="flex flex-col gap-1.5">
+          <Title titleId={titleId} piece={run.wallName} />
+          {view.kind !== 'failed' && <SendsLine sends={sends} count={count} />}
+        </div>
 
         {view.kind === 'saving' && (
           <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[16px] text-fg-muted">
@@ -152,8 +161,23 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
           </p>
         )}
 
+        {lvl && xp !== null && (
+          <SendGauge
+            before={lvl.xp}
+            xp={xp}
+            levelUp={levelUp}
+            run={gained > 0}
+            reduced={reduced}
+            helixSize={helixSize}
+            helix={(onFrame) => (
+              <MiniHelix size={helixSize} play={{ from, to, levelUp }} run={gained > 0} reduced={reduced} delayMs={GAUGE_HELIX_DELAY_MS} onFrame={onFrame} />
+            )}
+          />
+        )}
+        <Head head={head} />
+
         <motion.div data-tick-tiles {...fade} className="flex w-full flex-col empty:hidden">
-          {xp !== null && (
+          {xp !== null && !lvl && (
             <Row
               label="XP"
               aside={
@@ -161,19 +185,6 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
                   {xp > 0 ? <CountUp to={xp} prefix="+" run={!reduced} /> : '0'}
                 </span>
               }
-            />
-          )}
-          {lvl && xp !== null && (
-            <Row
-              data-tick-level=""
-              label="Level"
-              value={
-                <span className="flex items-center gap-2.5">
-                  <span>{lvl.level}</span>
-                  <MiniHelix size={56} play={{ from, to, levelUp, remainder }} run={gained > 0} reduced={reduced} />
-                </span>
-              }
-              aside={<span className={ASIDE}>{levelUp ? `Level ${finalLevel}` : `${Math.max(0, lvl.xpToNext - gained)} to ${lvl.level + 1}`}</span>}
             />
           )}
           {myRow && board && (

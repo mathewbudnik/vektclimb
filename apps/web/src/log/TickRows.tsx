@@ -5,13 +5,15 @@ import { animate } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { TakeStatus } from './takeLine';
 
-export function CountUp({ to, prefix = '', run }: { to: number; prefix?: string; run: boolean }) {
+export type Ease = [number, number, number, number];
+const EASE_OUT: Ease = [0.16, 1, 0.3, 1];
+export function CountUp({ to, prefix = '', run, delay = 0.35, duration = 0.8, ease = EASE_OUT }: { to: number; prefix?: string; run: boolean; delay?: number; duration?: number; ease?: Ease }) {
   const [n, setN] = useState(run ? 0 : to);
   useEffect(() => {
     if (!run) return setN(to);
-    const c = animate(0, to, { duration: 0.8, delay: 0.35, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setN(Math.round(v)) });
+    const c = animate(0, to, { duration, delay, ease, onUpdate: (v) => setN(Math.round(v)) });
     return () => c.stop();
-  }, [to, run]);
+  }, [to, run, delay, duration, ease]);
   return (
     <>
       {prefix}
@@ -39,53 +41,69 @@ export function Row({ label, value, aside, ...data }: { label: string; value?: R
 
 export type HeadState = TakeStatus & { kind: 'take' | 'note' | 'failed' | 'counted' };
 
-/** The piece name, the status word on the right, the detail under them. */
-export function Head({ titleId, piece, head }: { titleId: string; piece: string; head: HeadState | null }) {
+/** The piece's name, small and on top: what you climbed on. */
+export function Title({ titleId, piece }: { titleId: string; piece: string }) {
   return (
-    <div data-tick-take={head?.kind === 'take' ? '' : undefined} className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={titleId} className="min-w-0 truncate text-[30px] leading-[1.1] font-extrabold tracking-[-0.01em] text-fg">
-          {piece}
-        </h2>
-        {head && (
-          <span data-tick-status-word className="shrink-0 text-[15px] font-extrabold tracking-[0.08em] text-yours uppercase">
-            {head.status}
-          </span>
-        )}
-      </div>
-      {head && (
-        <p
-          data-tick-detail
-          data-tick-note={head.kind === 'note' ? '' : undefined}
-          data-tick-status={head.kind === 'failed' ? 'failed' : undefined}
-          className="text-[15px] leading-[1.4] text-fg-muted"
-        >
-          {head.detail}
-        </p>
-      )}
-    </div>
+    <h2 id={titleId} className="min-w-0 truncate text-[13px] font-extrabold tracking-[0.12em] text-yours uppercase">
+      {piece}
+    </h2>
+  );
+}
+
+/** What the send did to the wall, in one line: the status word, then the detail ("Taken from Lena"). */
+export function Head({ head }: { head: HeadState | null }) {
+  if (!head) return null;
+  return (
+    <p data-tick-take={head.kind === 'take' ? '' : undefined} className="text-[15px] leading-[1.4] text-fg-muted">
+      <span data-tick-status-word className="font-extrabold text-yours">
+        {head.status}
+      </span>
+      <span aria-hidden="true"> · </span>
+      <span
+        data-tick-detail
+        data-tick-note={head.kind === 'note' ? '' : undefined}
+        data-tick-status={head.kind === 'failed' ? 'failed' : undefined}
+      >
+        {head.detail}
+      </span>
+    </p>
   );
 }
 
 const SHOWN_SENDS = 6;
 
-/** The grades in the order logged, a small F after a flash, the count on the right. */
-export function SendsLine({ sends, count }: { sends: { grade: string; flash: boolean }[]; count: number }) {
+// The flash tag's cut and colour: the spin's yellow, dark ink.
+const TAG = 'px-1.5 py-0.5 text-[11px] font-black tracking-[0.12em] text-[#171326] uppercase';
+const TAG_CUT = { background: '#E5D849', clipPath: 'polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px)' };
+
+/** What you climbed, big: each send's hold dot and grade (KAYA), the hold's name when there is one send, a Flash tag; the count on the right. */
+export function SendsLine({ sends, count }: { sends: { grade: string; flash: boolean; hex?: string; hold?: string }[]; count: number }) {
   const more = sends.length - SHOWN_SENDS;
+  const one = sends.length === 1;
   return (
-    <div className="flex items-baseline gap-3">
-      <p className="flex min-w-0 flex-wrap gap-x-3.5 gap-y-1 text-[15px] font-semibold tabular-nums">
+    <div className="flex items-center gap-3">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[24px] leading-tight font-black tabular-nums">
         {sends.slice(0, SHOWN_SENDS).map((s, i) => (
-          <span key={i}>
-            {s.grade || 'Ungraded'}
-            {s.flash && <span className="ml-0.5 align-super text-[10px] font-extrabold text-yours">F</span>}
+          <span key={i} className="inline-flex items-center gap-2">
+            {s.hex && <span data-send-hold aria-hidden="true" className="size-3 shrink-0 rounded-full ring-[1.5px] ring-hair-strong" style={{ background: s.hex }} />}
+            <span>
+              {s.grade || 'Ungraded'}
+              {one && s.hold ? ` ${s.hold}` : ''}
+            </span>
+            {s.flash && (
+              <span data-send-flash className={TAG} style={TAG_CUT}>
+                Flash
+              </span>
+            )}
           </span>
         ))}
         {more > 0 && <span className="text-fg-muted">+{more}</span>}
       </p>
-      <span data-tick-tile="Climbs" className={`${LABEL} ml-auto shrink-0 tabular-nums`}>
-        {count} {count === 1 ? 'send' : 'sends'}
-      </span>
+      {count > 1 && (
+        <span data-tick-tile="Climbs" className={`${LABEL} ml-auto shrink-0 tabular-nums`}>
+          {count} sends
+        </span>
+      )}
     </div>
   );
 }

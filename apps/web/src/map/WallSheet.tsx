@@ -495,6 +495,7 @@ function SheetContent({
         climbId: climb.id,
         grade: climb.grade,
         holdName: holdName(climb.holdColor),
+        holdColor: climb.holdColor,
         // The server's canScout predates this send; what matters is whether the window is still open to you.
         // scoutTarget then requires that this send counted.
         canScout: climb.scout ? climb.scout.lockedAt === null && climb.scout.scouts < climb.scout.cap && !climb.scout.youScouted : false,

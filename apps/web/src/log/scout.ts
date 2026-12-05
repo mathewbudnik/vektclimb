@@ -3,7 +3,7 @@ import type { ClimbScoutDTO, LogAccepted, StyleId } from '@vekt/shared';
 import { STYLE_SPECS, type PillarId } from '../profile/helix/model';
 
 /** What the tick moment needs to know about a climb that was just logged. */
-export type Scoutable = { clientId: string; climbId: string; grade: string; holdName: string; canScout: boolean };
+export type Scoutable = { clientId: string; climbId: string; grade: string; holdName: string; canScout: boolean; /** The hold colour's hex, for the sends line's dot. */ holdColor?: string };
 
 /** Shown first in the style picker; the wall carries no terrain data yet, so this is a spread across all three pillars. */
 export const DEFAULT_LIKELY_STYLES: readonly StyleId[] = [
