@@ -46,7 +46,7 @@ const RIB_RISE = 16;
 /**
  * The world box at any angle, straight from the plan: every wall's corners at the floor and at the
  * top, projected. Cheap enough to run on every pointer move while turning, and the same box
- * `worldOf` finds from placed walls (faces, pins and anchors all lie inside the prisms).
+ * `worldOf` finds from placed walls (faces and anchors lie inside the prisms; pins are not in the box).
  */
 export function worldAt(walls: GymWall[], view: View3): Box {
   const proj = projector(view);

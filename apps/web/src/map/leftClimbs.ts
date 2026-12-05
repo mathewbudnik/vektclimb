@@ -1,7 +1,7 @@
 // Which climbs a wall piece still offers the viewer: the ones the wall sheet lists first, less the ones already sent.
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import type { GymClimb, GymPayload } from '@vekt/shared';
-import { tierOf, type TierName } from './model';
+import { tierOf, type Pt, type TierName } from './model';
 
 export type LeftClimb = { id: string; grade: string; hex: string };
 
@@ -18,4 +18,17 @@ export function leftClimbs(climbs: GymClimb[], tier: TierName, bands: GymPayload
     .filter((c) => !sent?.has(c.id))
     .sort((a, b) => (a.gradeNumeric ?? 0) - (b.gradeNumeric ?? 0) || a.spatialIndex - b.spatialIndex)
     .map((c) => ({ id: c.id, grade: c.grade, hex: c.holdColor }));
+}
+
+/**
+ * Each climb's spot on its placed wall: the wall's pins pair with its climbs in spatial order (the server builds them
+ * so), whatever order the bracket filter and sort leave the chips in.
+ */
+export function pinsById(wallClimbs: GymClimb[], pins: Pt[]): Map<string, Pt> {
+  const out = new Map<string, Pt>();
+  wallClimbs.forEach((c, i) => {
+    const p = pins[i];
+    if (p) out.set(c.id, p);
+  });
+  return out;
 }
