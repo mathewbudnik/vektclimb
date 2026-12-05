@@ -44,6 +44,7 @@ import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
+import { useSent } from '../sent/useSent';
 
 /** The gym is not in the database (404): not a connection problem, so no retry and no offline notice. */
 export class GymNotFoundError extends Error {}
@@ -86,6 +87,7 @@ export function MapScreen() {
   const me = useMe();
   const crew = useCrew(Boolean(me.data?.crewId));
   const reported = useMyReports(Boolean(me.data));
+  const sent = useSent(slug, Boolean(me.data));
   const viewer = useMemo(
     () => ({
       userId: me.data?.id ?? null,
@@ -320,7 +322,6 @@ export function MapScreen() {
     const labels = Object.fromEntries(TIERS.map((t) => [t, bandLabel(t, bands)])) as Record<TierName, string>;
     return { bands, labels, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
-
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
   const offline = (gym.isError && !missing) || live.failed;
@@ -450,6 +451,9 @@ export function MapScreen() {
           view={view}
           crewMap={live.territory?.crewMap}
           hudBottom={hudAway ? 0 : hudBottom}
+          sentIds={sent.data}
+          chipsOff={Boolean(tick || payoff)}
+          ownTier={Boolean(me.data) && tier === me.data?.tier.tier}
           keyExtra={view === 'individual' ? <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} bare /> : undefined}
           tools={
             !wall && !zonesOpen && (live.territory || offline) ? (

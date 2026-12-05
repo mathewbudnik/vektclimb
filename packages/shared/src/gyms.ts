@@ -33,7 +33,9 @@ export const GYMS: readonly GymInfo[] = [
     disciplines: ['boulder'],
     playable: true,
     excludeWallIds: [],
-    mapTurns: 0,
+    // One step clockwise from the flat view. Flat, Comp Wall 15 and 16 run straight up the screen and draw
+    // edge-on as a bare line; this diagonal shows every wall face (owner 2026-12-04, same fix as Memorial).
+    mapTurns: 1,
   },
   {
     slug: 'memorial',
