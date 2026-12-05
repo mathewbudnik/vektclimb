@@ -40,6 +40,8 @@ import { holdGroups, placeTile, tileRoom, tileSize } from './tilePlacement';
 import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
+import { ClimbsLeft, spreadLeftMarks, type LeftMark } from './ClimbsLeft';
+import { leftClimbs } from './leftClimbs';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
 import { sectionShare } from './sectionStats';
 import type { Sides } from './territoryCopy';
@@ -88,6 +90,12 @@ type Props = {
   tools?: ReactNode;
   /** Shown at the top of the Key card (the Individual Map's climbers). */
   keyExtra?: ReactNode;
+  /** Climbs the viewer has sent: they come off the Individual Map's "left to send" chips. */
+  sentIds?: ReadonlySet<string>;
+  /** The map shows the viewer's own bracket: a piece with nothing at it offers its stand-in bracket, as the wall sheet does. */
+  ownTier?: boolean;
+  /** The after-log moment is on screen: the chips stay off the map behind it. */
+  chipsOff?: boolean;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -295,7 +303,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra }: Props) {
+export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, ownTier = false, chipsOff = false }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
@@ -694,9 +702,9 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
 
   const labels = useMemo<PlacedLabel[]>(() => {
     if (!committed || !size || turning) return [];
-    // Where area markers carry the map (not the TV, and only once areas are known), wall tags wait until an area
-    // or a wall is picked; then only that area's walls (or that wall) get them.
-    const shown = tv || !territory ? walls : areaIds ? walls.filter((w) => areaIds.includes(w.id)) : selectedWallId ? walls.filter((w) => w.id === selectedWallId) : [];
+    // Only the TV tags every wall. On the phone and desktop the map stays clean: tags wait until an area or a wall
+    // is picked; then only that area's walls (or that wall) get them.
+    const shown = tv ? walls : areaIds ? walls.filter((w) => areaIds.includes(w.id)) : selectedWallId ? walls.filter((w) => w.id === selectedWallId) : [];
     if (shown.length === 0) return [];
     return placeTags({
       walls: shown,
@@ -711,7 +719,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       busy: (id) => (byWall.get(id) ?? []).filter(inTier).length,
     });
     // layerFor reads layerOf, so listing layerOf covers it.
-  }, [committed, size, walls, tier, selectedWallId, areaIds, territory, byWall, inTier, layerOf, tv, turning, viewer]);
+  }, [committed, size, walls, tier, selectedWallId, areaIds, byWall, inTier, layerOf, tv, turning, viewer]);
 
   // Bounty badges sit at each wall's label anchor, over its tag and under the area names.
   const bountyMarkers = useMemo<BountyMarker[]>(() => {
@@ -723,6 +731,22 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       return [{ wallId: w.id, at: [x, y - 14] as Pt, hold: here.some((b) => b.kind === 'hold'), climb: here.some((b) => b.kind === 'climb'), sealed: here.some((b) => b.sealed && b.rewardXp === null) }];
     });
   }, [tv, committed, turning, bounties, allWalls]);
+
+  // Climbs left in the viewer's bracket, halfway up each wall piece (clear of any bounty badge).
+  /** The whole-gym view stays clean; the grade chips appear once the map is zoomed in on a few pieces, and only for the pieces in view. */
+  const chipsOpen = committed !== null && minK > 0 && committed.k >= minK * 2.4;
+  const leftMarks = useMemo<LeftMark[]>(() => {
+    if (tv || view !== 'individual' || !committed || !size || turning || !chipsOpen || chipsOff) return [];
+    const marks = allWalls.flatMap((w) => {
+      const climbs = leftClimbs(byWall.get(w.id) ?? [], tier, bands, sentIds, ownTier);
+      if (!climbs) return [];
+      const [x, y] = toScreen(committed, w.iso.labelAnchor);
+      // A piece whose middle is off screen keeps its chips: they would only pile up along the edge.
+      if (x < 0 || x > size[0] || y < 0 || y > size[1]) return [];
+      return [{ wallId: w.id, at: [x, y + (w.prism.height * committed.k) / 2] as Pt, climbs }];
+    });
+    return spreadLeftMarks(marks, bountyMarkers.map(bountyBox), size[0]);
+  }, [tv, view, committed, turning, allWalls, byWall, tier, bands, sentIds, ownTier, bountyMarkers, size, chipsOpen, chipsOff]);
 
   // Section badges (the Crew Map only), after the wall tags: each sits on its own section's floor, clear of every
   // other section's walls, and gives way to a tag. The Individual Map and the TV have none.
@@ -1040,6 +1064,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
+            {leftMarks.length > 0 && <ClimbsLeft marks={leftMarks} selected={selectedWallId} />}
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
             {climbTile && <ClimbTile {...climbTile} />}
             {payoffWall && payoff && (
@@ -1056,7 +1081,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
           </div>
         </>
       )}
-      {!tv && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to turn · Shift-drag to move</span>}
+      {!tv && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to move · Scroll to zoom · Shift-drag to turn</span>}
       {!tv && (
         <div data-map-tools className="absolute right-3 bottom-3 flex flex-col gap-2 lg:right-8 lg:bottom-6" onPointerDown={(e) => e.stopPropagation()}>
           {tools}

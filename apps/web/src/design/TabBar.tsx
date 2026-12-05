@@ -27,12 +27,25 @@ export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   // Log goes to the map, which asks where you climbed: the gym itself is the picker.
+  // The Log button takes the middle column, so tabs 2 and 3 sit one column further along.
+  const activeIndex = TABS.findIndex((tab) => isTabActive(pathname, tab.to));
+  const activeCol = activeIndex < 2 ? activeIndex : activeIndex + 1;
   const startLog = () => void navigate({ to: '/', search: ((prev: { view?: string }) => ({ ...(prev.view ? { view: prev.view } : {}), log: true })) as never });
   return (
       <nav
         aria-label="Main"
-        className="border-t border-hair bg-bg pb-[env(safe-area-inset-bottom)] lg:h-full lg:border-t-0 lg:border-r lg:pt-6 lg:pb-0"
+        className="relative border-t border-hair bg-bg pb-[env(safe-area-inset-bottom)] lg:h-full lg:border-t-0 lg:border-r lg:pt-6 lg:pb-0"
       >
+        {activeIndex >= 0 && (
+          <span
+            aria-hidden="true"
+            data-tab-notch
+            className="vekt-tab-notch pointer-events-none absolute -top-px left-0 flex w-1/5 justify-center text-yours lg:hidden"
+            style={{ transform: `translateX(${activeCol * 100}%)` }}
+          >
+            <span className="h-[7px] w-[14px] bg-current [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+          </span>
+        )}
         <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
           {TABS.map((tab, i) => {
             const active = isTabActive(pathname, tab.to);
@@ -64,7 +77,7 @@ export function TabBar() {
                     }}
                     className={[
                       'vekt-press flex h-14 flex-col items-center justify-center gap-0.5 lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3',
-                      active ? 'text-yours' : 'text-fg-muted hover:text-fg',
+                      active ? 'text-yours' : 'vekt-tab-off text-fg-muted hover:text-fg',
                     ].join(' ')}
                   >
                     <Icon name={tab.icon} className="size-6" fillOpacity={active ? 0.35 : 0.2} />

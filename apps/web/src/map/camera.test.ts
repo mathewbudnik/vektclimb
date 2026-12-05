@@ -104,8 +104,8 @@ describe('fitTo', () => {
 });
 
 describe('openingAngle', () => {
-  it('opens Silver Street at the default and Memorial on the diagonal next to the Plastic plan', () => {
-    expect(openingAngle('sst')).toBe(DEFAULT_ANGLE);
+  it('opens Silver Street one step clockwise of the default and Memorial on the diagonal next to the Plastic plan', () => {
+    expect(openingAngle('sst')).toBeCloseTo(DEFAULT_ANGLE + Math.PI / 4);
     expect(openingAngle('memorial')).toBeCloseTo(DEFAULT_ANGLE - Math.PI / 4);
   });
   it('opens an unknown gym at the default', () => {

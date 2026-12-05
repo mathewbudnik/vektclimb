@@ -109,3 +109,31 @@ test('@perf the map pans, pinches and settles smoothly on a throttled phone', as
     expect(r.maxLong).toBeLessThan(60);
   }
 });
+
+test('@perf a two-finger twist turns the map smoothly on a throttled phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await serve(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await page.goto('/?view=individual');
+  await expect(page.locator('[data-map-viewport] [data-fk]').first()).toBeAttached();
+  await page.waitForTimeout(1200);
+  const vp = page.locator('[data-map-viewport]');
+  const from = await vp.getAttribute('data-angle');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  // Two fingers 140 px apart turn a quarter circle about the middle of the map.
+  const s = sample(page, 2200);
+  await gesture(page, cdp, 60, (t) => {
+    const a = (Math.PI / 2) * t;
+    return [
+      { x: 195 - 70 * Math.cos(a), y: 420 - 70 * Math.sin(a) },
+      { x: 195 + 70 * Math.cos(a), y: 420 + 70 * Math.sin(a) },
+    ];
+  });
+  const twist = report('twist', await s);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await expect(vp).not.toHaveAttribute('data-angle', from!);
+  expect(twist.fps).toBeGreaterThan(52);
+  expect(twist.maxLong).toBeLessThan(100);
+});

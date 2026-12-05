@@ -110,6 +110,19 @@ export function indexWalls(root: ParentNode): TurnIndex | null {
   };
 }
 
+/**
+ * Put `els` at the end of `parent` in this order, moving only the ones out of place. Two walls swapping depth
+ * moves one element; re-appending them all made the browser restyle and lay out the whole map on most turn frames.
+ */
+function arrange(parent: Element, els: Element[]): void {
+  let next: Element | null = null;
+  for (let i = els.length - 1; i >= 0; i--) {
+    const el = els[i]!;
+    if (el.nextElementSibling !== next) parent.insertBefore(el, next);
+    next = el;
+  }
+}
+
 const pointsOf = (f: Face) => f.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
 function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, reorder: boolean): void {
@@ -179,7 +192,7 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
   // Back to front: faces are sorted by depth already.
   if (reorder && dom.faces && order !== dom.order) {
     dom.order = order;
-    for (const f of faces) if (!f.hidden) dom.list.get(f.key)?.g && dom.faces.appendChild(dom.list.get(f.key)!.g);
+    arrange(dom.faces, faces.flatMap((f) => (f.hidden ? [] : (dom.list.get(f.key)?.g ?? []))));
   }
   dom.hit?.setAttribute('d', wall.prism.cap);
   wall.iso.pins.forEach((p, i) => dom.pins.get(i)?.setAttribute('transform', `translate(${p[0]} ${p[1]})`));
@@ -224,10 +237,7 @@ export function writeTurn(ix: TurnIndex, placed: PlacedWall[], view: View3, reor
   const order = sorted.map((w) => w.id).join(' ');
   if (order !== ix.order) {
     ix.order = order;
-    for (const wall of sorted) {
-      const e = ix.byId.get(wall.id);
-      if (e) ix.walls.appendChild(e.g);
-    }
+    arrange(ix.walls, sorted.flatMap((wall) => ix.byId.get(wall.id)?.g ?? []));
   }
 }
 

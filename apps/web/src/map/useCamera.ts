@@ -1,5 +1,5 @@
 // Camera gestures for the map: drag to pan, pinch or wheel to zoom about the pointer, double-tap to
-// zoom in, twist (or Shift+drag, or the arrow keys) to turn. The camera lives in a ref and is handed
+// zoom in, twist (or Shift+drag with a mouse, or the arrow keys) to turn. The camera lives in a ref and is handed
 // to `paint` on every change; nothing here touches React state, so a gesture costs no render of its own.
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
@@ -201,8 +201,8 @@ export function useCamera(options: Options) {
       s.downEl = e.target as Element;
       s.pinched = false;
       s.trail = [{ t: e.timeStamp, p: s.start }];
-      // A mouse drag looks around, like the helix; Shift+drag moves the map. Touch keeps drag to move, twist to turn.
-      s.turnDrag = e.pointerType === 'mouse' && !e.shiftKey;
+      // Drag moves the map for mouse and touch alike, as every map does; Shift+drag with a mouse turns it.
+      s.turnDrag = e.pointerType === 'mouse' && e.shiftKey;
     }
     if (s.pointers.size === 2) {
       const [a, b] = [...s.pointers.values()] as [Pt, Pt];

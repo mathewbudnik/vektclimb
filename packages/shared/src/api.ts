@@ -628,6 +628,12 @@ export type SessionClimb = z.infer<typeof SessionClimbSchema>;
 export type PlayerSession = z.infer<typeof SessionSchema>;
 export type Sessions = z.infer<typeof SessionsSchema>;
 
+// ---------- GET /api/me/sent ----------
+
+/** The climbs still on one gym's walls that the player has sent at least once. */
+export const SentSchema = z.object({ climbIds: z.array(z.string()) });
+export type Sent = z.infer<typeof SentSchema>;
+
 // ---------- POST /api/climbs/:id/scout ----------
 
 export const StyleIdSchema = z.enum(STYLE_IDS);

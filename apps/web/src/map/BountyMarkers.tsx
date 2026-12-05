@@ -5,7 +5,7 @@ import type { Box, Pt } from './model';
 
 export type BountyMarker = { wallId: string; at: Pt; hold: boolean; climb: boolean; sealed: boolean };
 
-const R = 11;
+const R = 12;
 const ICON = 17;
 
 /** The screen box a badge covers, so area labels can be placed clear of it. */
@@ -17,7 +17,7 @@ export function bountyBox(m: BountyMarker): Box {
 
 function Glyph({ name, x, y }: { name: 'trophy' | 'flash'; x: number; y: number }) {
   return (
-    <svg x={x - ICON / 2} y={y - ICON / 2} width={ICON} height={ICON} viewBox="0 0 48 48" className="vk-svg" overflow="visible">
+    <svg x={x - ICON / 2} y={y - ICON / 2} width={ICON} height={ICON} viewBox="0 0 48 48" className="vk-svg vk-on-ink" overflow="visible">
       <VektGlyphContent name={name} />
     </svg>
   );
@@ -32,7 +32,7 @@ export function BountyMarkers({ markers, selected }: { markers: BountyMarker[]; 
         const both = m.hold && m.climb;
         return (
           <g key={m.wallId} data-bounty-marker={m.wallId} data-bounty-kinds={kinds} data-bounty-sealed={m.sealed ? '' : undefined} opacity={selected !== null && selected !== m.wallId ? 0.3 : 1}>
-            <rect x={x - (both ? 2 * R - 3 : R)} y={y - R} width={both ? 4 * R - 6 : 2 * R} height={2 * R} rx={R} fill="var(--tile)" stroke="var(--hair-strong)" strokeWidth={1} />
+            <rect x={x - (both ? 2 * R - 3 : R)} y={y - R} width={both ? 4 * R - 6 : 2 * R} height={2 * R} rx={R} fill="#171326" stroke="var(--fg)" strokeWidth={1.5} />
             {both ? (
               <>
                 <Glyph name="trophy" x={x - R + 3} y={y} />

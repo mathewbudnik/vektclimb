@@ -9,6 +9,7 @@ import { PROFILE_KEY } from '../profile/useProfile';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { useGym } from '../gym/GymContext';
 import { ME_KEY, useMe } from '../session';
+import { SENT_KEY } from '../sent/useSent';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 import { tagQueue } from './tagQueue';
 
@@ -145,6 +146,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: ME_KEY }); // the tier may have moved
         qc.invalidateQueries({ queryKey: PROFILE_KEY }); // XP, level and history on You
         qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
+        qc.invalidateQueries({ queryKey: SENT_KEY }); // sent climbs come off the map's chips
       }
       if (res) publishLate(res.bounties, true);
       if (res && res.accepted.length > 0) void tagQueue.flush(userId); // tags wait for their send to be on the server

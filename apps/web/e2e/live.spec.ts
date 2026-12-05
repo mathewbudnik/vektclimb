@@ -54,16 +54,8 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(base('Portside')).toHaveAttribute('data-mood', 'contested');
   await expect(base('Zone 1')).toHaveAttribute('data-mood', 'fading');
   // Plain walls: a fading wall is no longer hatched; the mood and the tag glyph below carry it.
-  // Every wall carries a short tag with a state glyph (shape, not colour); no long readout until a wall is focused.
-  const tag = (n: string) => page.locator(`[data-label="tag"][data-wall-id="${wallId(n)}"]`);
-  await expect(tag('Arch')).toHaveText('AR');
-  await expect(tag('Arch')).toHaveAttribute('data-glyph', 'held');
-  await expect(tag('Portside')).toHaveText('PO');
-  await expect(tag('Portside')).toHaveAttribute('data-glyph', 'contested');
-  await expect(tag('Zone 1')).toHaveText('01');
-  await expect(tag('Zone 1')).toHaveAttribute('data-glyph', 'fading');
-  await expect(tag('Zone 20')).toHaveAttribute('data-glyph', 'none');
-  await expect(page.locator('[data-label]', { hasText: /held|contested|fading|\/\//iu })).toHaveCount(0);
+  // The map carries no wall tags until a wall is picked.
+  await expect(page.locator('[data-label]')).toHaveCount(0);
 
   const box = await base('Portside').locator('[data-face]').first().boundingBox();
   await page.keyboard.press('Tab'); // keep focus off the sheet trigger; the click below opens it
@@ -73,7 +65,6 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   // One quiet sentence, signed out: names only, never "you".
   await expect(sheet.locator('[data-race]')).toHaveText('Bo Climber holds Pearl Portside with 120. Zed Second has 70.');
   // The full readout belongs to the selected wall alone (Portside is small enough on screen for the full label to fit; larger walls fall back to the tag).
-  await expect(page.locator('[data-label="tag"]').first()).toBeAttached();
   await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
   await expect(page.locator('[data-label="focus"]')).toHaveText('Pearl Portside, base 52% contested');
 });
@@ -95,7 +86,6 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
 
   await expect(arch).toHaveAttribute('data-mood', 'contested');
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
-  await expect(page.locator(`[data-label="tag"][data-wall-id="${wallId('Arch')}"]`)).toHaveAttribute('data-glyph', 'contested');
   await arch.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, base 55% contested');
