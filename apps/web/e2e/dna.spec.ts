@@ -38,6 +38,7 @@ test('the DNA turns on You, unravels into bars, says a skill\'s next step, and w
   await page.locator('[data-dna-wind]').click();
   await expect(dna(page)).toHaveAttribute('data-dna-view', 'helix');
   await page.locator('[data-dna-helix]').click();
+  await expect(dna(page)).toHaveAttribute('data-dna-view', 'bars');
   await page.keyboard.press('Escape');
   await expect(dna(page)).toHaveAttribute('data-dna-view', 'helix');
   expect(errors).toEqual([]);

@@ -66,32 +66,42 @@ function Heading({ dna }: { dna: Dna }) {
   );
 }
 
+type Phase = 'helix' | 'unravelling' | 'bars' | 'winding';
+
 export function DnaView({ dna }: { dna: Dna }) {
   const theme = useDomTheme();
   const reduced = useReducedMotion() ?? false;
   const [failed, setFailed] = useState(false);
   const draw3d = useMemo(() => canUseWebGL(), []) && !failed;
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>('helix');
   const [selected, setSelected] = useState<StyleId | null>(null);
-  const unravelled = open || !draw3d;
+  // Without 3D there is nothing to unravel: the bars are the DNA.
+  const shown: Phase = draw3d ? phase : 'bars';
+
+  // Reduced motion skips the unravel: the bars and the helix swap with a fade.
+  const unravel = () => setPhase(reduced ? 'bars' : 'unravelling');
+  const windUp = () => {
+    setSelected(null);
+    setPhase(reduced ? 'helix' : 'winding');
+  };
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    if (shown !== 'bars' || !draw3d) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && windUp();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  });
 
-  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: reduced ? 0.15 : 0.3 } };
+  const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: reduced ? 0.15 : 0.25 } };
 
   return (
-    <section data-climber-dna data-dna-view={unravelled ? 'bars' : 'helix'} aria-label="Climber DNA" className="flex flex-col gap-3">
+    <section data-climber-dna data-dna-view={shown} aria-label="Climber DNA" className="flex flex-col gap-3">
       <Heading dna={dna} />
       <AnimatePresence mode="wait" initial={false}>
-        {unravelled ? (
+        {shown === 'bars' ? (
           <motion.div key="bars" {...fade} className="flex flex-col gap-3">
             {draw3d && (
-              <button type="button" data-dna-wind className={`${ACTION} -ml-2`} onClick={() => { setOpen(false); setSelected(null); }}>
+              <button type="button" data-dna-wind className={`${ACTION} -ml-2`} onClick={windUp}>
                 Wind it up
               </button>
             )}
@@ -104,12 +114,20 @@ export function DnaView({ dna }: { dna: Dna }) {
               type="button"
               data-dna-helix
               aria-label="Climber DNA. Tap to see every skill."
-              onClick={() => setOpen(true)}
+              onClick={() => shown === 'helix' && unravel()}
               className="mx-auto h-[440px] w-full max-w-[420px] cursor-pointer lg:h-[520px]"
             >
               <Catch3d onError={() => setFailed(true)}>
                 <Suspense fallback={<span className="block h-full w-full" aria-busy="true" />}>
-                  <LazyDnaHelix3d dna={dna} theme={theme} spin={!reduced} onError={() => setFailed(true)} />
+                  <LazyDnaHelix3d
+                    dna={dna}
+                    theme={theme}
+                    spin={!reduced}
+                    target={shown === 'unravelling' ? 1 : 0}
+                    from={shown === 'winding' ? 1 : 0}
+                    onSettled={(at) => setPhase(at === 1 ? 'bars' : 'helix')}
+                    onError={() => setFailed(true)}
+                  />
                 </Suspense>
               </Catch3d>
             </button>
