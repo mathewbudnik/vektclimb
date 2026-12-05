@@ -83,6 +83,7 @@ export function SendGauge({
   levelUp,
   run,
   reduced,
+  compact = false,
 }: {
   helix: (onFrame: (frame: MiniFrame) => void) => ReactNode;
   helixSize: number;
@@ -92,6 +93,8 @@ export function SendGauge({
   levelUp: boolean;
   run: boolean;
   reduced: boolean;
+  /** On a phone the numbers stand beside the ruler, so the sheet stays short enough to keep the wall in view. */
+  compact?: boolean;
 }) {
   const moving = run && !reduced;
   const [frame, setFrame] = useState<MiniFrame>({ name: '', phase: moving ? 'wait' : 'done' });
@@ -103,6 +106,29 @@ export function SendGauge({
   const counting = !moving || frame.phase !== 'wait';
   const lit = frame.phase === 'spin' ? 'top' : levelUp && frame.phase === 'done' ? 'bottom' : null;
   const toGo = levelBounds(at.level).end - at.xp;
+
+  const numbers = (
+    <>
+      <div data-tick-tile="XP" className="flex flex-col gap-2.5">
+        <span className={`${compact ? 'text-[40px]' : 'text-[64px]'} leading-[0.82] font-black tracking-[-0.05em] text-fg tabular-nums`}>
+          {xp > 0 ? counting ? <CountUp to={xp} prefix="+" run={moving} delay={0} duration={levelUp ? 1.4 : 0.8} ease={EASE_WITH_HELIX} /> : '+0' : '0'}
+        </span>
+        <span className="text-[11px] font-extrabold tracking-[0.14em] text-yours uppercase">XP this send</span>
+      </div>
+      <div data-tick-level="" className={`flex flex-col gap-2 ${compact ? '' : 'items-end'}`}>
+        <span className="text-[11px] font-extrabold tracking-[0.14em] text-fg-muted uppercase">Level</span>
+        <motion.span
+          key={level}
+          className={`inline-block ${compact ? 'text-[36px]' : 'text-[48px]'} leading-[0.82] font-black text-fg tabular-nums`}
+          initial={pop ? { scale: 1.8, textShadow: `0 0 22px ${SPARK}` } : false}
+          animate={pop ? { scale: 1, textShadow: '0 0 0px rgba(229, 216, 73, 0)' } : undefined}
+          transition={{ type: 'spring', stiffness: 380, damping: 16 }}
+        >
+          {level}
+        </motion.span>
+      </div>
+    </>
+  );
 
   return (
     <section data-tick-hero="" className="flex flex-col gap-3">
@@ -169,27 +195,13 @@ export function SendGauge({
           )}
         </div>
         <Ruler level={at.level} progress={at.progress} xp={at.xp} toGo={toGo} lit={lit} height={Math.round(helixSize * 0.86)} />
+        {compact && (
+          <div className="flex shrink-0 flex-col justify-between self-stretch py-3 pl-1" style={{ minHeight: Math.round(helixSize * 0.86) }}>
+            {numbers}
+          </div>
+        )}
       </div>
-      <div className="flex items-end justify-between gap-4">
-        <div data-tick-tile="XP" className="flex flex-col gap-2.5">
-          <span className="text-[64px] leading-[0.82] font-black tracking-[-0.05em] text-fg tabular-nums">
-            {xp > 0 ? counting ? <CountUp to={xp} prefix="+" run={moving} delay={0} duration={levelUp ? 1.4 : 0.8} ease={EASE_WITH_HELIX} /> : '+0' : '0'}
-          </span>
-          <span className="text-[11px] font-extrabold tracking-[0.14em] text-yours uppercase">XP this send</span>
-        </div>
-        <div data-tick-level="" className="flex flex-col items-end gap-2">
-          <span className="text-[11px] font-extrabold tracking-[0.14em] text-fg-muted uppercase">Level</span>
-          <motion.span
-            key={level}
-            className="inline-block text-[48px] leading-[0.82] font-black text-fg tabular-nums"
-            initial={pop ? { scale: 1.8, textShadow: `0 0 22px ${SPARK}` } : false}
-            animate={pop ? { scale: 1, textShadow: '0 0 0px rgba(229, 216, 73, 0)' } : undefined}
-            transition={{ type: 'spring', stiffness: 380, damping: 16 }}
-          >
-            {level}
-          </motion.span>
-        </div>
-      </div>
+      {!compact && <div className="flex items-end justify-between gap-4">{numbers}</div>}
     </section>
   );
 }

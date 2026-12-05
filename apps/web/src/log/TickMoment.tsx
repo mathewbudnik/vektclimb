@@ -3,7 +3,7 @@
 // (log/TickRows): the piece and its status, the sends, then the level hero (the helix, level and XP), division, grade, first ascent and
 // bounties. One Continue button. Indigo is the only accent.
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { levelOf, levelProgress, type ScoutResponse, type StyleId } from '@vekt/shared';
 import { SCOUT_CAP } from '@vekt/shared/scout';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { useMe } from '../session';
 import { useLeague } from '../stack/useLeague';
 import { likelyStyles, scoutTarget, styleName, stylesByPillar, type Scoutable } from './scout';
 import type { BountyBeat } from '../map/bountyCopy';
+import { SHEET_FRAC } from '../map/WallSheet';
 import type { TakeStatus } from './takeLine';
 import { MiniHelix } from '../helix/MiniHelix';
 import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, Title, ordinal, type HeadState } from './TickRows';
@@ -21,8 +22,17 @@ import { TICK_WAIT_MS, noteStatus, showsBountyClimb, showsTakeLine, tickView } f
 import type { LogOutcome } from './useLogQueue';
 
 // The helix's height in the gauge, in CSS px: as tall as the screen allows, 180 to 320.
-const gaugeHelixSize = (): number => (typeof window === 'undefined' ? 320 : Math.round(Math.min(320, Math.max(180, window.innerHeight - 520))));
-
+// On a phone the sheet is as tall as the wall sheet, so the wall the map framed above it stays in view (owner,
+// 2026-12-04): the numbers stand beside the ruler and the helix takes what height and width are left. From lg the
+// side panel is the full height.
+const gaugeHelixSize = (): number => {
+  if (typeof window === 'undefined') return 240;
+  if (window.innerWidth >= 1024) return Math.round(Math.min(320, Math.max(180, window.innerHeight - 520)));
+  const tall = window.innerHeight * SHEET_FRAC - 300;
+  // The strands fill about 70 percent of the frame's width; the frame's clear sides may overhang its column.
+  const wide = (window.innerWidth - 32 - 104 - 100) / ((504 / 640) * 0.7);
+  return Math.round(Math.min(240, Math.max(140, Math.min(tall, wide))));
+};
 export type TickRun = {
   id: number;
   wallId: string;
@@ -222,9 +232,9 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const lvl = run.level;
   // XP shows only from the server's answer: 0 when it paid none, no row when it didn't say.
   const xp = synced?.xp ?? null;
-  // A send that will show the gauge takes the phone's screen under the header from the start; one that did not
-  // save (queued, failed) stays a sheet the height of what it says.
-  const fullScreen = Boolean(lvl) && view.kind !== 'queued' && view.kind !== 'failed';
+  // A send that will show the gauge has a fixed height from the start, so the sheet does not jump when the gauge
+  // arrives; one that did not save (queued, failed) stays a sheet the height of what it says.
+  const gaugeSheet = Boolean(lvl) && view.kind !== 'queued' && view.kind !== 'failed';
   const gained = xp ?? 0;
   // The helix fills with XP toward the next level (lvl.xp is lifetime XP). Crossing one level or more plays one
   // fill, then lands on how far the final level already is.
@@ -234,6 +244,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const levelUp = lvl ? finalLevel > lvl.level : false;
   const to = levelUp ? 1 : levelProgress(total);
   const [helixSize] = useState(gaugeHelixSize);
+  const [wide] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
   const [scoutClosed, setScoutClosed] = useState(false);
   const target = !scoutClosed && accepted && run.scoutables ? scoutTarget(accepted, run.scoutables) : null;
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduced ? 0.12 : 0.2 } };
@@ -250,7 +261,8 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
       initial={reduced ? { opacity: 0 } : { y: '100%' }}
       animate={reduced ? { opacity: 1 } : { y: 0 }}
       transition={{ duration: reduced ? 0.12 : 0.22, ease: 'easeOut' }}
-      className={`absolute inset-x-0 bottom-0 flex flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:left-auto lg:w-[440px] lg:border-t-0 lg:top-14 lg:border-l lg:px-6 lg:pt-6 ${fullScreen ? 'top-14' : 'max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] lg:max-h-none'}`}
+      className={`absolute inset-x-0 bottom-0 flex flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:left-auto lg:w-[440px] lg:border-t-0 lg:top-14 lg:border-l lg:px-6 lg:pt-6 ${gaugeSheet ? 'h-(--sheet-h) lg:h-auto' : 'max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] lg:max-h-none'}`}
+      style={{ '--sheet-h': `${SHEET_FRAC * 100}dvh` } as CSSProperties}
     >
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto pb-4">
         <div className="flex flex-col gap-1.5">
@@ -272,6 +284,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
             run={gained > 0}
             reduced={reduced}
             helixSize={helixSize}
+            compact={!wide}
             helix={(onFrame) => (
               <MiniHelix size={helixSize} play={{ from, to, levelUp }} run={gained > 0} reduced={reduced} delayMs={GAUGE_HELIX_DELAY_MS} onFrame={onFrame} />
             )}
