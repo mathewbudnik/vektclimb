@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Katy Top-Out Scan</title>
+<style>
+:root{--bg:#EEEAF8;--ink:#1D1830;--mute:#6B6584;--chip:#fff;--line:#CFC8E6;--on:#3B2FC9}
+@media (prefers-color-scheme:dark){:root{--bg:#171326;--ink:#EEEAF8;--mute:#9C95B8;--chip:#241E38;--line:#3A3254;--on:#8C82FF}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,-apple-system,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;padding:14px 16px;pointer-events:none}
+h1{margin:0;font-size:17px;letter-spacing:.01em}p.sub{margin:2px 0 0;color:var(--mute);font-size:13px}
+.bar{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:8px 12px;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+#info{position:fixed;top:64px;left:16px;right:16px;max-width:340px;font-size:14px;color:var(--ink);background:var(--chip);border:1px solid var(--line);padding:10px 12px;display:none}
+@media (max-width:600px){#info{top:96px}}
+.key{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mute);width:100%}
+.key i{display:inline-block;width:22px;height:10px}
+</style></head><body>
+<canvas id="c"></canvas>
+<header><h1>Katy top-out boulder</h1><p class="sub">Scan → panelled wall · __PANELS__ panels · __HEIGHT__ m tall · lip __LIP__ m² over a __FLOOR__ m² base</p></header>
+<div id="info"></div>
+<div class="bar">
+ <button data-m="scan">Scan</button><button data-m="wall">Built wall</button><button data-m="both">Both</button>
+ <button id="steep" aria-pressed="true">Steepness</button>
+ <div class="key" id="key"></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const DATA=__DATA__;
+const SCAN_B64="__SCAN__";
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,0.1,200);
+const ctl=new OrbitControls(cam,canvas);ctl.enableDamping=true;ctl.target.set(0,1.7,0.3);
+cam.position.set(-11,9,11).multiplyScalar(innerWidth<600?1.45:1);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a83a8,1.6));const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(-6,10,8);scene.add(sun);
+// scan coords: x,y plan, z up → three: x, z up→y, y→-z
+const P=(x,y,z)=>new THREE.Vector3(x,z,-y);
+// steepness ramp: slab, vertical, 15, 30, 45+
+const STOPS=[[-10,'#9ED9C3'],[0,'#F4F3EE'],[15,'#C9BEFF'],[30,'#7B6CF0'],[45,'#3B2FC9']];
+const ramp=d=>{d=Math.max(-10,Math.min(45,d));for(let i=1;i<STOPS.length;i++){const[a,ca]=STOPS[i-1],[b,cb]=STOPS[i];if(d<=b)return new THREE.Color(ca).lerp(new THREE.Color(cb),(d-a)/(b-a))}};
+document.getElementById('key').innerHTML='<span>slab</span>'+STOPS.map(s=>`<i style="background:${s[1]}"></i>`).join('')+'<span>45° roof</span>';
+// built wall
+const R=DATA.rings,n=R[0].outline.length;const wall=new THREE.Group();const quads=[];
+for(let j=0;j<R.length-1;j++)for(let i=0;i<n;i++){
+ const i2=(i+1)%n,a=P(...R[j].outline[i],R[j].z),b=P(...R[j].outline[i2],R[j].z),c=P(...R[j+1].outline[i2],R[j+1].z),d=P(...R[j+1].outline[i],R[j+1].z);
+ const g=new THREE.BufferGeometry().setFromPoints([a,b,c,a,c,d]);g.computeVertexNormals();
+ const nrm=new THREE.Vector3().crossVectors(b.clone().sub(a),d.clone().sub(a)).normalize();
+ const ctr=a.clone().add(b).add(c).add(d).multiplyScalar(.25);const out=new THREE.Vector3(ctr.x,0,ctr.z);if(nrm.dot(out)<0)nrm.negate();
+ const lean=THREE.MathUtils.radToDeg(Math.asin(-nrm.y));
+ const m=new THREE.MeshLambertMaterial({color:ramp(lean),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+ const mesh=new THREE.Mesh(g,m);mesh.userData={panel:i+1,band:j,lean,width:a.distanceTo(b),z0:R[j].z,z1:R[j+1].z};quads.push(mesh);wall.add(mesh);
+ const e=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([a,b,c,d]),new THREE.LineBasicMaterial({color:0x1D1830}));wall.add(e);
+}
+const capShape=new THREE.Shape(R.at(-1).outline.map(([x,y])=>new THREE.Vector2(x,y)));
+const cap=new THREE.Mesh(new THREE.ShapeGeometry(capShape),new THREE.MeshLambertMaterial({color:0xF4F3EE,side:THREE.DoubleSide}));cap.rotation.x=-Math.PI/2;cap.position.y=R.at(-1).z;wall.add(cap);
+const capEdge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(R.at(-1).outline.map(([x,y])=>P(x,y,R.at(-1).z))),new THREE.LineBasicMaterial({color:0x1D1830}));wall.add(capEdge);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(7,64),new THREE.MeshLambertMaterial({color:0xD9D3EA,transparent:true,opacity:.55}));floor.rotation.x=-Math.PI/2;floor.position.y=-0.01;scene.add(floor);
+scene.add(wall);
+// scan
+let scan=null;
+const bin=Uint8Array.from(atob(SCAN_B64),c=>c.charCodeAt(0));
+new GLTFLoader().parse(bin.buffer,'',g=>{scan=g.scene;scene.add(scan);setMode(mode)});
+let mode='both',steep=true;
+function setMode(m){mode=m;document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+ wall.visible=m!=='scan';if(scan)scan.visible=m!=='wall';
+ quads.forEach(q=>{q.material.transparent=m==='both';q.material.opacity=m==='both'?.35:1;q.material.depthWrite=m!=='both'});cap.material.transparent=m==='both';cap.material.opacity=m==='both'?.15:1;cap.material.depthWrite=m!=='both'}
+function setSteep(s){steep=s;document.getElementById('steep').setAttribute('aria-pressed',s);quads.forEach(q=>q.material.color.copy(s?ramp(q.userData.lean):new THREE.Color('#F4F3EE')));document.getElementById('key').style.visibility=s?'visible':'hidden'}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+document.getElementById('steep').onclick=()=>setSteep(!steep);
+setMode('both');setSteep(true);
+// tap a panel
+const ray=new THREE.Raycaster(),info=document.getElementById('info');let down=null;
+canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+ ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),cam);
+ const hit=wall.visible&&ray.intersectObjects(quads)[0];
+ if(!hit){info.style.display='none';return}const u=hit.object.userData,l=Math.round(u.lean);
+ info.innerHTML=`<b>Panel ${u.panel}</b>, ${u.z0}–${u.z1} m up<br>${l>1?l+'° overhang':l<-1?(-l)+'° slab':'vertical'} · ${u.width.toFixed(2)} m wide here`;info.style.display='block'});
+function size(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<600?50:35;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+renderer.setAnimationLoop(()=>{ctl.update();renderer.render(scene,cam)});
+window.__ready=()=>!!scan;
+</script></body></html>

@@ -6,7 +6,7 @@ Last rewritten: 2026-11-26 (Strava × KAYA Climb × Duolingo bones; concurrent a
 
 ## The formula
 
-VEKT is a gamified social territory game for bouldering gyms. **Strava's structure and social proof, KAYA Climb's gym-speed logging and hold/grade clarity, Duolingo's leagues, quests, and celebrations — VEKT's game.**
+VEKT is a gamified social territory game for bouldering gyms. **Strava's structure and social proof, KAYA Climb's gym-speed logging and hold/grade clarity, Duolingo's leagues, quests, and celebrations — VEKT's game.** From Duolingo take the mechanics, not the presentation: see "Game feel" (2026-12-03).
 
 For every screen:
 1. Follow the proven anatomy from Strava, KAYA, or Duolingo rather than inventing generic card grids.
@@ -18,7 +18,7 @@ For every screen:
 |---|---|---|
 | Map (home) | **KAYA Gym Map** + **Strava Maps** | Full-bleed live isometric halftone gym map under the title bar. The HUD is two rows at most (~96 px): the Crew / Individual switch with a one-line 13 px muted status beside it, then the `TierSelector` pills (Individual) or the crew legend on one scrolling line (Crew). Key, Fit and Sections are a bottom-right stack of 44 px round icon buttons; the Key card opens to their left and holds the Individual climber list; Fit also turns the map back to its opening angle (no north arrow). On a phone the HUD steps aside while a wall or the sections sheet is open. Tapping a wall or zone highlights it and slides open the sheet without leaving the map. (owner, 2026-11-28, via the mobile UI plan) |
 | Wall sheet & log | **KAYA Climb List** + **Strava Segment** + **Duolingo CTA** | Header + territory race line + Strava Segment duel bar (`yours` vs `rivals`), followed by KAYA climb rows (**physical hold-color dot** beside bold grade label, set date, tap-to-highlight, fast **Log / Sent / Flash** chips). Footer primary `Log N` button uses Duolingo's tactile 3D-lipped `.vekt-cta`. Optional details/FA naming appear *after* logging, never as a blocking form. |
-| Tick moment | **Duolingo Lesson Complete** | Full-screen celebratory payoff: points earned, XP/streak progress, wall-flip callout, and a single `Continue` trigger. |
+| Tick moment | **Duolingo Lesson Complete** | Full-screen payoff that leads with what the send did to the wall, then XP, level and Divisions rank, stated as facts (owner, 2026-12-03; `docs/superpowers/specs/2026-12-03-log-and-payoff-design.md`). |
 | Divisions | **Duolingo Leagues** + **VEKT Elevation Spine** | Top 9-Crest badge strip (`Bronze` → `Terranova` → `Alphane`), dark prestige League Hero card with countdown, promotion/safe rows, and explicit drop band (`Bottom 5 drop to Terranova`), paired beside the interactive 3D slab stack (`Planes.tsx`). |
 | Crew | **Strava Club** + **Duolingo Friends Quest** + **KAYA Feed** | Strava Club header (`crew.name`, seat count, invite code `.vekt-chip`, `Leave` action), underlined Strava sub-tabs (`Overview`, `Roster`, `Walls`, `Activity`), a Duolingo-style **Weekly Crew Quest** strip (`Hold walls across tiers`), member standings with `DivisionCrest`s, held walls list, and KAYA/Strava activity rows with tactile `>= 44px` reaction pills (`Send`, `Burl`, `Clean`, `Respect`). |
 | Profile (You) | **Strava You Tab** + **KAYA Logbook** + **VEKT Helix** | Athlete summary + dark **Division Vault** (`DivisionIdentity`), centerpieces the 3D **Mastery Helix** (`Terrain / Holds / Movement` mix), followed by `FA names`, `Set banners`, and `History` rows. |
@@ -56,6 +56,18 @@ Two modes: Light (periwinkle wash) and Dark (Gemini's Aubergine Matte). Full spe
 | `--vk-*` icon tokens | Paper row | Aubergine row |
 
 Every text and icon pair passes 4.5:1, and every non-text mark passes 3:1, in both modes.
+
+## Game feel (owner, 2026-12-03)
+
+The owner wants a game with a clean look: "I don't want it to feel super arcadey", not "too playful" or "cheesy", and without a "childish Duolingo feel". Claude proposed these seven points and the owner agreed to them.
+
+- **Numbers and names are the hero, not illustrations.** "You took Arch 2 from Lena" in strong type does more than a cartoon trophy.
+- **Copy states facts.** No "Amazing!" or "You're on fire!". The fact is the reward.
+- **Motion is short and physical.** One quick, crisp move when a piece changes ink. No bounce, wobble or confetti.
+- **Few celebrations.** Only three things get a full-screen moment: a new grade, taking a whole wall, and promotion. Everything else is one line on the after-logging screen.
+- **Colour is rationed.** The inks appear on the map and on what a climber holds. The rest of the app stays quiet.
+- **Unlocks feel like gear, not stickers.** Finishes and materials, in the spirit of the crest-cut division card, not badges with faces.
+- **No mascot and no sounds.** A haptic tap on a capture is enough.
 
 ## Keep out
 
