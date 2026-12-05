@@ -1,0 +1,32 @@
+import { z } from 'zod';
+import { DNA_SKILLS } from './dna';
+import type { StyleId } from './styles';
+
+// Tag step: after a send a climber tags the climb with one terrain, one hold and one movement skill (the DNA's 18).
+
+const strandSkill = (strand: keyof typeof DNA_SKILLS) => z.enum(DNA_SKILLS[strand] as [StyleId, ...StyleId[]]).nullable();
+
+export const TagBodySchema = z.object({
+  terrain: strandSkill('terrain'),
+  hold: strandSkill('holds'),
+  movement: strandSkill('movement'),
+});
+export type ClimbTag = z.infer<typeof TagBodySchema>;
+
+const SkillsByStrand = z.object({
+  terrain: z.array(z.string()),
+  hold: z.array(z.string()),
+  movement: z.array(z.string()),
+});
+export type SkillsByStrand = { terrain: StyleId[]; hold: StyleId[]; movement: StyleId[] };
+
+/** GET /api/me/tags?climbs=id,id (at most 20): own row, what others picked, and the player's usual picks. */
+export const MyTagsSchema = z.object({
+  climbs: z.record(z.string(), z.object({ own: TagBodySchema.nullable(), common: SkillsByStrand })),
+  usual: SkillsByStrand,
+});
+export type MyTags = {
+  climbs: Record<string, { own: ClimbTag | null; common: SkillsByStrand }>;
+  usual: SkillsByStrand;
+};
+export const MAX_TAG_CLIMBS = 20;

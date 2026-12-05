@@ -25,6 +25,7 @@ import { adminReportRoutes, reportRoutes } from './routes/reports';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
+import { tagRoutes, tagsRoutes } from './routes/tags';
 import { lockDueScouts } from './scout';
 
 export type Env = {
@@ -65,6 +66,7 @@ app.route('/api/me/sessions', sessionsRoutes);
 app.route('/api/me', privacyRoutes);
 app.route('/api/me', meRoutes);
 app.route('/api/me', dnaRoutes);
+app.route('/api/me', tagsRoutes);
 app.route('/api/log', logRoutes);
 app.route('/api/checkin', checkinRoutes);
 app.route('/api/fa-name', faRoutes);
@@ -77,6 +79,7 @@ app.route('/api/reports', reportRoutes);
 app.route('/api/admin/reports', adminReportRoutes);
 app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
+app.route('/api/climbs', tagRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
