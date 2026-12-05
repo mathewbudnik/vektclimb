@@ -270,6 +270,74 @@ test.describe('the tag step', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a climb whose chips were all cleared is asked again', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page, { own: { [easy.id]: { terrain: null, hold: null, movement: null } } });
+    await logClimbs(page, [easy.id]);
+    await expect(tagStep(page)).toContainText(easy.grade);
+    await expect(chip(page, 'Crimp')).toHaveAttribute('aria-pressed', 'false');
+    expect(errors).toEqual([]);
+  });
+
+  test('a send still queued offline is asked too, with no scout step; its tag lands after the send', async ({ page }, info) => {
+    const errors = watchErrors(page);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await mockApi(page, { scout: true });
+    // Routes added later win: while `down`, the log and every tag call fail as offline. The tag PUT answers
+    // 403 no_send until the send is on the server, as the worker does.
+    const events: string[] = [];
+    const puts: Put[] = [];
+    let down = true;
+    let logged = false;
+    await page.route('**/api/log', (r) => {
+      if (down) {
+        events.push('log offline');
+        return r.abort('internetdisconnected');
+      }
+      const req = r.request().postDataJSON() as LogRequest;
+      logged = true;
+      events.push('log accepted');
+      const res: LogResponse = {
+        accepted: req.sends.map((s) => ({ clientId: s.clientId, ascentId: `a-${s.clientId}`, points: 100, kind: 'at' as const, countsForTerritory: true, xp: 10 })),
+        rejected: [],
+        tier: { tier: 'BASE', provisional: true },
+      };
+      return json(r, res);
+    });
+    await page.route('**/api/me/tags?*', (r) => (down ? r.abort('internetdisconnected') : r.fallback()));
+    await page.route('**/api/climbs/*/tag', (r) => {
+      if (down) {
+        events.push('tag offline');
+        return r.abort('internetdisconnected');
+      }
+      if (!logged) {
+        events.push('tag no_send');
+        return json(r, { error: 'no_send' }, 403);
+      }
+      events.push('tag saved');
+      puts.push({ climbId: decodeURIComponent(r.request().url().split('/').at(-2)!), body: r.request().postDataJSON() as ClimbTag });
+      return json(r, { ok: true });
+    });
+    const moment = await logClimbs(page, [easy.id]);
+    await expect(moment.locator('[data-tick-status="queued"]')).toBeVisible();
+    await expect(tagStep(page)).toContainText('What did it use?');
+    await expect(tagStep(page)).toContainText(easy.grade);
+    await expect(tagStep(page)).not.toContainText('scout');
+    await expect(tagStep(page).getByRole('button', { name: 'Send scout' })).toHaveCount(0);
+    await expect(tagStep(page)).not.toContainText(/style|archetype|helix/i);
+    await chip(page, 'Crimp').click();
+    await expect(chip(page, 'Crimp')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => events).toContain('tag offline');
+    if (info.project.name === 'mobile') await page.screenshot({ path: 'docs/screenshots/tag-step/queued-light-390.png' });
+    // The network is back: the send syncs, then the tag follows it.
+    down = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => puts, { timeout: 10_000 }).toEqual([{ climbId: easy.id, body: { terrain: null, hold: 'holds-crimp', movement: null } }]);
+    expect(events.indexOf('log accepted')).toBeGreaterThan(-1);
+    expect(events.indexOf('tag saved')).toBeGreaterThan(events.indexOf('log accepted'));
+    expect(errors).toEqual([]);
+  });
+
   test('every climb already tagged: no step at all', async ({ page }) => {
     const errors = watchErrors(page);
     await mockApi(page, { own: { [easy.id]: { terrain: null, hold: 'holds-jug', movement: null } } });

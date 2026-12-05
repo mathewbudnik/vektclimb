@@ -63,7 +63,11 @@ tagsRoutes.get('/tags', async (c) => {
     ids.length === 0
       ? { results: [] as TagRow[] }
       : db
-          .prepare(`SELECT user_id, climb_id, terrain, hold, movement FROM climb_tags WHERE user_id != ? AND climb_id IN (${marks})`)
+          // A deleted player's tags no longer count, though their rows wait for the purge.
+          .prepare(
+            `SELECT t.user_id, t.climb_id, t.terrain, t.hold, t.movement FROM climb_tags t JOIN players p ON p.id = t.user_id
+             WHERE t.user_id != ? AND p.deleted_at IS NULL AND t.climb_id IN (${marks})`,
+          )
           .bind(player.id, ...ids)
           .all<TagRow>(),
     ids.length === 0

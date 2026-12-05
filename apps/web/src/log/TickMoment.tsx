@@ -201,7 +201,10 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
           </p>
         )}
 
-        {accepted && <TagStep run={run} accepted={accepted} onDone={() => button.current?.focus({ preventScroll: true })} />}
+        {/* A send still queued offline is tagged too; a log that failed is not. */}
+        {me && (accepted || run.outcome?.status === 'queued') && (
+          <TagStep run={run} accepted={accepted} userId={me.id} onDone={() => button.current?.focus({ preventScroll: true })} />
+        )}
       </div>
 
       <button

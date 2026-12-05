@@ -1,6 +1,7 @@
 // The tag step (spec 2026-12-03-climber-dna-design, section 6): after a send, "What did it use?", one climb at a
 // time, hardest first. Each chip tap saves the climb's whole row at once through the offline tag queue. When the
 // climb is the scout target, the scout step's grade question sits above the rows and "Send scout" votes with them.
+// A send still queued offline is asked too, with no scout step: its tags wait in the queue behind the send.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DNA_SKILLS, MAX_TAG_CLIMBS, MyTagsSchema, type ClimbTag, type LogAccepted, type MyTags, type ScoutResponse, type SkillsByStrand, type Strand, type StyleId } from '@vekt/shared';
@@ -48,36 +49,46 @@ async function fetchTags(climbIds: string[]): Promise<MyTags | null> {
   }
 }
 
-/** The server's tags for these climbs, and the ones this device saved that the server has not taken yet. */
-async function loadTags(climbIds: string[]) {
-  const [server, pending] = await Promise.all([fetchTags(climbIds), tagQueue.pending()]);
+/** The server's tags for these climbs, and the ones this player saved on this device that the server has not taken yet. */
+async function loadTags(climbIds: string[], userId: string) {
+  const [server, pending] = await Promise.all([fetchTags(climbIds), tagQueue.pending(userId)]);
   return { server, pending };
 }
 
-/** The sent climbs to ask about, once each, and the scout target among them. */
-function useClimbsToTag(run: TickRun, accepted: LogAccepted[]) {
-  const kept = new Set(accepted.map((a) => a.clientId));
-  const target = scoutTarget(accepted, run.scoutables ?? []);
-  const sent = (run.scoutables ?? []).filter((s) => kept.has(s.clientId));
+/**
+ * The sent climbs to ask about, once each, and the scout target among them. `accepted` null: the send is still
+ * queued offline, so every logged climb is asked and none is scouted (scouting needs a send the server counted).
+ */
+function useClimbsToTag(run: TickRun, accepted: LogAccepted[] | null, userId: string) {
+  const kept = accepted ? new Set(accepted.map((a) => a.clientId)) : null;
+  const target = accepted ? scoutTarget(accepted, run.scoutables ?? []) : null;
+  const sent = (run.scoutables ?? []).filter((s) => !kept || kept.has(s.clientId));
   // One entry per climb; a climb logged twice keeps the scout target's entry.
   const byClimb = new Map<string, Scoutable>();
   for (const s of sent) if (!byClimb.has(s.climbId) || s.clientId === target?.clientId) byClimb.set(s.climbId, s);
-  const climbs = [...byClimb.values()];
-  const asked = climbs.slice(0, MAX_TAG_CLIMBS).map((s) => s.climbId);
+  // Only the first MAX_TAG_CLIMBS (the scout target first) are asked: the server reads no more at once, and a
+  // climb whose saved row went unread must not be asked from empty, where one tap would overwrite that row.
+  const all = [...byClimb.values()];
+  const climbs = [...all.filter((s) => s.clientId === target?.clientId), ...all.filter((s) => s.clientId !== target?.clientId)].slice(0, MAX_TAG_CLIMBS);
+  const asked = climbs.map((s) => s.climbId);
   // Fetched fresh for every sheet (a climb tagged a minute ago must read tagged), then once only: a refetch mid-step would reorder it.
-  const tags = useQuery({ queryKey: ['tags', asked], queryFn: () => loadTags(asked), enabled: asked.length > 0, retry: false, gcTime: 0, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const tags = useQuery({ queryKey: ['tags', userId, asked], queryFn: () => loadTags(asked, userId), enabled: asked.length > 0, retry: false, gcTime: 0, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false });
   const server = tags.data?.server ?? null;
   const pending = tags.data?.pending ?? {};
-  /** This player's own row for a climb: the device's unsent one wins, being newer than the server's. */
-  const own = (climbId: string): ClimbTag | null => pending[climbId] ?? server?.climbs[climbId]?.own ?? null;
+  /** This player's own row for a climb: the device's unsent one wins, being newer than the server's. All three cleared reads untagged. */
+  const own = (climbId: string): ClimbTag | null => {
+    const row = pending[climbId] ?? server?.climbs[climbId]?.own ?? null;
+    return row && (row.terrain !== null || row.hold !== null || row.movement !== null) ? row : null;
+  };
   // A climb tagged before is left out, unless it is the scout target: its vote is asked here.
   const tagged = new Set(climbs.filter((s) => s.clientId !== target?.clientId && own(s.climbId)).map((s) => s.clientId));
   const order = tags.isSuccess ? tagOrder(climbs, gradeOf, tagged, target?.clientId ?? null) : [];
   return { order, target, server, own };
 }
 
-export function TagStep({ run, accepted, onDone }: { run: TickRun; accepted: LogAccepted[]; onDone: () => void }) {
-  const { order, target, server, own } = useClimbsToTag(run, accepted);
+/** `accepted` null: the send is queued offline. Needs a signed-in player, whose tags these are. */
+export function TagStep({ run, accepted, userId, onDone }: { run: TickRun; accepted: LogAccepted[] | null; userId: string; onDone: () => void }) {
+  const { order, target, server, own } = useClimbsToTag(run, accepted, userId);
   const [at, setAt] = useState(0);
   const [paid, setPaid] = useState<number | null>(null);
   const climb = order[at];
@@ -97,6 +108,7 @@ export function TagStep({ run, accepted, onDone }: { run: TickRun; accepted: Log
         <ClimbTags
           key={climb.clientId}
           climb={climb}
+          userId={userId}
           scout={climb.clientId === target?.clientId}
           start={own(climb.climbId) ?? EMPTY}
           common={server?.climbs[climb.climbId]?.common ?? NONE}
@@ -116,6 +128,7 @@ export function TagStep({ run, accepted, onDone }: { run: TickRun; accepted: Log
 
 type ClimbTagsProps = {
   climb: Scoutable;
+  userId: string;
   scout: boolean;
   start: ClimbTag;
   common: SkillsByStrand;
@@ -125,7 +138,7 @@ type ClimbTagsProps = {
 };
 
 /** One climb: the scout question when it is the scout target, then a row of chips per strand, Send scout and Skip. */
-function ClimbTags({ climb, scout, start, common, usual, onPaid, onNext }: ClimbTagsProps) {
+function ClimbTags({ climb, userId, scout, start, common, usual, onPaid, onNext }: ClimbTagsProps) {
   const qc = useQueryClient();
   const [tag, setTag] = useState<ClimbTag>(start);
   // No wall knows its terrain yet, so that row waits behind a tap unless this climb already has one.
@@ -138,8 +151,8 @@ function ClimbTags({ climb, scout, start, common, usual, onPaid, onNext }: Climb
     setTag(row);
     // Saved at once; the queue sends it when it can. Nothing here waits for it.
     void tagQueue
-      .put(climb.climbId, row)
-      .then(() => tagQueue.flush())
+      .put(userId, climb.climbId, row)
+      .then(() => tagQueue.flush(userId))
       .catch(() => undefined);
   };
 

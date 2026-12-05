@@ -169,6 +169,16 @@ describe('GET /api/me/tags', () => {
     expect(climbs.c1!.common.movement).toEqual(['movement-dyno']);
   });
 
+  it("leaves a deleted player's tags out of common", async () => {
+    const me = await player('Mat');
+    const gone = await player('Ann');
+    for (const p of [me, gone]) send(p.id, 'c1');
+    await put('c1', { terrain: 'terrain-vert', hold: 'holds-jug', movement: null }, gone.cookie);
+    expect((await mine(me.cookie)).climbs.c1!.common.hold).toEqual(['holds-jug']);
+    f.db.exec(`update players set deleted_at = ${NOW - DAY} where id = '${gone.id}'`);
+    expect((await mine(me.cookie)).climbs.c1!.common).toEqual({ terrain: [], hold: [], movement: [] });
+  });
+
   it('ignores consensus until the climb is locked', async () => {
     const me = await player('Mat');
     f.db.exec(`update climbs set consensus_styles_json = '["terrain-slab"]' where id = 'c1'`);
