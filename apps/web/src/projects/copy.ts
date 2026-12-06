@@ -28,8 +28,10 @@ export function tickTries(
   const server = new Map((accepted ?? []).filter((a) => a.sentOnTry !== undefined).map((a) => [a.clientId, a.sentOnTry ?? null]));
   return sends.flatMap((s) => {
     const local = s.flash ? 1 : s.tries && s.tries > 0 ? s.tries + 1 : null;
-    const n = server.has(s.clientId) ? (server.get(s.clientId) ?? null) : local;
-    const text = sentOnTryText(n, s.flash);
+    // Once the server has answered, its count alone decides: a local flash it counted as a later try is not a flash.
+    const answered = server.has(s.clientId);
+    const n = answered ? (server.get(s.clientId) ?? null) : local;
+    const text = sentOnTryText(n, answered ? n === 1 : s.flash);
     return text ? [{ clientId: s.clientId, grade: s.grade, text, project: s.project ?? false }] : [];
   });
 }

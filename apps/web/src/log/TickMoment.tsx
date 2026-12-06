@@ -112,7 +112,12 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   // Once the server has answered, the sends are the ones it accepted, so a refused send never shows.
   const kept = accepted ? new Set(accepted.map((a) => a.clientId)) : null;
   const keptClimbs = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId));
-  const sends = keptClimbs.map((c) => ({ grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, hex: c.holdColor, hold: c.holdName }));
+  // The F mark follows the same rule as the Tries row: once the server has answered, only its first try is a flash.
+  const isFlash = (id: string) => {
+    const answer = accepted?.find((a) => a.clientId === id)?.sentOnTry;
+    return answer !== undefined ? answer === 1 : (run.flashIds?.includes(id) ?? false);
+  };
+  const sends = keptClimbs.map((c) => ({ grade: c.grade, flash: isFlash(c.clientId), hex: c.holdColor, hold: c.holdName }));
   // The try each send went on, the server's count once it has answered.
   const tries = tickTries(
     keptClimbs.map((c) => ({ clientId: c.clientId, grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, tries: c.tries, project: c.project })),

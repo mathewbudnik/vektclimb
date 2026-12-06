@@ -31,6 +31,14 @@ describe('projects copy', () => {
       ]);
       // The server knows the count is unknown: no local guess.
       expect(tickTries([send('a', { tries: 2 })], [{ clientId: 'a', sentOnTry: null }])).toEqual([]);
+      // A local flash the server counted otherwise follows the server.
+      expect(tickTries([send('a', { flash: true })], [{ clientId: 'a', sentOnTry: 6 }])).toEqual([
+        { clientId: 'a', grade: 'V4', text: 'Sent on the 6th try', project: false },
+      ]);
+      expect(tickTries([send('a', { flash: true })], [{ clientId: 'a', sentOnTry: null }])).toEqual([]);
+      expect(tickTries([send('a', { tries: 3 })], [{ clientId: 'a', sentOnTry: 1 }])).toEqual([
+        { clientId: 'a', grade: 'V4', text: 'Flash · first try', project: false },
+      ]);
     });
     it('falls back to the local count', () => {
       expect(tickTries([send('a', { tries: 4 })])).toEqual([{ clientId: 'a', grade: 'V4', text: 'Sent on the 5th try', project: false }]);
