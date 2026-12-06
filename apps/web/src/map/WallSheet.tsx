@@ -394,7 +394,9 @@ function SheetContent({
   const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
   const canLog = me.data?.profileComplete === true;
   const qc = useQueryClient();
-  const climbState = useClimbState(slug, canLog).data?.climbs ?? {};
+  // A disabled query still hands back what it cached: signed out, nothing private shows.
+  const cachedClimbState = useClimbState(slug, canLog).data?.climbs;
+  const climbState = (canLog && cachedClimbState) || {};
   const triesOf = (id: string) => climbState[id]?.tries ?? 0;
   const hasProjects = Object.values(climbState).some((c) => c.project);
   const sentIds = useSent(slug, canLog).data;
