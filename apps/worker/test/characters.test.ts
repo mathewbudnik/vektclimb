@@ -114,6 +114,13 @@ describe('decideSends', () => {
     expect(wallsPicked({ layers: held.slice(0, 3), climbs: [climb('c2', 'w2')] })).toEqual(['w2']);
   });
 
+  it('all characters together hold at most MAX_PIECES walls in the gym', () => {
+    const roster = [ch('char-x-1', 'BASE', 'Geo'), ch('char-y-1', 'BASE', 'Geo')];
+    const held = (n: number) => ['a', 'b', 'c', 'd'].slice(0, n).map((w, i) => layer(w, 'BASE', i % 2 ? 'char-y-1' : 'char-x-1', 100));
+    expect(wallsPicked({ roster, layers: held(4) })).toEqual([]); // 2 + 2 held: nobody takes a fifth wall
+    expect(wallsPicked({ roster, layers: held(3) })).toEqual(['w2']); // 3 held: one takes a fourth, then the gym is full
+  });
+
   it("a tier's characters sit out when 8 real players were active in it, and only that tier", () => {
     expect(wallsPicked({ active: { BASE: 8 } })).toEqual([]);
     expect(wallsPicked({ active: { BASE: 7 } })).toEqual(['w2']);

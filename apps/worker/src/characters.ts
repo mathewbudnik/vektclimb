@@ -13,6 +13,7 @@ export const SEND_EVERY_MS = 20 * HOUR_MS;
 /** A tier's characters sit out when this many real players sent at the tier within ACTIVE_DAYS. */
 export const STEP_ASIDE_AT = 8;
 export const ACTIVE_DAYS = 14;
+/** Caps the walls held by all characters together, gym-wide (not per character). */
 export const MAX_PIECES = 4;
 export const MAX_SENDS_PER_PIECE = 2;
 /** A real holder who has not sent on a piece for this long has left it: a character may take it. Captures no longer fade (owner, 2026-12-02). */
@@ -57,7 +58,6 @@ export function decideSends(args: {
     if ((active[ch.tier] ?? 0) >= STEP_ASIDE_AT) continue;
     const mine = sends.filter((s) => s.characterId === ch.id);
     if (mine.some((s) => now - s.effectiveAt < SEND_EVERY_MS)) continue;
-    if ([...layers.values()].filter((l) => l.holder === ch.id).length >= MAX_PIECES) continue;
 
     const sent = new Set(mine.map((s) => `${s.climbId}|${s.setId}`));
     const onPiece = (wallId: string) => mine.filter((s) => s.live && s.wallId === wallId && s.tier === ch.tier).length;
@@ -73,7 +73,8 @@ export function decideSends(args: {
       const l = layers.get(w.id);
       return !!l?.holder && !isCharacterId(l.holder) && leftAlone(w.id) && onPiece(w.id) < MAX_SENDS_PER_PIECE && (onPiece(w.id) + 1) * sendPoints > l.live;
     };
-    const target = [home, rest].flatMap((group) => [group.find((w) => open(w) && climbFor(w.id)), group.find((w) => left(w) && climbFor(w.id))]).find(Boolean);
+    const charactersFull = [...layers.values()].filter((l) => isCharacterId(l.holder)).length >= MAX_PIECES;
+    const target = charactersFull ? undefined : [home, rest].flatMap((group) => [group.find((w) => open(w) && climbFor(w.id)), group.find((w) => left(w) && climbFor(w.id))]).find(Boolean);
     if (!target) continue;
 
     const climb = climbFor(target.id)!;

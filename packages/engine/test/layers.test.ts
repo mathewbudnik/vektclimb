@@ -304,9 +304,9 @@ describe('comeback sends (owner, 2026-12-02): after three weeks, one re-send of 
 });
 
 describe('one holder per wall', () => {
-  // A V8 on the wall keeps it from standing in for the APEX player, so easy sends stay warm-ups.
+  // The wall has a V8 (climbs at the strong climber's grade), so no stand-in tier applies and easy sends stay warm-ups.
   const easy = [0, 1, 1, 2, 2, 8].map((g, i) => climb(`e${i}`, 'A', g));
-  it('a V8 on easy climbs cannot out-point a V2 at their own tier', () => {
+  it('on a wall that has climbs at the strong climber\'s grade, a V8 on easy climbs cannot out-point a V2 at their own tier', () => {
     // APEX player on BASE climbs: warm-ups, 25 each, only 2 count. BASE player: at-tier, 100 each.
     const l = run([
       asc('1', 'strong', easy[0], 'APEX', T0), asc('2', 'strong', easy[1], 'APEX', T0 + 1), asc('3', 'strong', easy[2], 'APEX', T0 + 2),
@@ -315,6 +315,17 @@ describe('one holder per wall', () => {
     expect(l.holder).toBe('new');
     expect(l.standings.find((s) => s.userId === 'strong')!.raw).toBe(50);
     expect(l.standings.find((s) => s.userId === 'new')!.raw).toBe(100);
+  });
+  it('on an all-V0-V2 wall, stand-in tiers score an APEX climber at-tier, so 3 APEX sends out-point 2 BASE sends', () => {
+    // Pins current behaviour: with no climb at APEX grade the wall stands in, so APEX sends are not warm-ups here.
+    const allEasy = [0, 1, 1, 2, 2].map((g, i) => climb(`z${i}`, 'A', g));
+    const l = run([
+      asc('1', 'strong', allEasy[0], 'APEX', T0), asc('2', 'strong', allEasy[1], 'APEX', T0 + 1), asc('3', 'strong', allEasy[2], 'APEX', T0 + 2),
+      asc('4', 'new', allEasy[3], 'BASE', T0 + 3), asc('5', 'new', allEasy[4], 'BASE', T0 + 4),
+    ], T0 + H, allEasy).get('A')!;
+    expect(l.standings.find((s) => s.userId === 'strong')!.raw).toBe(300);
+    expect(l.standings.find((s) => s.userId === 'new')!.raw).toBe(200);
+    expect(l.holder).toBe('strong');
   });
   it('climbers of different tiers share one layer per wall', () => {
     const m = run([asc('1', 'a', core[0], 'BASE', T0), asc('2', 'b', core[1], 'PRIME', T0 + 1)]);
