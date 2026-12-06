@@ -22,6 +22,10 @@ const config: CapacitorConfig = {
       launchShowDuration: 500,
       showSpinner: false,
     },
+    // A push that arrives while the app is open still shows and sounds (the plugin shows nothing without this).
+    PushNotifications: {
+      presentationOptions: ['banner', 'list', 'sound'],
+    },
     SocialLogin: {
       providers: {
         apple: true,
