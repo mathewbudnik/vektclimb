@@ -49,7 +49,7 @@ export class ApiError extends Error {
   }
 }
 
-async function post(url: string, body: unknown): Promise<unknown> {
+export async function post(url: string, body: unknown): Promise<unknown> {
   const res = await fetch(url, {
     method: 'POST',
     credentials: 'same-origin',
@@ -86,6 +86,16 @@ export async function googleSignIn(): Promise<void> {
   };
   if (url) window.location.assign(url);
 }
+
+/** Emails a 6-digit sign-in code. */
+export const sendEmailCode = (email: string) => post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+
+/** Signs in with the emailed code. */
+export const signInWithCode = (email: string, code: string) => post('/api/auth/sign-in/email-otp', { email, otp: code });
+
+/** The app's native Apple or Google sheet. Resolves quietly when the player cancels. */
+export const nativeSocialSignIn = (provider: 'apple' | 'google'): Promise<void> =>
+  import('./native/social').then((m) => m.nativeSocialSignIn(provider));
 
 /** Names a Feature the player holds FA rights to. Errors carry the API code (`name_not_allowed`, `not_fa_holder`, ...). */
 export const postFaName = (climbId: string, name: string) => post('/api/fa-name', { climbId, name });
