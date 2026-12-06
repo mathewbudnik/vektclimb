@@ -4,7 +4,7 @@ import { DEFAULT_GYM, ProjectBodySchema, TriesBodySchema, holdName, isGymSlug, p
 import { Hono } from 'hono';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
-import { triesBefore } from '../projects';
+import { sentOnTry, triesBefore } from '../projects';
 import { localDay } from '../visits';
 
 export const climbProjectRoutes = new Hono<{ Bindings: Env }>();
@@ -132,7 +132,7 @@ meProjectRoutes.get('/projects', async (c) => {
     const row = {
       climbId: r.climb_id, gym: r.slug as ProjectRow['gym'], wallId: r.wall_id, wall: pieceName(r.slug as ProjectRow['gym'], r.wall), grade: r.grade ?? '',
       hold: holdName(r.color), holdColor: r.color, setStartedAt: r.set_started_at, tries: r.tries,
-      sentOnTry: !isSent ? null : r.tries_before !== null ? r.tries_before + 1 : r.flash === 1 ? 1 : null,
+      sentOnTry: isSent ? sentOnTry(r.tries_before, r.flash === 1) : null,
       sentAt: r.sent_at, createdAt: r.created_at,
     } satisfies ProjectRow;
     (isSent ? sent : open).push(row);

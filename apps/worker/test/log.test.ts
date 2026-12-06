@@ -174,7 +174,7 @@ describe('POST /api/log: scoring a send', () => {
     const body = await log(cookie, [s]);
     expect(body.rejected).toEqual([]);
     expect(body.accepted).toEqual([
-      { clientId: s.clientId, ascentId: expect.any(String), points: 100, kind: 'at', countsForTerritory: true, xp: 10, sentOnTry: 1 },
+      { clientId: s.clientId, ascentId: expect.any(String), points: 100, kind: 'at', countsForTerritory: true, xp: 10, sentOnTry: null },
     ]);
     expect(body.tier).toEqual({ tier: 'BASE', provisional: true });
     expect(ascent(s.clientId)).toMatchObject({

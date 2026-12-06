@@ -26,7 +26,7 @@ import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { claimClimbBounties } from '../bounties';
 import type { Env } from '../index';
-import { triesBefore } from '../projects';
+import { sentOnTry, triesBefore } from '../projects';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
@@ -103,8 +103,7 @@ function resultOf(
     kind = p.kind;
     if (counts) points = p.points; // `held` still counts (later): nominal points
   }
-  const sentOnTry = row.is_repeat === 1 ? null : row.tries_before !== null ? row.tries_before + 1 : row.is_flash === 1 ? 1 : null;
-  return { clientId: row.client_id, ascentId: row.id, points, kind, countsForTerritory: counts, xp: row.xp, sentOnTry, ...(reason && { reason }) };
+  return { clientId: row.client_id, ascentId: row.id, points, kind, countsForTerritory: counts, xp: row.xp, sentOnTry: sentOnTry(row.tries_before, row.is_flash === 1, row.is_repeat === 1), ...(reason && { reason }) };
 }
 
 /**

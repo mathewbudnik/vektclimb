@@ -3,6 +3,7 @@
 import { DEFAULT_GYM, LOG_REASONS, holdName, isGymSlug, pieceName, type PlayerSession, type SessionClimb, type Sessions } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
+import { sentOnTry } from '../projects';
 import type { Env } from '../index';
 
 const DAY_MS = 86_400_000;
@@ -70,7 +71,7 @@ sessionsRoutes.get('/', async (c) => {
       hold: r.color ? holdName(r.color) : '',
       wall,
       flash: r.flash === 1,
-      sentOnTry: r.repeat === 1 ? null : r.tries_before !== null ? r.tries_before + 1 : r.flash === 1 ? 1 : null,
+      sentOnTry: sentOnTry(r.tries_before, r.flash === 1, r.repeat === 1),
       scored,
       reason: scored ? null : reasonParsed,
     };

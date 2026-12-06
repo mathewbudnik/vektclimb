@@ -194,6 +194,14 @@ describe('projects and tries routes', () => {
     expect(p.open[1]!.setStartedAt).toBe(NOW - 5 * DAY);
   });
 
+  it('a project sent with no tries logged and not flashed has sentOnTry null', async () => {
+    const me = await player('Mat');
+    climb('p0');
+    await call('PUT', '/api/climbs/p0/project', { on: true }, me.cookie);
+    send(me.id, 'p0', { before: 0 });
+    expect((await projects(me.cookie)).sent[0]!.sentOnTry).toBeNull();
+  });
+
   it('a project on an archived set or removed climb is dropped', async () => {
     const me = await player('Mat');
     climb('live');

@@ -107,7 +107,7 @@ describe('sessions route', () => {
     const { sessions: s } = await sessions(me.cookie);
     expect(s.map((x) => [x.day, x.tries])).toEqual([['2026-11-26', 7], ['2026-11-25', 0]]);
     expect(s[0]!.climbs.map((c) => c.sentOnTry)).toEqual([6, 1, null, null]);
-    expect(s[1]!.climbs[0]!.sentOnTry).toBe(1);
+    expect(s[1]!.climbs[0]!.sentOnTry).toBeNull(); // before 0, not a flash: unknown
   });
 
   it('splits at gym-local midnight: 23:30 and 00:30 Chicago are different days', async () => {
