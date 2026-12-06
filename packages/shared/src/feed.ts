@@ -76,6 +76,8 @@ export const SessionCardSchema = z.object({
   moreGrades: z.number(),
   faNames: z.array(z.object({ wall: z.string(), name: z.string() })),
   reactions: ReactionTallySchema,
+  /** Comments the viewer can see on the session page (0 on a private session). */
+  comments: z.number().int().nonnegative().default(0),
 });
 export type SessionCard = z.infer<typeof SessionCardSchema>;
 

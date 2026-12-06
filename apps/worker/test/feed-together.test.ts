@@ -28,6 +28,7 @@ const session = (user: string, from: number, to: number, o: Partial<SessionCard>
   moreGrades: 0,
   faNames: [],
   reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] },
+  comments: 0,
   ...o,
 });
 const together = (cards: (SessionCard | TogetherCard)[]) => cards.filter((c): c is TogetherCard => c.type === 'together');

@@ -145,6 +145,7 @@ export async function sessionCards(
         moreGrades: Math.max(0, sorted.length - MAX_GRADES),
         faNames: [],
         reactions: emptyTally(),
+        comments: 0,
       };
     })
     .filter((card) => visibleTo(viewerId, card, c));

@@ -356,4 +356,33 @@ describe('feed route', () => {
     expect(by.Bo).toEqual({ counts: { SEND: 1, BURL: 0, CLEAN: 1, RESPECT: 0 }, mine: ['SEND'] });
     expect(by.Cy).toEqual({ counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] });
   });
+
+  it('counts the comments the viewer can see on each public session: not a blocked author, not one they reported, 0 when private', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    const d = await player('Di');
+    await follow(a, b.id);
+    await follow(a, d.id);
+    send(b.id, NOW - 5 * HOUR);
+    send(d.id, NOW - HOUR);
+    const bs = `${b.id}:sst:${TODAY}`;
+    const ds = `${d.id}:sst:${TODAY}`;
+    const post = (by: P, owner: P) => call('POST', `/api/sessions/${owner.id}/sst/${TODAY}/comments`, { body: 'Nice' }, by.cookie);
+    for (const by of [a, b, c]) expect((await post(by, b)).status).toBe(201);
+    expect((await post(a, d)).status).toBe(201);
+    const counts = async () => Object.fromEntries((await sessions(a)).map((s) => [s.id, s.comments]));
+    expect(await counts()).toEqual({ [bs]: 3, [ds]: 1 });
+    // Ada reports Bo's own comment: she stops counting it.
+    const { id: bosComment } = f.db.prepare('select id from session_comments where author_id = ?').get(b.id) as { id: string };
+    expect((await call('POST', '/api/reports', { targetType: 'comment', targetId: bosComment, reason: 'spam' }, a.cookie)).status).toBe(200);
+    expect(await counts()).toEqual({ [bs]: 2, [ds]: 1 });
+    // A block either way drops Cy's comment.
+    expect((await call('POST', '/api/blocks', { userId: c.id }, a.cookie)).status).toBe(200);
+    expect(await counts()).toEqual({ [bs]: 1, [ds]: 1 });
+    // Di's session goes private: Di sees it marked private with no count.
+    expect((await call('PUT', `/api/sessions/sst/${TODAY}/privacy`, { private: true }, d.cookie)).status).toBe(200);
+    const own = (await sessions(d)).find((s) => s.id === ds)!;
+    expect(own).toMatchObject({ private: true, comments: 0 });
+  });
 });

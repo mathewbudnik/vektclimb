@@ -64,7 +64,7 @@ async function openSession(
   const stub: SessionCard = {
     id, type: 'session', at: group.end, person, gym, day, start: group.start, end: group.end, private: ctx.private.has(id), own,
     piecesTaken: [], pieceNames: [], sends: group.sends, hardest: null, flashes: group.flashes, grades: [], moreGrades: 0, faNames: [],
-    reactions: emptyTally(),
+    reactions: emptyTally(), comments: 0,
   };
   if (!visibleTo(viewerId, stub, ctx)) return null;
   return { ctx, group, person, id, isPrivate: stub.private, gymId: gymRow.id };

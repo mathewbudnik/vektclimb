@@ -6,7 +6,7 @@ import { milestoneCards } from '../feed/milestones';
 import { nightCards } from '../feed/night';
 import { raidCards } from '../feed/raids';
 import { fillGrades } from '../feed/person';
-import { emptyTally, reactionTallies } from '../feed/reactions';
+import { commentCounts, emptyTally, reactionTallies } from '../feed/reactions';
 import { sessionCards, type FeedWindow } from '../feed/sessions';
 import { newSetCards, type HomeGym } from '../feed/sets';
 import { suggestions } from '../feed/suggest';
@@ -125,6 +125,10 @@ feedRoutes.get('/', async (c) => {
     if (card.type === 'session') card.reactions = tallies.get(card.id) ?? emptyTally();
     if (card.type === 'together') card.people = card.people.map((p) => ({ ...p, reactions: tallies.get(p.sessionId) ?? emptyTally() }));
   }
+  // Comment counts for the public session cards only; nobody can comment on a private session.
+  const publicIds = page.flatMap((card) => (card.type === 'session' && !card.private ? [card.id] : []));
+  const comments = await commentCounts(db, player.id, publicIds, ctx.blocked);
+  for (const card of page) if (card.type === 'session') card.comments = comments.get(card.id) ?? 0;
   const milestoneIds = page.flatMap((card) => (card.type === 'milestone' ? [card.id] : []));
   const congrats = await reactionTallies(db, player.id, 'milestone', milestoneIds, ctx.blocked);
   for (const card of page) {

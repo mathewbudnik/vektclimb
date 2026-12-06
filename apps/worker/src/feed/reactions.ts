@@ -31,3 +31,28 @@ export async function reactionTallies(
   }
   return out;
 }
+
+/**
+ * How many comments the viewer would see on each session page: the same filters as the page's list (routes/sessionDetail.ts),
+ * so "2 comments" never opens onto one. Comments by climbers blocked either way or by gone accounts (deleted, missing, game
+ * characters), held comments (their author still counts them) and comments the viewer reported are left out.
+ */
+export async function commentCounts(db: D1Database, viewerId: string, ids: string[], blocked: Set<string>): Promise<Map<string, number>> {
+  const unique = [...new Set(ids)];
+  const out = new Map(unique.map((id) => [id, 0]));
+  const rows = await inChunks(unique, async (chunk) => {
+    const { results } = await db
+      .prepare(
+        `SELECT owner_id || ':' || gym_slug || ':' || day AS id, author_id FROM session_comments c
+         JOIN players p ON p.id = c.author_id AND p.deleted_at IS NULL AND COALESCE(p.is_character, 0) = 0
+         WHERE owner_id || ':' || gym_slug || ':' || day IN (${marks(chunk.length)})
+           AND (author_id = ? OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'comment' AND h.target_id = c.id AND h.resolved_at IS NULL))
+           AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ? AND r.target_type = 'comment' AND r.target_id = c.id)`,
+      )
+      .bind(...chunk, viewerId, viewerId)
+      .all<{ id: string; author_id: string }>();
+    return results;
+  });
+  for (const r of rows) if (!blocked.has(r.author_id) && out.has(r.id)) out.set(r.id, out.get(r.id)! + 1);
+  return out;
+}
