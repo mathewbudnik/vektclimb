@@ -7,7 +7,6 @@ import { animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { haptic } from '../design/haptics';
 import { Icon, type IconName } from '../design/icons';
-import { nativeHaptic } from '../native/feel';
 import { DivisionCrest } from './DivisionCrest';
 import { crestClip, materialOf, tagClip } from './divisionMaterial';
 import { weekBountyLine, weekHeldLine } from '../map/bountyCopy';
@@ -54,10 +53,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
   const up = result.result === 'up';
   useEffect(() => {
     button.current?.focus({ preventScroll: true });
-    if (!reduced && up) {
-      haptic('commit');
-      void nativeHaptic('success');
-    }
+    if (!reduced && up) haptic('commit');
   }, [reduced, up]);
   const meta = divisionMeta(result.toFloor);
   const material = materialOf(meta);
