@@ -24,7 +24,8 @@ vektclimb.com runs `main` at `8dc39c1` (worker version `e815ba15`).
 |---|---|---|
 | Strava pass, app-wide (owner yes 2026-12-06): spec `docs/superpowers/specs/2026-12-06-strava-pass-design.md`, DESIGN.md rewritten. Build order: foundations, then Divisions, You, the rest | `claude/divisions-redesign-c0b4b9` (worktree `divisions-redesign-c0b4b9`) | Spec in a PR; no code yet. Next: foundations branch once it merges |
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
-| Strava pass step 1, foundations: white / `#121214` pages, one rationed indigo, Chivo capped at 600, indigo pill buttons, Remix Line icons (Fill on the active tab), Log as a plain tab | `claude/strava-foundations-877ba8` | PR open, waiting for the owner's merge. Checked signed out at 390 px and desktop in both modes. Next steps: Divisions, You, then Crew/Settings/log sheet/Map HUD |
+| Strava pass step 1, foundations: white / `#121214` pages, one rationed indigo, Chivo capped at 600, indigo pill buttons, Remix Line icons (Fill on the active tab), Log as a plain tab | `claude/strava-foundations-877ba8` | Merged to main (PR #22), not deployed. Checked signed out at 390 px and desktop in both modes. Next steps: Divisions, You, then Crew/Settings/log sheet/Map HUD |
+| Progress on You: grade pyramid (30 days / 3 months / All time) and personal bests, `GET /api/me/progress`. Spec `docs/superpowers/specs/2026-12-06-progress-design.md` | `claude/progress-pyramid-913d8a` (worktree `progress-pyramid-913d8a`) | Merged to main (PR #21), not deployed. Checked locally at 390 px and desktop in both modes. Tick-moment line needs a one-line hookup in `log/*` (note in the PR) |
 
 ## Next
 

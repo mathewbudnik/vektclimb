@@ -1,0 +1,37 @@
+// GET /api/me/progress: grade pyramid, personal bests and the week run, derived from the player's ascents at read time.
+import { DEFAULT_GYM, isGymSlug, type Progress } from '@vekt/shared';
+import { Hono } from 'hono';
+import { requirePlayer } from '../auth';
+import type { Env } from '../index';
+import { progressOf, type ProgressRow } from '../progress';
+
+const FALLBACK_TZ = 'America/Chicago';
+
+type Row = { id: string; at: number; climb_id: string; flash: number; repeat: number; grade: number | null; slug: string; tz: string };
+
+export const progressRoutes = new Hono<{ Bindings: Env }>();
+
+progressRoutes.get('/', async (c) => {
+  const player = await requirePlayer(c);
+  const db = c.env.DB;
+  const now = Date.now();
+  c.header('Cache-Control', 'private, no-store');
+
+  const home = await db.prepare('SELECT timezone FROM gyms WHERE slug = ?').bind(DEFAULT_GYM).first<{ timezone: string }>();
+  const { results } = await db
+    .prepare(
+      `SELECT a.id, a.logged_at AS at, a.climb_id, a.is_flash AS flash, a.is_repeat AS repeat, c.grade_numeric AS grade, g.slug AS slug, g.timezone AS tz
+       FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN gyms g ON g.id = a.gym_id
+       WHERE a.user_id = ? AND a.logged_at <= ?
+       ORDER BY a.logged_at, a.id`,
+    )
+    .bind(player.id, now)
+    .all<Row>();
+
+  const rows: ProgressRow[] = [];
+  for (const r of results) {
+    if (!isGymSlug(r.slug)) continue;
+    rows.push({ id: r.id, at: r.at, climbId: r.climb_id, flash: r.flash === 1, repeat: r.repeat === 1, grade: r.grade, slug: r.slug, tz: r.tz });
+  }
+  return c.json(progressOf(rows, now, home?.timezone ?? FALLBACK_TZ) satisfies Progress);
+});

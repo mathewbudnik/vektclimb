@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- Progress on You: grade pyramid + personal bests. Static mockup at 390 px; add #dark for the dark page.
+     Example numbers only (made up for the mockup). Strava pass tokens. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VEKT · Progress mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#FFFFFF; --tile:#F2F2F4; --fg:#16141C; --muted:#6B6875; --hair:#E4E3E8; --accent:#5A00D1; --flash:#5A00D1; --send:#B99AFF; }
+  html.dark { --bg:#121214; --tile:#1C1C1F; --fg:#F2F2F3; --muted:#9A99A1; --hair:#2A2A2E; --accent:#B38BFF; --flash:#9E7BEF; --send:#6B48CC; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 400 15px/1.4 Chivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .phone { width: 390px; margin: 0 auto; background: var(--bg); min-height: 100vh; }
+  .bar { height: 52px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; border-bottom: 1px solid var(--hair); }
+  .band { height: 8px; background: var(--tile); }
+  .ctx { padding: 12px 16px; color: var(--muted); font-size: 13px; }
+  section { padding: 16px 16px 8px; }
+  h2 { font-size: 15px; font-weight: 600; }
+  .tabs { display: flex; border-bottom: 1px solid var(--hair); margin: 8px -16px 0; padding: 0 16px; }
+  .tabs button { flex: 1; background: none; border: 0; font: inherit; font-size: 15px; color: var(--muted); height: 44px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs button[aria-selected=true] { color: var(--fg); font-weight: 500; border-color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px 0 6px; }
+  .stats dt { font-size: 13px; color: var(--muted); }
+  .stats dd { font-size: 22px; font-weight: 600; line-height: 1.2; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); padding: 10px 0 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .pyr { list-style: none; padding: 0; }
+  .pyr li { display: grid; grid-template-columns: 32px 1fr 28px; align-items: center; gap: 10px; height: 30px; }
+  .g { font-size: 13px; color: var(--muted); }
+  .track { display: flex; gap: 2px; height: 16px; }
+  .track span { height: 100%; }
+  .track .f { background: var(--flash); }
+  .track .s { background: var(--send); }
+  .track span:last-child { border-radius: 0 4px 4px 0; }
+  .n { font-size: 13px; text-align: right; }
+  .n b { font-weight: 500; }
+  .n small { color: var(--muted); font-size: 13px; }
+  .pb { list-style: none; padding: 0; }
+  .pb li { display: flex; align-items: center; min-height: 60px; border-top: 1px solid var(--hair); gap: 12px; }
+  .pb li:first-child { border-top: 0; }
+  .pb .l { flex: 1; }
+  .pb .l div:last-child { font-size: 13px; color: var(--muted); }
+  .pb .v { font-size: 17px; font-weight: 600; }
+  .foot { padding: 4px 16px 24px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="bar">You</div>
+  <div class="ctx">… name, grade badge, This week and the DNA stay above, unchanged …</div>
+  <div class="band"></div>
+
+  <section aria-label="Progress">
+    <h2>Grade pyramid</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="false">30 days</button>
+      <button role="tab" aria-selected="true">3 months</button>
+      <button role="tab" aria-selected="false">All time</button>
+    </div>
+    <dl class="stats">
+      <div><dt>Climbs sent</dt><dd>47</dd></div>
+      <div><dt>Flashed</dt><dd>19</dd></div>
+      <div><dt>Hardest</dt><dd>V6</dd></div>
+    </dl>
+    <div class="legend"><span><i style="background:var(--flash)"></i>Flash</span><span><i style="background:var(--send)"></i>Sent after tries</span></div>
+    <ul class="pyr" id="pyr"></ul>
+  </section>
+
+  <div class="band"></div>
+
+  <section aria-label="Personal bests">
+    <h2>Personal bests</h2>
+    <ul class="pb">
+      <li><div class="l"><div>Hardest send</div><div>First V6 · 12 Nov, Silver Street</div></div><div class="v">V6</div></li>
+      <li><div class="l"><div>Hardest flash</div><div>First V4 flash · 3 Nov, Memorial</div></div><div class="v">V4</div></li>
+      <li><div class="l"><div>Most sends in a session</div><div>28 Nov, Silver Street</div></div><div class="v">14</div></li>
+      <li><div class="l"><div>Longest run of weeks climbing</div><div>To 30 Nov · this run: 3 weeks</div></div><div class="v">6 weeks</div></li>
+    </ul>
+  </section>
+  <p class="foot">First sends only; repeats don't count. Ungraded climbs use the climbers' grade.</p>
+</div>
+<script>
+  if (location.hash === '#dark') document.documentElement.classList.add('dark');
+  // [grade, sends after tries, flashes]
+  const rows = [[6,1,0],[5,3,1],[4,7,3],[3,10,5],[2,7,6],[1,0,3],[0,0,1]];
+  const max = Math.max(...rows.map(r => r[1] + r[2]));
+  document.getElementById('pyr').innerHTML = rows.map(([g, s, f]) => {
+    const w = (n) => (n / max) * 100;
+    const segs = [f && `<span class="f" style="width:${w(f)}%"></span>`, s && `<span class="s" style="width:${w(s)}%"></span>`].filter(Boolean).join('');
+    return `<li><span class="g">V${g}</span><span class="track">${segs}</span><span class="n"><b>${s + f}</b></span></li>`;
+  }).join('');
+</script>
+</body>
+</html>

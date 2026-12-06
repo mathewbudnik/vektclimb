@@ -630,6 +630,43 @@ export type SessionClimb = z.infer<typeof SessionClimbSchema>;
 export type PlayerSession = z.infer<typeof SessionSchema>;
 export type Sessions = z.infer<typeof SessionsSchema>;
 
+// ---------- GET /api/me/progress ----------
+
+export const PyramidRowSchema = z.object({ grade: z.number().int(), sends: z.number().int(), flashes: z.number().int() });
+/** `rows` run hardest to V0 with zero rows included ([] when there are no sends); `sends` counts flashes too. */
+export const PyramidSchema = z.object({
+  sends: z.number().int(),
+  flashes: z.number().int(),
+  hardest: z.number().int().nullable(),
+  rows: z.array(PyramidRowSchema),
+});
+/** `previous` is the best before this one was set; null when there was none. `day` is YYYY-MM-DD in the gym's timezone. */
+export const BestSchema = z.object({
+  value: z.number().int(),
+  previous: z.number().int().nullable(),
+  ascentId: z.string(),
+  at: z.number(),
+  gym: z.custom<GymSlug>(isGymSlug),
+  day: z.string(),
+});
+/** `from` and `to` are the first and last Monday of the run, YYYY-MM-DD. */
+export const WeekRunSchema = BestSchema.extend({ from: z.string(), to: z.string() });
+export const ProgressSchema = z.object({
+  pyramid: z.object({ d30: PyramidSchema, d90: PyramidSchema, all: PyramidSchema }),
+  bests: z.object({
+    hardestSend: BestSchema.nullable(),
+    hardestFlash: BestSchema.nullable(),
+    sessionSends: BestSchema.nullable(),
+    weekRun: WeekRunSchema.nullable(),
+  }),
+  currentRun: z.number().int(),
+});
+export type PyramidRow = z.infer<typeof PyramidRowSchema>;
+export type Pyramid = z.infer<typeof PyramidSchema>;
+export type Best = z.infer<typeof BestSchema>;
+export type WeekRun = z.infer<typeof WeekRunSchema>;
+export type Progress = z.infer<typeof ProgressSchema>;
+
 // ---------- GET /api/me/sent ----------
 
 /** The climbs still on one gym's walls that the player has sent at least once. */
