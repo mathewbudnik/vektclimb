@@ -352,7 +352,7 @@ export const LogSendSchema = z.object({
   /** When LOG was pressed (epoch ms). The server clamps future times to now. */
   tappedAt: z.number().int().min(0),
   geo: GeoFixSchema.nullable(),
-  /** Tries counted on the send's climb today, from the tries counter. Absent when the client never counted. */
+  /** Tries counted on the send's climb before its first send, on any day, from the tries counter. Absent when the client never counted. */
   tries: z.number().int().min(0).max(999).optional(),
 });
 
@@ -681,7 +681,7 @@ export const TriesBodySchema = z.object({ delta: z.union([z.literal(1), z.litera
 export type TriesResponse = { tries: number };
 /** PUT /api/climbs/:id/project: mark or unmark a climb as a project. */
 export const ProjectBodySchema = z.object({ on: z.boolean() });
-/** GET /api/me/climbs: today's tries and project flag for each climb the player has touched. */
+/** GET /api/me/climbs: each touched climb's project flag and its tries over all days, counted until the first send (0 once sent). */
 export const MyClimbsSchema = z.object({
   climbs: z.record(z.string(), z.object({ tries: z.number().int(), project: z.boolean() })),
 });
