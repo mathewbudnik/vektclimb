@@ -20,6 +20,7 @@ vektclimb.com runs `main` at `32840be` (worker version `806be61c`).
 | Work | Branch | State |
 |---|---|---|
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
+| Crown the gym, step 1: one holder per wall for every climber (tier only scores the send; tier pills gone) | `claude/crown-the-gym` (worktree `crown-the-gym`) | built and reviewed, not pushed; spec `docs/superpowers/specs/2026-12-05-crown-the-gym-design.md` |
 
 ## Next
 
