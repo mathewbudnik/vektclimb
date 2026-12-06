@@ -16,6 +16,7 @@ import { NameIt } from '../profile/NameIt';
 import { levelSentence, titlesLine } from '../profile/copy';
 import { ClimberDna, DnaView } from '../profile/dna/ClimberDna';
 import { MADE_UP_DNA } from '../profile/dna/fixtures';
+import { ProgressSection } from '../profile/progress/ProgressSection';
 import { useProfile } from '../profile/useProfile';
 import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
@@ -215,6 +216,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
 
       {step >= 2 && (
         <>
+      <div className="lg:col-span-12"><ProgressSection enabled /></div>
       <div className="flex flex-col gap-3 lg:col-span-12">
         <Section title="Your ink">
           <InkPicker current={ink} />

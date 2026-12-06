@@ -1,0 +1,3 @@
+/* Pyramid bar colours: flash is the strong ink, sent-after-tries the light one. */
+[data-progress] { --pyr-flash: #5A00D1; --pyr-send: #B99AFF; }
+html[data-theme="dark"] [data-progress] { --pyr-flash: #9E7BEF; --pyr-send: #6B48CC; }
