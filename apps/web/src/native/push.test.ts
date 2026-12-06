@@ -10,6 +10,7 @@ const { plugin, listeners } = vi.hoisted(() => {
     register: vi.fn(async () => {
       for (const l of listeners.get('registration') ?? []) l({ value: 'ab'.repeat(32) });
     }),
+    unregister: vi.fn(async () => {}),
     addListener: vi.fn(async (event: string, fn: Listener) => {
       listeners.set(event, [...(listeners.get(event) ?? []), fn]);
       return { remove: async () => listeners.set(event, (listeners.get(event) ?? []).filter((l) => l !== fn)) };
@@ -96,18 +97,30 @@ describe('syncNativePush', () => {
 });
 
 describe('releaseNativePush', () => {
-  it('posts the saved token to release and forgets it', async () => {
+  it('posts the saved token to release, forgets it, and stops APNs delivery to this device', async () => {
     await enableNativePush();
     fetch.mockClear();
+    plugin.unregister.mockClear();
     await releaseNativePush();
     expect(posts()).toEqual([['/api/push/native/release', { token: TOKEN }]]);
+    expect(plugin.unregister).toHaveBeenCalledOnce();
     plugin.checkPermissions.mockResolvedValue({ receive: 'granted' });
     expect(await nativePushState()).toBe('ready');
   });
 
+  it('still unregisters when the release post fails, so the next player never gets the last one’s pushes', async () => {
+    await enableNativePush();
+    plugin.unregister.mockClear();
+    fetch.mockResolvedValue(new Response('{}', { status: 500 }));
+    await expect(releaseNativePush()).rejects.toThrow();
+    expect(plugin.unregister).toHaveBeenCalledOnce();
+  });
+
   it('does nothing without a saved token', async () => {
+    plugin.unregister.mockClear();
     await releaseNativePush();
     expect(fetch).not.toHaveBeenCalled();
+    expect(plugin.unregister).not.toHaveBeenCalled();
   });
 });
 

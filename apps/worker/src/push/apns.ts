@@ -18,8 +18,9 @@ export function apnsConfig(env: Env): ApnsEnv | null {
   return { APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY, APNS_TOPIC, APNS_ENV };
 }
 
-// Per isolate, keyed by everything that goes into the token, so a rotated key signs afresh.
-const cache = new Map<string, { jwt: string; at: number }>();
+// Per isolate, keyed by everything that goes into the token, so a rotated key signs afresh. The promise is cached,
+// so sends that start together on a cold isolate share one token (ECDSA signatures differ every time).
+const cache = new Map<string, { jwt: Promise<string>; at: number }>();
 const cacheKey = (c: ApnsEnv) => `${c.APNS_TEAM_ID}|${c.APNS_KEY_ID}|${c.APNS_PRIVATE_KEY}`;
 
 /** The provider token: header {alg: ES256, kid}, claims {iss: team, iat}. Reused for 50 minutes. */
@@ -29,8 +30,9 @@ export async function apnsJwt(env: Env, now: number): Promise<string> {
   const key = cacheKey(config);
   const hit = cache.get(key);
   if (hit && now - hit.at < JWT_REUSE_MS && now >= hit.at) return hit.jwt;
-  const jwt = await signEs256Jwt({ alg: 'ES256', kid: config.APNS_KEY_ID }, { iss: config.APNS_TEAM_ID, iat: Math.floor(now / 1000) }, config.APNS_PRIVATE_KEY);
+  const jwt = signEs256Jwt({ alg: 'ES256', kid: config.APNS_KEY_ID }, { iss: config.APNS_TEAM_ID, iat: Math.floor(now / 1000) }, config.APNS_PRIVATE_KEY);
   cache.set(key, { jwt, at: now });
+  jwt.catch(() => cache.get(key)?.jwt === jwt && cache.delete(key)); // a key that won't import is tried again next time
   return jwt;
 }
 

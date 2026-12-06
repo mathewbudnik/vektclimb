@@ -82,11 +82,18 @@ export async function syncNativePush(): Promise<boolean> {
   }
 }
 
-/** Sign-out, or push switched off: the server forgets this device's token for this player. */
+/**
+ * Sign-out, or push switched off: the server forgets this device's token for this player, and the device
+ * unregisters from APNs, so the last player's pushes stop even if the server never hears the release.
+ */
 export async function releaseNativePush(): Promise<void> {
   const token = savedToken();
   if (!token) return;
   saveToken(null);
+  // First, so a slow or failed post (sign-out gives up after 3 s) can't leave this device getting their pushes.
+  await plugin()
+    .then((push) => push.unregister())
+    .catch(() => {});
   await postNativeRelease(token);
 }
 

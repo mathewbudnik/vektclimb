@@ -124,6 +124,14 @@ describe('apnsJwt', () => {
     expect(ok).toBe(true);
   });
 
+  it('signs once when several sends start together on a cold isolate', async () => {
+    const { pem } = await testKey();
+    await withApns(f.env, pem);
+    const [one, two, three] = await Promise.all([apnsJwt(f.env, NOW), apnsJwt(f.env, NOW), apnsJwt(f.env, NOW)]);
+    expect(two).toBe(one);
+    expect(three).toBe(one);
+  });
+
   it('is reused for 50 minutes, then signed again', async () => {
     const { pem } = await testKey();
     await withApns(f.env, pem);
