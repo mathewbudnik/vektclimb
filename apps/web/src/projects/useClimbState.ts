@@ -74,7 +74,10 @@ export function useTry(gym: GymSlug) {
       (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta })).json(),
     onMutate: ({ climbId, delta }) => w.apply(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries + delta) })),
     onError: (_e, { climbId, delta }, ctx) => w.undo(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries - delta) }), ctx),
-    onSettled: () => w.settle(),
+    onSettled: () => {
+      w.settle();
+      void w.qc.invalidateQueries({ queryKey: PROJECTS_KEY });
+    },
   });
 }
 
