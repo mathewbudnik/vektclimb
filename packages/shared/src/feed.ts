@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { REACTION_KINDS, type ReactionKind } from './api';
+import { LOG_REASONS, REACTION_KINDS, type ReactionKind } from './api';
 import { isGymSlug, type GymSlug } from './gyms';
 import { InkIdSchema } from './inks';
 
@@ -203,3 +203,53 @@ export type Following = z.infer<typeof FollowingSchema>;
 
 export const SessionPrivacyListSchema = z.object({ private: z.array(z.string()) });
 export type SessionPrivacyList = z.infer<typeof SessionPrivacyListSchema>;
+
+// ---------- session page ----------
+
+/** The most characters one comment on a session may hold. */
+export const COMMENT_MAX = 500;
+
+export const CommentBodySchema = z.object({ body: z.string().trim().min(1).max(COMMENT_MAX) });
+export type CommentBody = z.infer<typeof CommentBodySchema>;
+
+export const SessionCommentSchema = z.object({
+  id: z.string(),
+  author: FeedPersonSchema,
+  body: z.string(),
+  at: z.number(),
+  own: z.boolean(),
+});
+export type SessionComment = z.infer<typeof SessionCommentSchema>;
+
+export const SessionDetailSchema = z.object({
+  id: z.string(),
+  person: FeedPersonSchema,
+  own: z.boolean(),
+  private: z.boolean(),
+  gym: GymSchema,
+  day: z.string(),
+  startAt: z.number(),
+  /** From the gym check-in (first to last seen that day); null with no check-in or under 10 minutes. */
+  minutes: z.number().nullable(),
+  sends: z.number(),
+  flashes: z.number(),
+  hardest: z.string().nullable(),
+  piecesTaken: z.array(z.string()),
+  pieceNames: z.array(z.string()),
+  climbs: z.array(
+    z.object({
+      ascentId: z.string(),
+      at: z.number(),
+      grade: z.string(),
+      hold: z.string(),
+      holdHex: z.string().nullable(),
+      wall: z.string(),
+      flash: z.boolean(),
+      scored: z.boolean(),
+      reason: z.enum(LOG_REASONS).nullable(),
+    }),
+  ),
+  reactions: ReactionTallySchema,
+  comments: z.array(SessionCommentSchema),
+});
+export type SessionDetail = z.infer<typeof SessionDetailSchema>;

@@ -13,9 +13,9 @@ const MAX_GRADES = 8;
 
 export type FeedWindow = { since: number; now: number };
 
-const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
+export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
   a.hold_until AS holdUntil, a.reason, c.grade_label AS label, c.hold_color AS color, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz, 0 AS xp`;
-const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
+export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
   JOIN players p ON p.id = a.user_id`;
 // Characters and deleted accounts never post; unscored sends never show. Held sends are dropped by groupSessions until the hold ends.
 const SEND_WHERE = 'a.counts_for_territory = 1 AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?';
@@ -59,6 +59,15 @@ async function piecesBySession(db: D1Database, authors: string[], w: FeedWindow)
     out.set(k, units);
   }
   return out;
+}
+
+/** The wall ids (and their names) one climber became the holder of on one gym-local day, oldest first. */
+export async function piecesOnDay(db: D1Database, userId: string, gym: string, day: string, now: number): Promise<{ ids: string[]; names: string[] }> {
+  const since = Date.parse(`${day}T00:00:00Z`);
+  const pieces = (await piecesBySession(db, [userId], { since, now })).get(key(userId, gym, day)) ?? [];
+  const units = pieces.length > 0 ? await allUnitNames(db) : new Map<string, string>();
+  const ids = pieces.filter((u) => units.has(u));
+  return { ids, names: ids.map((u) => units.get(u)!) };
 }
 
 /** FA names each climber gave, per session key. A name under an unresolved hold shows to its namer only (as routes/crew.ts). */

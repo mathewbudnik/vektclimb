@@ -567,6 +567,24 @@ export const sessionPrivacy = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.gymSlug, t.day] })],
 );
 
+/** A comment on one climber's session (owner, gym slug, gym-local day). */
+export const sessionComments = sqliteTable(
+  'session_comments',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    day: text('day').notNull(),
+    authorId: text('author_id').notNull(),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('session_comments_session_idx').on(t.ownerId, t.gymSlug, t.day, t.createdAt),
+    index('session_comments_author_idx').on(t.authorId, t.createdAt),
+  ],
+);
+
 // ---------- safety ----------
 
 export const blocks = sqliteTable(
