@@ -114,6 +114,30 @@ describe('native shim fetch', () => {
     expect(req.headers.get('authorization')).toBe('Bearer tok');
     expect(await req.text()).toBe('{"a":1}');
   });
+
+  it('keeps a Request method and body when init is also passed', async () => {
+    const { shim, calls } = setup({ token: 'tok' });
+    await shim.fetch(new Request('capacitor://localhost/api/log', { method: 'POST', body: 'hi' }), {
+      signal: new AbortController().signal,
+    });
+    const req = calls[0]!.input as Request;
+    expect(req.url).toBe('https://vektclimb.com/api/log');
+    expect(req.method).toBe('POST');
+    expect(await req.text()).toBe('hi');
+    expect(req.headers.get('authorization')).toBe('Bearer tok');
+  });
+
+  it('ends cleared when sign-out responds with set-auth-token', async () => {
+    const { shim, token } = setup({ token: 'tok', headers: { 'set-auth-token': 'again' } });
+    await shim.fetch('/api/auth/sign-out', { method: 'POST' });
+    expect(token.value).toBeNull();
+  });
+
+  it('drops token on 401 from /api/me with a Request input', async () => {
+    const { shim, token } = setup({ token: 'tok', status: 401 });
+    await shim.fetch(new Request('capacitor://localhost/api/me'));
+    expect(token.value).toBeNull();
+  });
 });
 
 describe('native shim WebSocket', () => {

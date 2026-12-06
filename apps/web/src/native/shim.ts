@@ -52,9 +52,16 @@ export function installShim(opts: ShimOpts): { fetch: typeof fetch; WebSocket: t
     if (tok && !headers.has('authorization')) headers.set('authorization', `Bearer ${tok}`);
 
     let res: Response;
-    if (isReq && init === undefined) {
-      const body = method === 'GET' || method === 'HEAD' ? undefined : await input.clone().arrayBuffer();
-      res = await opts.fetch(new Request(url, { method, headers, body, credentials: 'omit', signal: input.signal }));
+    if (isReq) {
+      const body =
+        init?.body !== undefined
+          ? init.body
+          : method === 'GET' || method === 'HEAD'
+            ? undefined
+            : await input.clone().arrayBuffer();
+      res = await opts.fetch(
+        new Request(url, { method, headers, body, credentials: 'omit', signal: init?.signal ?? input.signal }),
+      );
     } else {
       res = await opts.fetch(url, { ...init, headers, credentials: 'omit' });
     }
