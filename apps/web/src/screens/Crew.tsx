@@ -332,7 +332,7 @@ function CrewQuest({ walls, tiers }: { walls: number; tiers: number }) {
       </p>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-hair">
         <div
-          className="h-full rounded-full bg-indigo transition-[width] duration-300"
+          className="h-full rounded-full bg-bar transition-[width] duration-300"
           style={{ width: `${pct}%` }}
         />
       </div>

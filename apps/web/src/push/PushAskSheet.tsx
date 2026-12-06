@@ -59,7 +59,7 @@ export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }
               type="button"
               onClick={onTurnOn}
               disabled={busy}
-              className="vekt-press mt-5 h-14 w-full rounded-2xl bg-indigo text-[17px] font-bold text-white shadow-[0_4px_0_0_#4B00AD] active:translate-y-1 active:shadow-none disabled:opacity-60"
+              className="vekt-cta mt-5 min-h-12 w-full text-[17px]"
             >
               Turn on
             </button>
@@ -75,7 +75,7 @@ export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }
             <button
               type="button"
               onClick={onNotNow}
-              className="vekt-press mt-5 h-14 w-full rounded-2xl bg-indigo text-[17px] font-bold text-white shadow-[0_4px_0_0_#4B00AD] active:translate-y-1 active:shadow-none"
+              className="vekt-cta mt-5 min-h-12 w-full text-[17px]"
             >
               Got it
             </button>

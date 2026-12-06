@@ -11,10 +11,10 @@ test('system follows the phone', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-  expect(await bodyBg(page)).toBe('rgb(23, 19, 38)');
+  expect(await bodyBg(page)).toBe('rgb(18, 18, 20)');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(html(page)).toHaveAttribute('data-theme', 'light');
-  expect(await bodyBg(page)).toBe('rgb(221, 212, 255)');
+  expect(await bodyBg(page)).toBe('rgb(255, 255, 255)');
 });
 
 test('no flash: the inline script sets the theme before any app code runs', async ({ page }) => {
@@ -23,8 +23,8 @@ test('no flash: the inline script sets the theme before any app code runs', asyn
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#171326');
-  expect(await bodyBg(page)).toBe('rgb(23, 19, 38)');
+  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#121214');
+  expect(await bodyBg(page)).toBe('rgb(18, 18, 20)');
 });
 
 test('a saved choice beats the phone and survives reload', async ({ page }) => {
@@ -47,8 +47,8 @@ test('theme-color matches the canvas', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-  expect(await color()).toBe('#171326');
+  expect(await color()).toBe('#121214');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(html(page)).toHaveAttribute('data-theme', 'light');
-  expect(await color()).toBe('#DDD4FF');
+  expect(await color()).toBe('#FFFFFF');
 });

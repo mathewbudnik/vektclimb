@@ -34,7 +34,7 @@ const mix = (hex: string, to: number, t: number) =>
 /** The theme on `<html>` right now, read when the ink is asked for, not at import. */
 const currentTheme = (): ThemeName => (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
-/** An ink as body text on a theme's canvas and tile: the ink itself when it clears 4.5:1 on both, else darkened (light) or lightened (dark) until it does (Sunflower and Aqua on periwinkle, indigo on aubergine). `bg` is a canvas hex; its tile comes with it. */
+/** An ink as body text on a theme's canvas and tile: the ink itself when it clears 4.5:1 on both, else darkened (light) or lightened (dark) until it does (Sunflower and Aqua on the white page, indigo on the near-black one). `bg` is a canvas hex; its tile comes with it. */
 export function readableInk(hex: string, bg: string = PALETTE[currentTheme()].bg): string {
   const theme: ThemeName = bg.toUpperCase() === PALETTE.dark.bg ? 'dark' : 'light';
   const surfaces = [bg, PALETTE[theme].tile];
