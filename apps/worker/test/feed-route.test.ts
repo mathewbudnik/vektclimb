@@ -380,6 +380,15 @@ describe('feed route', () => {
     // A block either way drops Cy's comment.
     expect((await call('POST', '/api/blocks', { userId: c.id }, a.cookie)).status).toBe(200);
     expect(await counts()).toEqual({ [bs]: 1, [ds]: 1 });
+    // A held comment drops out for everyone but its author; a deleted author's comment drops out too.
+    const e = await player('Ed');
+    const g = await player('Gus');
+    for (const by of [e, g]) expect((await post(by, b)).status).toBe(201);
+    expect(await counts()).toEqual({ [bs]: 3, [ds]: 1 });
+    const idOf = (who: P) => (f.db.prepare('select id from session_comments where author_id = ? and owner_id = ?').get(who.id, b.id) as { id: string }).id;
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('comment', '${idOf(e)}', ${NOW}), ('comment', '${idOf(a)}', ${NOW})`);
+    f.db.exec(`update players set deleted_at = ${NOW} where id = '${g.id}'`);
+    expect(await counts()).toEqual({ [bs]: 1, [ds]: 1 }); // Ada's own held comment still counts for her
     // Di's session goes private: Di sees it marked private with no count.
     expect((await call('PUT', `/api/sessions/sst/${TODAY}/privacy`, { private: true }, d.cookie)).status).toBe(200);
     const own = (await sessions(d)).find((s) => s.id === ds)!;
