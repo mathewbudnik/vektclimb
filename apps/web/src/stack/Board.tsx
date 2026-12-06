@@ -142,7 +142,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
 
   return (
     <div data-board>
-      <div className="flex items-center gap-3 px-4 pt-3.5 pb-1">
+      <div className="flex items-center gap-3 px-4 pt-3.5 pb-1 [@media(max-height:700px)]:pt-2">
         <button type="button" data-divisions-open aria-haspopup="dialog" aria-label="All divisions" onClick={onDivisions} className="vekt-press grid size-11 shrink-0 place-items-center">
           <DivisionCrest floor={head.floor} size={44} animated={false} />
         </button>
@@ -157,7 +157,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
       </div>
 
       {current && (
-        <div className="grid grid-cols-3 px-4 pt-4 pb-1.5">
+        <div className="grid grid-cols-3 px-4 pt-4 pb-1.5 [@media(max-height:700px)]:pt-2.5">
           {myCurrent ? (
             <>
               <Stat label="Your rank" value={ordinal(myCurrent.rank)} />
@@ -171,7 +171,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
       )}
 
       {!current ? null : signedOut ? (
-        <div data-join className="px-4 pt-2.5 pb-4.5">
+        <div data-join className="px-4 pt-2.5 pb-4.5 [@media(max-height:700px)]:pb-3">
           <p className="mb-3.5 text-[14px] text-fg-muted">Every send scores XP. Climb this week to join the {focusName} League.</p>
           <Link to="/onboarding" className="vekt-cta w-full">
             Sign in to join
@@ -179,7 +179,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
         </div>
       ) : (
         goal && (
-          <div data-goal className="px-4 pt-2.5 pb-4.5">
+          <div data-goal className="px-4 pt-2.5 pb-4.5 [@media(max-height:700px)]:pb-3">
             <div className="flex justify-between gap-3 text-[14px]">
               <span className="min-w-0 truncate font-semibold">{goal.lead}</span>
               {goal.aside && <span className="shrink-0 truncate text-fg-muted">{goal.aside}</span>}
@@ -225,7 +225,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
         {n === 0 && <p className="pt-3 text-[15px] text-fg-muted">{week === 'last' ? `Nobody played ${name} last week` : `Nobody on ${name} yet this week`}</p>}
       </div>
 
-      {n > 0 && <h3 className="px-4 pt-4 pb-1.5 text-[15px] font-semibold">{`${n === 1 ? '1 climber' : `${n} climbers`}${elsewhere ? ` in ${name}` : ''}`}</h3>}
+      {n > 0 && <h3 className="px-4 pt-4 pb-1.5 [@media(max-height:700px)]:pt-3 text-[15px] font-semibold">{`${n === 1 ? '1 climber' : `${n} climbers`}${elsewhere ? ` in ${name}` : ''}`}</h3>}
 
       <ol>
         {rows.map((r) => {
