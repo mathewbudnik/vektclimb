@@ -5,7 +5,7 @@ Last updated: 2026-12-06.
 
 ## Live now
 
-vektclimb.com runs `main` at `acddaea` (worker version `6ff652cc`).
+vektclimb.com runs `main` at `16c9f4f` (worker version `05a0c099`).
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
@@ -14,6 +14,7 @@ vektclimb.com runs `main` at `acddaea` (worker version `6ff652cc`).
 - **Pad floors:** Silver Street and Memorial City draw their traced pads (imported to D1 on 2026-12-05). Pads are data in `gyms.pads_json`, not code: a deploy doesn't change them.
 - **Memorial's 45 walls:** the two plain walls Plastic leaves out (Right 45 to Left Wing, Left 45 to Right Cave) draw as parts of the 45s (`walls.parts_json`, imported 2026-12-05).
 - **Crew Map badges:** each section's badge stays on its own pad or floor, tested against the real wall shapes.
+- **App icon:** the white 3D launch tick (a V that is also a tick and an arrow) on indigo, with a flat favicon for browser tabs. Sources are the SVGs in `apps/web/public/icons/`; `node tools/render-icons.mjs` re-renders the PNGs. Phones that already added VEKT keep the old icon until it's re-added.
 - **Crown the gym, step 1:** every wall has one holder, and all climbers race for it on one map (tier only scores the send; tier pills gone). Spec `docs/superpowers/specs/2026-12-05-crown-the-gym-design.md`.
 
 ## In progress
@@ -21,7 +22,6 @@ vektclimb.com runs `main` at `acddaea` (worker version `6ff652cc`).
 | Work | Branch | State |
 |---|---|---|
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
-| New app icon: white 3D launch tick on indigo (light), on aubergine (dark); favicon, PNGs and manifest colours | `claude/app-icon` (worktree `app-icon`) | Committed, checked in the dev app; not pushed |
 
 ## Next
 
