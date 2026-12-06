@@ -31,8 +31,20 @@ const toError = (code: number, message: string): GeolocationPositionError =>
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String((e as { message?: unknown })?.message ?? e));
 
+// The iOS plugin rejects with a stable `code`; message text is only the fallback.
+const CODE_TO_GEO: Record<string, number> = {
+  'OS-PLUG-GLOC-0003': PERMISSION_DENIED,
+  'OS-PLUG-GLOC-0008': PERMISSION_DENIED,
+  'OS-PLUG-GLOC-0010': TIMEOUT,
+  'OS-PLUG-GLOC-0007': POSITION_UNAVAILABLE,
+};
+
 const classify = (e: unknown): GeolocationPositionError => {
   const message = errorMessage(e);
+  const pluginCode = (e as { code?: unknown } | null)?.code;
+  const mapped = typeof pluginCode === 'string' ? CODE_TO_GEO[pluginCode] : undefined;
+  if (mapped) return toError(mapped, message);
+  if (typeof pluginCode === 'string' && pluginCode.startsWith('OS-PLUG-GLOC-')) return toError(POSITION_UNAVAILABLE, message);
   if (/timeout|timed out/i.test(message)) return toError(TIMEOUT, message);
   if (/denied|not authorized|permission/i.test(message)) return toError(PERMISSION_DENIED, message);
   return toError(POSITION_UNAVAILABLE, message);
@@ -80,6 +92,8 @@ export function makeNativeGeolocation(plugin: GeoPlugin): {
     void (async () => {
       try {
         if (!(await ensurePermission())) {
+          watches.delete(id);
+          cleared.delete(id);
           error?.(toError(PERMISSION_DENIED, 'User denied Geolocation'));
           return;
         }
@@ -93,6 +107,8 @@ export function makeNativeGeolocation(plugin: GeoPlugin): {
         if (cleared.delete(id)) void plugin.clearWatch({ id: callbackId }).catch(() => {});
         else watches.set(id, callbackId);
       } catch (e) {
+        watches.delete(id);
+        cleared.delete(id);
         error?.(classify(e));
       }
     })();

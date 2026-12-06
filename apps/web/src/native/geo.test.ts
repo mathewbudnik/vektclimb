@@ -130,3 +130,56 @@ describe('watchPosition / clearWatch', () => {
     await vi.waitFor(() => expect(plugin.clearWatch).toHaveBeenCalledWith({ id: 'cb-1' }));
   });
 });
+
+const coded = (code: string, message = 'x') => Object.assign(new Error(message), { code });
+
+describe('error classification', () => {
+  it.each([
+    ['OS-PLUG-GLOC-0003', 'anything', 1],
+    ['OS-PLUG-GLOC-0008', 'Application use was restricted.', 1],
+    ['OS-PLUG-GLOC-0010', 'whatever', 3],
+    ['OS-PLUG-GLOC-0007', 'Location services are not enabled.', 2],
+    ['OS-PLUG-GLOC-0002', 'denied timeout', 2],
+  ])('plugin code %s wins over the message (%s) -> %i', async (code, message, expected) => {
+    const { plugin } = fake('granted', { getCurrentPosition: vi.fn(async () => Promise.reject(coded(code, message))) });
+    expect((await getPos(makeNativeGeolocation(plugin))).err?.code).toBe(expected);
+  });
+
+  it('falls back to message text when there is no plugin code', async () => {
+    const denied = fake('granted', { getCurrentPosition: vi.fn(async () => Promise.reject(new Error('Permission denied'))) });
+    expect((await getPos(makeNativeGeolocation(denied.plugin))).err?.code).toBe(1);
+    const slow = fake('granted', { getCurrentPosition: vi.fn(async () => Promise.reject(new Error('Could not obtain location in time. Try with a higher timeout.'))) });
+    expect((await getPos(makeNativeGeolocation(slow.plugin))).err?.code).toBe(3);
+  });
+});
+
+describe('independent watches', () => {
+  it('an error on one watch leaves the other mapped and clearable', async () => {
+    let n = 0;
+    const cbs: Array<(p: unknown, e?: unknown) => void> = [];
+    const { plugin } = fake('granted', {
+      watchPosition: vi.fn(async (_o, cb) => {
+        cbs.push(cb as never);
+        return `cb-${++n}`;
+      }) as never,
+    });
+    const g = makeNativeGeolocation(plugin);
+    const okA = vi.fn();
+    const errA = vi.fn();
+    const okB = vi.fn();
+    const errB = vi.fn();
+    const a = g.geolocation.watchPosition(okA, errA);
+    const b = g.geolocation.watchPosition(okB, errB);
+    await vi.waitFor(() => expect(cbs).toHaveLength(2));
+    cbs[0]!(null, coded('OS-PLUG-GLOC-0010'));
+    expect(errA).toHaveBeenCalledWith(expect.objectContaining({ code: 3 }));
+    expect(errB).not.toHaveBeenCalled();
+    cbs[1]!(POS);
+    expect(okB).toHaveBeenCalledTimes(1);
+    g.geolocation.clearWatch(b);
+    await vi.waitFor(() => expect(plugin.clearWatch).toHaveBeenCalledWith({ id: 'cb-2' }));
+    expect(plugin.clearWatch).not.toHaveBeenCalledWith({ id: 'cb-1' });
+    g.geolocation.clearWatch(a);
+    await vi.waitFor(() => expect(plugin.clearWatch).toHaveBeenCalledWith({ id: 'cb-1' }));
+  });
+});

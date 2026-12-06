@@ -140,8 +140,9 @@ export async function installNativeShim(): Promise<void> {
     const geo = makeNativeGeolocation(Geolocation);
     Object.defineProperty(navigator, 'geolocation', { value: geo.geolocation, configurable: true });
     queryGeolocation = geo.queryGeolocation;
-  } catch {
+  } catch (e) {
     // keep the WebView's geolocation if the plugin can't load
+    console.warn('[native] geolocation plugin unavailable; using the WebView geolocation', e);
   }
   installPermissionsPolyfill(queryGeolocation);
   installNativeFeel();
