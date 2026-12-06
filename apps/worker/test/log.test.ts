@@ -960,6 +960,17 @@ describe('tries are frozen on the send', () => {
     expect(ascent(again.clientId)).toMatchObject({ is_repeat: 1, tries_before: null });
   });
 
+  it('only the first send carries tries, even when that send did not count', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'ung', 5);
+    const first = send('ung');
+    expect((await log(cookie, [first])).accepted[0]).toMatchObject({ countsForTerritory: false, sentOnTry: 6 });
+    const second = send('ung', { tries: 5 });
+    const body = await log(cookie, [second]);
+    expect(body.accepted[0]!.sentOnTry).toBeNull();
+    expect(ascent(second.clientId)).toMatchObject({ tries_before: null });
+  });
+
   it('replay keeps sentOnTry', async () => {
     const { cookie, id } = await player();
     addTries(id, 'v1', 5);

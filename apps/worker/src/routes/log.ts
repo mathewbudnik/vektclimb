@@ -334,8 +334,10 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     const counts = reason === null || reason === 'held';
     const holdUntil = reason === 'held' ? now + cfg.outlier.holdHours * HOUR_MS : null;
 
-    // Tries are frozen on the send: the larger of what the client counted and the server's sum. Any try makes it no flash.
-    const tries = isRepeat ? null : Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id));
+    // Tries are frozen on the climb's first send (counting or not, the same "sent" the tries routes use): the larger
+    // of what the client counted and the server's sum. Any try makes it no flash. Later sends carry no count.
+    const firstSend = !isRepeat && !xpGiven.has(climb.id);
+    const tries = firstSend ? Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id)) : null;
     const isFlash = s.isFlash && !tries;
 
     const id = crypto.randomUUID();
