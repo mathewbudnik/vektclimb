@@ -44,7 +44,7 @@ export function decideSends(args: {
   active: Partial<Record<Tier, number>>;
   /** Points of one at-tier send (cfg.points.atTier). */
   sendPoints: number;
-  /** Per layer key, when its real holder last sent there. A missing key counts as just now. */
+  /** Per layer key (the wall id), when its real holder last sent there. A missing key counts as just now. */
   holderSentAt: Record<string, number>;
 }): CharPick[] {
   const { roster, walls, climbs, now, active, sendPoints } = args;
@@ -66,12 +66,12 @@ export function decideSends(args: {
     const rest = walls.filter((w) => w.named !== ch.home);
 
     const open = (w: CharWall) => {
-      const l = layers.get(`${w.id}:${ch.tier}`);
+      const l = layers.get(w.id);
       return !l?.holder && onPiece(w.id) < MAX_SENDS_PER_PIECE;
     };
     const left = (w: CharWall) => {
-      const l = layers.get(`${w.id}:${ch.tier}`);
-      return !!l?.holder && !isCharacterId(l.holder) && leftAlone(`${w.id}:${ch.tier}`) && onPiece(w.id) < MAX_SENDS_PER_PIECE && (onPiece(w.id) + 1) * sendPoints > l.live;
+      const l = layers.get(w.id);
+      return !!l?.holder && !isCharacterId(l.holder) && leftAlone(w.id) && onPiece(w.id) < MAX_SENDS_PER_PIECE && (onPiece(w.id) + 1) * sendPoints > l.live;
     };
     const target = [home, rest].flatMap((group) => [group.find((w) => open(w) && climbFor(w.id)), group.find((w) => left(w) && climbFor(w.id))]).find(Boolean);
     if (!target) continue;
@@ -79,7 +79,7 @@ export function decideSends(args: {
     const climb = climbFor(target.id)!;
     const n = onPiece(target.id);
     sends.push({ characterId: ch.id, wallId: target.id, setId: climb.setId, climbId: climb.id, tier: ch.tier, effectiveAt: now, live: true });
-    layers.set(`${target.id}:${ch.tier}`, { holder: ch.id, live: (n + 1) * sendPoints });
+    layers.set(target.id, { holder: ch.id, live: (n + 1) * sendPoints });
     picks.push({ characterId: ch.id, climb });
   }
   return picks;
@@ -143,7 +143,7 @@ async function runGym(env: Env, gym: { id: string; slug: string }, roster: GameC
     sendPoints: cfg.points.atTier,
     holderSentAt: Object.fromEntries(
       state.layers.flatMap((l) => {
-        const at = lastRows.results.find((r) => r.wall_id === l.unit && r.tier === l.tier && r.user_id === l.holder?.userId)?.at;
+        const at = lastRows.results.find((r) => r.wall_id === l.key && r.user_id === l.holder?.userId)?.at;
         return at === undefined ? [] : [[l.key, at]];
       }),
     ),

@@ -21,7 +21,7 @@ const ORIGIN = 'http://localhost';
 // ---------- the rulebook ----------
 
 const layer = (wall: string, tier: Tier, holder: string | null, live = 0): LayerStateDTO => ({
-  key: `${wall}:${tier}`, unit: wall, unitKind: 'wall', tier, heldPct: 1, contested: false, fading: false,
+  key: wall, unit: wall, unitKind: 'wall', heldPct: 1, contested: false, fading: false,
   holder: holder ? { userId: holder, displayName: holder } : null,
   standings: holder ? [{ userId: holder, displayName: holder, live }] : [],
 });
@@ -40,7 +40,7 @@ const base = {
   holderSentAt: {} as Record<string, number>,
 };
 /** The real holder of w2 last sent there eight days ago: left alone. */
-const left = { 'w2:BASE': T0 - 8 * DAY };
+const left = { 'w2': T0 - 8 * DAY };
 const sent = (wall: string, climbId: string, at = T0 - 30 * HOUR, who = 'char-x-1'): CharSend => ({
   characterId: who, wallId: wall, setId: `set-${wall}`, climbId, tier: 'BASE', effectiveAt: at, live: true,
 });
@@ -69,8 +69,8 @@ describe('decideSends', () => {
   it('a holder who sent on the piece within a week keeps it, however few points they have', () => {
     const c = [climb('c2', 'w2')];
     expect(LEFT_ALONE_MS).toBe(7 * DAY);
-    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], holderSentAt: { 'w2:BASE': T0 - 7 * DAY + 1 }, climbs: c })).toEqual([]);
-    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], holderSentAt: { 'w2:BASE': T0 - 7 * DAY }, climbs: c })).toEqual(['w2']);
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], holderSentAt: { 'w2': T0 - 7 * DAY + 1 }, climbs: c })).toEqual([]);
+    expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], holderSentAt: { 'w2': T0 - 7 * DAY }, climbs: c })).toEqual(['w2']);
     expect(wallsPicked({ layers: [layer('w2', 'BASE', 'real', 50)], climbs: c })).toEqual([]); // no record of the holder's send: left as it is
   });
 
@@ -106,6 +106,12 @@ describe('decideSends', () => {
     expect(MAX_PIECES).toBe(4);
     expect(wallsPicked({ layers: held })).toEqual([]);
     expect(wallsPicked({ layers: held.slice(0, 3) })).toEqual(['w2']);
+  });
+
+  it('a character holds at most MAX_PIECES walls in total, across tiers', () => {
+    const held = ['a', 'b', 'c', 'd'].map((w) => layer(w, 'BASE', 'char-x-1', 100));
+    expect(wallsPicked({ layers: held, climbs: [climb('c2', 'w2'), climb('ca', 'a', 'CORE')] })).toEqual([]); // a fifth wall: none, in any tier
+    expect(wallsPicked({ layers: held.slice(0, 3), climbs: [climb('c2', 'w2')] })).toEqual(['w2']);
   });
 
   it("a tier's characters sit out when 8 real players were active in it, and only that tier", () => {
@@ -178,7 +184,7 @@ async function realSend(user: string, wall: string, climbId: string, at = Date.n
   ]);
 }
 
-const layerOf = async (wall: string, tier = 'BASE') => (await r.getState()).layers.find((l) => l.key === `w-${wall}:${tier}`);
+const layerOf = async (wall: string, tier = 'BASE') => (await r.getState()).layers.find((l) => l.key === `w-${wall}`);
 const charSends = () => db.prepare('select character_id, wall_id, climb_id, effective_at from character_sends order by effective_at, rowid').all() as Array<{ character_id: string; wall_id: string; climb_id: string; effective_at: number }>;
 /** The room's 15 minute alarm (a fresh score), then the cron's job. */
 const tick = async (at: number) => {
@@ -388,7 +394,7 @@ describe('a climber against a game character, through the real routes', () => {
 
     // The public state: the climber holds it, and the character below them is still labelled.
     const state = (await (await call('GET', '/api/gyms/sst/state')).json()) as { layers: LayerStateDTO[] };
-    const arch = state.layers.find((l) => l.key === 'w-Arch:BASE')!;
+    const arch = state.layers.find((l) => l.key === 'w-Arch')!;
     expect(arch.holder!.userId).toBe(me);
     expect(arch.standings.find((x) => x.userId === 'char-sst-base-1')).toMatchObject({ displayName: 'Pebble', character: true, live: 100 });
     // A character has nothing to be told and nothing to be paid.
