@@ -54,3 +54,26 @@ export function reachLine(r: Reach): string {
       return r.up > 0 ? `Top ${r.up} go up to ${r.next}` : `${r.next} is next`;
   }
 }
+
+export type Goal = { lead: string; aside: string | null; bar: number | null };
+
+/** The goal line under the stats: what to do next, the rule beside it, and how full the bar is (null = no bar). */
+export function goalLine(r: Reach, up: number, mineXp: number): Goal {
+  switch (r.kind) {
+    case 'top':
+      return { lead: 'Top division', aside: null, bar: null };
+    case 'xp':
+      return { lead: `${r.xp} XP to ${r.next}`, aside: up > 0 ? `Top ${up} move up` : null, bar: mineXp / (mineXp + r.xp) };
+    case 'in':
+      return { lead: `In the top ${r.up} · hold it to reach ${r.next}`, aside: null, bar: 1 };
+    case 'rule':
+      return { lead: r.up > 0 ? `Top ${r.up} move up to ${r.next}` : `${r.next} is next`, aside: null, bar: null };
+  }
+}
+
+/** 1st, 2nd, 3rd, 4th, 11th, 21st. */
+export function ordinal(n: number): string {
+  const tail = n % 100;
+  if (tail >= 11 && tail <= 13) return `${n}th`;
+  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}

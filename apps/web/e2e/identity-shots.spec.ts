@@ -70,7 +70,7 @@ for (const theme of ['light', 'dark'] as const) {
     await serve(page, theme);
     await page.route('**/api/gyms/sst/league?*', (r) => r.fulfill(json(board({ rows: rows(12, 6), me: { floor: 2, maxFloor: 3, rank: 6 } }))));
     await page.goto('/stack');
-    await page.locator('[data-league-card]').waitFor();
+    await page.locator('[data-divisions-open]').waitFor();
     await shot(page, `divisions-${theme}`);
     test.info().annotations.push({ type: 'errors', description: JSON.stringify(errors) });
   });
@@ -93,7 +93,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-// Divisions: the board and the ladder sheet (phone) / stack (desktop), on a few floors.
+// Divisions: the board, the all-divisions sheet, and (desktop) the stack beside it, on a few floors.
 for (const theme of ['light', 'dark'] as const) {
   test(`ladder ${theme}`, async ({ page }) => {
     const errors = errorsOf(page);
@@ -104,16 +104,25 @@ for (const theme of ['light', 'dark'] as const) {
       return r.fulfill(json(board({ floor, rows: rows(12, floor === 4 ? 6 : null), me: { floor: 4, maxFloor: 5, rank: 6 }, tierCounts: [41, 36, 30, 24, 18, 12, 7, 4, 1] })));
     });
     await page.goto('/stack');
-    await page.locator('[data-league-card]').waitFor();
+    await page.locator('[data-divisions-open]').waitFor();
+    await page.locator('[data-board] [data-row]').first().waitFor();
     await shot(page, `ladder-board-${theme}`);
     const wide = page.viewportSize()!.width >= 1024;
-    if (!wide) await page.locator('[data-see-ladder]').click();
-    await page.locator('[data-map-layer] [data-map]').waitFor({ state: 'attached' });
-    await page.waitForTimeout(900);
-    await shot(page, `ladder-open-${theme}`);
-    await page.locator('[data-plane="7"]').click();
-    await page.waitForTimeout(1100);
-    await shot(page, `ladder-terranova-${theme}`);
+    if (wide) {
+      await page.locator('[data-map-layer] [data-map]').waitFor({ state: 'attached' });
+      await page.waitForTimeout(900);
+      await shot(page, `ladder-open-${theme}`);
+      await page.locator('[data-plane="7"]').click();
+      await page.waitForTimeout(1100);
+      await shot(page, `ladder-terranova-${theme}`);
+    } else {
+      await page.locator('[data-divisions-open]').click();
+      await page.locator('[data-divisions-sheet]').waitFor();
+      await shot(page, `ladder-open-${theme}`);
+      await page.locator('[data-division-row="7"]').click();
+      await page.getByRole('heading', { name: 'Terranova League', exact: true }).waitFor();
+      await shot(page, `ladder-terranova-${theme}`);
+    }
     expect(errors).toEqual([]);
   });
 }
