@@ -1,6 +1,7 @@
 import { HIDDEN_GREY, TIERS, gymInfo, holdName, isCharacterId, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
 import { Link } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useDomTheme } from '../design/useDomTheme';
@@ -30,6 +31,11 @@ import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
 import { twinNumbers } from './twins';
 import { useRecaps } from './useRecaps';
+import { MY_CLIMBS_KEY, useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
+import { PROJECTS_KEY } from '../projects/useProjects';
+import { rowMeta } from '../projects/copy';
+import { TryStrip } from '../projects/TryStrip';
+import { useSent } from '../sent/useSent';
 
 export const PANEL_W = 440;
 export const SHEET_FRAC = 0.62;
@@ -342,6 +348,9 @@ function notices(r: LogResult): { code: string; text: string }[] {
 
 const ACTION_TEXT: Record<ChipState, string> = { idle: 'Log', sent: 'Sent', flash: 'Flash' };
 
+/** A chip's next state. Flash means first try, so once a climb has tries it cycles Log and Sent only. */
+const nextMark = (state: ChipState, tried: boolean): ChipState => (tried && state === 'sent' ? 'idle' : nextChipState(state));
+
 function SheetContent({
   wall,
   climbs,
@@ -384,6 +393,13 @@ function SheetContent({
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
   const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
   const canLog = me.data?.profileComplete === true;
+  const qc = useQueryClient();
+  const climbState = useClimbState(slug, canLog).data?.climbs ?? {};
+  const triesOf = (id: string) => climbState[id]?.tries ?? 0;
+  const hasProjects = Object.values(climbState).some((c) => c.project);
+  const sentIds = useSent(slug, canLog).data;
+  const addTry = useTry(slug);
+  const toggleProject = useProjectToggle(slug);
   // Signed out, the marks are kept as they change, so signing in brings them back to this wall.
   useEffect(() => {
     if (!me.isSuccess || canLog) return;
@@ -427,6 +443,7 @@ function SheetContent({
   // A mark on a folded climb (kept from before sign-in, say) keeps the fold open, so nothing is logged unseen.
   const moreOpen = moreOpened || more.some((c) => (marks[c.id] ?? 'idle') !== 'idle');
   const twins = twinNumbers(climbs);
+  const anyTried = [...mine, ...harder, ...(moreOpen ? more : [])].some((c) => triesOf(c.id) > 0);
   const holdBounty = bounties.find((b) => b.kind === 'hold');
   const climbBounty = (id: string) => bounties.find((b) => b.kind === 'climb' && b.climbId === id);
 
@@ -434,7 +451,8 @@ function SheetContent({
   async function onLog(answered = false) {
     const picks = climbs
       .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
-      .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash', clientId: crypto.randomUUID() }));
+      // A climb with tries can't be a flash, whatever its mark says.
+      .map((climb) => ({ climb, isFlash: marks[climb.id] === 'flash' && triesOf(climb.id) === 0, tries: triesOf(climb.id), clientId: crypto.randomUUID() }));
     if (picks.length === 0 || !me.data) return;
     // Only the cache: the wrong-gym check never waits, so the payoff below never does either.
     // Which gym you're at stays true for minutes; the fix sent with the log must be fresher.
@@ -478,7 +496,7 @@ function SheetContent({
       // Still claimable by you: a bounty on a climb you have not yet been paid for. No number until the server answers.
       bountyClimb: picks.some((p) => climbBounty(p.climb.id)?.youClaimed === null),
       firstAscents: picks.filter((p) => faOpen(wall, p.climb)).map((p) => p.clientId),
-      scoutables: picks.map(({ climb, clientId }) => ({
+      scoutables: picks.map(({ climb, clientId, tries }) => ({
         clientId,
         climbId: climb.id,
         grade: climb.grade,
@@ -487,6 +505,8 @@ function SheetContent({
         // The server's canScout predates this send; what matters is whether the window is still open to you.
         // scoutTarget then requires that this send counted.
         canScout: climb.scout ? climb.scout.lockedAt === null && climb.scout.scouts < climb.scout.cap && !climb.scout.youScouted : false,
+        tries: tries > 0 ? tries : undefined,
+        project: climbState[climb.id]?.project ?? false,
       })),
       level: profile ? { level: profile.level, xp: profile.xp, xpToNext: profile.xpToNext } : undefined,
       hardestBefore: me.data.grade.hardest,
@@ -498,10 +518,20 @@ function SheetContent({
 
     // Saved to the queue at once; the position is asked for after and patched in.
     const outcome: LogOutcome = await log(
-      picks.map(({ climb, isFlash, clientId }) => ({ clientId, climbId: climb.id, isFlash, isRepeat: false, tappedAt: tappedAtFor(when, tappedAt) })),
+      picks.map(({ climb, isFlash, clientId, tries }) => ({
+        clientId,
+        climbId: climb.id,
+        isFlash,
+        isRepeat: false,
+        tappedAt: tappedAtFor(when, tappedAt),
+        ...(tries > 0 ? { tries } : {}),
+      })),
       // Today's position says nothing about yesterday: an earlier day's send goes out with none.
       when === 'yesterday' ? false : fix,
     ).catch(() => ({ status: 'failed' }) as const);
+    // The sent climbs' tries are frozen now, and a sent project moves lists.
+    void qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY, slug] });
+    void qc.invalidateQueries({ queryKey: PROJECTS_KEY });
     onSettled?.(wall.id, outcome.status);
     if (tickId !== undefined) onTickOutcome?.(tickId, outcome);
     setResult(
@@ -619,8 +649,13 @@ function SheetContent({
             {group.open && (group.key === 'mine' || group.list.length > 0) && (
         <ul aria-label={group.label} data-climbs={group.key} className="mt-1">
           {group.list.map((c) => {
-            const state = marks[c.id] ?? 'idle';
+            const tried = triesOf(c.id) > 0;
+            // A flash marked before the first try reads as a send once tried.
+            const mark = marks[c.id] ?? 'idle';
+            const state = tried && mark === 'flash' ? 'sent' : mark;
             const saved = done.get(c.id);
+            const meta = rowMeta(climbState[c.id]);
+            const showStrip = picked === c.id && canLog && !saved && !sentIds?.has(c.id);
             const twin = twins.get(c.id);
             const looks = `${c.grade} ${holdName(c.holdColor)}`.trim();
             const name = twin ? `${looks} #${twin}` : looks;
@@ -656,7 +691,22 @@ function SheetContent({
                         </span>
                       )}
                     </span>
-                    <span className="truncate text-[13px] text-fg-muted">{setLine}</span>
+                    <span className="truncate text-[13px] text-fg-muted">
+                      {setLine}
+                      {meta && (
+                        <span data-climb-project-meta>
+                          {' · '}
+                          {climbState[c.id]?.project ? (
+                            <>
+                              <span className="text-yours">Project</span>
+                              {meta.slice('Project'.length)}
+                            </>
+                          ) : (
+                            meta
+                          )}
+                        </span>
+                      )}
+                    </span>
                   </span>
                   <span className="text-[13px] text-fg-muted">
                     {[
@@ -679,7 +729,7 @@ function SheetContent({
                 ) : (
                   <span className="flex shrink-0 items-center gap-1.5">
                     {/* Shown beside a sent row only: once flashed, the main chip says so. */}
-                    {state === 'sent' && (
+                    {state === 'sent' && !tried && (
                       <button
                         type="button"
                         data-flash-toggle
@@ -698,13 +748,25 @@ function SheetContent({
                       data-active={state !== 'idle' || undefined}
                       aria-label={`${name}, ${state === 'idle' ? 'not sent' : state}`}
                       onPointerDown={() => pressFeedback('tick')}
-                      onClick={() => setMarks((m) => ({ ...m, [c.id]: nextChipState(state) }))}
+                      onClick={() => setMarks((m) => ({ ...m, [c.id]: nextMark(state, tried) }))}
                       className="vekt-chip min-w-[82px] text-[14px]"
                     >
                       {state !== 'idle' && <VektGlyph name={state === 'flash' ? 'flash' : 'send'} size={15} />}
                       <span>{ACTION_TEXT[state]}</span>
                     </button>
                   </span>
+                )}
+                {showStrip && (
+                  <TryStrip
+                    climbId={c.id}
+                    name={name}
+                    tries={triesOf(c.id)}
+                    project={climbState[c.id]?.project ?? false}
+                    hasProjects={hasProjects}
+                    onTry={() => addTry.mutate({ climbId: c.id, delta: 1 })}
+                    onUndo={() => addTry.mutate({ climbId: c.id, delta: -1 })}
+                    onProject={(on) => toggleProject.mutate({ climbId: c.id, on })}
+                  />
                 )}
               </li>
             );
@@ -802,7 +864,9 @@ function SheetContent({
             </span>
           </p>
         ) : (
-          <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">Tap what you sent. Mark a first try as a flash.</p>
+          <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">
+            {anyTried ? 'Tap what you sent. A climb you’ve tried can’t be flashed.' : 'Tap what you sent. Mark a first try as a flash.'}
+          </p>
         )}
       </footer>
     </>
