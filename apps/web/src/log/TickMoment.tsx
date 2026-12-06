@@ -4,10 +4,11 @@
 // bounties. One Continue button. Indigo is the only accent.
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { levelOf, levelProgress } from '@vekt/shared';
+import { bestsSetBy, levelOf, levelProgress } from '@vekt/shared';
 import { haptic } from '../design/haptics';
 import { useMe } from '../session';
 import { useLeague } from '../stack/useLeague';
+import { useProgress } from '../profile/progress/useProgress';
 import type { Scoutable } from './scout';
 import type { BountyBeat } from '../map/bountyCopy';
 import { SHEET_FRAC } from '../map/WallSheet';
@@ -139,6 +140,9 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const myRow = board && me ? board.rows.find((r) => r.userId === me.id) : undefined;
   const ahead = myRow ? board!.rows.find((r) => r.rank === myRow.rank - 1) : undefined;
   const passAside = myRow ? (myRow.rank === 1 ? 'Top this week' : ahead ? `${ahead.veks - myRow.veks + 1} XP to ${ordinal(myRow.rank - 1)}` : null) : null;
+  // Personal bests these sends set, from progress refetched after the flush: the ascent ids keep stale data from claiming one.
+  const progress = useProgress(Boolean(accepted)).data;
+  const bests = progress && accepted ? bestsSetBy(progress, accepted.map((a) => a.ascentId)) : [];
   const lvl = run.level;
   // XP shows only from the server's answer: 0 when it paid none, no row when it didn't say.
   const xp = synced?.xp ?? null;
@@ -233,6 +237,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
             />
           )}
           {newHardest !== null && <Row data-tick-grade="" label="Grade" value={`V${newHardest}`} aside={<span className={ASIDE}>New hardest</span>} />}
+          {bests.map((line) => <Row key={line} data-tick-best="" label="Best" value={line} />)}
           {synced?.firstAscent && <Row data-tick-fa="" label="First ascent" value="Open until now" />}
           {run.bountyClimb && showsBountyClimb(view) && <Row data-tick-bounty="climb" label="Bounty" value="Pending" />}
           {synced?.bounties?.map((beat, i) => <BountyBeatLine key={i} beat={beat} reduced={reduced} />)}

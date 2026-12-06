@@ -6,6 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PROFILE_KEY } from '../profile/useProfile';
+import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { useGym } from '../gym/GymContext';
 import { ME_KEY, useMe } from '../session';
@@ -147,6 +148,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: PROFILE_KEY }); // XP, level and history on You
         qc.invalidateQueries({ queryKey: LEAGUE_KEY }); // veks move the league board
         qc.invalidateQueries({ queryKey: SENT_KEY }); // sent climbs come off the map's chips
+        qc.invalidateQueries({ queryKey: PROGRESS_KEY }); // personal bests, for the tick moment's Best rows
       }
       if (res) publishLate(res.bounties, true);
       if (res && res.accepted.length > 0) void tagQueue.flush(userId); // tags wait for their send to be on the server
