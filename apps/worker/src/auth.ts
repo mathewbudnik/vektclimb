@@ -5,6 +5,7 @@ import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
+import { bearer } from 'better-auth/plugins';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { drizzle } from 'drizzle-orm/d1';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -15,6 +16,9 @@ import type { Env } from './index';
 import { isClean, mixesScripts } from './moderation';
 
 type C = Context<{ Bindings: Env }>;
+
+/** The iOS app's WebView origin (Capacitor). It calls the API cross-origin with a bearer token, no cookies. */
+export const NATIVE_ORIGIN = 'capacitor://localhost';
 
 /**
  * The Better Auth routes VEKT serves (path after /api/auth). Everything else Better Auth
@@ -107,7 +111,7 @@ export function createAuth(env: Env, requestUrl: string) {
     baseURL: url,
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: [url],
+    trustedOrigins: [url, NATIVE_ORIGIN],
     disabledPaths: DISABLED_PATHS,
     database: drizzleAdapter(drizzle(env.DB), {
       provider: 'sqlite',
@@ -124,6 +128,8 @@ export function createAuth(env: Env, requestUrl: string) {
     telemetry: { enabled: false },
     plugins: [
       previewPlugin,
+      // The app sends the session token as Authorization: Bearer; sign-in responses carry it as set-auth-token.
+      bearer(),
       ...(on.magicLink
         ? [
             magicLink({
@@ -237,12 +243,33 @@ export async function requireOwner(c: C): Promise<{ id: string; email: string }>
   return { id: s.user.id, email };
 }
 
+// ---------- CORS: only the native app's origin (the web app is same-origin and needs none) ----------
+
+export const nativeCors: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  if (c.req.header('origin') !== NATIVE_ORIGIN) return next();
+  const cors = (res: Headers) => {
+    res.set('Access-Control-Allow-Origin', NATIVE_ORIGIN);
+    res.append('Vary', 'Origin');
+  };
+  if (c.req.method === 'OPTIONS') {
+    const res = new Response(null, { status: 204 });
+    cors(res.headers);
+    res.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.headers.set('Access-Control-Allow-Headers', 'authorization, content-type');
+    return res;
+  }
+  await next();
+  cors(c.res.headers);
+  // The app reads the bearer token from this header; browsers hide it from cross-origin pages otherwise.
+  c.res.headers.set('Access-Control-Expose-Headers', 'set-auth-token');
+};
+
 // ---------- CSRF: Origin check on state-changing /api/* requests ----------
 
 export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
   const origin = c.req.header('origin');
-  const allowed = [new URL(c.req.url).origin, baseURL(c.env, c.req.url)];
+  const allowed = [new URL(c.req.url).origin, baseURL(c.env, c.req.url), NATIVE_ORIGIN];
   if (!origin || !allowed.includes(origin)) return c.json({ error: 'bad_origin' }, 403);
   return next();
 };
@@ -302,6 +329,8 @@ export async function previewLogin(c: C) {
     .bind(response.userId, name.data)
     .run();
   for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
+  const token = headers.get('set-auth-token');
+  if (token) c.header('set-auth-token', token);
   c.header('Cache-Control', 'no-store');
   return c.json({ ok: true });
 }

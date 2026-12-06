@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import pkg from '../package.json';
-import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
+import { enabled, getAuth, isServedAuthRoute, nativeCors, originCheck, previewLogin } from './auth';
 import { GymRoom } from './gym-room';
 import { blockRoutes } from './routes/blocks';
 import { crewRoutes } from './routes/crew';
@@ -62,7 +62,7 @@ export { GymRoom };
 
 export const app = new Hono<{ Bindings: Env }>();
 
-app.use('/api/*', originCheck);
+app.use('/api/*', nativeCors, originCheck);
 
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);
