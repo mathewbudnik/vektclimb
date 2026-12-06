@@ -16,3 +16,20 @@ export function rowMeta(state?: { tries: number; project: boolean }): string | n
   if (state.project) return tries ? `Project · ${tries}` : 'Project';
   return tries;
 }
+
+/**
+ * The tick moment's "Tries" facts: one per send whose try is known. The server's sentOnTry wins once it has
+ * answered (null means unknown there too); before that, a flash is the first try and N logged tries make N + 1.
+ */
+export function tickTries(
+  sends: { clientId: string; grade: string; flash: boolean; tries?: number; project?: boolean }[],
+  accepted?: { clientId: string; sentOnTry?: number | null }[],
+): { clientId: string; grade: string; text: string; project: boolean }[] {
+  const server = new Map((accepted ?? []).filter((a) => a.sentOnTry !== undefined).map((a) => [a.clientId, a.sentOnTry ?? null]));
+  return sends.flatMap((s) => {
+    const local = s.flash ? 1 : s.tries && s.tries > 0 ? s.tries + 1 : null;
+    const n = server.has(s.clientId) ? (server.get(s.clientId) ?? null) : local;
+    const text = sentOnTryText(n, s.flash);
+    return text ? [{ clientId: s.clientId, grade: s.grade, text, project: s.project ?? false }] : [];
+  });
+}
