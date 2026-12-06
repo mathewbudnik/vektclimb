@@ -259,7 +259,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         ref={button}
         type="button"
         onClick={onContinue}
-        className="vekt-press h-14 w-full shrink-0 rounded-2xl bg-indigo text-[17px] font-bold text-white shadow-[0_4px_0_0_#4B00AD] active:translate-y-1 active:shadow-none"
+        className="vekt-cta h-14 w-full shrink-0 text-[17px]"
       >
         Continue
       </button>
