@@ -307,7 +307,7 @@ function SignIn() {
   return (
     <Panel step="signin" head="Sign in" lede="Sign in to log climbs and hold walls.">
       {providers.isPending && <p className={label}>Checking sign-in</p>}
-      {(showApple || showGoogle) && (
+      {native && (showApple || showGoogle) && (
         <div className="flex max-w-[420px] flex-col gap-3 lg:max-w-none">
           {showApple && (
             <button type="button" className={appleButton} disabled={socialBusy} onClick={() => void social('apple')} aria-describedby={socialErrId}>
@@ -320,13 +320,15 @@ function SignIn() {
               Continue with Google
             </button>
           )}
-          {showGoogle && !native && (
-            <button type="button" className={primary} onClick={() => void googleSignIn()}>
-              Continue with Google
-            </button>
-          )}
-          {native && <FieldError id={socialErrId}>{socialError}</FieldError>}
+          <FieldError id={socialErrId}>{socialError}</FieldError>
         </div>
+      )}
+      {showGoogle && !native && (
+        <ActionBar>
+          <button type="button" className={primary} onClick={() => void googleSignIn()}>
+            Continue with Google
+          </button>
+        </ActionBar>
       )}
       {methods.includes('emailOtp') && (
         <div className={showApple || showGoogle ? 'border-t border-hair pt-4' : undefined}>

@@ -84,12 +84,12 @@ const hideSplashNow = (): void => {
     });
 };
 
-/**
- * Hides the launch screen after the first frame of the app (capacitor.config sets launchAutoHide: false).
- * A 3 s fallback makes sure it can never stick.
- */
+/** Hides the launch screen after 3 s whatever happens, so it can never stick. Call before any startup await. */
+export const armSplashFallback = (): void => {
+  if (isNative()) setTimeout(hideSplashNow, 3000);
+};
+
+/** Hides the launch screen after the first frame of the app (capacitor.config sets launchAutoHide: false). */
 export const hideSplash = (): void => {
-  if (!isNative()) return;
-  requestAnimationFrame(hideSplashNow);
-  setTimeout(hideSplashNow, 3000);
+  if (isNative()) requestAnimationFrame(hideSplashNow);
 };
