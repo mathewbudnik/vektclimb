@@ -57,17 +57,18 @@ export const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import
 export const gym = JSON.parse(gymFixture) as GymPayload;
 const id = (name: string) => gym.walls.find((w) => w.name === name)!.id;
 const who = (n: string) => ({ userId: n.toLowerCase(), displayName: n });
-export const layer = (name: string, tier: LayerStateDTO['tier'], n: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => {
+/** One wall's layer, as the server sends it: one per wall for every climber, keyed by the wall id. */
+export const layer = (name: string, n: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => {
   const holder = o.holder === undefined ? who(n) : o.holder;
   // The default standings follow the final holder, so an overridden holder (e.g. the signed-in player) still leads them.
   const standings = o.standings ?? [{ ...(holder ?? who(n)), live: 140 }, { ...who('Zed'), live: 90 }];
-  return { key: `${id(name)}:${tier}`, unit: id(name), unitKind: 'wall', tier, heldPct: 0.7, contested: false, fading: false, ...o, holder, standings };
+  return { key: id(name), unit: id(name), unitKind: 'wall', heldPct: 0.7, contested: false, fading: false, ...o, holder, standings };
 };
 /** The replay events with real layer keys from the gym fixture. */
 export const gymEvents = (): ReplayEvent[] =>
   EVENTS.map((e) => {
     const w = gym.walls.find((x) => x.name.toLowerCase() === e.wall.toLowerCase());
-    return e.layerKey && w && e.tier ? { ...e, wall: w.name, layerKey: `${w.id}:${e.tier}` } : e;
+    return e.layerKey && w ? { ...e, wall: w.name, layerKey: w.id } : e;
   });
 
 /** The map with its layers, for the replay. */
@@ -79,7 +80,7 @@ export async function mockMap(page: Page, layers: LayerStateDTO[]) {
 
 /** One Arch layer at BASE: Ada (pink) holds with 300 live over Bo (sunflower) on 200, a 0.60 share. */
 export const blendLayers = (): LayerStateDTO[] => [
-  layer('Arch', 'BASE', 'Ada', {
+  layer('Arch', 'Ada', {
     holder: { userId: 'ua', displayName: 'Ada', ink: 'pink' },
     standings: [
       { userId: 'ua', displayName: 'Ada', live: 300, ink: 'pink' },

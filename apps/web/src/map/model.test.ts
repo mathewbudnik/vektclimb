@@ -12,7 +12,7 @@ const bands = [
 ];
 
 const layer = (o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
-  key: 'w:CORE', unit: 'w', unitKind: 'wall', tier: 'CORE', holder: { userId: 'u', displayName: 'Ada Lovelace' },
+  key: 'w', unit: 'w', unitKind: 'wall', holder: { userId: 'u', displayName: 'Ada Lovelace' },
   heldPct: 0.64, contested: false, fading: false, standings: [], ...o,
 });
 
@@ -30,18 +30,18 @@ describe('model', () => {
 
   it('reads out set state when no layer exists', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
-    expect(wallReadout(w, 'CORE', undefined)).toBe('Zone 12');
-    expect(wallReadout({ ...w, setStatus: 'fresh' }, 'CORE', undefined)).toBe('Zone 12, fresh set');
-    expect(wallReadout({ ...w, setStatus: 'fresh', freshProgress: 4, freshTarget: 10 }, 'CORE', undefined)).toBe('Zone 12, fresh set, 4 of 10');
-    expect(wallReadout({ ...w, setStatus: 'stripped' }, 'CORE', undefined)).toBe('Zone 12, stripped');
-    expect(wallReadout(w, 'CORE', layer())).toBe('Zone 12, core 64% held');
+    expect(wallReadout(w, undefined)).toBe('Zone 12');
+    expect(wallReadout({ ...w, setStatus: 'fresh' }, undefined)).toBe('Zone 12, fresh set');
+    expect(wallReadout({ ...w, setStatus: 'fresh', freshProgress: 4, freshTarget: 10 }, undefined)).toBe('Zone 12, fresh set, 4 of 10');
+    expect(wallReadout({ ...w, setStatus: 'stripped' }, undefined)).toBe('Zone 12, stripped');
+    expect(wallReadout(w, layer())).toBe('Zone 12, 64% held');
   });
 
   it('reads CONTESTED over FADING, and never says a layer is pooled', () => {
     const w = { name: 'Zone 12', setStatus: 'turf' } as GymWall;
-    expect(wallReadout(w, 'CORE', layer({ fading: true }))).toBe('Zone 12, core 64% fading');
-    expect(wallReadout(w, 'CORE', layer({ fading: true, contested: true }))).toBe('Zone 12, core 64% contested');
-    expect(wallReadout(w, 'CORE', layer({ unitKind: 'region' }))).toBe('Zone 12, core 64% held');
+    expect(wallReadout(w, layer({ fading: true }))).toBe('Zone 12, 64% fading');
+    expect(wallReadout(w, layer({ fading: true, contested: true }))).toBe('Zone 12, 64% contested');
+    expect(wallReadout(w, layer({ unitKind: 'region' }))).toBe('Zone 12, 64% held');
   });
 
   it('encodes HELD % as ink density, thinner when fading', () => {

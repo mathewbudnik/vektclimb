@@ -37,20 +37,20 @@ export function territoryBase(): Territory {
     area(four!, { cB: 2 }, 'cB'),
   ];
   const sum = (k: string) => areas.reduce((n, a) => n + (a.counts[k] ?? 0), 0);
-  return { tier: 'BASE', areas, gym: { holder: 'cA', counts: { cA: sum('cA'), crew1: sum('crew1'), cB: sum('cB') }, endsAt: endsAt() } };
+  return { areas, gym: { holder: 'cA', counts: { cA: sum('cA'), crew1: sum('crew1'), cB: sum('cB') }, endsAt: endsAt() } };
 }
 
 export const territoryState = (t = territoryBase()) => ({
-  territory: [t, ...(['CORE', 'PRIME', 'APEX'] as const).map((tier) => ({ ...t, tier, areas: t.areas.map((a) => ({ ...a, holder: null, counts: {}, open: wallsIn(a.regionId).length })), gym: { ...t.gym, holder: null, counts: {} } }))],
+  territory: [t], // one territory for the whole gym
   sides: SIDES,
   timeZone: 'Europe/London',
 });
 
 /** Layers whose holders match `territoryBase` closely enough for the sheet rows: Arch is yours, Zone 1 is Ana's. */
 export const areaLayers = (): LayerStateDTO[] => [
-  layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-  layer('Zone 1', 'BASE', 'Ana', { holder: { userId: 'cA', displayName: 'Ana' } }),
-  layer('Zone 2', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' }, contested: true, standings: [{ userId: 'u2', displayName: 'Ada', live: 500 }, { userId: 'me', displayName: 'Mat', live: 300 }] }),
+  layer('Arch', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+  layer('Zone 1', 'Ana', { holder: { userId: 'cA', displayName: 'Ana' } }),
+  layer('Zone 2', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' }, contested: true, standings: [{ userId: 'u2', displayName: 'Ada', live: 500 }, { userId: 'me', displayName: 'Mat', live: 300 }] }),
 ];
 
 /** The map with layers and a territory summary. */

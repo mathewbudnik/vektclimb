@@ -2,7 +2,7 @@
 import type { GymWall, LayerStateDTO } from '@vekt/shared';
 import { layoutLabels, metricsFor, type Glyph, type GlyphInk, type LabelInput, type PlacedLabel, type WallBox } from './labels';
 import { inkFor, type Viewer } from './print';
-import { layerMood, toScreen, wallKey, wallReadout, type Box, type TierName, type View } from './model';
+import { layerMood, toScreen, wallKey, wallReadout, type Box, type View } from './model';
 
 export type Tag = {
   /** Wall a tap selects. */
@@ -39,7 +39,6 @@ export function buildTags(walls: GymWall[], layerFor: LayerFor, viewer: Viewer):
 export type PlaceArgs = {
   walls: GymWall[];
   layerFor: LayerFor;
-  tier: TierName;
   view: View;
   bounds: Box;
   tv: boolean;
@@ -48,7 +47,7 @@ export type PlaceArgs = {
   selectedId: string | null;
   /** Wall-sheet box while a wall is selected. */
   avoid?: Box[];
-  /** Climbs per wall in this tier (priority: busy walls get the best spots). */
+  /** Graded climbs per wall (priority: busy walls get the best spots). */
   busy?: (wallId: string) => number;
 };
 
@@ -90,7 +89,7 @@ export function placeTags(a: PlaceArgs): PlacedLabel[] {
       glyph: glyphOf(sel, layer),
       glyphInk: glyphInkOf(layer, a.viewer),
       priority: 1000,
-      focusText: wallReadout(sel, a.tier, layer),
+      focusText: wallReadout(sel, layer),
       owns: [sel.id],
     });
   }

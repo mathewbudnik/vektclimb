@@ -217,7 +217,7 @@ test.describe('the tick moment is honest about the outcome', () => {
 
   test('short of the holder: the gap in sends, "Behind / 2 sends to take it"', async ({ page }) => {
     const ana = { userId: 'ana', displayName: 'Ana' };
-    await mockApi(page, [layer('Arch', 'BASE', 'Ana', { standings: [{ ...ana, live: 300 }, { userId: 'u1', displayName: 'Moss Back', live: 0 }] })]);
+    await mockApi(page, [layer('Arch', 'Ana', { standings: [{ ...ana, live: 300 }, { userId: 'u1', displayName: 'Moss Back', live: 0 }] })]);
     await page.goto('/');
     const sheet = await tapTwo(page);
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
@@ -559,10 +559,9 @@ test.describe('the session expired', () => {
 const arch = gym.walls.find((w) => w.name === 'Arch')!;
 const heldByRival = [
   {
-    key: `${arch.id}:BASE`,
+    key: arch.id,
     unit: arch.id,
     unitKind: 'wall',
-    tier: 'BASE',
     holder: { userId: 'rival', displayName: 'Ana' },
     heldPct: 0.9,
     contested: false,
@@ -736,37 +735,6 @@ test('a log during the wall glide still ends framed on the wall', async ({ page 
   const [x0, y0] = translateOf(framed);
   const [x1, y1] = translateOf(after);
   expect(Math.hypot(x1 - x0, y1 - y0)).toBeLessThan(1);
-});
-
-test('marks made in one tier are not logged from another', async ({ page }) => {
-  test.skip((page.viewportSize()?.width ?? 0) < 1920, 'the sheet beside a live map, to switch tier with it open, is wide only');
-  const { posts } = await mockApi(page);
-  await page.goto('/?view=individual');
-  await loadedIn(page);
-  const arch = gym.walls.find((w) => w.name === 'Arch')!;
-  const tierOfClimb = (id: string) => {
-    const g = gym.climbs.find((c) => c.id === id)!.gradeNumeric!;
-    return gym.gym.config.tierBands.find((b) => g >= b.min && (b.max === null || g <= b.max))!.tier;
-  };
-  await page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`).focus();
-  await page.keyboard.press('Enter');
-  const sheet = page.getByRole('dialog', { name: arch.name });
-  await expect(sheet).toBeVisible();
-  const chips = sheet.locator('button[data-state]:not([aria-label*="ungraded"])');
-  const footer = sheet.locator('footer button').first();
-  await chips.nth(0).click();
-  await chips.nth(1).click();
-  await expect(footer).toHaveText('Log 2');
-
-  await page.getByRole('radio', { name: /^Core/ }).click();
-  await expect(footer).toHaveText('Log'); // the Base marks are gone with their rows
-  await expect(footer).toBeDisabled();
-  await chips.nth(0).click();
-  await expect(footer).toHaveText('Log 1');
-  await footer.click();
-  await expect.poll(() => posts.length).toBe(1);
-  expect(posts[0]!.sends).toHaveLength(1);
-  expect(tierOfClimb(posts[0]!.sends[0]!.climbId)).toBe('CORE');
 });
 
 // Territory bounties on the phone. Mocked gym payload and log answers; the viewer is a BASE climber.

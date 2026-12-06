@@ -22,7 +22,7 @@ function climbers(layers: LayerStateDTO[], viewer: Viewer, nameFor: (id: string,
   return [...rows.filter((r) => r.userId === viewer.userId), ...rows.filter((r) => r.userId !== viewer.userId)];
 }
 
-/** Who the inks are, for the tier on the map: one dot and name each. `bare` is for inside the Key card: no card chrome, every name (the card scrolls). Otherwise one line on a phone (4, then "+N more"), at most 8 on a wide screen. */
+/** Who the inks are on the map: one dot and name each. `bare` is for inside the Key card: no card chrome, every name (the card scrolls). Otherwise one line on a phone (4, then "+N more"), at most 8 on a wide screen. */
 export function IndividualKey({ layers, viewer, bare = false }: { layers: LayerStateDTO[]; viewer: Viewer; bare?: boolean }) {
   const nameFor = useNameFor();
   const rows = climbers(layers, viewer, nameFor);
@@ -31,7 +31,7 @@ export function IndividualKey({ layers, viewer, bare = false }: { layers: LayerS
   const more = (limit: number) => rows.length - Math.min(rows.length, limit);
   return (
     <div data-individual-key className={bare ? undefined : 'rounded-xl border border-hair bg-tile px-3 py-2 shadow-sm lg:max-w-[680px]'}>
-      <ul aria-label="Climbers on this tier" className="flex flex-wrap gap-x-3 gap-y-0.5">
+      <ul aria-label="Climbers on the map" className="flex flex-wrap gap-x-3 gap-y-0.5">
         {shown.map((r, i) => (
           <li key={r.userId} className={`flex items-center gap-1.5 text-[12.5px] ${!bare && i >= PHONE_ROWS ? 'max-lg:hidden' : ''}`}>
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-fg/50" style={{ background: r.hex }} />

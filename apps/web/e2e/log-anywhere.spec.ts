@@ -537,19 +537,14 @@ test.describe('Log from anywhere', () => {
     expect(errors).toEqual([]);
   });
 
-  test('one map, your bracket: the other brackets stay behind one button, and hiding them returns to yours', async ({ page }) => {
+  test('one map for everyone: no tier pills and no bracket button', async ({ page }) => {
     const errors = watchErrors(page);
     await mockApi(page);
     await page.goto('/');
     await waitForMapReady(page);
-    const mine = page.locator('[data-bracket]');
-    await expect(mine).toHaveText(/Base\s*V0–2/);
+    await expect(page.locator('[data-bracket]')).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: 'Tier' })).toHaveCount(0);
-    await mine.click();
-    await page.getByRole('radio', { name: /Core/ }).click();
-    await expect(page.getByRole('radio', { name: /Core/ })).toBeChecked();
-    await page.getByRole('button', { name: 'Hide the other brackets' }).click();
-    await expect(page.locator('[data-bracket]')).toHaveText(/Base/);
+    await expect(page.getByRole('radiogroup', { name: /bracket/i })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

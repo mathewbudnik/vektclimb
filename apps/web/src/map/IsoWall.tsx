@@ -4,7 +4,7 @@ import { useReducedMotion } from 'motion/react';
 import { memo, useEffect, useRef } from 'react';
 import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
-import { layerMood, mutedOpacity, type TierName } from './model';
+import { graded, layerMood, mutedOpacity } from './model';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
 
@@ -28,8 +28,6 @@ type Props = {
   viewer: Viewer;
   /** This wall's climbs in spatial order; climb i sits at iso pin i. */
   climbs: GymClimb[];
-  inTier: (c: GymClimb) => boolean;
-  tier: TierName;
   layer: LayerStateDTO | undefined;
   mode: WallMode;
   /** Bumps each time this layer's holder flips; the wall plays a dither wipe on every change. */
@@ -75,19 +73,18 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTier, tier, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
   // Holder flipped: a dither wipe over the faces, 500 ms in stepped cells (a 150 ms crossfade when
-  // motion is reduced). Only a real flip counts: the counter rising while the tier is unchanged.
-  // Switching tier swaps in another layer's counter, which must not replay the wipe.
-  const seen = useRef({ tier, seq: flipSeq });
+  // motion is reduced). Only a real flip counts: the counter rising.
+  const seen = useRef(flipSeq);
   useEffect(() => {
     const prev = seen.current;
-    seen.current = { tier, seq: flipSeq };
+    seen.current = flipSeq;
     const g = wipe.current;
-    if (!g || prev.tier !== tier || flipSeq <= prev.seq) return;
+    if (!g || flipSeq <= prev) return;
     gsap.killTweensOf(g);
     const soft = reduced || quietFlip;
     const tween = gsap.fromTo(g, { opacity: 1 }, { opacity: 0, duration: soft ? 0.15 : 0.5, ease: soft ? 'none' : 'steps(5)' });
@@ -95,7 +92,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       tween.kill();
       gsap.set(g, { opacity: 0 });
     };
-  }, [flipSeq, tier, reduced]);
+  }, [flipSeq, reduced]);
   const clipId = `flood-${mode}-${wall.id}`;
 
   if (mode === 'shadow') {
@@ -108,7 +105,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
     );
   }
 
-  const live = climbs.filter(inTier).length;
+  const live = climbs.filter(graded).length;
   const stripped = wall.setStatus === 'stripped';
   const dash = stripped ? '3 3' : undefined;
   const held = wall.setStatus === 'turf' && !plain ? layer : undefined;
@@ -123,12 +120,12 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
   return (
     <g
       data-wall-id={wall.id}
-      data-tier-climbs={live}
+      data-graded-climbs={live}
       data-mood={mood}
       data-ink-a={blend?.a}
       data-ink-b={blend?.b ?? undefined}
       data-share={blend?.share.toFixed(2)}
-      // Walls with nothing in this tier recede; the drawing stays whole.
+      // Walls with no graded climbs recede; the drawing stays whole.
       data-emphasis={base ? emphasis : undefined}
       style={{
         // `--rise` is the load-in's: it fades the wall in without fighting the opacity React owns.
@@ -138,7 +135,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
       {...(base && {
         role: 'button',
         tabIndex: 0,
-        'aria-label': `${wall.name}, ${live} ${tier} climbs${wall.setStatus === 'turf' && layer ? `, ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}` : ''}`,
+        'aria-label': `${wall.name}, ${live} ${live === 1 ? 'climb' : 'climbs'}${wall.setStatus === 'turf' && layer ? `, ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}` : ''}`,
       })}
       className={base ? 'map-wall' : undefined}
     >
@@ -194,7 +191,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, inTi
         return climbs.map((c, i) => {
         const p = wall.iso.pins[i];
         const twin = twins?.get(c.id);
-        if (!p || c.id !== pickedClimbId || !inTier(c)) return null;
+        if (!p || c.id !== pickedClimbId) return null;
         const r = 5.6;
         return (
           <g key={c.id} data-pin={c.spatialIndex} data-pin-i={i} data-picked transform={`translate(${p[0]} ${p[1]})`}>

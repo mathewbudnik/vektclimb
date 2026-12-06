@@ -176,7 +176,7 @@ test('the wall sheet: "…" on the holder line, and Report only on an FA name yo
   const calls = await serve(page);
   let profile = ZERO_PROFILE;
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(gym) }));
-  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [layer('Arch', 'CORE', 'Bo')], asOf: Date.now() }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [layer('Arch', 'Bo')], asOf: Date.now() }));
   await page.routeWebSocket('**/api/gyms/sst/live', (ws) => ws.close());
   await page.route('**/api/me/profile', (r) => json(r, profile));
   await page.goto('/');

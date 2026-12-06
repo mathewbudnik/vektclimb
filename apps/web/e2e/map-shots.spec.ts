@@ -90,14 +90,14 @@ test('shot error', async ({ page }) => {
 test('shot print', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockMap(page, [
-    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
-    layer('Zone 2', 'BASE', 'Rival'),
-    layer('Zone 4', 'BASE', 'Rival'),
-    layer('Zone 10', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 6', 'BASE', 'Rival'),
-    layer('Zone 14', 'BASE', 'Rival', { contested: true }),
-    layer('Portside', 'BASE', 'Rival', { contested: true }),
+    layer('Arch', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 1', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
+    layer('Zone 2', 'Rival'),
+    layer('Zone 4', 'Rival'),
+    layer('Zone 10', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 6', 'Rival'),
+    layer('Zone 14', 'Rival', { contested: true }),
+    layer('Portside', 'Rival', { contested: true }),
   ]);
   await page.goto('/');
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
@@ -108,14 +108,14 @@ test('shot print', async ({ page }) => {
 test('shot turned', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockMap(page, [
-    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
-    layer('Zone 2', 'BASE', 'Rival'),
-    layer('Zone 4', 'BASE', 'Rival'),
-    layer('Zone 10', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 6', 'BASE', 'Rival'),
-    layer('Zone 14', 'BASE', 'Rival', { contested: true }),
-    layer('Portside', 'BASE', 'Rival', { contested: true }),
+    layer('Arch', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 1', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
+    layer('Zone 2', 'Rival'),
+    layer('Zone 4', 'Rival'),
+    layer('Zone 10', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 6', 'Rival'),
+    layer('Zone 14', 'Rival', { contested: true }),
+    layer('Portside', 'Rival', { contested: true }),
   ]);
   await page.goto('/');
   await waitForMapReady(page);
@@ -130,7 +130,7 @@ test('shot turned', async ({ page }) => {
 test('shot wall', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockMap(page, [
-    layer('Zone 10', 'CORE', 'Ana', {
+    layer('Zone 10', 'Ana', {
       holder: { userId: 'ana', displayName: 'Ana' },
       contested: true,
       standings: [
@@ -138,9 +138,9 @@ test('shot wall', async ({ page }) => {
         { userId: 'me', displayName: 'Mat', live: 300 },
       ],
     }),
-    layer('Zone 1', 'CORE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 2', 'CORE', 'Rival'),
-    layer('Arch', 'CORE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 1', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 2', 'Rival'),
+    layer('Arch', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
   ]);
   await page.goto('/');
   await waitForMapReady(page);
@@ -158,13 +158,13 @@ test('shot wall', async ({ page }) => {
 test('shot chrome', async ({ page }) => {
   await mockCrew(page, ME_IN_CREW, CREW);
   await mockMap(page, [
-    layer('Arch', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 1', 'BASE', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
-    layer('Zone 2', 'BASE', 'Rival'),
-    layer('Zone 4', 'BASE', 'Rival'),
-    layer('Zone 10', 'BASE', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
-    layer('Zone 14', 'BASE', 'Rival', { contested: true }),
-    layer('Portside', 'BASE', 'Rival', { contested: true }),
+    layer('Arch', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 1', 'Ada', { holder: { userId: 'u2', displayName: 'Ada' } }),
+    layer('Zone 2', 'Rival'),
+    layer('Zone 4', 'Rival'),
+    layer('Zone 10', 'Mat', { holder: { userId: 'me', displayName: 'Mat' } }),
+    layer('Zone 14', 'Rival', { contested: true }),
+    layer('Portside', 'Rival', { contested: true }),
   ]);
   await page.goto('/');
   await waitForMapReady(page);

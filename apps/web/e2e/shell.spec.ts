@@ -105,7 +105,7 @@ async function tells(page: Page) {
 }
 
 test('no drafting tells on any screen', async ({ page }) => {
-  const layers = [layer('Arch', 'BASE', 'Bo'), layer('Zone 4', 'CORE', 'Mat'), layer('Portside', 'BASE', 'Mat', { contested: true })];
+  const layers = [layer('Arch', 'Bo'), layer('Zone 4', 'Mat'), layer('Portside', 'Mat', { contested: true })];
   const crews = { crews: [{ id: 'c1', name: 'Low Tide', points: 7, walls: 4 }, { id: 'c2', name: 'Chalk Ghosts', points: 3, walls: 2 }] };
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
   const mapStack = async () => {
@@ -126,7 +126,7 @@ test('no drafting tells on any screen', async ({ page }) => {
     ['profile', '/profile', async () => { await mockProfile(page, PROFILE_ME); }, '[data-level]'],
     ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); }, '[data-level]'],
     ['profile, error', '/profile', async () => { await mockProfile(page, 500); }, '[data-retry]'],
-    ['tv', '/tv/sst', async () => { await mapStack(); }, '[data-testid=tv-tier]'],
+    ['tv', '/tv/sst', async () => { await mapStack(); }, '[data-testid=tv-title]'],
     ['onboarding how-to', '/onboarding', async () => { await mockCrew(page, ME); }, 'role=heading[name="Log your sends"]'],
     ['onboarding', '/onboarding', async () => {
       await page.route('**/api/auth/providers', (r) => r.fulfill(json({ google: true, magicLink: false, preview: true })));
@@ -143,7 +143,7 @@ test('no drafting tells on any screen', async ({ page }) => {
       await mapStack();
       await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ status: 503, body: 'no' }));
       await page.routeWebSocket('**/api/gyms/sst/live', () => {});
-    }, '[data-testid=tv-tier]', async () => {
+    }, '[data-testid=tv-title]', async () => {
       await page.clock.runFor(130_000);
       await expect(page.getByRole('status')).toContainText('Signal lost');
     }],

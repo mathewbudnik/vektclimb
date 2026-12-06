@@ -9,10 +9,9 @@ const gym = JSON.parse(fixture) as GymPayload;
 const wallId = (name: string) => gym.walls.find((w) => w.name === name)!.id;
 
 const layer = (unit: string, holder: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
-  key: `${unit}:BASE`,
+  key: unit,
   unit,
   unitKind: 'wall',
-  tier: 'BASE',
   holder: { userId: holder, displayName: `${holder} Climber` },
   heldPct: 0.64,
   contested: false,
@@ -66,7 +65,7 @@ test('held, contested and fading layers show on the walls and in the sheet', asy
   await expect(sheet.locator('[data-race]')).toHaveText('Bo Climber holds Pearl Portside with 120. Zed Second has 70.');
   // The full readout belongs to the selected wall alone (Portside is small enough on screen for the full label to fit; larger walls fall back to the tag).
   await expect(page.locator('[data-label="focus"]')).toHaveCount(1);
-  await expect(page.locator('[data-label="focus"]')).toHaveText('Pearl Portside, base 52% contested');
+  await expect(page.locator('[data-label="focus"]')).toHaveText('Pearl Portside, 52% contested');
 });
 
 test('a flip over the socket updates the wall and plays the wipe', async ({ page }) => {
@@ -88,12 +87,12 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
   await arch.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, base 55% contested');
+  await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, 55% contested');
   // The wipe is over inside 600 ms.
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900, intervals: [50, 100] }).toBe('0'); // poll often: the default backs off to 500 ms and gives up before the next try
 });
 
-test('switching tier does not replay an old flip', async ({ page }) => {
+test('switching the map view does not replay an old flip', async ({ page }) => {
   await serve(page);
   const ws = await socket(page, LAYERS);
   await page.goto('/?view=individual');
@@ -105,9 +104,9 @@ test('switching tier does not replay an old flip', async ({ page }) => {
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900, intervals: [50, 100] }).toBe('0'); // poll often: the default backs off to 500 ms and gives up before the next try
 
-  await page.getByRole('radio', { name: /^Core/ }).click();
-  await page.getByRole('radio', { name: /^Base/ }).click();
-  // Back on BASE the counter is 1 again, but nothing flipped: the wipe stays clear.
+  await page.getByRole('radio', { name: 'Crew' }).click();
+  await page.getByRole('radio', { name: 'Individual' }).click();
+  // Back on the Individual Map the counter is still 1, and nothing flipped: the wipe stays clear.
   await page.waitForTimeout(100);
   expect(await arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity)).toBe('0');
 });

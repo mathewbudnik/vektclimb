@@ -5,30 +5,26 @@
 import type { GymSlug, ReplayEvent } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { sentenceCase } from '../profile/copy';
 import { useGym } from '../gym/GymContext';
 import { useMe } from '../session';
 import { readLastVisit, replayUrl, writeLastVisit } from './lastVisit';
-import type { TierName } from '../map/model';
 
 export const STEP_MS = 600;
 /** The replay plays the newest few; the static list shows all of them. */
 export const MAX_STEPS = 8;
 
-const tier = (t: string | null) => sentenceCase(t ?? '');
-
 export function caption(e: ReplayEvent): string {
   switch (e.type) {
     case 'held':
-      return `You took ${e.wall} at ${tier(e.tier)}${e.by ? ` from ${e.by}` : ''}`;
+      return `You took ${e.wall}${e.by ? ` from ${e.by}` : ''}`;
     case 'lost':
-      return e.by ? `${e.by} took ${e.wall} at ${tier(e.tier)} from you` : `You lost ${e.wall} at ${tier(e.tier)}`;
+      return e.by ? `${e.by} took ${e.wall} from you` : `You lost ${e.wall}`;
     case 'contested':
-      return `${e.wall} at ${tier(e.tier)} is contested`;
+      return `${e.wall} is contested`;
     case 'fa':
       return `You named the FA on ${e.wall}: ${e.name ?? ''}`;
     case 'banked':
-      return `Banked ${e.wall} at ${tier(e.tier)}`;
+      return `Banked ${e.wall}`;
   }
 }
 
@@ -42,18 +38,14 @@ async function fetchReplay(gym: GymSlug, since: number): Promise<ReplayEvent[]> 
 const started = new Set<GymSlug>(); // once per gym per page load, however often the map remounts
 
 type Props = {
-  /** Switch the map to this tier before a wall flips. */
-  onTier: (tier: TierName) => void;
   /** Flip this layer's wall. */
   onFlip: (layerKey: string) => void;
-  /** The replay is over (or skipped): put the map back. */
-  onDone: () => void;
   /** Nothing is or will be playing over this gym's map: none is coming, or it has ended. */
   onQuiet?: (gym: GymSlug) => void;
   stepMs?: number;
 };
 
-export function SinceLastVisit({ onTier, onFlip, onDone, onQuiet, stepMs = STEP_MS }: Props) {
+export function SinceLastVisit({ onFlip, onQuiet, stepMs = STEP_MS }: Props) {
   const me = useMe();
   const { slug } = useGym();
   const slugRef = useRef(slug);
@@ -108,10 +100,7 @@ export function SinceLastVisit({ onTier, onFlip, onDone, onQuiet, stepMs = STEP_
     const e = seq[step];
     if (!e) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
-    if (e.layerKey && e.tier) {
-      onTier(e.tier);
-      timers.push(setTimeout(() => onFlip(e.layerKey!), 80)); // after the tier switch has rendered
-    }
+    if (e.layerKey) onFlip(e.layerKey);
     timers.push(
       setTimeout(() => {
         if (step + 1 < seq.length) setStep(step + 1);
@@ -124,7 +113,6 @@ export function SinceLastVisit({ onTier, onFlip, onDone, onQuiet, stepMs = STEP_
 
   function finish() {
     setEvents(null);
-    onDone();
     quiet.current?.(slug);
   }
   if (!events) return null;

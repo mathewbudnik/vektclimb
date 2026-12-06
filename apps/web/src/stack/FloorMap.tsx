@@ -5,7 +5,7 @@ import { FloorLines } from '../map/FloorLines';
 import { FloorZones, type ZoneInk } from '../map/FloorZones';
 import { project } from '../map/geometry';
 import { MapPatterns } from '../map/GymMap';
-import { type Pt, type TierName } from '../map/model';
+import { type Pt } from '../map/model';
 import { COLOR, PrintPatterns, facesRight, inkFor, type Inks, type Viewer } from '../map/print';
 import type { Face } from '@vekt/geometry';
 import { placeWall } from '../map/viewWalls';
@@ -13,27 +13,25 @@ import { pt, VIEW, type Plate } from './plate';
 
 const AT = project(VIEW);
 const NO_EMPHASIS = new Map<string, 'hover' | 'muted'>();
-const tierForFloor = (floor: number): TierName => (floor <= 2 ? 'BASE' : floor <= 4 ? 'CORE' : floor <= 6 ? 'PRIME' : 'APEX');
 
 type Props = { gym: GymPayload; plate: Plate; k: number; floor: number; layers: Map<string, LayerStateDTO>; viewer: Viewer };
 
 /**
- * The gym drawn on the focused floor's plate: floor lines, zones and walls in the floor's tier ink,
+ * The gym drawn on the focused floor's plate: floor lines, zones and walls in their holders' ink,
  * plus the division's flourishes. Same local units as a slab's ink group; the walls rise above it.
  */
 export const FloorMap = memo(function FloorMap({ gym, plate, k, floor, layers, viewer }: Props) {
   // Wall geometry is per gym; a floor change only re-inks.
   const placed = useMemo(() => gym.walls.map((w) => placeWall(w, VIEW)).sort((a, b) => a.wall.prism.depth - b.wall.prism.depth), [gym]);
   const walls = useMemo(() => placed.map((p) => p.wall), [placed]);
-  const tier = tierForFloor(floor);
   const zoneInk = useMemo(() => {
     const ink = new Map<string, ZoneInk>();
     for (const { wall } of placed) {
-      const { top } = inkFor(wall.setStatus === 'turf' ? layers.get(`${wall.id}:${tier}`) : undefined, viewer);
+      const { top } = inkFor(wall.setStatus === 'turf' ? layers.get(wall.id) : undefined, viewer);
       if (top) ink.set(wall.id, top);
     }
     return ink;
-  }, [placed, layers, tier, viewer]);
+  }, [placed, layers, viewer]);
   const meta = divisionMeta(floor);
   // Walls are cut from the slab's own material, the same in Light and Dark: pale on light divisions, lit rock on dark ones.
   const paper = meta.dark ? `color-mix(in srgb, ${meta.rimLight} 22%, ${meta.topFill})` : '#FFFFFF';
@@ -57,7 +55,7 @@ export const FloorMap = memo(function FloorMap({ gym, plate, k, floor, layers, v
           <FloorZones walls={walls} emphasis={NO_EMPHASIS} zoneInk={zoneInk} at={AT} />
         </g>
         {placed.map(({ wall, faces }) => (
-          <SlabWall key={wall.id} id={wall.id} faces={faces} ink={inkFor(wall.setStatus === 'turf' ? layers.get(`${wall.id}:${tier}`) : undefined, viewer).faces} paper={paper} line={line} />
+          <SlabWall key={wall.id} id={wall.id} faces={faces} ink={inkFor(wall.setStatus === 'turf' ? layers.get(wall.id) : undefined, viewer).faces} paper={paper} line={line} />
         ))}
       </g>
     </g>

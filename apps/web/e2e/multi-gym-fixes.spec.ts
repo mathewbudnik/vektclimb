@@ -57,7 +57,7 @@ test.describe('since-last-visit replay at Memorial City', () => {
     await page.route('**/api/me?gym=*', (r) => r.fulfill(json(ME)));
     await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
     await page.route('**/api/gyms/memorial', (r) => r.fulfill(json(memorial)));
-    await page.route('**/api/gyms/memorial/state', (r) => r.fulfill(json({ layers: [layer('Arch', 'BASE', 'Bo')], asOf: Date.now() })));
+    await page.route('**/api/gyms/memorial/state', (r) => r.fulfill(json({ layers: [layer('Arch', 'Bo')], asOf: Date.now() })));
     await page.routeWebSocket('**/api/gyms/*/live', (ws) => ws.close());
     const asked: string[] = [];
     await page.route('**/api/replay**', (r) => (asked.push(r.request().url()), r.fulfill(json({ events: gymEvents().reverse() }))));

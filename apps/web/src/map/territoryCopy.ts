@@ -212,20 +212,13 @@ export function contestedLine(
 export const dayOfMonth = (ms: number, timeZone?: string): number =>
   Number(new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: zoneOr(timeZone) }).format(ms));
 
-/** Nothing is held in this tier: no area and not the gym. */
+/** Nothing is held: no area and not the gym. */
 export const everythingOpen = (t: Territory): boolean => t.gym.holder === null && t.areas.every((a) => a.holder === null);
-
-/** A tier's grades as words: "V3 or V4" for two, "V0 to V2" for more, "V8 or harder" for an open end. */
-export function bandPhrase(b: { min: number; max: number | null }): string {
-  if (b.max === null) return `V${b.min} or harder`;
-  if (b.max === b.min) return `V${b.min}`;
-  return b.max === b.min + 1 ? `V${b.min} or V${b.max}` : `V${b.min} to V${b.max}`;
-}
 
 const WEEK_MS = 7 * DAY_MS;
 type SetWall = { id: string; name: string; setId: string | null; setStartedAt: number | null };
 
-/** Up to three walls with the most climbs set in the last 7 days (`climbs` are the ones the caller already filtered to the tier). */
+/** Up to three walls with the most climbs set in the last 7 days (`climbs` are the gym's climbs). */
 export function newThisWeek<W extends SetWall>(walls: W[], climbs: { wallId: string; setId: string }[], now: number): { wall: W; n: number }[] {
   const out: { wall: W; n: number }[] = [];
   for (const wall of walls) {
@@ -240,9 +233,9 @@ export function newThisWeek<W extends SetWall>(walls: W[], climbs: { wallId: str
 export const clockTime = (ms: number): string =>
   new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(ms).replace(/[  ]/g, ' ').toLowerCase();
 
-/** Individual Map: how much of this band is held, naming no one. "1 of 4 walls held on this band, 3 open." */
+/** Individual Map: how much is held, naming no one. "1 of 4 pieces held, 3 open." */
 export function bandHeldLine(held: number, total: number): string {
   if (held === 0) return total === 1 ? 'The one piece is open.' : `All ${total} pieces are open.`;
-  if (held === total) return total === 1 ? 'Its one piece is held on this band.' : `All ${total} pieces held on this band.`;
-  return `${held} of ${total} ${total === 1 ? 'piece' : 'pieces'} held on this band, ${total - held} open.`;
+  if (held === total) return total === 1 ? 'Its one piece is held.' : `All ${total} pieces held.`;
+  return `${held} of ${total} ${total === 1 ? 'piece' : 'pieces'} held, ${total - held} open.`;
 }

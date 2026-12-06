@@ -6,7 +6,6 @@ import { GymSheet } from './GymSheet';
 
 const sides = { cA: { name: 'Granite', crew: true, ink: 'orange' as const }, cMine: { name: 'Low Tide', crew: true, ink: null } };
 const territory: Territory = {
-  tier: 'CORE',
   gym: { holder: 'cA', counts: { cA: 3 }, endsAt: Date.UTC(2026, 11, 1) },
   areas: [{ regionId: 'r1', name: 'Hummingbird', holder: 'cA', counts: { cA: 2 }, open: 1, ranked: ['cA', 'cMine'] }],
 } as unknown as Territory;
@@ -34,7 +33,6 @@ const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapD
     <QueryClientProvider client={new QueryClient()}>
       <GymSheet
         gymName="Momentum"
-        tier="CORE"
         territory={territory}
         sides={sides}
         viewer={viewer}
@@ -100,10 +98,10 @@ describe('GymSheet words', () => {
     expect(html).not.toMatch(/\b(Base|Core|Prime|Apex|CORE|tier)\b/);
   });
 
-  it('the Individual gym sheet still reads the tier territory', () => {
+  it('the Individual gym sheet reads the one territory, with no tier wording', () => {
     const html = plain(render(null, 'individual'));
-    expect(html).toContain('Core');
-    expect(html).toContain('2 of 3 pieces held on this band, 1 open.');
+    expect(html).not.toMatch(/\b(Base|Core|Prime|Apex|CORE|tier|band)\b/);
+    expect(html).toContain('2 of 3 pieces held, 1 open.');
     expect(html).not.toContain('holds');
   });
 });

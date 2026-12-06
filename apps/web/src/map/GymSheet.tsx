@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { climbFlag, holdLine } from './bountyCopy';
 import { sectionName } from './areaName';
 import { OfflineNotice, OfflineSlot } from './OfflineNotice';
-import type { Box, TierName } from './model';
+import type { Box } from './model';
 import { readableInk, type MapView, type Viewer } from './print';
 import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
@@ -24,12 +24,12 @@ export function gymSheetRect([w, h]: [number, number]): Box {
   return isWide() ? [w - PANEL_W, 0, w, h] : [0, h * (1 - GYM_SHEET_FRAC), w, h];
 }
 
-/** The part of the map the gym and area sheets leave visible (minus the tier selector strip). */
+/** The part of the map the gym and area sheets leave visible (minus the controls strip). */
 export function gymFreeRect([w, h]: [number, number], top = 64): Box {
   return isWide() ? [0, top, w - PANEL_W, h - 40] : [0, top, w, h * (1 - GYM_SHEET_FRAC)];
 }
 
-/** Walls held and walls in all, across areas: the numbers behind the Individual Map's band line. */
+/** Walls held and walls in all, across areas: the numbers behind the Individual Map's held line. */
 const heldOf = (areas: { counts: Record<string, number>; open: number }[]): [number, number] => {
   const held = areas.reduce((n, a) => n + Object.values(a.counts).reduce((m, c) => m + c, 0), 0);
   return [held, held + areas.reduce((n, a) => n + a.open, 0)];
@@ -52,14 +52,13 @@ function Parts({ parts }: { parts: Part[] }) {
 
 type Props = {
   gymName: string;
-  tier: TierName;
-  /** This tier's summary; null until the server has sent one. */
+  /** The gym's territory summary; null until the server has sent one. */
   territory: Territory | null;
   sides: TerritoryState['sides'];
   timeZone?: string;
   viewer: Viewer;
   walls: GymWall[];
-  /** The viewer's tier's bounties, only when this sheet shows that tier; and the climbs they point at. */
+  /** The viewer's tier's bounties, and the climbs they point at. */
   bounties?: Bounty[];
   climbs?: GymClimb[];
   layerFor: (w: GymWall) => LayerStateDTO | undefined;
@@ -71,7 +70,7 @@ type Props = {
   /** No connection: the sheet says when this map is from and offers a retry, in place of the territory. */
   offline?: { since: number | null; onRetry: () => void };
   /** The first of the month with nothing held: the sheet says so, then lists the newest sets. */
-  firstDay?: { month: string; band: string; fresh: { wall: GymWall; n: number }[] };
+  firstDay?: { month: string; fresh: { wall: GymWall; n: number }[] };
   /** The map's load-in is still running: the sheet's text waits, then follows with a slower stagger. */
   hold?: boolean;
   /** Closes the sheet so the whole map shows; the screen offers a button to bring it back. */
@@ -156,12 +155,11 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap }: Props & { reduced: boolean }) {
+function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
-  const tierName = tier.charAt(0) + tier.slice(1).toLowerCase(); // BASE → Base, as on the map's chips
-  // The Crew Map's gym sheet reads the whole-gym sections, with no tier; an older payload without `crewMap` keeps the tier view.
+  // The Crew Map's gym sheet reads the whole-gym sections; an older payload without `crewMap` keeps the walls view.
   if (view === 'crew' && crewMap) {
     return (
       <>
@@ -220,7 +218,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
           <div className="flex shrink-0 items-start">
             {territory && (
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
-                {tierName}, {monthName(territory.gym.endsAt, timeZone)}
+                {monthName(territory.gym.endsAt, timeZone)}
               </p>
             )}
             <CloseSheet onClose={onClose} />
@@ -237,7 +235,7 @@ function GymView({ gymName, tier, territory, sides, timeZone, viewer, walls, bou
           territory && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-                {firstDay ? `${firstDay.month} starts today, so every piece in ${tierName} is open. Send any ${firstDay.band} to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
+                {firstDay ? `${firstDay.month} starts today, so every piece is open. Send any climb to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
               </p>
             </Enter>
           )

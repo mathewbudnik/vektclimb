@@ -35,7 +35,6 @@ export type TickRun = {
   id: number;
   wallId: string;
   wallName: string;
-  tierLabel: string;
   sends: number;
   /** Client ids of the sends logged as flashes: the sends line marks them with an F. */
   flashIds?: string[];

@@ -7,17 +7,14 @@ export type View = { x: number; y: number; k: number };
 
 const COS30 = Math.cos(Math.PI / 6);
 
+/** A climb with a grade: the map's climb counts and chips show every one of them, at any tier. */
+export const graded = (c: { gradeNumeric: number | null }): boolean => c.gradeNumeric !== null;
+
 /** The tier a graded climb counts in, from the gym's bands. Ungraded climbs have none. */
 export function tierOf(grade: number | null, bands: GymPayload['gym']['config']['tierBands']): TierName | null {
   if (grade === null) return null;
   for (const b of bands) if (grade >= b.min && (b.max === null || grade <= b.max)) return b.tier;
   return null;
-}
-
-export function bandLabel(tier: TierName, bands: GymPayload['gym']['config']['tierBands']): string {
-  const b = bands.find((x) => x.tier === tier);
-  if (!b) return '';
-  return b.max === null ? `V${b.min}+` : `V${b.min}–${b.max}`;
 }
 
 export function climbsByWall(climbs: GymClimb[]): Map<string, GymClimb[]> {
@@ -61,14 +58,14 @@ export function initials(name: string | undefined): string {
 }
 
 /**
- * The callout readout, in plain sentence copy: `Zone 12, core 64% held` (or contested / fading).
+ * The callout readout, in plain sentence copy: `Zone 12, 64% held` (or contested / fading).
  */
-export function wallReadout(wall: GymWall, tier: TierName, layer: LayerStateDTO | undefined): string {
+export function wallReadout(wall: GymWall, layer: LayerStateDTO | undefined): string {
   const name = wall.name;
   if (wall.setStatus === 'stripped') return `${name}, stripped`;
   if (wall.setStatus === 'fresh') return `${name}, fresh set${wall.freshTarget ? `, ${wall.freshProgress} of ${wall.freshTarget}` : ''}`;
   if (!layer) return name;
-  return `${name}, ${tier.toLowerCase()} ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}`;
+  return `${name}, ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}`;
 }
 
 /** Plan point (z = 0) under a map point: inverse of `projector` at the map's fixed angle. */

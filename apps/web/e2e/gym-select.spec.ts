@@ -93,5 +93,5 @@ test('the TV route shows the same not-found state, and follows /tv/memorial', as
   await page.goto('/tv/nonsense');
   await expect(page.locator('[data-gym-missing]')).toBeVisible();
   await page.goto('/tv/memorial');
-  await expect(page.getByTestId('tv-tier')).toBeVisible();
+  await expect(page.getByTestId('tv-title')).toBeVisible();
 });

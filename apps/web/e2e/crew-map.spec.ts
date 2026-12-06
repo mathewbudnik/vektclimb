@@ -97,11 +97,12 @@ test.describe('Crew Map', () => {
     expect(wallsIn(ARCH).length).toBeGreaterThan(0);
   });
 
-  test('switching to Individual shows the tier selector and no section badges', async ({ page }) => {
+  test('switching to Individual shows no tier selector and no section badges', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);
     await page.getByRole('radio', { name: 'Individual' }).click();
-    await expect(page.getByRole('radiogroup', { name: 'Tier' })).toBeVisible();
+    await expect(page.locator('[data-map-header]')).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Tier' })).toHaveCount(0);
     await expect(page.locator('[data-area-markers] [data-area-id]')).toHaveCount(0);
     await expect(page.locator('[data-crew-legend]')).toHaveCount(0);
     await expect(page.locator('[data-map-header]')).toHaveText(/^\d+ held( · \d+ contested)?$/);
@@ -227,21 +228,21 @@ test('picking a crew ink in Crew recolours that crew\'s sections for other viewe
   await other.close();
 });
 
-test('the TV still shows the per-band crew view', async ({ page }, info) => {
+test('the TV still shows the crew view', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the TV page is built for 1920×1080');
   await mockCrew(page, null);
   await serve(page);
   await page.route('**/api/gyms/sst/crews', (r) => r.fulfill(json(TvCrewsSchema.parse({ crews: [{ id: 'crew1', name: 'Low Tide', points: 7, walls: 3 }, { id: 'cA', name: 'Granite', points: 5, walls: 2 }] }))));
   await page.goto('/tv/sst');
   await page.locator('[data-layer="base"] [data-wall-id]').first().waitFor();
-  await expect(page.getByTestId('tv-tier')).toHaveText('Base');
+  await expect(page.getByTestId('tv-title')).toBeVisible();
   await expect(page.locator('[data-area-markers] [data-area-id]')).toHaveCount(0);
   await expect(page.getByRole('radiogroup', { name: 'Map view' })).toHaveCount(0);
-  // The per-band crew view: the crews panel, the band's holder, and the walls print the holding side's ink.
+  // The crew view: the crews panel, the top holders, and the walls print the holding side's ink.
   const crews = page.getByRole('heading', { name: 'Crews' }).locator('xpath=ancestor::*[self::section or self::div][1]');
   await expect(crews).toContainText('Low Tide');
   await expect(crews).toContainText('Granite');
-  await expect(page.getByTestId('tv-holder-BASE')).toBeVisible();
+  await expect(page.getByTestId('tv-holders')).toBeVisible();
   const arch = gym.walls.find((w) => w.name === 'Arch')!;
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"]`)).toHaveAttribute('data-mood', 'held');
   await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch.id}"] [data-fk]:not([data-floor])`).first()).toHaveAttribute('data-ink', 'c'); // the TV forces "mine": every held wall prints in c
