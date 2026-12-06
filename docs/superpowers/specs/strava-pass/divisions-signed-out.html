@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Strava pass · Divisions</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.3.0/fonts/remixicon.css">
+<style>
+/* Strava pass: neutral page, one accent (indigo) only on what is yours or active, thin icons, medium type. */
+:root { --bg:#FFFFFF; --sec:#F2F2F4; --fg:#16141C; --muted:#6B6875; --line:#E4E3E8; --acc:#6F00FF; --acc-text:#5A00D1; --acc-tint:rgb(111 0 255 / .07); }
+.dark { --bg:#121214; --sec:#1C1C1F; --fg:#F2F2F3; --muted:#9A99A1; --line:#2A2A2E; --acc:#7C1FFF; --acc-text:#B38BFF; --acc-tint:rgb(124 31 255 / .16); }
+* { box-sizing:border-box; margin:0; }
+body { background:var(--bg); color:var(--fg); font:400 15px/1.35 "Chivo",system-ui,sans-serif; font-variant-numeric:tabular-nums; padding-bottom:84px; }
+header { height:52px; display:grid; grid-template-columns:44px 1fr 44px; align-items:center; text-align:center; font-size:17px; font-weight:600; }
+header i { font-size:22px; }
+.head { display:flex; gap:12px; align-items:center; padding:14px 16px 4px; }
+.head h1 { font-size:22px; font-weight:600; line-height:1.15; } .head p { color:var(--muted); font-size:14px; margin-top:2px; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); padding:16px 16px 6px; }
+.stats small { display:block; color:var(--muted); font-size:13px; } .stats b { font-size:22px; font-weight:600; }
+.goal { padding:10px 16px 18px; border-bottom:8px solid var(--sec); }
+.goal .t { display:flex; justify-content:space-between; font-size:14px; } .goal .t b { font-weight:600; } .goal .t span { color:var(--muted); }
+.bar { height:4px; background:var(--line); border-radius:2px; margin-top:8px; overflow:hidden; } .bar span { display:block; height:100%; width:56%; background:var(--acc); border-radius:2px; }
+.tabs { display:flex; border-bottom:1px solid var(--line); }
+.tabs button { flex:1; background:none; border:0; font:500 15px "Chivo"; color:var(--muted); padding:13px 0 11px; border-bottom:2px solid transparent; }
+.tabs button.on { color:var(--fg); font-weight:600; border-color:var(--acc); }
+h2 { font-size:15px; font-weight:600; padding:16px 16px 6px; }
+ol { list-style:none; padding:0; }
+li { display:grid; grid-template-columns:28px 36px 1fr auto; gap:12px; align-items:center; padding:10px 16px; }
+li + li { border-top:1px solid var(--line); }
+.rk { color:var(--muted); font-size:15px; text-align:center; }
+.av { width:36px; height:36px; border-radius:50%; background:var(--sec); display:grid; place-items:center; font-size:13px; font-weight:600; color:var(--muted); }
+.nm b { font-weight:600; display:block; } .nm small { color:var(--muted); font-size:13px; display:flex; align-items:center; gap:5px; }
+.dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.xp { font-weight:600; }
+li.me { background:var(--acc-tint); border-top-color:transparent; } li.me .nm b, li.me .rk { color:var(--acc-text); }
+li.me .av { background:var(--acc); color:#fff; }
+li.zone { display:block; padding:8px 16px; font-size:13px; color:var(--acc-text); font-weight:500; border-top:1px solid var(--line); }
+.foot { color:var(--muted); font-size:13px; padding:14px 16px; border-top:1px solid var(--line); }
+nav { position:fixed; left:0; right:0; bottom:0; height:76px; padding-bottom:18px; background:var(--bg); border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); text-align:center; font-size:11px; color:var(--fg); }
+nav div { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; } nav i { font-size:24px; }
+nav .on { color:var(--acc-text); font-weight:600; }
+.join { padding:6px 16px 18px; border-bottom:8px solid var(--sec); } .join p { color:var(--muted); font-size:14px; margin-bottom:14px; }
+.pill { width:100%; height:48px; border:0; border-radius:999px; background:var(--acc); color:#fff; font:600 16px "Chivo"; transition:transform .29s cubic-bezier(.34,1.56,.64,1), filter .2s; }
+.pill:active { transform:scale(.97); filter:brightness(.9); transition:transform 60ms linear; }
+</style></head><body>
+<header><span></span>Divisions<i class="ri-notification-3-line"></i></header>
+<div class="head"><i data-crest="0" data-size="44"></i><div><h1>Bronze League</h1><p>Silver Street · ends Thursday</p></div></div>
+<div class="stats"><div><small>Climbers</small><b>1</b></div><div><small>Days left</small><b>3</b></div><div></div></div>
+<div class="join"><p>Every send scores XP. Climb this week to join the Bronze League.</p><button class="pill">Sign in to join</button></div>
+<div class="tabs"><button class="on">This week</button><button>Last week</button></div>
+<h2>1 climber</h2>
+<ol><li><span class="rk">1</span><span class="av">B</span><span class="nm"><b>Boodnik</b><small>5 sends</small></span><span class="xp">50 XP</span></li></ol>
+
+<nav><div><i class="ri-map-2-line"></i>Map</div><div class="on"><i class="ri-trophy-fill"></i>Divisions</div><div><i class="ri-add-circle-line"></i>Log</div><div><i class="ri-group-line"></i>Crew</div><div><i class="ri-user-line"></i>You</div></nav>
+<script src="crests.js"></script><script>if(location.hash==="#dark")document.documentElement.classList.add("dark")</script>
+</body></html>
