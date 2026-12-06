@@ -12,7 +12,7 @@ import { WallDrawing } from '../WallDrawing';
 import { FollowButton, Stats, Who, card as cardClass, gymName, inkOf, list, num, quiet, title, weekday, type CardProps } from './parts';
 
 /** Plastic's hold colours, as `holdName` names them (packages/shared/src/holdName.ts). Hold data, not theme. */
-const HOLD_HEX: Record<string, string> = {
+export const HOLD_HEX: Record<string, string> = {
   Red: '#FC0D1B',
   Orange: '#FD9827',
   Yellow: '#FFFD38',
@@ -56,8 +56,11 @@ function Grades({ grades, more }: { grades: SessionCardData['grades']; more: num
   );
 }
 
-/** The post's ⋯: one action. Own post: the private switch. Someone you follow: Unfollow. Nothing to offer: no menu. */
-function PostMenu({ card }: { card: SessionCardData }) {
+/**
+ * The post's ⋯: one action. Own post: the private switch. Someone you follow: Unfollow. Nothing to offer: no menu.
+ * The session page shows it for your own session; `onSaved` refreshes that page too.
+ */
+export function PostMenu({ card, onSaved }: { card: Pick<SessionCardData, 'own' | 'private' | 'gym' | 'day' | 'person'>; onSaved?: () => void }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,6 +95,7 @@ function PostMenu({ card }: { card: SessionCardData }) {
       if (card.own) await setSessionPrivate(card.gym, card.day, !card.private);
       else await unfollow(card.person.userId);
       setOpen(false);
+      onSaved?.();
       await qc.invalidateQueries({ queryKey: ['feed'] });
     } catch {
       setError(true);

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ME, mockProfile } from './profile.fixture';
 
-// PROFILE > Sessions: weekly line, one card per gym-day, expandable climbs. All data is mocked.
+// PROFILE > Sessions: weekly line, one card per gym-day, each a link to its session page. All data is mocked.
 
 const weeks = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23'].map((weekStart, i) => ({
   weekStart,
@@ -22,7 +22,7 @@ const SESSIONS = {
 };
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-test('cards render with the weekly line and expand to their climbs', async ({ page }) => {
+test('cards render with the weekly line and link to their session pages', async ({ page }) => {
   await mockProfile(page, ME);
   await page.route('**/api/me/sessions', (r) => r.fulfill(json(SESSIONS)));
   await page.goto('/profile');
@@ -34,16 +34,11 @@ test('cards render with the weekly line and expand to their climbs', async ({ pa
   await expect(card).toContainText('+40 XP');
   await expect(card).toContainText('2 not scored');
   await expect(page.locator('[data-session]')).toHaveCount(2);
-  const toggle = card.getByRole('button');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(card.locator('[data-session-climbs]')).toHaveCount(0);
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const rows = card.locator('[data-session-climbs] li');
-  await expect(rows).toHaveCount(4);
-  await expect(rows.nth(0)).toHaveText('V4 Purple on The Arch. Flashed');
-  await expect(rows.nth(2)).toHaveText('V4 Purple on The Arch. Not scored: outside hours');
-  expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const link = card.locator('a[data-session-link]');
+  await expect(link).toHaveAttribute('href', `/session/${encodeURIComponent(`${ME.id}:sst:2026-11-26`)}`);
+  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/session/${encodeURIComponent(`${ME.id}:sst:2026-11-26`)}$`));
 });
 
 test('two sessions on the same day at two gyms are two cards, each naming its gym', async ({ page }) => {
@@ -64,11 +59,8 @@ test('two sessions on the same day at two gyms are two cards, each naming its gy
   await expect(cards.nth(0)).toContainText('Silver Street');
   await expect(cards.nth(1)).toContainText('Memorial City');
   await expect(cards.nth(1)).toContainText('Entryway');
-  const ids = await cards.locator('button[aria-controls]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-controls')));
-  expect(new Set(ids).size).toBe(2);
-  await cards.nth(1).getByRole('button').click();
-  await expect(cards.nth(1).locator('[data-session-climbs] li')).toHaveCount(1);
-  await expect(cards.nth(0).locator('[data-session-climbs]')).toHaveCount(0);
+  const hrefs = await cards.locator('a[data-session-link]').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+  expect(hrefs).toEqual([`/session/${encodeURIComponent(`${ME.id}:sst:2026-11-26`)}`, `/session/${encodeURIComponent(`${ME.id}:memorial:2026-11-26`)}`]);
   expect(errors).toEqual([]);
 });
 
@@ -116,8 +108,8 @@ test('each session has a private switch that reads and saves its state', async (
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => puts).toEqual([{ url: '/api/sessions/sst/2026-11-26/privacy', body: { private: true } }]);
-  // The card's own toggle still only opens the climbs.
-  await expect(newer.locator('[data-session-climbs]')).toHaveCount(0);
+  // The switch saves in place; it doesn't follow the row's link.
+  await expect(page).toHaveURL(/\/profile$/);
 });
 
 test('a failed save puts the switch back and says so', async ({ page }) => {

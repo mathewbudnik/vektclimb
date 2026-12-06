@@ -25,6 +25,7 @@ import { PALETTE } from './styles/palette';
 const StackScreen = lazyRouteComponent(() => import('./screens/Stack'), 'StackScreen');
 const FeedScreen = lazyRouteComponent(() => import('./screens/Feed'), 'FeedScreen');
 const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
+const SessionScreen = lazyRouteComponent(() => import('./sessions/SessionPage'), 'SessionScreen');
 const InboxScreen = lazyRouteComponent(() => import('./screens/Inbox'), 'InboxScreen');
 const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'SettingsScreen');
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
@@ -203,6 +204,14 @@ const routeTree = rootRoute.addChildren([
   // The Crew tab became Feed: old links (stored inbox rows, pushes, bookmarks) land on Feed, Crew.
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: () => <Navigate to="/feed" search={{ view: 'crew' }} replace /> }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
+  // One climber's session at one gym on one day; `$id` is `{userId}:{gym}:{day}`. `?comment=1` opens it ready to comment.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/session/$id',
+    component: SessionScreen,
+    validateSearch: (search: Record<string, unknown>): { comment?: true } =>
+      search.comment === true || search.comment === 1 || search.comment === '1' || search.comment === 'true' ? { comment: true } : {},
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),

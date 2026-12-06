@@ -17,15 +17,15 @@ import { HIDDEN_CREW, HIDDEN_NAME, useMyReports } from './useNameFor';
 
 type Target = { type: 'player' | 'crew' | 'fa'; id: string };
 
-/** The "…" for a player. `name` is the name as you see it (after useNameFor). */
-export function PersonMenu({ userId, name, className }: { userId: string; name: string; className?: string }) {
+/** The "…" for a player. `name` is the name as you see it (after useNameFor). `onChanged` runs after a report or a block. */
+export function PersonMenu({ userId, name, className, onChanged }: { userId: string; name: string; className?: string; onChanged?: () => void }) {
   const me = useMe().data ?? null;
   const crew = useCrew(me?.crewId != null).data?.members ?? [];
   const reported = useMyReports(me !== null).player.has(userId);
   const crewmate = crew.some((m) => m.userId === userId && !m.you);
   // "A climber" you made by reporting them keeps the menu, so you can still block them; anyone else's doesn't.
   const offered = me !== null && userId !== me.id && (name !== HIDDEN_NAME || crewmate || reported);
-  return <Menu offered={offered} target={{ type: 'player', id: userId }} name={name} reported={reported} className={className} />;
+  return <Menu offered={offered} target={{ type: 'player', id: userId }} name={name} reported={reported} className={className} onChanged={onChanged} />;
 }
 
 /** The "…" for a crew name or an FA name: Report only, and gone once you've reported it. */
@@ -44,7 +44,9 @@ export function ReportMenu({ target, name, className }: { target: { type: 'crew'
   return <Menu offered={me !== null && !yours && !hidden && !reported} target={target} name={name} reported={false} className={className} />;
 }
 
-function Menu({ offered, target, name, reported, className = '' }: { offered: boolean; target: Target; name: string; reported: boolean; className?: string }) {
+type MenuProps = { offered: boolean; target: Target; name: string; reported: boolean; className?: string; onChanged?: () => void };
+
+function Menu({ offered, target, name, reported, className = '', onChanged }: MenuProps) {
   // The name at the moment of opening: a report turns it to "A climber" while the sheet is still up.
   const [openAs, setOpenAs] = useState<string | null>(null);
   if (!offered && openAs === null) return null;
@@ -66,32 +68,18 @@ function Menu({ offered, target, name, reported, className = '' }: { offered: bo
           <Icon name="dotsThree" className="size-5" />
         </button>
       )}
-      {openAs !== null && <ActionSheet target={target} name={openAs} reported={reported} onClose={() => setOpenAs(null)} />}
+      {openAs !== null && <ActionSheet target={target} name={openAs} reported={reported} onChanged={onChanged} onClose={() => setOpenAs(null)} />}
     </>
   );
 }
 
 type Step = 'menu' | 'report' | 'block';
 
-function ActionSheet({ target, name, reported, onClose }: { target: Target; name: string; reported: boolean; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [step, setStep] = useState<Step>('menu');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const player = target.type === 'player';
+type SheetProps = { target: Target; name: string; reported: boolean; onClose: () => void; onChanged?: () => void };
 
-  async function block() {
-    setBusy(true);
-    setError('');
-    try {
-      await blockPlayer(target.id);
-      await Promise.all([CREW_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
-      onClose();
-    } catch {
-      setError('Couldn’t block. Try again.');
-      setBusy(false);
-    }
-  }
+function ActionSheet({ target, name, reported, onClose, onChanged }: SheetProps) {
+  const [step, setStep] = useState<Step>('menu');
+  const player = target.type === 'player';
 
   const title = step === 'block' ? `Block ${name}?` : step === 'report' ? `Report ${name}` : name;
   return (
@@ -114,31 +102,62 @@ function ActionSheet({ target, name, reported, onClose }: { target: Target; name
           )}
         </div>
       )}
-      {step === 'report' && <ReportSheet target={target} onDone={onClose} onBlock={player ? () => setStep('block') : undefined} />}
+      {step === 'report' && <ReportSheet target={target} onDone={onClose} onSent={onChanged} onBlock={player ? () => setStep('block') : undefined} />}
       {step === 'block' && (
-        <div className="flex flex-col gap-2">
-          <p className="text-[17px] leading-[1.4]">They won't be able to see your posts or reach you. They won't be told.</p>
-          {error && (
-            <p role="alert" className="text-[15px] font-medium">
-              {error}
-            </p>
-          )}
-          <div className="-ml-2 flex gap-4">
-            <button type="button" disabled={busy} onClick={() => void block()} className={`${SHEET_ACTION} font-semibold`}>
-              Block
-            </button>
-            <button type="button" onClick={onClose} className={SHEET_ACTION}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <BlockStep
+          userId={target.id}
+          onBlocked={() => {
+            onChanged?.();
+            onClose();
+          }}
+          onCancel={onClose}
+        />
       )}
     </Sheet>
   );
 }
 
+/** Block's confirm step: what it does, then Block or Cancel. */
+export function BlockStep({ userId, onBlocked, onCancel }: { userId: string; onBlocked: () => void; onCancel: () => void }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function block() {
+    setBusy(true);
+    setError('');
+    try {
+      await blockPlayer(userId);
+      await Promise.all([CREW_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+      onBlocked();
+    } catch {
+      setError('Couldn’t block. Try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[17px] leading-[1.4]">They won't be able to see your posts or reach you. They won't be told.</p>
+      {error && (
+        <p role="alert" className="text-[15px] font-medium">
+          {error}
+        </p>
+      )}
+      <div className="-ml-2 flex gap-4">
+        <button type="button" disabled={busy} onClick={() => void block()} className={`${SHEET_ACTION} font-semibold`}>
+          Block
+        </button>
+        <button type="button" onClick={onCancel} className={SHEET_ACTION}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** The wall sheet's look (bottom sheet on phones, right panel from `lg`), over a scrim, above everything. */
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const reduced = useReducedMotion() ?? false;
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
