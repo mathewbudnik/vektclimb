@@ -1,23 +1,20 @@
 // GET /api/me/sessions: the player's ascents at every gym, grouped by (gym, gym-local calendar day) (a "session"),
 // newest first, over the last 12 weeks, plus sends per local week for the last 8 weeks. Derived at read time; nothing stored.
-import { DEFAULT_GYM, LOG_REASONS, holdName, isGymSlug, pieceName, type PlayerSession, type SessionClimb, type Sessions } from '@vekt/shared';
+import { DEFAULT_GYM, isGymSlug, type PlayerSession, type Sessions } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { groupSessions, localDay } from '../sessionGroups';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 84;
 const WEEKS = 8;
 
 type Row = {
-  id: string; at: number; flash: number; counts: number; hold_until: number | null; reason: string | null;
-  label: string | null; color: string | null; wall: string; xp: number; slug: string; tz: string;
+  id: string; userId: string; at: number; flash: 0 | 1; repeat: 0 | 1; tries_before: number | null; counts: 0 | 1; hold_until: number | null; reason: string | null;
+  label: string | null; color: string | null; grade: number | null; wall: string; wallId: string; xp: number; slug: string; tz: string;
 };
 
-const localDay = (tz: string) => {
-  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
-  return (ms: number) => fmt.format(ms);
-};
 const FALLBACK_TZ = 'America/Chicago';
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
 const dayString = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
@@ -42,8 +39,8 @@ sessionsRoutes.get('/', async (c) => {
 
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts, a.hold_until, a.reason,
-              c.grade_label AS label, c.hold_color AS color, w.name AS wall, g.slug AS slug, g.timezone AS tz,
+      `SELECT a.id, a.user_id AS userId, a.wall_id AS wallId, a.logged_at AS at, a.is_flash AS flash, a.is_repeat AS repeat, a.tries_before, a.counts_for_territory AS counts, a.hold_until, a.reason,
+              c.grade_label AS label, c.hold_color AS color, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz,
               COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
        WHERE a.user_id = ? AND a.logged_at > ? AND a.logged_at <= ?
@@ -52,40 +49,27 @@ sessionsRoutes.get('/', async (c) => {
     .bind(player.id, now - WINDOW_DAYS * DAY_MS, now)
     .all<Row>();
 
-  const byDay = new Map<string, PlayerSession>();
   const perWeek = new Map(weekStarts.map((w) => [w, 0]));
   for (const r of results) {
     if (!isGymSlug(r.slug)) continue;
-    const d = localDay(r.tz)(r.at);
-    const wk = mondayOf(d);
+    const wk = mondayOf(localDay(r.tz)(r.at));
     if (perWeek.has(wk)) perWeek.set(wk, (perWeek.get(wk) ?? 0) + 1);
-
-    const scored = r.counts === 1 && (r.hold_until === null || r.hold_until <= now);
-    const reasonParsed = LOG_REASONS.find((x) => x === r.reason) ?? null;
-    const wall = pieceName(r.slug, r.wall);
-    const climb: SessionClimb = {
-      ascentId: r.id,
-      at: r.at,
-      grade: r.label ?? '',
-      hold: r.color ? holdName(r.color) : '',
-      wall,
-      flash: r.flash === 1,
-      scored,
-      reason: scored ? null : reasonParsed,
-    };
-    const key = `${r.slug}|${d}`;
-    let s = byDay.get(key);
-    if (!s) byDay.set(key, (s = { gym: r.slug, day: d, start: r.at, end: r.at, sends: 0, flashes: 0, scored: 0, xp: 0, walls: [], climbs: [] }));
-    s.start = Math.min(s.start, r.at);
-    s.end = Math.max(s.end, r.at);
-    s.sends += 1;
-    s.flashes += climb.flash ? 1 : 0;
-    s.scored += scored ? 1 : 0;
-    s.xp += r.xp;
-    if (!s.walls.includes(wall)) s.walls.push(wall);
-    s.climbs.push(climb);
   }
 
-  const sessions = [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.end - a.end));
+  const sessions: PlayerSession[] = groupSessions(
+    results.map(({ hold_until, tries_before, ...r }) => ({ ...r, holdUntil: hold_until, triesBefore: tries_before })),
+    { now, scoredOnly: false },
+  ).map(({ userId: _u, climbs, ...s }) => ({ ...s, climbs: climbs.map(({ gradeNum: _g, color: _c, wallId: _w, ...k }) => k) }));
+
+  // Tries counted per (gym, day) over the same window; a day with none reads 0.
+  const { results: tryRows } = await db
+    .prepare(
+      `SELECT g.slug AS slug, t.day AS day, sum(t.tries) AS n FROM climb_tries t JOIN gyms g ON g.id = t.gym_id
+       WHERE t.user_id = ? AND t.day >= ? GROUP BY g.slug, t.day`,
+    )
+    .bind(player.id, dayString(Math.floor((now - WINDOW_DAYS * DAY_MS) / DAY_MS) - 1))
+    .all<{ slug: string; day: string; n: number }>();
+  const triesByDay = new Map(tryRows.map((t) => [`${t.slug}|${t.day}`, t.n]));
+  for (const s of sessions) s.tries = triesByDay.get(`${s.gym}|${s.day}`) ?? 0;
   return c.json({ sessions, weeks: weekStarts.map((weekStart) => ({ weekStart, sends: perWeek.get(weekStart) ?? 0 })) } satisfies Sessions);
 });

@@ -3,9 +3,9 @@ import { board } from './fixtures/league';
 import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './crew.fixture';
 import { ME as PROFILE_ME, ZERO_PROFILE, mockProfile } from './profile.fixture';
 
-const TABS = ['Map', 'Divisions', 'Crew', 'You'] as const;
+const TABS = ['Map', 'Divisions', 'Feed', 'You'] as const;
 /** Each tab's app-bar title (Strava: the screen's name, the map's is the gym). */
-const TITLE: Record<(typeof TABS)[number], string> = { Map: 'Silver Street', Divisions: 'Divisions', Crew: 'Crew', You: 'You' };
+const TITLE: Record<(typeof TABS)[number], string> = { Map: 'Silver Street', Divisions: 'Divisions', Feed: 'Feed', You: 'You' };
 
 // The shell doesn't need gym data; keep MAP's fetch off the (absent) API server.
 test.beforeEach(async ({ page }) => {
@@ -28,11 +28,11 @@ test('navigation moves between tabs and every tab keeps the chosen mode', async 
 
   const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
     Divisions: { path: '/stack', theme: 'dark' },
-    Crew: { path: '/crew', theme: 'dark' },
+    Feed: { path: '/feed', theme: 'dark' },
     You: { path: '/profile', theme: 'dark' },
     Map: { path: '/', theme: 'dark' },
   };
-  for (const label of ['Divisions', 'Crew', 'You', 'Map'] as const) {
+  for (const label of ['Divisions', 'Feed', 'You', 'Map'] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${expected[label].path}$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE[label]);
@@ -52,7 +52,7 @@ test('shell has no drafting chrome, and everything is set in Chivo', async ({ pa
   page.on('request', (r) => {
     if (/archivo|plex/i.test(r.url())) fontRequests.push(r.url());
   });
-  for (const path of ['/', '/stack', '/crew', '/profile']) {
+  for (const path of ['/', '/stack', '/feed', '/profile']) {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -119,10 +119,10 @@ test('no drafting tells on any screen', async ({ page }) => {
       await mapStack();
       await page.route('**/api/gyms/sst/league?*', (r) => r.fulfill(json(board())));
     }, '[data-board]'],
-    ['crew, none', '/crew', async () => { await mockCrew(page, ME); }, '[data-crew-form]'],
-    ['crew, joined', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-crew-score]'],
-    ['crew, feed', '/crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-item]'],
-    ['crew, error', '/crew', async () => { await mockCrew(page, 503); }, '[data-retry]'],
+    ['feed, crew, none', '/feed?view=crew', async () => { await mockCrew(page, ME); }, '[data-crew-form]'],
+    ['feed, crew', '/feed?view=crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-end]'],
+    ['feed, error', '/feed', async () => { await mockCrew(page, 503); }, 'text=Could not load the feed.'],
+    ['settings, crew', '/settings', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-roster]'],
     ['profile', '/profile', async () => { await mockProfile(page, PROFILE_ME); }, '[data-level]'],
     ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); }, '[data-level]'],
     ['profile, error', '/profile', async () => { await mockProfile(page, 500); }, '[data-retry]'],

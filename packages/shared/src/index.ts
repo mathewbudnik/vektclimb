@@ -2,6 +2,7 @@ export * from './api';
 export * from './characters';
 export * from './divisions';
 export * from './dna';
+export * from './feed';
 export * from './gyms';
 export * from './holdName';
 export * from './inks';

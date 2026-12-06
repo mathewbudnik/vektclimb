@@ -53,6 +53,8 @@ function seedEverything(id: string) {
   f.db.exec(`insert into log_requests (user_id, at) values ('${id}', ${t})`);
   f.db.exec(`insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values ('${id}', 'sst', '2026-11-24', ${t}, ${t})`);
   f.db.exec(`insert into climb_tags (user_id, climb_id, terrain, at) values ('${id}', 'c1', 'terrain-slab', ${t})`);
+  f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${id}', 'c1', 'sst', '2026-11-24', 3, ${t})`);
+  f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${id}', 'c1', ${t})`);
   f.db.exec(`insert into kaya_links (user_id, kaya_username, status) values ('${id}', 'k-${id}', 'linked')`);
   f.db.exec(`update climbs set fa_user_id = '${id}', fa_name = 'Their line', fa_at = ${t} where id = 'c1'`);
   f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${THIS_WEEK}, '${id}', 0, 0)`);
@@ -67,6 +69,8 @@ function seedEverything(id: string) {
     ('r2-${id}', 'mate', 'ascent', 'a-${id}', 'SEND', ${t}),
     ('r3-${id}', 'mate', 'banner', 'bn-${id}', 'SEND', ${t}),
     ('r4-${id}', 'mate', 'fa', 'c1', 'SEND', ${t})`);
+  f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('${id}', 'mate', ${t}), ('mate', '${id}', ${t})`);
+  f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('${id}', 'sst', '2026-11-24', 1, ${t}), ('mate', 'sst', '2026-11-24', 1, ${t})`);
   f.kv.set(`recap/s1/${id}.svg`, '<svg/>');
 }
 
@@ -84,6 +88,10 @@ const ROWS_OF: Record<string, string> = {
   log_requests: 'select count(*) n from log_requests where user_id = ?',
   visits: 'select count(*) n from visits where user_id = ?',
   climb_tags: 'select count(*) n from climb_tags where user_id = ?',
+  climb_tries: 'select count(*) n from climb_tries where user_id = ?',
+  projects: 'select count(*) n from projects where user_id = ?',
+  follows: 'select count(*) n from follows where follower_id = ?1 or followee_id = ?1',
+  session_privacy: 'select count(*) n from session_privacy where user_id = ?',
   kaya_links: 'select count(*) n from kaya_links where user_id = ?',
   reactions_made: 'select count(*) n from reactions where user_id = ?',
   reactions_on_them: "select count(*) n from reactions where target_id in (?1 || '', 'a-' || ?1, 'bn-' || ?1, 'c1')",
@@ -133,6 +141,7 @@ describe('purgeDeleted', () => {
     expect(f.kv.has('recap/s1/gone.svg')).toBe(false);
     // The crewmate's own rows are untouched.
     expect(count('select count(*) n from ascents where user_id = ?', 'mate')).toBe(1);
+    expect(count('select count(*) n from session_privacy where user_id = ?', 'mate')).toBe(1);
     expect(f.kv.has('recap/s1/mate.svg')).toBe(true);
     expect(rebuilds).toEqual(['sst']);
   });

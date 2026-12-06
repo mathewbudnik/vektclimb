@@ -48,7 +48,7 @@ export async function fetchMyReports(): Promise<MyReportIds> {
   const { MyReportsSchema } = await import('@vekt/shared');
   const { items } = MyReportsSchema.parse(await res.json());
   const ids = (type: ReportTarget) => new Set(items.filter((i) => i.targetType === type).map((i) => i.targetId));
-  return { player: ids('player'), crew: ids('crew'), fa: ids('fa') };
+  return { player: ids('player'), crew: ids('crew'), fa: ids('fa'), comment: ids('comment') };
 }
 
 async function postEmpty(url: string): Promise<void> {

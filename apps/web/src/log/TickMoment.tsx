@@ -4,15 +4,17 @@
 // bounties. One Continue button. Indigo is the only accent.
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { levelOf, levelProgress } from '@vekt/shared';
+import { bestsSetBy, levelOf, levelProgress } from '@vekt/shared';
 import { haptic } from '../design/haptics';
 import { useMe } from '../session';
 import { useLeague } from '../stack/useLeague';
+import { useProgress } from '../profile/progress/useProgress';
 import type { Scoutable } from './scout';
 import type { BountyBeat } from '../map/bountyCopy';
 import { SHEET_FRAC } from '../map/WallSheet';
 import type { TakeStatus } from './takeLine';
 import { MiniHelix } from '../helix/MiniHelix';
+import { tickTries } from '../projects/copy';
 import { TagStep } from './TagStep';
 import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, Title, ordinal, type HeadState } from './TickRows';
 import { GAUGE_HELIX_DELAY_MS, SendGauge } from './SendGauge';
@@ -110,7 +112,18 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
 
   // Once the server has answered, the sends are the ones it accepted, so a refused send never shows.
   const kept = accepted ? new Set(accepted.map((a) => a.clientId)) : null;
-  const sends = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId)).map((c) => ({ grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, hex: c.holdColor, hold: c.holdName }));
+  const keptClimbs = (run.scoutables ?? []).filter((c) => !kept || kept.has(c.clientId));
+  // The F mark follows the same rule as the Tries row: once the server has answered, only its first try is a flash.
+  const isFlash = (id: string) => {
+    const answer = accepted?.find((a) => a.clientId === id)?.sentOnTry;
+    return answer !== undefined ? answer === 1 : (run.flashIds?.includes(id) ?? false);
+  };
+  const sends = keptClimbs.map((c) => ({ grade: c.grade, flash: isFlash(c.clientId), hex: c.holdColor, hold: c.holdName }));
+  // The try each send went on, the server's count once it has answered.
+  const tries = tickTries(
+    keptClimbs.map((c) => ({ clientId: c.clientId, grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, tries: c.tries, project: c.project })),
+    accepted ?? undefined,
+  );
   const count = kept ? kept.size : run.sends;
 
   // "New hardest" waits for the server's own grade to move: a send that did not count never claims it.
@@ -127,6 +140,9 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   const myRow = board && me ? board.rows.find((r) => r.userId === me.id) : undefined;
   const ahead = myRow ? board!.rows.find((r) => r.rank === myRow.rank - 1) : undefined;
   const passAside = myRow ? (myRow.rank === 1 ? 'Top this week' : ahead ? `${ahead.veks - myRow.veks + 1} XP to ${ordinal(myRow.rank - 1)}` : null) : null;
+  // Personal bests these sends set, from progress refetched after the flush: the ascent ids keep stale data from claiming one.
+  const progress = useProgress(Boolean(accepted)).data;
+  const bests = progress && accepted ? bestsSetBy(progress, accepted.map((a) => a.ascentId)) : [];
   const lvl = run.level;
   // XP shows only from the server's answer: 0 when it paid none, no row when it didn't say.
   const xp = synced?.xp ?? null;
@@ -165,6 +181,19 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
           <Title titleId={titleId} piece={run.wallName} />
           {view.kind !== 'failed' && <SendsLine sends={sends} count={count} />}
         </div>
+        {view.kind !== 'failed' && tries.length > 0 && (
+          <div className="flex w-full flex-col">
+            {tries.map((t) => (
+              <Row
+                key={t.clientId}
+                data-tick-tries=""
+                label="Tries"
+                value={tries.length > 1 ? `${t.grade} · ${t.text}` : t.text}
+                aside={t.project ? <span className={ASIDE}>Project</span> : undefined}
+              />
+            ))}
+          </div>
+        )}
 
         {view.kind === 'saving' && (
           <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[16px] text-fg-muted">
@@ -208,6 +237,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
             />
           )}
           {newHardest !== null && <Row data-tick-grade="" label="Grade" value={`V${newHardest}`} aside={<span className={ASIDE}>New hardest</span>} />}
+          {bests.map((line) => <Row key={line} data-tick-best="" label="Best" value={line} />)}
           {synced?.firstAscent && <Row data-tick-fa="" label="First ascent" value="Open until now" />}
           {run.bountyClimb && showsBountyClimb(view) && <Row data-tick-bounty="climb" label="Bounty" value="Pending" />}
           {synced?.bounties?.map((beat, i) => <BountyBeatLine key={i} beat={beat} reduced={reduced} />)}
@@ -234,7 +264,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         ref={button}
         type="button"
         onClick={onContinue}
-        className="vekt-press h-14 w-full shrink-0 rounded-2xl bg-indigo text-[17px] font-bold text-white shadow-[0_4px_0_0_#4B00AD] active:translate-y-1 active:shadow-none"
+        className="vekt-cta h-14 w-full shrink-0 text-[17px]"
       >
         Continue
       </button>

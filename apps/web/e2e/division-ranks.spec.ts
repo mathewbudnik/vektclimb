@@ -75,23 +75,22 @@ test.describe('Division ranks', () => {
     await page.screenshot({ path: testInfo.outputPath(`${tag}-week-result-alphane.png`) });
 
     await page.getByRole('button', { name: 'Continue' }).click();
-    // Phones keep the stack in the ladder sheet; desktop shows it beside the board.
+    // Phones have no stack; desktop shows it beside the board.
     const narrow = page.viewportSize()!.width < 1024;
-    if (narrow) {
-      await page.locator('[data-see-ladder]').click();
-      await expect(page.locator('[data-ladder] [data-plane]')).toHaveCount(9);
-    }
-    await expect(page.locator('[data-plane]')).toHaveCount(9);
-    await expect(page.getByRole('heading', { name: 'Alphane', exact: true })).toBeVisible();
-    // Alphane has no floor above: the phone card's rule keeps only the down part.
-    if (narrow) await expect(page.locator('[data-rule-short]')).toHaveText('Bottom 5 down to Terranova');
+    if (narrow) await expect(page.locator('figure')).toHaveCount(0);
+    else await expect(page.locator('[data-plane]')).toHaveCount(9);
+    await expect(page.getByRole('heading', { name: 'Alphane League', exact: true })).toBeVisible();
+    // Alphane has no floor above: only the drop line stays.
+    await expect(page.locator('[data-zone="up"]')).toHaveCount(0);
+    await expect(page.locator('[data-zone="down"]')).toHaveText('Bottom 5 drop to Terranova');
     await page.waitForTimeout(850);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-stack-alphane.png`) });
 
-    // Switch down to Jade (floor 6) to inspect Jade crest & slab
-    // The open sheet covers the chip row on phones: pick on the slab there.
-    await page.locator(narrow ? '[data-plane="6"] [data-hit]' : '[data-floor-pick="6"]').click();
-    await expect(page.getByRole('heading', { name: 'Jade', exact: true })).toBeVisible();
+    // Switch down to Jade (floor 6) from the all-divisions sheet to inspect its crest.
+    await page.locator('[data-divisions-open]').click();
+    await expect(page.locator('[data-division-row]')).toHaveCount(9);
+    await page.locator('[data-division-row="6"]').click();
+    await expect(page.getByRole('heading', { name: 'Jade League', exact: true })).toBeVisible();
     await page.waitForTimeout(750);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-stack-jade.png`) });
 
@@ -138,7 +137,7 @@ test.describe('Division ranks', () => {
         { userId: 'u4', displayName: 'Cy', held: 0, you: false, floor: 2, maxFloor: 2 },
       ],
     });
-    await page.goto('/crew');
+    await page.goto('/settings');
     await expect(page.locator('[data-roster] li')).toHaveCount(4);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-crew-crests.png`) });
 

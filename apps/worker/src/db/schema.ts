@@ -208,6 +208,31 @@ export const climbTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.climbId] }), index('climb_tags_climb_idx').on(t.climbId)],
 );
 
+/** Tries a player counted on a climb, one row per climb and gym-local day (0028). */
+export const climbTries = sqliteTable(
+  'climb_tries',
+  {
+    userId: text('user_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    day: text('day').notNull(),
+    tries: integer('tries').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.climbId, t.day] }), index('climb_tries_user_gym_day_idx').on(t.userId, t.gymId, t.day)],
+);
+
+/** Climbs a player marked to work on (0028). */
+export const projects = sqliteTable(
+  'projects',
+  {
+    userId: text('user_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.climbId] })],
+);
+
 // ---------- ledgers (append-only; only `ascents.hold_until` clears by time) ----------
 // Triggers (migrations/0002_ledger_guards.sql) abort UPDATE/DELETE on xp_ledger and
 // bank_events, and DELETE on ascents.
@@ -233,6 +258,7 @@ export const ascents = sqliteTable(
     holdUntil: integer('hold_until'),
     countsForTerritory: bool('counts_for_territory').notNull(),
     reason: text('reason'),
+    triesBefore: integer('tries_before'),
   },
   (t) => [
     index('ascents_gym_set_idx').on(t.gymId, t.setId),
@@ -240,6 +266,7 @@ export const ascents = sqliteTable(
     index('ascents_climb_idx').on(t.climbId),
     index('ascents_set_user_idx').on(t.setId, t.userId),
     index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
+    index('ascents_gym_logged_idx').on(t.gymId, t.loggedAt), // the feed's window at one gym
   ],
 );
 
@@ -552,6 +579,50 @@ export const playerGrades = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
 );
 
+// ---------- feed (0027) ----------
+
+/** Who follows whom. Posts are derived from climbing, so this and `session_privacy` are all the feed stores. */
+export const follows = sqliteTable(
+  'follows',
+  {
+    followerId: text('follower_id').notNull(),
+    followeeId: text('followee_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follows_followee_idx').on(t.followeeId)],
+);
+
+/** A climber's choice to keep one session (gym slug + gym-local day) off the feed. */
+export const sessionPrivacy = sqliteTable(
+  'session_privacy',
+  {
+    userId: text('user_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    day: text('day').notNull(),
+    private: integer('private').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gymSlug, t.day] })],
+);
+
+/** A comment on one climber's session (owner, gym slug, gym-local day). */
+export const sessionComments = sqliteTable(
+  'session_comments',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    day: text('day').notNull(),
+    authorId: text('author_id').notNull(),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('session_comments_session_idx').on(t.ownerId, t.gymSlug, t.day, t.createdAt),
+    index('session_comments_author_idx').on(t.authorId, t.createdAt),
+  ],
+);
+
 // ---------- safety ----------
 
 export const blocks = sqliteTable(
@@ -635,7 +706,7 @@ export const pushThrottle = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
 
-// ---------- native push (0029) ----------
+// ---------- native push (0032) ----------
 
 /** One row per iOS device the app registered with APNs; it belongs to whoever registered it last. */
 export const nativePushTokens = sqliteTable(

@@ -74,6 +74,30 @@ describe('export route', () => {
     expect(body.visits).toEqual([{ gym: 'sst', localDay: '2026-11-25', firstSeen: NOW - 30 * HOUR, lastSeen: NOW - 28 * HOUR }]);
   });
 
+  it('has your tries and projects, and not anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values
+      ('${me.id}', 'c1', 'sst', '2026-11-25', 4, ${NOW - HOUR}), ('${other.id}', 'c1', 'sst', '2026-11-25', 9, ${NOW - HOUR})`);
+    f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${me.id}', 'c1', ${NOW - HOUR}), ('${other.id}', 'c1', ${NOW - HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { tries: unknown[]; projects: unknown[] };
+    expect(body.tries).toEqual([{ climbId: 'c1', gymId: 'sst', day: '2026-11-25', tries: 4, updatedAt: NOW - HOUR }]);
+    expect(body.projects).toEqual([{ climbId: 'c1', createdAt: NOW - HOUR }]);
+  });
+
+  it('has when you followed (no ids) and your private sessions, not who follows you', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into follows (follower_id, followee_id, created_at) values
+      ('${me.id}', '${other.id}', ${NOW - HOUR}), ('${other.id}', '${me.id}', ${NOW - HOUR})`);
+    f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values
+      ('${me.id}', 'sst', '2026-11-25', 1, ${NOW - HOUR}), ('${other.id}', 'sst', '2026-11-25', 1, ${NOW - HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { follows: unknown[]; sessionPrivacy: unknown[] };
+    expect(body.follows).toEqual([{ createdAt: NOW - HOUR }]);
+    expect(JSON.stringify(body)).not.toContain(other.id);
+    expect(body.sessionPrivacy).toEqual([{ gymSlug: 'sst', day: '2026-11-25', private: 1, updatedAt: NOW - HOUR }]);
+  });
+
   it("leaves out another player's rows, and has no email", async () => {
     const me = await player('Mat');
     const other = await player('Zed');

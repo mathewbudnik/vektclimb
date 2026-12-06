@@ -16,7 +16,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, pushDevices] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, tries, projects, follows, sessionPrivacy, comments, pushDevices] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -39,6 +39,11 @@ exportRoutes.get('/', async (c) => {
        WHERE b.user_id = ? ORDER BY b.created_at, b.id`),
     q('SELECT gym_id AS gym, local_day AS localDay, first_seen AS firstSeen, last_seen AS lastSeen FROM visits WHERE user_id = ? ORDER BY local_day, gym_id'),
     q('SELECT climb_id AS climbId, terrain, hold, movement, "at" AS at FROM climb_tags WHERE user_id = ? ORDER BY "at", climb_id'),
+    q('SELECT climb_id AS climbId, gym_id AS gymId, day, tries, updated_at AS updatedAt FROM climb_tries WHERE user_id = ? ORDER BY day, climb_id'),
+    q('SELECT climb_id AS climbId, created_at AS createdAt FROM projects WHERE user_id = ? ORDER BY created_at, climb_id'),
+    q('SELECT created_at AS createdAt FROM follows WHERE follower_id = ? ORDER BY created_at'),
+    q('SELECT gym_slug AS gymSlug, day, private, updated_at AS updatedAt FROM session_privacy WHERE user_id = ? ORDER BY day, gym_slug'),
+    q('SELECT id, owner_id AS ownerId, gym_slug AS gymSlug, day, body, created_at AS createdAt FROM session_comments WHERE author_id = ? ORDER BY created_at, id'),
     // The app's push devices: which platform and since when. Never the device token itself.
     q('SELECT platform, created_at AS createdAt FROM native_push_tokens WHERE player_id = ? ORDER BY created_at, token'),
   ]);
@@ -66,6 +71,11 @@ exportRoutes.get('/', async (c) => {
         banners: named(banners.results),
         visits: visits.results,
         tags: tags.results,
+        tries: tries.results,
+        projects: projects.results,
+        follows: follows.results,
+        sessionPrivacy: sessionPrivacy.results,
+        comments: comments.results,
         pushDevices: pushDevices.results,
       },
       null,

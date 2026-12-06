@@ -18,6 +18,7 @@ import { ClimberDna, DnaView } from '../profile/dna/ClimberDna';
 import { MADE_UP_DNA } from '../profile/dna/fixtures';
 import { ProgressSection } from '../profile/progress/ProgressSection';
 import { useProfile } from '../profile/useProfile';
+import { ProjectsEntry } from '../projects/ProjectsEntry';
 import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
@@ -246,6 +247,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
           <Section title="Sessions">
             <SessionsSection enabled />
           </Section>
+          <ProjectsEntry />
         </div>
         <div className="lg:col-span-5">
           <Section title="Trophies">

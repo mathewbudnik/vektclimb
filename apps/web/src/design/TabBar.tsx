@@ -7,15 +7,18 @@ import { RemixIcon, type RemixName } from './remixIcons';
 export const TABS = [
   { to: '/', label: 'Map', icon: 'map' },
   { to: '/stack', label: 'Divisions', icon: 'divisions' },
-  { to: '/crew', label: 'Crew', icon: 'crew' },
+  // Feed replaces Crew (owner, 2026-12-04), in Crew's slot: Map, Divisions, Log, Feed, You.
+  { to: '/feed', label: 'Feed', icon: 'home' },
   { to: '/profile', label: 'You', icon: 'you' },
 ] as const satisfies readonly { to: string; label: string; icon: RemixName }[];
 
-/** `/crew/` and `/crew` are the same route. */
+/** `/feed/` and `/feed` are the same route. */
 const normalize = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
 
+/** A session page belongs to Feed: the tab stays lit while you read one. */
 export function isTabActive(pathname: string, to: string): boolean {
-  return normalize(pathname) === to;
+  const path = normalize(pathname);
+  return path === to || (to === '/feed' && path.startsWith('/session/'));
 }
 
 const TAB_CLASS =

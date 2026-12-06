@@ -86,7 +86,7 @@ test.describe('Log from anywhere', () => {
   // A first visit: no map view picked yet, so the app's own default (Individual) is what these run on.
   test.use({ geolocation: SST, permissions: ['geolocation'], storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
 
-  for (const path of ['/', '/stack', '/crew', '/profile']) {
+  for (const path of ['/', '/stack', '/feed', '/profile']) {
     test(`from ${path}: Log opens the map and asks where; tapping a piece opens its sheet`, async ({ page }) => {
       const errors = watchErrors(page);
       await mockApi(page);
@@ -189,7 +189,7 @@ test.describe('Log from anywhere', () => {
   test('Flash toggles a sent climb to a flash, and the log carries it', async ({ page }) => {
     const errors = watchErrors(page);
     const { posts } = await mockApi(page);
-    await page.goto('/crew');
+    await page.goto('/feed');
     await pickPiece(page, 'Arch');
     const sheet = page.getByRole('dialog', { name: 'Arch', exact: true });
     await expect(sheet).toBeVisible();

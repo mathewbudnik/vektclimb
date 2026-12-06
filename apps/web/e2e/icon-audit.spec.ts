@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Inbox } from '@vekt/shared';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { CREW, ME_IN_CREW, blendLayers, gym, mockCrew, mockMap } from './crew.fixture';
-import { board, rows } from './fixtures/league';
+import { FLOORS, board, rows } from './fixtures/league';
 import { PROGRESS } from './profile.fixture';
 
 const OUT = 'docs/screenshots/icon-audit-2026-12-04';
@@ -134,7 +134,7 @@ test.describe('icons on their backgrounds', () => {
       await shot('week-result');
       await page.getByRole('button', { name: 'Continue' }).click().catch(() => {});
       await shot('divisions');
-      await page.goto('/crew');
+      await page.goto('/feed?view=crew');
       await shot('crew');
       await page.goto('/profile');
       await shot('you');
@@ -157,9 +157,9 @@ async function readCrests(page: Page, where: string): Promise<CrestReading[]> {
     [...document.querySelectorAll<SVGSVGElement>('svg[data-crest]')]
       .map((svg) => {
         const b = svg.getBoundingClientRect();
-        const mat = svg.closest('[data-material], [data-week-plate]');
-        const chip = svg.closest('[data-floor-pick]');
-        const on = mat ? (mat.hasAttribute('data-week-plate') ? 'plate' : `${mat.getAttribute('data-material')} card`) : chip?.getAttribute('aria-pressed') === 'true' ? 'picked chip' : 'page';
+        const mat = svg.closest('[data-material]');
+        const sheet = svg.closest('[data-divisions-sheet]');
+        const on = mat ? `${mat.getAttribute('data-material')} card` : sheet ? 'sheet' : 'page';
         return { crest: svg.dataset.crest ?? '?', x: b.x, y: b.y, w: b.width, h: b.height, on };
       })
       // On screen and not under the tab bar or a header.
@@ -221,14 +221,21 @@ test.describe('division crests on their backgrounds', () => {
       });
       const all: CrestReading[] = [];
       await page.goto('/stack');
-      await expect(page.locator('[data-league-card]')).toBeVisible();
+      await expect(page.locator('[data-divisions-open]')).toBeVisible();
       for (let floor = 0; floor < 9; floor += 1) {
-        await page.locator(`[data-floor-pick="${floor}"]`).click();
-        await expect(page.locator(`[data-league-card][data-material]`)).toBeVisible();
+        // The header crest on the page, then the same crests small in the all-divisions sheet.
+        await page.locator('[data-divisions-open]').click();
+        await page.locator(`[data-division-row="${floor}"]`).click();
+        await expect(page.getByRole('heading', { name: new RegExp(`^${FLOORS[floor]} League$`) })).toBeVisible();
         await page.waitForTimeout(500);
         all.push(...(await readCrests(page, `divisions floor ${floor}`)));
         await page.screenshot({ path: `${OUT}/crests-floor-${floor}-${scheme}.png` });
       }
+      await page.locator('[data-divisions-open]').click();
+      await expect(page.locator('[data-division-row]')).toHaveCount(9);
+      await page.waitForTimeout(500);
+      all.push(...(await readCrests(page, 'divisions sheet')));
+      await page.keyboard.press('Escape');
       // You: the division card in every material.
       let mine = 0;
       await page.route('**/api/me/profile', (r) =>
@@ -242,13 +249,14 @@ test.describe('division crests on their backgrounds', () => {
         if (mine === 2) await page.screenshot({ path: `${OUT}/crests-you-${scheme}.png` });
       }
       // Crew: the roster's small crests on the page.
-      await page.goto('/crew');
+      await page.goto('/settings');
       await page.locator('[data-roster] svg[data-crest]').first().scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
       all.push(...(await readCrests(page, 'crew')));
       await page.screenshot({ path: `${OUT}/crests-crew-${scheme}.png` });
       writeFileSync(`${OUT}/crest-readings-${scheme}.json`, JSON.stringify(all, null, 1));
-      expect(all.length).toBeGreaterThan(60);
+      // 9 header crests, 9 in the sheet, 9 division cards on You and the crew roster's: the floor chips that once made 60+ are gone.
+      expect(all.length).toBeGreaterThanOrEqual(27);
       // Before crests followed their surface, the weak ones read 39 to 58% with a median of 1.1 to 1.6.
       const bad = all.filter((r) => r.reads < 60 || r.mid < 1.7).map((r) => `${r.where} | ${r.crest} ${r.size}px on ${r.on}: ${r.reads}% reads, median ${r.mid}`);
       expect([...new Set(bad)]).toEqual([]);

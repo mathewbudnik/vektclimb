@@ -2,6 +2,7 @@ import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, laz
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
+import type { FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { whenIdle } from './design/idle';
@@ -22,10 +23,12 @@ import { PALETTE } from './styles/palette';
 // The tab screens load at idle after first paint (preloadTabScreens), the rest on intent
 // (defaultPreload: 'intent'), so a tab tap rarely waits on a chunk.
 const StackScreen = lazyRouteComponent(() => import('./screens/Stack'), 'StackScreen');
-const CrewScreen = lazyRouteComponent(() => import('./screens/Crew'), 'CrewScreen');
+const FeedScreen = lazyRouteComponent(() => import('./screens/Feed'), 'FeedScreen');
 const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
+const SessionScreen = lazyRouteComponent(() => import('./sessions/SessionPage'), 'SessionScreen');
 const InboxScreen = lazyRouteComponent(() => import('./screens/Inbox'), 'InboxScreen');
 const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'SettingsScreen');
+const ProjectsScreen = lazyRouteComponent(() => import('./projects/ProjectsScreen'), 'ProjectsScreen');
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
 const RestoreScreen = lazyRouteComponent(() => import('./screens/Restore'), 'RestoreScreen');
 const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'OnboardingScreen');
@@ -83,7 +86,7 @@ function TermsGate({ pathname }: { pathname: string }) {
 
 /** Warms the tab screens' chunks; a failed fetch just means the tap loads it as before. */
 export function preloadTabScreens(): void {
-  for (const screen of [StackScreen, CrewScreen, ProfileScreen, InboxScreen, SettingsScreen]) {
+  for (const screen of [StackScreen, FeedScreen, ProfileScreen, InboxScreen, SettingsScreen]) {
     void Promise.resolve(screen.preload?.()).catch(() => {});
   }
 }
@@ -191,9 +194,27 @@ const routeTree = rootRoute.addChildren([
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: CrewScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/feed',
+    component: FeedScreen,
+    // `?view=following|crew|gym`; with none, the remembered view holds (Following at first).
+    validateSearch: (search: Record<string, unknown>): { view?: FeedView } =>
+      search.view === 'following' || search.view === 'crew' || search.view === 'gym' ? { view: search.view } : {},
+  }),
+  // The Crew tab became Feed: old links (stored inbox rows, pushes, bookmarks) land on Feed, Crew.
+  createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: () => <Navigate to="/feed" search={{ view: 'crew' }} replace /> }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
+  // One climber's session at one gym on one day; `$id` is `{userId}:{gym}:{day}`. `?comment=1` opens it ready to comment.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/session/$id',
+    component: SessionScreen,
+    validateSearch: (search: Record<string, unknown>): { comment?: true } =>
+      search.comment === true || search.comment === 1 || search.comment === '1' || search.comment === 'true' ? { comment: true } : {},
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),

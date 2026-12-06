@@ -359,6 +359,8 @@ export const LogSendSchema = z.object({
   /** When LOG was pressed (epoch ms). The server clamps future times to now. */
   tappedAt: z.number().int().min(0),
   geo: GeoFixSchema.nullable(),
+  /** Tries counted on the send's climb before its first send, on any day, from the tries counter. Absent when the client never counted. */
+  tries: z.number().int().min(0).max(999).optional(),
 });
 
 export const LogRequestSchema = z.object({
@@ -388,6 +390,8 @@ export const LogResponseSchema = z.object({
       reason: z.enum(LOG_REASONS).optional(),
       /** XP this send was granted (once per climb per set, whether or not it counts for territory). Absent on a replayed answer. */
       xp: z.number().optional(),
+      /** Which try this send was, when the player counted tries. */
+      sentOnTry: z.number().int().min(1).nullable().optional(),
     }),
   ),
   /** Not saved. `rate_limited` sends stay queued on the client and retry later. */
@@ -614,6 +618,7 @@ export const SessionClimbSchema = z.object({
   flash: z.boolean(),
   scored: z.boolean(),
   reason: z.enum(LOG_REASONS).nullable(),
+  sentOnTry: z.number().int().min(1).nullable().optional(),
 });
 /** One gym-local calendar day of the player's ascents at one gym. `day` is YYYY-MM-DD in that gym's timezone. */
 export const SessionSchema = z.object({
@@ -627,6 +632,8 @@ export const SessionSchema = z.object({
   xp: z.number(),
   walls: z.array(z.string()),
   climbs: z.array(SessionClimbSchema),
+  /** Tries counted across the day's climbs. */
+  tries: z.number().int().min(0).optional(),
 });
 /** `weeks`: last 8 gym-local weeks (weekStart = the Monday, YYYY-MM-DD), oldest first, zero weeks included. */
 export const SessionsSchema = z.object({
@@ -674,6 +681,37 @@ export type Best = z.infer<typeof BestSchema>;
 export type WeekRun = z.infer<typeof WeekRunSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
 
+// ---------- Projects and tries ----------
+
+/** POST /api/climbs/:id/tries: one tap on the counter. */
+export const TriesBodySchema = z.object({ delta: z.union([z.literal(1), z.literal(-1)]) });
+export type TriesResponse = { tries: number };
+/** PUT /api/climbs/:id/project: mark or unmark a climb as a project. */
+export const ProjectBodySchema = z.object({ on: z.boolean() });
+/** GET /api/me/climbs: each touched climb's project flag and its tries over all days, counted until the first send (0 once sent). */
+export const MyClimbsSchema = z.object({
+  climbs: z.record(z.string(), z.object({ tries: z.number().int(), project: z.boolean() })),
+});
+export type MyClimbs = z.infer<typeof MyClimbsSchema>;
+
+export const ProjectRowSchema = z.object({
+  climbId: z.string(),
+  gym: z.custom<GymSlug>(isGymSlug),
+  wallId: z.string(),
+  wall: z.string(),
+  grade: z.string(),
+  hold: z.string(),
+  holdColor: z.string(),
+  setStartedAt: z.number().nullable(),
+  tries: z.number(),
+  sentOnTry: z.number().nullable(),
+  sentAt: z.number().nullable(),
+  createdAt: z.number(),
+});
+export const ProjectsSchema = z.object({ open: z.array(ProjectRowSchema), sent: z.array(ProjectRowSchema), tries: z.number().int() });
+export type ProjectRow = z.infer<typeof ProjectRowSchema>;
+export type Projects = z.infer<typeof ProjectsSchema>;
+
 // ---------- GET /api/me/sent ----------
 
 /** The climbs still on one gym's walls that the player has sent at least once. */
@@ -707,7 +745,7 @@ export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
 
 /** In the order the report sheet lists them. */
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
-export const REPORT_TARGETS = ['player', 'crew', 'fa'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment'] as const;
 export const REPORT_NOTE_MAX = 200;
 
 export const ReportSchema = z.object({
