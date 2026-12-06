@@ -1,4 +1,4 @@
-// Today's tries and project flag for each climb the player has touched (GET /api/me/climbs), plus the
+// Tries (before the first send, all days) and project flag for each climb the player has touched (GET /api/me/climbs), plus the
 // two taps that change them. Both taps update the cache first and roll back if the server says no.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GymSlug, MyClimbs, TriesResponse } from '@vekt/shared';
@@ -72,8 +72,17 @@ export function useTry(gym: GymSlug) {
     mutationKey: w.mutationKey,
     mutationFn: async ({ climbId, delta }: { climbId: string; delta: 1 | -1 }): Promise<TriesResponse> =>
       (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta })).json(),
-    onMutate: ({ climbId, delta }) => w.apply(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries + delta) })),
-    onError: (_e, { climbId, delta }, ctx) => w.undo(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries - delta) }), ctx),
+    onMutate: async ({ climbId, delta }) => {
+      // A minus at 0 changes nothing, so its undo must change nothing either.
+      let applied = 0;
+      const ctx = await w.apply(climbId, (c) => {
+        const tries = Math.max(0, c.tries + delta);
+        applied = tries - c.tries;
+        return { ...c, tries };
+      });
+      return { ...ctx, applied };
+    },
+    onError: (_e, { climbId }, ctx) => w.undo(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries - (ctx?.applied ?? 0)) }), ctx),
     onSettled: () => {
       w.settle();
       void w.qc.invalidateQueries({ queryKey: PROJECTS_KEY });
