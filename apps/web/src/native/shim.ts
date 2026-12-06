@@ -95,11 +95,12 @@ export function installShim(opts: ShimOpts): { fetch: typeof fetch; WebSocket: t
   return { fetch: nativeFetch, WebSocket: NativeWS };
 }
 
-const installPermissionsPolyfill = () => {
+const installPermissionsPolyfill = (queryGeolocation?: () => Promise<PermissionStatus>) => {
   const fallback = () => ({ state: 'prompt', addEventListener() {}, removeEventListener() {} }) as unknown as PermissionStatus;
   const nav = navigator as unknown as { permissions?: { query: (d: PermissionDescriptor) => Promise<PermissionStatus> } };
   const orig = nav.permissions?.query?.bind(nav.permissions);
   const query = async (desc: PermissionDescriptor): Promise<PermissionStatus> => {
+    if (desc?.name === 'geolocation' && queryGeolocation) return queryGeolocation();
     if (!orig) return fallback();
     try {
       return await orig(desc);
@@ -132,6 +133,16 @@ export async function installNativeShim(): Promise<void> {
   });
   window.fetch = shim.fetch;
   window.WebSocket = shim.WebSocket;
-  installPermissionsPolyfill();
+  // Location goes through the native plugin: one iOS prompt, not iOS plus WKWebView's own.
+  let queryGeolocation: (() => Promise<PermissionStatus>) | undefined;
+  try {
+    const [{ Geolocation }, { makeNativeGeolocation }] = await Promise.all([import('@capacitor/geolocation'), import('./geo')]);
+    const geo = makeNativeGeolocation(Geolocation);
+    Object.defineProperty(navigator, 'geolocation', { value: geo.geolocation, configurable: true });
+    queryGeolocation = geo.queryGeolocation;
+  } catch {
+    // keep the WebView's geolocation if the plugin can't load
+  }
+  installPermissionsPolyfill(queryGeolocation);
   installNativeFeel();
 }
