@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { disablePush, enablePush, releasePush, syncSubscription } from './usePush';
+import { disablePush, enablePush, pushDenied, releasePush, syncSubscription } from './usePush';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -130,5 +130,16 @@ describe('releasePush (before sign-out)', () => {
     const done = releasePush();
     await vi.advanceTimersByTimeAsync(5000);
     await expect(done).resolves.toBeUndefined();
+  });
+});
+
+describe('pushDenied (web)', () => {
+  it('reads the browser permission, and is false with no Notification at all', async () => {
+    vi.stubGlobal('Notification', { permission: 'denied' });
+    expect(await pushDenied()).toBe(true);
+    vi.stubGlobal('Notification', { permission: 'default' });
+    expect(await pushDenied()).toBe(false);
+    vi.stubGlobal('Notification', undefined);
+    expect(await pushDenied()).toBe(false);
   });
 });

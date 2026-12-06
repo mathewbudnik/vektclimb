@@ -4,7 +4,7 @@
 export type LegalSection = { head: string; body: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
 
-const CONTACT = 'vektclimb@gmail.com';
+export const CONTACT = 'vektclimb@gmail.com';
 const OPERATOR = 'Mathew Budnik';
 
 export const PRIVACY: LegalDoc = {

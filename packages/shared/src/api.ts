@@ -276,7 +276,14 @@ export const MeSchema = z.object({
 });
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */
-export const ProvidersSchema = z.object({ google: z.boolean(), magicLink: z.boolean(), preview: z.boolean() });
+export const ProvidersSchema = z.object({
+  google: z.boolean(),
+  magicLink: z.boolean(),
+  preview: z.boolean(),
+  // Older servers send neither: both off.
+  apple: z.boolean().default(false),
+  emailOtp: z.boolean().default(false),
+});
 
 export type Me = z.infer<typeof MeSchema>;
 export type GradeBadge = z.infer<typeof GradeBadgeSchema>;
