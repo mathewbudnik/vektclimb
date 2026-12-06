@@ -2,7 +2,8 @@
 // POST /api/me/delete and /api/me/restore: a deleted account is hidden at once and purged after 30 days (purge.ts).
 // POST /api/me/terms: agree to the current terms and privacy policy (the one-time agree screen).
 import { Hono } from 'hono';
-import { requirePlayer, requireUser } from '../auth';
+import { revokeApple } from '../apple';
+import { enabled, requirePlayer, requireUser } from '../auth';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { RESTORE_DAYS } from '../purge';
@@ -37,8 +38,26 @@ privacyRoutes.post('/delete', async (c) => {
     db.prepare('DELETE FROM session WHERE user_id = ?').bind(u.id),
   ]);
   await forgetEverywhere(c.env, [u.id]);
+  await revokeAppleTokens(c.env, u.id);
   return c.json({ ok: true });
 });
+
+/** Sign in with Apple asks apps to revoke the user's tokens at deletion. Best effort: a failure is logged, never blocks. */
+async function revokeAppleTokens(env: Env, userId: string) {
+  if (!enabled(env).apple) return;
+  const row = await env.DB.prepare(
+    `SELECT id, refresh_token FROM account WHERE user_id = ? AND provider_id = 'apple' AND refresh_token IS NOT NULL`,
+  )
+    .bind(userId)
+    .first<{ id: string; refresh_token: string }>();
+  if (!row) return;
+  try {
+    await revokeApple(env, row.refresh_token);
+  } catch (err) {
+    console.error('apple token revoke failed', err);
+  }
+  await env.DB.prepare('UPDATE account SET refresh_token = NULL, updated_at = ? WHERE id = ?').bind(Date.now(), row.id).run();
+}
 
 privacyRoutes.post('/restore', async (c) => {
   const u = await requireUser(c);

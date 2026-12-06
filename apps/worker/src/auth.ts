@@ -1,16 +1,19 @@
 // Sign-in (spec §9): Better Auth on D1 via Drizzle, mounted at /api/auth/*.
-// Google and magic link turn on only when their secrets exist. Preview login is a
+// Google, Apple, magic link and the emailed code turn on only when their secrets exist (the code also in dev,
+// where it goes to the console). Preview login is a
 // key-gated stand-in for pilot testers while neither exists; it is off in production.
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { bearer } from 'better-auth/plugins';
+import { emailOTP } from 'better-auth/plugins/email-otp';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { drizzle } from 'drizzle-orm/d1';
 import type { Context, MiddlewareHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import * as z from 'zod';
+import { appleClientSecret, cachedAppleClientSecret, exchangeAppleCode } from './apple';
 import * as schema from './db/schema';
 import type { Env } from './index';
 import { isClean, mixesScripts } from './moderation';
@@ -33,8 +36,11 @@ const ROUTES: Record<string, readonly string[]> = {
   // Magic link, live only when the plugin is on.
   '/sign-in/magic-link': ['POST'],
   '/magic-link/verify': ['GET'],
+  // Emailed code, live only when the plugin is on. Its other routes (verify-email, password reset, change email) stay 404.
+  '/email-otp/send-verification-otp': ['POST'],
+  '/sign-in/email-otp': ['POST'],
 };
-const CALLBACK = /^\/callback\/[a-z0-9-]+$/; // OAuth return (Google)
+const CALLBACK = /^\/callback\/[a-z0-9-]+$/; // OAuth return (Google, Apple)
 
 export function isServedAuthRoute(method: string, path: string): boolean {
   const p = path.replace(/^\/api\/auth/, '');
@@ -55,6 +61,8 @@ export const enabled = (env: Env) => ({
   google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   magicLink: Boolean(env.EMAIL_FROM && env.EMAIL),
   preview: Boolean(env.PREVIEW_LOGIN_KEY) && env.ENVIRONMENT !== 'production',
+  apple: Boolean(env.APPLE_CLIENT_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY && env.APPLE_APP_BUNDLE_ID),
+  emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || env.ENVIRONMENT !== 'production',
 });
 
 /** AUTH_URL when set (wrangler.jsonc: the public URL; .dev.vars: the dev server); else the request's origin (tests). */
@@ -101,6 +109,39 @@ const previewPlugin = {
   },
 } satisfies BetterAuthPlugin;
 
+// ---------- emailed code ----------
+
+/** The App Review account's fixed code: only when both secrets are set and the address matches. */
+function reviewCode(env: Env, email: string): string | undefined {
+  const reviewEmail = env.REVIEW_LOGIN_EMAIL?.trim().toLowerCase();
+  if (!reviewEmail || !env.REVIEW_LOGIN_CODE || email.trim().toLowerCase() !== reviewEmail) return undefined;
+  return env.REVIEW_LOGIN_CODE;
+}
+
+function emailCodePlugin(env: Env) {
+  return emailOTP({
+    otpLength: 6,
+    expiresIn: 600,
+    disableSignUp: false,
+    // undefined falls back to Better Auth's random 6-digit code.
+    generateOTP: ({ email }) => reviewCode(env, email),
+    sendVerificationOTP: async ({ email, otp, type }) => {
+      // Only sign-in codes are used; the routes for the other types are 404, so don't mail them.
+      if (type !== 'sign-in' || reviewCode(env, email)) return;
+      if (!env.EMAIL || !env.EMAIL_FROM) {
+        console.log(`[dev] VEKT code for ${email}: ${otp}`);
+        return;
+      }
+      await env.EMAIL.send({
+        from: env.EMAIL_FROM,
+        to: email,
+        subject: 'Your VEKT code',
+        text: `Your VEKT code is ${otp}. It expires in 10 minutes.`,
+      });
+    },
+  });
+}
+
 // ---------- the auth instance ----------
 
 export function createAuth(env: Env, requestUrl: string) {
@@ -117,9 +158,25 @@ export function createAuth(env: Env, requestUrl: string) {
       provider: 'sqlite',
       schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
     }),
-    socialProviders: on.google
-      ? { google: { clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET! } }
-      : {},
+    socialProviders: {
+      ...(on.google && {
+        google: {
+          // The iOS app's ID tokens are issued to its own client; the first entry stays the web redirect client.
+          clientId: env.GOOGLE_IOS_CLIENT_ID ? [env.GOOGLE_CLIENT_ID!, env.GOOGLE_IOS_CLIENT_ID] : env.GOOGLE_CLIENT_ID!,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+        },
+      }),
+      ...(on.apple && {
+        apple: {
+          clientId: env.APPLE_CLIENT_ID!,
+          // Signed ahead in the /api/auth/* handler (signing is async); only the web redirect flow uses it.
+          clientSecret: cachedAppleClientSecret(env) ?? '',
+          // ID tokens from the web (Services ID) and from the native sheet (bundle ID).
+          audience: [env.APPLE_CLIENT_ID!, env.APPLE_APP_BUNDLE_ID!],
+          appBundleIdentifier: env.APPLE_APP_BUNDLE_ID!,
+        },
+      }),
+    },
     advanced: {
       useSecureCookies: true,
       defaultCookieAttributes: { httpOnly: true, secure: true, sameSite: 'lax' },
@@ -145,8 +202,15 @@ export function createAuth(env: Env, requestUrl: string) {
             }),
           ]
         : []),
+      ...(on.emailOtp ? [emailCodePlugin(env)] : []),
     ],
   });
+}
+
+/** Better Auth's own routes, with the Apple client secret signed first (createAuth is sync, signing isn't). */
+export async function authHandler(c: C): Promise<Response> {
+  if (enabled(c.env).apple) await appleClientSecret(c.env);
+  return getAuth(c).handler(c.req.raw);
 }
 
 export type Auth = ReturnType<typeof createAuth>;
@@ -279,6 +343,30 @@ export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next)
   if (!origin || !allowed.includes(origin)) return c.json({ error: 'bad_origin' }, 403);
   return next();
 };
+
+// ---------- Sign in with Apple: keep a refresh token so deletion can revoke it ----------
+
+const AppleCodeBody = z.object({ code: z.string().min(1).max(2048) });
+
+/**
+ * POST /api/auth/apple/code {code}: the native sheet's one-time authorization code, sent after the
+ * ID-token sign-in. Exchanged once; the refresh token goes on the user's Apple account row. A 204
+ * no-op when Apple is off or the user has no Apple account.
+ */
+export async function appleCode(c: C) {
+  const u = await requireUser(c);
+  const body = AppleCodeBody.safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: 'invalid', field: 'code' }, 400);
+  if (!enabled(c.env).apple) return c.body(null, 204);
+  const db = c.env.DB;
+  const row = await db.prepare(`SELECT id FROM account WHERE user_id = ? AND provider_id = 'apple'`).bind(u.id).first<{ id: string }>();
+  if (!row) return c.body(null, 204);
+  const refreshToken = await exchangeAppleCode(c.env, body.data.code);
+  if (refreshToken) {
+    await db.prepare('UPDATE account SET refresh_token = ?, updated_at = ? WHERE id = ?').bind(refreshToken, Date.now(), row.id).run();
+  }
+  return c.body(null, 204);
+}
 
 // ---------- preview login ----------
 

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import pkg from '../package.json';
-import { enabled, getAuth, isServedAuthRoute, nativeCors, originCheck, previewLogin } from './auth';
+import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin } from './auth';
 import { GymRoom } from './gym-room';
 import { blockRoutes } from './routes/blocks';
 import { crewRoutes } from './routes/crew';
@@ -44,8 +44,19 @@ export type Env = {
   AUTH_URL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** The iOS app's Google client; its ID tokens are accepted alongside the web client's. */
+  GOOGLE_IOS_CLIENT_ID?: string;
+  /** Sign in with Apple: the Services ID, team, key ID, .p8 key (PEM) and the app's bundle ID. Secrets, never in the repo. */
+  APPLE_CLIENT_ID?: string;
+  APPLE_TEAM_ID?: string;
+  APPLE_KEY_ID?: string;
+  APPLE_PRIVATE_KEY?: string;
+  APPLE_APP_BUNDLE_ID?: string;
+  /** App Review's demo login: this address signs in with this fixed emailed code, and nothing is sent. Unset: no such login. */
+  REVIEW_LOGIN_EMAIL?: string;
+  REVIEW_LOGIN_CODE?: string;
   EMAIL_FROM?: string;
-  /** Email sending binding for magic links; not configured yet. */
+  /** Email sending binding for magic links and emailed codes; not configured yet. */
   EMAIL?: { send(msg: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   PREVIEW_LOGIN_KEY?: string;
   /** Comma-separated sign-in emails allowed on /admin/reports. A server secret, never in the repo. */
@@ -94,8 +105,9 @@ app.route('/api/climbs', tagRoutes);
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
 app.post('/api/auth/preview', previewLogin);
+app.post('/api/auth/apple/code', appleCode);
 app.on(['GET', 'POST'], '/api/auth/*', (c) =>
-  isServedAuthRoute(c.req.method, c.req.path) ? getAuth(c).handler(c.req.raw) : c.json({ error: 'not_found' }, 404),
+  isServedAuthRoute(c.req.method, c.req.path) ? authHandler(c) : c.json({ error: 'not_found' }, 404),
 );
 
 // Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), lock scouted climbs
