@@ -1,12 +1,11 @@
 // Settings, Following (spec 2026-12-04-feed, calls 4, 11, 13): who you follow, each with Unfollow.
 // Names come as the server sends them: a hidden-name climber outside your crew is already "A climber".
+import { pill } from '../design/pill';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { unfollow } from '../feed/api';
 import { useFollowing } from '../feed/useFeed';
 
-/** A hairline pill: the secondary button. */
-const pill = 'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-hair px-4 text-[15px] font-semibold disabled:opacity-40';
 
 export function FollowingSettings() {
   const qc = useQueryClient();

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { HIDDEN_GREY, defaultInk, gymInfo, inkHex, type FeedPerson, type FeedResponse, type FeedView, type GymSlug } from '@vekt/shared';
 import type { InfiniteData } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { pill } from '../../design/pill';
 import { HIDDEN_NAME } from '../../safety/useNameFor';
 import { follow } from '../api';
 import { feedKey } from '../useFeed';
@@ -13,8 +14,7 @@ export const card = 'flex flex-col pt-3.5';
 export const num = 'tabular-nums';
 export const quiet = 'text-[13px] text-fg-muted';
 export const title = 'px-4 pt-2.5 text-[17px] leading-snug font-semibold';
-/** A hairline pill: the pass's secondary button. */
-export const pill = 'vekt-press inline-flex min-h-11 items-center justify-center rounded-full border border-hair px-4 text-[14px] font-semibold disabled:opacity-40';
+export { pill } from '../../design/pill';
 
 /** All three gyms are in Houston; the gym payload carries no zone of its own yet. */
 export const GYM_TZ = 'America/Chicago';

@@ -80,7 +80,7 @@ function LoadError({ retry }: { retry: () => void }) {
 }
 
 /** One view's cards, its paging and its ending. Router-free: links go through `go`. */
-export function FeedList({ view, meId, meName = '', go }: { view: FeedView; meId: string | null; meName?: string; go: (href: string) => void }) {
+export function FeedList({ view, meId, meName = 'You', go }: { view: FeedView; meId: string | null; meName?: string; go: (href: string) => void }) {
   const feed = useFeed(view);
   const [now] = useState(() => Date.now());
 

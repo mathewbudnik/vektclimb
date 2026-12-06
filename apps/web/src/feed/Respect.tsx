@@ -56,15 +56,18 @@ export const sessionRespectCache = (id: string): RespectCache => ({
   },
 });
 
-/** Flip RESPECT in the cache, send it, roll back on a refusal. Resolves false when it was refused. */
+/**
+ * Flip RESPECT in the cache, send it, and on a refusal flip it back: the inverse of this tap, not a snapshot, so a
+ * second quick tap that went through isn't undone with it. Resolves false when it was refused.
+ */
 export async function toggleRespect(qc: QueryClient, cache: RespectCache, sessionId: string): Promise<boolean> {
-  const before = qc.getQueryData(cache.key);
-  qc.setQueryData(cache.key, (d: unknown) => cache.apply(d, sessionId, flipRespect));
+  const flipHere = (d: unknown) => cache.apply(d, sessionId, flipRespect);
+  qc.setQueryData(cache.key, flipHere);
   let ok = true;
   try {
     await reactFeed({ targetType: 'session', targetId: sessionId, kind: 'RESPECT' });
   } catch {
-    qc.setQueryData(cache.key, before);
+    qc.setQueryData(cache.key, flipHere);
     ok = false;
   }
   void qc.invalidateQueries({ queryKey: cache.key });

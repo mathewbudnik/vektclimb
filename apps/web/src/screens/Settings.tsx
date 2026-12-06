@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { pill } from '../design/pill';
 import { useThemeMode, type ThemeMode } from '../design/themeMode';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
@@ -21,8 +22,6 @@ const input =
   'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 export const action =
   'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
-/** A hairline pill: the secondary button (Strava pass). */
-const pill = 'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-hair px-4 text-[15px] font-semibold disabled:opacity-40';
 /** A plain row link, split by hairlines. */
 const rowLink = 'vekt-press flex min-h-14 items-center border-t border-hair text-[15px] first:border-t-0';
 

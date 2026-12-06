@@ -43,7 +43,7 @@ function Grades({ grades, more }: { grades: SessionCardData['grades']; more: num
       {grades.map((g, i) => (
         <span key={i} data-grade-chip={g.grade} data-grade={g.grade} className={`${num} inline-flex items-center gap-1`}>
           <span
-            className="size-2 rounded-full ring-1 ring-fg/15"
+            className="size-2 rounded-full ring-1 ring-fg/35"
             style={{ background: (g.hold && HOLD_HEX[g.hold]) || 'transparent' }}
             aria-hidden="true"
           />
@@ -194,7 +194,7 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
           name={card.person.name}
           comments={card.comments}
           cache={feedRespectCache(view)}
-          onComment={() => go(href)}
+          onComment={() => go(`${href}?comment=1`)}
           onShare={() => void share()}
         />
       )}

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CREW_MAX_MEMBERS, defaultInk, type CrewMine } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { openSeatsLine, wallCount, wallsHeldBy } from '../crew/copy';
+import { pill } from '../design/pill';
 import { CREW_KEY, GymNotFoundError, useCrew } from '../crew/useCrew';
 import { useGym } from '../gym/GymContext';
 import { postCrewInk } from '../profile/api';
@@ -13,8 +14,6 @@ import { PersonMenu } from '../safety/PersonMenu';
 import { leaveCrew, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 
-/** A hairline pill: the secondary button. */
-const pill = 'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-hair px-4 text-[15px] font-semibold disabled:opacity-40';
 const quiet = 'text-[13px] text-fg-muted';
 const heading = 'text-[15px] font-semibold';
 const num = 'tabular-nums';
@@ -149,7 +148,7 @@ function Joined({ crew }: { crew: CrewMine }) {
 function NoCrew() {
   return (
     <p className="text-[15px] leading-[1.4]">
-      <Link to="/feed" search={{ view: 'crew' }} className="vekt-press inline-flex min-h-11 items-center font-medium text-yours">
+      <Link to="/feed" search={{ view: 'crew' }} className="vekt-press inline-flex min-h-11 items-center text-fg underline underline-offset-4">
         Join or start a crew in Feed, Crew.
       </Link>
     </p>

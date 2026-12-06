@@ -112,6 +112,7 @@ describe('SessionCard', () => {
     expect(on).toMatch(/data-respect="u-lena:sst:2026-12-04"[^>]*aria-pressed="true"[^>]*text-yours/);
     expect(on).toContain('aria-label="Comment"');
     expect(on).toContain('aria-label="Share"');
+    expect(on).toContain('data-comment="u-lena:sst:2026-12-04"');
   });
 
   it("can't respect your own session, but shows its line", () => {
@@ -165,6 +166,23 @@ describe('Respect', () => {
     qc.setQueryData(feedKey('following'), pageWith(session()));
     expect(await toggleRespect(qc, feedRespectCache('following'), 'u-lena:sst:2026-12-04')).toBe(false);
     expect(cardIn(qc)).toEqual(session().reactions);
+  });
+
+  it('a failed first tap rolls back only itself when a second tap lands before it answers', async () => {
+    let failFirst!: () => void;
+    const first = new Promise<Response>((resolve) => (failFirst = () => resolve(new Response('{"error":"nope"}', { status: 500 }))));
+    const fetchMock = vi.fn().mockReturnValueOnce(first).mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const qc = new QueryClient();
+    qc.setQueryData(feedKey('following'), pageWith(session()));
+    const cache = feedRespectCache('following');
+    const tap1 = toggleRespect(qc, cache, 'u-lena:sst:2026-12-04'); // on
+    const tap2 = toggleRespect(qc, cache, 'u-lena:sst:2026-12-04'); // off, accepted
+    expect(await tap2).toBe(true);
+    failFirst();
+    expect(await tap1).toBe(false);
+    // The server saw one toggle (tap 2) from off: Respect is on, and the cache agrees.
+    expect(cardIn(qc)).toEqual({ counts: { SEND: 1, BURL: 0, CLEAN: 0, RESPECT: 1 }, mine: ['RESPECT'] });
   });
 
   it("patches a session page's detail under ['session', id]", () => {
