@@ -10,12 +10,12 @@ import { localDay } from '../visits';
 export const climbProjectRoutes = new Hono<{ Bindings: Env }>();
 
 climbProjectRoutes.post('/:id/tries', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   const player = await requirePlayer(c);
   await refuseIfSuspended(c, player.id);
   const parsed = TriesBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path.join('.') || 'body') }, 400);
   const db = c.env.DB;
-  c.header('Cache-Control', 'private, no-store');
 
   const climbId = c.req.param('id');
   const live = await db
@@ -53,12 +53,12 @@ climbProjectRoutes.post('/:id/tries', async (c) => {
 });
 
 climbProjectRoutes.put('/:id/project', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   const player = await requirePlayer(c);
   await refuseIfSuspended(c, player.id);
   const parsed = ProjectBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path.join('.') || 'body') }, 400);
   const db = c.env.DB;
-  c.header('Cache-Control', 'private, no-store');
 
   const climbId = c.req.param('id');
   const climb = await db.prepare('SELECT id FROM climbs WHERE id = ?').bind(climbId).first();
@@ -74,10 +74,10 @@ climbProjectRoutes.put('/:id/project', async (c) => {
 export const meProjectRoutes = new Hono<{ Bindings: Env }>();
 
 meProjectRoutes.get('/climbs', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   const player = await requirePlayer(c);
   const slug = c.req.query('gym') ?? DEFAULT_GYM;
   if (!isGymSlug(slug)) return c.json({ error: 'gym_not_found' }, 404);
-  c.header('Cache-Control', 'private, no-store');
   const db = c.env.DB;
 
   const live = `FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
@@ -109,8 +109,8 @@ type ProjectDbRow = {
 };
 
 meProjectRoutes.get('/projects', async (c) => {
-  const player = await requirePlayer(c);
   c.header('Cache-Control', 'private, no-store');
+  const player = await requirePlayer(c);
   const { results } = await c.env.DB
     .prepare(
       `SELECT p.climb_id, p.created_at, g.slug, w.id AS wall_id, w.name AS wall, c.grade_label AS grade, c.hold_color AS color,

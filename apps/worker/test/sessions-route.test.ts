@@ -49,11 +49,11 @@ const climb = () => {
     values ('${id}', 's1', ${seq}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
   return id;
 };
-const send = (user: string, at: number, o: { flash?: boolean; counts?: boolean; reason?: string; xp?: number; wall?: string } = {}) => {
+const send = (user: string, at: number, o: { flash?: boolean; counts?: boolean; reason?: string; xp?: number; wall?: string; before?: number; repeat?: boolean } = {}) => {
   const id = `a${++seq}`;
   const climbId = climb();
-  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tries_before, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', 'sst', 'vekt', ${o.flash ? 1 : 0}, ${o.repeat ? 1 : 0}, ${o.before ?? 'null'}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   if (o.xp) f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x${seq}', '${user}', 'sst', ${o.xp}, 'send', '${id}', ${at})`);
   return id;
 };
@@ -90,6 +90,24 @@ describe('sessions route', () => {
     expect(s[0]).toMatchObject({ sends: 2, flashes: 1, scored: 2, xp: 40, walls: ['The Arch', 'Cave'], start: NOW - 3 * HOUR, end: NOW - 2 * HOUR });
     expect(s[0]?.climbs[0]).toMatchObject({ grade: 'V4', hold: 'Purple', wall: 'The Arch', flash: true, scored: true, reason: null, at: NOW - 2 * HOUR });
     expect(s[1]).toMatchObject({ sends: 1, xp: 5 });
+  });
+
+  it('climb carries sentOnTry and the session its day\'s tries', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - HOUR, { before: 5 });
+    send(me.id, NOW - 2 * HOUR, { flash: true });
+    send(me.id, NOW - 3 * HOUR);
+    send(me.id, NOW - 4 * HOUR, { before: 2, repeat: true });
+    send(me.id, NOW - DAY, { before: 0 });
+    const tries = (day: string, n: number, gym = 'sst') =>
+      f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${me.id}', 'c${++seq}', '${gym}', '${day}', ${n}, ${NOW})`);
+    tries('2026-11-26', 3);
+    tries('2026-11-26', 4);
+    tries('2026-11-20', 9); // a day with tries but no send makes no session
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s.map((x) => [x.day, x.tries])).toEqual([['2026-11-26', 7], ['2026-11-25', 0]]);
+    expect(s[0]!.climbs.map((c) => c.sentOnTry)).toEqual([6, 1, null, null]);
+    expect(s[1]!.climbs[0]!.sentOnTry).toBe(1);
   });
 
   it('splits at gym-local midnight: 23:30 and 00:30 Chicago are different days', async () => {

@@ -85,6 +85,15 @@ describe('projects and tries routes', () => {
     expect((await call('POST', '/api/climbs/c1/tries', { delta: 2 }, me.cookie)).status).toBe(400);
   });
 
+  it('tries on a climb of an archived set is 404', async () => {
+    const me = await player('Mat');
+    climb('stripped', 'old');
+    const res = await call('POST', '/api/climbs/stripped/tries', { delta: 1 }, me.cookie);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'climb_not_found' });
+    expect(f.db.prepare('select count(*) as n from climb_tries').get()).toEqual({ n: 0 });
+  });
+
   it('minus never goes below zero', async () => {
     const me = await player('Mat');
     climb('c1');
@@ -203,5 +212,6 @@ describe('projects and tries routes', () => {
     expect((await call('POST', '/api/climbs/c1/tries', { delta: 1 }, me.cookie)).headers.get('cache-control')).toBe('private, no-store');
     expect((await call('PUT', '/api/climbs/c1/project', { on: true }, me.cookie)).headers.get('cache-control')).toBe('private, no-store');
     expect((await call('GET', '/api/me/projects', undefined, me.cookie)).headers.get('cache-control')).toBe('private, no-store');
+    expect((await call('GET', '/api/me/climbs?gym=sst', undefined, me.cookie)).headers.get('cache-control')).toBe('private, no-store');
   });
 });

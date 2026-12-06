@@ -676,10 +676,10 @@ export type Progress = z.infer<typeof ProgressSchema>;
 
 // ---------- Projects and tries ----------
 
-/** POST /api/me/climbs/:id/tries: one tap on the counter. */
+/** POST /api/climbs/:id/tries: one tap on the counter. */
 export const TriesBodySchema = z.object({ delta: z.union([z.literal(1), z.literal(-1)]) });
 export type TriesResponse = { tries: number };
-/** POST /api/me/climbs/:id/project: mark or unmark a climb as a project. */
+/** PUT /api/climbs/:id/project: mark or unmark a climb as a project. */
 export const ProjectBodySchema = z.object({ on: z.boolean() });
 /** GET /api/me/climbs: today's tries and project flag for each climb the player has touched. */
 export const MyClimbsSchema = z.object({

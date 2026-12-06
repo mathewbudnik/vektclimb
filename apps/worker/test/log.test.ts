@@ -174,7 +174,7 @@ describe('POST /api/log: scoring a send', () => {
     const body = await log(cookie, [s]);
     expect(body.rejected).toEqual([]);
     expect(body.accepted).toEqual([
-      { clientId: s.clientId, ascentId: expect.any(String), points: 100, kind: 'at', countsForTerritory: true, xp: 10 },
+      { clientId: s.clientId, ascentId: expect.any(String), points: 100, kind: 'at', countsForTerritory: true, xp: 10, sentOnTry: 1 },
     ]);
     expect(body.tier).toEqual({ tier: 'BASE', provisional: true });
     expect(ascent(s.clientId)).toMatchObject({
@@ -899,5 +899,73 @@ describe('XP for taking a piece and a wall', () => {
     const r = await log(me.cookie, [send('v1', { isRepeat: true })]);
     expect(r.accepted[0]!.xp).toBe(0);
     expect(capture()).toEqual([]);
+  });
+});
+
+describe('tries are frozen on the send', () => {
+  const addTries = (userId: string, climbId: string, n: number, day = '2026-11-18') =>
+    db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${userId}', '${climbId}', 'sst', '${day}', ${n}, ${NOW})`);
+
+  it('a send after 5 tries stores tries_before 5 and returns sentOnTry 6', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 3);
+    addTries(id, 'v1', 2, '2026-11-17');
+    const s = send('v1', { tries: 5 });
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ sentOnTry: 6, points: 100, kind: 'at' });
+    expect(ascent(s.clientId)).toMatchObject({ tries_before: 5, is_flash: 0 });
+  });
+
+  it('tries force a marked flash to a plain send', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { isFlash: true, tries: 2 });
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 100, kind: 'at', sentOnTry: 3 });
+    expect(ascent(s.clientId)).toMatchObject({ is_flash: 0, tries_before: 2 });
+    expect(applied[0]).toEqual([expect.objectContaining({ isFlash: false })]);
+  });
+
+  it('a flash with no tries returns sentOnTry 1', async () => {
+    const { cookie } = await player();
+    const s = send('v1', { isFlash: true });
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 120, kind: 'flash', sentOnTry: 1 });
+    expect(ascent(s.clientId)).toMatchObject({ is_flash: 1, tries_before: 0 });
+  });
+
+  it('missing tries uses the server sum', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 4);
+    const s = send('v1', { isFlash: true });
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ sentOnTry: 5, kind: 'at' });
+    expect(ascent(s.clientId)).toMatchObject({ tries_before: 4, is_flash: 0 });
+  });
+
+  it('the larger of client tries and server sum wins', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 4);
+    const s = send('v1', { tries: 2 });
+    expect((await log(cookie, [s])).accepted[0]!.sentOnTry).toBe(5);
+    const t = send('v1b', { tries: 7 });
+    expect((await log(cookie, [t])).accepted[0]!.sentOnTry).toBe(8);
+  });
+
+  it('a repeat stores no tries and returns no sentOnTry', async () => {
+    const { cookie } = await player();
+    await log(cookie, [send('v1')]);
+    const again = send('v1', { tries: 3 });
+    const body = await log(cookie, [again]);
+    expect(body.accepted[0]).toMatchObject({ kind: 'repeat', sentOnTry: null });
+    expect(ascent(again.clientId)).toMatchObject({ is_repeat: 1, tries_before: null });
+  });
+
+  it('replay keeps sentOnTry', async () => {
+    const { cookie, id } = await player();
+    addTries(id, 'v1', 5);
+    const sends = [send('v1'), send('v1b', { isFlash: true })];
+    const first = await log(cookie, sends);
+    expect(first.accepted.map((a) => a.sentOnTry)).toEqual([6, 1]);
+    expect(await log(cookie, sends)).toEqual(first);
   });
 });

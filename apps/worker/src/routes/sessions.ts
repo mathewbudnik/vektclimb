@@ -10,7 +10,7 @@ const WINDOW_DAYS = 84;
 const WEEKS = 8;
 
 type Row = {
-  id: string; at: number; flash: number; counts: number; hold_until: number | null; reason: string | null;
+  id: string; at: number; flash: number; repeat: number; tries_before: number | null; counts: number; hold_until: number | null; reason: string | null;
   label: string | null; color: string | null; wall: string; xp: number; slug: string; tz: string;
 };
 
@@ -42,7 +42,7 @@ sessionsRoutes.get('/', async (c) => {
 
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts, a.hold_until, a.reason,
+      `SELECT a.id, a.logged_at AS at, a.is_flash AS flash, a.is_repeat AS repeat, a.tries_before, a.counts_for_territory AS counts, a.hold_until, a.reason,
               c.grade_label AS label, c.hold_color AS color, w.name AS wall, g.slug AS slug, g.timezone AS tz,
               COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
@@ -70,6 +70,7 @@ sessionsRoutes.get('/', async (c) => {
       hold: r.color ? holdName(r.color) : '',
       wall,
       flash: r.flash === 1,
+      sentOnTry: r.repeat === 1 ? null : r.tries_before !== null ? r.tries_before + 1 : r.flash === 1 ? 1 : null,
       scored,
       reason: scored ? null : reasonParsed,
     };
@@ -85,6 +86,17 @@ sessionsRoutes.get('/', async (c) => {
     if (!s.walls.includes(wall)) s.walls.push(wall);
     s.climbs.push(climb);
   }
+
+  // Tries counted per (gym, day) over the same window; a day with none reads 0.
+  const { results: tryRows } = await db
+    .prepare(
+      `SELECT g.slug AS slug, t.day AS day, sum(t.tries) AS n FROM climb_tries t JOIN gyms g ON g.id = t.gym_id
+       WHERE t.user_id = ? AND t.day >= ? GROUP BY g.slug, t.day`,
+    )
+    .bind(player.id, dayString(Math.floor((now - WINDOW_DAYS * DAY_MS) / DAY_MS) - 1))
+    .all<{ slug: string; day: string; n: number }>();
+  const triesByDay = new Map(tryRows.map((t) => [`${t.slug}|${t.day}`, t.n]));
+  for (const [key, s] of byDay) s.tries = triesByDay.get(key) ?? 0;
 
   const sessions = [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.end - a.end));
   return c.json({ sessions, weeks: weekStarts.map((weekStart) => ({ weekStart, sends: perWeek.get(weekStart) ?? 0 })) } satisfies Sessions);
