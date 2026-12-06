@@ -31,7 +31,7 @@ export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }:
     const from = opener.current;
     close.current?.focus({ preventScroll: true });
     return () => {
-      const target = from?.isConnected ? from : document.querySelector<HTMLElement>('[data-divisions-open]');
+      const target = from && from !== document.body && from.isConnected ? from : document.querySelector<HTMLElement>('[data-divisions-open]');
       target?.focus({ preventScroll: true });
     };
   }, []);

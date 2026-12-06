@@ -57,13 +57,13 @@ export function StackScreen() {
   );
   const signedOut = !me.isPending && !user;
   const floors = data?.floors ?? DEFAULT_LEAGUE.floors;
-  const focus = picked ?? data?.floor ?? 0;
+  const focus = picked ?? current?.floor ?? data?.floor ?? 0;
   const mine = data?.me?.floor ?? null;
   const maxFloor = data?.me?.maxFloor ?? 0;
   const offlineSince = league.isError && data ? league.dataUpdatedAt : null;
   usePrefetchFloors(mine ?? focus, floors.length, data);
   // Tapped a floor whose board is still loading: the old board stays, dimmed, rather than a blank.
-  const stale = data != null && data.floor !== focus;
+  const stale = league.isPlaceholderData && data != null && data.floor !== focus;
   const qc = useQueryClient();
   const [closed, setClosed] = useState(false);
   const result = !closed && user ? data?.lastResult : null;
@@ -80,7 +80,7 @@ export function StackScreen() {
     setDivisions(false);
   }, []);
   const stack = gym.data ? (
-    <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} counts={week === 'this' ? data?.tierCounts : undefined} moves={moves} />
+    <Planes gym={gym.data} floors={floors} mine={mine} maxFloor={maxFloor} focus={focus} onFocus={setPicked} layers={layers} viewer={viewer} counts={current?.tierCounts} moves={moves} />
   ) : (
     <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy={gym.isPending || undefined}>
       {gym.isError ? 'Signal lost. Retry from Map.' : 'Drawing the floors.'}

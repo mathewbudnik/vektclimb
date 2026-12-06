@@ -271,7 +271,7 @@ test('the week result shows once, Continue posts seen and reveals the board', as
   await page.goto('/stack');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading')).toHaveText("You're up to Platinum");
-  await expect(dialog).toContainText('Rank 2');
+  await expect(dialog).toContainText('Rank 2nd');
   await expect(dialog).toContainText('340 XP');
   await expect(dialog.locator('[data-podium]')).toHaveText(['1st at Arch +30', '2nd at Portside +20']);
   const y = async (t: string) => (await dialog.getByText(t).boundingBox())!.y;
@@ -595,6 +595,7 @@ test('the All divisions sheet marks the viewed division, closes on a pick and ke
 
 test('phone first screen: header, stats, goal, week tabs and three rows, no stack', async ({ page }) => {
   test.skip(!narrow(page), 'phones only');
+  await page.setViewportSize({ width: 375, height: 667 });
   await serve(page, true, (q) => (q.floor ? board({ floor: Number(q.floor) }) : board()));
   await page.goto('/stack');
   await expect(page.getByRole('heading', { name: 'Gold League', exact: true })).toBeVisible();

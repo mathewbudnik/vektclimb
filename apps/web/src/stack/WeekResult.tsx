@@ -8,7 +8,7 @@ import { haptic } from '../design/haptics';
 import { Icon, type IconName } from '../design/icons';
 import { DivisionCrest } from './DivisionCrest';
 import { weekBountyLine, weekHeldLine } from '../map/bountyCopy';
-import { podiumLines } from './model';
+import { ordinal, podiumLines } from './model';
 
 type Result = NonNullable<LeagueBoard['lastResult']>;
 
@@ -34,7 +34,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
     button.current?.focus({ preventScroll: true });
     if (!reduced && up) haptic('commit');
   }, [reduced, up]);
-  const toColor = up ? 'var(--ink-yours-text)' : result.result === 'down' ? 'var(--ink-vermilion-text)' : undefined;
+  const toColor = result.result === 'down' ? 'var(--ink-vermilion-text)' : undefined;
   // A short phone gets a smaller crest so the pay and Continue stay on screen.
   const [crest] = useState(() => (typeof window !== 'undefined' && window.innerHeight < 640 ? 72 : 96));
   const moved = result.fromFloor !== result.toFloor;
@@ -82,7 +82,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
         <div data-week-slabs className="grid w-full grid-cols-2 gap-3 text-center">
           <motion.p className="flex flex-col items-center gap-0.5" {...land(0.2)}>
             <span className="text-[13px] text-fg-muted">Rank</span>{' '}
-            <span className="text-[22px] leading-tight font-semibold tabular-nums text-fg">{result.rank}</span>
+            <span className="text-[22px] leading-tight font-semibold tabular-nums text-fg">{ordinal(result.rank)}</span>
           </motion.p>
           <motion.p className="flex flex-col items-center gap-0.5" {...land(0.28)}>
             <span className="text-[13px] text-fg-muted">This week</span>{' '}

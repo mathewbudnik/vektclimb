@@ -157,9 +157,9 @@ async function readCrests(page: Page, where: string): Promise<CrestReading[]> {
     [...document.querySelectorAll<SVGSVGElement>('svg[data-crest]')]
       .map((svg) => {
         const b = svg.getBoundingClientRect();
-        const mat = svg.closest('[data-material], [data-week-plate]');
+        const mat = svg.closest('[data-material]');
         const sheet = svg.closest('[data-divisions-sheet]');
-        const on = mat ? (mat.hasAttribute('data-week-plate') ? 'plate' : `${mat.getAttribute('data-material')} card`) : sheet ? 'sheet' : 'page';
+        const on = mat ? `${mat.getAttribute('data-material')} card` : sheet ? 'sheet' : 'page';
         return { crest: svg.dataset.crest ?? '?', x: b.x, y: b.y, w: b.width, h: b.height, on };
       })
       // On screen and not under the tab bar or a header.
