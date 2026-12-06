@@ -2,7 +2,7 @@
 
 The owner asked on 2026-12-06 for the fitness-app basics VEKT lacks. This one answers "am I getting better": a **grade pyramid** and **personal bests** on You. Built to the Strava pass (`2026-12-06-strava-pass-design.md`): plain rows, label-over-number stats with no boxes, sentence-case headers, the accent only on your own data.
 
-Mockup: `progress/progress.html` (390 px, add `#dark`), screenshots `progress/progress-light.png` and `progress-dark.png`. The numbers in the mockup are made up.
+Mockup: `progress/progress.html` (390 px, add `#dark`), screenshots `progress/progress-light.png` and `progress-dark.png`. The numbers in the mockup are made up. The built section, checked in the local dev app against seeded test sends, is in `progress/checked/` (390 px and desktop, light and dark).
 
 ## References
 
