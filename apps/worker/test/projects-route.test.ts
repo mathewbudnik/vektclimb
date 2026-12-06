@@ -182,9 +182,11 @@ describe('projects and tries routes', () => {
     send(me.id, 's1x', { at: NOW + 99, before: 0 }); // a later repeat does not count
     send(me.id, 's2x', { at: NOW + 20, flash: true });
     send(me.id, 's3x', { at: NOW + 30 });
+    // Tries logged before a send still count toward the total once the project is sent.
+    f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${me.id}', 's1x', 'sst', '2026-11-30', 5, ${NOW})`);
     const p = await projects(me.cookie);
     expect(p.open.map((r) => r.climbId)).toEqual(['o2', 'o1']);
-    expect(p.tries).toBe(3);
+    expect(p.tries).toBe(8);
     expect(p.sent.map((r) => [r.climbId, r.sentOnTry, r.sentAt])).toEqual([
       ['s3x', null, NOW + 30],
       ['s2x', 1, NOW + 20],

@@ -139,5 +139,5 @@ meProjectRoutes.get('/projects', async (c) => {
   }
   open.sort((a, b) => b.createdAt - a.createdAt);
   sent.sort((a, b) => (b.sentAt ?? 0) - (a.sentAt ?? 0));
-  return c.json({ open, sent, tries: open.reduce((n, r) => n + r.tries, 0) } satisfies Projects);
+  return c.json({ open, sent, tries: [...open, ...sent].reduce((n, r) => n + r.tries, 0) } satisfies Projects);
 });

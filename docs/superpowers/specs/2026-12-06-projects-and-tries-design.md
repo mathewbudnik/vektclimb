@@ -36,7 +36,7 @@ KAYA's core that VEKT lacks: mark a climb as a project, count your tries on it, 
 - `POST /api/climbs/:id/tries` `{ delta: 1 | -1 }` → `{ tries }`, the climb's total before any send. A minus never goes below zero. 409 `sent` once the climb is sent.
 - `PUT /api/climbs/:id/project` `{ on: boolean }` → `{ ok: true }`.
 - `GET /api/me/climbs?gym=<slug>` → `{ climbs: { [climbId]: { tries, project } } }` for that gym's current climbs that have either.
-- `GET /api/me/projects` → `{ open: ProjectRow[], sent: ProjectRow[], tries }`.
+- `GET /api/me/projects` → `{ open: ProjectRow[], sent: ProjectRow[], tries }`, where `tries` counts tries on every listed project, sent ones included.
 - `LogSend.tries?: number` is the count the phone showed at LOG, so a try still in flight can't race the send. The server stores the larger of it and its own sum. `LogAccepted.sentOnTry?: number | null` comes back on fresh and replayed sends.
 
 ## Open
