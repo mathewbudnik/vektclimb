@@ -306,6 +306,7 @@ svg[data-crest] {
     padding: 0 20px;
     border: 0;
     border-radius: 999px;
+    white-space: nowrap;
     background: var(--cta-bg);
     color: var(--cta-fg);
     font-weight: 600;
