@@ -20,7 +20,10 @@ const Key = z.string().min(1).max(256);
 const SubscribeSchema = z.object({ endpoint: Endpoint, keys: z.object({ p256dh: Key, auth: Key }) });
 const UnsubscribeSchema = z.object({ endpoint: Endpoint });
 /** An APNs device token is hex (32 bytes today); strict, since it goes into the APNs URL path. */
-const DeviceToken = z.string().regex(/^[0-9a-fA-F]{32,200}$/);
+const DeviceToken = z
+  .string()
+  .regex(/^[0-9a-fA-F]{32,200}$/)
+  .transform((t) => t.toLowerCase()); // one row per device, whatever case it arrives in
 const NativeSchema = z.object({ token: DeviceToken, platform: z.literal('ios') });
 const NativeReleaseSchema = z.object({ token: DeviceToken });
 const PrefsSchema = z.object({

@@ -77,6 +77,15 @@ describe('/api/push/native', () => {
     expect(me.push.devices).toBe(1);
   });
 
+  it('stores an upper-case token lower-cased, and releases it either way', async () => {
+    const a = await player('Ada');
+    await call('POST', '/api/push/native', { token: TOKEN_A.toUpperCase(), platform: 'ios' }, a.cookie);
+    await call('POST', '/api/push/native', { token: TOKEN_A, platform: 'ios' }, a.cookie);
+    expect(tokens()).toEqual([{ token: TOKEN_A, player_id: a.id, platform: 'ios' }]);
+    await call('POST', '/api/push/native/release', { token: TOKEN_A.toUpperCase() }, a.cookie);
+    expect(tokens()).toEqual([]);
+  });
+
   it('refuses a token that is not hex, another platform, and a caller who is not signed in', async () => {
     const a = await player('Ada');
     expect((await call('POST', '/api/push/native', { token: 'zz/../x', platform: 'ios' }, a.cookie)).status).toBe(400);
@@ -187,6 +196,30 @@ describe('sendApns', () => {
     expect(await sendApns(f.env, TOKEN_A, payload)).toBe('error');
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('network'))));
     expect(await sendApns(f.env, TOKEN_A, payload)).toBe('error');
+  });
+
+  it('logs a send that throws by error name and message only, never the token, URL or key', async () => {
+    const { pem } = await testKey();
+    await withApns(f.env, pem);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError(`connect failed for https://api.sandbox.push.apple.com/3/device/${TOKEN_A}`))));
+    expect(await sendApns(f.env, TOKEN_A, payload)).toBe('error');
+    expect(warn).toHaveBeenCalledOnce();
+    const line = String(warn.mock.calls[0]![0]);
+    expect(line).toContain('TypeError');
+    expect(line).toContain('connect failed');
+    expect(line).not.toContain(TOKEN_A);
+    expect(line).not.toContain('/3/device/');
+    expect(line).not.toContain('PRIVATE KEY');
+  });
+
+  it('logs a key that will not import', async () => {
+    await withApns(f.env, '-----BEGIN PRIVATE KEY-----\nbm90IGEga2V5\n-----END PRIVATE KEY-----');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn());
+    expect(await sendApns(f.env, TOKEN_A, payload)).toBe('error');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]![0])).not.toContain('bm90IGEga2V5');
   });
 
   it('does nothing while the APNs secrets are unset', async () => {

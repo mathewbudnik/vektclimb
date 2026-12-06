@@ -59,7 +59,20 @@ export async function sendApns(env: Env, token: string, payload: ApnsPayload, no
     if (res.status === 403) cache.delete(cacheKey(config)); // ExpiredProviderToken or InvalidProviderToken: sign afresh next time
     console.error(`apns send failed: ${res.status} ${typeof reason === 'string' ? reason : ''}`);
     return 'error';
-  } catch {
+  } catch (err) {
+    // A network or protocol failure (an APNs connection that isn't HTTP/2 would land here) or a key that won't import.
+    console.warn(`apns send threw: ${describeError(err, token)}`);
     return 'error';
   }
 }
+
+/** Name and message only, with the device path and any long hex (the token) taken out. Never the URL or key. */
+const describeError = (err: unknown, token: string): string => {
+  const text = err instanceof Error ? `${err.name}: ${err.message}` : 'unknown error';
+  return text
+    .split(token)
+    .join('<token>')
+    .replace(/\/3\/device\/\S*/g, '/<device>')
+    .replace(/[0-9a-fA-F]{32,}/g, '<hex>')
+    .slice(0, 300);
+};
