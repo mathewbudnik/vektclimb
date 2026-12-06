@@ -53,7 +53,7 @@ Rules:
 ## 4. Native push
 
 - **App:** `@capacitor/push-notifications`. It asks for permission at the same moment the web asks (the existing `PushAskSheet` policy), registers, and posts the APNs device token to a new `POST /api/push/native {token, platform:'ios'}`. `releasePush()` on sign-out posts `/api/push/native/release`. `NotificationSettings` and `PushAskSheet` show native state, never "Add to Home Screen".
-- **Worker:** a new table `native_push_tokens(token PK, player_id, platform, created_at)` (migration 0028, **local only**). `push/send` fans out to web subscriptions *and* native tokens, using the same composed message and the same prefs. APNs is called directly: an ES256 JWT signed with WebCrypto and `POST https://api.push.apple.com/3/device/<token>`. Secrets: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_TOPIC`, `APNS_ENV`. When unset, native sends are skipped.
+- **Worker:** a new table `native_push_tokens(token PK, player_id, platform, created_at)` (migration 0029, **local only**). `push/send` fans out to web subscriptions *and* native tokens, using the same composed message and the same prefs. APNs is called directly: an ES256 JWT signed with WebCrypto and `POST https://api.push.apple.com/3/device/<token>`. Secrets: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`, `APNS_TOPIC`, `APNS_ENV`. When unset, native sends are skipped.
 - **Risk:** APNs only speaks HTTP/2. Nothing confirms that a Worker's outbound `fetch` negotiates HTTP/2 (`@fivesheepco/cloudflare-apns2` relies on it, untested). It needs a one-push spike with the owner's key. Fallback: FCM HTTP v1 (`@capacitor-firebase/messaging`), which needs a Firebase project.
 - **Testing here:** the client side with `xcrun simctl push`. Real delivery isn't verified until the owner's key exists.
 
@@ -141,4 +141,10 @@ Data linked to the user, none used for tracking:
 5. **Release:**
    - Remote D1 migrations 0028 (OTP limiter) and 0029 (native push tokens), then deploy, both with the owner's yes.
    - Then the APNs spike (one push).
-6. **Xcode:** set the signing team. Then archive, run a TestFlight upload, and submit (owner's yes).
+6. **Notes from the final review:**
+   - The review login needs the `EMAIL` binding and `EMAIL_FROM` live in production; without them the emailed-code routes are off.
+   - Register the `EMAIL_FROM` domain under Apple's "Sign in with Apple for Email Communication", or codes to Hide My Email addresses are dropped.
+   - `APNS_ENV=production` for TestFlight and the App Store; a debug Xcode build's device token then fails and is dropped. That is expected.
+   - Google iOS client: set `GOOGLE_IOS_CLIENT_ID` and `VITE_GOOGLE_IOS_CLIENT_ID`, and replace the `TODO-owner-reversed-ios-client-id` URL scheme in `Info.plist`, all together. Setting the client ID without the scheme crashes the Google button.
+   - Unset or rotate `REVIEW_LOGIN_CODE` after each review.
+7. **Xcode:** set the signing team. Then archive, run a TestFlight upload, and submit (owner's yes).
