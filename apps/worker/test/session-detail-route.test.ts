@@ -168,6 +168,17 @@ describe('session detail route', () => {
     expect(d.pieceNames).toHaveLength(1);
   });
 
+  it("takes late in a gym-local day, past UTC midnight, still count", async () => {
+    const a = await player('Ada');
+    const day = '2026-11-17';
+    const evening = Date.parse('2026-11-18T03:30:00Z'); // 21:30 in Chicago on the 17th
+    send(a.id, evening - MINUTE);
+    f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+      values ('e2', 'sst', 'w1:CORE', 'w1', 'wall', 'CORE', 'held', '${a.id}', null, ${evening})`);
+    const res = await call('GET', path(a, day), undefined, a.cookie);
+    expect(SessionDetailSchema.parse(await res.json()).piecesTaken).toEqual(['w1']);
+  });
+
   it('a reaction on the session shows in its tally', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
@@ -223,8 +234,8 @@ describe('session comments', () => {
     expect((await comment(b, a)).status).toBe(404);
     expect((await comment(b, c)).status).toBe(404);
     expect((await call('POST', `/api/sessions/${a.id}/sst/2026-11-01/comments`, { body: 'x' }, a.cookie)).status).toBe(404);
-    expect((await comment(a, a)).status).toBe(201); // the owner may
-    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(1);
+    expect((await comment(a, a)).status).toBe(404); // nobody comments on a private session, its owner included
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
   });
 
   it("a blocked author's comment is hidden from the viewer", async () => {
@@ -254,7 +265,7 @@ describe('session comments', () => {
     expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
   });
 
-  it("a hidden-name commenter shows as \"A climber\" to a follower, and not at all to a stranger", async () => {
+  it('a hidden-name commenter shows as "A climber" with no grade, to a stranger too', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
     const c = await player('Cy');
@@ -263,7 +274,8 @@ describe('session comments', () => {
     await comment(b, a, { body: 'psst' });
     await follow(d, b);
     f.db.exec(`update players set show_name = 0 where id = '${b.id}'`);
-    expect((await detail(c, a)).comments).toEqual([]);
+    const seen = (await detail(c, a)).comments;
+    expect(seen.map((k) => [k.body, k.author.name, k.author.grade])).toEqual([['psst', 'A climber', null]]);
     expect((await detail(d, a)).comments.map((k) => k.author.name)).toEqual(['A climber']);
     expect((await detail(b, a)).comments.map((k) => k.body)).toEqual(['psst']);
   });

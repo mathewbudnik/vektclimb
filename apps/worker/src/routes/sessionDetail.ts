@@ -17,7 +17,7 @@ import { privateSessions } from '../feed/audience';
 import { feedPeople, fillGrades } from '../feed/person';
 import { emptyTally, reactionTallies } from '../feed/reactions';
 import { SEND_COLUMNS, SEND_FROM, piecesOnDay } from '../feed/sessions';
-import { feedContext, personVisible, visibleTo, type FeedCtx } from '../feed/visible';
+import { feedContext, visibleTo, type FeedCtx } from '../feed/visible';
 import type { Env } from '../index';
 import { groupSessions, type GroupedSession, type SendRow } from '../sessionGroups';
 
@@ -37,7 +37,7 @@ async function openSession(
   viewerId: string,
   target: Target,
   now: number,
-): Promise<{ ctx: FeedCtx; group: GroupedSession; person: FeedPerson; id: string; isPrivate: boolean } | null> {
+): Promise<{ ctx: FeedCtx; group: GroupedSession; person: FeedPerson; id: string; isPrivate: boolean; gymId: string } | null> {
   const { userId, gym, day } = target;
   const id = sessionId(userId, gym, day);
   const gymRow = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(gym).first<{ id: string }>();
@@ -67,7 +67,7 @@ async function openSession(
     reactions: emptyTally(),
   };
   if (!visibleTo(viewerId, stub, ctx)) return null;
-  return { ctx, group, person, id, isPrivate: stub.private };
+  return { ctx, group, person, id, isPrivate: stub.private, gymId: gymRow.id };
 }
 
 type CommentRow = { id: string; author_id: string; body: string; created_at: number };
@@ -88,7 +88,8 @@ async function commentsOn(db: D1Database, viewerId: string, target: Target, ctx:
   const { people, hidden, gone } = await feedPeople(db, ctx, results.map((r) => r.author_id));
   for (const h of hidden) ctx.hidden.add(h);
   for (const g of gone) ctx.gone.add(g);
-  const shown = results.filter((r) => personVisible(viewerId, r.author_id, ctx));
+  // A hidden name still comments, as "A climber" (feedPeople masks it); a blocked or gone author does not.
+  const shown = results.filter((r) => !ctx.blocked.has(r.author_id) && !ctx.gone.has(r.author_id));
   const authors = [...new Map(shown.map((r) => [r.author_id, people.get(r.author_id)!])).values()];
   await fillGrades(db, viewerId, authors, hidden, now);
   return shown.map((r) => ({ id: r.id, author: people.get(r.author_id)!, body: r.body, at: r.created_at, own: r.author_id === viewerId }));
@@ -107,14 +108,13 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
   const now = Date.now();
   const open = await openSession(db, player.id, target, now);
   if (!open) return notFound();
-  const { ctx, group, person, id, isPrivate } = open;
+  const { ctx, group, person, id, isPrivate, gymId } = open;
 
-  const gymRow = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(target.gym).first<{ id: string }>();
   const [pieces, visit, tallies, comments] = await Promise.all([
     piecesOnDay(db, target.userId, target.gym, target.day, now),
     db
       .prepare('SELECT first_seen, last_seen FROM visits WHERE user_id = ? AND gym_id = ? AND local_day = ?')
-      .bind(target.userId, gymRow!.id, target.day)
+      .bind(target.userId, gymId, target.day)
       .first<{ first_seen: number; last_seen: number }>(),
     // A reaction on a private session is kept but shown to nobody, its owner included.
     isPrivate ? Promise.resolve(new Map<string, ReturnType<typeof emptyTally>>()) : reactionTallies(db, player.id, 'session', [id], ctx.blocked),
@@ -157,7 +157,7 @@ sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
   const open = await openSession(db, player.id, target, now);
-  if (!open) return notFound();
+  if (!open || open.isPrivate) return notFound(); // nobody comments on a private session, its owner included
 
   // The hourly count and the insert are one statement, so parallel posts can't slip past the limit.
   const id = crypto.randomUUID();
