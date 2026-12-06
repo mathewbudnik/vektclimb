@@ -78,7 +78,7 @@ test('error state retries and recovers', async ({ page }) => {
   await page.goto('/profile');
   await expect(page.locator('[data-sessions-error]')).toBeVisible();
   fail = false;
-  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.locator('[data-sessions-error]').getByRole('button', { name: 'Retry' }).click(); // the Grade pyramid has its own Retry
   await expect(page.locator('[data-session]')).toHaveCount(2);
 });
 
