@@ -260,6 +260,8 @@ export const nativeCors: MiddlewareHandler<{ Bindings: Env }> = async (c, next) 
   }
   await next();
   if (c.res.status === 101) return;
+  // A Durable Object's response (the /live route without an upgrade) has immutable headers: copy it first.
+  c.res = new Response(c.res.body, c.res);
   // Vary on every response, so a shared cache never serves one origin's CORS answer to another.
   c.res.headers.append('Vary', 'Origin');
   if (!native) return;
