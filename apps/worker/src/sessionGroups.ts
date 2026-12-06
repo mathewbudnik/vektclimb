@@ -1,0 +1,63 @@
+// One grouping of ascents into sessions (one climber, one gym, one gym-local day), shared by You and the feed.
+import { LOG_REASONS, holdName, isGymSlug, pieceName, type GymSlug, type SessionClimb } from '@vekt/shared';
+
+export type SendRow = {
+  id: string; userId: string; at: number; flash: 0 | 1; counts: 0 | 1; holdUntil: number | null; reason: string | null;
+  label: string | null; color: string | null; grade: number | null; wall: string; wallId: string; slug: string; tz: string; xp: number;
+};
+
+export type GroupedClimb = SessionClimb & { gradeNum: number | null; color: string | null; wallId: string };
+export type GroupedSession = {
+  userId: string; gym: GymSlug; day: string; start: number; end: number; sends: number; flashes: number; scored: number; xp: number;
+  walls: string[]; climbs: GroupedClimb[];
+};
+
+// One formatter per timezone: building an Intl formatter is slow, and the feed groups many climbers' rows.
+const dayFormats = new Map<string, (ms: number) => string>();
+
+export const localDay = (tz: string) => {
+  let format = dayFormats.get(tz);
+  if (!format) {
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+    dayFormats.set(tz, (format = (ms: number) => fmt.format(ms)));
+  }
+  return format;
+};
+
+/** Newest day first, then latest send first. `scoredOnly` drops unscored sends before grouping. */
+export function groupSessions(rows: SendRow[], opts: { now: number; scoredOnly: boolean }): GroupedSession[] {
+  const byKey = new Map<string, GroupedSession>();
+  for (const r of rows) {
+    if (!isGymSlug(r.slug)) continue;
+    const scored = r.counts === 1 && (r.holdUntil === null || r.holdUntil <= opts.now);
+    if (opts.scoredOnly && !scored) continue;
+    const day = localDay(r.tz)(r.at);
+    const wall = pieceName(r.slug, r.wall);
+    const reasonParsed = LOG_REASONS.find((x) => x === r.reason) ?? null;
+    const climb: GroupedClimb = {
+      ascentId: r.id,
+      at: r.at,
+      grade: r.label ?? '',
+      hold: r.color ? holdName(r.color) : '',
+      wall,
+      flash: r.flash === 1,
+      scored,
+      reason: scored ? null : reasonParsed,
+      gradeNum: r.grade,
+      color: r.color,
+      wallId: r.wallId,
+    };
+    const key = `${r.userId}|${r.slug}|${day}`;
+    let s = byKey.get(key);
+    if (!s) byKey.set(key, (s = { userId: r.userId, gym: r.slug, day, start: r.at, end: r.at, sends: 0, flashes: 0, scored: 0, xp: 0, walls: [], climbs: [] }));
+    s.start = Math.min(s.start, r.at);
+    s.end = Math.max(s.end, r.at);
+    s.sends += 1;
+    s.flashes += climb.flash ? 1 : 0;
+    s.scored += scored ? 1 : 0;
+    s.xp += r.xp;
+    if (!s.walls.includes(wall)) s.walls.push(wall);
+    s.climbs.push(climb);
+  }
+  return [...byKey.values()].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.end - a.end));
+}

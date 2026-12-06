@@ -138,7 +138,7 @@ test.describe('Division ranks', () => {
         { userId: 'u4', displayName: 'Cy', held: 0, you: false, floor: 2, maxFloor: 2 },
       ],
     });
-    await page.goto('/crew');
+    await page.goto('/settings');
     await expect(page.locator('[data-roster] li')).toHaveCount(4);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-crew-crests.png`) });
 

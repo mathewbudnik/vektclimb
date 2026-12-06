@@ -18,7 +18,7 @@ const KINDS: { key: keyof PushPrefs; label: string }[] = [
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
 
 /** The Settings switch look. `on: null` is "not known yet": the knob sits in the middle. A disabled switch keeps focus (aria-disabled) and ignores taps. */
-function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean | null; disabled: boolean; onToggle: () => void }) {
+export function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean | null; disabled: boolean; onToggle: () => void }) {
   const id = useId();
   return (
     <div className="flex min-h-11 items-center justify-between gap-4">

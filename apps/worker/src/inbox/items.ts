@@ -37,12 +37,24 @@ const ordinal = (n: number) => {
 };
 const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
-type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
+export type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
 type SetRow = { id: string; wall: string; at: number; open: number; slug: string };
 type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null; slug: string; tz: string };
 type SendRow = { id: string; who_id: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
 type PaidRow = { week_start: number; slug: string; xp: number; n: number; wall_id: string; at: number };
 type UpRow = { week_start: number; slug: string; n: number };
+
+/** The pieces this player lost, newest first. `takerOnly`: only losses someone took (the feed's raids). */
+export async function lostRows(db: D1Database, playerId: string, since: number, limit: number, takerOnly = false): Promise<{ results: LostRow[] }> {
+  return db
+    .prepare(
+      `SELECT e.id, e.unit, e.tier, e.at, e.prev_user_id, g.slug AS slug
+       FROM layer_events e JOIN gyms g ON g.id = e.gym_id
+       WHERE e.user_id = ? AND e.type = 'lost' AND e.at > ? ${takerOnly ? 'AND e.prev_user_id IS NOT NULL' : ''} ORDER BY e.at DESC LIMIT ?`,
+    )
+    .bind(playerId, since, limit)
+    .all<LostRow>();
+}
 
 /** " at Memorial City" for a gym other than the selected one; nothing for the selected gym. */
 const atGym = (slug: string, selected: string) => (slug === selected || !isGymSlug(slug) ? '' : ` at ${gymInfo(slug).name}`);
@@ -59,14 +71,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
   const { since, now, selectedGym, leagueGyms, limit } = opts;
 
   const [lost, sets, league, sends, paid, up, units] = await Promise.all([
-    db
-      .prepare(
-        `SELECT e.id, e.unit, e.tier, e.at, e.prev_user_id, g.slug AS slug
-         FROM layer_events e JOIN gyms g ON g.id = e.gym_id
-         WHERE e.user_id = ? AND e.type = 'lost' AND e.at > ? ORDER BY e.at DESC LIMIT ?`,
-      )
-      .bind(playerId, since, limit)
-      .all<LostRow>(),
+    lostRows(db, playerId, since, limit),
     db
       .prepare(
         `SELECT s.id, w.name AS wall, s.started_at AS at, g.slug AS slug,

@@ -1,4 +1,5 @@
-// Settings: change your display name, hide it from strangers, choose your pushes, download everything VEKT stores about you, or delete it.
+// Settings: change your display name, manage your crew and who you follow, hide your name from strangers, choose your pushes,
+// download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
@@ -8,6 +9,8 @@ import { useThemeMode, type ThemeMode } from '../design/themeMode';
 import { Icon } from '../design/icons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { NotificationSettings } from '../push/NotificationSettings';
+import { CrewSettings } from '../settings/CrewSettings';
+import { FollowingSettings } from '../settings/FollowingSettings';
 import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
@@ -311,6 +314,12 @@ export function SettingsScreen() {
         </Section>
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
+        </Section>
+        <Section title="Crew">
+          <CrewSettings />
+        </Section>
+        <Section title="Following">
+          <FollowingSettings />
         </Section>
         <Section title="Privacy">
           <PrivacyToggle showName={me.data.showName} />
