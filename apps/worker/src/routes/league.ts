@@ -1,6 +1,6 @@
 // Divisions league: GET /api/gyms/:slug/league and POST /api/gyms/:slug/league/seen (spec 2026-11-25).
 import { moves, rank, weekOf } from '@vekt/engine';
-import { GymSlugSchema, isGymSlug, regionName, type LeagueBoard, type LeagueRow } from '@vekt/shared';
+import { GymSlugSchema, TierSchema, isGymSlug, regionName, type LeagueBoard, type LeagueRow } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { requirePlayer } from '../auth';
 import { ensureBounties } from '../bounties';
@@ -158,9 +158,10 @@ leagueRoutes.get('/:slug/league', async (c) => {
     held = hold ?? held;
     const name = new Map(names.results.map((r) => [r.id, isGymSlug(gym.slug) ? regionName(gym.slug, r.name) : r.name]));
     for (const r of rows.results) {
-      const parts = r.ref_id.split(':'); // podium:{gym}:{week}:{region}:{tier}:{place}
+      // podium:{gym}:{week}:{region}:{place}; rows from before one podium per section have {tier} before {place}.
+      const parts = r.ref_id.split(':');
       const place = Number(parts.at(-1));
-      const area = name.get(parts.slice(3, -2).join(':'));
+      const area = name.get(parts.slice(3, TierSchema.safeParse(parts.at(-2)).success ? -2 : -1).join(':'));
       if ((place === 1 || place === 2 || place === 3) && area) podiums.push({ place, area, xp: r.xp });
     }
     podiums.sort((a, b) => a.place - b.place || a.area.localeCompare(b.area));
