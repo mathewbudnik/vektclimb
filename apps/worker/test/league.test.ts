@@ -105,7 +105,7 @@ describe('ensureWeek podium payout', () => {
   it('podium rows are dated endsAt - 1 with the deterministic id and ref_id', async () => {
     const t = seedWeek();
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u2')]);
-    const ref = `podium:sst:${LAST_MON}:r1:CORE:1`;
+    const ref = `podium:sst:${LAST_MON}:r1:1`;
     expect(ledger(t)).toEqual([{ id: `${ref}:u2`, user_id: 'u2', gym_id: 'sst', xp: 20, kind: 'podium', ref_id: ref, created_at: THIS_MON - 1 }]);
   });
 
@@ -114,6 +114,16 @@ describe('ensureWeek podium payout', () => {
     const podiums = async () => [pay('u2')];
     await Promise.all([ensureWeek(t.db, 'sst', THIS_MON + HOUR, podiums), ensureWeek(t.db, 'sst', THIS_MON + HOUR, podiums)]);
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, podiums);
+    expect(ledger(t)).toHaveLength(1);
+  });
+
+  it('a re-run whose winner reads a different tier pays the podium once (the tier is a label, not part of the id)', async () => {
+    const t = seedWeek();
+    // The first run pays, then fails before closing; the retry derives a new latest tier for the same winner.
+    await expect(
+      ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [pay('u2')], async () => { throw new Error('boom'); }),
+    ).rejects.toThrow('boom');
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, async () => [{ ...pay('u2'), tier: 'PRIME' }]);
     expect(ledger(t)).toHaveLength(1);
   });
 
@@ -150,7 +160,7 @@ describe('ensureWeek hold pay (owner, 2026-12-02: holding pays weekly points)', 
     const seen: number[] = [];
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async (endsAt) => (seen.push(endsAt), [piece('u2', 'w1'), piece('u2', 'w2')]));
     expect(seen).toEqual([THIS_MON]);
-    const ref = `hold:sst:${LAST_MON}:w1:CORE`;
+    const ref = `hold:sst:${LAST_MON}:w1`;
     expect(ledger(t)[0]).toEqual({ id: `${ref}:u2`, user_id: 'u2', xp: 10, kind: 'hold', ref_id: ref, created_at: THIS_MON - 1 });
     expect(t.rows(LAST_MON).map((r) => [r.user_id, r.final_rank, r.final_veks])).toEqual([['u1', 2, 40], ['u2', 1, 50]]);
   });
@@ -161,6 +171,22 @@ describe('ensureWeek hold pay (owner, 2026-12-02: holding pays weekly points)', 
     await Promise.all([ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held), ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held)]);
     await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, held);
     expect(ledger(t).map((r) => r.user_id)).toEqual(['u1']);
+  });
+
+  it('a re-run whose holder reads a different tier pays the wall once (the tier is a label, not part of the id)', async () => {
+    const t = seedWeek();
+    // The first run pays the hold, then fails before closing; the retry derives a new latest tier for the same holder.
+    const batch = t.db.batch.bind(t.db);
+    let calls = 0;
+    (t.db as { batch: typeof batch }).batch = async (s) => {
+      if (++calls === 2) throw new Error('boom'); // the ranking batch, after the hold pay
+      return batch(s);
+    };
+    await expect(ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async () => [piece('u2', 'w1')])).rejects.toThrow('boom');
+    (t.db as { batch: typeof batch }).batch = batch;
+    await ensureWeek(t.db, 'sst', THIS_MON + HOUR, undefined, async () => [{ ...piece('u2', 'w1'), tier: 'PRIME' as const }]);
+    expect(ledger(t)).toHaveLength(1);
+    expect(t.rows(LAST_MON).every((r) => r.result !== null)).toBe(true);
   });
 
   it('a throw leaves the week open, and the next tick pays and closes it', async () => {

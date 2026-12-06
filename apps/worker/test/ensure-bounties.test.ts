@@ -36,15 +36,17 @@ function seed(opts: { climbs?: Array<[string, string, number]>; gymConfig?: stri
 }
 
 describe('ensureBounties', () => {
-  it('creates 2 hold and 2 climb bounties per band on the first call, for the current week', async () => {
+  it('creates 2 climb bounties per band and 2 hold bounties, each wall once, on the first call, for the current week', async () => {
     const t = seed();
     await ensureBounties(t.db, 'sst', NOW, deps());
     const rows = t.rows();
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(6);
     for (const tier of ['BASE', 'CORE']) {
-      expect(rows.filter((r) => r.tier === tier && r.kind === 'hold').map((r) => r.slot).sort()).toEqual(['h1', 'h2']);
       expect(rows.filter((r) => r.tier === tier && r.kind === 'climb').map((r) => r.slot).sort()).toEqual(['c1', 'c2']);
     }
+    // Both walls have climbs in both bands: BASE picks them first, so CORE has no hold wall left.
+    expect(rows.filter((r) => r.kind === 'hold').map((r) => [r.tier, r.slot, r.wall_id]).sort()).toEqual([['BASE', 'h1', expect.any(String)], ['BASE', 'h2', expect.any(String)]]);
+    expect(new Set(rows.filter((r) => r.kind === 'hold').map((r) => r.wall_id))).toEqual(new Set(['w1', 'w2']));
     expect(new Set(rows.map((r) => r.week_start))).toEqual(new Set([WEEK]));
     expect(rows.every((r) => r.id.startsWith(`sst:${WEEK}:`))).toBe(true);
     expect(rows.every((r) => r.void_at === null)).toBe(true);
@@ -79,7 +81,7 @@ describe('ensureBounties', () => {
     t.f.db.exec(`update sets set status = 'archived', ended_at = ${NOW + 1} where id = 's1'`);
     await ensureBounties(t.db, 'sst', NOW + 2, deps());
     const rows = t.rows();
-    expect(rows).toHaveLength(8); // never re-picked
+    expect(rows).toHaveLength(6); // never re-picked
     for (const r of rows) expect(r.void_at).toBe(r.wall_id === 'w1' ? NOW + 2 : null);
   });
 
@@ -108,7 +110,7 @@ describe('ensureBounties', () => {
     t.f.db.exec(`update sets set status = 'fresh' where id = 's1'`);
     await ensureBounties(t.db, 'sst', NOW, deps());
     expect(t.rows().filter((r) => r.kind === 'hold' && r.wall_id === 'w1')).toEqual([]);
-    expect(t.rows().filter((r) => r.kind === 'hold' && r.wall_id === 'w2')).toHaveLength(2);
+    expect(t.rows().filter((r) => r.kind === 'hold' && r.wall_id === 'w2')).toHaveLength(1); // one hold bounty per wall
   });
 
   it('candidates use counting first sends of this set only', async () => {
