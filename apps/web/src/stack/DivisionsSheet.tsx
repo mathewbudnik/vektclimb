@@ -1,26 +1,33 @@
-// The ladder on phones: the floor stack in a bottom sheet, opened from the league card's
-// "See the ladder". Built like WeekResult (motion/react, focus on open), with a grab handle and a scrim.
+// All divisions: a bottom sheet of nine plain rows, opened from the header crest. Built like WeekResult
+// (motion/react, focus on open), with a grab handle and a scrim. Tap a row to view that division.
 import { motion, useReducedMotion } from 'motion/react';
-import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import { DivisionCrest } from './DivisionCrest';
 
-export function LadderSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+type Props = {
+  floors: string[];
+  focus: number;
+  /** The viewer's own floor, if any. */
+  mine: number | null;
+  /** Climbers per floor this week. */
+  counts?: number[];
+  onPick: (floor: number) => void;
+  onClose: () => void;
+};
+
+export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }: Props) {
   const reduced = useReducedMotion() ?? false;
   // Captured while rendering: the page goes inert on this commit, which can blur the opener before effects run.
   const opener = useRef<HTMLElement | null>(null);
   if (opener.current === null && typeof document !== 'undefined') opener.current = document.activeElement as HTMLElement | null;
   const close = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
-  // The stack mounts once the sheet has slid in (at once under reduced motion), as a transition, so
-  // its render never shares a frame with the slide on slow phones. Until then the sheet shows a calm line.
-  const [ready, setReady] = useState(reduced);
-  const settle = () => void (ready || startTransition(() => setReady(true)));
   useEffect(() => {
     // Focus goes to Close on open and back to whatever opened the sheet when it closes.
     const from = opener.current;
     close.current?.focus({ preventScroll: true });
     return () => {
-      // If the opener is gone (the window went wide), fall back to the focused floor chip.
-      const target = from?.isConnected ? from : document.querySelector<HTMLElement>('[data-floor-pick][aria-pressed="true"]');
+      const target = from?.isConnected ? from : document.querySelector<HTMLElement>('[data-divisions-open]');
       target?.focus({ preventScroll: true });
     };
   }, []);
@@ -62,25 +69,49 @@ export function LadderSheet({ onClose, children }: { onClose: () => void; childr
         ref={sheet}
         role="dialog"
         aria-modal="true"
-        aria-label="The ladder"
-        data-ladder
+        aria-label="All divisions"
+        data-divisions-sheet
         {...slide}
         transition={{ duration: 0.2, ease: 'easeOut' }}
-        onAnimationComplete={settle}
-        className="absolute inset-x-0 bottom-0 flex flex-col border-t-2 border-fg bg-tile pb-[env(safe-area-inset-bottom)]"
+        className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[90dvh] max-w-[480px] flex-col rounded-t-2xl bg-bg pb-[env(safe-area-inset-bottom)]"
       >
-        <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 bg-hair-strong" />
+        <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-hair" />
         <header className="flex items-center justify-between gap-3 pr-1 pl-4">
-          <h2 className="truncate text-[17px] font-bold">The ladder</h2>
+          <h2 className="truncate text-[17px] font-semibold">All divisions</h2>
           <button ref={close} type="button" aria-label="Close" onClick={onClose} className="vekt-press grid size-11 shrink-0 place-items-center text-fg">
             <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
               <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
             </svg>
           </button>
         </header>
-        <figure className="relative h-[min(70dvh,560px)] shrink-0">
-          {ready ? children : <p className="absolute bottom-4 left-4 text-[15px] text-fg-muted" aria-busy="true">Drawing the floors.</p>}
-        </figure>
+        <ul className="overflow-y-auto">
+          {floors.map((name, i) => {
+            const n = counts?.[i];
+            const meta = i === mine ? 'Your division' : n != null ? `${n} ${n === 1 ? 'climber' : 'climbers'}` : null;
+            return (
+              <li key={name} className="border-t border-hair">
+                <button
+                  type="button"
+                  data-division-row={i}
+                  aria-current={i === focus ? 'true' : undefined}
+                  onClick={() => onPick(i)}
+                  className="vekt-press flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left"
+                >
+                  <DivisionCrest floor={i} size={28} animated={false} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">{name}</span>
+                    {meta && <span className={`block text-[13px] ${i === mine ? 'text-yours' : 'text-fg-muted'}`}>{meta}</span>}
+                  </span>
+                  {i === focus && (
+                    <svg viewBox="0 0 24 24" className="size-6 shrink-0" fill="currentColor" aria-hidden="true">
+                      <path d="M10 15.172l9.192-9.193 1.415 1.414L10 18l-6.364-6.364 1.414-1.414z" />
+                    </svg>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </motion.section>
     </div>
   );
