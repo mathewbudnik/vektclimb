@@ -5,12 +5,12 @@ import { ensureBounties } from '../src/bounties';
 import { addPlayer, DAY, fixture, NOW } from './sets-fixture';
 
 const WEEK = Date.UTC(2026, 10, 16, 6); // Mon 16 Nov 00:00 CST, the week holding NOW
-const layer = (wall: string, tier: LayerStateDTO['tier'], live: number[] = []): LayerStateDTO => ({
-  key: `${wall}:${tier}`, unit: wall, unitKind: 'wall', tier, heldPct: 0, contested: false, fading: false,
+const layer = (wall: string, live: number[] = []): LayerStateDTO => ({
+  key: wall, unit: wall, unitKind: 'wall', heldPct: 0, contested: false, fading: false,
   holder: live.length ? { userId: 'u1', displayName: 'Ana' } : null,
   standings: live.map((l, i) => ({ userId: `s${i}`, displayName: `S${i}`, live: l })),
 });
-const allLayers = () => [layer('w1', 'BASE'), layer('w2', 'BASE'), layer('w1', 'CORE'), layer('w2', 'CORE')];
+const allLayers = () => [layer('w1'), layer('w2')];
 const deps = (layers: LayerStateDTO[] = allLayers()) => ({ layers: async () => layers });
 
 let seq = 0;
@@ -142,7 +142,7 @@ describe('ensureBounties', () => {
     t.send('a1', 'w1', { at: WEEK - DAY });
     t.send('a2', 'w2', { at: WEEK - DAY, hold: NOW + DAY });
     t.send('a2', 'w2', { at: WEEK - DAY, hold: NOW + DAY });
-    await ensureBounties(t.db, 'sst', NOW, { layers: async () => [layer('w1', 'BASE'), layer('w2', 'BASE')] });
+    await ensureBounties(t.db, 'sst', NOW, { layers: async () => [layer('w1'), layer('w2')] });
     expect(t.rows().filter((r) => r.kind === 'hold').map((r) => [r.slot, r.wall_id])).toEqual([['h1', 'w1'], ['h2', 'w2']]);
   });
 
@@ -151,25 +151,26 @@ describe('ensureBounties', () => {
     t.send('a2', 'w2', { at: WEEK - DAY });
     t.send('a2', 'w2', { at: WEEK - DAY });
     t.send('a1', 'w1', { at: WEEK - DAY, counts: 0 });
-    const layers = [layer('w1', 'BASE'), layer('w2', 'BASE')];
+    const layers = [layer('w1'), layer('w2')];
     await ensureBounties(t.db, 'sst', NOW, { layers: async () => layers });
     const holds = t.rows().filter((r) => r.kind === 'hold');
     expect(holds.map((r) => [r.slot, r.wall_id])).toEqual([['h1', 'w2'], ['h2', 'w1']]);
   });
 
   it('ignores region layers and layers of walls with no live set', async () => {
-    const t = seed({ climbs: [] });
+    // A wall is a hold candidate in a band it has a climb in: one BASE climb on each wall.
+    const t = seed({ climbs: [['a1', 'w1', 1], ['a2', 'w2', 1]] });
     t.f.db.exec(`update sets set status = 'archived', ended_at = 1 where id = 's2'`);
-    const region: LayerStateDTO = { ...layer('r1', 'BASE'), unitKind: 'region' };
-    await ensureBounties(t.db, 'sst', NOW, deps([region, layer('w1', 'BASE'), layer('w2', 'BASE')]));
-    expect(t.rows().map((r) => [r.kind, r.wall_id])).toEqual([['hold', 'w1']]);
+    const region: LayerStateDTO = { ...layer('r1'), unitKind: 'region' };
+    await ensureBounties(t.db, 'sst', NOW, deps([region, layer('w1'), layer('w2')]));
+    expect(t.rows().filter((r) => r.kind === 'hold').map((r) => [r.kind, r.wall_id])).toEqual([['hold', 'w1']]);
   });
 
   it('a wall with no layer of its own is not given its region\'s', async () => {
     const t = seed({ climbs: [] });
     t.f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json) values ('r1', 'sst', 'Zones', '["w1","w2"]')`);
     t.f.db.exec(`update walls set region_id = 'r1' where id in ('w1', 'w2')`);
-    const region: LayerStateDTO = { ...layer('r1', 'BASE', [100, 10]), unitKind: 'region' };
+    const region: LayerStateDTO = { ...layer('r1', [100, 10]), unitKind: 'region' };
     await ensureBounties(t.db, 'sst', NOW, deps([region]));
     expect(t.rows().filter((r) => r.kind === 'hold')).toEqual([]);
   });
@@ -178,9 +179,12 @@ describe('ensureBounties', () => {
     const t = seed({ climbs: [] });
     t.f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('w3', 'sst', 'Third', '[]', '{}', 2)`);
     t.f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s3', 'w3', 'turf', ${NOW - 10 * DAY})`);
-    const layers = [layer('w1', 'BASE', [100, 10]), layer('w2', 'BASE', [100, 90]), layer('w3', 'BASE', [100, 80])];
+    // A wall is a hold candidate in a band it has a climb in: one BASE climb on each wall.
+    t.f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color) values
+      ('k1', 's1', 901, 0, 0, 'V1', 1, 'red'), ('k2', 's2', 902, 0, 0, 'V1', 1, 'red'), ('k3', 's3', 903, 0, 0, 'V1', 1, 'red')`);
+    const layers = [layer('w1', [100, 10]), layer('w2', [100, 90]), layer('w3', [100, 80])];
     await ensureBounties(t.db, 'sst', NOW, { layers: async () => layers });
-    expect(t.rows().map((r) => r.wall_id).sort()).toEqual(['w2', 'w3']);
+    expect(t.rows().filter((r) => r.kind === 'hold').map((r) => r.wall_id).sort()).toEqual(['w2', 'w3']);
   });
 
   it('a layers() failure is logged, not thrown, and creates nothing', async () => {

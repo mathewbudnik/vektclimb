@@ -16,7 +16,7 @@ const MAX_EVENTS = 50;
 
 const Since = z.coerce.number().int().min(0);
 
-type LayerRow = { type: 'held' | 'lost' | 'contested'; layer_key: string; unit: string; tier: ReplayEvent['tier']; at: number; user_id: string; prev_user_id: string | null };
+type LayerRow = { type: 'held' | 'lost' | 'contested'; unit: string; tier: ReplayEvent['tier']; at: number; user_id: string; prev_user_id: string | null };
 type SetRow = { wall: string; tier?: ReplayEvent['tier']; at: number; name?: string };
 
 export const replayRoutes = new Hono<{ Bindings: Env }>();
@@ -35,7 +35,7 @@ replayRoutes.get('/', async (c) => {
   const [layers, fa, banked, units] = await Promise.all([
     db
       .prepare(
-        `SELECT type, layer_key, unit, tier, at, user_id, prev_user_id FROM layer_events
+        `SELECT type, unit, tier, at, user_id, prev_user_id FROM layer_events
          WHERE gym_id = ? AND user_id = ? AND at > ? ORDER BY at DESC LIMIT ?`,
       )
       .bind(gym.id, player.id, since, MAX_EVENTS)
@@ -76,7 +76,8 @@ replayRoutes.get('/', async (c) => {
       const tier = tierOf(r.tier);
       if (!tier) return [];
       const by = r.type === 'contested' ? undefined : r.prev_user_id ? names.get(r.prev_user_id) : undefined;
-      return [{ type: r.type, wall: units.get(r.unit) ?? '', layerKey: r.layer_key, tier, at: r.at, ...(by && { by }) }];
+      // The wall's layer key is its unit: an older row stored per tier (`w1:CORE`) points at the wall layer too.
+      return [{ type: r.type, wall: units.get(r.unit) ?? '', layerKey: r.unit, tier, at: r.at, ...(by && { by }) }];
     }),
     ...fa.results.map((r): ReplayEvent => ({ type: 'fa', wall: shown(r.wall), layerKey: null, tier: null, at: r.at, name: r.name })),
     ...banked.results.flatMap((r): ReplayEvent[] => {

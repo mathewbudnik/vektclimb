@@ -33,17 +33,13 @@ async function voidGone(db: D1Database, gymId: string, weekStart: number, now: n
     .run();
 }
 
-/** One hold candidate per live wall and tier, from the wall's own layer. */
+/** One hold candidate per live wall, from the wall's own layer. */
 function wallLayers(layers: LayerStateDTO[], walls: Array<{ id: string; region_id: string | null }>) {
-  const byKey = new Map(layers.map((l) => [`${l.unit}|${l.tier}`, l]));
-  const tiers = [...new Set(layers.map((l) => l.tier))];
-  const regionOf = new Map(walls.map((w) => [w.id, w.region_id]));
-  return [...regionOf.keys()].flatMap((wallId) =>
-    tiers.flatMap((tier) => {
-      const l = byKey.get(`${wallId}|${tier}`);
-      return l ? [{ wallId, tier, holder: l.holder?.userId ?? null, top: l.standings[0]?.live ?? 0, second: l.standings[1]?.live ?? 0 }] : [];
-    }),
-  );
+  const byWall = new Map(layers.filter((l) => l.unitKind === 'wall').map((l) => [l.unit, l]));
+  return walls.flatMap(({ id: wallId }) => {
+    const l = byWall.get(wallId);
+    return l ? [{ wallId, holder: l.holder?.userId ?? null, top: l.standings[0]?.live ?? 0, second: l.standings[1]?.live ?? 0 }] : [];
+  });
 }
 
 async function createWeek(db: D1Database, gymId: string, weekStart: number, now: number, deps: { layers: LayersFn }, tz: string, cfg: GymConfig) {

@@ -15,6 +15,7 @@ import {
   type CrewMine,
   type LayerStateDTO,
   type ReactionKind,
+  type TierName,
   type TvCrews,
 } from '@vekt/shared';
 import { Hono } from 'hono';
@@ -316,9 +317,10 @@ crewRoutes.get('/mine', async (c) => {
   // Crewmates see private names; you see your own name even while it's held, so a hold never tells you.
   const names = await namesSeenBy(db, player.id, people.map((p) => p.user_id));
   const ids = [...names.keys()];
-  const [layers, units, leagueRanks] = await Promise.all([
+  const [layers, units, placed, leagueRanks] = await Promise.all([
     liveLayers(c.env, gym.slug),
     unitNames(db, gym.id),
+    db.prepare('SELECT user_id, tier FROM player_tiers WHERE gym_id = ?').bind(gym.id).all<{ user_id: string; tier: TierName }>(),
     ids.length
       ? db
           .prepare(
@@ -342,6 +344,7 @@ crewRoutes.get('/mine', async (c) => {
   }
 
   const mine = layers.filter((l) => l.holder && names.has(l.holder.userId));
+  const tierOf = new Map(placed.results.map((r) => [r.user_id, r.tier]));
   const held = new Map<string, number>();
   for (const l of mine) held.set(l.holder!.userId, (held.get(l.holder!.userId) ?? 0) + 1);
   const body: CrewMine = {
@@ -359,7 +362,8 @@ crewRoutes.get('/mine', async (c) => {
       maxFloor: memberRank.get(p.user_id)?.maxFloor,
     })),
     heldWalls: mine
-      .map((l) => ({ wall: units.get(l.unit) ?? '', tier: l.tier, by: names.get(l.holder!.userId)!, userId: l.holder!.userId }))
+      // A wall layer has no tier: the holder's placed tier labels it (older rooms still send one).
+      .map((l) => ({ wall: units.get(l.unit) ?? '', tier: l.tier ?? tierOf.get(l.holder!.userId) ?? 'BASE', by: names.get(l.holder!.userId)!, userId: l.holder!.userId }))
       .filter((h) => h.wall)
       .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.wall.localeCompare(b.wall)),
     feed: await feedFor(db, [...names.keys()], names, player.id, Date.now()),

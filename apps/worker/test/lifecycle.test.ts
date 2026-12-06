@@ -126,6 +126,21 @@ describe('endSetAndBank', () => {
     expect(n("sets where wall_id = 'w1' and status != 'archived'")).toBe(0);
   });
 
+  it('a wall banked by climbers of two tiers gets one champion row, and recaps read the wall layer', async () => {
+    for (const p of ['A', 'D']) addPlayer(f.db, p);
+    const start = NOW - 10 * DAY;
+    // Two BASE (V1) and four CORE (V3, V4) climbs. A sends the CORE ones early, D the BASE ones late.
+    seedSet('s1', 'w1', 'turf', start, [1, 1, 3, 3, 4, 4], `turf_started_at=${start + DAY}`);
+    for (let c = 2; c < 6; c++) ascent('s1', 'w1', 'A', c, start + 2 * DAY + c * HOUR, 'CORE');
+    for (let c = 0; c < 2; c++) ascent('s1', 'w1', 'D', c, start + 8 * DAY + c * HOUR, 'BASE');
+    const events = await endSetAndBank(f.env, 'w1', NOW);
+    expect(new Set(events.map((e) => e.tier))).toEqual(new Set(['BASE', 'CORE']));
+    expect(n("bank_events where share = 'champ30'")).toBe(1);
+    expect(n('banners where is_champion = 1')).toBe(1);
+    // A held the wall's one layer longest: their card shows a share of it, not 0%.
+    expect(f.kv.get('recap/s1/A.svg')).not.toMatch(/>0%</);
+  });
+
   it("a held or private player's own recap card carries their real name", async () => {
     seedTurf();
     f.db.exec(`update players set display_name = 'Ada' where id = 'A'`);

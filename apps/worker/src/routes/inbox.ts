@@ -50,8 +50,8 @@ async function lostReport(env: Env, playerId: string, sourced: SourcedItem[]) {
   const out = new Map<string, NonNullable<ReturnType<typeof takeBack>>>();
   const newest = new Map<string, SourcedItem>(); // sourced is newest first
   for (const i of sourced) {
-    if (i.kind !== 'wall_taken' || !i.wallId || !i.tier) continue;
-    const key = `${i.gymSlug}|${i.wallId}:${i.tier}`;
+    if (i.kind !== 'wall_taken' || !i.wallId) continue;
+    const key = `${i.gymSlug}|${i.wallId}`;
     if (!newest.has(key)) newest.set(key, i);
   }
   for (const slug of new Set([...newest.values()].map((i) => i.gymSlug))) {
@@ -61,10 +61,11 @@ async function lostReport(env: Env, playerId: string, sourced: SourcedItem[]) {
         env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug)).getState(slug),
       ]);
       const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym?.config_json ?? '{}') as Partial<GymConfig>) };
-      const layers = new Map<string, LayerStateDTO>(state.layers.map((l) => [l.key, l]));
+      // By wall: one layer per wall, so an older loss stored per tier (`w1:CORE`) reads the wall's layer too.
+      const layers = new Map<string, LayerStateDTO>(state.layers.map((l) => [l.unit, l]));
       for (const i of newest.values()) {
         if (i.gymSlug !== slug) continue;
-        const now = takeBack(layers.get(`${i.wallId}:${i.tier}`), playerId, cfg.points.atTier);
+        const now = takeBack(layers.get(i.wallId!), playerId, cfg.points.atTier);
         if (now) out.set(i.id, now);
       }
     } catch (err) {

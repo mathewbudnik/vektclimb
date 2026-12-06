@@ -779,13 +779,13 @@ describe('a taken wall nudges the loser\'s push', () => {
 });
 
 describe('XP for taking a piece and a wall', () => {
-  // A new player's sends are at BASE: a take pays only at the send's own tier.
-  const layer = (unit: string, holder: string | null, tier = 'BASE') => ({
-    key: `${unit}:${tier}`, unit, unitKind: 'wall', tier, holder: holder ? { userId: holder, displayName: 'x' } : null,
+  // One layer per wall, whatever tier the climbers send at.
+  const layer = (unit: string, holder: string | null) => ({
+    key: unit, unit, unitKind: 'wall', holder: holder ? { userId: holder, displayName: 'x' } : null,
     heldPct: 1, contested: false, fading: false, standings: [],
   });
   /** A diff that hands `unit` to `holder`. */
-  const takes = (unit: string, holder: string) => ({ key: `${unit}:BASE`, before: null, after: layer(unit, holder), flipped: true });
+  const takes = (unit: string, holder: string) => ({ key: unit, before: null, after: layer(unit, holder), flipped: true });
   const capture = () => db.prepare("select kind, xp, ref_id from xp_ledger where kind like 'capture%' order by kind").all() as { kind: string; xp: number; ref_id: string }[];
   const wallOfPieces = () => {
     db.exec(`insert into regions (id, gym_id, name, wall_ids_json) values ('r1', 'sst', 'Front', '["w1","w2"]')`);
@@ -874,17 +874,12 @@ describe('XP for taking a piece and a wall', () => {
     expect(capture()).toEqual([]);
   });
 
-  it("a flip at another tier than the send's pays nothing; the send's own tier pays 15", async () => {
+  it("taking the wall's one layer pays 15 whatever tier the send was at", async () => {
     const me = await player();
-    roomDiffs = [{ key: 'w1:CORE', before: null, after: layer('w1', me.id, 'CORE'), flipped: true }];
-    const other = await log(me.cookie, [send('v1')]);
-    expect(ascent(other.accepted[0]!.clientId).tier_at_send).toBe('BASE'); // a new player
-    expect(other.accepted[0]!.xp).toBe(10);
-    expect(capture()).toEqual([]);
     roomDiffs = [takes('w1', me.id)];
-    const same = await log(me.cookie, [send('v1b')]);
-    expect(ascent(same.accepted[0]!.clientId).tier_at_send).toBe('BASE');
-    expect(same.accepted[0]!.xp).toBe(25);
+    const r = await log(me.cookie, [send('v1')]);
+    expect(ascent(r.accepted[0]!.clientId).tier_at_send).toBe('BASE'); // a new player
+    expect(r.accepted[0]!.xp).toBe(25);
     expect(capture().map((c) => [c.kind, c.xp])).toEqual([['capture', 15]]);
   });
 
