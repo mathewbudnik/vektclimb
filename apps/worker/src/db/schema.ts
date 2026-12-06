@@ -634,3 +634,19 @@ export const pushThrottle = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
+
+// ---------- native push (0029) ----------
+
+/** One row per iOS device the app registered with APNs; it belongs to whoever registered it last. */
+export const nativePushTokens = sqliteTable(
+  'native_push_tokens',
+  {
+    token: text('token').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    platform: text('platform').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('native_push_tokens_player_idx').on(t.playerId), check('native_push_tokens_platform', sql`platform IN ('ios')`)],
+);

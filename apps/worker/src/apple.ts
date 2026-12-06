@@ -20,6 +20,15 @@ function pkcs8(pem: string): Uint8Array {
   return Uint8Array.from(atob(body), (ch) => ch.charCodeAt(0));
 }
 
+/** An ES256 JWT signed with an Apple .p8 key (PEM). Shared with the APNs sender (push/apns.ts). */
+export async function signEs256Jwt(header: object, claims: object, pem: string): Promise<string> {
+  const signingInput = `${b64urlJson(header)}.${b64urlJson(claims)}`;
+  const signer = await crypto.subtle.importKey('pkcs8', pkcs8(pem), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  // WebCrypto's ECDSA signature is already the raw r||s form JWS wants.
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signer, new TextEncoder().encode(signingInput)));
+  return `${signingInput}.${b64url(sig)}`;
+}
+
 // Per isolate, keyed by everything that goes into the JWT (key included, so a rotated key re-signs), so the
 // Services-ID and bundle-ID secrets never mix.
 const cache = new Map<string, { jwt: string; expMs: number }>();
@@ -39,17 +48,11 @@ export async function appleClientSecret(env: Env, now = Date.now(), clientId = e
   if (fresh(hit, now)) return hit!.jwt;
 
   const iat = Math.floor(now / 1000);
-  const signingInput = `${b64urlJson({ alg: 'ES256', kid: env.APPLE_KEY_ID })}.${b64urlJson({
-    iss: env.APPLE_TEAM_ID,
-    iat,
-    exp: iat + LIFETIME_S,
-    aud: APPLE,
-    sub: clientId,
-  })}`;
-  const signer = await crypto.subtle.importKey('pkcs8', pkcs8(env.APPLE_PRIVATE_KEY!), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-  // WebCrypto's ECDSA signature is already the raw r||s form JWS wants.
-  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signer, new TextEncoder().encode(signingInput)));
-  const jwt = `${signingInput}.${b64url(sig)}`;
+  const jwt = await signEs256Jwt(
+    { alg: 'ES256', kid: env.APPLE_KEY_ID },
+    { iss: env.APPLE_TEAM_ID, iat, exp: iat + LIFETIME_S, aud: APPLE, sub: clientId },
+    env.APPLE_PRIVATE_KEY!,
+  );
   cache.set(key, { jwt, expMs: (iat + LIFETIME_S) * 1000 });
   return jwt;
 }

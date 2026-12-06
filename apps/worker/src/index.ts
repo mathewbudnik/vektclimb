@@ -65,6 +65,12 @@ export type Env = {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** Native iOS push (APNs): the .p8 key's ID and PEM, the team, the app's bundle ID as topic, and 'development' or 'production'. All five on turns it on. Secrets, never in the repo. */
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  APNS_PRIVATE_KEY?: string;
+  APNS_TOPIC?: string;
+  APNS_ENV?: string;
   /** The Plastic login the set sync reads with. A server secret, never in the repo. Unset turns the sync off. */
   PLASTIC_REFRESH_TOKEN?: string;
 };

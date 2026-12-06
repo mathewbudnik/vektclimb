@@ -1,4 +1,5 @@
-// /api/push (spec C2 push notifications): the VAPID public key, a browser's subscription, and the push switches.
+// /api/push (spec C2 push notifications): the VAPID public key, a browser's subscription, the push switches, and
+// (spec 2026-12-06 §4) the iOS app's APNs device token.
 import type { PushPrefs } from '@vekt/shared';
 import { Hono } from 'hono';
 import * as z from 'zod';
@@ -18,6 +19,10 @@ const MAX_DEVICES = 10;
 const Key = z.string().min(1).max(256);
 const SubscribeSchema = z.object({ endpoint: Endpoint, keys: z.object({ p256dh: Key, auth: Key }) });
 const UnsubscribeSchema = z.object({ endpoint: Endpoint });
+/** An APNs device token is hex (32 bytes today); strict, since it goes into the APNs URL path. */
+const DeviceToken = z.string().regex(/^[0-9a-fA-F]{32,200}$/);
+const NativeSchema = z.object({ token: DeviceToken, platform: z.literal('ios') });
+const NativeReleaseSchema = z.object({ token: DeviceToken });
 const PrefsSchema = z.object({
   wallTaken: z.boolean().optional(),
   newSet: z.boolean().optional(),
@@ -54,6 +59,9 @@ export async function pushPrefsOf(db: D1Database, userId: string): Promise<PushP
 
 export const pushRoutes = new Hono<{ Bindings: Env }>();
 
+/** Back from no devices of any kind: baseline again on the next sweep, so items from while push was off are never sent. */
+const rebaselineOf = (db: D1Database, playerId: string) => db.prepare('UPDATE players SET push_baseline_at = NULL WHERE id = ?').bind(playerId);
+
 // Public: the browser needs it before it can subscribe. Null until the server has keys.
 pushRoutes.get('/key', (c) => c.json({ publicKey: c.env.VAPID_PUBLIC_KEY ?? null }));
 
@@ -65,9 +73,12 @@ pushRoutes.post('/subscribe', async (c) => {
   const { endpoint, keys } = parsed.data;
   const db = c.env.DB;
   const had = await db
-    .prepare('SELECT COUNT(*) AS n, SUM(endpoint = ?) AS known FROM push_subscriptions WHERE user_id = ?')
-    .bind(endpoint, player.id)
-    .first<{ n: number; known: number | null }>();
+    .prepare(
+      `SELECT COUNT(*) AS n, SUM(endpoint = ?) AS known, (SELECT COUNT(*) FROM native_push_tokens WHERE player_id = ?) AS native
+       FROM push_subscriptions WHERE user_id = ?`,
+    )
+    .bind(endpoint, player.id, player.id)
+    .first<{ n: number; known: number | null; native: number }>();
   const devices = Number(had?.n ?? 0);
   // A browser belongs to whoever subscribed it last: signing in as someone else moves it.
   const upsert = db
@@ -76,8 +87,7 @@ pushRoutes.post('/subscribe', async (c) => {
        ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
     )
     .bind(crypto.randomUUID(), player.id, endpoint, keys.p256dh, keys.auth, Date.now());
-  // Back from no devices: baseline again on the next sweep, so items from while push was off are never sent.
-  const rebaseline = db.prepare('UPDATE players SET push_baseline_at = NULL WHERE id = ?').bind(player.id);
+  const rebaseline = rebaselineOf(db, player.id);
   // A new device past the cap makes room by dropping the player's oldest ones.
   const evict = db
     .prepare(
@@ -86,7 +96,7 @@ pushRoutes.post('/subscribe', async (c) => {
     )
     .bind(player.id, MAX_DEVICES - 1);
   const isNew = Number(had?.known ?? 0) === 0;
-  if (devices === 0) await db.batch([upsert, rebaseline]);
+  if (devices === 0 && Number(had?.native ?? 0) === 0) await db.batch([upsert, rebaseline]);
   else if (isNew && devices >= MAX_DEVICES) await db.batch([evict, upsert]);
   else await db.batch([upsert]);
   return c.json({ ok: true });
@@ -98,6 +108,51 @@ pushRoutes.post('/unsubscribe', async (c) => {
   const parsed = UnsubscribeSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid' }, 400);
   await c.env.DB.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').bind(player.id, parsed.data.endpoint).run();
+  return c.json({ ok: true });
+});
+
+// The iOS app's APNs token. Like a browser, a device belongs to whoever registered it last.
+pushRoutes.post('/native', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const parsed = NativeSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid' }, 400);
+  const { token, platform } = parsed.data;
+  const db = c.env.DB;
+  const had = await db
+    .prepare(
+      `SELECT COUNT(*) AS n, SUM(token = ?) AS known, (SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?) AS web
+       FROM native_push_tokens WHERE player_id = ?`,
+    )
+    .bind(token, player.id, player.id)
+    .first<{ n: number; known: number | null; web: number }>();
+  const devices = Number(had?.n ?? 0);
+  const upsert = db
+    .prepare(
+      `INSERT INTO native_push_tokens (token, player_id, platform, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (token) DO UPDATE SET player_id = excluded.player_id, platform = excluded.platform`,
+    )
+    .bind(token, player.id, platform, Date.now());
+  const evict = db
+    .prepare(
+      `DELETE FROM native_push_tokens WHERE player_id = ?1 AND token NOT IN
+         (SELECT token FROM native_push_tokens WHERE player_id = ?1 ORDER BY created_at DESC, token DESC LIMIT ?2)`,
+    )
+    .bind(player.id, MAX_DEVICES - 1);
+  const isNew = Number(had?.known ?? 0) === 0;
+  if (devices === 0 && Number(had?.web ?? 0) === 0) await db.batch([upsert, rebaselineOf(db, player.id)]);
+  else if (isNew && devices >= MAX_DEVICES) await db.batch([evict, upsert]);
+  else await db.batch([upsert]);
+  return c.json({ ok: true });
+});
+
+// On sign-out or switching push off in the app. Only the caller's own token goes.
+pushRoutes.post('/native/release', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const parsed = NativeReleaseSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid' }, 400);
+  await c.env.DB.prepare('DELETE FROM native_push_tokens WHERE player_id = ? AND token = ?').bind(player.id, parsed.data.token).run();
   return c.json({ ok: true });
 });
 
