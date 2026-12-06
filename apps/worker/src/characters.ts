@@ -73,7 +73,7 @@ export function decideSends(args: {
       const l = layers.get(w.id);
       return !!l?.holder && !isCharacterId(l.holder) && leftAlone(w.id) && onPiece(w.id) < MAX_SENDS_PER_PIECE && (onPiece(w.id) + 1) * sendPoints > l.live;
     };
-    const charactersFull = [...layers.values()].filter((l) => isCharacterId(l.holder)).length >= MAX_PIECES;
+    const charactersFull = [...layers.values()].filter((l) => l.holder !== null && isCharacterId(l.holder)).length >= MAX_PIECES;
     const target = charactersFull ? undefined : [home, rest].flatMap((group) => [group.find((w) => open(w) && climbFor(w.id)), group.find((w) => left(w) && climbFor(w.id))]).find(Boolean);
     if (!target) continue;
 
