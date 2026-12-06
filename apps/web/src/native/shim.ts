@@ -1,3 +1,4 @@
+import { installNativeFeel } from './feel';
 import { API_BASE, isNative } from './platform';
 import { getToken, loadToken, setToken } from './token';
 
@@ -120,6 +121,8 @@ const installPermissionsPolyfill = () => {
 
 export async function installNativeShim(): Promise<void> {
   if (!isNative()) return;
+  // Bundled Chivo for the app; MODE is a build-time constant, so the web build drops this import.
+  if (import.meta.env.MODE === 'ios') await import('./fonts');
   await loadToken();
   const shim = installShim({
     fetch: window.fetch.bind(window),
@@ -130,4 +133,5 @@ export async function installNativeShim(): Promise<void> {
   window.fetch = shim.fetch;
   window.WebSocket = shim.WebSocket;
   installPermissionsPolyfill();
+  installNativeFeel();
 }

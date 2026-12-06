@@ -7,6 +7,9 @@ import { Frame } from '../design/Frame';
 import { useThemeMode, type ThemeMode } from '../design/themeMode';
 import { Icon } from '../design/icons';
 import { INBOX_KEY } from '../inbox/useInbox';
+import { CONTACT } from '../legal/copy';
+import { openInBrowser } from '../native/feel';
+import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
 import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
@@ -201,9 +204,22 @@ function BlockedList() {
   );
 }
 
+// The export is a file download, which the app's WebView can't save: in the app it opens the website's Settings.
+const WEB_SETTINGS = 'https://vektclimb.com/settings';
+
 export function Download({ label = 'Download my data', blurb = true }: { label?: string; blurb?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  if (isNative())
+    return (
+      <div className="flex flex-col gap-1">
+        {blurb && <p className="text-[17px] leading-[1.4]">Your data export downloads from the website. Sign in at vektclimb.com and download it from Settings.</p>}
+        <button type="button" onClick={() => void openInBrowser(WEB_SETTINGS)} className={action}>
+          {label} on vektclimb.com
+        </button>
+      </div>
+    );
 
   async function download() {
     setBusy(true);
@@ -330,6 +346,9 @@ export function SettingsScreen() {
           <Link to="/terms" className={action}>
             Terms of Use
           </Link>
+          <a href={`mailto:${CONTACT}`} className={action}>
+            Contact us
+          </a>
         </Section>
       </div>
     );
