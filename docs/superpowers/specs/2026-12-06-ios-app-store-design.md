@@ -117,8 +117,9 @@ Data linked to the user, none used for tracking:
 
 ## 9. What can't be verified here (and why)
 
-- Sign in with Apple, native Google, APNs delivery and code email all need the owner's Apple and Google accounts or secrets. The server side gets unit tests; the client side is checked in the simulator up to the native call.
-- Verified in the simulator: launch, bundled shell, preview sign-in against a local worker with bearer tokens, map, logging, Divisions, You, Settings, account deletion, safe areas, keyboard, airplane-mode open, and the client handling a simulated push.
+- Sign in with Apple, native Google, real APNs delivery from the worker and code email all need the owner's Apple and Google accounts or secrets. The server side gets unit tests; the client side is checked in the simulator up to the native call.
+- Verified in the simulator (2026-12-06, iPhone 18 Pro Max, iOS 27.2, local worker): cold launch and splash, gym picker, emailed-code sign-in (bearer token), one native location prompt and check-in, log a climb (wall taken, +25 XP), Divisions with Report/Block, You, Settings (export link, privacy, terms, contact), keyboard, offline open ("Signal lost", still signed in), the push prompt, an APNs device token saved to `/api/push/native` (ad-hoc signed simulator build), banners in foreground and background via `simctl push`, a tap opening its in-app path, and account deletion (push released first, then deleted).
+- Not verified: Don't Allow on the map's push ask sheet in the simulator (unit-tested); the map shows "Still loading the map" with no timeout while requests hang (follow-up).
 
 ## 10. Owner to-do (outside this branch)
 
@@ -138,6 +139,6 @@ Data linked to the user, none used for tracking:
    - Review login: `REVIEW_LOGIN_EMAIL`, `REVIEW_LOGIN_CODE`.
    - Email: the `EMAIL` binding and `EMAIL_FROM`.
 5. **Release:**
-   - Remote D1 migration 0028, then deploy, both with the owner's yes.
+   - Remote D1 migrations 0028 (OTP limiter) and 0029 (native push tokens), then deploy, both with the owner's yes.
    - Then the APNs spike (one push).
 6. **Xcode:** set the signing team. Then archive, run a TestFlight upload, and submit (owner's yes).
