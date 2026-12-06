@@ -9,6 +9,7 @@ import { TogetherCard } from './cards/TogetherCard';
 import { feedKey } from './useFeed';
 import { feedRespectCache, sessionRespectCache, socialLine, toggleRespect } from './Respect';
 import { shareSession } from './share';
+import { ShareNote } from './ShareNote';
 
 const NOW = Date.UTC(2026, 11, 4, 20);
 
@@ -204,9 +205,17 @@ describe('shareSession', () => {
     expect(share).toHaveBeenCalledWith(args);
   });
 
-  it('a closed share sheet is quietly failed', async () => {
-    vi.stubGlobal('navigator', { share: vi.fn(async () => Promise.reject(new DOMException('cancel', 'AbortError'))) });
-    expect(await shareSession(args)).toBe('failed');
+  it('a closed share sheet is cancelled, not a failure', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { share: vi.fn(async () => Promise.reject(new DOMException('cancel', 'AbortError'))), clipboard: { writeText } });
+    expect(await shareSession(args)).toBe('cancelled');
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('a refused share sheet falls back to copying', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { share: vi.fn(async () => Promise.reject(new DOMException('no', 'NotAllowedError'))), clipboard: { writeText } });
+    expect(await shareSession(args)).toBe('copied');
   });
 
   it('copies the link where there is no share sheet', async () => {
@@ -221,6 +230,15 @@ describe('shareSession', () => {
     expect(await shareSession(args)).toBe('failed');
     vi.stubGlobal('navigator', {});
     expect(await shareSession(args)).toBe('failed');
+  });
+
+  it('says Link copied, or shows the link to copy by hand when nothing worked', () => {
+    expect(text(render(<ShareNote note={{ kind: 'copied' }} />))).toContain('Link copied');
+    const failed = render(<ShareNote note={{ kind: 'failed', url: args.url }} />);
+    expect(failed).toContain('role="status"');
+    expect(text(failed)).toContain("Couldn't copy. Here's the link:");
+    expect(failed).toMatch(/<input[^>]*readOnly=""[^>]*value="https:\/\/vekt.test\/session\/x"/);
+    expect(render(<ShareNote note={null} />)).toContain('class="sr-only"');
   });
 });
 

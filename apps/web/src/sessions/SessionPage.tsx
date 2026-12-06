@@ -4,13 +4,14 @@
 import { Link, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SessionDetail } from '@vekt/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { HOLD_HEX, PRIVATE_NOTE, PostMenu, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
 import { Avatar, GYM_TZ, Header, Stats, gymName, inkOf, quiet } from '../feed/cards/parts';
 import { RespectBar, sessionRespectCache } from '../feed/Respect';
-import { sessionPath, shareSession } from '../feed/share';
+import { sessionPath } from '../feed/share';
+import { ShareNote, useShare } from '../feed/ShareNote';
 import { WallDrawing } from '../feed/WallDrawing';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useMe } from '../session';
@@ -73,30 +74,14 @@ function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
   );
 }
 
-/** "Link copied" for a moment after the copy fallback. */
-function useShare(detail: SessionDetail | null | undefined) {
-  const [status, setStatus] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const share = async () => {
-    if (!detail) return;
-    const result = await shareSession({ title: shareTitle(detail), url: `${location.origin}${sessionPath(detail.id)}` });
-    if (result !== 'copied') return;
-    setStatus('Link copied');
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setStatus(''), 2000);
-  };
-  return { status, share };
-}
-
-function Body({ detail, now, focusComment, share }: { detail: SessionDetail; now: number; focusComment: boolean; share: () => void }) {
+function Body({ detail, now, focusComment, share, shareNote }: { detail: SessionDetail; now: number; focusComment: boolean; share: () => void; shareNote: ReactNode }) {
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: sessionDetailKey(detail.id) });
   const ink = inkOf(detail.person, detail.own);
   const inks = Object.fromEntries(detail.piecesTaken.map((w) => [w, ink]));
   const n = detail.climbs.length;
-  const more = detail.own ? <PostMenu card={detail} onSaved={refresh} /> : <PersonMenu userId={detail.person.userId} name={detail.person.name} className="-mr-2" onChanged={refresh} />;
+  const more = detail.own ? <PostMenu card={detail} onSaved={refresh} /> : <PersonMenu userId={detail.person.userId} name={detail.person.name} className="-mr-2" onChanged={refresh} labels={{ report: 'Report climber' }} />;
 
   return (
     <article data-session-page={detail.id} data-private={detail.private || undefined} className="flex min-h-full shrink-0 flex-col">
@@ -141,6 +126,7 @@ function Body({ detail, now, focusComment, share }: { detail: SessionDetail; now
           />
         </div>
       )}
+      {shareNote}
       {/* No wrapper: the field's sticky box is the whole page, so it stays on screen from the top. */}
       <Comments detail={detail} now={now} input={input} autoFocus={focusComment} />
     </article>
@@ -155,7 +141,10 @@ function Quiet({ children }: { children: ReactNode }) {
 export function SessionView({ id, go, back, focusComment = false }: { id: string; go: (href: string) => void; back?: ReactNode; focusComment?: boolean }) {
   const q = useSessionDetail(id);
   const [now] = useState(() => Date.now());
-  const { status, share } = useShare(q.data);
+  const { note, share: shareLink } = useShare();
+  const share = () => {
+    if (q.data) void shareLink(shareTitle(q.data), `${location.origin}${sessionPath(q.data.id)}`);
+  };
 
   let body: ReactNode;
   if (q.isPending) body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the session</p></Quiet>;
@@ -185,10 +174,10 @@ export function SessionView({ id, go, back, focusComment = false }: { id: string
         </a>
       </Quiet>
     );
-  else body = <Body detail={q.data} now={now} focusComment={focusComment} share={() => void share()} />;
+  else body = <Body detail={q.data} now={now} focusComment={focusComment} share={share} shareNote={<ShareNote note={note} />} />;
 
   const shareButton = q.data ? (
-    <button type="button" aria-label="Share this session" data-session-share onClick={() => void share()} className="vekt-press -mr-1 grid size-11 place-items-center">
+    <button type="button" aria-label="Share this session" data-session-share onClick={share} className="vekt-press -mr-1 grid size-11 place-items-center">
       <RemixIcon className="size-6" name="share" />
     </button>
   ) : null;
@@ -198,9 +187,6 @@ export function SessionView({ id, go, back, focusComment = false }: { id: string
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-      <p role="status" className={status ? `${quiet} pointer-events-none absolute inset-x-0 top-2 z-10 mx-auto w-fit rounded-full bg-bg px-3 py-1.5 shadow ring-1 ring-hair` : 'sr-only'}>
-        {status}
-      </p>
     </Frame>
   );
 }

@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { RemixIcon } from '../../design/remixIcons';
 import { setSessionPrivate, unfollow } from '../api';
 import { RespectBar, feedRespectCache } from '../Respect';
-import { sessionPath, shareSession } from '../share';
+import { sessionPath } from '../share';
+import { ShareNote, useShare } from '../ShareNote';
 import { WallDrawing } from '../WallDrawing';
 import { FollowButton, Stats, Who, card as cardClass, gymName, inkOf, list, num, quiet, title, weekday, type CardProps } from './parts';
 
@@ -142,9 +143,7 @@ export function PostMenu({ card, onSaved }: { card: Pick<SessionCardData, 'own' 
 }
 
 export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> & { go: (href: string) => void }) {
-  const [status, setStatus] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { note, share } = useShare();
   const ink = inkOf(card.person, card.own);
   const inks = Object.fromEntries(card.piecesTaken.map((w) => [w, ink]));
   const href = sessionPath(card.id);
@@ -154,14 +153,6 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
       <PostMenu card={card} />
     </>
   );
-
-  async function share() {
-    const result = await shareSession({ title: shareTitle(card), url: `${location.origin}${href}` });
-    if (result !== 'copied') return;
-    setStatus('Link copied');
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setStatus(''), 2000);
-  }
 
   return (
     <article data-feed-card="session" data-private={card.private || undefined} className={cardClass}>
@@ -199,12 +190,10 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
           comments={card.comments}
           cache={feedRespectCache(view)}
           onComment={() => go(`${href}?comment=1`)}
-          onShare={() => void share()}
+          onShare={() => void share(shareTitle(card), `${location.origin}${href}`)}
         />
       )}
-      <p role="status" className={status ? `${quiet} px-4 pb-2.5` : 'sr-only'}>
-        {status}
-      </p>
+      <ShareNote note={note} />
     </article>
   );
 }

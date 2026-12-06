@@ -15,8 +15,10 @@ export const TABS = [
 /** `/feed/` and `/feed` are the same route. */
 const normalize = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
 
+/** A session page belongs to Feed: the tab stays lit while you read one. */
 export function isTabActive(pathname: string, to: string): boolean {
-  return normalize(pathname) === to;
+  const path = normalize(pathname);
+  return path === to || (to === '/feed' && path.startsWith('/session/'));
 }
 
 const TAB_CLASS =

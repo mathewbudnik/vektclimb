@@ -39,4 +39,16 @@ describe('TabBar', () => {
     expect(pathOf(lis[4])).toBe(REMIX.you);
     expect(html().match(/aria-current/g)).toHaveLength(1);
   });
+
+  it('keeps Feed lit on a session page', () => {
+    mockPath = '/session/u-lena%3Asst%3A2026-12-01';
+    try {
+      const lis = items();
+      expect(lis[3]).toContain('aria-current="page"');
+      expect(pathOf(lis[3])).toBe(REMIX_FILL.home);
+      expect(html().match(/aria-current/g)).toHaveLength(1);
+    } finally {
+      mockPath = '/stack';
+    }
+  });
 });

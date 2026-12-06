@@ -1,4 +1,4 @@
-// "2h ago", "Yesterday", "Sunday", "24 Nov": a feed card's age, with days counted in the gym's own timezone.
+// "Just now", "2h ago", "Yesterday", "Sunday", "24 Nov": a feed card's age, with days counted in the gym's own timezone.
 const DAY_MS = 86_400_000;
 
 const dayKey = (ms: number, tz: string): number => {
@@ -9,7 +9,7 @@ const dayKey = (ms: number, tz: string): number => {
 export function when(at: number, now: number, tz: string): string {
   const age = Math.max(0, now - at);
   const days = Math.round((dayKey(now, tz) - dayKey(at, tz)) / DAY_MS);
-  if (days <= 0) return age < 3_600_000 ? `${Math.max(1, Math.floor(age / 60_000))}m ago` : `${Math.floor(age / 3_600_000)}h ago`;
+  if (days <= 0) return age < 60_000 ? 'Just now' : age < 3_600_000 ? `${Math.floor(age / 60_000)}m ago` : `${Math.floor(age / 3_600_000)}h ago`;
   if (days === 1) return 'Yesterday';
   if (days < 7) return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(at);
   const day = new Intl.DateTimeFormat('en-US', { timeZone: tz, day: 'numeric' }).format(at);

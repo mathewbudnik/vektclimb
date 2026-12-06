@@ -18,14 +18,17 @@ import { HIDDEN_CREW, HIDDEN_NAME, useMyReports } from './useNameFor';
 type Target = { type: 'player' | 'crew' | 'fa'; id: string };
 
 /** The "…" for a player. `name` is the name as you see it (after useNameFor). `onChanged` runs after a report or a block. */
-export function PersonMenu({ userId, name, className, onChanged }: { userId: string; name: string; className?: string; onChanged?: () => void }) {
+/** Row labels for screens that need more specific words (the session page says "Report climber"). */
+type Labels = { report?: string };
+
+export function PersonMenu({ userId, name, className, onChanged, labels }: { userId: string; name: string; className?: string; onChanged?: () => void; labels?: Labels }) {
   const me = useMe().data ?? null;
   const crew = useCrew(me?.crewId != null).data?.members ?? [];
   const reported = useMyReports(me !== null).player.has(userId);
   const crewmate = crew.some((m) => m.userId === userId && !m.you);
   // "A climber" you made by reporting them keeps the menu, so you can still block them; anyone else's doesn't.
   const offered = me !== null && userId !== me.id && (name !== HIDDEN_NAME || crewmate || reported);
-  return <Menu offered={offered} target={{ type: 'player', id: userId }} name={name} reported={reported} className={className} onChanged={onChanged} />;
+  return <Menu offered={offered} target={{ type: 'player', id: userId }} name={name} reported={reported} className={className} onChanged={onChanged} labels={labels} />;
 }
 
 /** The "…" for a crew name or an FA name: Report only, and gone once you've reported it. */
@@ -44,9 +47,9 @@ export function ReportMenu({ target, name, className }: { target: { type: 'crew'
   return <Menu offered={me !== null && !yours && !hidden && !reported} target={target} name={name} reported={false} className={className} />;
 }
 
-type MenuProps = { offered: boolean; target: Target; name: string; reported: boolean; className?: string; onChanged?: () => void };
+type MenuProps = { offered: boolean; target: Target; name: string; reported: boolean; className?: string; onChanged?: () => void; labels?: Labels };
 
-function Menu({ offered, target, name, reported, className = '', onChanged }: MenuProps) {
+function Menu({ offered, target, name, reported, className = '', onChanged, labels }: MenuProps) {
   // The name at the moment of opening: a report turns it to "A climber" while the sheet is still up.
   const [openAs, setOpenAs] = useState<string | null>(null);
   if (!offered && openAs === null) return null;
@@ -68,16 +71,16 @@ function Menu({ offered, target, name, reported, className = '', onChanged }: Me
           <Icon name="dotsThree" className="size-5" />
         </button>
       )}
-      {openAs !== null && <ActionSheet target={target} name={openAs} reported={reported} onChanged={onChanged} onClose={() => setOpenAs(null)} />}
+      {openAs !== null && <ActionSheet target={target} name={openAs} reported={reported} onChanged={onChanged} labels={labels} onClose={() => setOpenAs(null)} />}
     </>
   );
 }
 
 type Step = 'menu' | 'report' | 'block';
 
-type SheetProps = { target: Target; name: string; reported: boolean; onClose: () => void; onChanged?: () => void };
+type SheetProps = { target: Target; name: string; reported: boolean; onClose: () => void; onChanged?: () => void; labels?: Labels };
 
-function ActionSheet({ target, name, reported, onClose, onChanged }: SheetProps) {
+function ActionSheet({ target, name, reported, onClose, onChanged, labels }: SheetProps) {
   const [step, setStep] = useState<Step>('menu');
   const player = target.type === 'player';
 
@@ -92,7 +95,7 @@ function ActionSheet({ target, name, reported, onClose, onChanged }: SheetProps)
             </p>
           ) : (
             <button type="button" onClick={() => setStep('report')} className={SHEET_ROW}>
-              Report
+              {labels?.report ?? 'Report'}
             </button>
           )}
           {player && (
