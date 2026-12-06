@@ -44,4 +44,4 @@ KAYA's core that VEKT lacks: mark a climb as a project, count your tries on it, 
 - Mount `ProjectsEntry` on You (Progress session's file).
 - Show `sentOnTry` and `tries` in the Sessions list (Progress session's folder).
 - A tries-only day as its own session.
-- A wall-sheet + Try while offline is lost, not queued; the count rolls back and says so.
+- A wall-sheet + Try while offline is lost, not queued; the count quietly rolls back. Queue it, or at least say so.

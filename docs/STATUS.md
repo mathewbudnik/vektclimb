@@ -26,10 +26,12 @@ vektclimb.com runs `main` at `8dc39c1` (worker version `e815ba15`).
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
 | Strava pass step 1, foundations: white / `#121214` pages, one rationed indigo, Chivo capped at 600, indigo pill buttons, Remix Line icons (Fill on the active tab), Log as a plain tab | `claude/strava-foundations-877ba8` | Merged to main (PR #22), not deployed. Checked signed out at 390 px and desktop in both modes. Next steps: Divisions, You, then Crew/Settings/log sheet/Map HUD |
 | Progress on You: grade pyramid (30 days / 3 months / All time) and personal bests, `GET /api/me/progress`. Spec `docs/superpowers/specs/2026-12-06-progress-design.md` | `claude/progress-pyramid-913d8a` (worktree `progress-pyramid-913d8a`) | Merged to main (PR #21), not deployed. Checked locally at 390 px and desktop in both modes. Tick-moment line needs a one-line hookup in `log/*` (note in the PR) |
+| Projects and tries: + Try on a picked climb, Project bookmark, "Sent on the 6th try" on the tick, `/projects` list, Projects row on You. Migration `0028` (local only). Spec `docs/superpowers/specs/2026-12-06-projects-and-tries-design.md` | `claude/projects-attempts-e69d9b` | PR open; needs the owner's yes to merge, then the remote migration before deploy |
 
 ## Next
 
 - Check Crown the gym signed in: take and hold a wall with a real account (only checked signed out so far).
 - Check signed-in You on a real phone: the DNA should replace the old helix.
 - Feel the new pill buttons on a real phone (they replace the press-depth buttons once foundations merges). The map's Crew/Individual switch is still the old black pill; the Map step restyles it.
+- Projects follow-ups: show `sentOnTry` and `tries` in the Sessions list (Progress session's folder); a tries-only day as a session; queue offline tries.
 - Decide whether ties at the top of the DNA should break by strand instead of naming the climber Compass.
