@@ -266,6 +266,7 @@ export const ascents = sqliteTable(
     index('ascents_climb_idx').on(t.climbId),
     index('ascents_set_user_idx').on(t.setId, t.userId),
     index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
+    index('ascents_gym_logged_idx').on(t.gymId, t.loggedAt), // the feed's window at one gym
   ],
 );
 
@@ -564,6 +565,50 @@ export const playerGrades = sqliteTable(
     seenAt: integer('seen_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
+);
+
+// ---------- feed (0027) ----------
+
+/** Who follows whom. Posts are derived from climbing, so this and `session_privacy` are all the feed stores. */
+export const follows = sqliteTable(
+  'follows',
+  {
+    followerId: text('follower_id').notNull(),
+    followeeId: text('followee_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follows_followee_idx').on(t.followeeId)],
+);
+
+/** A climber's choice to keep one session (gym slug + gym-local day) off the feed. */
+export const sessionPrivacy = sqliteTable(
+  'session_privacy',
+  {
+    userId: text('user_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    day: text('day').notNull(),
+    private: integer('private').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gymSlug, t.day] })],
+);
+
+/** A comment on one climber's session (owner, gym slug, gym-local day). */
+export const sessionComments = sqliteTable(
+  'session_comments',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    day: text('day').notNull(),
+    authorId: text('author_id').notNull(),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('session_comments_session_idx').on(t.ownerId, t.gymSlug, t.day, t.createdAt),
+    index('session_comments_author_idx').on(t.authorId, t.createdAt),
+  ],
 );
 
 // ---------- safety ----------

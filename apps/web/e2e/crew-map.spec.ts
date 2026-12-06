@@ -216,7 +216,7 @@ test('picking a crew ink in Crew recolours that crew\'s sections for other viewe
   await waitForMapReady(b);
   await expect(b.locator(`[data-floor-ink="${picked.hex}"]`)).toHaveCount(0);
 
-  await page.goto('/crew');
+  await page.goto('/settings');
   await page.getByRole('radiogroup', { name: 'Crew ink' }).getByRole('radio', { name: picked.name }).click();
   await expect.poll(() => server.ink).toBe(picked.id);
 

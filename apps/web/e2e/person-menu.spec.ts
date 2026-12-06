@@ -140,9 +140,9 @@ test('no menu on your own row or on an "A climber" who is not your crewmate; the
   expect(btn!.width).toBeGreaterThanOrEqual(44);
 });
 
-test('Crew roster: a crewmate has the menu with Block, you do not', async ({ page }) => {
+test('Settings, Crew roster: a crewmate has the menu with Block, you do not', async ({ page }) => {
   await serve(page, { ...ME, crewId: 'crew1' });
-  await page.goto('/crew');
+  await page.goto('/settings');
   const roster = page.locator('[data-roster]');
   await expect(roster).toContainText('Ada');
   await expect(roster.getByRole('button', { name: 'More for Mat' })).toHaveCount(0);

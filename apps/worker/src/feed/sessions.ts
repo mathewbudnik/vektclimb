@@ -1,0 +1,164 @@
+// Session posts: one climber's scored sends at one gym on one gym-local day, worked out on read.
+import { isGymSlug, pieceName, sessionId, type SessionCard } from '@vekt/shared';
+import { allUnitNames } from '../inbox/items';
+import { inChunks, marks } from '../names';
+import { groupSessions, localDay, type GroupedSession, type SendRow } from '../sessionGroups';
+import { privateSessions } from './audience';
+import { feedPeople } from './person';
+import { emptyTally } from './reactions';
+import { feedContext, visibleTo, type FeedCtx } from './visible';
+
+const DAY_MS = 86_400_000;
+const MAX_GRADES = 8;
+
+export type FeedWindow = { since: number; now: number };
+
+export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
+  a.hold_until AS holdUntil, a.reason, c.grade_label AS label, c.hold_color AS color, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz, 0 AS xp`;
+export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
+  JOIN players p ON p.id = a.user_id`;
+// Characters and deleted accounts never post; unscored sends never show. Held sends are dropped by groupSessions until the hold ends.
+const SEND_WHERE = 'a.counts_for_territory = 1 AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?';
+
+export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow): Promise<SendRow[]> {
+  if (!Array.isArray(authors)) {
+    const { results } = await db
+      .prepare(`SELECT ${SEND_COLUMNS} ${SEND_FROM} WHERE a.gym_id = ? AND ${SEND_WHERE}`)
+      .bind(authors.gymId, w.since, w.now)
+      .all<SendRow>();
+    return results;
+  }
+  return inChunks(authors, async (chunk) => {
+    const { results } = await db
+      .prepare(`SELECT ${SEND_COLUMNS} ${SEND_FROM} WHERE a.user_id IN (${marks(chunk.length)}) AND ${SEND_WHERE}`)
+      .bind(...chunk, w.since, w.now)
+      .all<SendRow>();
+    return results;
+  });
+}
+
+const key = (userId: string, slug: string, day: string) => `${userId}|${slug}|${day}`;
+
+/** Walls each climber became the holder of, per session key, oldest first. A session's day can start before the window, so look a day further back. */
+async function piecesBySession(db: D1Database, authors: string[], w: FeedWindow): Promise<Map<string, string[]>> {
+  const rows = await inChunks(authors, async (chunk) => {
+    const { results } = await db
+      .prepare(
+        `SELECT e.user_id, e.unit, e.at, g.slug, g.timezone AS tz FROM layer_events e JOIN gyms g ON g.id = e.gym_id
+         WHERE e.user_id IN (${marks(chunk.length)}) AND e.type = 'held' AND e.unit_kind = 'wall' AND e.at > ? AND e.at <= ?`,
+      )
+      .bind(...chunk, w.since - DAY_MS, w.now)
+      .all<{ user_id: string; unit: string; at: number; slug: string; tz: string }>();
+    return results;
+  });
+  const out = new Map<string, string[]>();
+  for (const r of rows.sort((a, b) => a.at - b.at)) {
+    const k = key(r.user_id, r.slug, localDay(r.tz)(r.at));
+    const units = out.get(k) ?? [];
+    if (!units.includes(r.unit)) units.push(r.unit);
+    out.set(k, units);
+  }
+  return out;
+}
+
+/** The wall ids (and their names) one climber became the holder of on one gym-local day, oldest first. */
+export async function piecesOnDay(db: D1Database, userId: string, gym: string, day: string, now: number): Promise<{ ids: string[]; names: string[] }> {
+  const since = Date.parse(`${day}T00:00:00Z`);
+  const pieces = (await piecesBySession(db, [userId], { since, now })).get(key(userId, gym, day)) ?? [];
+  const units = pieces.length > 0 ? await allUnitNames(db) : new Map<string, string>();
+  const ids = pieces.filter((u) => units.has(u));
+  return { ids, names: ids.map((u) => units.get(u)!) };
+}
+
+/** FA names each climber gave, per session key. A name under an unresolved hold shows to its namer only (as routes/crew.ts). */
+async function faBySession(db: D1Database, viewerId: string, authors: string[], w: FeedWindow): Promise<Map<string, SessionCard['faNames']>> {
+  const rows = await inChunks(authors, async (chunk) => {
+    const { results } = await db
+      .prepare(
+        `SELECT c.fa_user_id AS user_id, c.fa_name AS name, c.fa_at AS at, w.name AS wall, g.slug, g.timezone AS tz
+         FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
+         WHERE c.fa_user_id IN (${marks(chunk.length)}) AND c.fa_name IS NOT NULL AND c.fa_at > ? AND c.fa_at <= ?
+           AND (c.fa_user_id = ? OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL))`,
+      )
+      .bind(...chunk, w.since - DAY_MS, w.now, viewerId)
+      .all<{ user_id: string; name: string; at: number; wall: string; slug: string; tz: string }>();
+    return results;
+  });
+  const out = new Map<string, SessionCard['faNames']>();
+  for (const r of rows.sort((a, b) => a.at - b.at)) {
+    if (!isGymSlug(r.slug)) continue;
+    const k = key(r.user_id, r.slug, localDay(r.tz)(r.at));
+    out.set(k, [...(out.get(k) ?? []), { wall: pieceName(r.slug, r.wall), name: r.name }]);
+  }
+  return out;
+}
+
+const byGrade = (s: GroupedSession) =>
+  [...s.climbs].sort((a, b) => (b.gradeNum ?? -Infinity) - (a.gradeNum ?? -Infinity) || b.at - a.at);
+
+/**
+ * The session posts by these authors (or by anyone at one gym) in the window that the viewer may see (the route orders them).
+ * Facts learned about the authors (private sessions, hidden names, gone accounts) are added to `ctx` for later card types.
+ * Reactions come back empty: the route tallies them for the page it returns (reactionTallies).
+ */
+export async function sessionCards(
+  db: D1Database,
+  viewerId: string,
+  authors: string[] | { gymId: string },
+  window: FeedWindow,
+  ctx?: FeedCtx,
+): Promise<SessionCard[]> {
+  const c = ctx ?? (await feedContext(db, viewerId, Array.isArray(authors) ? 'following' : 'gym'));
+  const ids = Array.isArray(authors) ? authors.filter((id) => !c.blocked.has(id)) : authors;
+  if (Array.isArray(ids) && ids.length === 0) return [];
+  const groups = groupSessions(await sendRows(db, ids, window), { now: window.now, scoredOnly: true });
+  if (groups.length === 0) return [];
+
+  const authorIds = [...new Set(groups.map((g) => g.userId))];
+  const sinceDay = new Date(window.since - DAY_MS).toISOString().slice(0, 10);
+  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, authorIds), privateSessions(db, authorIds, sinceDay)]);
+  for (const id of hidden) c.hidden.add(id);
+  for (const id of gone) c.gone.add(id);
+  for (const id of priv) c.private.add(id);
+
+  const cards = groups
+    .map((g): SessionCard => {
+      const sorted = byGrade(g);
+      const id = sessionId(g.userId, g.gym, g.day);
+      return {
+        id,
+        type: 'session',
+        at: g.end,
+        person: people.get(g.userId)!,
+        gym: g.gym,
+        day: g.day,
+        start: g.start,
+        end: g.end,
+        private: c.private.has(id),
+        own: g.userId === viewerId,
+        piecesTaken: [],
+        pieceNames: [],
+        sends: g.sends,
+        hardest: sorted[0]?.gradeNum != null ? sorted[0].grade : null,
+        flashes: g.flashes,
+        grades: sorted.slice(0, MAX_GRADES).map((k) => ({ grade: k.grade, hold: k.hold || null })),
+        moreGrades: Math.max(0, sorted.length - MAX_GRADES),
+        faNames: [],
+        reactions: emptyTally(),
+        comments: 0,
+      };
+    })
+    .filter((card) => visibleTo(viewerId, card, c));
+  if (cards.length === 0) return [];
+
+  const shownAuthors = [...new Set(cards.map((card) => card.person.userId))];
+  const [pieces, fa] = await Promise.all([piecesBySession(db, shownAuthors, window), faBySession(db, viewerId, shownAuthors, window)]);
+  const units = pieces.size > 0 ? await allUnitNames(db) : new Map<string, string>();
+  for (const card of cards) {
+    const k = key(card.person.userId, card.gym, card.day);
+    card.piecesTaken = (pieces.get(k) ?? []).filter((u) => units.has(u));
+    card.pieceNames = card.piecesTaken.map((u) => units.get(u)!);
+    card.faNames = fa.get(k) ?? [];
+  }
+  return cards;
+}

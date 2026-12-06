@@ -70,8 +70,8 @@ for (const theme of THEMES) {
 
     test('crew', async ({ page }) => {
       await mockCrew(page, ME_IN_CREW, CREW);
-      await page.goto('/crew');
-      await page.locator('[data-crew-score]').first().waitFor();
+      await page.goto('/settings'); // the Crew tab became Feed; the crew itself lives in Settings
+      await page.locator('[data-settings-crew] [data-roster]').waitFor();
       await shot(page, 'crew', theme);
     });
 

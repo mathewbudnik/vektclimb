@@ -33,7 +33,7 @@ async function mockInbox(page: Page, me: typeof ME | null, inbox: Inbox | number
 test.describe('Notifications inbox', () => {
   test('the bell shows a dot, the list opens with all four kinds, and the dot is gone after', async ({ page }) => {
     const state = await mockInbox(page, ME, FULL);
-    await page.goto('/crew');
+    await page.goto('/feed');
     const bell = page.getByRole('link', { name: 'Notifications, 2 unread' });
     await expect(bell).toBeVisible();
     await expect(page.locator('[data-unread-dot]')).toBeVisible();
@@ -55,7 +55,7 @@ test.describe('Notifications inbox', () => {
     await expect.poll(() => state.seen).toBe(1);
 
     await page.getByRole('button', { name: 'Back' }).click();
-    await expect(page).toHaveURL(/\/crew$/);
+    await expect(page).toHaveURL(/\/feed$/);
     await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
     await expect(page.locator('[data-unread-dot]')).toHaveCount(0);
   });
@@ -125,7 +125,7 @@ test.describe('Notifications inbox', () => {
     await mockInbox(page, null, FULL);
     await page.goto('/inbox');
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
-    await page.goto('/crew');
+    await page.goto('/feed');
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect(page.locator('[data-inbox-bell]')).toHaveCount(0);
   });
@@ -133,7 +133,7 @@ test.describe('Notifications inbox', () => {
   test('setup not finished: no bell, and the inbox asks to finish setup instead of failing', async ({ page }) => {
     const unfinished = { ...ME, displayName: '', birthYear: null, profileComplete: false };
     await mockInbox(page, unfinished as unknown as typeof ME, 403);
-    await page.goto('/crew');
+    await page.goto('/feed');
     await expect(page.locator('[data-inbox-bell]')).toHaveCount(0);
     await page.goto('/inbox');
     await expect(page.getByRole('link', { name: 'Finish setting up' })).toBeVisible();

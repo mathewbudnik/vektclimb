@@ -6,9 +6,9 @@ export const HIDDEN_NAME = 'A climber';
 export const HIDDEN_CREW = 'A crew';
 export const NAME_CHUNK = 80; // D1 allows 100 bound parameters per statement
 
-const marks = (n: number) => Array.from({ length: n }, () => '?').join(', ');
+export const marks = (n: number) => Array.from({ length: n }, () => '?').join(', ');
 
-async function inChunks<T>(ids: string[], rowsOf: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
+export async function inChunks<T>(ids: string[], rowsOf: (chunk: string[]) => Promise<T[]>): Promise<T[]> {
   const out: T[] = [];
   for (let i = 0; i < ids.length; i += NAME_CHUNK) out.push(...(await rowsOf(ids.slice(i, i + NAME_CHUNK))));
   return out;
@@ -22,7 +22,7 @@ export async function isHeld(db: D1Database, type: 'player' | 'crew' | 'fa', id:
   return row != null;
 }
 
-async function heldIds(db: D1Database, type: 'player' | 'crew', ids: string[]): Promise<Set<string>> {
+export async function heldIds(db: D1Database, type: 'player' | 'crew', ids: string[]): Promise<Set<string>> {
   const rows = await inChunks(ids, async (chunk) => {
     const { results } = await db
       .prepare(`SELECT target_id FROM moderation_holds WHERE target_type = ? AND resolved_at IS NULL AND target_id IN (${marks(chunk.length)})`)
@@ -37,7 +37,7 @@ async function heldIds(db: D1Database, type: 'player' | 'crew', ids: string[]): 
 type View = 'public' | 'crew' | 'self';
 
 /** `character`: a game character. Its name is never hidden, and every text that carries it says what it is. */
-type Shown = { name: string; ink: InkId | null; character?: true };
+export type Shown = { name: string; ink: InkId | null; character?: true };
 
 /** The one hidden check: a hidden player shows HIDDEN_NAME and no ink; a shown one their pick, else their default ink. A game character is never hidden. */
 async function playerViews(db: D1Database, ids: string[], viewOf: (id: string) => View): Promise<Map<string, Shown>> {
@@ -85,12 +85,21 @@ export const crewViewNames = (db: D1Database, ids: string[]) => playerNames(db, 
  * crewmates as crewViewNames, everyone else as publicNames.
  */
 export async function namesSeenBy(db: D1Database, viewerId: string, ids: string[]): Promise<Map<string, string>> {
+  return playerNames(db, ids, await viewSeenBy(db, viewerId));
+}
+
+/** As namesSeenBy, name and map ink: a hidden player's ink is null, a shown one's their pick or their default ink. */
+export async function playersSeenBy(db: D1Database, viewerId: string, ids: string[]): Promise<Map<string, Shown>> {
+  return playerViews(db, ids, await viewSeenBy(db, viewerId));
+}
+
+async function viewSeenBy(db: D1Database, viewerId: string): Promise<(id: string) => View> {
   const { results } = await db
     .prepare('SELECT m.user_id FROM crew_members m JOIN crew_members mine ON mine.crew_id = m.crew_id WHERE mine.user_id = ?')
     .bind(viewerId)
     .all<{ user_id: string }>();
   const crew = new Set(results.map((r) => r.user_id));
-  return playerNames(db, ids, (id) => (id === viewerId ? 'self' : crew.has(id) ? 'crew' : 'public'));
+  return (id) => (id === viewerId ? 'self' : crew.has(id) ? 'crew' : 'public');
 }
 
 /** Each player's own name, for things only they see (their recap card): real unless deleted. */

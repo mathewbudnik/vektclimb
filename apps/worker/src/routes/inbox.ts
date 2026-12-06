@@ -3,9 +3,8 @@
 // POST /api/me/inbox/seen marks everything read. Last 14 days, 50 items at most, newest first.
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
-import { DEFAULT_CONFIG, type GymConfig } from '@vekt/engine';
-import type { LayerStateDTO } from '@vekt/shared';
 import { inboxItems, type SourcedItem } from '../inbox/items';
+import { liveLayers } from '../inbox/layers';
 import { takeBack } from '../inbox/takeBack';
 import type { Env } from '../index';
 import { gymFromQuery } from './gymParam';
@@ -56,16 +55,10 @@ async function lostReport(env: Env, playerId: string, sourced: SourcedItem[]) {
   }
   for (const slug of new Set([...newest.values()].map((i) => i.gymSlug))) {
     try {
-      const [gym, state] = await Promise.all([
-        env.DB.prepare('SELECT config_json FROM gyms WHERE slug = ?').bind(slug).first<{ config_json: string }>(),
-        env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug)).getState(slug),
-      ]);
-      const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym?.config_json ?? '{}') as Partial<GymConfig>) };
-      // By wall: one layer per wall, so an older loss stored per tier (`w1:CORE`) reads the wall's layer too.
-      const layers = new Map<string, LayerStateDTO>(state.layers.map((l) => [l.unit, l]));
+      const { layers, perSend } = await liveLayers(env, slug);
       for (const i of newest.values()) {
         if (i.gymSlug !== slug) continue;
-        const now = takeBack(layers.get(i.wallId!), playerId, cfg.points.atTier);
+        const now = takeBack(layers.get(i.wallId!), playerId, perSend);
         if (now) out.set(i.id, now);
       }
     } catch (err) {

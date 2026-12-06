@@ -10,7 +10,7 @@ import { MY_REPORTS_KEY, fetchMyReports, type MyReportIds } from './api';
 export const HIDDEN_NAME = 'A climber';
 export const HIDDEN_CREW = 'A crew';
 const NONE: ReadonlySet<string> = new Set();
-const NO_REPORTS: MyReportIds = { player: NONE, crew: NONE, fa: NONE };
+const NO_REPORTS: MyReportIds = { player: NONE, crew: NONE, fa: NONE, comment: NONE };
 
 export function nameFor(
   userId: string,

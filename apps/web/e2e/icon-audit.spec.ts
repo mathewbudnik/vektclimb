@@ -134,7 +134,7 @@ test.describe('icons on their backgrounds', () => {
       await shot('week-result');
       await page.getByRole('button', { name: 'Continue' }).click().catch(() => {});
       await shot('divisions');
-      await page.goto('/crew');
+      await page.goto('/feed?view=crew');
       await shot('crew');
       await page.goto('/profile');
       await shot('you');
@@ -249,7 +249,7 @@ test.describe('division crests on their backgrounds', () => {
         if (mine === 2) await page.screenshot({ path: `${OUT}/crests-you-${scheme}.png` });
       }
       // Crew: the roster's small crests on the page.
-      await page.goto('/crew');
+      await page.goto('/settings');
       await page.locator('[data-roster] svg[data-crest]').first().scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
       all.push(...(await readCrests(page, 'crew')));

@@ -24,9 +24,11 @@ type Props = {
   onDone: () => void;
   /** After sending, a player's report offers Block. */
   onBlock?: () => void;
+  /** Called once the report is sent, so a screen showing the reported thing can refresh. */
+  onSent?: () => void;
 };
 
-export function ReportSheet({ target, onDone, onBlock }: Props) {
+export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
   const qc = useQueryClient();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
@@ -55,6 +57,7 @@ export function ReportSheet({ target, onDone, onBlock }: Props) {
       await postReport({ targetType: target.type, targetId: target.id, reason, ...(reason === 'other' && text ? { note: text } : {}) });
       setSent(true);
       void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });
+      onSent?.();
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'rate_limited' ? 'Too many reports today. Try again tomorrow.' : 'Couldn’t send. Try again.');
     } finally {

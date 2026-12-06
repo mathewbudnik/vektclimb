@@ -32,7 +32,11 @@ blockRoutes.post('/', async (c) => {
   if (isCharacterId(userId)) return c.json({ error: 'invalid', field: 'userId' }, 400); // a game character is no one to block
   const db = c.env.DB;
   if (!(await db.prepare('SELECT 1 AS x FROM players WHERE id = ?').bind(userId).first())) return c.json({ error: 'not_found' }, 404);
-  await db.prepare('INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)').bind(player.id, userId, Date.now()).run();
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)').bind(player.id, userId, Date.now()),
+    // A block ends any follow, both ways.
+    db.prepare('DELETE FROM follows WHERE (follower_id = ?1 AND followee_id = ?2) OR (follower_id = ?2 AND followee_id = ?1)').bind(player.id, userId),
+  ]);
   return c.json({ ok: true });
 });
 

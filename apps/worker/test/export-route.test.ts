@@ -85,6 +85,19 @@ describe('export route', () => {
     expect(body.projects).toEqual([{ climbId: 'c1', createdAt: NOW - HOUR }]);
   });
 
+  it('has when you followed (no ids) and your private sessions, not who follows you', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into follows (follower_id, followee_id, created_at) values
+      ('${me.id}', '${other.id}', ${NOW - HOUR}), ('${other.id}', '${me.id}', ${NOW - HOUR})`);
+    f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values
+      ('${me.id}', 'sst', '2026-11-25', 1, ${NOW - HOUR}), ('${other.id}', 'sst', '2026-11-25', 1, ${NOW - HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { follows: unknown[]; sessionPrivacy: unknown[] };
+    expect(body.follows).toEqual([{ createdAt: NOW - HOUR }]);
+    expect(JSON.stringify(body)).not.toContain(other.id);
+    expect(body.sessionPrivacy).toEqual([{ gymSlug: 'sst', day: '2026-11-25', private: 1, updatedAt: NOW - HOUR }]);
+  });
+
   it("leaves out another player's rows, and has no email", async () => {
     const me = await player('Mat');
     const other = await player('Zed');

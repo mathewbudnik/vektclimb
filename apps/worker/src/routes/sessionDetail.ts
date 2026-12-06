@@ -1,0 +1,204 @@
+// GET /api/sessions/:userId/:gym/:day (the session page), POST .../comments, DELETE /api/comments/:id.
+// The page follows the feed's rules for a session post (feed/visible.ts); every refusal is the same 404, so nothing is revealed.
+import {
+  COMMENT_MAX,
+  CommentBodySchema,
+  parseSessionId,
+  sessionId,
+  type FeedPerson,
+  type GymSlug,
+  type SessionCard,
+  type SessionComment,
+  type SessionDetail,
+} from '@vekt/shared';
+import { Hono } from 'hono';
+import { requirePlayer } from '../auth';
+import { privateSessions } from '../feed/audience';
+import { feedPeople, fillGrades } from '../feed/person';
+import { emptyTally, reactionTallies } from '../feed/reactions';
+import { SEND_COLUMNS, SEND_FROM, piecesOnDay } from '../feed/sessions';
+import { feedContext, visibleTo, type FeedCtx } from '../feed/visible';
+import type { Env } from '../index';
+import { groupSessions, type GroupedSession, type SendRow } from '../sessionGroups';
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const MIN_VISIT_MINUTES = 10;
+/** Comments one climber may post in any rolling hour. */
+export const COMMENTS_PER_HOUR = 30;
+
+const notFound = () => Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
+
+type Target = { userId: string; gym: GymSlug; day: string };
+
+/** Everything the page needs to know about the session and who may see it, or null for a 404. */
+async function openSession(
+  db: D1Database,
+  viewerId: string,
+  target: Target,
+  now: number,
+): Promise<{ ctx: FeedCtx; group: GroupedSession; person: FeedPerson; id: string; isPrivate: boolean; gymId: string } | null> {
+  const { userId, gym, day } = target;
+  const id = sessionId(userId, gym, day);
+  const gymRow = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(gym).first<{ id: string }>();
+  if (!gymRow) return null;
+
+  const ctx = await feedContext(db, viewerId, 'following');
+  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, ctx, [userId]), privateSessions(db, [userId], day)]);
+  for (const h of hidden) ctx.hidden.add(h);
+  for (const g of gone) ctx.gone.add(g);
+  for (const p of priv) ctx.private.add(p);
+  const person = people.get(userId)!;
+
+  // The local day spans at most 25 hours, so a ±1-day window around UTC midnight always holds it.
+  const mid = Date.parse(`${day}T00:00:00Z`);
+  const { results } = await db
+    .prepare(`SELECT ${SEND_COLUMNS} ${SEND_FROM} WHERE a.user_id = ? AND a.gym_id = ? AND a.logged_at >= ? AND a.logged_at < ?`)
+    .bind(userId, gymRow.id, mid - DAY_MS, mid + 2 * DAY_MS)
+    .all<SendRow>();
+  const own = userId === viewerId;
+  // Others see scored sends only; the owner sees every send.
+  const group = groupSessions(results, { now, scoredOnly: !own }).find((g) => g.day === day);
+  if (!group || (!own && group.scored === 0)) return null;
+
+  const stub: SessionCard = {
+    id, type: 'session', at: group.end, person, gym, day, start: group.start, end: group.end, private: ctx.private.has(id), own,
+    piecesTaken: [], pieceNames: [], sends: group.sends, hardest: null, flashes: group.flashes, grades: [], moreGrades: 0, faNames: [],
+    reactions: emptyTally(), comments: 0,
+  };
+  if (!visibleTo(viewerId, stub, ctx)) return null;
+  return { ctx, group, person, id, isPrivate: stub.private, gymId: gymRow.id };
+}
+
+type CommentRow = { id: string; author_id: string; body: string; created_at: number };
+
+/** The comments the viewer may see, oldest first: not from a blocked, gone or hidden-from-them climber, not held (its author still sees it), not reported by the viewer. */
+async function commentsOn(db: D1Database, viewerId: string, target: Target, ctx: FeedCtx, now: number): Promise<SessionComment[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, author_id, body, created_at FROM session_comments c
+       WHERE owner_id = ?1 AND gym_slug = ?2 AND day = ?3
+         AND (author_id = ?4 OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'comment' AND h.target_id = c.id AND h.resolved_at IS NULL))
+         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ?4 AND r.target_type = 'comment' AND r.target_id = c.id)
+       ORDER BY created_at, id`,
+    )
+    .bind(target.userId, target.gym, target.day, viewerId)
+    .all<CommentRow>();
+  if (results.length === 0) return [];
+  const { people, hidden, gone } = await feedPeople(db, ctx, results.map((r) => r.author_id));
+  for (const h of hidden) ctx.hidden.add(h);
+  for (const g of gone) ctx.gone.add(g);
+  // A hidden name still comments, as "A climber" (feedPeople masks it); a blocked or gone author does not.
+  const shown = results.filter((r) => !ctx.blocked.has(r.author_id) && !ctx.gone.has(r.author_id));
+  const authors = [...new Map(shown.map((r) => [r.author_id, people.get(r.author_id)!])).values()];
+  await fillGrades(db, viewerId, authors, hidden, now);
+  return shown.map((r) => ({ id: r.id, author: people.get(r.author_id)!, body: r.body, at: r.created_at, own: r.author_id === viewerId }));
+}
+
+/**
+ * Whether the viewer may open this session's page, and whether it's private: the page's own rule (call 5), so a reaction
+ * or comment works wherever the page does, however old the session. null is the 404.
+ */
+export async function canOpenSession(db: D1Database, viewerId: string, target: Target, now: number): Promise<{ private: boolean } | null> {
+  const open = await openSession(db, viewerId, target, now);
+  return open && { private: open.isPrivate };
+}
+
+const targetOf = (userId: string, gym: string, day: string): Target | null => parseSessionId(`${userId}:${gym}:${day}`);
+
+export const sessionDetailRoutes = new Hono<{ Bindings: Env }>();
+
+sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'private, no-store');
+  const target = targetOf(c.req.param('userId'), c.req.param('gym'), c.req.param('day'));
+  if (!target) return notFound();
+  const db = c.env.DB;
+  const now = Date.now();
+  const open = await openSession(db, player.id, target, now);
+  if (!open) return notFound();
+  const { ctx, group, person, id, isPrivate, gymId } = open;
+
+  const [pieces, visit, tallies, comments] = await Promise.all([
+    piecesOnDay(db, target.userId, target.gym, target.day, now),
+    db
+      .prepare('SELECT first_seen, last_seen FROM visits WHERE user_id = ? AND gym_id = ? AND local_day = ?')
+      .bind(target.userId, gymId, target.day)
+      .first<{ first_seen: number; last_seen: number }>(),
+    // A reaction on a private session is kept but shown to nobody, its owner included.
+    isPrivate ? Promise.resolve(new Map<string, ReturnType<typeof emptyTally>>()) : reactionTallies(db, player.id, 'session', [id], ctx.blocked),
+    commentsOn(db, player.id, target, ctx, now),
+  ]);
+  await fillGrades(db, player.id, [person], ctx.hidden, now);
+
+  const sorted = [...group.climbs].sort((a, b) => (b.gradeNum ?? -Infinity) - (a.gradeNum ?? -Infinity) || a.at - b.at);
+  const minutes = visit ? Math.round((visit.last_seen - visit.first_seen) / 60_000) : null;
+  const detail: SessionDetail = {
+    id,
+    person,
+    own: target.userId === player.id,
+    private: isPrivate,
+    gym: target.gym,
+    day: target.day,
+    startAt: group.start,
+    minutes: minutes != null && minutes >= MIN_VISIT_MINUTES ? minutes : null,
+    sends: group.sends,
+    flashes: group.flashes,
+    hardest: sorted[0]?.gradeNum != null ? sorted[0].grade : null,
+    piecesTaken: pieces.ids,
+    pieceNames: pieces.names,
+    climbs: sorted.map((k) => ({
+      ascentId: k.ascentId, at: k.at, grade: k.grade, hold: k.hold, holdHex: k.color, wall: k.wall, flash: k.flash, scored: k.scored, reason: k.reason,
+    })),
+    reactions: tallies.get(id) ?? emptyTally(),
+    comments,
+  };
+  return c.json(detail);
+});
+
+sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const parsed = CommentBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
+  const target = targetOf(c.req.param('userId'), c.req.param('gym'), c.req.param('day'));
+  if (!target) return notFound();
+  const db = c.env.DB;
+  const now = Date.now();
+  const open = await openSession(db, player.id, target, now);
+  // Nobody comments on a private session, its owner included, nor on one with no scored send (nobody else could ever see it).
+  if (!open || open.isPrivate || open.group.scored === 0) return notFound();
+
+  // The hourly count and the insert are one statement, so parallel posts can't slip past the limit.
+  const id = crypto.randomUUID();
+  const r = await db
+    .prepare(
+      `INSERT INTO session_comments (id, owner_id, gym_slug, day, author_id, body, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+       WHERE (SELECT count(*) FROM session_comments WHERE author_id = ?5 AND created_at > ?8) < ?9`,
+    )
+    .bind(id, target.userId, target.gym, target.day, player.id, parsed.data.body, now, now - HOUR_MS, COMMENTS_PER_HOUR)
+    .run();
+  if (r.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
+
+  const { people, hidden } = await feedPeople(db, open.ctx, [player.id]);
+  const author = people.get(player.id)!;
+  await fillGrades(db, player.id, [author], hidden, now);
+  const comment: SessionComment = { id, author, body: parsed.data.body, at: now, own: true };
+  return c.json(comment, 201);
+});
+
+export const commentRoutes = new Hono<{ Bindings: Env }>();
+
+commentRoutes.delete('/:id', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'no-store');
+  const row = await c.env.DB
+    .prepare('SELECT author_id, owner_id FROM session_comments WHERE id = ?')
+    .bind(c.req.param('id'))
+    .first<{ author_id: string; owner_id: string }>();
+  // The author or the session's owner may delete; to anyone else it does not exist.
+  if (!row || (row.author_id !== player.id && row.owner_id !== player.id)) return notFound();
+  await c.env.DB.prepare('DELETE FROM session_comments WHERE id = ?').bind(c.req.param('id')).run();
+  return c.body(null, 204);
+});

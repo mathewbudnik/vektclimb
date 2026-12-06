@@ -16,7 +16,7 @@ type Gym = { id: string; slug: string; timezone: string };
 /** Tables whose rows belong to one player, by `user_id`. */
 const OWN_TABLES = [
   'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'kaya_links',
-  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_tries', 'projects',
+  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_tries', 'projects', 'session_privacy',
 ] as const;
 
 export async function purgeDeleted(env: Env, now: number): Promise<{ purged: number }> {
@@ -94,6 +94,11 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
          OR (target_type = 'fa' AND target_id IN (SELECT id FROM climbs WHERE fa_user_id = ?1))`,
       id,
     ),
+    // Comments they wrote or got on their sessions go, with the reports and holds on them.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'comment' AND target_id IN (SELECT id FROM session_comments WHERE author_id = ?1 OR owner_id = ?1)`, id),
+    ),
+    q('DELETE FROM session_comments WHERE author_id = ?1 OR owner_id = ?1', id),
     q('DELETE FROM climb_scouts WHERE user_id = ?1 OR ascent_id IN (SELECT id FROM ascents WHERE user_id = ?1)', id),
     // Reports and holds on them or their FAs go with them (their FAs lose the namer next).
     ...['reports', 'moderation_holds'].map((t) =>
@@ -107,6 +112,7 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     ...OWN_TABLES.map((t) => q(`DELETE FROM ${t} WHERE user_id = ?`, id)),
     // Only the week still running: finished weeks keep their row.
     ...gyms.map((g) => q('DELETE FROM league_members WHERE user_id = ? AND gym_id = ? AND week_start >= ?', id, g.id, weekOf(now, g.timezone).start)),
+    q('DELETE FROM follows WHERE follower_id = ?1 OR followee_id = ?1', id),
     q('DELETE FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1', id),
     q('DELETE FROM reports WHERE reporter_id = ?', id),
     q('UPDATE layer_events SET user_id = NULL WHERE user_id = ?', id),

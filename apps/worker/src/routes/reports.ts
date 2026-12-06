@@ -1,4 +1,4 @@
-// Report (spec C1 §4): a player, crew name or FA name. Three different reporters hide it for everyone
+// Report (spec C1 §4): a player, crew name, FA name or comment. Three different reporters hide it for everyone
 // ("A climber", "A crew", no FA name) until the owner reviews it at /admin/reports. Nothing here ever
 // tells the reported person: a hold reads exactly like name privacy. A review keeps the reports as history and
 // stamps the hold's reviewed_at: after it, only reporters whose one report on the item is newer count, so the
@@ -28,6 +28,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
     player: 'SELECT id AS owner, 1 AS named FROM players WHERE id = ?',
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
     fa: 'SELECT fa_user_id AS owner, fa_name IS NOT NULL AS named FROM climbs WHERE id = ?',
+    comment: 'SELECT author_id AS owner, 1 AS named FROM session_comments WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
   return row && { owner: row.owner, named: row.named === 1 };
@@ -38,6 +39,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
+  if (type === 'comment') return; // a comment carries no name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -136,6 +138,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     player: 'SELECT display_name AS label FROM players WHERE id = ?',
     crew: 'SELECT name AS label FROM crews WHERE id = ?',
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
+    comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
   }[type];
   return (await db.prepare(sql).bind(id).first<{ label: string | null }>())?.label ?? '';
 }
@@ -205,6 +208,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         player: () => q('UPDATE players SET display_name = ?, name_reset = 1 WHERE id = ?', `Climber-${fourDigits()}`, targetId),
         crew: () => q('UPDATE crews SET name = ? WHERE id = ?', `Crew-${fourDigits()}`, targetId),
         fa: () => q('UPDATE climbs SET fa_name = NULL WHERE id = ?', targetId),
+        comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
       }[targetType](),
     );
   }
