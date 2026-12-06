@@ -1,0 +1,40 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+// Launch-screen indigo: the middle of the icon's background gradient (#8A2BFF -> #5200C2).
+const INDIGO = '#6E16E0';
+
+const config: CapacitorConfig = {
+  appId: 'com.vektclimb.app',
+  appName: 'VEKT',
+  // The app ships the built web bundle. Never set server.url: App Review needs a bundled app.
+  webDir: 'dist',
+  ios: {
+    contentInset: 'never',
+  },
+  plugins: {
+    Keyboard: {
+      resize: 'body',
+    },
+    SplashScreen: {
+      backgroundColor: INDIGO,
+      launchAutoHide: true,
+      launchShowDuration: 500,
+      showSpinner: false,
+    },
+    SocialLogin: {
+      providers: {
+        apple: true,
+        google: true,
+        facebook: false,
+        twitter: false,
+      },
+      // The owner supplies the iOS OAuth client ID (Google Cloud, for com.vektclimb.app) as
+      // GOOGLE_IOS_CLIENT_ID when building. Empty until then; the JS reads it at SocialLogin.initialize().
+      google: {
+        iOSClientId: process.env.GOOGLE_IOS_CLIENT_ID ?? '',
+      },
+    },
+  },
+};
+
+export default config;
