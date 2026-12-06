@@ -22,6 +22,7 @@ vektclimb.com runs `main` at `acddaea` (worker version `6ff652cc`).
 |---|---|---|
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
 | New app icon: white 3D launch tick on indigo (light), on aubergine (dark); favicon, PNGs and manifest colours | `claude/app-icon` (worktree `app-icon`) | Committed, checked in the dev app; not pushed |
+| Press-depth buttons: cut corners on a darker base that sinks and springs back on tap; Remix Fill tab and UI icons; tab icons pop. Spec `docs/superpowers/specs/2026-12-06-press-buttons-design.md` | `claude/press-buttons` (worktree `press-buttons`) | PR open; checked in the dev app at 390 px and desktop, not yet felt on a phone |
 
 ## Next
 

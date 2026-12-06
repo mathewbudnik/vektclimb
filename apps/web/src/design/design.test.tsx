@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextChipState } from './sendState';
 import { haptic, isClickEnabled, setClickEnabled } from './haptics';
 import { LogButton } from './LogButton';
+import { REMIX } from './remixIcons';
 import { Icon, iconPaths, VektGlyph, type VektGlyphName } from './icons';
 import { CardCustomizer, PlayerCard } from './PlayerCard';
 import { CARD_TRIMS, DEFAULT_LOADOUT, STARTER_BANNERS, STARTER_EMBLEMS, STARTER_TITLES } from './identityCatalog';
@@ -81,10 +82,11 @@ describe('springEase', async () => {
 });
 
 describe('Direction-A VektGlyph & adaptive icons', () => {
-  it.each(['bell', 'arrowLeft', 'caretDown', 'dotsThree'] as const)('plain icon %s draws its own paths, not the close X', (name) => {
+  it.each(['bell', 'arrowLeft', 'caretDown', 'dotsThree', 'close', 'fit', 'sections', 'key', 'calendarPlus'] as const)('UI icon %s draws its one Remix Fill path', (name) => {
     const html = renderToStaticMarkup(<Icon name={name} />);
-    expect(html).toContain(iconPaths(name).line);
-    expect(html).not.toContain(iconPaths('close').line);
+    expect(html).toContain('viewBox="0 0 24 24"');
+    expect(html).toContain(REMIX[name]);
+    expect(html).not.toContain('opacity');
   });
 
   const GLYPHS: VektGlyphName[] = [
@@ -137,7 +139,6 @@ describe('Direction-A VektGlyph & adaptive icons', () => {
     const masteredCheck = renderToStaticMarkup(<Icon name="check" fill="#ffffff" />);
     expect(masteredCheck).toContain('data-surface="indigo"');
     expect(masteredCheck).toContain('vp-chk');
-    expect(renderToStaticMarkup(<Icon name="close" />)).toContain('viewBox="0 0 256 256"');
     // No surface given: the glyph inherits the page theme's --vk-* row.
     expect(renderToStaticMarkup(<Icon name="check" />)).not.toContain('data-surface');
     expect(renderToStaticMarkup(<VektGlyph name="crew" />)).not.toContain('data-surface');

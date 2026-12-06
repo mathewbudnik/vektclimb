@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { REMIX, type RemixName } from './remixIcons';
 
 type Paths = { fill: string; line: string };
 
@@ -562,7 +563,7 @@ type Props = {
   loop?: boolean;
 };
 
-/** Unified icon wrapper: Direction-A faceted glyphs for domain icons, crisp monochrome path for `close`. */
+/** Unified icon wrapper: Direction-A faceted glyphs for game marks, one-colour Remix Fill for UI chrome (close, back, bell…). */
 export function Icon({ name, className = 'size-6', fill, surface, play, loop }: Props) {
   const mapped = GLYPH_ALIAS[name];
   if (mapped) {
@@ -571,6 +572,13 @@ export function Icon({ name, className = 'size-6', fill, surface, play, loop }: 
     return (
       <svg viewBox="0 0 48 48" className={cls} data-surface={inferredSurface} aria-hidden="true">
         <VektGlyphContent name={mapped} />
+      </svg>
+    );
+  }
+  if (name in REMIX) {
+    return (
+      <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+        <path d={REMIX[name as RemixName]} />
       </svg>
     );
   }

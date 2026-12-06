@@ -324,38 +324,95 @@ svg[data-crest] {
     visibility: hidden;
   }
 
-  /* Duolingo-style tactile 3D-lipped primary CTA & KAYA/Strava crisp pill chip (min 44px touch friendly). */
+  /* Primary button: a cut-corner face (::before) on a darker base (::after). Press drops the face into
+     the base in 60 ms; release springs it back with the house spring. `.vekt-key` is the quiet variant. */
   .vekt-cta {
+    --cut: 9px;
+    --depth: 6px;
+    --cta-face: var(--indigo);
+    --cta-base: #4800a8;
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-height: 44px;
     padding: 0 18px;
-    border-radius: 12px;
-    background: var(--indigo);
+    border: 0;
+    background: transparent;
     color: #ffffff;
     font-weight: 700;
-    box-shadow: 0 3px 0 #4800a8;
     touch-action: manipulation;
     user-select: none;
+    -webkit-tap-highlight-color: transparent;
     transition:
-      transform var(--press-ms) linear,
-      box-shadow var(--press-ms) linear,
+      transform var(--spring-ms) var(--spring),
       opacity 120ms ease;
   }
+  .vekt-cta::before,
+  .vekt-cta::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  }
+  .vekt-cta::before {
+    z-index: -1;
+    background: var(--cta-face);
+  }
+  .vekt-cta::after {
+    z-index: -2;
+    background: var(--cta-base);
+    transform: translateY(var(--depth));
+    transition: transform var(--spring-ms) var(--spring);
+  }
   .vekt-cta:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #4800a8;
+    transform: translateY(var(--depth));
+    transition: transform var(--press-ms) linear;
+  }
+  .vekt-cta:active:not(:disabled)::after {
+    transform: translateY(0);
+    transition: transform var(--press-ms) linear;
+  }
+  .vekt-cta:focus-visible {
+    outline: 2px solid var(--indigo);
+    outline-offset: 3px;
   }
   .vekt-cta:disabled {
-    background: var(--hair);
+    --cta-face: var(--hair);
     color: var(--fg-muted);
-    box-shadow: none;
     cursor: default;
+  }
+  .vekt-cta:disabled::after {
+    display: none;
   }
   .vekt-cta:disabled .vk-svg {
     opacity: 0.5;
+  }
+  .vekt-key {
+    --cta-face: var(--tile);
+    --cta-base: color-mix(in oklch, var(--fg) 30%, var(--tile));
+    padding: 0;
+    color: var(--fg);
+  }
+
+  /* Tab icon: squeezes while held, pops when its tab becomes the current page. */
+  .vekt-tab-icon {
+    transition: transform var(--spring-ms) var(--spring);
+  }
+  .vekt-press:active .vekt-tab-icon {
+    transform: scale(0.85);
+    transition: transform var(--press-ms) linear;
+  }
+  [aria-current="page"] .vekt-tab-icon {
+    animation: vekt-tab-pop 420ms ease-out;
+  }
+  @keyframes vekt-tab-pop {
+    0% { transform: scale(0.85); }
+    45% { transform: translateY(-2px) scale(1.18); }
+    100% { transform: none; }
   }
 
   .vekt-chip {
@@ -621,6 +678,10 @@ svg[data-crest] {
   .vekt-press:active:not(:disabled),
   .vekt-cta,
   .vekt-cta:active:not(:disabled),
+  .vekt-cta::after,
+  .vekt-cta:active:not(:disabled)::after,
+  .vekt-tab-icon,
+  .vekt-press:active .vekt-tab-icon,
   .vekt-chip,
   .vekt-chip:active:not(:disabled) {
     transform: none;
