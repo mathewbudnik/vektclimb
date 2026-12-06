@@ -52,7 +52,7 @@ function repeatPoints(sends: ScoredSend[], layers: Map<LayerKey, LayerState>, cf
     const key = `${userId}|${s.wallId}|${p.y}-${p.m}-${p.d}`;
     const n = nth.get(key) ?? 0;
     nth.set(key, n + 1);
-    const multiplier = layers.get(`${s.wallId}:${s.tier}`)?.standings.find((st) => st.userId === userId)?.multiplier ?? 1;
+    const multiplier = layers.get(s.wallId)?.standings.find((st) => st.userId === userId)?.multiplier ?? 1;
     const factor = taper[Math.min(n, taper.length - 1)] ?? 1;
     return { send: s, points: s.firstPoints * cfg.crew.repeatShare * factor * multiplier };
   });

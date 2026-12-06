@@ -24,7 +24,7 @@ type PickArgs = {
   cfg: GymConfig;
   walls: Array<{ id: string; fresh: boolean }>;
   climbs: Array<{ id: string; wallId: string; tier: Tier; setStartedAt: number; sends: number; styles: string[] }>;
-  layers: Array<{ wallId: string; tier: Tier; holder: string | null; top: number; second: number }>;
+  layers: Array<{ wallId: string; holder: string | null; top: number; second: number }>;
   lastWeekSends: Array<{ wallId: string; tier: Tier; sends: number }>;
 };
 
@@ -79,8 +79,10 @@ function pickHoldWalls(args: PickArgs, tier: Tier, seed: string): string[] {
   const { walls, layers, lastWeekSends, cfg } = args;
   const freshIds = new Set(walls.filter((w) => w.fresh).map((w) => w.id));
   const sendsByWall = new Map(lastWeekSends.filter((s) => s.tier === tier).map((s) => [s.wallId, s.sends]));
+  // A wall is a candidate for every band it has a climb in; whoever holds the wall is its holder.
+  const wallsInBand = new Set(args.climbs.filter((c) => c.tier === tier).map((c) => c.wallId));
   const candidates = layers
-    .filter((l) => l.tier === tier && !freshIds.has(l.wallId))
+    .filter((l) => wallsInBand.has(l.wallId) && !freshIds.has(l.wallId))
     .map((l) => ({
       id: l.wallId,
       contested: l.holder !== null && l.top > 0 && l.second >= l.top / 2,

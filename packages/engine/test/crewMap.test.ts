@@ -63,7 +63,7 @@ describe('crewMap scoring', () => {
   it('a repeat scores 30% of its first value toward the crew map only', () => {
     const { section, layers } = build({ ascents: [send('u', 'w1', 'CORE', 0, t - H), send('u', 'w1', 'CORE', 0, t, { isRepeat: true })], regions: one, side: { u: 'crewA' } });
     expect(section('s1').standings[0]!.repeat).toBeCloseTo(30);
-    expect(layers.get('w1:CORE')!.standings[0]!.live).toBe(100);
+    expect(layers.get('w1')!.standings[0]!.live).toBe(100);
   });
 
   it('repeat taper per wall per gym-day: 100, 100, 70, 50, 35, 35%', () => {
@@ -89,7 +89,7 @@ describe('crewMap scoring', () => {
     const first = NOW - 10 * 24 * H;
     const rep = NOW - 6 * 24 * H;
     const { section, layers } = build({ ascents: [send('u', 'w1', 'CORE', 0, first), send('u', 'w1', 'CORE', 0, rep, { isRepeat: true })], regions: one, cfg: { ...cfg, fadePerDay: 0.1 } });
-    const m = layers.get('w1:CORE')!.standings[0]!.multiplier;
+    const m = layers.get('w1')!.standings[0]!.multiplier;
     expect(m).toBeLessThan(1);
     expect(section('s1').standings[0]!.repeat).toBeCloseTo(30 * m);
   });
@@ -205,7 +205,7 @@ describe('crewMap contested', () => {
     ];
     const r = build({ ascents, regions: one, side });
     expect(r.section('s1').contested).toBe(true);
-    expect(r.layers.get('w1:CORE')!.contested).toBe(false);
+    expect(r.layers.get('w1')!.contested).toBe(false);
   });
 });
 

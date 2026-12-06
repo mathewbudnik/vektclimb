@@ -6,10 +6,9 @@ const T0 = Date.UTC(2026, 10, 1, 12);
 const END = Date.UTC(2026, 11, 1);
 
 /** A layer held by `holder` since `at` (the holder's reachedAt). */
-const layer = (unit: string, holder: string | null, at = T0, tier: Tier = 'BASE'): LayerState => ({
-  key: `${unit}:${tier}`,
+const layer = (unit: string, holder: string | null, at = T0): LayerState => ({
+  key: unit,
   unit,
-  tier,
   standings: holder ? [{ userId: holder, raw: 100, live: 100, multiplier: 1, lastActivityAt: at, reachedAt: at }] : [],
   holder,
   heldPct: holder ? 1 : 0,
@@ -29,8 +28,8 @@ const regions = [
 ];
 const sideOf = (u: string) => ({ ana: 'crewA', bo: 'crewA', cy: 'crewB' })[u] ?? u;
 
-const run = (layers: LayerState[], prev = new Map<string, string>(), tier: Tier = 'BASE') =>
-  territorySummary({ layers, walls, regions, sideOf, prev, tier, month: '2026-11', monthEndsAt: END });
+const run = (layers: LayerState[], prev = new Map<string, string>()) =>
+  territorySummary({ layers, walls, regions, sideOf, prev, month: '2026-11', monthEndsAt: END });
 
 describe('territorySummary', () => {
   it('the side with the most walls holds the area and the gym', () => {
@@ -40,21 +39,20 @@ describe('territorySummary', () => {
     expect(t.gym.holder).toBe('crewA'); // 2 to 2, same time: the lower id, so it is stable
     expect(t.gym.counts).toEqual({ crewA: 2, crewB: 2 });
     expect(t.gym.endsAt).toBe(END);
-    expect(t.tier).toBe('BASE');
-  });
+      });
 
   it('an exact tie keeps the previous holder when it is among the tied sides', () => {
     const layers = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1)];
-    const kept = run(layers, new Map([['area:R1:BASE', 'crewA']]));
+    const kept = run(layers, new Map([['area:R1', 'crewA']]));
     expect(kept.areas[0]!.holder).toBe('crewA');
-    const other = run(layers, new Map([['area:R1:BASE', 'crewB']]));
+    const other = run(layers, new Map([['area:R1', 'crewB']]));
     expect(other.areas[0]!.holder).toBe('crewB');
   });
 
   it('a tie with no usable previous holder goes to the earliest reachedAt', () => {
     const layers = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1)];
     expect(run(layers).areas[0]!.holder).toBe('crewB');
-    expect(run(layers, new Map([['area:R1:BASE', 'ghost']])).areas[0]!.holder).toBe('crewB');
+    expect(run(layers, new Map([['area:R1', 'ghost']])).areas[0]!.holder).toBe('crewB');
   });
 
   it('the earliest-held wall of a side is the one that counts', () => {
@@ -64,11 +62,11 @@ describe('territorySummary', () => {
     expect(t.gym.holder).toBe('crewA');
   });
 
-  it('the gym tie reads its own prev key, by tier and month', () => {
+  it('the gym tie reads its own prev key, by month', () => {
     const layers = [layer('w1', 'ana', T0 + 5), layer('w4', 'cy', T0 + 1)];
-    const prev = new Map([['gym:BASE:2026-11', 'crewA']]);
+    const prev = new Map([['gym:2026-11', 'crewA']]);
     expect(run(layers, prev).gym.holder).toBe('crewA');
-    expect(run(layers, new Map([['gym:BASE:2026-10', 'crewA']])).gym.holder).toBe('crewB');
+    expect(run(layers, new Map([['gym:2026-10', 'crewA']])).gym.holder).toBe('crewB');
   });
 
   it('a region layer holds nothing: walls count only for their own layer', () => {
@@ -83,11 +81,6 @@ describe('territorySummary', () => {
     const t = run([layer('w1', 'dee'), layer('w2', 'dee'), layer('w3', 'ana')]);
     expect(t.areas[0]!.counts).toEqual({ dee: 2, crewA: 1 });
     expect(t.areas[0]!.holder).toBe('dee');
-  });
-
-  it('only the asked tier counts', () => {
-    const t = run([layer('w1', 'ana', T0, 'CORE')]);
-    expect(t.areas.every((a) => a.holder === null)).toBe(true);
   });
 
   it('an empty month gives every area no holder and all walls open', () => {
@@ -106,9 +99,9 @@ describe('territorySummary: a side id that changed', () => {
   it('a tie stored under a user id stays with the crew that user has since joined', () => {
     const layers = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1)];
     // Ana is crewA now; prev was written when she was a side of one.
-    const t = run(layers, new Map([['area:R1:BASE', 'ana']]));
+    const t = run(layers, new Map([['area:R1', 'ana']]));
     expect(t.areas[0]!.holder).toBe('crewA');
-    expect(run(layers, new Map([['gym:BASE:2026-11', 'ana']])).gym.holder).toBe('crewA');
+    expect(run(layers, new Map([['gym:2026-11', 'ana']])).gym.holder).toBe('crewA');
   });
 });
 
@@ -123,7 +116,7 @@ describe('territorySummary: ranked', () => {
   // A bigger area, so there is room for a leader and a tie below it.
   const big = Array.from({ length: 6 }, (_, i) => ({ id: `b${i + 1}`, regionId: 'RB' }));
   const bigRun = (layers: LayerState[], prev = new Map<string, string>()) =>
-    territorySummary({ layers, walls: big, regions: [{ id: 'RB', name: 'Big', wallIds: big.map((w) => w.id) }], sideOf, prev, tier: 'BASE', month: '2026-11', monthEndsAt: END }).areas[0]!;
+    territorySummary({ layers, walls: big, regions: [{ id: 'RB', name: 'Big', wallIds: big.map((w) => w.id) }], sideOf, prev, month: '2026-11', monthEndsAt: END }).areas[0]!;
 
   it('a tie for 2nd goes to the side whose earliest wall was reached first, then by id', () => {
     // dee leads with 3; zed and crewB (cy) tie on 1 wall each for 2nd.
@@ -138,14 +131,14 @@ describe('territorySummary: ranked', () => {
   });
   it('the previous holder keeps 1st on a tie, and the rest follow by reachedAt', () => {
     const l = [layer('w1', 'ana', T0 + 5), layer('w2', 'cy', T0 + 1), layer('w3', 'dee', T0 + 3)];
-    const prev = new Map([['area:R1:BASE', 'ana']]);
+    const prev = new Map([['area:R1', 'ana']]);
     // all three tie on one wall: ana (now crewA) keeps 1st, then cy (T0+1), then dee (T0+3)
     expect(run(l, prev).areas[0]!.ranked).toEqual(['crewA', 'crewB', 'dee']);
   });
   it('the previous holder gets no bonus below 1st', () => {
     // dee leads with 2; crewB (reached T0+1) and crewA (reached T0+9) tie below. crewA held it last week.
     const l = [layer('b1', 'dee'), layer('b2', 'dee'), layer('b3', 'cy', T0 + 1), layer('b4', 'ana', T0 + 9)];
-    const a = bigRun(l, new Map([['area:RB:BASE', 'crewA']]));
+    const a = bigRun(l, new Map([['area:RB', 'crewA']]));
     expect(a.ranked).toEqual(['dee', 'crewB', 'crewA']);
     expect(a.holder).toBe('dee');
   });
@@ -159,7 +152,7 @@ describe('sectionPodium', () => {
     ascent: { id, userId, climbId: id, wallId, setId: 's', tierAtSend: tier, isFlash: false, isRepeat: kind === 'repeat', effectiveAt: at, countsForTerritory: true } as Ascent,
     wallId, setId: 's', tier, kind, points, firstPoints: points, at,
   });
-  const run = (sends: ScoredSend[], layers = new Map()) => sectionPodium({ sends, layers, regions: sections, tier: 'CORE', weekStart: WEEK, endsAt: ENDS });
+  const run = (sends: ScoredSend[], layers = new Map()) => sectionPodium({ sends, layers, regions: sections, weekStart: WEEK, endsAt: ENDS });
   const day = (n: number) => WEEK + n * 86_400_000;
 
   it('ranks climbers by points that week, not crews by walls', () => {
@@ -176,14 +169,18 @@ describe('sectionPodium', () => {
   it('repeats never place a climber on the podium', () => {
     expect(run([send('1', 'ann', 'w1', 0, day(1), 'repeat')])).toEqual([]);
   });
-  it('a send at or after endsAt, another tier or another section does not count', () => {
-    expect(run([send('1', 'a', 'w1', 50, ENDS), send('2', 'b', 'w1', 50, day(1), 'first', 'BASE'), send('3', 'c', 'w9', 50, day(1))])).toEqual([]);
+  it('a send at or after endsAt or on another section does not count', () => {
+    expect(run([send('1', 'a', 'w1', 50, ENDS), send('3', 'c', 'w9', 50, day(1))])).toEqual([]);
   });
   it('scales each send by the climber\'s fade multiplier on that wall at endsAt', () => {
     const standing = (userId: string, multiplier: number) => ({ userId, raw: 100, live: 100 * multiplier, multiplier, lastActivityAt: day(1), reachedAt: day(1) });
-    const layers = new Map([['w1:CORE', { standings: [standing('ann', 0.5), standing('bo', 1)] }]]) as never;
+    const layers = new Map([['w1', { standings: [standing('ann', 0.5), standing('bo', 1)] }]]) as never;
     const podium = run([send('1', 'ann', 'w1', 100, day(1)), send('2', 'bo', 'w1', 60, day(1))], layers);
     expect(podium.map((p) => [p.userId, p.points])).toEqual([['bo', 60], ['ann', 50]]);
+  });
+  it('sends of every tier count toward one podium', () => {
+    const podium = run([send('1', 'a', 'w1', 100, day(1), 'first', 'BASE'), send('2', 'a', 'w2', 130, day(1), 'first', 'PRIME')]);
+    expect(podium.map((p) => [p.userId, p.points])).toEqual([['a', 230]]);
   });
   it('breaks a points tie by the earlier last scoring send, then the lower userId', () => {
     expect(run([send('1', 'zed', 'w1', 40, day(1)), send('2', 'amy', 'w1', 40, day(2)), send('3', 'bob', 'w1', 40, day(2))]).map((p) => p.userId)).toEqual(['zed', 'amy', 'bob']);

@@ -18,7 +18,7 @@ function fullGym(weekStart = WEEK): Args {
     for (let w = 0; w < 6; w++) {
       const wallId = `${tier}-w${w}`;
       walls.push({ id: wallId, fresh: false });
-      layers.push({ wallId, tier, holder: null, top: 0, second: 0 });
+      layers.push({ wallId, holder: null, top: 0, second: 0 });
       for (let c = 0; c < 2; c++) {
         climbs.push({ id: `${wallId}-c${c}`, wallId, tier, setStartedAt: OLD, sends: 3, styles: [] });
       }
@@ -99,7 +99,7 @@ describe('pickBounties', () => {
     const a: Args = {
       gymId: 'sst', weekStart: WEEK, now: NOW, cfg,
       walls: [{ id: 'w', fresh: false }],
-      layers: [{ wallId: 'w', tier: 'CORE', holder: null, top: 0, second: 0 }],
+      layers: [{ wallId: 'w', holder: null, top: 0, second: 0 }],
       climbs: [
         { id: 'c0', wallId: 'w', tier: 'CORE', setStartedAt: OLD, sends: 0, styles: [] },
         { id: 'c1', wallId: 'w', tier: 'CORE', setStartedAt: OLD, sends: 0, styles: [] },
@@ -112,6 +112,21 @@ describe('pickBounties', () => {
     expect(climbs.filter((p) => p.sealed)).toHaveLength(1);
     expect(climbs.filter((p) => !p.sealed)).toHaveLength(1);
     expect(new Set(climbs.map((p) => p.climbId))).toEqual(new Set(['c0', 'c1']));
+  });
+
+  it('a wall with climbs in two bands is a hold candidate in both', () => {
+    const a: Args = {
+      gymId: 'sst', weekStart: WEEK, now: NOW, cfg,
+      walls: [{ id: 'w', fresh: false }],
+      layers: [{ wallId: 'w', holder: 'u', top: 100, second: 0 }],
+      climbs: [
+        { id: 'c0', wallId: 'w', tier: 'BASE', setStartedAt: OLD, sends: 0, styles: [] },
+        { id: 'c1', wallId: 'w', tier: 'PRIME', setStartedAt: OLD, sends: 0, styles: [] },
+      ],
+      lastWeekSends: [],
+    };
+    const holds = pickBounties(a).filter((p) => p.kind === 'hold');
+    expect(holds.map((p) => `${p.tier}:${p.wallId}`).sort()).toEqual(['BASE:w', 'PRIME:w']);
   });
 
   it('returns nothing for an empty gym', () => {
