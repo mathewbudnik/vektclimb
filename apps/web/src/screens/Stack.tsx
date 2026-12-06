@@ -150,7 +150,7 @@ function FloorPicker({ floors, focus, mine, maxFloor, onPick }: { floors: string
           >
             <span
               className="flex w-full flex-col items-center justify-center gap-0.5 px-3 py-1 lg:px-0.5"
-              style={on ? { clipPath: tagClip(9), background: m.face, color: m.ink, fontWeight: 700 } : undefined}
+              style={on ? { clipPath: tagClip(9), background: m.face, color: m.ink, fontWeight: 600 } : undefined}
             >
               <DivisionCrest floor={i} size={27} animated={on} locked={false} className={!unlocked && !on ? 'opacity-70' : undefined} />
               {/* Desktop rows too narrow for nine names show crests only; the stack art beside it labels every floor. */}

@@ -479,7 +479,7 @@ function MoveMark({ move, x, fs }: { move: Move; x: number; fs: number }) {
   return (
     <g data-move={up ? 'up' : 'down'} fill={color}>
       <path transform={`translate(${x - 8} -14)`} d={up ? 'M4 -4.5L8 0V4L4 -0.5L0 4V0Z' : 'M4 4.5L8 0V-4L4 0.5L0 -4V0Z'} />
-      <text x={x - 11} y={-10} textAnchor="end" style={{ fontFamily: LABEL_FONT }} fontSize={fs} fontWeight={700} className="tabular-nums">
+      <text x={x - 11} y={-10} textAnchor="end" style={{ fontFamily: LABEL_FONT }} fontSize={fs} fontWeight={600} className="tabular-nums">
         {x - 11 - nameWidth(full, fs, 700) < 2 ? n : full}
       </text>
     </g>
@@ -500,7 +500,7 @@ function CountTag({ count, x0, x1, fs, mine, accent }: { count: number; x0: numb
   return (
     <g data-floor-count={count}>
       <path d={cut} fill={mine ? COLOR.c : 'var(--tile)'} stroke={mine ? COLOR.c : accent} strokeWidth={1} />
-      <text x={x + w / 2} y={fs * 0.36} textAnchor="middle" style={{ fontFamily: LABEL_FONT }} fontSize={fs} fontWeight={700} fill={mine ? '#FFFFFF' : 'var(--fg)'} className="tabular-nums">
+      <text x={x + w / 2} y={fs * 0.36} textAnchor="middle" style={{ fontFamily: LABEL_FONT }} fontSize={fs} fontWeight={600} fill={mine ? '#FFFFFF' : 'var(--fg)'} className="tabular-nums">
         {count}
       </text>
     </g>

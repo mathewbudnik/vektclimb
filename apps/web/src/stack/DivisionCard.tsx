@@ -87,7 +87,7 @@ export function DivisionRoute({ floor, maxFloor, reach, onInk }: { floor: number
               strokeDasharray={isNext ? '3 2' : undefined}
             />
             {isNext && (
-              <text x={x} y={y - 14} textAnchor="middle" fontSize={11} fontWeight={700} fill="currentColor">
+              <text x={x} y={y - 14} textAnchor="middle" fontSize={11} fontWeight={600} fill="currentColor">
                 {d.name}
               </text>
             )}
@@ -97,7 +97,7 @@ export function DivisionRoute({ floor, maxFloor, reach, onInk }: { floor: number
       <g data-climber className="motion-safe:animate-[vekt-tag-in_200ms_ease-out]" style={{ transformOrigin: `${cx}px ${cy}px` } as CSSProperties}>
         <polygon points={`${cx - 16},${cy - 34} ${cx + 12},${cy - 34} ${cx + 16},${cy - 30} ${cx + 16},${cy - 19} ${cx - 12},${cy - 19} ${cx - 16},${cy - 23}`} fill="currentColor" />
         <polygon points={`${cx - 4},${cy - 19} ${cx + 4},${cy - 19} ${cx},${cy - 14}`} fill="currentColor" />
-        <text x={cx} y={cy - 23} textAnchor="middle" fontSize={10} fontWeight={800} letterSpacing={0.6} fill={onInk}>
+        <text x={cx} y={cy - 23} textAnchor="middle" fontSize={10} fontWeight={600} letterSpacing={0.6} fill={onInk}>
           YOU
         </text>
       </g>

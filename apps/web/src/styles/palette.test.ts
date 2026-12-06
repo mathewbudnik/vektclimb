@@ -139,3 +139,21 @@ describe('readableOnDark', () => {
     expect(readableOnDark('#F4F3EE')).toBe('#F4F3EE');
   });
 });
+
+describe('type', () => {
+  it('caps the Chivo weight tokens at 600', () => {
+    expect(css).toContain('--font-weight-bold: 600;');
+    expect(css).toContain('--font-weight-extrabold: 600;');
+    expect(css).toContain('--font-weight-black: 600;');
+  });
+
+  it('has no 700-900 font-weight in tokens.css', () => {
+    expect(css).not.toMatch(/font-weight:\s*[7-9]00/);
+  });
+
+  it('loads Chivo at 400, 500 and 600 only', () => {
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('family=Chivo:wght@400;500;600&');
+    expect(html).not.toContain('wght@400;500;600;700');
+  });
+});

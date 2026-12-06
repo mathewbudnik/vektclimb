@@ -36,7 +36,7 @@ export function ClimbsLeft({ marks, selected }: { marks: LeftMark[]; selected: s
             climbs.map((c) => (
               <g key={c.id} data-left-climb={c.grade} data-climb-id={c.id} data-at={`${c.at[0].toFixed(1)} ${c.at[1].toFixed(1)}`}>
                 <rect x={c.at[0] - W / 2} y={c.at[1] - H / 2} width={W} height={H} rx={4} fill={c.hex} stroke="var(--fg)" strokeWidth={1} />
-                <text x={c.at[0]} y={c.at[1] + 3.4} textAnchor="middle" fontSize={9.5} fontWeight={800} fill={inkOn(c.hex)}>
+                <text x={c.at[0]} y={c.at[1] + 3.4} textAnchor="middle" fontSize={9.5} fontWeight={600} fill={inkOn(c.hex)}>
                   {c.grade}
                 </text>
               </g>
