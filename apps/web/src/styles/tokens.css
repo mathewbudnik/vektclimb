@@ -2,7 +2,7 @@
 
 /*
  * VEKT tokens. Every color is OKLCH (spec §8.1); hex in comments is the locked source value.
- * Two themes switch by `html[data-theme]`: light (periwinkle canvas) and dark (aubergine canvas).
+ * Two themes switch by `html[data-theme]`: light (white page) and dark (near-black page).
  * Components read the semantic tokens (--bg, --fg, --hair…), never the raw palette.
  */
 :root {
@@ -311,78 +311,60 @@ svg[data-crest] {
     visibility: hidden;
   }
 
-  /* Primary button: a cut-corner face (::before) on a darker base (::after). Press drops the face into
-     the base in 60 ms; release springs it back with the house spring. `.vekt-key` is the quiet variant. */
+  /* Primary button: a round indigo pill. Variants only override --cta-bg / --cta-bg-press / --cta-fg.
+     Press scales it down 3% and darkens it in 60 ms; release springs back with the house spring. */
   .vekt-cta {
-    --cut: 9px;
-    --depth: 6px;
-    --cta-face: var(--indigo);
-    --cta-base: #4800a8;
-    position: relative;
-    isolation: isolate;
+    --cta-bg: var(--indigo);
+    --cta-bg-press: color-mix(in oklch, var(--indigo) 82%, black);
+    --cta-fg: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 18px;
+    padding: 0 20px;
     border: 0;
-    background: transparent;
-    color: #ffffff;
+    border-radius: 999px;
+    background: var(--cta-bg);
+    color: var(--cta-fg);
     font-weight: 600;
     touch-action: manipulation;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition:
       transform var(--spring-ms) var(--spring),
+      background-color 120ms ease,
       opacity 120ms ease;
   }
-  .vekt-cta::before,
-  .vekt-cta::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-  }
-  .vekt-cta::before {
-    z-index: -1;
-    background: var(--cta-face);
-  }
-  .vekt-cta::after {
-    z-index: -2;
-    background: var(--cta-base);
-    transform: translateY(var(--depth));
-    transition: transform var(--spring-ms) var(--spring);
-  }
   .vekt-cta:active:not(:disabled) {
-    transform: translateY(var(--depth));
-    transition: transform var(--press-ms) linear;
-  }
-  .vekt-cta:active:not(:disabled)::after {
-    transform: translateY(0);
-    transition: transform var(--press-ms) linear;
+    transform: scale(0.97);
+    background: var(--cta-bg-press);
+    transition:
+      transform var(--press-ms) linear,
+      background-color var(--press-ms) linear;
   }
   .vekt-cta:focus-visible {
     outline: 2px solid var(--indigo);
     outline-offset: 3px;
   }
   .vekt-cta:disabled {
-    --cta-face: var(--hair);
-    color: var(--fg-muted);
+    --cta-bg: var(--tile);
+    --cta-fg: var(--fg-muted);
+    box-shadow: inset 0 0 0 1px var(--hair);
     cursor: default;
-  }
-  .vekt-cta:disabled::after {
-    display: none;
   }
   .vekt-cta:disabled .vk-svg {
     opacity: 0.5;
   }
+  /* Map tool: a plain round button (the 44 px circle comes from size-11 + the pill radius). */
   .vekt-key {
-    --cta-face: var(--tile);
-    --cta-base: color-mix(in oklch, var(--fg) 30%, var(--tile));
+    --cta-bg: var(--bg);
+    --cta-bg-press: var(--tile);
+    --cta-fg: var(--fg);
     padding: 0;
-    color: var(--fg);
+    box-shadow:
+      0 0 0 1px var(--hair),
+      0 1px 3px rgb(0 0 0 / 0.12);
   }
 
   /* Tab icon: squeezes while held, pops when its tab becomes the current page. */
@@ -408,15 +390,13 @@ svg[data-crest] {
     justify-content: center;
     gap: 6px;
     min-height: 44px;
-    padding: 0 14px;
-    border-radius: 10px;
+    padding: 0 16px;
+    border-radius: 999px;
     border: 0;
-    background: color-mix(in oklch, var(--fg) 4%, var(--bg));
+    background: transparent;
     color: var(--fg);
-    font-weight: 600;
-    box-shadow:
-      inset 0 0 0 1.5px var(--hair-strong),
-      0 2px 0 var(--hair);
+    font-weight: 500;
+    box-shadow: inset 0 0 0 1px var(--hair-strong);
     touch-action: manipulation;
     user-select: none;
     transition:
@@ -425,17 +405,14 @@ svg[data-crest] {
       background-color 120ms ease;
   }
   .vekt-chip:active:not(:disabled) {
-    transform: translateY(1.5px);
-    box-shadow: inset 0 0 0 1.5px var(--hair-strong);
+    transform: scale(0.97);
   }
   .vekt-chip[aria-pressed='true'],
   .vekt-chip[data-active='true'] {
-    background: color-mix(in oklch, var(--indigo) 12%, var(--bg));
-    color: var(--indigo);
+    background: var(--yours-tint);
+    color: var(--ink-yours-text);
     font-weight: 600;
-    box-shadow:
-      inset 0 0 0 1.5px var(--indigo),
-      0 2px 0 color-mix(in oklch, var(--indigo) 25%, transparent);
+    box-shadow: inset 0 0 0 1px var(--indigo);
   }
   .vekt-chip:disabled {
     opacity: 0.45;
@@ -665,8 +642,6 @@ svg[data-crest] {
   .vekt-press:active:not(:disabled),
   .vekt-cta,
   .vekt-cta:active:not(:disabled),
-  .vekt-cta::after,
-  .vekt-cta:active:not(:disabled)::after,
   .vekt-tab-icon,
   .vekt-press:active .vekt-tab-icon,
   .vekt-chip,

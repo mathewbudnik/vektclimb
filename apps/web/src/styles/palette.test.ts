@@ -157,3 +157,42 @@ describe('type', () => {
     expect(html).not.toContain('wght@400;500;600;700');
   });
 });
+
+describe('buttons', () => {
+  const block = (selector: string): string => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start, `${selector} block`).toBeGreaterThan(-1);
+    return css.slice(start, css.indexOf('}', start));
+  };
+
+  it('.vekt-cta is a 44px round pill with no clip-path', () => {
+    const cta = block('.vekt-cta');
+    expect(cta).toContain('border-radius: 999px');
+    expect(cta).toContain('min-height: 44px');
+    expect(cta).toContain('font-weight: 600');
+    expect(cta).not.toContain('clip-path');
+    expect(css).not.toMatch(/\.vekt-cta::(before|after)/);
+  });
+
+  it('presses with a scale and a darker indigo', () => {
+    expect(block('.vekt-cta:active:not(:disabled)')).toContain('scale(0.97)');
+  });
+
+  it('disabled is never indigo', () => {
+    const disabled = block('.vekt-cta:disabled');
+    expect(disabled).toContain('--cta-bg: var(--tile)');
+    expect(disabled).not.toMatch(/--cta-bg:[^;]*indigo/);
+  });
+
+  it('.vekt-key is a plain round tool that never turns indigo on press', () => {
+    const key = block('.vekt-key');
+    expect(key).toContain('--cta-bg: var(--bg)');
+    expect(key).toContain('--cta-bg-press: var(--tile)');
+  });
+
+  it('active chips use accent text, not the raw indigo fill', () => {
+    const chip = block(".vekt-chip[aria-pressed='true'],\n  .vekt-chip[data-active='true']");
+    expect(chip).toContain('color: var(--ink-yours-text)');
+    expect(chip).toContain('background: var(--yours-tint)');
+  });
+});
