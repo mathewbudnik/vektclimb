@@ -1,0 +1,31 @@
+// The live DivisionCrest art (apps/web/src/stack/DivisionCrest.tsx), dark-surface tones, as plain SVG strings.
+const PAL = [
+  ['#E59D67','#AE6833','#6B3B16','#3E1F09'],['#D7E0E8','#929EA8','#4E5863','#2F363D'],['#FFE88A','#E3A419','#935F00','#523200'],
+  ['#D9EEF5','#7BB6C7','#3B6F80','#183C47'],['#C7F8FF','#2BBCE0','#0E7CA1','#064059'],['#FF9CD0','#E82C8A','#6B113F','#240818'],
+  ['#FBE082','#00C875','#095938','#042618'],['#FFC778','#FF4E2A','#871022','#2B040D'],['#00E5FF','#FF2BD6','#FFC700','#2A0769']];
+const NAMES = ['Bronze','Silver','Gold','Platinum','Diamond','Spectre','Jade','Terranova','Alphane'];
+const ART = [
+ `<polygon points="34,36 48,36 70,74 70,94" fill="url(#L)"/><polygon points="106,36 92,36 70,74 70,94" fill="url(#R)"/><polygon points="48,36 70,66 70,74" fill="DARK" opacity="0.55"/><polygon points="92,36 70,66 70,74" fill="DARK" opacity="0.75"/><polyline points="34,36 70,94 106,36" fill="none" stroke="HI" stroke-width="1" opacity="0.55"/>`,
+ `<polygon points="36,28 52,32 63,56 63,94 48,80 46,52" fill="url(#L)"/><polygon points="104,28 88,32 77,56 77,94 92,80 94,52" fill="url(#R)"/><polygon points="36,28 52,32 54,48 42,42" fill="#FFFFFF" opacity="0.65"/><polygon points="104,28 88,32 86,48 98,42" fill="HI" opacity="0.35"/>`,
+ `<polygon points="28,24 52,34 62,58 62,98 46,84 42,50" fill="url(#L)"/><polygon points="112,24 88,34 78,58 78,98 94,84 98,50" fill="url(#R)"/><polygon points="28,24 44,44 36,52 24,36" fill="HI"/><polygon points="112,24 96,44 104,52 116,36" fill="MID"/><polygon points="70,28 80,44 70,62 60,44" fill="url(#C)"/>`,
+ `<polygon points="26,56 40,62 70,94 70,108" fill="url(#L)"/><polygon points="114,56 100,62 70,94 70,108" fill="url(#R)"/><polygon points="22,26 52,38 56,56 34,48" fill="url(#L)"/><polygon points="118,26 88,38 84,56 106,48" fill="url(#R)"/><polygon points="70,18 82,42 70,82 58,42" fill="url(#C)"/><polygon points="70,18 82,42 70,82" fill="SH" opacity="0.35"/>`,
+ `<polygon points="12,34 44,34 54,54 24,52" fill="HI"/><polygon points="128,34 96,34 86,54 116,52" fill="url(#R)"/><polygon points="24,56 54,58 70,92 70,108 32,74" fill="url(#L)"/><polygon points="116,56 86,58 70,92 70,108 108,74" fill="url(#R)"/><polygon points="70,14 90,42 70,86 50,42" fill="url(#C)"/><polygon points="70,14 90,42 70,42" fill="#FFFFFF" opacity="0.75"/><polygon points="50,42 70,42 70,86" fill="MID" opacity="0.45"/>`,
+ `<polygon points="8,24 46,38 42,64 16,48" fill="url(#L)" stroke="MID" stroke-width="1.6"/><polygon points="132,24 94,38 98,64 124,48" fill="url(#R)" stroke="MID" stroke-width="1.6"/><polygon points="22,58 42,64 70,92 70,110" fill="url(#L)"/><polygon points="118,58 98,64 70,92 70,110" fill="url(#R)"/><polygon points="70,14 84,42 70,80 56,42" fill="url(#C)"/><polygon points="70,22 77,42 70,68 63,42" fill="MID"/>`,
+ `<polygon points="6,20 40,28 32,46 12,38" fill="#F6D77B"/><polygon points="134,20 100,28 108,46 128,38" fill="#C9982E"/><polygon points="16,44 52,52 70,86 70,108 26,68" fill="url(#L)"/><polygon points="124,44 88,52 70,86 70,108 114,68" fill="url(#R)"/><polygon points="44,44 70,74 96,44 86,58 70,82 54,58" fill="HI"/><polygon points="70,10 86,34 70,64 54,34" fill="url(#C)"/><polygon points="70,10 86,34 70,34" fill="#FFFFFF" opacity="0.65"/><polygon points="70,20 78,34 70,52 62,34" fill="#00E088"/>`,
+ `<polygon points="4,18 46,32 38,50 10,36" fill="url(#L)"/><polygon points="136,18 94,32 102,50 130,36" fill="url(#R)"/><polygon points="12,44 52,54 46,72 18,62" fill="#210810" stroke="MID" stroke-width="1.4"/><polygon points="128,44 88,54 94,72 122,62" fill="#210810" stroke="MID" stroke-width="1.4"/><polygon points="28,68 48,74 70,96 70,114" fill="url(#L)"/><polygon points="112,68 92,74 70,96 70,114" fill="url(#R)"/><polygon points="70,8 88,42 70,86 52,42" fill="url(#C)"/><polygon points="70,24 79,44 70,72 61,44" fill="#1C060D"/>`,
+ `<polygon points="4,14 48,30 40,46 10,32" fill="url(#C)" stroke="#2A0769" stroke-width="1.2"/><polygon points="136,14 92,30 100,46 130,32" fill="url(#C)" stroke="#2A0769" stroke-width="1.2"/><polygon points="10,40 54,50 48,68 16,58" fill="url(#L)" stroke="#2A0769" stroke-width="1.6"/><polygon points="130,40 86,50 92,68 124,58" fill="url(#L)" stroke="#2A0769" stroke-width="1.6"/><polygon points="22,64 46,72 70,96 70,116" fill="url(#L)"/><polygon points="118,64 94,72 70,96 70,116" fill="url(#R)"/><polygon points="70,4 92,42 70,88 48,42" fill="url(#R)" stroke="#2A0769" stroke-width="1.6"/><polygon points="70,12 84,42 70,78 56,42" fill="url(#C)" stroke="none"/><polygon points="70,12 84,42 70,42" fill="#FFFFFF" opacity="0.55" stroke="none"/><polygon points="70,26 76,42 70,64 64,42" fill="#FFFFFF" opacity="0.85" stroke="none"/>`];
+let n = 0;
+function crest(i, size, cls = '') {
+  const [hi, mid, sh, dark] = PAL[i];
+  const id = 'k' + n++;
+  const st = i === 8 ? { l: ['#00E5FF', '#FF2BD6', '#FFC700'], r: ['#FFC700', '#FF2BD6', '#00E5FF'], c: ['#00E5FF', '#FF2BD6'] } : { l: [hi, mid, sh], r: [mid, sh, dark], c: [hi, mid] };
+  const line = Math.max(i === 0 ? 1.5 : 2.1, (0.8 * 140) / size);
+  const art = ART[i].replace(/url\(#([LRC])\)/g, (_, k) => `url(#${id}${k})`).replace(/"HI"/g, `"${hi}"`).replace(/"MID"/g, `"${mid}"`).replace(/"SH"/g, `"${sh}"`).replace(/"DARK"/g, `"${dark}"`);
+  return `<svg class="crest ${cls}" width="${size}" height="${size}" viewBox="0 0 140 120" aria-hidden="true"><defs>
+<linearGradient id="${id}L" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${st.l[0]}"/><stop offset=".55" stop-color="${st.l[1]}"/><stop offset="1" stop-color="${st.l[2]}"/></linearGradient>
+<linearGradient id="${id}R" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${st.r[0]}"/><stop offset=".6" stop-color="${st.r[1]}"/><stop offset="1" stop-color="${st.r[2]}"/></linearGradient>
+<linearGradient id="${id}C" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="${st.c[0]}"/><stop offset="1" stop-color="${st.c[1]}"/></linearGradient></defs>
+<g stroke="${hi}" stroke-width="${line}" stroke-linejoin="round" style="paint-order:stroke">${art}</g></svg>`;
+}
+// Fill every <i data-crest="N" data-size="S"> placeholder.
+document.querySelectorAll('[data-crest]').forEach((el) => { el.outerHTML = crest(+el.dataset.crest, +(el.dataset.size || 24), el.className); });

@@ -2,7 +2,7 @@
 
 How VEKT looks and feels. These are preferences, not laws. Each one carries the date it was set. When the owner changes their mind, rewrite the line and the date; don't pile new rules on top.
 
-Last rewritten: 2026-11-26 (Strava × KAYA Climb × Duolingo bones; concurrent agent coordination in `docs/DESIGN_HANDOFF.md`).
+Last rewritten: 2026-12-06 (the Strava pass: plain white or near-black pages, one rationed indigo accent, thin icons, medium type; spec `docs/superpowers/specs/2026-12-06-strava-pass-design.md`).
 
 ## The formula
 
@@ -11,15 +11,15 @@ VEKT is a gamified social territory game for bouldering gyms. **Strava's structu
 For every screen:
 1. Follow the proven anatomy from Strava, KAYA, or Duolingo rather than inventing generic card grids.
 2. Keep each screen uncluttered with distinct functional structure (no identical bento boxes repeated across tabs).
-3. Apply VEKT's tokens, halftone/isometric terrain, and V-Wing division crests.
-4. Keep icons inside one unified set: Gemini's faceted multicolour icons (owner, 2026-11-28; they read `--vk-*` surface tokens) for the tab bar and game glyphs, Phosphor duotone for plain UI icons (bell, back, caret); zero system emojis. The page sits on Gemini's faint aubergine dot field; tiles and sheets take the mode's `--tile`.
+3. Look like Strava (owner, 2026-12-06): a plain white or near-black page, one indigo accent only on what's yours, active or selected, thin outline icons, semibold-at-most type, plain rows with hairlines. Spec: `docs/superpowers/specs/2026-12-06-strava-pass-design.md`. The climbing touch is real hold-colour dots and small division crests, nothing more.
+4. Keep icons in one set: Remix **Line** for UI and tabs, the active tab's icon swapping to Remix Fill in the accent (owner, 2026-12-06). Game glyphs only where the game needs them. Zero system emojis.
 
 | VEKT screen | Primary inspiration | Exact structural bones |
 |---|---|---|
 | Map (home) | **KAYA Gym Map** + **Strava Maps** | Full-bleed live isometric halftone gym map under the title bar. The HUD is two rows at most (~96 px): the Crew / Individual switch with a one-line 13 px muted status beside it, then the `TierSelector` pills (Individual) or the crew legend on one scrolling line (Crew). Key, Fit and Sections are a bottom-right stack of 44 px round icon buttons; the Key card opens to their left and holds the Individual climber list; Fit also turns the map back to its opening angle (no north arrow). On a phone the HUD steps aside while a wall or the sections sheet is open. Tapping a wall or zone highlights it and slides open the sheet without leaving the map. (owner, 2026-11-28, via the mobile UI plan) |
-| Wall sheet & log | **KAYA Climb List** + **Strava Segment** + **Duolingo CTA** | Header + territory race line + Strava Segment duel bar (`yours` vs `rivals`), followed by KAYA climb rows (**physical hold-color dot** beside bold grade label, set date, tap-to-highlight, fast **Log / Sent / Flash** chips). Footer primary `Log N` button uses Duolingo's tactile 3D-lipped `.vekt-cta`. Optional details/FA naming appear *after* logging, never as a blocking form. |
+| Wall sheet & log | **KAYA Climb List** + **Strava Segment** + **Duolingo CTA** | Header + territory race line + Strava Segment duel bar (`yours` vs `rivals`), followed by KAYA climb rows (**physical hold-color dot** beside bold grade label, set date, tap-to-highlight, fast **Log / Sent / Flash** chips). Footer primary `Log N` button is the indigo pill `.vekt-cta`. Optional details/FA naming appear *after* logging, never as a blocking form. |
 | Tick moment | **Duolingo Lesson Complete** | Full-screen payoff that leads with what the send did to the wall, then XP, level and Divisions rank, stated as facts (owner, 2026-12-03; `docs/superpowers/specs/2026-12-03-log-and-payoff-design.md`). |
-| Divisions | **Duolingo Leagues** + **VEKT Elevation Spine** | Top 9-Crest badge strip (`Bronze` → `Terranova` → `Alphane`), dark prestige League Hero card with countdown, promotion/safe rows, and explicit drop band (`Bottom 5 drop to Terranova`), paired beside the interactive 3D slab stack (`Planes.tsx`). |
+| Divisions | **Duolingo Leagues** + **Strava segment leaderboard** | Header: small crest, "Bronze League", gym and end day; label-over-number stats (rank, XP, days left); one goal line with a thin accent bar ("40 XP to Silver"); This week / Last week underline tabs; plain ranked rows with avatar, grade, XP; an accent "Top N move up" line and a red drop line; your row tinted and pinned. No floor-picker strip or material card (owner, 2026-12-06). Dropping the 3D stack on phones and the all-nine sheet are Claude's calls in the Strava pass spec. |
 | Crew | **Strava Club** + **Duolingo Friends Quest** + **KAYA Feed** | Strava Club header (`crew.name`, seat count, invite code `.vekt-chip`, `Leave` action), underlined Strava sub-tabs (`Overview`, `Roster`, `Walls`, `Activity`), a Duolingo-style **Weekly Crew Quest** strip (`Hold walls across tiers`), member standings with `DivisionCrest`s, held walls list, and KAYA/Strava activity rows with tactile `>= 44px` reaction pills (`Send`, `Burl`, `Clean`, `Respect`). |
 | Profile (You) | **Strava You Tab** + **KAYA Logbook** + **VEKT Helix** | Athlete summary + dark **Division Vault** (`DivisionIdentity`), centerpieces the 3D **Mastery Helix** (`Terrain / Holds / Movement` mix), followed by `FA names`, `Set banners`, and `History` rows. |
 | Nav rail / dock | **Strava TabBar** | Icon over small label (`Map`, `Divisions`, `Crew`, `You`); bottom bar on phones, left rail from `lg`. |
@@ -29,31 +29,32 @@ If a proven pattern clashes with a rule below, the proven pattern wins and `DESI
 ## Tokens & Surfaces (2026-11-26)
 
 - **Type:** `Chivo` (tabular numerals on all scores, grades, and counts).
-- **Primary Palette:** The canvas follows the mode: periwinkle `#DDD4FF` in Light, aubergine `#171326` in Dark (see "Light and dark modes" below). Near-black ink `#141414` (`--ink`), Yours `#6F00FF` (`--indigo` / `--cobalt` aliases), Rivals `#F15060` (`--red` / `--vermilion`). Paper `#F4F3EE` is now only an art colour and the hold-pin ring.
-- **Tactile Controls:** Primary triggers use `.vekt-cta` (Duolingo 3px bottom lip that depresses on `:active`); secondary triggers and filter/reaction pills use `.vekt-chip` with `min-h-11` (44px+) touch targets.
+- **Type (2026-12-06):** Chivo at 400, 500 and 600 only; no black weights. Title 17, heading 22, body 15, meta 13.
+- **Primary Palette (2026-12-06):** The page is white `#FFFFFF` in Light and near-black `#121214` in Dark (see "Light and dark modes" below). Yours `#6F00FF` (`--indigo` / `--cobalt` aliases) is the one accent, Rivals `#F15060` (`--red` / `--vermilion`) stays for rivals. Paper `#F4F3EE` is only an art colour and the hold-pin ring.
+- **Controls (2026-12-06):** The tab bar's Log is a plain outline icon, like Strava's Record (owner). The primary button is an indigo pill, 44–48 px, that scales to 0.97 on press and springs back (owner, 2026-12-06: "Round pill"); secondary is a hairline pill or accent text. Cut-corner shapes are retired.
 - **Map Texture:** The isometric gym map (`IsoWall` / `Dither`) is the signature printed-halftone surface (`rgba` ink dot stipples over indigo/red wall faces).
 - **Climbs on the map (owner, 2026-11-28):** Walls carry no climb marks by default: no dots, chips, edge lines or coloured tops. Tapping a wall lifts it (its shadow drops, its top stays its own colour: no yellow cap) and pops a tile above it, built like the `IndividualKey` card (paper, hairline, `rounded-xl`, small shadow, 12.5px rows), with the wall name, the climb count, and its climbs grouped by hold colour ("● Purple 5"). The tile flips below the wall when there's no room above. On a phone the map's controls (view switch, status line, key) step aside while a wall is open, so the strip above the sheet holds the lifted wall and its tile; an SE-size phone has too little strip and keeps the sheet's list only. Mock: `art/spikes/climb-markers.html`. Tried and dropped: per-climb dots, tape on the face, colour on the top lip or base, little hold shapes, and per-wall chips at rest.
 
-## Light and dark modes (owner, 2026-11-29)
+## Light and dark modes (owner, 2026-11-29; colours rewritten 2026-12-06)
 
-Two modes: Light (periwinkle wash) and Dark (Gemini's Aubergine Matte). Full spec: `docs/superpowers/specs/2026-11-29-light-dark-modes-design.md`.
+Two modes: Light (white) and Dark (neutral near-black). The periwinkle and aubergine canvases were retired in the Strava pass on 2026-12-06. Mode mechanics: `docs/superpowers/specs/2026-11-29-light-dark-modes-design.md`. Colours: `docs/superpowers/specs/2026-12-06-strava-pass-design.md`.
 
 - **System is the default.** You → Settings has a System / Light / Dark choice, saved on this device only. It is applied before first paint, so there's no white flash.
-- **The TV is always dark.** Obsidian `#121214` is retired; the TV uses the aubergine canvas.
-- **Paper `#F4F3EE` stays only as an art colour and the hold-pin ring.** It is no longer a canvas.
-- **The indigo CTA stays indigo with white text in both modes.** Fills (indigo, red, citron, the eight inks) don't change with the mode.
+- **Paper `#F4F3EE` stays only as an art colour and the hold-pin ring.**
+- **The TV is always dark.**
+- **The indigo button stays indigo with white text in both modes.** Red and the eight inks don't change with the mode; indigo is a touch lighter in dark (`#7C1FFF`) so it reads on near-black, and the dark progress bar uses `#B38BFF` to pass 3:1 on its track.
+- **The accent is rationed:** active tab, selected state, your own row and numbers, progress, the primary button. Never headings, borders or decoration.
 
 | Token | Light | Dark |
 |---|---|---|
-| `--bg` (canvas) | `#DDD4FF` | `#171326` |
-| `--tile` (cards, sheets) | `#EFEAFF` | `#211B38` |
-| `--fg` | `#171326` | `#F4F3EE` |
-| `--fg-muted` | aubergine 68% | paper 68% |
-| `--hair` / `--hair-strong` | indigo `#6F00FF` 18% / 34% | `#C3A8FF` 16% / 34% |
-| `--grid` | indigo 8% | paper 6% |
-| Yours as text | `#5A00D1` | `#C3A8FF` |
+| `--bg` (page) | `#FFFFFF` | `#121214` |
+| `--tile` (sections, sheets, the 8 px band) | `#F2F2F4` | `#1C1C1F` |
+| `--fg` | `#16141C` | `#F2F2F3` |
+| `--fg-muted` | `#6B6875` | `#9A99A1` |
+| `--hair` | `#E4E3E8` | `#2A2A2E` |
+| Indigo fill | `#6F00FF` | `#7C1FFF` |
+| Yours as text | `#5A00D1` | `#B38BFF` |
 | Rivals as text | `#B0182E` | `#FF6B7B` |
-| `--vk-*` icon tokens | Paper row | Aubergine row |
 
 Every text and icon pair passes 4.5:1, and every non-text mark passes 3:1, in both modes.
 
@@ -75,7 +76,8 @@ The owner wants a game with a clean look: "I don't want it to feel super arcadey
 - System emojis anywhere in UI chrome (`👊`, `⚡`, `🔥`, `⚠`).
 - `//` separators and spaced uppercase monospace section headers (`01 // ...`).
 - Blocking modal forms before logging a climb.
-- Multiple mismatched icon libraries (use one duotone set everywhere).
+- Multiple mismatched icon libraries (Remix Line everywhere, Fill only on the active tab; 2026-12-06).
+- Tinted page colours, page patterns, cut-corner shapes, material cards as page chrome (the wood league card), black-weight type, uppercase eyebrows and giant headline numbers (2026-12-06). Whether unlock moments keep a finish is still open.
 
 ## Agent Coordination
 
