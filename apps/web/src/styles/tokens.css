@@ -139,25 +139,6 @@
   --vk-shadow: #C3A8FF;
 }
 
-/* Unselected tabs: the faceted icon in one grey, so the selected tab is the only one in colour. */
-.vekt-tab-off .vk-svg {
-  --vk-lit: color-mix(in srgb, var(--fg-muted) 35%, transparent);
-  --vk-mid: color-mix(in srgb, var(--fg-muted) 65%, transparent);
-  --vk-shadow: var(--fg-muted);
-  --vk-spark: color-mix(in srgb, var(--fg-muted) 35%, transparent);
-  --vk-rival: color-mix(in srgb, var(--fg-muted) 65%, transparent);
-}
-
-/* The crest notch over the selected tab slides when the tab changes. */
-.vekt-tab-notch {
-  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .vekt-tab-notch {
-    transition: none;
-  }
-}
-
 [data-surface="coral"] {
   --vk-lit: #FFFFFF;
   --vk-mid: #DDD4FF;

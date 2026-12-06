@@ -82,7 +82,7 @@ describe('springEase', async () => {
 });
 
 describe('Direction-A VektGlyph & adaptive icons', () => {
-  it.each(['bell', 'arrowLeft', 'caretDown', 'dotsThree', 'close', 'fit', 'sections', 'key', 'calendarPlus'] as const)('UI icon %s draws its one Remix Fill path', (name) => {
+  it.each(['bell', 'arrowLeft', 'caretDown', 'dotsThree', 'close', 'fit', 'sections', 'key', 'calendarPlus'] as const)('UI icon %s draws its one Remix Line path', (name) => {
     const html = renderToStaticMarkup(<Icon name={name} />);
     expect(html).toContain('viewBox="0 0 24 24"');
     expect(html).toContain(REMIX[name]);
