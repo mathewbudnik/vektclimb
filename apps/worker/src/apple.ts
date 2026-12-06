@@ -62,8 +62,23 @@ async function postForm(path: string, fields: Record<string, string>): Promise<R
   });
 }
 
-/** Trade the native sheet's one-time authorization code for a refresh token; null when Apple refuses. */
-export async function exchangeAppleCode(env: Env, code: string): Promise<string | null> {
+/** The `sub` claim of Apple's id_token. Not signature-checked: it came straight from Apple's token endpoint over TLS. */
+function idTokenSub(idToken: unknown): string | null {
+  if (typeof idToken !== 'string') return null;
+  try {
+    const part = idToken.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), (ch) => ch.charCodeAt(0))));
+    return typeof claims?.sub === 'string' ? claims.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Trade the native sheet's one-time authorization code for a refresh token and the Apple user it belongs to
+ * (`sub`, null when the id_token can't be read); null when Apple refuses.
+ */
+export async function exchangeAppleCode(env: Env, code: string): Promise<{ refreshToken: string; sub: string | null } | null> {
   const clientId = env.APPLE_APP_BUNDLE_ID!;
   const res = await postForm('/auth/token', {
     client_id: clientId,
@@ -72,8 +87,9 @@ export async function exchangeAppleCode(env: Env, code: string): Promise<string 
     grant_type: 'authorization_code',
   });
   if (!res.ok) return null;
-  const body = (await res.json().catch(() => null)) as { refresh_token?: unknown } | null;
-  return typeof body?.refresh_token === 'string' ? body.refresh_token : null;
+  const body = (await res.json().catch(() => null)) as { refresh_token?: unknown; id_token?: unknown } | null;
+  if (typeof body?.refresh_token !== 'string') return null;
+  return { refreshToken: body.refresh_token, sub: idTokenSub(body.id_token) };
 }
 
 /** Revoke the user's Apple tokens (on account deletion). Throws when Apple refuses. */

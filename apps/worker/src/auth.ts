@@ -114,7 +114,8 @@ const previewPlugin = {
 /** The App Review account's fixed code: only when both secrets are set and the address matches. */
 function reviewCode(env: Env, email: string): string | undefined {
   const reviewEmail = env.REVIEW_LOGIN_EMAIL?.trim().toLowerCase();
-  if (!reviewEmail || !env.REVIEW_LOGIN_CODE || email.trim().toLowerCase() !== reviewEmail) return undefined;
+  // Exactly 6 digits, like every other code: anything else would never fit the app's code field.
+  if (!reviewEmail || !/^\d{6}$/.test(env.REVIEW_LOGIN_CODE ?? '') || email.trim().toLowerCase() !== reviewEmail) return undefined;
   return env.REVIEW_LOGIN_CODE;
 }
 
@@ -123,6 +124,7 @@ function emailCodePlugin(env: Env) {
     otpLength: 6,
     expiresIn: 600,
     disableSignUp: false,
+    storeOTP: 'hashed',
     // undefined falls back to Better Auth's random 6-digit code.
     generateOTP: ({ email }) => reviewCode(env, email),
     sendVerificationOTP: async ({ email, otp, type }) => {
@@ -183,6 +185,9 @@ export function createAuth(env: Env, requestUrl: string) {
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
     },
     telemetry: { enabled: false },
+    // Better Auth only turns this on when NODE_ENV is production, which Workers don't set. Per isolate, in memory;
+    // the emailed-code routes also have the D1 limits in otpRateLimit.
+    rateLimit: { enabled: true },
     plugins: [
       previewPlugin,
       // The app sends the session token as Authorization: Bearer; sign-in responses carry it as set-auth-token.
@@ -212,6 +217,8 @@ export function createAuth(env: Env, requestUrl: string) {
  * A bad key only breaks Apple's web redirect: every other route, the native Apple sign-in included, still runs.
  */
 export async function authHandler(c: C): Promise<Response> {
+  const limited = await otpRateLimit(c);
+  if (limited) return limited;
   if (enabled(c.env).apple) {
     await appleClientSecret(c.env).catch((err) => console.error('apple client secret failed', err));
   }
@@ -349,6 +356,46 @@ export const originCheck: MiddlewareHandler<{ Bindings: Env }> = async (c, next)
   return next();
 };
 
+// ---------- emailed-code rate limits (D1, so they hold across isolates) ----------
+
+const OTP_WINDOW_MS = 10 * 60 * 1000;
+const OTP_LIMITS = { 'send-email': 5, 'send-ip': 20, 'sign-in-email': 10 } as const;
+const OTP_PATHS: Record<string, (keyof typeof OTP_LIMITS)[]> = {
+  '/api/auth/email-otp/send-verification-otp': ['send-email', 'send-ip'],
+  '/api/auth/sign-in/email-otp': ['sign-in-email'],
+};
+
+/**
+ * 429 `{error:'rate_limited'}` before Better Auth runs: at most 5 sends per email and 20 per IP, and 10 sign-in
+ * attempts per email, per 10 minutes. Each send re-issues the code (and its attempt cap), so these are what stop
+ * inbox spam and code guessing, the fixed review code included. Null when the request may go on.
+ */
+async function otpRateLimit(c: C): Promise<Response | null> {
+  const kinds = c.req.method === 'POST' ? OTP_PATHS[c.req.path] : undefined;
+  if (!kinds || !enabled(c.env).emailOtp) return null;
+  // A clone, so Better Auth can still read the body.
+  const body = (await c.req.raw.clone().json().catch(() => null)) as { email?: unknown } | null;
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null;
+  const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
+  const db = c.env.DB;
+  const now = Date.now();
+  await db.prepare('DELETE FROM otp_attempts WHERE at < ?').bind(now - OTP_WINDOW_MS).run();
+  for (const kind of kinds) {
+    const key = kind === 'send-ip' ? ip : email;
+    if (key == null) continue; // no email: Better Auth refuses the body itself
+    // Count and record in one statement, so concurrent tries can't slip past the limit.
+    const recorded = await db
+      .prepare(
+        `INSERT INTO otp_attempts (kind, key, at)
+         SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM otp_attempts WHERE kind = ?1 AND key = ?2 AND at >= ?4) < ?5`,
+      )
+      .bind(kind, key, now, now - OTP_WINDOW_MS, OTP_LIMITS[kind])
+      .run();
+    if (recorded.meta.changes === 0) return c.json({ error: 'rate_limited' }, 429);
+  }
+  return null;
+}
+
 // ---------- Sign in with Apple: keep a refresh token so deletion can revoke it ----------
 
 const AppleCodeBody = z.object({ code: z.string().min(1).max(2048) });
@@ -364,14 +411,22 @@ export async function appleCode(c: C) {
   const body = AppleCodeBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'invalid', field: 'code' }, 400);
   const db = c.env.DB;
-  const row = await db.prepare(`SELECT id FROM account WHERE user_id = ? AND provider_id = 'apple'`).bind(u.id).first<{ id: string }>();
+  const row = await db
+    .prepare(`SELECT id, account_id FROM account WHERE user_id = ? AND provider_id = 'apple'`)
+    .bind(u.id)
+    .first<{ id: string; account_id: string }>();
   if (!row) return c.body(null, 204);
-  const refreshToken = await exchangeAppleCode(c.env, body.data.code);
-  if (!refreshToken) {
+  const tokens = await exchangeAppleCode(c.env, body.data.code);
+  if (!tokens) {
     console.error('apple code exchange failed'); // deletion can't revoke this account's tokens
     return c.body(null, 204);
   }
-  await db.prepare('UPDATE account SET refresh_token = ?, updated_at = ? WHERE id = ?').bind(refreshToken, Date.now(), row.id).run();
+  // Only a code issued to this user's own Apple ID: another person's token must never land on this account.
+  if (tokens.sub !== row.account_id) {
+    console.error('apple code belongs to another apple user');
+    return c.body(null, 204);
+  }
+  await db.prepare('UPDATE account SET refresh_token = ?, updated_at = ? WHERE id = ?').bind(tokens.refreshToken, Date.now(), row.id).run();
   return c.body(null, 204);
 }
 

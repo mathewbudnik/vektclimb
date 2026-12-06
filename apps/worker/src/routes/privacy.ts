@@ -45,18 +45,22 @@ privacyRoutes.post('/delete', async (c) => {
 /** Sign in with Apple asks apps to revoke the user's tokens at deletion. Best effort: a failure is logged, never blocks. */
 async function revokeAppleTokens(env: Env, userId: string) {
   if (!enabled(env).apple) return;
-  const row = await env.DB.prepare(
-    `SELECT id, refresh_token FROM account WHERE user_id = ? AND provider_id = 'apple' AND refresh_token IS NOT NULL`,
-  )
-    .bind(userId)
-    .first<{ id: string; refresh_token: string }>();
-  if (!row) return;
   try {
-    await revokeApple(env, row.refresh_token);
+    const row = await env.DB.prepare(
+      `SELECT id, refresh_token FROM account WHERE user_id = ? AND provider_id = 'apple' AND refresh_token IS NOT NULL`,
+    )
+      .bind(userId)
+      .first<{ id: string; refresh_token: string }>();
+    if (!row) return;
+    try {
+      await revokeApple(env, row.refresh_token);
+    } catch (err) {
+      console.error('apple token revoke failed', err);
+    }
+    await env.DB.prepare('UPDATE account SET refresh_token = NULL, updated_at = ? WHERE id = ?').bind(Date.now(), row.id).run();
   } catch (err) {
-    console.error('apple token revoke failed', err);
+    console.error('apple token cleanup failed', err); // the deletion itself is already done
   }
-  await env.DB.prepare('UPDATE account SET refresh_token = NULL, updated_at = ? WHERE id = ?').bind(Date.now(), row.id).run();
 }
 
 privacyRoutes.post('/restore', async (c) => {

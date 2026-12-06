@@ -174,6 +174,22 @@ describe('App Review login', () => {
     expect(mail).toHaveLength(1);
   });
 
+  it('a review code that is not exactly 6 digits is ignored', async () => {
+    for (const code of ['42424', '4242424', 'abcdef']) {
+      mail.length = 0;
+      await send('POST', '/api/auth/email-otp/send-verification-otp', {}, { email: 'review@vekt.test', type: 'sign-in' }, { ...review(), REVIEW_LOGIN_CODE: code });
+      expect(mail, code).toHaveLength(1); // a real random code went out instead
+      expect(codeIn(mail[0]!)).toMatch(/^\d{6}$/);
+    }
+  });
+
+  it('stores codes hashed, never the plain code', async () => {
+    await send('POST', '/api/auth/email-otp/send-verification-otp', {}, { email: 'review@vekt.test', type: 'sign-in' }, review());
+    const rows = db.prepare('select value from verification').all() as { value: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.value).not.toContain('424242');
+  });
+
   it('review code ignored when REVIEW_LOGIN_* unset', async () => {
     for (const e of [env, { ...env, REVIEW_LOGIN_EMAIL: 'review@vekt.test' }, { ...env, REVIEW_LOGIN_CODE: '424242' }]) {
       mail.length = 0;
@@ -181,6 +197,60 @@ describe('App Review login', () => {
       expect(mail).toHaveLength(1); // a real code went out
       if (codeIn(mail[0]!) !== '424242') expect(res.status).toBe(400);
     }
+  });
+});
+
+describe('emailed code rate limits (D1, per 10 minutes)', () => {
+  const sendFrom = (email: string, ip: string) =>
+    send('POST', '/api/auth/email-otp/send-verification-otp', { 'cf-connecting-ip': ip }, { email, type: 'sign-in' });
+  const tryCode = (email: string, ip: string) =>
+    send('POST', '/api/auth/sign-in/email-otp', { 'cf-connecting-ip': ip }, { email, otp: '000000' });
+
+  it('at most 5 sends per email, however many IPs ask', async () => {
+    for (let i = 0; i < 5; i++) expect((await sendFrom('target@example.com', `10.20.0.${i}`)).status).toBe(200);
+    const res = await sendFrom('TARGET@example.com', '10.20.0.99');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect(mail).toHaveLength(5);
+    expect((await sendFrom('other@example.com', '10.20.0.98')).status).toBe(200);
+  });
+
+  it('at most 20 sends per IP, across emails', async () => {
+    // 19 earlier sends from this IP within the window (Better Auth's own in-memory limit, 3 a minute per IP,
+    // would stop a burst sooner, but only per isolate; the D1 limit holds across them).
+    const insert = db.prepare(`insert into otp_attempts (kind, key, at) values ('send-ip', '10.21.0.1', ?)`);
+    for (let i = 0; i < 19; i++) insert.run(Date.now() - 60_000);
+    expect((await sendFrom('c19@example.com', '10.21.0.1')).status).toBe(200);
+    const res = await sendFrom('c20@example.com', '10.21.0.1');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect(mail).toHaveLength(1);
+    expect((await sendFrom('c20@example.com', '10.21.0.2')).status).toBe(200);
+  });
+
+  it('Better Auth’s own limiter is on too (it is off by default without NODE_ENV=production)', async () => {
+    const codes = [];
+    for (let i = 0; i < 4; i++) codes.push((await sendFrom(`b${i}@example.com`, '10.24.0.1')).status);
+    expect(codes).toEqual([200, 200, 200, 429]);
+  });
+
+  it('at most 10 sign-in attempts per email, so a fixed review code cannot be brute-forced', async () => {
+    const e = { ...env, REVIEW_LOGIN_EMAIL: 'review@vekt.test', REVIEW_LOGIN_CODE: '424242' };
+    for (let i = 0; i < 10; i++) {
+      const res = await send('POST', '/api/auth/sign-in/email-otp', { 'cf-connecting-ip': `10.22.0.${i}` }, { email: 'review@vekt.test', otp: '000000' }, e);
+      expect(res.status).not.toBe(429);
+    }
+    const res = await send('POST', '/api/auth/sign-in/email-otp', { 'cf-connecting-ip': '10.22.0.99' }, { email: 'Review@vekt.test', otp: '424242' }, e);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'rate_limited' });
+    expect((await tryCode('someone@example.com', '10.22.0.98')).status).not.toBe(429);
+  });
+
+  it('the window slides: old attempts stop counting after 10 minutes', async () => {
+    for (let i = 0; i < 5; i++) await sendFrom('late@example.com', `10.23.0.${i}`);
+    expect((await sendFrom('late@example.com', '10.23.0.50')).status).toBe(429);
+    db.prepare('update otp_attempts set at = at - 600001').run();
+    expect((await sendFrom('late@example.com', '10.23.0.51')).status).toBe(200);
   });
 });
 
@@ -234,6 +304,9 @@ describe('appleClientSecret', () => {
     expect(jsonPart(jwt.split('.')[1]!).sub).toBe('app.vekt.ios');
   });
 });
+
+/** An unsigned stand-in for Apple's id_token: only its payload's sub is read (it came straight from Apple over TLS). */
+const idToken = (sub: string) => `e30.${btoa(JSON.stringify({ sub })).replace(/=+$/, '')}.sig`;
 
 type Sent = { url: string; form: URLSearchParams };
 function stubFetch(reply: (url: string) => Response) {
@@ -297,8 +370,8 @@ describe('Apple token exchange and revocation', () => {
 
   it('exchangeAppleCode returns the refresh token, or null when Apple refuses', async () => {
     const e = { ...env, ...(await appleEnv()) };
-    const calls = stubFetch(() => Response.json({ access_token: 'at', refresh_token: 'rt-9', id_token: 'x' }));
-    expect(await exchangeAppleCode(e, 'code-1')).toBe('rt-9');
+    const calls = stubFetch(() => Response.json({ access_token: 'at', refresh_token: 'rt-9', id_token: idToken('apple-sub') }));
+    expect(await exchangeAppleCode(e, 'code-1')).toEqual({ refreshToken: 'rt-9', sub: 'apple-sub' });
     expect(calls[0]!.url).toBe('https://appleid.apple.com/auth/token');
     expect(Object.fromEntries(calls[0]!.form)).toMatchObject({ client_id: 'app.vekt.ios', code: 'code-1', grant_type: 'authorization_code' });
     stubFetch(() => Response.json({ error: 'invalid_grant' }, { status: 400 }));
@@ -322,10 +395,21 @@ describe('POST /api/auth/apple/code and account deletion', () => {
   it('exchanges the code once and stores the refresh token on the Apple account', async () => {
     const e = { ...env, ...(await appleEnv()) };
     const auth = await applePlayer(e);
-    stubFetch(() => Response.json({ refresh_token: 'rt-stored' }));
+    stubFetch(() => Response.json({ refresh_token: 'rt-stored', id_token: idToken('apple-sub') }));
     const res = await send('POST', '/api/auth/apple/code', auth, { code: 'c-1' }, e);
     expect(res.status).toBe(204);
     expect(storedToken()).toBe('rt-stored');
+  });
+
+  it('a code issued to another Apple user is not stored', async () => {
+    const e = { ...env, ...(await appleEnv()) };
+    const auth = await applePlayer(e);
+    stubFetch(() => Response.json({ refresh_token: 'rt-other', id_token: idToken('someone-else') }));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await send('POST', '/api/auth/apple/code', auth, { code: 'c-1' }, e);
+    err.mockRestore();
+    expect(res.status).toBe(204);
+    expect(storedToken()).toBeNull();
   });
 
   it('a refused code is logged and stores nothing', async () => {
@@ -380,5 +464,19 @@ describe('POST /api/auth/apple/code and account deletion', () => {
     err.mockRestore();
     expect((db.prepare('select deleted_at from players').get() as { deleted_at: number | null }).deleted_at).not.toBeNull();
     expect(storedToken()).toBeNull();
+  });
+
+  it('a database error while revoking still leaves the deletion done', async () => {
+    const e = { ...env, ...(await appleEnv()) };
+    const auth = await applePlayer(e);
+    const real = e.DB;
+    // The account lookup fails; everything else goes to the real database.
+    const failing = { ...real, prepare: (sql: string) => (sql.includes('FROM account') ? (() => { throw new Error('d1 down'); })() : real.prepare(sql)) } as D1Database;
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await send('POST', '/api/me/delete', auth, undefined, { ...e, DB: failing });
+    expect(res.status).toBe(200);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+    expect((db.prepare('select deleted_at from players').get() as { deleted_at: number | null }).deleted_at).not.toBeNull();
   });
 });
