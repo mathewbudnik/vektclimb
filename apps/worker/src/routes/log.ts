@@ -26,6 +26,7 @@ import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { claimClimbBounties } from '../bounties';
 import type { Env } from '../index';
+import { sentOnTry, triesBefore } from '../projects';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
@@ -58,6 +59,8 @@ type StoredRow = {
   counts_for_territory: number;
   reason: LogReason | null;
   grade_numeric: number | null;
+  /** Tries counted on the climb before this send; null for a repeat or a send from before tries existed. */
+  tries_before: number | null;
   /** The XP this send was paid, 0 when none (a repeat, or its climb was paid before). */
   xp: number;
 };
@@ -84,7 +87,7 @@ async function gradesOfSets(db: D1Database, setIds: string[]): Promise<Map<strin
  * territory itself come later, in scoreLayers), 0 for repeats and for sends that don't count.
  */
 function resultOf(
-  row: Pick<StoredRow, 'id' | 'client_id' | 'is_flash' | 'is_repeat' | 'tier_at_send' | 'counts_for_territory' | 'reason' | 'grade_numeric' | 'xp'>,
+  row: Pick<StoredRow, 'id' | 'client_id' | 'is_flash' | 'is_repeat' | 'tier_at_send' | 'counts_for_territory' | 'reason' | 'grade_numeric' | 'tries_before' | 'xp'>,
   cfg: GymConfig,
   /** The graded climbs on the send's wall-set: they decide its stand-in tier (as GymRoom's scoring does). */
   setGrades: number[],
@@ -100,7 +103,7 @@ function resultOf(
     kind = p.kind;
     if (counts) points = p.points; // `held` still counts (later): nominal points
   }
-  return { clientId: row.client_id, ascentId: row.id, points, kind, countsForTerritory: counts, xp: row.xp, ...(reason && { reason }) };
+  return { clientId: row.client_id, ascentId: row.id, points, kind, countsForTerritory: counts, xp: row.xp, sentOnTry: sentOnTry(row.tries_before, row.is_flash === 1, row.is_repeat === 1), ...(reason && { reason }) };
 }
 
 /**
@@ -203,7 +206,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const { results: stored } = await db
     .prepare(
       `SELECT a.id, a.set_id, a.client_id, a.user_id, a.is_flash, a.is_repeat, a.tier_at_send, a.counts_for_territory,
-              a.reason, c.grade_numeric,
+              a.reason, a.tries_before, c.grade_numeric,
               COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id WHERE a.client_id IN (${placeholders(sends.length)})`,
     )
@@ -262,8 +265,8 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const ledger: LedgerAscent[] = [];
   const insertAscent = db.prepare(
     `INSERT INTO ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat,
-       tier_at_send, logged_at, effective_at, geo_status, geo_json, hold_until, counts_for_territory, reason)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'vekt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       tier_at_send, logged_at, effective_at, geo_status, geo_json, hold_until, counts_for_territory, reason, tries_before)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'vekt', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertXp = db.prepare(SEND_XP_SQL);
   // Gym-local days this player has a visit for: read once per day, and added to when a send proves one.
@@ -331,11 +334,17 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     const counts = reason === null || reason === 'held';
     const holdUntil = reason === 'held' ? now + cfg.outlier.holdHours * HOUR_MS : null;
 
+    // Tries are frozen on the climb's first send (counting or not, the same "sent" the tries routes use): the larger
+    // of what the client counted and the server's sum. Any try makes it no flash. Later sends carry no count.
+    const firstSend = !isRepeat && !xpGiven.has(climb.id);
+    const tries = firstSend ? Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id)) : null;
+    const isFlash = s.isFlash && !tries;
+
     const id = crypto.randomUUID();
     statements.push(
       insertAscent.bind(
-        id, s.clientId, userId, climb.id, climb.set_id, climb.wall_id, gym.id, s.isFlash ? 1 : 0, isRepeat ? 1 : 0,
-        before.tier, now, effectiveAt, geoStatus, s.geo ? JSON.stringify(s.geo) : null, holdUntil, counts ? 1 : 0, reason,
+        id, s.clientId, userId, climb.id, climb.set_id, climb.wall_id, gym.id, isFlash ? 1 : 0, isRepeat ? 1 : 0,
+        before.tier, now, effectiveAt, geoStatus, s.geo ? JSON.stringify(s.geo) : null, holdUntil, counts ? 1 : 0, reason, tries,
       ),
     );
     let xp = 0;
@@ -355,7 +364,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       wallId: climb.wall_id,
       setId: climb.set_id,
       tierAtSend: before.tier,
-      isFlash: s.isFlash,
+      isFlash,
       isRepeat,
       effectiveAt,
       countsForTerritory: counts,
@@ -366,12 +375,13 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
         {
           id,
           client_id: s.clientId,
-          is_flash: s.isFlash ? 1 : 0,
+          is_flash: isFlash ? 1 : 0,
           is_repeat: isRepeat ? 1 : 0,
           tier_at_send: before.tier,
           counts_for_territory: counts ? 1 : 0,
           reason,
           grade_numeric: climb.grade_numeric,
+          tries_before: tries,
           xp,
         },
         cfg,

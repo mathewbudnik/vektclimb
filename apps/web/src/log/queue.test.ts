@@ -30,6 +30,19 @@ const ok = (req: LogRequest): LogResponse => ({
 
 const wireOf = ({ gym: _gym, userId: _u, geoPending: _g, queuedAt: _q, ...s }: QueuedSend): LogSend => s;
 
+describe('wire', () => {
+  it('wire keeps tries and drops it when absent', async () => {
+    const q = fresh();
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    await q.enqueue(send({ clientId: 'w1', tries: 4 }));
+    await q.enqueue(send({ clientId: 'w2' }));
+    await q.flush(post, ME);
+    const sent = post.mock.calls[0]![0].sends;
+    expect(sent[0]!.tries).toBe(4);
+    expect('tries' in sent[1]!).toBe(false);
+  });
+});
+
 describe('log queue (IndexedDB)', () => {
   it('enqueue twice → 2 pending, oldest first', async () => {
     const q = fresh();

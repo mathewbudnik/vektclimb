@@ -208,6 +208,31 @@ export const climbTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.climbId] }), index('climb_tags_climb_idx').on(t.climbId)],
 );
 
+/** Tries a player counted on a climb, one row per climb and gym-local day (0028). */
+export const climbTries = sqliteTable(
+  'climb_tries',
+  {
+    userId: text('user_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    day: text('day').notNull(),
+    tries: integer('tries').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.climbId, t.day] }), index('climb_tries_user_gym_day_idx').on(t.userId, t.gymId, t.day)],
+);
+
+/** Climbs a player marked to work on (0028). */
+export const projects = sqliteTable(
+  'projects',
+  {
+    userId: text('user_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.climbId] })],
+);
+
 // ---------- ledgers (append-only; only `ascents.hold_until` clears by time) ----------
 // Triggers (migrations/0002_ledger_guards.sql) abort UPDATE/DELETE on xp_ledger and
 // bank_events, and DELETE on ascents.
@@ -233,6 +258,7 @@ export const ascents = sqliteTable(
     holdUntil: integer('hold_until'),
     countsForTerritory: bool('counts_for_territory').notNull(),
     reason: text('reason'),
+    triesBefore: integer('tries_before'),
   },
   (t) => [
     index('ascents_gym_set_idx').on(t.gymId, t.setId),

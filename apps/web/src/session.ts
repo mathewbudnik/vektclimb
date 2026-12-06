@@ -1,14 +1,20 @@
 // Client side of sign-in: who is signed in, which providers are on, and the auth calls.
 import type { GymSlug, Me, Providers, ReactionKind } from '@vekt/shared';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useGym } from './gym/GymContext';
+import { MY_CLIMBS_KEY } from './projects/useClimbState';
+import { PROJECTS_KEY } from './projects/useProjects';
 
 const schemas = () => import('@vekt/shared');
 
-/** null when signed out. */
-async function fetchMe(gym: GymSlug): Promise<Me | null> {
+/** null when signed out; then the last player's tries and projects leave the cache (sign-out, deletion, expiry). */
+async function fetchMe(gym: GymSlug, qc: QueryClient): Promise<Me | null> {
   const res = await fetch(`/api/me?gym=${gym}`, { credentials: 'same-origin' });
-  if (res.status === 401) return null;
+  if (res.status === 401) {
+    qc.removeQueries({ queryKey: [MY_CLIMBS_KEY] });
+    qc.removeQueries({ queryKey: PROJECTS_KEY });
+    return null;
+  }
   if (!res.ok) throw new Error(`/api/me → ${res.status}`);
   const [body, api] = await Promise.all([res.json(), schemas()]);
   return api.MeSchema.parse(body);
@@ -26,7 +32,7 @@ export const ME_KEY = ['me'] as const;
 
 export function useMe() {
   const { slug } = useGym();
-  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: () => fetchMe(slug), retry: false, staleTime: 30_000, placeholderData: keepPreviousData }); // keep the player while another gym's tier loads
+  return useQuery({ queryKey: [...ME_KEY, slug], queryFn: ({ client }) => fetchMe(slug, client), retry: false, staleTime: 30_000, placeholderData: keepPreviousData }); // keep the player while another gym's tier loads
 }
 
 export function useProviders() {

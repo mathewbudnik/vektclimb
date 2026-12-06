@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Projects and tries · mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.3.0/fonts/remixicon.css">
+<style>
+/* Strava pass tokens (docs/superpowers/specs/2026-12-06-strava-pass-design.md). Three 390 px screens. Add #dark for black. */
+:root { --bg:#FFFFFF; --sec:#F2F2F4; --fg:#16141C; --muted:#6B6875; --line:#E4E3E8; --acc:#6F00FF; --acc-text:#5A00D1; --acc-tint:rgb(111 0 255 / .07); }
+.dark { --bg:#121214; --sec:#1C1C1F; --fg:#F2F2F3; --muted:#9A99A1; --line:#2A2A2E; --acc:#7C1FFF; --acc-text:#B38BFF; --acc-tint:rgb(124 31 255 / .16); }
+* { box-sizing:border-box; margin:0; }
+html { background:var(--sec); }
+body { color:var(--fg); font:400 15px/1.35 "Chivo",system-ui,sans-serif; font-variant-numeric:tabular-nums; display:flex; gap:24px; padding:24px; align-items:flex-start; }
+.phone { width:390px; height:780px; background:var(--bg); border:1px solid var(--line); border-radius:28px; overflow:hidden; position:relative; flex:none; display:flex; flex-direction:column; }
+.cap { font-size:13px; color:var(--muted); margin:0 0 8px 4px; }
+.map { height:250px; background:var(--sec); display:grid; place-items:center; color:var(--muted); font-size:13px; flex:none; }
+.sheet { flex:1; display:flex; flex-direction:column; border-top:1px solid var(--line); }
+.sh { padding:12px 16px 8px; } .sh h2 { font-size:22px; font-weight:600; } .sh p { color:var(--muted); font-size:13px; margin-top:2px; }
+ul { list-style:none; padding:0 16px; flex:1; }
+li { border-top:1px solid var(--line); }
+.row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px; min-height:56px; }
+.who { display:flex; gap:12px; align-items:center; min-width:0; }
+.dot { width:12px; height:12px; border-radius:50%; box-shadow:0 0 0 1px rgb(127 127 127 / .5); flex:none; }
+.nm b { font-weight:500; font-size:15px; display:block; } .nm small { color:var(--muted); font-size:13px; }
+.nm small .p { color:var(--acc-text); }
+.pill { height:36px; padding:0 14px; border-radius:18px; border:1px solid var(--line); background:none; color:var(--fg); font:500 14px "Chivo"; display:inline-flex; align-items:center; gap:6px; }
+.pill.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+li.picked { background:var(--acc-tint); margin:0 -16px; padding:0 16px; }
+.acts { display:flex; gap:8px; align-items:center; padding:0 0 12px 24px; }
+.acts .n { font-weight:600; }
+.acts .undo { color:var(--muted); font-size:13px; padding:0 8px; height:36px; display:inline-flex; align-items:center; }
+.acts .pill.p.on { background:none; color:var(--acc-text); border-color:var(--acc-text); }
+footer { display:flex; gap:16px; align-items:center; border-top:1px solid var(--line); padding:8px 16px 26px; }
+.cta { height:46px; padding:0 22px; border-radius:23px; border:0; background:var(--acc); color:#fff; font:600 15px "Chivo"; display:inline-flex; align-items:center; gap:8px; white-space:nowrap; flex:none; }
+footer p { color:var(--muted); font-size:13px; }
+/* tick moment */
+.tick { padding:56px 20px 0; flex:1; }
+.tick h3 { font-size:13px; font-weight:600; color:var(--acc-text); }
+.tick .st { margin-top:6px; color:var(--muted); } .tick .st b { color:var(--acc-text); font-weight:600; }
+.sends { display:flex; align-items:center; gap:8px; font-size:22px; font-weight:600; margin:18px 0 8px; }
+.fact { display:grid; grid-template-columns:104px 1fr auto; gap:10px; align-items:center; border-top:1px solid var(--line); padding:12px 0; }
+.fact span:first-child { color:var(--muted); font-size:13px; } .fact span:nth-child(2) { font-size:17px; font-weight:600; } .fact span:last-child { color:var(--muted); font-size:14px; }
+.done { margin:20px; width:calc(100% - 40px); justify-content:center; }
+/* projects */
+header { height:52px; display:grid; grid-template-columns:44px 1fr 44px; align-items:center; text-align:center; font-size:17px; font-weight:600; flex:none; }
+header i { font-size:22px; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); padding:12px 16px 16px; border-bottom:8px solid var(--sec); }
+.stats small { display:block; color:var(--muted); font-size:13px; } .stats b { font-size:22px; font-weight:600; }
+h4 { font-size:15px; font-weight:600; padding:16px 16px 6px; }
+.pl li .row { min-height:60px; } .pl .r { text-align:right; font-size:13px; color:var(--muted); } .pl .r b { display:block; color:var(--fg); font-weight:600; font-size:15px; }
+.band { height:8px; background:var(--sec); margin-top:8px; }
+.note { color:var(--muted); font-size:13px; padding:14px 16px; }
+nav { margin-top:auto; height:76px; padding-bottom:18px; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); text-align:center; font-size:11px; flex:none; }
+nav div { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; } nav i { font-size:24px; } nav .on { color:var(--acc-text); font-weight:600; }
+</style></head><body>
+
+<div><p class="cap">1 · Wall sheet: tap a climb, then +Try after each fall</p>
+<div class="phone">
+  <div class="map">map · Zone 3 lifted</div>
+  <div class="sheet">
+    <div class="sh"><h2>Zone 3</h2><p>Set Nov 18 · you hold 2 of 8</p></div>
+    <ul>
+      <li><div class="row"><div class="who"><i class="dot" style="background:#fd9827"></i><span class="nm"><b>V5 Orange</b><small>Set Nov 18</small></span></div><button class="pill">Log</button></div></li>
+      <li class="picked"><div class="row"><div class="who"><i class="dot" style="background:#fffd38"></i><span class="nm"><b>V4 Yellow</b><small><span class="p">Project</span> · 5 tries</small></span></div><button class="pill">Log</button></div>
+        <div class="acts"><button class="pill"><i class="ri-add-line"></i>Try</button><span class="n">5 tries</span><span class="undo">Undo</span><span style="flex:1"></span><button class="pill p on"><i class="ri-bookmark-fill"></i>Project</button></div></li>
+      <li><div class="row"><div class="who"><i class="dot" style="background:#376bfb"></i><span class="nm"><b>V2 Blue</b><small>Set Nov 18</small></span></div><button class="pill on"><i class="ri-check-line"></i>Sent</button></div></li>
+      <li><div class="row"><div class="who"><i class="dot" style="background:#7f0f7e"></i><span class="nm"><b>V3 Purple</b><small>Set Nov 18</small></span></div><button class="pill">Log</button></div></li>
+    </ul>
+    <footer><button class="cta"><i class="ri-check-line"></i>Log 1</button><p>Tap what you sent. A climb you've tried can't be flashed.</p></footer>
+  </div>
+</div></div>
+
+<div><p class="cap">2 · Tick moment: the try count is one plain fact</p>
+<div class="phone">
+  <div class="tick">
+    <h3>Zone 3</h3>
+    <p class="st"><b>Taken</b> · Zone 3 is yours</p>
+    <div class="sends"><i class="dot" style="background:#fffd38"></i>V4 Yellow</div>
+    <div class="fact"><span>Tries</span><span>Sent on the 6th try</span><span>Project</span></div>
+    <div class="fact"><span>XP</span><span>+25</span><span>Level 4</span></div>
+    <div class="fact"><span>Divisions</span><span>6th</span><span>Bronze</span></div>
+  </div>
+  <button class="cta done">Done</button>
+  <div style="height:24px"></div>
+</div></div>
+
+<div><p class="cap">3 · Projects (from You), private to you</p>
+<div class="phone">
+  <header><i class="ri-arrow-left-line"></i>Projects<span></span></header>
+  <div class="stats"><div><small>Open</small><b>3</b></div><div><small>Sent</small><b>2</b></div><div><small>Tries</small><b>17</b></div></div>
+  <div class="pl">
+  <h4>Open</h4>
+  <ul>
+    <li><div class="row"><div class="who"><i class="dot" style="background:#fc0d1b"></i><span class="nm"><b>V7 Red</b><small>Zone 3 · Silver Street</small></span></div><span class="r"><b>9 tries</b>Set Nov 18</span></div></li>
+    <li><div class="row"><div class="who"><i class="dot" style="background:#376bfb"></i><span class="nm"><b>V8 Blue</b><small>Zone 2 · Silver Street</small></span></div><span class="r"><b>3 tries</b>Set Nov 18</span></div></li>
+    <li><div class="row"><div class="who"><i class="dot" style="background:#fc28fc"></i><span class="nm"><b>V4 Pink</b><small>Zone 4 · Silver Street</small></span></div><span class="r"><b>Not tried</b>Set Nov 4</span></div></li>
+  </ul>
+  <div class="band"></div>
+  <h4>Sent</h4>
+  <ul>
+    <li><div class="row"><div class="who"><i class="dot" style="background:#fffd38"></i><span class="nm"><b>V4 Yellow</b><small>Zone 3 · Dec 6</small></span></div><span class="r"><b>6th try</b>&nbsp;</span></div></li>
+    <li><div class="row"><div class="who"><i class="dot" style="background:#389867"></i><span class="nm"><b>V7 Green</b><small>Zone 6 · Nov 30</small></span></div><span class="r"><b>Flash</b>&nbsp;</span></div></li>
+  </ul>
+  </div>
+  <p class="note">Only you see your projects. A project leaves this list when its set comes down.</p>
+  <nav><div><i class="ri-map-2-line"></i>Map</div><div><i class="ri-trophy-line"></i>Divisions</div><div><i class="ri-add-circle-line"></i>Log</div><div><i class="ri-group-line"></i>Crew</div><div class="on"><i class="ri-user-fill"></i>You</div></nav>
+</div></div>
+<script>if(location.hash==="#dark")document.documentElement.classList.add("dark")</script>
+</body></html>
