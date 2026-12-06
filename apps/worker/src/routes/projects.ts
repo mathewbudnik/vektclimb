@@ -128,9 +128,10 @@ meProjectRoutes.get('/projects', async (c) => {
   const open: ProjectRow[] = [];
   const sent: ProjectRow[] = [];
   for (const r of results) {
+    if (!isGymSlug(r.slug)) continue; // a gym this build doesn't know would fail the response schema
     const isSent = r.sent_at !== null;
     const row = {
-      climbId: r.climb_id, gym: r.slug as ProjectRow['gym'], wallId: r.wall_id, wall: pieceName(r.slug as ProjectRow['gym'], r.wall), grade: r.grade ?? '',
+      climbId: r.climb_id, gym: r.slug, wallId: r.wall_id, wall: pieceName(r.slug, r.wall), grade: r.grade ?? '',
       hold: holdName(r.color), holdColor: r.color, setStartedAt: r.set_started_at, tries: r.tries,
       sentOnTry: isSent ? sentOnTry(r.tries_before, r.flash === 1) : null,
       sentAt: r.sent_at, createdAt: r.created_at,

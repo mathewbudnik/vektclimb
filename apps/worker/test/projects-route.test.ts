@@ -216,6 +216,19 @@ describe('projects and tries routes', () => {
     expect(p.sent).toEqual([]);
   });
 
+  it('a project at a gym this build does not know is skipped', async () => {
+    const me = await player('Mat');
+    climb('live');
+    f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
+      ('mars', 'mars', 'Mars', 'America/Chicago', 0, 0, '{}', '{}')`);
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('mw', 'mars', 'Red Wall', '[]', '{}', 0)`);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms', 'mw', 'turf', ${NOW - DAY})`);
+    climb('away', 'ms');
+    for (const id of ['live', 'away']) f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${me.id}', '${id}', ${NOW})`);
+    const p = await projects(me.cookie);
+    expect(p.open.map((r) => r.climbId)).toEqual(['live']);
+  });
+
   it('cache-control is private, no-store', async () => {
     const me = await player('Mat');
     climb('c1');
