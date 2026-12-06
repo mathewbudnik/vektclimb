@@ -2,7 +2,7 @@
 // GET /api/me/climbs shows a gym's per-climb state and GET /api/me/projects lists projects open and sent.
 import { DEFAULT_GYM, ProjectBodySchema, TriesBodySchema, holdName, isGymSlug, pieceName, type MyClimbs, type ProjectRow, type Projects, type TriesResponse } from '@vekt/shared';
 import { Hono } from 'hono';
-import { refuseIfSuspended, requirePlayer } from '../auth';
+import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { sentOnTry, triesBefore } from '../projects';
 import { localDay } from '../visits';
@@ -12,7 +12,6 @@ export const climbProjectRoutes = new Hono<{ Bindings: Env }>();
 climbProjectRoutes.post('/:id/tries', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const player = await requirePlayer(c);
-  await refuseIfSuspended(c, player.id);
   const parsed = TriesBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path.join('.') || 'body') }, 400);
   const db = c.env.DB;
@@ -55,7 +54,6 @@ climbProjectRoutes.post('/:id/tries', async (c) => {
 climbProjectRoutes.put('/:id/project', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const player = await requirePlayer(c);
-  await refuseIfSuspended(c, player.id);
   const parsed = ProjectBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path.join('.') || 'body') }, 400);
   const db = c.env.DB;

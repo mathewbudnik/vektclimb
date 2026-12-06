@@ -85,6 +85,14 @@ describe('projects and tries routes', () => {
     expect((await call('POST', '/api/climbs/c1/tries', { delta: 2 }, me.cookie)).status).toBe(400);
   });
 
+  it('a suspended player keeps their private tries and projects (suspension is solo, not silence)', async () => {
+    const me = await player('Sus');
+    climb('c1');
+    f.db.exec(`update players set suspended_until = ${Date.now() + 86_400_000} where id = '${me.id}'`);
+    expect(await tries(me.cookie, 'c1', 1)).toBe(1);
+    expect((await call('PUT', '/api/climbs/c1/project', { on: true }, me.cookie)).status).toBe(200);
+  });
+
   it('tries on a climb of an archived set is 404', async () => {
     const me = await player('Mat');
     climb('stripped', 'old');
