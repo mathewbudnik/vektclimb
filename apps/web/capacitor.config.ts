@@ -17,7 +17,8 @@ const config: CapacitorConfig = {
     },
     SplashScreen: {
       backgroundColor: INDIGO,
-      launchAutoHide: true,
+      // main.tsx hides it once the app has rendered (native/feel.ts hideSplash), so a cold start never shows white.
+      launchAutoHide: false,
       launchShowDuration: 500,
       showSpinner: false,
     },

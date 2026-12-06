@@ -71,3 +71,25 @@ export const installNativeFeel = (): void => {
   document.addEventListener('click', onClick);
   void followTheme().catch(() => {});
 };
+
+let splashHidden = false;
+
+const hideSplashNow = (): void => {
+  if (splashHidden) return;
+  splashHidden = true;
+  import('@capacitor/splash-screen')
+    .then(({ SplashScreen }) => SplashScreen.hide())
+    .catch(() => {
+      splashHidden = false; // let the fallback try again
+    });
+};
+
+/**
+ * Hides the launch screen after the first frame of the app (capacitor.config sets launchAutoHide: false).
+ * A 3 s fallback makes sure it can never stick.
+ */
+export const hideSplash = (): void => {
+  if (!isNative()) return;
+  requestAnimationFrame(hideSplashNow);
+  setTimeout(hideSplashNow, 3000);
+};
