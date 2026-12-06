@@ -123,12 +123,12 @@ async function runGym(env: Env, gym: { id: string; slug: string }, roster: GameC
       .all<{ tier: Tier; n: number }>(),
     db
       .prepare(
-        `SELECT a.wall_id, a.tier_at_send AS tier, a.user_id, MAX(a.effective_at) AS at FROM ascents a JOIN sets s ON s.id = a.set_id
+        `SELECT a.wall_id, a.user_id, MAX(a.effective_at) AS at FROM ascents a JOIN sets s ON s.id = a.set_id
          WHERE a.gym_id = ? AND a.counts_for_territory = 1 AND a.is_repeat = 0 AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${live}
-         GROUP BY a.wall_id, a.tier_at_send, a.user_id`, // a re-send must not defend a piece (owner, 2026-12-02)
+         GROUP BY a.wall_id, a.user_id`, // a re-send must not defend a piece (owner, 2026-12-02)
       )
       .bind(gym.id, now)
-      .all<{ wall_id: string; tier: Tier; user_id: string; at: number }>(),
+      .all<{ wall_id: string; user_id: string; at: number }>(),
     env.GYM_ROOM.get(env.GYM_ROOM.idFromName(gym.slug)).getState(gym.slug),
   ]);
 

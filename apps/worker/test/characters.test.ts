@@ -184,7 +184,7 @@ async function realSend(user: string, wall: string, climbId: string, at = Date.n
   ]);
 }
 
-const layerOf = async (wall: string, tier = 'BASE') => (await r.getState()).layers.find((l) => l.key === `w-${wall}`);
+const layerOf = async (wall: string) => (await r.getState()).layers.find((l) => l.key === `w-${wall}`);
 const charSends = () => db.prepare('select character_id, wall_id, climb_id, effective_at from character_sends order by effective_at, rowid').all() as Array<{ character_id: string; wall_id: string; climb_id: string; effective_at: number }>;
 /** The room's 15 minute alarm (a fresh score), then the cron's job. */
 const tick = async (at: number) => {
@@ -246,6 +246,20 @@ describe('game characters', () => {
     await r.rebuild();
     expect(charSends()).toHaveLength(2);
     expect((await layerOf('Arch'))!.holder!.userId).toBe('char-sst-base-1');
+  });
+
+  it('a holder with an old send at one tier and a recent send at another is not left alone', async () => {
+    addWalls(['Arch']);
+    setCharacters(true);
+    await tick(T0);
+    await realSend('ua', 'Arch', 'Arch-1', T0 - HOUR, true); // BASE
+    db.prepare(
+      `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tier_at_send, logged_at, effective_at, geo_status, hold_until, counts_for_territory)
+       values ('core1', 'c-core1', 'ua', 'Arch-1', 's-Arch', 'w-Arch', 'sst', 'vekt', 0, 0, 'CORE', ?, ?, 'verified', null, 1)`,
+    ).run(T0 + 6 * DAY, T0 + 6 * DAY);
+    await tick(T0 + 8 * DAY);
+    expect(charSends()).toHaveLength(1);
+    expect((await layerOf('Arch'))!.holder!.userId).toBe('ua');
   });
 
   it('a piece held with two sends is safe: weeks on, the character has not taken it back and nothing has faded', async () => {
