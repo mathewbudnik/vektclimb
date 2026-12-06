@@ -1,7 +1,7 @@
 // A new set on a wall: "New set on Geo: 12 climbs, V0 to V7", the wall drawn.
 import type { NewSetCard as NewSetCardData } from '@vekt/shared';
 import { WallDrawing } from '../WallDrawing';
-import { age, card as cardClass, gymName, quiet, type CardProps } from './parts';
+import { Avatar, Header, age, card as cardClass, gymName, title, type CardProps } from './parts';
 
 export function newSetLine(card: NewSetCardData): string {
   const climbs = `${card.climbs} ${card.climbs === 1 ? 'climb' : 'climbs'}`;
@@ -10,14 +10,11 @@ export function newSetLine(card: NewSetCardData): string {
 }
 
 export function NewSetCard({ card, now }: CardProps<NewSetCardData>) {
+  const gym = gymName(card.gym);
   return (
     <article data-feed-card="newSet" className={cardClass}>
-      <div className="flex flex-col gap-0.5">
-        <p className={quiet}>
-          {gymName(card.gym)}, {age(card.at, now)}
-        </p>
-        <p className="text-[17px] font-bold">{newSetLine(card)}</p>
-      </div>
+      <Header avatar={<Avatar name={gym} you={false} />} name={gym} meta={age(card.at, now)} />
+      <h3 className={`${title} pb-3`}>{newSetLine(card)}</h3>
       <WallDrawing gym={card.gym} wallIds={card.wallIds} inks={{}} outline={card.wallIds} />
     </article>
   );

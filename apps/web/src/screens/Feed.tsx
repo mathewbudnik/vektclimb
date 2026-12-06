@@ -4,10 +4,11 @@ import { Link, useRouter, useRouterState, useSearch } from '@tanstack/react-rout
 import { FEED_VIEWS, type FeedCard, type FeedView } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
-import { Segmented } from '../design/Segmented';
 import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { CrewJoin } from '../feed/CrewJoin';
+import { UnderlineTabs } from '../feed/Tabs';
+import { pill } from '../feed/cards/parts';
 import { MilestoneCard } from '../feed/cards/MilestoneCard';
 import { NewSetCard } from '../feed/cards/NewSetCard';
 import { NightCard } from '../feed/cards/NightCard';
@@ -44,13 +45,14 @@ function writeFeedView(view: FeedView): void {
   }
 }
 
-const action = 'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-40';
-const quiet = 'text-[14px] text-fg-muted';
+const quiet = 'px-4 py-4 text-[15px] text-fg-muted';
+/** The 8 px tile band between cards and sections (Strava pass). */
+const band = 'border-b-8 border-tile';
 
-function Card({ card, view, now, meId, go }: { card: FeedCard; view: FeedView; now: number; meId: string | null; go: (href: string) => void }) {
+function Card({ card, view, now, meId, meName, go }: { card: FeedCard; view: FeedView; now: number; meId: string | null; meName: string; go: (href: string) => void }) {
   switch (card.type) {
     case 'session':
-      return <SessionCard card={card} view={view} now={now} />;
+      return <SessionCard card={card} view={view} now={now} go={go} />;
     case 'together':
       return <TogetherCard card={card} view={view} now={now} meId={meId} />;
     case 'raid':
@@ -62,25 +64,28 @@ function Card({ card, view, now, meId, go }: { card: FeedCard; view: FeedView; n
     case 'newSet':
       return <NewSetCard card={card} view={view} now={now} />;
     case 'week':
-      return <WeekCard card={card} view={view} now={now} />;
+      return <WeekCard card={card} view={view} now={now} meName={meName} />;
   }
 }
 
+function LoadError({ retry }: { retry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 px-4 py-6">
+      <p className="text-[17px] font-semibold">Could not load the feed.</p>
+      <button type="button" onClick={retry} className={pill}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 /** One view's cards, its paging and its ending. Router-free: links go through `go`. */
-export function FeedList({ view, meId, go }: { view: FeedView; meId: string | null; go: (href: string) => void }) {
+export function FeedList({ view, meId, meName = '', go }: { view: FeedView; meId: string | null; meName?: string; go: (href: string) => void }) {
   const feed = useFeed(view);
   const [now] = useState(() => Date.now());
 
   if (feed.isPending) return <p className={quiet} aria-busy="true">Loading the feed</p>;
-  if (feed.isError)
-    return (
-      <div role="alert" className="flex flex-col items-start gap-2">
-        <p className="text-[17px] font-bold">Could not load the feed.</p>
-        <button type="button" onClick={() => void feed.refetch()} className={action}>
-          Try again
-        </button>
-      </div>
-    );
+  if (feed.isError) return <LoadError retry={() => void feed.refetch()} />;
 
   const pages = feed.data.pages;
   const last = pages[pages.length - 1];
@@ -90,20 +95,20 @@ export function FeedList({ view, meId, go }: { view: FeedView; meId: string | nu
   return (
     <>
       {suggestions !== null && (
-        <section data-feed-empty className="flex flex-col gap-2">
-          <h2 className="text-[17px] font-bold">You don't follow anyone yet</h2>
+        <section data-feed-empty className={`flex flex-col ${band}`}>
+          <h2 className="px-4 pt-4 pb-1 text-[15px] font-semibold">You don't follow anyone yet</h2>
           <Suggestions people={suggestions} />
         </section>
       )}
-      <ul data-feed-cards className="flex flex-col gap-4">
+      <ul data-feed-cards className="flex flex-col">
         {cards.map((c) => (
-          <li key={c.id}>
-            <Card card={c} view={view} now={now} meId={meId} go={go} />
+          <li key={c.id} className={band}>
+            <Card card={c} view={view} now={now} meId={meId} meName={meName} go={go} />
           </li>
         ))}
       </ul>
       {last?.caughtUp ? (
-        <p data-feed-end className="py-4 text-center text-[15px] font-semibold text-fg-muted">
+        <p data-feed-end className="px-4 py-6 text-center text-[15px] text-fg-muted">
           That's the last four weeks. Go climb.
         </p>
       ) : (
@@ -113,7 +118,7 @@ export function FeedList({ view, meId, go }: { view: FeedView; meId: string | nu
             data-feed-older
             disabled={feed.isFetchingNextPage}
             onClick={() => void feed.fetchNextPage()}
-            className="vekt-press min-h-11 self-center rounded-full border border-hair-strong px-5 text-[15px] font-semibold disabled:opacity-40"
+            className={`${pill} my-5 self-center px-5`}
           >
             Show older
           </button>
@@ -124,7 +129,7 @@ export function FeedList({ view, meId, go }: { view: FeedView; meId: string | nu
 }
 
 function Body({ children }: { children: ReactNode }) {
-  return <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4 lg:py-8">{children}</div>;
+  return <div className="mx-auto flex w-full max-w-xl flex-col lg:py-4">{children}</div>;
 }
 
 export function FeedScreen() {
@@ -145,26 +150,20 @@ export function FeedScreen() {
 
   let body: ReactNode;
   if (me.isPending) body = <p className={quiet} aria-busy="true">Loading the feed</p>;
-  else if (me.isError)
-    body = (
-      <div role="alert" className="flex flex-col items-start gap-2">
-        <p className="text-[17px] font-bold">Could not load the feed.</p>
-        <button type="button" onClick={() => void me.refetch()} className={action}>
-          Try again
-        </button>
-      </div>
-    );
+  else if (me.isError) body = <LoadError retry={() => void me.refetch()} />;
   else if (!user || !user.profileComplete)
     body = (
-      <Link to="/onboarding" className={action}>
-        {user ? 'Finish profile' : 'Sign in'}
-      </Link>
+      <div className="flex flex-col items-start gap-3 px-4 py-6">
+        <Link to="/onboarding" className="vekt-cta text-[15px]">
+          {user ? 'Finish profile' : 'Sign in'}
+        </Link>
+      </div>
     );
   else
     body = (
       <>
-        <Segmented label="Feed views" value={view} options={OPTIONS} onChange={setView} dataAttr={{ 'data-feed-view': view }} />
-        {view === 'crew' && user.crewId === null ? <CrewJoin /> : <FeedList view={view} meId={user.id} go={go} />}
+        <UnderlineTabs label="Feed views" value={view} options={OPTIONS} onChange={setView} dataAttr={{ 'data-feed-view': view }} />
+        {view === 'crew' && user.crewId === null ? <CrewJoin /> : <FeedList view={view} meId={user.id} meName={user.displayName} go={go} />}
       </>
     );
 

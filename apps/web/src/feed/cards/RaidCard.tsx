@@ -1,7 +1,7 @@
-// Someone took a piece from you: the piece in the taker's ink, the way back, and a red edge.
+// Someone took a piece from you: who, the piece in the taker's ink, a rival-red line saying how to get it back, and the way back.
 import type { RaidCard as RaidCardData } from '@vekt/shared';
 import { WallDrawing } from '../WallDrawing';
-import { age, card as cardClass, inkOf, quiet, type CardProps } from './parts';
+import { Avatar, Header, age, card as cardClass, gymName, inkOf, title, type CardProps } from './parts';
 
 /** The piece on the map, as the inbox's lost-wall row opens it (push/compose.ts urlOf). */
 export const raidHref = (card: RaidCardData) => `/?gym=${card.gym}&wall=${encodeURIComponent(card.wallId)}`;
@@ -9,19 +9,12 @@ export const raidHref = (card: RaidCardData) => `/?gym=${card.gym}&wall=${encode
 export function RaidCard({ card, now, go }: CardProps<RaidCardData> & { go: (href: string) => void }) {
   const href = raidHref(card);
   return (
-    <article data-feed-card="raid" className={`${cardClass} border-l-4`} style={{ borderLeftColor: 'var(--vermilion)' }}>
-      <div className="flex items-start gap-3">
-        <div className="w-28 shrink-0">
-          <WallDrawing gym={card.gym} wallIds={[card.wallId]} inks={{ [card.wallId]: inkOf(card.taker, false) }} outline={[card.wallId]} height={72} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="text-[15px] font-bold">
-            {card.taker.name} took {card.pieceName} from you
-          </p>
-          <p className={quiet}>
-            {age(card.at, now)}. {card.note}
-          </p>
-        </div>
+    <article data-feed-card="raid" className={`${cardClass} pb-3.5`}>
+      <Header avatar={<Avatar name={card.taker.name} you={false} />} name={card.taker.name} meta={`${gymName(card.gym)} · ${age(card.at, now)}`} />
+      <h3 className={title}>Took {card.pieceName} from you</h3>
+      {card.note && <p className="px-4 pt-1 text-[13px] text-ink-vermilion-text">{card.note}</p>}
+      <div className="pt-3">
+        <WallDrawing gym={card.gym} wallIds={[card.wallId]} inks={{ [card.wallId]: inkOf(card.taker, false) }} outline={[card.wallId]} height={120} />
       </div>
       <a
         href={href}
@@ -31,7 +24,7 @@ export function RaidCard({ card, now, go }: CardProps<RaidCardData> & { go: (hre
           e.preventDefault();
           go(href);
         }}
-        className="vekt-press inline-flex min-h-11 items-center self-start rounded-xl bg-indigo px-4 text-[14px] font-bold text-white"
+        className="vekt-cta mx-4 mt-3.5 self-start text-[15px]"
       >
         Take it back
       </a>

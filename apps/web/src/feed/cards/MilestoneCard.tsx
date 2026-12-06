@@ -4,7 +4,7 @@ import type { MilestoneCard as MilestoneCardData } from '@vekt/shared';
 import { useState } from 'react';
 import { reactFeed } from '../api';
 import { feedKey } from '../useFeed';
-import { age, card as cardClass, inkOf, num, patchCard, quiet, type CardProps } from './parts';
+import { Avatar, Header, age, card as cardClass, num, patchCard, pill, quiet, title, type CardProps } from './parts';
 
 export function milestoneTitle(card: MilestoneCardData, you: boolean): string {
   const name = you ? 'You' : card.person.name;
@@ -35,30 +35,22 @@ export function MilestoneCard({ card, view, now, meId }: CardProps<MilestoneCard
   }
 
   return (
-    <article data-feed-card="milestone" className={`${cardClass} items-center text-center`}>
-      <span className="flex size-14 items-center justify-center rounded-full" style={{ background: inkOf(card.person, you) }} aria-hidden="true">
-        <span className={`${num} text-[18px] font-black text-white`}>{card.kind === 'promotion' ? '↑' : card.value}</span>
-      </span>
-      <div className="flex flex-col gap-0.5">
-        <p className="text-[17px] font-bold">{milestoneTitle(card, you)}</p>
-        <p className={quiet}>
-          {card.detail} {age(card.at, now)}.
-        </p>
-      </div>
-      {!you && (
-        <button
-          type="button"
-          aria-pressed={card.mine}
-          data-congratulate
-          onClick={() => void toggle()}
-          className={`vekt-press min-h-11 rounded-full border px-5 text-[14px] font-bold ${card.mine ? 'border-indigo bg-indigo/10 text-yours' : 'border-hair-strong'}`}
-        >
-          Congratulate
-        </button>
+    <article data-feed-card="milestone" className={`${cardClass} pb-3.5`}>
+      <Header avatar={<Avatar name={card.person.name} you={you} />} name={you ? 'You' : card.person.name} meta={age(card.at, now)} />
+      <h3 className={title}>{milestoneTitle(card, you)}</h3>
+      <p className={`${quiet} px-4 pt-1`}>{card.detail}</p>
+      {(!you || card.congrats > 0) && (
+        <div className="flex items-center gap-3 px-4 pt-3">
+          {!you && (
+            <button type="button" aria-pressed={card.mine} data-congratulate onClick={() => void toggle()} className={`${pill} ${card.mine ? 'text-yours' : 'text-fg'}`}>
+              {card.mine ? 'Congratulated' : 'Congratulate'}
+            </button>
+          )}
+          {card.congrats > 0 && <p className={`${quiet} ${num}`}>{countLine(card.congrats)}</p>}
+        </div>
       )}
-      {card.congrats > 0 && <p className={`${num} text-[12px] text-fg-muted`}>{countLine(card.congrats)}</p>}
       {error && (
-        <p role="alert" className="text-[14px] font-medium">
+        <p role="alert" className="px-4 pt-2 text-[13px]">
           Could not congratulate. Try again.
         </p>
       )}

@@ -1,5 +1,5 @@
-// The gym's floor plate and every wall in the iso view, framed on the walls a card is about. Walls in `inks`
-// fill in that ink; walls in `outline` get a solid edge. Theme tokens only, so Light and Dark both read.
+// The gym's floor plate and every wall in the iso view, framed on the walls a card is about, edge to edge on the tile
+// (Strava pass). Walls in `inks` fill in that ink; walls in `outline` get a solid edge. Theme tokens only, so Light and Dark both read.
 import { useQuery } from '@tanstack/react-query';
 import type { GymPayload, GymSlug } from '@vekt/shared';
 import { openingAngle } from '../map/camera';
@@ -18,7 +18,7 @@ type Props = {
 
 export function WallDrawing({ gym, wallIds, inks, outline = [], whole = false, height = 150 }: Props) {
   const payload = useQuery({ queryKey: ['gym', gym], queryFn: () => fetchGym(gym), retry: 1 });
-  if (!payload.data) return <div className="rounded-lg bg-tile" style={{ height }} aria-hidden="true" />;
+  if (!payload.data) return <div className="bg-tile" style={{ height }} aria-hidden="true" />;
 
   const angle = openingAngle(gym);
   const proj = project({ angle });
@@ -28,7 +28,7 @@ export function WallDrawing({ gym, wallIds, inks, outline = [], whole = false, h
   const plateQ = [proj(plate.x0, plate.y0, 0), proj(plate.x1, plate.y0, 0), proj(plate.x1, plate.y1, 0), proj(plate.x0, plate.y1, 0)];
   const picked = new Set(wallIds);
   const framePts = whole ? plateQ : placed.filter((p) => picked.has(p.wall.id)).flatMap((p) => faces(p).flatMap((f) => f.pts));
-  if (framePts.length === 0) return <div className="rounded-lg bg-tile" style={{ height }} aria-hidden="true" />;
+  if (framePts.length === 0) return <div className="bg-tile" style={{ height }} aria-hidden="true" />;
 
   const xs = framePts.map((p) => p[0]);
   const ys = framePts.map((p) => p[1]);
@@ -39,8 +39,8 @@ export function WallDrawing({ gym, wallIds, inks, outline = [], whole = false, h
   const order = [...placed].sort((a, b) => a.wall.prism.depth - b.wall.prism.depth);
 
   return (
-    <svg viewBox={viewBox} className="block w-full overflow-hidden rounded-lg" style={{ height }} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <polygon points={plateQ.map(([x, y]) => `${x},${y}`).join(' ')} fill="var(--bg)" stroke="var(--hair-strong)" strokeWidth={0.6} />
+    <svg viewBox={viewBox} className="block w-full overflow-hidden bg-tile" style={{ height }} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <polygon points={plateQ.map(([x, y]) => `${x},${y}`).join(' ')} fill="var(--bg)" />
       {order.map((p) => {
         const ink = inks[p.wall.id];
         const marked = outline.includes(p.wall.id);
@@ -51,11 +51,10 @@ export function WallDrawing({ gym, wallIds, inks, outline = [], whole = false, h
               <polygon
                 key={i}
                 points={f.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}
-                fill={ink ?? (f.cap ? 'var(--tile)' : 'var(--paper)')}
+                fill={ink ?? (f.cap ? 'var(--hair)' : 'var(--hair-strong)')}
                 fillOpacity={ink && !f.cap ? 0.6 + 0.4 * f.shade : 1}
-                stroke="var(--fg)"
-                strokeOpacity={marked ? 1 : 0.75}
-                strokeWidth={marked ? 1.4 : 0.7}
+                stroke={marked ? 'var(--fg)' : 'var(--bg)'}
+                strokeWidth={marked ? 1.4 : 0.9}
                 strokeLinejoin="round"
               />
             ))}

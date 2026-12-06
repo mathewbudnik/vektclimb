@@ -1,8 +1,9 @@
 // Climbed together: two or more climbers whose sessions overlapped share one card, each one's pieces in their ink.
+// Each climber's row carries Respect for their own session.
 import type { TogetherCard as TogetherCardData } from '@vekt/shared';
-import { Reactions } from '../Reactions';
+import { RespectButton, feedRespectCache } from '../Respect';
 import { WallDrawing } from '../WallDrawing';
-import { age, card as cardClass, gymName, inkOf, list, num, quiet, type CardProps } from './parts';
+import { Avatar, Header, age, card as cardClass, gymName, inkOf, list, num, quiet, title, type CardProps } from './parts';
 
 const SHOWN_NAMES = 3;
 
@@ -23,48 +24,47 @@ export function TogetherCard({ card, view, now, meId }: CardProps<TogetherCardDa
   const inks: Record<string, string> = {};
   for (const p of card.people) for (const w of p.piecesTaken) inks[w] = inkOf(p.person, isYou(p.person.userId));
   const taken = Object.keys(inks);
+  const cache = feedRespectCache(view);
 
   return (
     <article data-feed-card="together" className={cardClass}>
-      <div className="flex items-center gap-2.5">
-        <span className="flex shrink-0 -space-x-2" aria-hidden="true">
-          {rows.slice(0, SHOWN_NAMES).map((p) => (
-            <span key={p.person.userId} className="size-9 rounded-full border-2 border-tile" style={{ background: inkOf(p.person, isYou(p.person.userId)) }} />
-          ))}
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-[15px] font-bold">{togetherNames(others.map((p) => p.person.name), youThere)}</span>
-          <span className={quiet}>
-            {gymName(card.gym)}, {age(card.at, now)}
+      <Header
+        avatar={
+          <span className="flex shrink-0 -space-x-3">
+            {rows.slice(0, SHOWN_NAMES).map((p) => (
+              <span key={p.person.userId} className="rounded-full ring-2 ring-bg">
+                <Avatar name={p.person.name} you={isYou(p.person.userId)} />
+              </span>
+            ))}
           </span>
+        }
+        name={togetherNames(others.map((p) => p.person.name), youThere)}
+        meta={`${gymName(card.gym)} · ${age(card.at, now)}`}
+      />
+      <h3 className={title}>{card.pieceNames.length > 0 ? `Took ${list(card.pieceNames)} between ${youThere ? 'you' : 'them'}` : 'Climbed together'}</h3>
+      {taken.length > 0 && (
+        <div className="pt-3">
+          <WallDrawing gym={card.gym} wallIds={taken} inks={inks} />
         </div>
-      </div>
-      <WallDrawing gym={card.gym} wallIds={taken} inks={inks} whole={taken.length === 0} height={taken.length === 0 ? 120 : 150} />
-      {card.pieceNames.length > 0 && (
-        <p className="text-[15px] font-semibold">
-          Took {list(card.pieceNames)} between {youThere ? 'you' : 'them'}
-        </p>
       )}
-      <dl className="flex flex-col divide-y divide-hair text-[14px]">
+      <ul className="mt-2 flex flex-col">
         {rows.map((p) => {
           const you = isYou(p.person.userId);
           return (
-            <div key={p.person.userId} className="flex flex-col py-1.5">
-              <div className="flex min-h-9 items-center gap-2">
-                <span className="size-2.5 shrink-0 rounded-full" style={{ background: inkOf(p.person, you) }} aria-hidden="true" />
-                <dt className="min-w-0 flex-1 truncate font-semibold">{you ? 'You' : p.person.name}</dt>
-                <dd className={`${num} w-16 text-fg-muted`}>{plural(p.sends, 'send')}</dd>
-                <dd className={`${num} w-10 font-bold`}>{p.hardest ?? '–'}</dd>
-                <dd className={`${num} w-16 text-right text-fg-muted`}>{plural(p.piecesTaken.length, 'piece')}</dd>
+            <li key={p.person.userId} className="flex min-h-14 items-center gap-3 border-t border-hair px-4 first:border-t-0">
+              <Avatar name={p.person.name} you={you} size={32} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-[15px] font-semibold">{you ? 'You' : p.person.name}</span>
+                <span className={`${quiet} ${num}`}>
+                  {plural(p.sends, 'send')} · {p.hardest ?? '–'} · {plural(p.piecesTaken.length, 'piece')}
+                </span>
               </div>
-              {/* Reactions go to each climber's own session (spec, Cards). */}
-              <dd className="pl-4.5">
-                <Reactions sessionId={p.sessionId} name={you ? 'you' : p.person.name} tally={p.reactions} own={you} view={view} compact />
-              </dd>
-            </div>
+              {/* Respect goes to each climber's own session (spec, Cards). */}
+              <RespectButton sessionId={p.sessionId} tally={p.reactions} own={you} name={you ? 'you' : p.person.name} cache={cache} />
+            </li>
           );
         })}
-      </dl>
+      </ul>
     </article>
   );
 }

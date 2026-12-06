@@ -1,12 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { FeedPerson, FeedResponse, SessionCard as SessionCardData, TogetherCard as TogetherCardData } from '@vekt/shared';
+import { QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
+import type { FeedPerson, FeedResponse, SessionCard as SessionCardData, SessionDetail, TogetherCard as TogetherCardData } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedList } from '../screens/Feed';
-import { SessionCard } from './cards/SessionCard';
+import { PRIVATE_NOTE, SessionCard, shareTitle } from './cards/SessionCard';
 import { TogetherCard } from './cards/TogetherCard';
 import { feedKey } from './useFeed';
+import { feedRespectCache, sessionRespectCache, socialLine, toggleRespect } from './Respect';
+import { shareSession } from './share';
 
 const NOW = Date.UTC(2026, 11, 4, 20);
 
@@ -50,6 +52,7 @@ const session = (over: Partial<SessionCardData> = {}): SessionCardData => ({
   moreGrades: 0,
   faNames: [],
   reactions: { counts: { SEND: 1, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] },
+  comments: 0,
   ...over,
 });
 
@@ -63,34 +66,143 @@ function render(node: ReactNode, seed?: { view: 'following' | 'crew' | 'gym'; da
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
+const go = () => {};
+const card = (c: SessionCardData) => render(<SessionCard card={c} view="following" now={NOW} go={go} />);
+
 describe('SessionCard', () => {
-  it('says what was taken, then the stats and the grade chips hardest first', () => {
-    const html = render(<SessionCard card={session()} view="following" now={NOW} />);
-    const t = text(html);
-    expect(t).toContain('Took Comp Wall 15');
-    expect(t).toContain('Sends');
-    expect(t).toContain('Hardest');
-    expect(t).toContain('Flashes');
-    const chips = [...html.matchAll(/data-grade-chip="([^"]+)"/g)].map((m) => m[1]);
-    expect(chips).toEqual(['V5', 'V4', 'V3']);
+  it('titles a session with what was taken, then the stats', () => {
+    const t = text(card(session({ pieceNames: ['Comp Wall 15', 'Geo 20'] })));
+    expect(t).toContain('Took Comp Wall 15 and Geo 20');
+    for (const label of ['Sends', 'Hardest', 'Flashes']) expect(t).toContain(label);
+  });
+
+  it('titles a session with nothing taken by its gym-local weekday', () => {
+    const t = text(card(session({ piecesTaken: [], pieceNames: [] })));
+    expect(t).toContain('Friday session'); // 2026-12-04
+    expect(t).not.toContain('Took');
+  });
+
+  it('shows grades as hold-colour dots and text, hardest first, with no chip border', () => {
+    const html = card(session());
+    expect([...html.matchAll(/data-grade="([^"]+)"/g)].map((m) => m[1])).toEqual(['V5', 'V4', 'V3']);
+    for (const m of html.matchAll(/<span[^>]*data-grade-chip[^>]*>/g)) expect(m[0]).not.toMatch(/border/);
+    expect(html).toContain('background:#FC28FC'); // Pink
   });
 
   it('counts the grades past eight as "+n"', () => {
-    const t = text(render(<SessionCard card={session({ moreGrades: 3 })} view="following" now={NOW} />));
-    expect(t).toContain('+3');
+    expect(text(card(session({ moreGrades: 3 })))).toContain('+3');
   });
 
-  it('marks your own private session "Private" and shows no reactions', () => {
-    const html = render(<SessionCard card={session({ own: true, private: true, person: person({ followable: false, following: false }) })} view="following" now={NOW} />);
+  it('links the card body to its session page', () => {
+    expect(card(session())).toContain('href="/session/u-lena%3Asst%3A2026-12-04"');
+  });
+
+  it('counts respect across every kind, with the comments after it', () => {
+    const reactions = { counts: { SEND: 1, BURL: 2, CLEAN: 0, RESPECT: 1 }, mine: [] };
+    expect(text(card(session({ reactions, comments: 2 })))).toContain('4 gave respect · 2 comments');
+    expect(text(card(session({ reactions, comments: 1 })))).toContain('4 gave respect · 1 comment');
+    const none = card(session({ reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] } }));
+    expect(none).not.toContain('data-social-line');
+  });
+
+  it("fills Respect in the accent when it's yours, with Comment and Share beside it", () => {
+    const off = card(session());
+    expect(off).toMatch(/data-respect="u-lena:sst:2026-12-04"[^>]*aria-pressed="false"/);
+    const on = card(session({ reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 1 }, mine: ['RESPECT'] } }));
+    expect(on).toMatch(/data-respect="u-lena:sst:2026-12-04"[^>]*aria-pressed="true"[^>]*text-yours/);
+    expect(on).toContain('aria-label="Comment"');
+    expect(on).toContain('aria-label="Share"');
+  });
+
+  it("can't respect your own session, but shows its line", () => {
+    const html = card(session({ own: true, person: person({ followable: false, following: false }) }));
+    expect(html).toMatch(/data-respect="[^"]+"[^>]*disabled=""/);
+    expect(text(html)).toContain('1 gave respect');
+    expect(text(html)).toContain('You');
+  });
+
+  it('marks your own private session "Private" with the note instead of Respect', () => {
+    const html = card(session({ own: true, private: true, person: person({ followable: false, following: false }) }));
     expect(text(html)).toContain('Private');
-    expect(html).not.toContain('data-reaction=');
-    expect(text(html)).not.toContain('No reactions yet');
+    expect(text(html)).toContain(PRIVATE_NOTE);
+    expect(html).not.toContain('data-respect=');
   });
 
-  it('shows your own public post a tally instead of buttons', () => {
-    const html = render(<SessionCard card={session({ own: true })} view="following" now={NOW} />);
-    expect(html).not.toContain('data-reaction=');
-    expect(text(html)).toContain('Send 1');
+  it("titles the share sheet with whose session it is and where", () => {
+    expect(shareTitle(session())).toBe("Lena's session at Silver Street");
+    expect(shareTitle(session({ own: true }))).toBe('Your session at Silver Street');
+  });
+});
+
+describe('Respect', () => {
+  const pageWith = (c: SessionCardData): InfiniteData<FeedResponse> => ({ pages: [response({ cards: [c] })], pageParams: [null] });
+  const cardIn = (qc: QueryClient) => (qc.getQueryData<InfiniteData<FeedResponse>>(feedKey('following'))!.pages[0]!.cards[0] as SessionCardData).reactions;
+
+  it('says nothing with no respect and no comments', () => {
+    expect(socialLine(0, 0)).toBeNull();
+    expect(socialLine(0, 3)).toBe('3 comments');
+    expect(socialLine(2, 0)).toBe('2 gave respect');
+  });
+
+  it('toggles RESPECT at once and sends it', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const qc = new QueryClient();
+    qc.setQueryData(feedKey('following'), pageWith(session()));
+    expect(await toggleRespect(qc, feedRespectCache('following'), 'u-lena:sst:2026-12-04')).toBe(true);
+    expect(cardIn(qc)).toEqual({ counts: { SEND: 1, BURL: 0, CLEAN: 0, RESPECT: 1 }, mine: ['RESPECT'] });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/feed/reactions');
+    expect(JSON.parse(String(init!.body))).toEqual({ targetType: 'session', targetId: 'u-lena:sst:2026-12-04', kind: 'RESPECT' });
+    // A second tap takes it back.
+    await toggleRespect(qc, feedRespectCache('following'), 'u-lena:sst:2026-12-04');
+    expect(cardIn(qc)).toEqual({ counts: { SEND: 1, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] });
+  });
+
+  it('rolls back when the server refuses', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"nope"}', { status: 500 })));
+    const qc = new QueryClient();
+    qc.setQueryData(feedKey('following'), pageWith(session()));
+    expect(await toggleRespect(qc, feedRespectCache('following'), 'u-lena:sst:2026-12-04')).toBe(false);
+    expect(cardIn(qc)).toEqual(session().reactions);
+  });
+
+  it("patches a session page's detail under ['session', id]", () => {
+    const cache = sessionRespectCache('x');
+    expect(cache.key).toEqual(['session', 'x']);
+    const detail = { reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] } } as unknown as SessionDetail;
+    const flip = (t: SessionDetail['reactions']) => ({ ...t, mine: ['RESPECT' as const] });
+    expect((cache.apply(detail, 'x', flip) as SessionDetail).reactions.mine).toEqual(['RESPECT']);
+  });
+});
+
+describe('shareSession', () => {
+  const args = { title: "Lena's session at Silver Street", url: 'https://vekt.test/session/x' };
+
+  it('uses the share sheet where there is one', async () => {
+    const share = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { share });
+    expect(await shareSession(args)).toBe('shared');
+    expect(share).toHaveBeenCalledWith(args);
+  });
+
+  it('a closed share sheet is quietly failed', async () => {
+    vi.stubGlobal('navigator', { share: vi.fn(async () => Promise.reject(new DOMException('cancel', 'AbortError'))) });
+    expect(await shareSession(args)).toBe('failed');
+  });
+
+  it('copies the link where there is no share sheet', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    expect(await shareSession(args)).toBe('copied');
+    expect(writeText).toHaveBeenCalledWith(args.url);
+  });
+
+  it('fails when neither works', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('blocked'))) } });
+    expect(await shareSession(args)).toBe('failed');
+    vi.stubGlobal('navigator', {});
+    expect(await shareSession(args)).toBe('failed');
   });
 });
 
@@ -118,7 +230,7 @@ describe('FeedList', () => {
 
 describe('TogetherCard', () => {
   const tally = (send: number, mine: ('SEND' | 'BURL' | 'CLEAN' | 'RESPECT')[] = []) => ({ counts: { SEND: send, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine });
-  const card: TogetherCardData = {
+  const tcard: TogetherCardData = {
     id: 'together:sst:2026-12-04:a,b',
     type: 'together',
     at: NOW - 3_600_000,
@@ -133,11 +245,10 @@ describe('TogetherCard', () => {
     pieceNames: [],
   };
 
-  it("gives another climber's row reaction buttons on their session, and your row a tally", () => {
-    const html = render(<TogetherCard card={card} view="following" now={NOW} meId="me" />);
-    const buttons = [...html.matchAll(/data-reaction-target="([^"]+)"/g)].map((m) => m[1]);
-    expect(new Set(buttons)).toEqual(new Set(['u-lena:sst:2026-12-04']));
-    expect(html).toContain('data-reaction-tally="me:sst:2026-12-04"');
-    expect(text(html)).toContain('Send 2');
+  it("gives another climber's row a Respect button on their session, and your row only its count", () => {
+    const html = render(<TogetherCard card={tcard} view="following" now={NOW} meId="me" />);
+    expect(html).toMatch(/data-respect="u-lena:sst:2026-12-04"[^>]*aria-pressed="false"/);
+    expect(html).toMatch(/data-respect="me:sst:2026-12-04"[^>]*disabled=""/);
+    expect(html).toContain('Respect on your session: 2');
   });
 });

@@ -1,13 +1,15 @@
-// A session post, wall first (spec call 2): who, the walls they took drawn in their ink, "Took …", three stats,
-// grade chips in hold colours, FA lines, then reactions. A ⋯ menu keeps your own session private, or unfollows.
+// A session post (spec 2026-12-06-sessions-feed, call 2): who and where, the title ("Took …" or "Wednesday session"),
+// three stats, the walls taken in the climber's ink, grades with hold-colour dots, then Respect, Comment and Share.
+// Tapping the title, stats, drawing or grades opens the session page. A ⋯ menu keeps your own session private, or unfollows.
 import { useQueryClient } from '@tanstack/react-query';
 import type { SessionCard as SessionCardData } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '../../design/icons';
+import { RemixIcon } from '../../design/remixIcons';
 import { setSessionPrivate, unfollow } from '../api';
-import { Reactions } from '../Reactions';
+import { RespectBar, feedRespectCache } from '../Respect';
+import { sessionPath, shareSession } from '../share';
 import { WallDrawing } from '../WallDrawing';
-import { FollowButton, Stats, Who, card as cardClass, inkOf, list, num, quiet, type CardProps } from './parts';
+import { FollowButton, Stats, Who, card as cardClass, gymName, inkOf, list, num, quiet, title, weekday, type CardProps } from './parts';
 
 /** Plastic's hold colours, as `holdName` names them (packages/shared/src/holdName.ts). Hold data, not theme. */
 const HOLD_HEX: Record<string, string> = {
@@ -25,14 +27,23 @@ const HOLD_HEX: Record<string, string> = {
 
 export const PRIVATE_NOTE = 'Hidden from the feed. Walls you take still show your name.';
 
-function Chips({ grades, more }: { grades: SessionCardData['grades']; more: number }) {
+/** "Took Comp Wall 15 and Geo 20" when pieces were taken, else "Wednesday session" from the gym-local day. */
+export const sessionTitle = (card: Pick<SessionCardData, 'pieceNames' | 'day'>): string =>
+  card.pieceNames.length > 0 ? `Took ${list(card.pieceNames)}` : `${weekday(card.day)} session`;
+
+/** The share sheet's title: "Lena's session at Silver Street", or "Your session at …". */
+export const shareTitle = (card: Pick<SessionCardData, 'own' | 'person' | 'gym'>): string =>
+  `${card.own ? 'Your' : `${card.person.name}'s`} session at ${gymName(card.gym)}`;
+
+/** Grades as plain text, each with a dot in its hold colour (no chips). */
+function Grades({ grades, more }: { grades: SessionCardData['grades']; more: number }) {
   if (grades.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 pb-0.5 text-[13px]">
       {grades.map((g, i) => (
-        <span key={i} data-grade-chip={g.grade} className={`${num} inline-flex items-center gap-1 rounded-md border border-hair-strong px-1.5 py-0.5 text-[12px] font-bold`}>
+        <span key={i} data-grade-chip={g.grade} data-grade={g.grade} className={`${num} inline-flex items-center gap-1`}>
           <span
-            className="size-2.5 rounded-full border border-fg/30"
+            className="size-2 rounded-full ring-1 ring-fg/15"
             style={{ background: (g.hold && HOLD_HEX[g.hold]) || 'transparent' }}
             aria-hidden="true"
           />
@@ -40,7 +51,7 @@ function Chips({ grades, more }: { grades: SessionCardData['grades']; more: numb
           {g.hold && <span className="sr-only">, {g.hold.toLowerCase()}</span>}
         </span>
       ))}
-      {more > 0 && <span className={`${num} inline-flex items-center px-1 text-[12px] font-bold text-fg-muted`}>+{more}</span>}
+      {more > 0 && <span className={`${num} text-fg-muted`}>+{more}</span>}
     </div>
   );
 }
@@ -101,10 +112,10 @@ function PostMenu({ card }: { card: SessionCardData }) {
         onClick={() => setOpen((v) => !v)}
         className="vekt-press -mr-2 grid size-11 place-items-center rounded-full text-fg-muted hover:text-fg"
       >
-        <Icon name="dotsThree" className="size-6" />
+        <RemixIcon className="size-6" name="dotsThree" />
       </button>
       {open && (
-        <div role="menu" className="absolute top-full right-0 z-10 flex w-64 flex-col rounded-xl border border-hair-strong bg-bg p-1 shadow-lg">
+        <div role="menu" className="absolute top-full right-0 z-10 flex w-64 flex-col rounded-2xl bg-bg p-1 shadow-lg ring-1 ring-hair">
           <button
             type="button"
             role="menuitem"
@@ -116,7 +127,7 @@ function PostMenu({ card }: { card: SessionCardData }) {
             {card.own && !card.private && <span className={quiet}>{PRIVATE_NOTE}</span>}
           </button>
           {error && (
-            <p role="alert" className="px-3 pb-2 text-[13px] font-medium">
+            <p role="alert" className="px-3 pb-2 text-[13px]">
               Could not save. Try again.
             </p>
           )}
@@ -126,37 +137,70 @@ function PostMenu({ card }: { card: SessionCardData }) {
   );
 }
 
-export function SessionCard({ card, view, now }: CardProps<SessionCardData>) {
+export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> & { go: (href: string) => void }) {
+  const [status, setStatus] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const ink = inkOf(card.person, card.own);
   const inks = Object.fromEntries(card.piecesTaken.map((w) => [w, ink]));
+  const href = sessionPath(card.id);
   const right = (
     <>
       {!card.own && <FollowButton person={card.person} />}
       <PostMenu card={card} />
     </>
   );
+
+  async function share() {
+    const result = await shareSession({ title: shareTitle(card), url: `${location.origin}${href}` });
+    if (result !== 'copied') return;
+    setStatus('Link copied');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setStatus(''), 2000);
+  }
+
   return (
-    <article data-feed-card="session" data-private={card.private || undefined} className={`${cardClass} ${card.private ? 'opacity-90' : ''}`}>
-      <Who
-        person={card.person}
-        you={card.own}
-        gym={card.gym}
-        at={card.at}
-        now={now}
-        extra={card.private ? <span className="text-[12px] font-semibold text-fg-muted">Private</span> : undefined}
-        right={right}
-      />
-      {/* With nothing taken the whole gym stands in, so a post still leads with its wall. */}
-      <WallDrawing gym={card.gym} wallIds={card.piecesTaken} inks={inks} whole={card.piecesTaken.length === 0} height={card.piecesTaken.length === 0 ? 120 : 150} />
-      {card.pieceNames.length > 0 && <p className="text-[15px] font-semibold">Took {list(card.pieceNames)}</p>}
-      <Stats items={[['Sends', card.sends], ['Hardest', card.hardest ?? '–'], ['Flashes', card.flashes]]} />
-      <Chips grades={card.grades} more={card.moreGrades} />
-      {card.faNames.map((fa) => (
-        <p key={`${fa.wall}:${fa.name}`} className="text-[14px]">
-          Named the FA on {fa.wall}: “{fa.name}”
-        </p>
-      ))}
-      {card.private ? <p className={quiet}>{PRIVATE_NOTE}</p> : <Reactions sessionId={card.id} name={card.person.name} tally={card.reactions} own={card.own} view={view} />}
+    <article data-feed-card="session" data-private={card.private || undefined} className={cardClass}>
+      <Who person={card.person} you={card.own} gym={card.gym} at={card.at} now={now} extra={card.private ? ' · Private' : undefined} right={right} />
+      <a
+        href={href}
+        data-session-link={card.id}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          go(href);
+        }}
+        className="flex flex-col text-fg"
+      >
+        <h3 className={title}>{sessionTitle(card)}</h3>
+        <Stats items={[['Sends', card.sends], ['Hardest', card.hardest ?? '–'], ['Flashes', card.flashes]]} />
+        {card.piecesTaken.length > 0 && <WallDrawing gym={card.gym} wallIds={card.piecesTaken} inks={inks} />}
+        <div className={card.piecesTaken.length > 0 ? 'pt-2.5' : ''}>
+          <Grades grades={card.grades} more={card.moreGrades} />
+        </div>
+        {card.faNames.map((fa) => (
+          <span key={`${fa.wall}:${fa.name}`} className="px-4 pt-1.5 text-[13px]">
+            Named the FA on {fa.wall}: “{fa.name}”
+          </span>
+        ))}
+      </a>
+      {card.private ? (
+        <p className={`${quiet} px-4 pt-2.5 pb-3.5`}>{PRIVATE_NOTE}</p>
+      ) : (
+        <RespectBar
+          sessionId={card.id}
+          tally={card.reactions}
+          own={card.own}
+          name={card.person.name}
+          comments={card.comments}
+          cache={feedRespectCache(view)}
+          onComment={() => go(href)}
+          onShare={() => void share()}
+        />
+      )}
+      <p role="status" className={status ? `${quiet} px-4 pb-2.5` : 'sr-only'}>
+        {status}
+      </p>
     </article>
   );
 }
