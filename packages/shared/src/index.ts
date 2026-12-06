@@ -6,6 +6,7 @@ export * from './gyms';
 export * from './holdName';
 export * from './inks';
 export * from './level';
+export * from './progress';
 export * from './scout';
 export * from './styles';
 export * from './tags';
