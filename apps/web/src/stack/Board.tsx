@@ -1,245 +1,240 @@
-// The league board, modelled on Duolingo's Leagues tab (header, rule line, ranked rows, promotion and
-// demotion zones, your row highlighted) with Strava's This week / Last week switch and pinned row.
-import { divisionMeta, type GradeBadge, type LeagueBoard, type LeagueRow } from '@vekt/shared';
-import { countdown } from '@vekt/engine';
+// The league board in the Strava pass: plain header, label-over-number stats, a goal line, underline
+// week tabs and plain ranked rows. Stats and goal belong to the focused floor's this-week board
+// (`current`); the list is the chosen week's board.
+import { type LeagueBoard, type LeagueRow, gymInfo } from '@vekt/shared';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
-import { DivisionCrest } from './DivisionCrest';
-import { MaterialCard } from './DivisionCard';
-import { materialOf, tagClip } from './divisionMaterial';
+import { useGym } from '../gym/GymContext';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
-import { zoneOf } from './model';
+import { DivisionCrest } from './DivisionCrest';
+import { goalLine, ordinal, reachToNext, zoneOf, type Reach } from './model';
 
 type Props = {
+  /** The chosen week: the list's rows. */
   board: LeagueBoard;
+  /** The focused floor, this week: header, stats and goal. */
+  current: LeagueBoard;
   week: 'this' | 'last';
   onWeek: (w: 'this' | 'last') => void;
   meId: string | null;
   signedOut: boolean;
   /** When the board was loaded, if the last refresh failed. */
   offlineSince: number | null;
-  /** Phones: opens the floor stack in a sheet from the league card. */
-  onLadder?: () => void;
+  /** The header crest: opens the all-divisions sheet. */
+  onDivisions: () => void;
 };
 
-/** First, second and third wear the metals of the first three divisions. */
-const MEDAL = [materialOf(divisionMeta(2)), materialOf(divisionMeta(1)), materialOf(divisionMeta(0))];
+const H = 3_600_000;
+const DAY = 24 * H;
 const OUTCOME = { up: 'Up', stay: 'Stayed', down: 'Down' } as const;
 
-function Grade({ grade }: { grade: GradeBadge }) {
-  return (
-    <span className="flex items-baseline gap-2 text-[13px]">
-      <span data-grade title="Grade they send consistently" className="rounded-sm border border-hair-strong px-1.5 font-semibold tabular-nums">
-        {grade.consistent == null ? 'New' : `V${grade.consistent}`}
-      </span>
-      {grade.hardest != null && <span className="text-fg-muted">Hardest V{grade.hardest}</span>}
-    </span>
-  );
+/** "ends Thursday": the last day of the week, local. Under 6 hours left it is "ends tonight". */
+export function endsLine(endsAt: number, now: number): string {
+  if (endsAt - now < 6 * H) return 'ends tonight';
+  return `ends ${new Date(endsAt - 1).toLocaleDateString('en-US', { weekday: 'long' })}`;
 }
 
-function Row({ row, floor, me, week }: { row: LeagueRow; floor: number; me: boolean; week: 'this' | 'last' }) {
-  const nameFor = useNameFor();
-  const medal = row.rank <= 3 ? MEDAL[row.rank - 1] : undefined;
-  const badgeFloor = row.maxFloor ?? floor;
+/** The third stat: whole days left, then hours, then "Tonight". */
+export function daysLeftStat(msLeft: number): { label: string; value: string } {
+  if (msLeft >= DAY) return { label: 'Days left', value: String(Math.floor(msLeft / DAY)) };
+  if (msLeft < 6 * H) return { label: 'Ends', value: 'Tonight' };
+  return { label: 'Hours left', value: String(Math.ceil(msLeft / H)) };
+}
+
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((w) => w.charAt(0))
+    .join('')
+    .toUpperCase();
+}
+
+function Stat({ label, value, ...rest }: { label: string; value: string } & Record<`data-${string}`, boolean>) {
   return (
-    <div className="grid grid-cols-[2.25rem_1fr_auto] items-center gap-3 py-2.5">
-      <span className="grid size-8 place-items-center text-[15px] font-bold tabular-nums" aria-label={`Rank ${row.rank}`}>
-        {medal ? (
-          <span data-medal className="grid size-7 place-items-center text-[13px]" style={{ clipPath: tagClip(6), background: medal.face, color: medal.ink }}>
-            {row.rank}
-          </span>
-        ) : (
-          row.rank
-        )}
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-2">
-          <DivisionCrest floor={badgeFloor} size={26} animated={false} />
-          <span className="truncate text-[16px] font-semibold">{me ? `${nameFor(row.userId, row.displayName)} (you)` : nameFor(row.userId, row.displayName)}</span>
-          {/* 44 px to tap, overhanging the name line so the row keeps its height. */}
-          {!me && <PersonMenu userId={row.userId} name={nameFor(row.userId, row.displayName)} className="-my-2.5 -ml-2.5" />}
-        </span>
-        <span className="flex flex-wrap items-baseline gap-x-3">
-          <Grade grade={row.grade} />
-          <span className="text-[13px] text-fg-muted tabular-nums">
-            {row.sends} {row.sends === 1 ? 'send' : 'sends'}
-          </span>
-        </span>
-      </span>
-      <span className="flex flex-col items-end">
-        <span className="text-[16px] font-bold tabular-nums">{row.veks} XP</span>
-        {week === 'last' && row.result && (
-          <span
-            data-outcome
-            className="text-[13px] font-semibold"
-            style={{ color: row.result === 'up' ? 'var(--ink-yours-text)' : row.result === 'down' ? 'var(--ink-vermilion-text)' : 'var(--fg-muted)' }}
-          >
-            {OUTCOME[row.result]}
-          </span>
-        )}
+    <div>
+      <span className="block text-[13px] text-fg-muted">{label}</span>
+      <span className="text-[22px] font-semibold tabular-nums" {...rest}>
+        {value}
       </span>
     </div>
   );
 }
 
-const EDGE = { up: 'var(--ink-cobalt)', down: 'var(--ink-vermilion)', safe: 'var(--hair-strong)' } as const;
-
-/** XP against first place, along the row's foot with a 45° cut end, in the zone's ink. */
-function XpBar({ share, color }: { share: number; color: string }) {
+function Row({ row, me, week, going, zone }: { row: LeagueRow; me: boolean; week: 'this' | 'last'; going: string; zone: string }) {
+  const nameFor = useNameFor();
+  const name = nameFor(row.userId, row.displayName);
+  const g = row.grade.consistent;
+  const sends = `${row.sends} ${row.sends === 1 ? 'send' : 'sends'}`;
   return (
-    <span data-xp-bar aria-hidden="true" className="absolute right-0 bottom-0 left-0 h-1 bg-hair">
-      <span className="block h-full" style={{ width: `${share * 100}%`, background: color, clipPath: 'polygon(0 0, calc(100% - 4px) 0, 100% 100%, 0 100%)' }} />
-    </span>
-  );
-}
-
-function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string }) {
-  const color = kind === 'up' ? 'var(--ink-yours-text)' : 'var(--ink-vermilion-text)';
-  return (
-    <li data-zone={kind} className="flex items-center gap-3 py-1.5 text-[13px] font-semibold" style={{ color }}>
-      <span aria-hidden="true" className="h-0.5 flex-1" style={{ background: kind === 'up' ? 'var(--ink-cobalt)' : 'var(--ink-vermilion)' }} />
-      <span>{children}</span>
-      <span aria-hidden="true" className="h-0.5 flex-1" style={{ background: kind === 'up' ? 'var(--ink-cobalt)' : 'var(--ink-vermilion)' }} />
+    <li
+      data-row={row.userId}
+      data-rank={row.rank}
+      data-me-row={me || undefined}
+      data-zone-of={zone}
+      data-going={going}
+      className={`grid grid-cols-[28px_36px_1fr_auto] items-center gap-3 border-t px-4 py-2.5 first:border-t-0 ${
+        me ? 'sticky top-0 bottom-0 z-10 border-t-transparent bg-[var(--yours-tint)]' : 'border-hair'
+      }`}
+    >
+      <span className={`text-center text-[15px] tabular-nums ${me ? 'text-yours' : 'text-fg-muted'}`} aria-label={`Rank ${row.rank}`}>
+        {row.rank}
+      </span>
+      <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-[13px] font-semibold ${me ? 'bg-indigo text-white' : 'bg-tile text-fg-muted'}`}>
+        {initials(name)}
+      </span>
+      <span className="min-w-0">
+        <span className="flex min-w-0 items-center gap-1">
+          <span className={`truncate text-[15px] font-semibold ${me ? 'text-yours' : ''}`}>{name}</span>
+          {/* 44 px to tap, overhanging the name line so the row keeps its height. */}
+          {!me && <PersonMenu userId={row.userId} name={name} className="-my-2.5 -ml-1" />}
+        </span>
+        <span className="block truncate text-[13px] text-fg-muted tabular-nums">{g == null ? sends : `V${g} · ${sends}`}</span>
+      </span>
+      <span className="text-right">
+        <span className="block text-[15px] font-semibold tabular-nums">{row.veks} XP</span>
+        {week === 'last' && row.result && (
+          <span data-outcome className="block text-[13px] text-fg-muted">
+            {OUTCOME[row.result]}
+          </span>
+        )}
+      </span>
     </li>
   );
 }
 
-/** The promote and drop rule in one line for the phone card: "Top 4 up to Platinum · bottom 3 down to Silver". */
-function shortRule(up: number, next: string | undefined, down: number, below: string | undefined): string {
-  const parts = [up > 0 && next ? `Top ${up} up to ${next}` : '', down > 0 && below ? `bottom ${down} down to ${below}` : ''].filter(Boolean);
-  const line = parts.join(' · ');
-  return line.charAt(0).toUpperCase() + line.slice(1);
+function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string }) {
+  return (
+    <li data-zone={kind} className={`border-t border-hair px-4 py-2 text-[13px] font-medium ${kind === 'up' ? 'text-yours' : ''}`} style={kind === 'down' ? { color: 'var(--ink-vermilion-text)' } : undefined}>
+      {children}
+    </li>
+  );
 }
 
-export function Board({ board, week, onWeek, meId, signedOut, offlineSince, onLadder }: Props) {
-  const nameFor = useNameFor();
-  const { floors, floor, rows, up, down, tierCounts } = board;
-  const meta = divisionMeta(floor);
-  const floorPop = tierCounts?.[floor];
-  const name = floors[floor] ?? meta.name;
+export function Board({ board, current, week, onWeek, meId, signedOut, offlineSince, onDivisions }: Props) {
+  const { slug } = useGym();
+  const { floors, floor, rows, up, down } = board;
+  const name = floors[floor] ?? 'Bronze';
   const next = floors[floor + 1];
   const below = floors[floor - 1];
   const n = rows.length;
-  const mineAt = rows.findIndex((r) => r.userId === meId);
-  const mine = mineAt >= 0 ? rows[mineAt] : undefined;
-  const ahead = mineAt > 0 ? rows[mineAt - 1] : undefined;
   const alone = n === 1;
-  const best = rows.reduce((m, r) => Math.max(m, r.veks), 0);
-  const left = Math.max(0, board.endsAt - Date.now());
-  const rule = week === 'this' && !alone ? shortRule(up, next, down, below) : '';
+  const mineHere = rows.find((r) => r.userId === meId);
+
+  const focusName = current.floors[current.floor] ?? name;
+  const now = Date.now();
+  const left = Math.max(0, current.endsAt - now);
+  const days = daysLeftStat(left);
+  const myCurrent = current.rows.find((r) => r.userId === meId);
+
+  // The goal only has numbers on your own floor. Elsewhere, or with no row, it is the rule.
+  let goal: ReturnType<typeof goalLine> | null = null;
+  if (!signedOut) {
+    const nextFloor = current.floors[current.floor + 1];
+    const reach: Reach = myCurrent
+      ? reachToNext(current, meId, current.floor, current.floors)
+      : nextFloor
+        ? { kind: 'rule', next: nextFloor, up: current.up }
+        : { kind: 'top' };
+    goal = goalLine(reach, current.up, myCurrent?.veks ?? 0);
+  }
 
   return (
-    <div className="flex flex-col gap-2 lg:gap-3" data-board>
-      {/* Phones: crest | name over days left | See the ladder, then the rule in one line. Desktop: crest | name over tagline | days left. */}
-      <MaterialCard data-league-card meta={meta} cut={10} v={6} pad={onLadder ? '8px 12px 12px' : '12px 16px 16px'}>
-        <div className="flex flex-col gap-1">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
-          <span className="row-span-2 flex">
-            <DivisionCrest floor={floor} size={onLadder ? 40 : 60} animated canvasFx />
-          </span>
-          <div className="min-w-0 lg:row-span-2">
-            <h2 className="truncate text-[22px] leading-tight font-bold lg:text-[26px]">{name}</h2>
-            <p className="mt-0.5 hidden text-[13px] tabular-nums lg:block" style={{ opacity: 0.82 }}>
-              {[meta.tagline, floorPop != null ? `${floorPop} here` : ''].filter(Boolean).join(' · ')}
-            </p>
-          </div>
-          {week === 'this' && (
-            <span
-              data-countdown
-              className="col-start-2 row-start-2 text-[14px] font-semibold tabular-nums lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:ml-auto"
-              style={{ opacity: 0.88 }}
-            >
-              {countdown(left)}
-            </span>
-          )}
-          {onLadder && (
-            <button type="button" data-see-ladder aria-haspopup="dialog" onClick={onLadder} className="vekt-press col-start-3 row-span-2 row-start-1 inline-flex min-h-11 items-center px-3.5 text-[14px] font-bold focus-visible:outline-offset-[-4px]" style={{ clipPath: tagClip(8), background: materialOf(meta).ink, color: meta.dark ? '#171326' : '#F4F3EE' }}>
-              See the ladder
-            </button>
-          )}
-        </div>
-        {onLadder && rule && (
-          <p data-rule-short className="text-[13px] font-medium lg:hidden">
-            {rule}
+    <div data-board>
+      <div className="flex items-center gap-3 px-4 pt-3.5 pb-1">
+        <button type="button" data-divisions-open aria-haspopup="dialog" aria-label="All divisions" onClick={onDivisions} className="vekt-press grid size-11 shrink-0 place-items-center">
+          <DivisionCrest floor={current.floor} size={44} animated={false} />
+        </button>
+        <div className="min-w-0">
+          <h2 className="truncate text-[22px] leading-tight font-semibold">{focusName} League</h2>
+          <p className="mt-0.5 truncate text-[14px] text-fg-muted">
+            {gymInfo(slug).name} · {endsLine(current.endsAt, now)}
           </p>
-        )}
         </div>
-      </MaterialCard>
-      {week === 'this' && up > 0 && next && !alone && (
-        <p data-rule className={`text-[15px] text-fg-muted ${onLadder ? 'hidden lg:block' : ''}`}>
-          Top {up} go up to {next}
-          {down > 0 && below ? `, bottom ${down} drop to ${below}` : ''}. Ties go to whoever got there first.
-        </p>
+      </div>
+
+      <div className="grid grid-cols-3 px-4 pt-4 pb-1.5">
+        {myCurrent ? (
+          <>
+            <Stat label="Your rank" value={ordinal(myCurrent.rank)} />
+            <Stat label="This week" value={`${myCurrent.veks} XP`} />
+          </>
+        ) : (
+          <Stat label="Climbers" value={String(current.rows.length)} />
+        )}
+        <Stat label={days.label} value={days.value} data-countdown />
+      </div>
+
+      {signedOut ? (
+        <div data-join className="px-4 pt-2.5 pb-4.5">
+          <p className="mb-3.5 text-[14px] text-fg-muted">Every send scores XP. Climb this week to join the {focusName} League.</p>
+          <Link to="/onboarding" className="vekt-cta w-full">
+            Sign in to join
+          </Link>
+        </div>
+      ) : (
+        goal && (
+          <div data-goal className="px-4 pt-2.5 pb-4.5">
+            <div className="flex justify-between gap-3 text-[14px]">
+              <span className="min-w-0 truncate font-semibold">{goal.lead}</span>
+              {goal.aside && <span className="shrink-0 truncate text-fg-muted">{goal.aside}</span>}
+            </div>
+            {goal.bar != null && (
+              <div className="mt-2 h-1 overflow-hidden rounded-sm bg-hair">
+                <div data-goal-bar className="h-full rounded-sm bg-indigo [:root[data-theme=dark]_&]:bg-yours" style={{ width: `${goal.bar * 100}%` }} />
+              </div>
+            )}
+          </div>
+        )
       )}
 
-      {/* A cut-corner switch: the frame is a hairline rim (outer clip) around the page colour (inner clip). */}
-      <div className="bg-hair-strong p-px" style={{ clipPath: tagClip(10) }}>
-      <div className="grid grid-cols-2 bg-bg p-0.5 text-[15px] font-semibold" role="group" aria-label="Week" style={{ clipPath: tagClip(9.5) }}>
+      <div aria-hidden="true" className="h-2 bg-tile" />
+
+      <div role="tablist" aria-label="Week" className="flex border-b border-hair">
         {(['this', 'last'] as const).map((w) => (
           <button
             key={w}
             type="button"
-            aria-pressed={week === w}
+            role="tab"
+            aria-selected={week === w}
             onClick={() => onWeek(w)}
-            className={`vekt-press min-h-10 focus-visible:outline-offset-[-4px] ${week === w ? 'bg-fg text-bg' : 'text-fg'}`}
-            style={week === w ? { clipPath: tagClip(8) } : undefined}
+            className={`vekt-press flex-1 border-b-2 pt-[13px] pb-[11px] text-[15px] ${week === w ? 'border-indigo font-semibold text-fg' : 'border-transparent font-medium text-fg-muted'}`}
           >
             {w === 'this' ? 'This week' : 'Last week'}
           </button>
         ))}
       </div>
+
+      <div className="flex flex-col gap-1 px-4 empty:hidden">
+        {offlineSince != null && (
+          <p data-offline className="pt-3 text-[13px] text-fg-muted">
+            Offline. Board from {new Date(offlineSince).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
+          </p>
+        )}
+        {week === 'this' && alone && mineHere && <p className="pt-3 text-[15px] text-fg-muted">Just you on {name} this week</p>}
+        {week === 'this' && mineHere && mineHere.veks === 0 && <p className="pt-3 text-[15px] text-fg-muted">Log a climb to get on the board</p>}
+        {n === 0 && <p className="pt-3 text-[15px] text-fg-muted">{week === 'last' ? `Nobody played ${name} last week` : `Nobody on ${name} yet this week`}</p>}
       </div>
 
-      {offlineSince != null && (
-        <p data-offline className="text-[13px] text-fg-muted">
-          Offline. Board from {new Date(offlineSince).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
-        </p>
-      )}
-      {signedOut && (
-        <p className="flex flex-wrap items-baseline gap-x-3 text-[15px]">
-          <span>Log a climb to join the league</span>
-          <Link to="/onboarding" className="vekt-press inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-            Sign in
-          </Link>
-        </p>
-      )}
-      {week === 'this' && alone && mine && <p className="text-[15px] text-fg-muted">Just you on {name} this week</p>}
-      {week === 'this' && mine && mine.veks === 0 && <p className="text-[15px] text-fg-muted">Log a climb to get on the board</p>}
-      {n === 0 && <p className="text-[15px] text-fg-muted">{week === 'last' ? `Nobody played ${name} last week` : `Nobody on ${name} yet this week`}</p>}
+      {n > 0 && <h3 className="px-4 pt-4 pb-1.5 text-[15px] font-semibold">{n === 1 ? '1 climber' : `${n} climbers`}</h3>}
 
-      <ol className="flex flex-col">
+      <ol>
         {rows.map((r) => {
-          const me = r.userId === meId;
           const zone = alone ? 'safe' : zoneOf(r.rank, n, up, down);
           // Last week's rows wear what happened; this week's, where they stand now.
           const going = week === 'last' ? (r.result === 'up' || r.result === 'down' ? r.result : 'safe') : zone;
-          const edge = EDGE[going];
           return (
             <Fragment key={r.userId}>
-              {!alone && down > 0 && r.rank === n - down + 1 && below && <ZoneLine kind="down">{`Bottom ${down} drop to ${below}`}</ZoneLine>}
-              <li
-                data-row={r.userId}
-                data-rank={r.rank}
-                data-me-row={me || undefined}
-                data-zone-of={zone}
-                data-going={going}
-                className={`border-l-4 ${me ? 'sticky top-0 bottom-0 z-10 -mx-3 bg-tile pr-3 pl-2' : `relative -ml-3 pl-2 ${best > 0 ? '' : 'border-b border-b-hair last:border-b-0'}`}`}
-                style={{ borderLeftColor: going === 'safe' ? (me ? 'var(--indigo)' : 'transparent') : edge }}
-              >
-                <Row row={r} floor={floor} me={me} week={week} />
-                {best > 0 && !alone && <XpBar share={r.veks / best} color={me && going === 'safe' ? 'var(--indigo)' : edge} />}
-                {me && week === 'this' && ahead && (
-                  <p data-pass className="-mt-1.5 pb-2 pl-12 text-[13px] text-fg-muted">
-                    {ahead.veks - r.veks + 1} XP to pass {nameFor(ahead.userId, ahead.displayName)}
-                  </p>
-                )}
-              </li>
-              {!alone && up > 0 && r.rank === up && next && r.rank < n && <ZoneLine kind="up">{`Top ${up} go up to ${next}`}</ZoneLine>}
+              {week === 'this' && n > 1 && down > 0 && below && r.rank === n - down + 1 && <ZoneLine kind="down">{`Bottom ${down} drop to ${below}`}</ZoneLine>}
+              <Row row={r} me={r.userId === meId} week={week} going={going} zone={zone} />
+              {week === 'this' && n > 1 && up > 0 && next && up < n && r.rank === up && <ZoneLine kind="up">{`Top ${up} move up to ${next}`}</ZoneLine>}
             </Fragment>
           );
         })}
       </ol>
+
+      {n > 1 && <p className="border-t border-hair px-4 py-3.5 text-[13px] text-fg-muted">Ties go to whoever got there first.</p>}
     </div>
   );
 }
