@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Listener = (payload: unknown) => void;
-const { plugin, listeners } = vi.hoisted(() => {
+const { plugin, listeners, proxy } = vi.hoisted(() => {
   const listeners = new Map<string, Listener[]>();
   const plugin = {
     checkPermissions: vi.fn(async () => ({ receive: 'prompt' as string })),
@@ -16,9 +16,14 @@ const { plugin, listeners } = vi.hoisted(() => {
       return { remove: async () => listeners.set(event, (listeners.get(event) ?? []).filter((l) => l !== fn)) };
     }),
   };
-  return { plugin, listeners };
+  // Like Capacitor's registerPlugin proxy: every property is a method wrapper, `then` included, so awaiting
+  // the plugin (or resolving a promise with it) hangs forever.
+  const proxy = new Proxy(plugin, {
+    get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => {}),
+  });
+  return { plugin, listeners, proxy };
 });
-vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: plugin }));
+vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: proxy }));
 vi.mock('./platform', () => ({ isNative: () => true, API_BASE: 'https://vektclimb.com' }));
 
 import { enableNativePush, installNativePushTaps, nativePushState, releaseNativePush, syncNativePush } from './push';
@@ -44,6 +49,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const posts = () => fetch.mock.calls.map(([url, init]) => [url, JSON.parse((init as RequestInit).body as string)]);
+
+describe('the Capacitor plugin proxy', () => {
+  it('is a thenable that never settles, like the real one', () => {
+    expect(typeof (proxy as unknown as { then: unknown }).then).toBe('function');
+  });
+
+  it('never hangs a call: state resolves and enable reaches requestPermissions', async () => {
+    plugin.requestPermissions.mockClear();
+    const within = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('hung')), 500))]);
+    await expect(within(nativePushState())).resolves.toBe('ready');
+    await within(enableNativePush());
+    expect(plugin.requestPermissions).toHaveBeenCalled();
+  });
+});
 
 describe('enableNativePush', () => {
   it('asks iOS, registers, and posts the APNs token', async () => {

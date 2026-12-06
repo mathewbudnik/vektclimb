@@ -6,8 +6,10 @@ import { isNative } from './platform';
 
 export type NativePushState = 'ready' | 'on' | 'denied';
 
-const plugin = () => import('@capacitor/push-notifications').then((m) => m.PushNotifications);
-type Plugin = Awaited<ReturnType<typeof plugin>>;
+// Resolves the module, never the plugin: Capacitor's plugin is a proxy whose every property (`then` too) is a
+// method, so a promise resolved with it, or an `await` of it, never settles. Destructure it after the await.
+const load = () => import('@capacitor/push-notifications');
+type Plugin = Awaited<ReturnType<typeof load>>['PushNotifications'];
 
 /** The token this app last saved to the server, so it can be released at sign-out. */
 const TOKEN_KEY = 'vekt.nativePushToken';
@@ -58,14 +60,15 @@ async function registerAndSave(push: Plugin): Promise<void> {
 
 /** 'on' once iOS allows notifications and this app has saved a token; 'denied' when the climber said no. */
 export async function nativePushState(): Promise<NativePushState> {
-  const { receive } = await (await plugin()).checkPermissions();
+  const { PushNotifications: push } = await load();
+  const { receive } = await push.checkPermissions();
   if (receive === 'denied') return 'denied';
   return receive === 'granted' && savedToken() ? 'on' : 'ready';
 }
 
 /** Asks iOS (once; later calls just read the answer), then registers and saves the token. Does nothing if not allowed. */
 export async function enableNativePush(): Promise<void> {
-  const push = await plugin();
+  const { PushNotifications: push } = await load();
   let { receive } = await push.checkPermissions();
   if (receive === 'prompt' || receive === 'prompt-with-rationale') ({ receive } = await push.requestPermissions());
   if (receive !== 'granted') return;
@@ -75,7 +78,8 @@ export async function enableNativePush(): Promise<void> {
 /** On each look while signed in: registers again and saves the token for this player. True when it is saved. */
 export async function syncNativePush(): Promise<boolean> {
   try {
-    await registerAndSave(await plugin());
+    const { PushNotifications: push } = await load();
+    await registerAndSave(push);
     return true;
   } catch {
     return false;
@@ -91,8 +95,8 @@ export async function releaseNativePush(): Promise<void> {
   if (!token) return;
   saveToken(null);
   // First, so a slow or failed post (sign-out gives up after 3 s) can't leave this device getting their pushes.
-  await plugin()
-    .then((push) => push.unregister())
+  await load()
+    .then(({ PushNotifications: push }) => push.unregister())
     .catch(() => {});
   await postNativeRelease(token);
 }
@@ -100,7 +104,7 @@ export async function releaseNativePush(): Promise<void> {
 /** A tapped notification opens its page. Only in-app paths; a cold start's tap is held by the plugin until this runs. */
 export async function installNativePushTaps(go: (url: string) => void): Promise<void> {
   if (!isNative()) return;
-  const push = await plugin();
+  const { PushNotifications: push } = await load();
   await push.addListener('pushNotificationActionPerformed', ({ notification }) => {
     const url = (notification.data as { url?: unknown } | undefined)?.url;
     if (typeof url === 'string' && /^\/(?![/\\])/.test(url)) go(url);
