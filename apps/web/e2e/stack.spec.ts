@@ -593,7 +593,7 @@ test('the All divisions sheet marks the viewed division, closes on a pick and ke
   await expect(page.locator('[data-division-row="2"]')).toContainText('Your division');
 });
 
-test('phone first screen: header, stats, goal, week tabs and three rows, no stack', async ({ page }) => {
+test('phone first screen: header, stats, goal, week tabs and rows, no stack', async ({ page }) => {
   test.skip(!narrow(page), 'phones only');
   await page.setViewportSize({ width: 375, height: 667 });
   await serve(page, true, (q) => (q.floor ? board({ floor: Number(q.floor) }) : board()));
@@ -609,6 +609,10 @@ test('phone first screen: header, stats, goal, week tabs and three rows, no stac
     const b = (await row.boundingBox())!;
     expect(b.y + b.height, `${p} above the tab bar`).toBeLessThanOrEqual(tabs.y + 0.5);
   }
+  // On a 667 px phone the mockup's header leaves room for two full rows above your pinned row.
+  const p2 = (await page.locator('[data-row="p2"]').boundingBox())!;
+  const me = (await page.locator('[data-me-row]').boundingBox())!;
+  expect(p2.y + p2.height, 'row 2 above your row').toBeLessThanOrEqual(me.y + 0.5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // The longest names (Terranova, Jade) still fit.
   for (const [f, name] of [[6, 'Jade'], [7, 'Terranova']] as const) {
