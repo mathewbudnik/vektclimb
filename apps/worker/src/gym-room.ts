@@ -2,16 +2,16 @@
 // D1's ascents are the truth; this object scores them with the engine, keeps the DTOs in memory and
 // in its own storage (so getState survives eviction without a D1 read), and fans diffs out to sockets.
 import { DurableObject } from 'cloudflare:workers';
-import { DEFAULT_CONFIG, crewMap, monthOf, scoreLayers, scoreSends, sectionPodium, territorySummary, weekOf, type Ascent, type Climb, type GymConfig, type LayerKey, type LayerState, type Tier, type Wall } from '@vekt/engine';
-import { CREW_MAX_MEMBERS, InkIdSchema, TIERS, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
+import { DEFAULT_CONFIG, crewMap, latestTierOn, monthOf, scoreLayers, scoreSends, sectionPodium, territorySummary, weekOf, type Ascent, type Climb, type GymConfig, type LayerKey, type LayerState, type ScoredSend, type Tier, type Wall } from '@vekt/engine';
+import { CREW_MAX_MEMBERS, InkIdSchema, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
 import type { Env } from './index';
 import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicPlayers } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
 
 const ALARM_MS = 15 * 60_000;
-/** Bump when the saved territory's shape changes (2: areas carry `ranked`), so old saves rebuild on load. */
-const TERRITORY_FORMAT = 3;
+/** Bump when the saved territory's shape changes (2: areas carry `ranked`; 4: one territory, layers per wall), so old saves rebuild on load. */
+const TERRITORY_FORMAT = 4;
 const MAX_SOCKETS = 500;
 const STANDINGS_SHOWN = 5;
 const CREWS_TTL_MS = 60_000;
@@ -34,9 +34,16 @@ type Ctx = {
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** A wall piece and the climber holding it at one tier. */
+/** The tier of a user's latest send among `sends` (ties on time go to the later in send order), or null if none. */
+const latestTier = (sends: ScoredSend[], userId: string): Tier | null =>
+  sends.reduce<ScoredSend | null>((l, s) => (s.ascent.userId === userId && (l === null || s.at >= l.at) ? s : l), null)?.tier ?? null;
+
+/** A wall and the climber holding it; `tier` is the holder's latest send tier there (kept for the ledger id). */
 export type HeldPiece = { userId: string; wallId: string; tier: Tier };
-/** One climber's weekly section-podium pay: `place` and `xp` come from `sectionPodium`. */
+/**
+ * One climber's weekly section-podium pay: `place` and `xp` come from `sectionPodium`. One podium per section;
+ * `tier` is the climber's latest send tier on the section's walls, else their placed tier (kept for the ledger id).
+ */
 export type PodiumPayout = { userId: string; regionId: string; tier: Tier; place: 1 | 2 | 3; xp: number };
 
 type Meta = { version: number; asOf: number; keys: string[]; lastTick: number };
@@ -74,7 +81,7 @@ export class GymRoom extends DurableObject<Env> {
   private inks = new Map<string, InkId | null>();
   /** Which cached players are game characters, filled and dropped with `names`. */
   private chars = new Set<string>();
-  /** Areas and the gym per tier, with the display name of each side. Derived from `layers` and the crews. */
+  /** Areas and the gym (one entry), with the display name of each side. Derived from `layers` and the crews. */
   private territory: TerritoryState | null = null;
   /** Set by a recompute that changed `territory`; `announce` sends it on and clears it. */
   private territoryChanged = false;
@@ -87,7 +94,7 @@ export class GymRoom extends DurableObject<Env> {
   private territoryShape: string | null = null;
   /** Which ascents the last territory build saw: a repeat moves no layer but does move the crew map. */
   private territoryAscents: string | null = null;
-  /** Who held each area and gym last (`area:<region>:<tier>`, `gym:<tier>:<yyyy-mm>`): a tie stays with them. */
+  /** Who held each area and gym last (`area:<region>`, `gym:<yyyy-mm>`): a tie stays with them. */
   private prevHolders = new Map<string, string>();
   /** Start of the league week the last `prevAt:` snapshot was taken in (null until the first recompute). */
   private snapWeek: number | null = null;
@@ -139,10 +146,11 @@ export class GymRoom extends DurableObject<Env> {
         }
         this.prevHolders = new Map(Object.entries((await this.storage.get<Record<string, string>>('prev')) ?? {}));
         this.snapWeek = (await this.storage.get<number>('snapWeek')) ?? null;
-        // A cache from before territory existed, or saved in an older shape: build it once.
+        // A cache from before territory existed, or saved in an older shape (format 3 kept a layer and a
+        // territory per tier): build it once, as a baseline. Nobody "took" a wall by the format changing.
         if (!this.territory || (await this.storage.get<number>('tf')) !== TERRITORY_FORMAT) {
           this.territory = null;
-          await this.recompute(true);
+          await this.recompute(true, exclude, true);
         }
       } else {
         await this.recompute(true, exclude);
@@ -364,7 +372,6 @@ export class GymRoom extends DurableObject<Env> {
       key: l.key,
       unit: l.unit,
       unitKind: 'wall',
-      tier: l.tier,
       holder,
       heldPct: Math.round(l.heldPct * 1000) / 1000,
       contested: l.contested,
@@ -383,7 +390,7 @@ export class GymRoom extends DurableObject<Env> {
     return new Map(results.map((m) => [m.user_id, { id: m.crew_id, name: m.name, ink: InkIdSchema.safeParse(m.ink).data ?? null }]));
   }
 
-  /** Areas and the gym for every tier, from the layers just scored. Crewless players are sides of one. */
+  /** Areas and the gym, from the layers just scored. Crewless players are sides of one. */
   private async computeTerritory(scored: Map<LayerKey, LayerState>, x: Ctx, now: number): Promise<{ state: TerritoryState; prev: Map<string, string> }> {
     if (this.crews && now - this.crewsAt >= CREWS_TTL_MS) this.crews = null;
     if (!this.crews) {
@@ -395,9 +402,7 @@ export class GymRoom extends DurableObject<Env> {
     const month = monthOf(now, x.timeZone);
     const layers = [...scored.values()];
     const prev = new Map(this.prevHolders);
-    const territory = TIERS.map((tier) =>
-      territorySummary({ layers, walls: x.walls, regions: x.regions, sideOf, prev: this.prevHolders, tier, month: month.key, monthEndsAt: month.endsAt }),
-    );
+    const t = territorySummary({ layers, walls: x.walls, regions: x.regions, sideOf, prev: this.prevHolders, month: month.key, monthEndsAt: month.endsAt });
     const sends = scoreSends({ ascents: [...x.ascents.values()].filter((a) => a.effectiveAt <= now), climbs: x.climbs, cfg: x.cfg, turfStartAt: x.turfStartAt });
     const cm = crewMap({ sends, layers: scored, walls: x.walls, regions: x.regions, sideOf, prev: this.prevHolders, cfg: x.cfg, now, timeZone: x.timeZone, month: month.key, monthEndsAt: month.endsAt });
     const sideIds = new Set<string>();
@@ -409,14 +414,12 @@ export class GymRoom extends DurableObject<Env> {
     }
     if (cm.gym.holder) prev.set(`crewgym:${month.key}`, cm.gym.holder);
     for (const id of Object.keys(cm.gym.counts)) sideIds.add(id);
-    for (const t of territory) {
-      for (const a of t.areas) {
-        if (a.holder) prev.set(`area:${a.regionId}:${t.tier}`, a.holder);
-        for (const id of Object.keys(a.counts)) sideIds.add(id);
-      }
-      if (t.gym.holder) prev.set(`gym:${t.tier}:${month.key}`, t.gym.holder);
-      for (const id of Object.keys(t.gym.counts)) sideIds.add(id);
+    for (const a of t.areas) {
+      if (a.holder) prev.set(`area:${a.regionId}`, a.holder);
+      for (const id of Object.keys(a.counts)) sideIds.add(id);
     }
+    if (t.gym.holder) prev.set(`gym:${month.key}`, t.gym.holder);
+    for (const id of Object.keys(t.gym.counts)) sideIds.add(id);
     const crewNames = await publicCrewNames(this.env.DB, [...new Set([...crewOf.values()].map((c) => c.id))]);
     const crewInks = new Map([...crewOf.values()].map((c) => [c.id, c.ink]));
     // Per side, for the sides shown: one big crew must not crowd the others out of the member list.
@@ -454,7 +457,7 @@ export class GymRoom extends DurableObject<Env> {
       gym: cm.gym,
     };
     this.territoryMonth = month.key;
-    return { state: { territory, sides, crewMap: crewMapDto, timeZone: month.zone }, prev };
+    return { state: { territory: [t], sides, crewMap: crewMapDto, timeZone: month.zone }, prev };
   }
 
   /**
@@ -474,8 +477,11 @@ export class GymRoom extends DurableObject<Env> {
     this.snapWeek = week;
   }
 
-  /** Score the in-memory context (reloading it from D1 when `reload`), persist, and return what changed. */
-  private async recompute(reload: boolean, exclude?: Set<string>): Promise<LayerDiff[]> {
+  /**
+   * Score the in-memory context (reloading it from D1 when `reload`), persist, and return what changed.
+   * `baseline`: a rebuild that records no replay events, like the first build.
+   */
+  private async recompute(reload: boolean, exclude?: Set<string>, baseline = false): Promise<LayerDiff[]> {
     if (reload || !this.context) this.context = await this.loadContext(exclude);
     const x = this.context;
     const now = Date.now();
@@ -519,27 +525,35 @@ export class GymRoom extends DurableObject<Env> {
       this.meta = meta;
       // After persist: a failed persist leaves the old layers in place, so the retry diffs (and records)
       // the same changes again. Recording first would write them twice into the append-only history.
-      if (!first) await this.recordEvents(diffs, x.gymId, now);
+      if (!first && !baseline) await this.recordEvents(diffs, x, now);
     } else if (this.meta) {
       this.meta = { ...this.meta, asOf: now };
     }
     return diffs;
   }
 
-  /** Replay history, best effort: a failed write is logged and never fails the recompute (or /api/log). */
-  private async recordEvents(diffs: LayerDiff[], gymId: string, at: number) {
+  /**
+   * Replay history, best effort: a failed write is logged and never fails the recompute (or /api/log).
+   * Each row's `tier` is the row's player's latest send tier on the wall, else their placed tier, else BASE.
+   */
+  private async recordEvents(diffs: LayerDiff[], x: Ctx, at: number) {
     const rows = eventRows(diffs);
     if (rows.length === 0) return;
     try {
+      const sends = scoreSends({ ascents: [...x.ascents.values()].filter((a) => a.effectiveAt <= at), climbs: x.climbs, cfg: x.cfg, turfStartAt: x.turfStartAt });
       // A player purged since (purge.ts rebuilds right after) is left out: no row of theirs, and no "by" naming them.
       const insert = this.env.DB.prepare(
         `INSERT INTO layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, (SELECT id FROM players WHERE id = ?9), ?10
+         SELECT ?1, ?2, ?3, ?4, ?5, COALESCE(?6, (SELECT tier FROM player_tiers WHERE user_id = ?8 AND gym_id = ?2), 'BASE'),
+                ?7, ?8, (SELECT id FROM players WHERE id = ?9), ?10
          WHERE EXISTS (SELECT 1 FROM players WHERE id = ?8)`,
       );
       await this.env.DB.batch(
         rows.map((r) =>
-          insert.bind(crypto.randomUUID(), gymId, r.layer.key, r.layer.unit, r.layer.unitKind, r.layer.tier, r.type, r.userId, r.prevUserId, at),
+          insert.bind(
+            crypto.randomUUID(), x.gymId, r.layer.key, r.layer.unit, r.layer.unitKind, latestTierOn(sends, r.userId, r.layer.unit),
+            r.type, r.userId, r.prevUserId, at,
+          ),
         ),
       );
     } catch (e) {
@@ -612,8 +626,8 @@ export class GymRoom extends DurableObject<Env> {
   }
 
   /**
-   * Who is paid for the section podiums of the week [weekStart, endsAt): climbers ranked per section and tier
-   * by the points of their first sends that week, fade counted at `endsAt` (sends from then on are left out).
+   * Who is paid for the section podiums of the week [weekStart, endsAt): climbers ranked per section, every
+   * tier together, by the points of their first sends that week, fade counted at `endsAt` (sends from then on are left out).
    * Crews are not read. Reads only: it does not touch the cached state, storage or the sockets. Only sets
    * live now are seen.
    */
@@ -621,23 +635,23 @@ export class GymRoom extends DurableObject<Env> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
-      const { x, ascents, scored } = await this.standingsAt(endsAt);
+      const { x, sends: all, scored } = await this.standingsAt(endsAt);
       // A game character is never ranked or paid, so its sends leave the podium count (the fade still sees them).
-      const sends = scoreSends({ ascents, climbs: x.climbs, cfg: x.cfg, turfStartAt: x.turfStartAt }).filter((s) => !isCharacterId(s.ascent.userId));
-      const out: PodiumPayout[] = [];
-      for (const tier of TIERS) {
-        for (const { regionId, userId, place, xp } of sectionPodium({ sends, layers: scored, regions: x.regions, tier, weekStart, endsAt })) {
-          out.push({ userId, regionId, tier, place, xp });
-        }
-      }
-      return out.sort((a, b) => cmp(a.regionId, b.regionId) || cmp(a.tier, b.tier) || a.place - b.place || cmp(a.userId, b.userId));
+      const sends = all.filter((s) => !isCharacterId(s.ascent.userId));
+      const placed = await this.placedTiers(x.gymId);
+      const out = sectionPodium({ sends, layers: scored, regions: x.regions, weekStart, endsAt }).map(({ regionId, userId, place, xp }): PodiumPayout => {
+        const walls = new Set(x.regions.find((r) => r.id === regionId)?.wallIds);
+        const tier = latestTier(sends.filter((s) => walls.has(s.wallId)), userId) ?? placed(userId);
+        return { userId, regionId, tier, place, xp };
+      });
+      return out.sort((a, b) => cmp(a.regionId, b.regionId) || a.place - b.place || cmp(a.userId, b.userId));
     });
   }
 
   /**
-   * Who is paid for the hold bounties of the week [weekStart, endsAt): whoever held each wall at that tier
-   * at `endsAt` (same scoring as podiumAt: later sends left out, fade counted at `endsAt`). A crew holder
-   * pays each member who sent on that wall at that tier during the week; a solo holder is paid if they did.
+   * Who is paid for the hold bounties of the week [weekStart, endsAt): whoever held each wall at `endsAt`,
+   * whatever the bounty's tier (same scoring as podiumAt: later sends left out, fade counted at `endsAt`). A crew
+   * holder pays each member who sent on that wall, at any tier, during the week; a solo holder is paid if they did.
    * Reads only. The holder is the layer's own winner, so the `prevAt` tie snapshot is not needed here.
    */
   holdBountiesAt(
@@ -650,13 +664,13 @@ export class GymRoom extends DurableObject<Env> {
       await this.bind(slug);
       await this.load();
       const { x, ascents, scored, crewOf, sideOf } = await this.standingsAt(endsAt);
-      const layerOf = new Map([...scored.values()].map((l) => [`${l.unit}|${l.tier}`, l]));
+      const layerOf = new Map([...scored.values()].map((l) => [l.unit, l]));
       const out: Array<{ bountyId: string; userId: string }> = [];
       for (const h of holds) {
-        const holder = layerOf.get(`${h.wallId}|${h.tier}`)?.holder;
+        const holder = layerOf.get(h.wallId)?.holder;
         if (!holder || isCharacterId(holder)) continue; // a game character's hold pays nobody
         const sent = new Set(
-          ascents.filter((a) => a.wallId === h.wallId && a.tierAtSend === h.tier && a.effectiveAt >= weekStart).map((a) => a.userId),
+          ascents.filter((a) => a.wallId === h.wallId && a.effectiveAt >= weekStart).map((a) => a.userId),
         );
         for (const userId of GymRoom.membersOf(sideOf(holder), crewOf)) {
           if (sent.has(userId)) out.push({ bountyId: h.bountyId, userId });
@@ -667,18 +681,19 @@ export class GymRoom extends DurableObject<Env> {
   }
 
   /**
-   * Every wall piece a real climber held when the week closed at `endsAt`, one row per piece and tier: what the
-   * weekly hold pay reads. A game character's piece pays nobody. Reads only; only sets live now are seen.
+   * Every wall a real climber held when the week closed at `endsAt`, one row per wall: what the weekly hold pay
+   * reads. A game character's wall pays nobody. Reads only; only sets live now are seen.
    */
   heldAt(endsAt: number, slug?: string): Promise<HeldPiece[]> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
-      const { scored } = await this.standingsAt(endsAt);
+      const { x, sends, scored } = await this.standingsAt(endsAt);
+      const placed = await this.placedTiers(x.gymId);
       return [...scored.values()]
         .filter((l) => l.holder && !isCharacterId(l.holder))
-        .map((l) => ({ userId: l.holder!, wallId: l.unit, tier: l.tier }))
-        .sort((a, b) => cmp(a.wallId, b.wallId) || cmp(a.tier, b.tier));
+        .map((l) => ({ userId: l.holder!, wallId: l.unit, tier: latestTierOn(sends, l.holder!, l.unit) ?? placed(l.holder!) }))
+        .sort((a, b) => cmp(a.wallId, b.wallId));
     });
   }
 
@@ -687,9 +702,17 @@ export class GymRoom extends DurableObject<Env> {
     const x = await this.loadContext();
     const ascents = [...x.ascents.values()].filter((a) => a.effectiveAt < endsAt);
     const scored = scoreLayers({ ascents, climbs: x.climbs, walls: x.walls, cfg: x.cfg, now: endsAt, turfStartAt: x.turfStartAt });
+    const sends = scoreSends({ ascents, climbs: x.climbs, cfg: x.cfg, turfStartAt: x.turfStartAt });
     const crewOf = await this.readCrews();
     const sideOf = (userId: string) => crewOf.get(userId)?.id ?? userId;
-    return { x, ascents, scored, crewOf, sideOf };
+    return { x, ascents, sends, scored, crewOf, sideOf };
+  }
+
+  /** Each player's placed tier at this gym (`player_tiers`), BASE for one never placed: the fallback for a payout's tier. */
+  private async placedTiers(gymId: string): Promise<(userId: string) => Tier> {
+    const { results } = await this.env.DB.prepare('SELECT user_id, tier FROM player_tiers WHERE gym_id = ?').bind(gymId).all<{ user_id: string; tier: Tier }>();
+    const tiers = new Map(results.map((r) => [r.user_id, r.tier]));
+    return (userId) => tiers.get(userId) ?? 'BASE';
   }
 
   /** A crew side is each of its members; a crewless side is its one player. */

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { LeagueBoard } from '@vekt/shared';
+import type { GymPayload, LayerStateDTO, LeagueBoard } from '@vekt/shared';
 import { board, rows } from './fixtures/league';
 
 // DIVISIONS: five league floors as 3D slabs of the gym, and the weekly league board. All data is mocked.
@@ -10,9 +10,9 @@ const ME = { id: 'me', displayName: 'Mat', birthYear: 1990, profileComplete: tru
 
 type Q = { floor: string | null; week: string | null };
 /** Serve the gym, /api/me and the league; `league` answers each board request from its query. */
-async function serve(page: Page, signedIn = true, league: (q: Q) => LeagueBoard = () => board()) {
+async function serve(page: Page, signedIn = true, league: (q: Q) => LeagueBoard = () => board(), layers: LayerStateDTO[] = []) {
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
-  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers: [], asOf: Date.now() }) }));
+  await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ layers, asOf: Date.now() }) }));
   await page.route('**/api/gyms/sst/league?*', (r) => {
     const u = new URL(r.request().url());
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify(league({ floor: u.searchParams.get('floor'), week: u.searchParams.get('week') })) });
@@ -441,6 +441,21 @@ test('the gym map draws once, on the focused floor', async ({ page }) => {
   await expect(page.locator('[data-map-layer] [data-wall]')).toHaveCount(WALLS);
   await pick(page, 8);
   await expect.poll(() => page.locator('[data-map]').getAttribute('data-map')).toBe('8');
+});
+
+test('a wall held on the one map is inked on every floor, not only its holder\'s tier', async ({ page }) => {
+  // The server sends one layer per wall, keyed by the wall id, with no tier.
+  const arch = (JSON.parse(fixture) as GymPayload).walls.find((w) => w.name === 'Arch')!;
+  const held: LayerStateDTO = { key: arch.id, unit: arch.id, unitKind: 'wall', holder: { userId: 'bo', displayName: 'Bo' }, heldPct: 0.7, contested: false, fading: false, standings: [] };
+  await serve(page, true, () => board(), [held]);
+  await page.goto('/stack');
+  await ladder(page);
+  const wall = page.locator(`[data-map-layer] [data-wall="${arch.id}"]`);
+  await expect(page.locator('[data-map]')).toHaveAttribute('data-map', '2');
+  await expect(wall).toHaveAttribute('data-ink', 'v');
+  await pick(page, 8);
+  await expect.poll(() => page.locator('[data-map]').getAttribute('data-map')).toBe('8');
+  await expect(wall).toHaveAttribute('data-ink', 'v');
 });
 
 test('double tap ends with the map on the last floor', async ({ page }) => {

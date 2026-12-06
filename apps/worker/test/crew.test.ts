@@ -194,6 +194,24 @@ describe('score and the public crews list', () => {
     expect(JSON.stringify(body)).not.toContain(a.id);
   });
 
+  it('a wall layer (no tier) lists the holder with their placed tier, BASE when they have none', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const { inviteCode } = await crewOf(a, 'Alpha');
+    await join(b, inviteCode);
+    f.db.exec(`insert into player_tiers (user_id, gym_id, tier, provisional, promoted_at) values ('${a.id}', 'sst', 'PRIME', 0, ${NOW})`);
+    const wall = (unit: string, holder: string): LayerStateDTO => {
+      const { tier: _t, ...l } = layer(unit, 'BASE', holder);
+      return { ...l, key: unit };
+    };
+    layers = [wall('w1', a.id), wall('w2', b.id)];
+    const mine = await json<{ heldWalls: { wall: string; tier: string }[] }>(await call('GET', '/api/crews/mine', undefined, a.cookie));
+    expect(mine.heldWalls).toEqual([
+      { wall: 'Cave', tier: 'BASE', by: 'Bo', userId: b.id },
+      { wall: 'The Arch', tier: 'PRIME', by: 'Ada', userId: a.id },
+    ]);
+  });
+
   it('counts a wall held in three tiers as one wall and three points', async () => {
     const a = await player('Ada');
     await crewOf(a, 'Alpha');

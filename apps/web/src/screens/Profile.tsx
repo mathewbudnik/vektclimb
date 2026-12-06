@@ -13,7 +13,7 @@ import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
 import { InkPicker } from '../profile/InkPicker';
 import { NameIt } from '../profile/NameIt';
-import { levelSentence, sentenceCase, titlesLine } from '../profile/copy';
+import { levelSentence, titlesLine } from '../profile/copy';
 import { ClimberDna, DnaView } from '../profile/dna/ClimberDna';
 import { MADE_UP_DNA } from '../profile/dna/fixtures';
 import { useProfile } from '../profile/useProfile';
@@ -51,11 +51,10 @@ function Trophies({ title, data, children }: { title: string; data?: string; chi
   );
 }
 
-function Banner({ champion, tier }: { champion: boolean; tier: string }) {
+function Banner({ champion }: { champion: boolean }) {
   return (
     <svg viewBox="0 0 16 22" className="h-[22px] w-4 shrink-0" aria-hidden="true">
       <path d="M1 1h14v20l-7-5-7 5z" fill={champion ? 'var(--vermilion)' : 'none'} stroke="var(--fg)" />
-      <title>{tier}</title>
     </svg>
   );
 }
@@ -268,10 +267,8 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
                   <Trophies title="Set banners">
                     {banners.map((b) => (
                       <li key={`${b.setId}:${b.tier}`} className="flex items-center gap-3 border-t border-hair py-2">
-                        <Banner champion={b.champion} tier={b.tier} />
-                        <span className="text-[15px]">
-                          {b.wall}, {sentenceCase(b.tier)}
-                        </span>
+                        <Banner champion={b.champion} />
+                        <span className="text-[15px]">{b.wall}</span>
                         <span className={`${note} ml-auto`}>
                           {b.champion ? 'Champion, ' : ''}
                           {date(b.at)}
@@ -284,9 +281,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
                   <Trophies title="Banked sets" data="history">
                     {history.map((h) => (
                       <li key={`${h.setId}:${h.tier}`} className="flex min-h-11 items-center gap-3 border-t border-hair py-1">
-                        <span className="text-[15px]">
-                          {h.wall}, {sentenceCase(h.tier)}
-                        </span>
+                        <span className="text-[15px]">{h.wall}</span>
                         <span className="ml-auto text-[15px] tabular-nums">{h.xp} XP</span>
                         {h.recap ? (
                           <a
@@ -294,7 +289,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
                             target="_blank"
                             rel="noreferrer"
                             data-recap-link
-                            aria-label={`Recap card, ${h.wall} ${sentenceCase(h.tier)}`}
+                            aria-label={`Recap card, ${h.wall}`}
                             className={`${TEXT_ACTION} self-auto`}
                           >
                             Recap

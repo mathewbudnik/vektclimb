@@ -126,9 +126,8 @@ const CAPTURE_XP_SQL = `INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind, re
  * The XP this request's sends earn for taking territory, by ascent id. Only a piece this request has a
  * counting, non-repeat, not-held send on can pay: a diff on any other piece (someone else's send, a held
  * send's later flip) pays nothing. Taking a piece pays `captureXp.piece` on the first such send on it; when
- * that leaves the player holding every piece of a wall at that tier, `captureXp.wall` on top (once per wall
- * and tier). A piece with no layer at that tier is open, which is how the territory summary counts it too,
- * so it blocks the wall bonus.
+ * that leaves the player holding every piece of a wall, `captureXp.wall` on top (once per wall). A piece
+ * with no layer is open, which is how the territory summary counts it too, so it blocks the wall bonus.
  */
 async function payCapture(
   x: Ctx,
@@ -139,17 +138,10 @@ async function payCapture(
   const { db, userId, gym, cfg, now } = x;
   const paid = new Map<string, number>();
   const firstOnPiece = new Map<string, string>();
-  const tierOnPiece = new Map<string, string>();
   for (const l of ledger) {
-    if (l.countsForTerritory && !l.isRepeat && l.holdUntil === null && !firstOnPiece.has(l.wallId)) {
-      firstOnPiece.set(l.wallId, l.id);
-      tierOnPiece.set(l.wallId, l.tierAtSend);
-    }
+    if (l.countsForTerritory && !l.isRepeat && l.holdUntil === null && !firstOnPiece.has(l.wallId)) firstOnPiece.set(l.wallId, l.id);
   }
-  // Only the layer at the send's own tier: a flip at another tier is not this send's take.
-  const taken = diffs.filter(
-    (d) => d.flipped && d.after.unitKind === 'wall' && d.after.holder?.userId === userId && tierOnPiece.get(d.after.unit) === d.after.tier,
-  );
+  const taken = diffs.filter((d) => d.flipped && d.after.unitKind === 'wall' && d.after.holder?.userId === userId && firstOnPiece.has(d.after.unit));
   if (taken.length === 0) return paid;
 
   const rows: Array<{ xp: number; kind: 'capture' | 'capture_wall'; ascentId: string }> = [];
@@ -165,17 +157,16 @@ async function payCapture(
     .bind(gym.id)
     .all<{ id: string; wall_ids_json: string }>();
   const regions = regionRows.map((r) => ({ id: r.id, wallIds: JSON.parse(r.wall_ids_json) as string[] }));
-  const held = new Set((await readLayers()).layers.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).map((l) => l.key));
+  const held = new Set((await readLayers()).layers.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).map((l) => l.unit));
   // The wall bonus rides on the latest of its taken pieces' sends: the one that completed it.
   const order = new Map(ledger.map((l, i) => [l.id, i]));
   const walled = new Map<string, string>();
   for (const d of taken) {
     const ascentId = firstOnPiece.get(d.after.unit)!;
     for (const r of regions) {
-      if (!r.wallIds.includes(d.after.unit) || !r.wallIds.every((w) => held.has(`${w}:${d.after.tier}`))) continue;
-      const once = `${r.id}:${d.after.tier}`;
-      const prior = walled.get(once);
-      if (prior === undefined || order.get(ascentId)! > order.get(prior)!) walled.set(once, ascentId);
+      if (!r.wallIds.includes(d.after.unit) || !r.wallIds.every((w) => held.has(w))) continue;
+      const prior = walled.get(r.id);
+      if (prior === undefined || order.get(ascentId)! > order.get(prior)!) walled.set(r.id, ascentId);
     }
   }
   for (const ascentId of walled.values()) rows.push({ xp: cfg.captureXp.wall, kind: 'capture_wall', ascentId });

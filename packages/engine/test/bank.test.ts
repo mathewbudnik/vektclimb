@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG as cfg, bankWall, controlIntegral } from '../src/index';
+import { DEFAULT_CONFIG as cfg, bankWall, controlIntegral, latestTierOn, scoreSends } from '../src/index';
 import type { Ascent, Climb, Wall, Tier } from '../src/index';
 
 const H = 3_600_000;
@@ -81,6 +81,24 @@ describe('bankWall', () => {
   });
 });
 
+describe('one champion per wall', () => {
+  it('one champion per wall across tiers', () => {
+    const base = [climb('b1', 'A', 1), climb('b2', 'A', 1)];
+    const all = [...core, ...base];
+    const ascents = [
+      asc('1', 'cc', core[0], 'CORE', T0 + H), asc('2', 'cc', core[1], 'CORE', T0 + H),
+      asc('3', 'bb', base[0], 'BASE', T0 + 4 * D), asc('4', 'bb', base[1], 'BASE', T0 + 4 * D),
+      asc('5', 'bb', core[2], 'CORE', T0 + 4 * D, { isFlash: true }), asc('6', 'bb', core[3], 'CORE', T0 + 4 * D),
+    ];
+    const ev = bank(ascents, { climbs: all });
+    const champs = ev.filter((e) => e.share === 'champ30');
+    expect(champs).toHaveLength(1);
+    expect(champs[0]).toMatchObject({ userId: 'cc', xp: Math.floor(cfg.bank.poolPerClimb * all.length * cfg.bank.champPct) });
+    const sends = scoreSends({ ascents, climbs: all, cfg, turfStartAt: { s1: T0 } });
+    expect(champs[0]!.tier).toBe(latestTierOn(sends, 'cc', 'A'));
+  });
+});
+
 describe('controlIntegral', () => {
   it('8 weeks, 50 ascents, under 500 ms', () => {
     const cl = Array.from({ length: 10 }, (_, i) => climb(`k${i}`, 'A', 3));
@@ -91,6 +109,6 @@ describe('controlIntegral', () => {
       ascents: asc50, climbs: cl, walls, cfg, now: T0, turfStartAt: { s1: T0 }, from: T0, to: T0 + 56 * D,
     });
     expect(performance.now() - t).toBeLessThan(500);
-    expect(m.get('A:CORE')!.size).toBeGreaterThan(0);
+    expect(m.get('A')!.size).toBeGreaterThan(0);
   });
 });

@@ -1,7 +1,6 @@
-// The gym TV (/tv/:slug): a read-only wall display. The live map on the left cycles through the
-// tiers every 20 s; the right column reads out who holds what. No auth, display names only.
+// The gym TV (/tv/:slug): a read-only wall display. The live map on the left is the one map every
+// climber plays on; the right column reads out who holds what. No auth, display names only.
 import { gymInfo, isGymSlug, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
-import { TIERS } from '@vekt/shared/tiers';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,16 +8,15 @@ import { wallCount } from '../crew/copy';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { StateGlyph } from '../map/StateGlyph';
-import { bandLabel, layerMood, tierOf, type TierName } from '../map/model';
+import { graded, layerMood } from '../map/model';
 import type { Viewer } from '../map/print';
 import { buildTags, type Tag } from '../map/tags';
-import { sentenceCase } from '../profile/copy';
 import { GymNotFoundError, fetchGym } from '../screens/Map';
 
-export const CYCLE_MS = 20_000;
 export const STALE_MS = 120_000;
 const GYM_REFRESH_MS = 600_000;
 const MAX_WALL_ROWS = 7;
+const MAX_HOLDERS = 4;
 
 // Crews (Task 16), fresh sets and FA (Task 13) arrive later; until then these render empty states.
 export type TvCrew = { id: string; name: string; points: number; walls: number };
@@ -26,22 +24,19 @@ export type TvFresh = { id: string; wall: string; pct: number };
 export type TvFa = { id: string; name: string; climb: string };
 type Extras = { crews?: TvCrew[]; fresh?: TvFresh[]; fa?: TvFa[] };
 
-/** Per tier, the climber who holds the most layers (ties: the larger summed hold, then name). */
-export function topHolders(layers: LayerStateDTO[]): Record<TierName, { name: string; layers: number } | null> {
-  const out = {} as Record<TierName, { name: string; layers: number } | null>;
-  for (const t of TIERS) {
-    const by = new Map<string, { name: string; n: number; pct: number }>();
-    for (const l of layers) {
-      if (l.tier !== t || !l.holder) continue;
-      const h = by.get(l.holder.userId) ?? { name: l.holder.displayName, n: 0, pct: 0 };
-      h.n++;
-      h.pct += l.heldPct;
-      by.set(l.holder.userId, h);
-    }
-    const best = [...by.values()].sort((a, b) => b.n - a.n || b.pct - a.pct || a.name.localeCompare(b.name))[0];
-    out[t] = best ? { name: best.name, layers: best.n } : null;
+/** The climbers who hold the most layers, most first (ties: the larger summed hold, then name). */
+export function topHolders(layers: LayerStateDTO[]): { id: string; name: string; layers: number }[] {
+  const by = new Map<string, { id: string; name: string; n: number; pct: number }>();
+  for (const l of layers) {
+    if (!l.holder) continue;
+    const h = by.get(l.holder.userId) ?? { id: l.holder.userId, name: l.holder.displayName, n: 0, pct: 0 };
+    h.n++;
+    h.pct += l.heldPct;
+    by.set(l.holder.userId, h);
   }
-  return out;
+  return [...by.values()]
+    .sort((a, b) => b.n - a.n || b.pct - a.pct || a.name.localeCompare(b.name))
+    .map(({ id, name, n }) => ({ id, name, layers: n }));
 }
 
 /** The wall TV has no viewer: every holder prints cobalt. */
@@ -49,10 +44,10 @@ const TV_VIEWER: Viewer = { userId: null, crewUserIds: new Set(), tv: true };
 
 export type TvWallRow = { id: string; tag: string; name: string; state: string; glyph: NonNullable<Tag['glyph']> };
 
-/** The tier's wall readouts for the right column, replacing the long callouts on the map: contested first, then fading, then held, strongest first. */
-export function wallRows(walls: GymWall[], layers: LayerStateDTO[], tier: TierName): TvWallRow[] {
-  const inTier = new Map(layers.filter((l) => l.tier === tier).map((l) => [l.unit, l]));
-  const layerFor = (id: string) => inTier.get(id);
+/** The wall readouts for the right column, replacing the long callouts on the map: contested first, then fading, then held, strongest first. */
+export function wallRows(walls: GymWall[], layers: LayerStateDTO[]): TvWallRow[] {
+  const byUnit = new Map(layers.map((l) => [l.unit, l]));
+  const layerFor = (id: string) => byUnit.get(id);
   const rank = { CONTESTED: 0, FADING: 1, HELD: 2 } as const;
   return buildTags(walls, layerFor, TV_VIEWER)
     .flatMap((t) => {
@@ -75,16 +70,6 @@ function Clock() {
     return () => clearInterval(t);
   }, []);
   return <>{clock(now)}</>;
-}
-
-/** Steps through the tiers on a timer. */
-function useTierCycle(): TierName {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setI((n) => (n + 1) % TIERS.length), CYCLE_MS);
-    return () => clearInterval(t);
-  }, []);
-  return TIERS[i]!;
 }
 
 /** True once no snapshot, diff or poll has landed for STALE_MS (counted from mount, if none ever does). */
@@ -117,13 +102,11 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
     refetchIntervalInBackground: true,
   });
   const live = useGymLive(slug, { keepPolling: true });
-  const tier = useTierCycle();
   const lost = useSignalLost(live.lastUpdate);
 
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
   const holders = useMemo(() => topHolders(layers), [layers]);
   const payload = gym.data;
-  const bands = payload?.gym.config.tierBands;
   // Fresh-set bars and named Features come straight from the gym payload; props override (tests, mocks).
   const fresh = useMemo(
     () =>
@@ -141,12 +124,8 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
         .map((c) => ({ id: c.id, name: c.faName!, climb: `${c.grade} on ${payload!.walls.find((w) => w.id === c.wallId)?.name ?? ''}` })),
     [faProp, payload],
   );
-  const rows = useMemo(() => (payload ? wallRows(payload.walls, layers, tier) : []), [payload, layers, tier]);
-  const counts = useMemo(() => {
-    const c = Object.fromEntries(TIERS.map((t) => [t, 0])) as Record<TierName, number>;
-    if (payload) for (const k of payload.climbs) { const t = tierOf(k.gradeNumeric, payload.gym.config.tierBands); if (t) c[t]++; }
-    return c;
-  }, [payload]);
+  const rows = useMemo(() => (payload ? wallRows(payload.walls, layers) : []), [payload, layers]);
+  const climbs = useMemo(() => (payload?.climbs ?? []).filter(graded).length, [payload]);
 
   if (gym.error instanceof GymNotFoundError) return <TvMissing name={gymInfo(slug).name} />;
 
@@ -155,13 +134,14 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
       <section className="relative flex min-h-0 flex-col border border-hair">
         <header className="relative flex items-end justify-between gap-6 border-b border-hair px-8 pt-5 pb-4">
           <div className="flex items-end gap-6">
-            <h1 data-testid="tv-tier" className="text-[104px] leading-[0.95] font-bold tracking-[-0.03em]">{sentenceCase(tier)}</h1>
-            <p className="pb-2 text-[26px] text-fg-muted">
-              {counts[tier]} {counts[tier] === 1 ? 'climb' : 'climbs'}{bands ? ` in ${bandLabel(tier, bands)}` : ''}
-            </p>
+            <h1 data-testid="tv-title" className="text-[104px] leading-[0.95] font-bold tracking-[-0.03em]">{payload?.gym.name ?? gymInfo(slug).name}</h1>
+            {payload && (
+              <p className="pb-2 text-[26px] text-fg-muted">
+                {climbs} {climbs === 1 ? 'climb' : 'climbs'}
+              </p>
+            )}
           </div>
           <div className="flex flex-col items-end gap-2 pb-1 text-right">
-            {payload && <p className="text-[24px] text-fg-muted">{payload.gym.name}</p>}
             {lost ? (
               <p role="status" className="text-[32px] font-semibold text-[color:var(--ink-vermilion-text)]">Signal lost, retrying</p>
             ) : (
@@ -173,29 +153,27 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
           </div>
         </header>
         <div className="relative min-h-0 flex-1">
-          {payload && <GymMap tv payload={payload} layers={layers} flips={live.flips} tier={tier} selectedWallId={null} onSelectWall={() => {}} />}
+          {payload && <GymMap tv payload={payload} layers={layers} flips={live.flips} selectedWallId={null} onSelectWall={() => {}} />}
         </div>
       </section>
 
       <aside className="flex min-h-0 flex-col border border-hair">
         <Panel title="Top holders">
-          <ul className="flex flex-col">
-            {TIERS.map((t) => {
-              const h = holders[t];
-              return (
-                <li key={t} data-testid={`tv-holder-${t}`} className="relative flex items-baseline gap-4 border-t border-hair py-1.5 first:border-t-0">
-                  {t === tier && <span aria-hidden="true" className="absolute -left-8 inset-y-0 w-1 bg-fg" />}
-                  <span className="w-[110px] text-[34px] font-bold tracking-[-0.01em]">{sentenceCase(t)}</span>
-                  <span className={`min-w-0 flex-1 truncate text-[26px] leading-tight ${h ? '' : 'text-[22px] text-fg-muted'}`}>
-                    {h ? h.name : 'No holder'}
-                  </span>
-                  <span className="text-[20px] tabular-nums text-fg-muted">{h ? wallCount(h.layers) : ''}</span>
+          {holders.length === 0 ? (
+            <Empty>No holders yet.</Empty>
+          ) : (
+            <ol data-testid="tv-holders" className="flex flex-col">
+              {holders.slice(0, MAX_HOLDERS).map((h, i) => (
+                <li key={h.id} className="flex items-baseline gap-4 border-t border-hair py-1.5 first:border-t-0">
+                  <span className="w-8 text-[20px] tabular-nums text-fg-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-[26px] leading-tight">{h.name}</span>
+                  <span className="text-[20px] tabular-nums text-fg-muted">{wallCount(h.layers)}</span>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ol>
+          )}
         </Panel>
-        <Panel title={`Walls in ${sentenceCase(tier)}`}>
+        <Panel title="Walls">
           {rows.length === 0 ? (
             <Empty>No holders yet.</Empty>
           ) : (

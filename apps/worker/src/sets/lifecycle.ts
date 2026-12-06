@@ -6,7 +6,6 @@ import {
   type Ascent,
   type BankEvent,
   type Climb,
-  type LayerKey,
   type Tier,
   type Wall,
 } from '@vekt/engine';
@@ -115,7 +114,7 @@ type RecapInput = {
   cfg: Awaited<ReturnType<typeof loadWall>>['cfg'];
 };
 
-/** One card per player who banked: their top tier, XP total, and their share of that layer when the set ended. */
+/** One card per player who banked: their top tier, XP total, and their share of the wall's layer when the set ended. */
 async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
   if (r.events.length === 0) return;
   try {
@@ -127,8 +126,7 @@ async function writeRecaps(env: Env, r: RecapInput): Promise<void> {
     for (const userId of userIds) {
       const mine = r.events.filter((e) => e.userId === userId);
       const tier = mine.reduce((t, e) => (TIER_ORDER.indexOf(e.tier) > TIER_ORDER.indexOf(t) ? e.tier : t), mine[0]!.tier);
-      const key = `${r.wallId}:${tier}` as LayerKey;
-      const standings = scored.get(key)?.standings ?? [];
+      const standings = scored.get(r.wallId)?.standings ?? [];
       const total = standings.reduce((s, p) => s + p.live, 0);
       const live = standings.find((p) => p.userId === userId)?.live ?? 0;
       const svg = renderRecapCard({

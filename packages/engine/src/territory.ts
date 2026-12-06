@@ -1,12 +1,11 @@
-// Areas and the gym: who holds each cluster of walls, and the whole gym, in one tier.
+// Areas and the gym: who holds each cluster of walls, and the whole gym.
 // A wall counts for the side of its layer's holder (a pooled wall for its region layer's holder).
 // The most walls holds. A tie for first stays with whoever held it (`prev`), otherwise it goes to the side
 // whose earliest-held wall was reached first: ties never take territory (owner decision, 2026-11-22).
 import type { ScoredSend } from './layers';
-import type { LayerKey, LayerState, Tier, Wall } from './types';
+import type { LayerKey, LayerState, Wall } from './types';
 
 export type Territory = {
-  tier: Tier;
   areas: Array<{ regionId: string; name: string; holder: string | null; ranked: string[]; counts: Record<string, number>; open: number }>;
   gym: { holder: string | null; counts: Record<string, number>; endsAt: number };
 };
@@ -36,7 +35,7 @@ function rank(counts: Record<string, number>, earliest: Map<string, number>, pre
 const SECTION_PODIUM_XP = [30, 20, 10] as const;
 
 /**
- * The weekly podium of each section at one tier: climbers ranked by the points of their first sends in
+ * The weekly podium of each section: climbers ranked by the points of their first sends in
  * [weekStart, endsAt) on the section's walls, each scaled by their fade multiplier on that wall's layer at
  * `endsAt`. Points above zero are needed to place, so a repeat or an idle climber never does. Ties go to the
  * earlier last scoring send, then the lower userId.
@@ -45,20 +44,19 @@ export function sectionPodium(args: {
   sends: ScoredSend[];
   layers: Map<LayerKey, LayerState>;
   regions: Array<{ id: string; wallIds: string[] }>;
-  tier: Tier;
   weekStart: number;
   endsAt: number;
 }): Array<{ regionId: string; userId: string; place: 1 | 2 | 3; xp: 30 | 20 | 10; points: number }> {
-  const { sends, layers, regions, tier, weekStart, endsAt } = args;
+  const { sends, layers, regions, weekStart, endsAt } = args;
   const out: Array<{ regionId: string; userId: string; place: 1 | 2 | 3; xp: 30 | 20 | 10; points: number }> = [];
   for (const region of regions) {
     const walls = new Set(region.wallIds);
     const scored = new Map<string, { points: number; lastAt: number }>();
     for (const s of sends) {
       const sentAt = s.ascent.effectiveAt;
-      if (s.kind !== 'first' || s.points <= 0 || s.tier !== tier || !walls.has(s.wallId) || sentAt < weekStart || sentAt >= endsAt) continue;
+      if (s.kind !== 'first' || s.points <= 0 || !walls.has(s.wallId) || sentAt < weekStart || sentAt >= endsAt) continue;
       const userId = s.ascent.userId;
-      const multiplier = layers.get(`${s.wallId}:${tier}`)?.standings.find((st) => st.userId === userId)?.multiplier ?? 1;
+      const multiplier = layers.get(s.wallId)?.standings.find((st) => st.userId === userId)?.multiplier ?? 1;
       const acc = scored.get(userId) ?? { points: 0, lastAt: -Infinity };
       acc.points += s.points * multiplier;
       acc.lastAt = Math.max(acc.lastAt, s.at);
@@ -79,13 +77,12 @@ export function territorySummary(args: {
   regions: Array<{ id: string; name: string; wallIds: string[] }>;
   sideOf: (userId: string) => string;
   prev: Map<string, string>;
-  tier: Tier;
   /** `yyyy-mm` in the gym's zone, for the gym's prev key. */
   month: string;
   monthEndsAt: number;
 }): Territory {
-  const { layers, walls, regions, sideOf, prev, tier, month, monthEndsAt } = args;
-  const layerOf = new Map(layers.filter((l) => l.tier === tier).map((l) => [l.unit, l]));
+  const { layers, walls, regions, sideOf, prev, month, monthEndsAt } = args;
+  const layerOf = new Map(layers.map((l) => [l.unit, l]));
 
   const heldBy = (wallId: string): Held | null => {
     const l = layerOf.get(wallId);
@@ -112,11 +109,11 @@ export function territorySummary(args: {
 
   const areas = regions.map((r) => {
     const t = tally(r.wallIds);
-    const ranked = rank(t.counts, t.earliest, prev.get(`area:${r.id}:${tier}`), sideOf);
+    const ranked = rank(t.counts, t.earliest, prev.get(`area:${r.id}`), sideOf);
     return { regionId: r.id, name: r.name, holder: ranked[0] ?? null, ranked, counts: t.counts, open: t.open };
   });
   const g = tally(walls.map((w) => w.id));
-  return { tier, areas, gym: { holder: rank(g.counts, g.earliest, prev.get(`gym:${tier}:${month}`), sideOf)[0] ?? null, counts: g.counts, endsAt: monthEndsAt } };
+  return { areas, gym: { holder: rank(g.counts, g.earliest, prev.get(`gym:${month}`), sideOf)[0] ?? null, counts: g.counts, endsAt: monthEndsAt } };
 }
 
 /** Wall-clock parts of an instant in a zone. */

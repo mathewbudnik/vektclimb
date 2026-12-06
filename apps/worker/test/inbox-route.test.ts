@@ -181,6 +181,23 @@ describe('inbox route', () => {
     expect(titles).toEqual(['Sam flashed V4 Purple on The Arch', 'Sam took The Arch', 'A climber took The Arch']);
   });
 
+  it('a loss stored per tier (layer_key w1:CORE) still reads as the lost wall, with what the wall layer needs now', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'ana', 'Ana');
+    f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+      values ('old1', 'sst', 'w1:CORE', 'w1', 'wall', 'CORE', 'lost', '${me.id}', 'ana', ${NOW - HOUR})`);
+    const wall = {
+      key: 'w1', unit: 'w1', unitKind: 'wall', heldPct: 0.6, contested: false, fading: false,
+      holder: { userId: 'ana', displayName: 'Ana' },
+      standings: [{ userId: 'ana', displayName: 'Ana', live: 200 }, { userId: me.id, displayName: 'Mat', live: 120 }],
+    };
+    (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => ({ getState: async () => ({ layers: [wall] }) }) };
+    const { items } = await inbox(me.cookie);
+    expect(items.filter((i) => i.kind === 'wall_taken')).toEqual([
+      expect.objectContaining({ title: 'Ana took The Arch', detail: '1 more send takes it back', cta: 'Take it back', href: '/?gym=sst&wall=w1' }),
+    ]);
+  });
+
   it('caps at 50 items', async () => {
     const me = await player('Mat');
     for (let i = 0; i < 60; i++) lost(me.id, null, NOW - i * 1000 - 1000);

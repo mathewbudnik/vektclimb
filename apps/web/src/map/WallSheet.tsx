@@ -41,7 +41,7 @@ export function sheetRect([w, h]: [number, number]): Box {
   return isWide() ? [w - PANEL_W, 0, w, h] : [0, h * (1 - SHEET_FRAC), w, h];
 }
 
-/** The part of the map the sheet leaves visible (minus the tier selector strip). */
+/** The part of the map the sheet leaves visible (minus the controls strip). */
 /** The part of the map a wall's sheet leaves free; `top` is where the map's controls end. */
 export function freeRect([w, h]: [number, number], top = 64): Box {
   return isWide() ? [0, top, w - PANEL_W, h - 40] : [0, top, w, h * (1 - SHEET_FRAC)];
@@ -63,14 +63,12 @@ type Props = {
   notice?: React.ReactNode;
   wall: GymWall;
   climbs: GymClimb[];
-  tier: TierName;
-  inTier: (c: GymClimb) => boolean;
   layer: LayerStateDTO | undefined;
   /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
   area?: { name: string; line: string };
   /** A side's display name by crew or player id, blank when unknown. */
   sideName?: (id: string) => string;
-  /** This wall's bounties in the viewer's tier, only when the sheet shows that tier. */
+  /** This wall's bounties in the viewer's tier. */
   bounties?: Bounty[];
   bands: GymPayload['gym']['config']['tierBands'];
   /** Points one at-tier send is worth: sends shown are live points over this. */
@@ -201,13 +199,13 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
 }
 
 /**
- * The wall sheet: the wall's name, the race in one sentence, and this tier's climbs as plain rows.
+ * The wall sheet: the wall's name, the race in one sentence, and the wall's climbs as plain rows, yours first.
  * A row's action cycles Log, Sent, Flash; the footer's Log saves the marked sends, plays the payoff
  * and syncs. Tapping a row lights that climb's tick on the wall. Signed-out players get a way in.
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, climbs, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
@@ -262,8 +260,6 @@ export function WallSheet({ notice, wall, climbs, tier, inTier, layer, area, sid
         key={wall.id}
         wall={wall}
         climbs={climbs}
-        tier={tier}
-        inTier={inTier}
         layer={layer}
         area={area}
         sideName={sideName}
@@ -349,8 +345,6 @@ const ACTION_TEXT: Record<ChipState, string> = { idle: 'Log', sent: 'Sent', flas
 function SheetContent({
   wall,
   climbs,
-  tier,
-  inTier,
   layer,
   area,
   sideName,
@@ -370,12 +364,6 @@ function SheetContent({
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
-  // Marks belong to the tier they were made in: the rows of another tier aren't on screen, so they'd be logged unseen.
-  const [markTier, setMarkTier] = useState(tier);
-  if (markTier !== tier) {
-    setMarkTier(tier);
-    setMarks({});
-  }
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
   const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
   const [result, setResult] = useState<LogResult | null>(null);
@@ -400,13 +388,13 @@ function SheetContent({
   useEffect(() => {
     if (!me.isSuccess || canLog) return;
     const lit = Object.fromEntries(Object.entries(marks).filter(([, m]) => m !== 'idle')) as Record<string, 'sent' | 'flash'>;
-    savePendingMarks({ gym: slug, wallId: wall.id, tier, marks: lit });
-  }, [me.isSuccess, canLog, marks, slug, wall.id, tier]);
+    savePendingMarks({ gym: slug, wallId: wall.id, marks: lit });
+  }, [me.isSuccess, canLog, marks, slug, wall.id]);
   // Signed in, marks kept from before sign-in come back once, if they are for this wall's climbs.
   useEffect(() => {
     if (!canLog) return;
     const ids = new Set(climbs.map((c) => c.id));
-    const kept = Object.entries(pendingMarksFor(slug, wall.id, tier)).filter(([id]) => ids.has(id));
+    const kept = Object.entries(pendingMarksFor(slug, wall.id)).filter(([id]) => ids.has(id));
     if (kept.length > 0) setMarks(Object.fromEntries(kept));
     clearPendingMarks();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when logging becomes possible on this sheet
@@ -418,9 +406,11 @@ function SheetContent({
   const reportedFa = useMyReports(Boolean(me.data)).fa;
   // Graded climbs on this wall's set: the stand-in rule reads them (spec 2026-11-25-tier-brackets).
   const wallGrades = climbs.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric]));
-  // Only on your own tier's map: another tier's map is browsing and lists by the map's tier.
-  const standIn = me.data && tier === me.data.tier.tier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
-  const mine = standIn ? climbs.filter((c) => tierOf(c.gradeNumeric, bands) === standIn) : climbs.filter(inTier);
+  // Your own tier comes first: it is what a send scores against. Signed out, Base, where a new climber starts.
+  const tier = me.data?.tier.tier ?? 'BASE';
+  const ownTier = Boolean(me.data);
+  const standIn = ownTier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
+  const mine = climbs.filter((c) => tierOf(c.gradeNumeric, bands) === (standIn ?? tier));
   // The rest of the wall, still loggable: harder climbs sit under your own (the send people chase), easier
   // and ungraded ones fold behind one row. Features have their own list below.
   const rank = (c: GymClimb) => {
@@ -436,7 +426,6 @@ function SheetContent({
   const [moreOpened, setMoreOpen] = useState(false);
   // A mark on a folded climb (kept from before sign-in, say) keeps the fold open, so nothing is logged unseen.
   const moreOpen = moreOpened || more.some((c) => (marks[c.id] ?? 'idle') !== 'idle');
-  const ownTier = me.data?.tier.tier === tier;
   const twins = twinNumbers(climbs);
   const holdBounty = bounties.find((b) => b.kind === 'hold');
   const climbBounty = (id: string) => bounties.find((b) => b.kind === 'climb' && b.climbId === id);
@@ -483,7 +472,6 @@ function SheetContent({
       take,
       wallId: wall.id,
       wallName: wall.name,
-      tierLabel: tier.charAt(0) + tier.slice(1).toLowerCase(),
       sends: picks.length,
       flashIds: picks.filter((x) => x.isFlash).map((x) => x.clientId),
       startedAt: tappedAt,
@@ -547,7 +535,7 @@ function SheetContent({
             {wall.name}
           </h2>
           <div className="flex shrink-0 items-start">
-            <p className="pt-2.5 text-right text-[13px] text-fg-muted">{label(tier)}, this month</p>
+            <p className="pt-2.5 text-right text-[13px] text-fg-muted">This month</p>
             <button
               type="button"
               aria-label="Close wall"

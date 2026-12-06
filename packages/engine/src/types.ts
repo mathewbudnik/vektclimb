@@ -83,8 +83,8 @@ export interface Ascent {
   countsForTerritory: boolean;
 }
 
-/** unit id (wall or region) + tier */
-export type LayerKey = `${string}:${Tier}`;
+/** The unit id: a wall id, or a region id for a pooled region. One layer per unit. */
+export type LayerKey = string;
 
 export interface Standing {
   userId: string;
@@ -99,7 +99,6 @@ export interface Standing {
 export interface LayerState {
   key: LayerKey;
   unit: string;
-  tier: Tier;
   standings: Standing[];
   holder: string | null;
   heldPct: number;

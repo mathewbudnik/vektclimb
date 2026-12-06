@@ -44,7 +44,7 @@ export function StackScreen() {
 
   const layers = useMemo(() => {
     const m = new Map<string, LayerStateDTO>();
-    for (const l of gymState.data?.layers ?? []) m.set(l.key, l);
+    for (const l of gymState.data?.layers ?? []) m.set(l.unit, l);
     return m;
   }, [gymState.data]);
   const viewer = useMemo(

@@ -100,6 +100,15 @@ export function scoreSends(args: {
   return sends;
 }
 
+/** The tier of a user's latest counted send on a wall (ties on time go to the later in send order), or null if none. */
+export function latestTierOn(sends: ScoredSend[], userId: string, wallId: string): Tier | null {
+  let latest: ScoredSend | null = null;
+  for (const s of sends) {
+    if (s.ascent.userId === userId && s.wallId === wallId && (latest === null || s.at >= latest.at)) latest = s;
+  }
+  return latest?.tier ?? null;
+}
+
 interface Acc {
   raw: number;
   last: number;
@@ -119,14 +128,14 @@ export function scoreLayers(args: {
   const sends = scoreSends({ ascents: ascents.filter((a) => a.effectiveAt <= now), climbs, cfg, turfStartAt });
 
   // layerKey -> userId -> accumulator
-  const layers = new Map<LayerKey, { unit: string; tier: Tier; users: Map<string, Acc> }>();
+  const layers = new Map<LayerKey, { unit: string; users: Map<string, Acc> }>();
   for (const s of sends) {
-    const key = `${s.wallId}:${s.tier}` as LayerKey;
+    const key: LayerKey = s.wallId;
     const userId = s.ascent.userId;
     let l = layers.get(key);
     const acc = l?.users.get(userId);
     if (s.kind === 'first') {
-      if (!l) layers.set(key, (l = { unit: s.wallId, tier: s.tier, users: new Map() }));
+      if (!l) layers.set(key, (l = { unit: s.wallId, users: new Map() }));
       if (!acc) l.users.set(userId, { raw: s.points, last: s.at, reachedAt: s.at, lastRepeatRefresh: -Infinity });
       else {
         acc.raw += s.points;
@@ -158,7 +167,6 @@ export function scoreLayers(args: {
     out.set(key, {
       key,
       unit: l.unit,
-      tier: l.tier,
       standings,
       holder: top.live > 0 ? top.userId : null,
       heldPct: sum > 0 ? top.live / sum : 0,

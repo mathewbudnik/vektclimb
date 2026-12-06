@@ -53,7 +53,8 @@ async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: s
     if (paid.length) {
       await db.batch(
         paid.map((p) => {
-          const ref = `podium:${gymId}:${weekStart}:${p.regionId}:${p.tier}:${p.place}`;
+          // No tier in the id: it is derived from data that can change between re-runs of a close, and must not pay twice.
+          const ref = `podium:${gymId}:${weekStart}:${p.regionId}:${p.place}`;
           return db
             .prepare("INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'podium', ?, ?)")
             .bind(`${ref}:${p.userId}`, p.userId, gymId, p.xp, ref, endsAt - 1);
@@ -67,7 +68,7 @@ async function closeWeek(db: D1Database, gymId: string, weekStart: number, tz: s
     if (pieces.length) {
       await db.batch(
         pieces.map((p) => {
-          const ref = `hold:${gymId}:${weekStart}:${p.wallId}:${p.tier}`;
+          const ref = `hold:${gymId}:${weekStart}:${p.wallId}`; // one holder per wall; no tier, as for the podium
           return db
             .prepare("INSERT OR IGNORE INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'hold', ?, ?)")
             .bind(`${ref}:${p.userId}`, p.userId, gymId, cfg.xpPerHeldPiece, ref, endsAt - 1);

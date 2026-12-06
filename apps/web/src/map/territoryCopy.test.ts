@@ -1,6 +1,6 @@
 import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { bandHeldLine, areaRow, areaSentence, bandPhrase, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionStandings, tiedNote, type Who } from './territoryCopy';
+import { bandHeldLine, areaRow, areaSentence, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -144,12 +144,6 @@ describe('contestedLine', () => {
 });
 
 describe('first day and the week of new sets', () => {
-  it('names a tier\'s grades in words', () => {
-    expect(bandPhrase({ min: 3, max: 4 })).toBe('V3 or V4');
-    expect(bandPhrase({ min: 0, max: 2 })).toBe('V0 to V2');
-    expect(bandPhrase({ min: 8, max: null })).toBe('V8 or harder');
-    expect(bandPhrase({ min: 5, max: 5 })).toBe('V5');
-  });
   it('counts the day of the month in the gym zone, UTC when it is missing or unknown', () => {
     const t = Date.UTC(2026, 11, 1, 0, 30); // 00:30 UTC on 1 Dec
     expect(dayOfMonth(t, 'UTC')).toBe(1);
@@ -251,14 +245,14 @@ describe('the Crew Map gym sheet copy', () => {
 });
 
 describe('bandHeldLine on the Individual Map', () => {
-  it('names no one: how much of the band is held, and how much is open', () => {
-    expect(bandHeldLine(1, 4)).toBe('1 of 4 pieces held on this band, 3 open.');
+  it('names no one: how much of the map is held, and how much is open', () => {
+    expect(bandHeldLine(1, 4)).toBe('1 of 4 pieces held, 3 open.');
     expect(bandHeldLine(0, 7)).toBe('All 7 pieces are open.');
-    expect(bandHeldLine(5, 5)).toBe('All 5 pieces held on this band.');
+    expect(bandHeldLine(5, 5)).toBe('All 5 pieces held.');
   });
-  it('has singular forms for a one-piece band', () => {
+  it('has singular forms for a one-piece map', () => {
     expect(bandHeldLine(0, 1)).toBe('The one piece is open.');
-    expect(bandHeldLine(1, 1)).toBe('Its one piece is held on this band.');
-    expect(bandHeldLine(1, 2)).toBe('1 of 2 pieces held on this band, 1 open.');
+    expect(bandHeldLine(1, 1)).toBe('Its one piece is held.');
+    expect(bandHeldLine(1, 2)).toBe('1 of 2 pieces held, 1 open.');
   });
 });

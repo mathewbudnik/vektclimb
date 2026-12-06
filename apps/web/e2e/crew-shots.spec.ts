@@ -34,7 +34,7 @@ test('shot in a crew, feed', async ({ page }) => {
 });
 
 test('shot replay mid-sequence', async ({ page }) => {
-  const layers = [layer('Arch', 'BASE', 'Bo'), layer('Zone 4', 'CORE', 'Mat'), layer('Portside', 'BASE', 'Mat', { contested: true }), layer('Zone 1', 'BASE', 'Ada')];
+  const layers = [layer('Arch', 'Bo'), layer('Zone 4', 'Mat'), layer('Portside', 'Mat', { contested: true }), layer('Zone 1', 'Ada')];
   await page.clock.install();
   await mockCrew(page, ME);
   await mockMap(page, layers);
@@ -51,7 +51,7 @@ test('shot replay mid-sequence', async ({ page }) => {
 test('shot TV crews', async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1920, 'the TV page is built for 1920×1080');
   await page.clock.install();
-  await mockMap(page, [layer('Arch', 'BASE', 'Ada'), layer('Portside', 'BASE', 'Bo', { contested: true }), layer('Zone 1', 'CORE', 'Cy')]);
+  await mockMap(page, [layer('Arch', 'Ada'), layer('Portside', 'Bo', { contested: true }), layer('Zone 1', 'Cy')]);
   await page.route('**/api/gyms/sst/crews', (r) =>
     r.fulfill(json({ crews: [{ id: 'c1', name: 'Low Tide', points: 7, walls: 4 }, { id: 'c2', name: 'Chalk Ghosts', points: 5, walls: 3 }, { id: 'c3', name: 'Dead Hang Society', points: 4, walls: 2 }, { id: 'c4', name: 'Sloper Sunday', points: 2, walls: 1 }, { id: 'c5', name: 'Beta Spray', points: 0, walls: 0 }] })),
   );

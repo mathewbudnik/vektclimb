@@ -1,4 +1,4 @@
-import type { Bounty, CrewMapDTO, GymClimb, GymPayload, GymWall, LayerStateDTO, Pads, Territory } from '@vekt/shared';
+import type { Bounty, CrewMapDTO, GymPayload, GymWall, LayerStateDTO, Pads, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -26,12 +26,11 @@ import { placeTags } from './tags';
 import {
   climbsByWall,
   emphasisFor,
-  tierOf,
+  graded,
   toScreen,
   wallReadout,
   type Box,
   type Pt,
-  type TierName,
   type View,
 } from './model';
 import { freeRect, sheetRect } from './WallSheet';
@@ -53,7 +52,6 @@ type Props = {
   layers: LayerStateDTO[];
   /** Per layer key: bumps when its holder flips. */
   flips?: Map<string, number>;
-  tier: TierName;
   selectedWallId: string | null;
   onSelectWall: (id: string | null) => void;
   /** The LOG payoff playing on a wall, if any. */
@@ -67,7 +65,7 @@ type Props = {
   tv?: boolean;
   /** Who is looking: decides cobalt (you, your crew) or vermilion (anyone else). */
   viewer?: Viewer;
-  /** This tier's areas: each gets a marker with its holder and state. */
+  /** The gym's areas: each gets a marker with its holder and state. */
   territory?: Territory;
   /** Display names of the sides in `territory`, for the markers' initials and words. */
   sides?: Sides;
@@ -76,7 +74,7 @@ type Props = {
   onSelectArea?: (id: string | null) => void;
   /** No connection: the walls are the last map loaded, shown at 45 %. */
   stale?: boolean;
-  /** Bounties to mark, already narrowed to the viewer's tier and this map's tier. */
+  /** Bounties to mark, already narrowed to the viewer's tier. */
   bounties?: Bounty[];
   /** The gym sheet is up over the map: the gym is fitted above it and area names keep clear of it. */
   sheetUp?: boolean;
@@ -92,8 +90,6 @@ type Props = {
   keyExtra?: ReactNode;
   /** Climbs the viewer has sent: they come off the Individual Map's "left to send" chips. */
   sentIds?: ReadonlySet<string>;
-  /** The map shows the viewer's own bracket: a piece with nothing at it offers its stand-in bracket, as the wall sheet does. */
-  ownTier?: boolean;
   /** The after-log moment is on screen: the chips stay off the map behind it. */
   chipsOff?: boolean;
 };
@@ -303,7 +299,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, ownTier = false, chipsOff = false }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, chipsOff = false }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
@@ -330,7 +326,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const [turning, setTurning] = useState(false);
   const drawn = useRef<{ view: View; angle: number } | null>(null);
 
-  const bands = payload.gym.config.tierBands;
   const floor = useMemo(() => floorOf(payload), [payload]);
   const byWall = useMemo(() => climbsByWall(payload.climbs), [payload]);
   // The walls at the camera's angle: faces from buildFaces, pins, anchors and boxes re-projected to match.
@@ -339,7 +334,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
-  /** The walls of each area, by region id, placed at the camera's angle (a wall belongs to one area in every tier). */
+  /** The walls of each area, by region id, placed at the camera's angle. */
   const areaWalls = useMemo(() => {
     const m = new Map<string, GymWall[]>();
     for (const w of allWalls) if (w.regionId) m.set(w.regionId, [...(m.get(w.regionId) ?? []), w]);
@@ -348,10 +343,9 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   const areaIds = useMemo(() => (selectedAreaId ? (areaWalls.get(selectedAreaId) ?? []).map((w) => w.id) : null), [selectedAreaId, areaWalls]);
   const layerOf = useMemo(() => {
     const m = new Map<string, LayerStateDTO>();
-    for (const l of layers) if (l.tier === tier) m.set(l.unit, l);
+    for (const l of layers) m.set(l.unit, l);
     return m;
-  }, [layers, tier]);
-  const inTier = useCallback((c: GymClimb) => tierOf(c.gradeNumeric, bands) === tier, [bands, tier]);
+  }, [layers]);
   const layerFor = useCallback((wallId: string) => layerOf.get(wallId), [layerOf]);
   // The TV prints each wall's floor in its crew's ink. The phone's maps keep floors for the Crew Map's sections (`fills`) or blank.
   const zoneInk = useMemo(() => {
@@ -659,7 +653,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const wall = payload.walls.find((w) => w.id === selectedWallId);
     // Frame the wall below room for its climb tile, so the tile sits above it.
     const free = size ? freeRect(size, top) : null;
-    const room = tv || !wall || !free ? 0 : tileRoom(holdGroups((byWall.get(wall.id) ?? []).filter(inTier)).length, free);
+    const room = tv || !wall || !free ? 0 : tileRoom(holdGroups((byWall.get(wall.id) ?? []).filter(graded)).length, free);
     const target = wall && free ? frame([wall], [free[0], free[1] + room, free[2], free[3]]) : null;
     if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
     // The climb tile waits for the camera to land: placed mid-glide it can flash and then not fit.
@@ -709,17 +703,16 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     return placeTags({
       walls: shown,
       layerFor,
-      tier,
       view: committed,
       bounds: labelBounds(size, tv),
       tv,
       viewer,
       selectedId: selectedWallId,
       avoid: selectedWallId ? [sheetRect(size)] : [],
-      busy: (id) => (byWall.get(id) ?? []).filter(inTier).length,
+      busy: (id) => (byWall.get(id) ?? []).filter(graded).length,
     });
     // layerFor reads layerOf, so listing layerOf covers it.
-  }, [committed, size, walls, tier, selectedWallId, areaIds, byWall, inTier, layerOf, tv, turning, viewer]);
+  }, [committed, size, walls, selectedWallId, areaIds, byWall, layerOf, tv, turning, viewer]);
 
   // Bounty badges sit at each wall's label anchor, over its tag and under the area names.
   const bountyMarkers = useMemo<BountyMarker[]>(() => {
@@ -732,7 +725,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     });
   }, [tv, committed, turning, bounties, allWalls]);
 
-  // Climbs left in the viewer's bracket, each chip on its climb's own Plastic spot.
+  // Graded climbs the viewer has left to send, each chip on its climb's own Plastic spot.
   /** The whole-gym view stays clean; the grade chips appear once the map is zoomed in on a few pieces, and only for the pieces in view. */
   const chipsOpen = committed !== null && minK > 0 && committed.k >= minK * 2.4;
   const leftMarks = useMemo<LeftMark[]>(() => {
@@ -740,7 +733,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     const onScreen = ([x, y]: Pt) => x >= 0 && x <= size[0] && y >= 0 && y <= size[1];
     return allWalls.flatMap((w) => {
       const wallClimbs = byWall.get(w.id) ?? [];
-      const climbs = leftClimbs(wallClimbs, tier, bands, sentIds, ownTier);
+      const climbs = leftClimbs(wallClimbs, sentIds);
       if (!climbs) return [];
       const [x, y] = toScreen(committed, w.iso.labelAnchor);
       const mid: Pt = [x, y + (w.prism.height * committed.k) / 2];
@@ -754,7 +747,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       if (climbs.length === 0 ? !onScreen(mid) : chips.length === 0) return [];
       return [{ wallId: w.id, at: mid, climbs: chips }];
     });
-  }, [tv, view, committed, turning, allWalls, byWall, tier, bands, sentIds, ownTier, size, chipsOpen, chipsOff]);
+  }, [tv, view, committed, turning, allWalls, byWall, sentIds, size, chipsOpen, chipsOff]);
 
   // Section badges (the Crew Map only), after the wall tags: each sits on its own section's floor, clear of every
   // other section's walls, and gives way to a tag. The Individual Map and the TV have none.
@@ -810,27 +803,27 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     if (!w) return null;
     const tag = labels.find((l) => l.id === hoverId);
     return { text: w.name, at: tag ? tag.box : null, anchor: toScreen(committed, w.iso.labelAnchor) };
-  }, [hoverId, selectedWallId, tv, allWalls, labels, committed, tier, layerOf]);
+  }, [hoverId, selectedWallId, tv, allWalls, labels, committed, layerOf]);
 
   // The selected wall's climbs by hold colour, in a tile over the lifted wall (walls carry no climb marks).
   const climbTile = useMemo(() => {
     if (tv || !selectedWallId || !committed || !size || turning || committed === tileFrom) return null;
     const w = allWalls.find((x) => x.id === selectedWallId);
     if (!w) return null;
-    const here = (byWall.get(w.id) ?? []).filter(inTier);
+    const here = (byWall.get(w.id) ?? []).filter(graded);
     const groups = holdGroups(here);
     const [bx0, by0] = toScreen(committed, [w.iso.bbox[0], w.iso.bbox[1]]);
     const [bx1, by1] = toScreen(committed, [w.iso.bbox[2], w.iso.bbox[3]]);
     const wallBox: Box = [bx0, by0 + LIFT_PX, bx1, by1 + LIFT_PX];
     const label = labels.find((l) => l.id === w.id && l.mode === 'focus')?.box ?? null;
     // The wall's focus tag moves into the tile: its readout, less the name the tile already carries.
-    const readout = wallReadout(w, tier, layerFor(w.id));
+    const readout = wallReadout(w, layerFor(w.id));
     const line = readout.startsWith(`${w.name}, `) ? readout.slice(w.name.length + 2) : undefined;
     const at = placeTile(wallBox, label, tileSize(groups.length, !!line), freeRect(size, top));
     if (!at) return null;
     const { box, stem } = at;
-    return { name: w.name, line, total: here.length, tierLabel: tier[0]! + tier.slice(1).toLowerCase(), groups, box, stem };
-  }, [tv, selectedWallId, committed, size, turning, tileFrom, allWalls, byWall, inTier, labels, tier, top, layerFor]);
+    return { name: w.name, line, total: here.length, groups, box, stem };
+  }, [tv, selectedWallId, committed, size, turning, tileFrom, allWalls, byWall, labels, top, layerFor]);
 
   // ----- the log reaction -----
 
@@ -877,7 +870,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
     if (!payoff || !size) return;
     const wall = placed.find((p) => p.wall.id === payoff.wallId);
     if (!wall) return;
-    const key = layerFor(wall.wall.id)?.key ?? `${wall.wall.id}:${tier}`;
+    const key = layerFor(wall.wall.id)?.key ?? wall.wall.id;
     reactedAt.current.set(key, Date.now());
     if (payoff.flip) predicted.current.add(key);
     pendingRun.current = payoff;
@@ -951,14 +944,14 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
   useEffect(() => {
     if (!settled) return;
     const w = payload.walls.find((x) => x.id === settled.wallId);
-    const key = w ? (layerFor(w.id)?.key ?? `${w.id}:${tier}`) : '';
+    const key = w ? (layerFor(w.id)?.key ?? w.id) : '';
     predicted.current.delete(key);
     clearTimeout(floodTimers.current.get(settled.wallId));
     if (running.current) retireAfter.current.add(settled.wallId);
     else retireFlood(settled.wallId);
   }, [settled?.seq]);
 
-  // The flood that stayed retires when the server's layer says you hold the wall (the same flip, no wipe), and on a tier change.
+  // The flood that stayed retires when the server's layer says you hold the wall (the same flip, no wipe).
   useEffect(() => {
     for (const id of rx.flood) {
       const w = payload.walls.find((x) => x.id === id);
@@ -966,9 +959,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
       if (l?.holder && viewer.userId && l.holder.userId === viewer.userId) retireFlood(id);
     }
   }, [layerOf, rx.flood]);
-  useEffect(() => {
-    for (const id of rx.flood) retireFlood(id);
-  }, [tier]);
 
   const liftWall = liftId ? allWalls.find((w) => w.id === liftId) : undefined;
   const payoffWall = payoff ? allWalls.find((w) => w.id === payoff.wallId) : undefined;
@@ -1016,8 +1006,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     faces={facesOf.get(w.id) ?? []}
                     viewer={viewer}
                     climbs={byWall.get(w.id) ?? []}
-                    inTier={inTier}
-                    tier={tier}
                     layer={layerFor(w.id)}
                     mode="base"
                     emphasis={emphasis.get(w.id)}
@@ -1040,7 +1028,7 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
               <g data-react="shadow">
               <g transform={transformOf(committed)}>
                 {liftWall && (
-                  <IsoWall wall={liftWall} faces={facesOf.get(liftWall.id) ?? []} viewer={viewer} climbs={[]} inTier={inTier} tier={tier} layer={undefined} mode="shadow" />
+                  <IsoWall wall={liftWall} faces={facesOf.get(liftWall.id) ?? []} viewer={viewer} climbs={[]} layer={undefined} mode="shadow" />
                 )}
               </g>
               </g>
@@ -1061,8 +1049,6 @@ export function GymMap({ payload, layers, flips, tier, selectedWallId, onSelectW
                     faces={facesOf.get(liftWall.id) ?? []}
                     viewer={viewer}
                     climbs={byWall.get(liftWall.id) ?? []}
-                    inTier={inTier}
-                    tier={tier}
                     layer={layerFor(liftWall.id)}
                     mode="lift"
                     pickedClimbId={pickedClimbId}

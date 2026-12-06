@@ -5,7 +5,7 @@ import type { HoldGroup } from './tilePlacement';
  * The selected wall's climbs by hold colour, in a tile over the map (DESIGN.md, 2026-11-28). Built like the
  * map's climber key card: paper, hairline, rounded-xl, small shadow, 12.5px rows of a hold dot and a name.
  */
-export function ClimbTile({ name, line, total, tierLabel, groups, box, stem }: { name: string; line?: string; total: number; tierLabel: string; groups: HoldGroup[]; box: Box; stem: [Pt, Pt] }) {
+export function ClimbTile({ name, line, total, groups, box, stem }: { name: string; line?: string; total: number; groups: HoldGroup[]; box: Box; stem: [Pt, Pt] }) {
   const [x0, y0, x1, y1] = box;
   return (
     <>
@@ -16,7 +16,7 @@ export function ClimbTile({ name, line, total, tierLabel, groups, box, stem }: {
       <div
         data-climb-tile
         role="group"
-        aria-label={`${name}: ${total} ${tierLabel} climbs`}
+        aria-label={`${name}: ${total} ${total === 1 ? 'climb' : 'climbs'}`}
         className="pointer-events-none absolute rounded-xl border border-hair bg-tile px-3 pt-2 pb-2 shadow-sm"
         style={{ left: x0, top: y0, width: x1 - x0, minHeight: y1 - y0 }}
       >
@@ -32,7 +32,7 @@ export function ClimbTile({ name, line, total, tierLabel, groups, box, stem }: {
           </p>
         )}
         {groups.length === 0 ? (
-          <p className="mt-1 text-[12.5px] text-fg-muted">No {tierLabel} climbs here.</p>
+          <p className="mt-1 text-[12.5px] text-fg-muted">No graded climbs here.</p>
         ) : (
           <ul className="mt-1 grid gap-x-2" style={{ gridTemplateColumns: `repeat(${Math.min(3, groups.length)}, minmax(0, 1fr))` }}>
             {groups.map((g) => (

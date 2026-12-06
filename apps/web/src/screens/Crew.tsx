@@ -481,9 +481,7 @@ function Joined({ crew }: { crew: CrewMine }) {
               <ul data-held-walls className="grid gap-x-6 lg:grid-cols-2">
                 {crew.heldWalls.map((h) => (
                   <li key={`${h.wall}:${h.tier}`} className="flex min-h-11 items-center justify-between gap-3 border-t border-hair text-[16px]">
-                    <span>
-                      {h.wall}, {sentenceCase(h.tier)}
-                    </span>
+                    <span>{h.wall}</span>
                     <span className="text-fg-muted">{h.by}</span>
                   </li>
                 ))}

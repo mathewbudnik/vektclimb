@@ -131,6 +131,18 @@ describe('league route', () => {
     expect(b.lastResult?.podiums).toEqual([{ place: 1, area: 'Arch', xp: 30 }, { place: 2, area: 'Pearl', xp: 20 }]);
   });
 
+  it('lastResult reads podium ids with no tier (one podium per section) as well as older ones with a tier', async () => {
+    const me = await player('Mat');
+    row(me.id, LAST_MON, 1, { result: 'stay', rank: 2, veks: 80 });
+    row(me.id, THIS_MON, 1);
+    f.db.exec(`insert into regions (id, gym_id, name, wall_ids_json, override) values ('r1', 'sst', 'Portside / Starboard', '["w1"]', 0), ('r:2', 'sst', 'Arch', '["w2"]', 0)`);
+    f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values
+      ('n1', '${me.id}', 'sst', 30, 'podium', 'podium:sst:${LAST_MON}:r:2:1', ${THIS_MON - 1}),
+      ('o1', '${me.id}', 'sst', 20, 'podium', 'podium:sst:${LAST_MON}:r1:CORE:2', ${THIS_MON - 1})`);
+    const b = await board('', me.cookie);
+    expect(b.lastResult?.podiums).toEqual([{ place: 1, area: 'Arch', xp: 30 }, { place: 2, area: 'Pearl', xp: 20 }]);
+  });
+
   it('lastResult sums your bounty XP from last week: hold payout and climb rewards, not other weeks or players', async () => {
     const me = await player('Mat');
     addPlayer(f.db, 'sam', 'Sam');

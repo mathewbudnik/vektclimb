@@ -1,5 +1,4 @@
 import type { GymPayload, GymSlug } from '@vekt/shared';
-import { TIERS } from '@vekt/shared/tiers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -25,19 +24,18 @@ import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, withoutLogParam, withoutWallParam } from '../map/wallParam';
 import { pendingWall } from '../map/pendingMarks';
-import { bandPhrase, countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
+import { countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
-import { bandLabel, climbsByWall, shownGym, tierOf, type TierName } from '../map/model';
+import { climbsByWall, shownGym } from '../map/model';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
 import { ToolButton } from '../map/ToolButton';
-import { readBracketsOpen, readMapView, writeBracketsOpen, writeMapView } from '../map/mapViewStorage';
+import { readMapView, writeMapView } from '../map/mapViewStorage';
 import type { MapView } from '../map/print';
-import { TierSelector } from '../map/TierSelector';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
 import { useWide, WallSheet } from '../map/WallSheet';
@@ -108,7 +106,6 @@ export function MapScreen() {
         : undefined,
     [live.territory, crew.data, reported, me.data],
   );
-  const [tier, setTier] = useState<TierName>('BASE'); // until sign-in places the player
   // How low the map's controls reach, so a tapped wall is framed below them, never under them.
   // A callback ref: the controls mount after the map's first data, not with the screen.
   const [hudBottom, setHudBottom] = useState(0);
@@ -118,14 +115,6 @@ export function MapScreen() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // Open on the player's own tier once we know it; after that the pills are theirs to change.
-  const placed = useRef(false);
-  const myTier = me.data?.tier.tier;
-  useEffect(() => {
-    if (placed.current || !myTier) return;
-    placed.current = true;
-    setTier(myTier);
-  }, [myTier]);
   const [selected, setSelected] = useState<string | null>(null);
   // A push about one wall opens the map at `?wall=<id>`: open that wall's sheet once, then take the param off the URL.
   // A since-last-visit replay goes first: the sheet waits until it has ended, so the replay never plays over it.
@@ -163,14 +152,6 @@ export function MapScreen() {
     if (id) setZonesOpen(true);
   }, []);
   const close = useCallback(() => setSelected(null), []);
-  // The bracket switcher: hidden until asked for, then remembered.
-  const [bracketsOpen, setBracketsOpen] = useState(readBracketsOpen);
-  const showBrackets = useCallback((open: boolean) => {
-    writeBracketsOpen(open);
-    setBracketsOpen(open);
-    // Hiding the others puts you back on your own bracket's map.
-    if (!open && myTier) setTier(myTier);
-  }, [myTier]);
   // The tab bar's Log button: the map asks where you climbed until a piece is tapped or the ask is closed.
   const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
   const endLogging = useCallback(() => {
@@ -184,7 +165,7 @@ export function MapScreen() {
   }, [logging, selected, endLogging]);
   /** The climb picked in the sheet; its tick lights on the wall. */
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => setPicked(null), [selected, tier]);
+  useEffect(() => setPicked(null), [selected]);
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
   const payoffSeq = useRef(0);
   // LOG → the map's reaction plays first, then the tick moment celebrates it; Continue closes it.
@@ -284,23 +265,13 @@ export function MapScreen() {
     [refetch],
   );
   const wide = useWide();
-  // Bounties are shown for your own tier only, and only on that tier's map.
-  const myBounties = useMemo(() => (me.data && tier === me.data.tier.tier ? (gym.data?.bounties ?? []).filter((b) => b.tier === tier) : []), [gym.data, me.data, tier]);
+  // Bounties are shown for your own tier only: the one place the map still reads it.
+  const myTier = me.data?.tier.tier;
+  const myBounties = useMemo(() => (myTier ? (gym.data?.bounties ?? []).filter((b) => b.tier === myTier) : []), [gym.data, myTier]);
 
-  // Since-last-visit replay: it borrows the tier switch and the flip wipe, then puts the tier back.
+  // Since-last-visit replay: it borrows the flip wipe.
   const [replayFlips, setReplayFlips] = useState<Map<string, number>>(() => new Map());
-  const tierNow = useRef(tier);
-  tierNow.current = tier;
-  const tierBefore = useRef<TierName | null>(null);
-  const replayTier = useCallback((t: TierName) => {
-    tierBefore.current ??= tierNow.current;
-    setTier(t);
-  }, []);
   const replayFlip = useCallback((key: string) => setReplayFlips((m) => new Map(m).set(key, (m.get(key) ?? 0) + 1)), []);
-  const replayDone = useCallback(() => {
-    if (tierBefore.current) setTier(tierBefore.current);
-    tierBefore.current = null;
-  }, []);
   const flips = useMemo(() => {
     if (replayFlips.size === 0) return live.flips;
     const all = new Map(live.flips);
@@ -321,14 +292,13 @@ export function MapScreen() {
   }, [selected]);
 
   const payload = gym.data;
-  const tierTerritory = live.territory?.territory.find((t) => t.tier === tier) ?? null;
+  // One territory for the whole gym; older servers sent one per tier, and the first stands in.
+  const territory = live.territory?.territory[0] ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
   const crewMap = live.territory?.crewMap;
   const derived = useMemo(() => {
     if (!payload) return null;
-    const bands = payload.gym.config.tierBands;
-    const labels = Object.fromEntries(TIERS.map((t) => [t, bandLabel(t, bands)])) as Record<TierName, string>;
-    return { bands, labels, byWall: climbsByWall(payload.climbs) };
+    return { bands: payload.gym.config.tierBands, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
@@ -370,15 +340,12 @@ export function MapScreen() {
   }, [ready, payload, reduced, reveal]);
 
   const firstDay = useMemo(() => {
-    const t = tierTerritory;
+    const t = territory;
     const now = Date.now();
     const zone = live.territory?.timeZone;
-    if (!t || !derived || !payload || !everythingOpen(t) || dayOfMonth(now, zone) !== 1) return undefined;
-    const band = derived.bands.find((b) => b.tier === tier);
-    if (!band) return undefined;
-    const inBand = payload.climbs.filter((c) => tierOf(c.gradeNumeric, derived.bands) === tier);
-    return { month: monthName(t.gym.endsAt, zone), band: bandPhrase(band), fresh: newThisWeek(payload.walls, inBand, now) };
-  }, [tierTerritory, derived, payload, tier, live.territory?.timeZone]);
+    if (!t || !payload || !everythingOpen(t) || dayOfMonth(now, zone) !== 1) return undefined;
+    return { month: monthName(t.gym.endsAt, zone), fresh: newThisWeek(payload.walls, payload.climbs, now) };
+  }, [territory, payload, live.territory?.timeZone]);
 
   let body: React.ReactNode;
   if (gym.isPending)
@@ -426,22 +393,20 @@ export function MapScreen() {
     // On a phone the open wall's sheet covers the lower map: its controls step aside so the strip above the sheet
     // holds the lifted wall and its climb tile. The sections sheet does the same. The sheet's close brings them back.
     const hudAway = (Boolean(wall) || zonesOpen) && !wide;
-    const inTier = (c: GymPayload['climbs'][number]) => tierOf(c.gradeNumeric, derived.bands) === tier;
-    const wallLayer = wall ? layers.find((l) => l.tier === tier && l.unit === wall.id) : undefined;
-    const wallAreaData = wall?.regionId ? tierTerritory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
+    const wallLayer = wall ? layers.find((l) => l.unit === wall.id) : undefined;
+    const wallAreaData = wall?.regionId ? territory?.areas.find((a) => a.regionId === wall.regionId) : undefined;
     const wallArea = wallAreaData
       ? { name: areaName(wallAreaData.name), line: view === 'crew' ? countsTowardLine(wallAreaData.name) : '' }
       : undefined;
     body = (
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
-        {/* On phones the sheet is modal: the map and tier switch behind it are inert. */}
+        {/* On phones the sheet is modal: the map and its controls behind it are inert. */}
         <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide}>
         <GymMap
           key={payload.gym.slug}
           payload={payload}
           layers={layers}
           flips={flips}
-          tier={tier}
           selectedWallId={selected}
           onSelectWall={setSelected}
           payoff={payoff}
@@ -449,7 +414,7 @@ export function MapScreen() {
           settled={settled}
           viewer={viewer}
           pickedClimbId={picked}
-          territory={tierTerritory ?? undefined}
+          territory={territory ?? undefined}
           sides={sides}
           selectedAreaId={area}
           onSelectArea={setArea}
@@ -461,8 +426,7 @@ export function MapScreen() {
           hudBottom={hudAway ? 0 : hudBottom}
           sentIds={sent.data}
           chipsOff={Boolean(tick || payoff)}
-          ownTier={Boolean(me.data) && tier === me.data?.tier.tier}
-          keyExtra={view === 'individual' ? <IndividualKey layers={layers.filter((l) => l.tier === tier)} viewer={viewer} bare /> : undefined}
+          keyExtra={view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
             !wall && !zonesOpen && (live.territory || offline) ? (
               <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />
@@ -475,43 +439,15 @@ export function MapScreen() {
           aria-hidden={hudAway || undefined}
           className={`pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 transition-opacity duration-150 lg:px-8 lg:pt-4 ${hudAway ? 'invisible opacity-0' : ''}`}
         >
-          {/* Two rows at most: the view switch and its one-line status, then the tier pills or the crews. */}
+          {/* Two rows at most: the view switch and its one-line status, then the crews. */}
           <div className="flex flex-col gap-2 lg:max-w-[680px]">
             <div className="flex items-center gap-3">
               <div className="pointer-events-auto shrink-0">
                 <ViewSwitch view={view} onChange={setView} />
               </div>
               {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
-              {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId, tier)} />}
+              {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId)} />}
             </div>
-            {/* The Crew Map is the whole gym's sections: no grade band to pick. */}
-            {/* One map, your bracket: the other brackets stay behind one button until the climber asks for them. */}
-            {view === 'individual' &&
-              (bracketsOpen ? (
-                <div className="pointer-events-auto flex items-center gap-1">
-                  <TierSelector tier={tier} onChange={setTier} bands={derived.labels} />
-                  <button type="button" data-brackets-hide aria-label="Hide the other brackets" onClick={() => showBrackets(false)} className="vekt-press grid size-11 shrink-0 place-items-center text-fg">
-                    <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true">
-                      <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-                    </svg>
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  data-bracket
-                  aria-expanded={false}
-                  aria-label={`${tier.charAt(0)}${tier.slice(1).toLowerCase()} bracket, ${derived.labels[tier]}. Show the other brackets`}
-                  onClick={() => showBrackets(true)}
-                  className="vekt-press pointer-events-auto flex min-h-11 items-center gap-1.5 self-start border border-hair-strong bg-tile px-3 text-[14px] shadow-sm"
-                >
-                  <span className="font-bold">{tier.charAt(0) + tier.slice(1).toLowerCase()}</span>
-                  <span className="text-fg-muted">{derived.labels[tier]}</span>
-                  <svg viewBox="0 0 12 12" className="ml-0.5 size-2.5 text-fg-muted" aria-hidden="true">
-                    <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                  </svg>
-                </button>
-              ))}
             {view === 'crew' && crewMap && (
               <div className="pointer-events-auto max-w-full self-start">
                 <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
@@ -532,22 +468,21 @@ export function MapScreen() {
             </div>
           </div>
         )}
-        <SinceLastVisit onTier={replayTier} onFlip={replayFlip} onDone={replayDone} onQuiet={setReplayQuietFor} />
+        <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />
         <AnimatePresence>
           {!wall && zonesOpen && (live.territory || offline) && (
             <GymSheet
               onClose={() => setZonesOpen(false)}
               key="gym-sheet"
               gymName={payload.gym.name}
-              tier={tier}
-              territory={tierTerritory}
+              territory={territory}
               sides={sides ?? {}}
               timeZone={live.territory?.timeZone}
               viewer={viewer}
               walls={payload.walls}
               bounties={myBounties}
               climbs={payload.climbs}
-              layerFor={(w) => layers.find((l) => l.tier === tier && l.unit === w.id)}
+              layerFor={(w) => layers.find((l) => l.unit === w.id)}
               perSend={payload.gym.config.atTierPoints}
               areaId={area}
               onArea={setArea}
@@ -565,8 +500,6 @@ export function MapScreen() {
               notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
               wall={wall}
               climbs={derived.byWall.get(wall.id) ?? []}
-              tier={tier}
-              inTier={inTier}
               layer={wallLayer}
               area={wallArea}
               sideName={(id) => sides?.[id]?.name ?? ''}

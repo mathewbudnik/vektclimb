@@ -6,7 +6,7 @@ const KEY = 'vekt:pendingMarks';
 export const PENDING_MAX_AGE_MS = 30 * 60_000;
 
 export type PendingMark = 'sent' | 'flash';
-export type PendingMarks = { gym: string; wallId: string; tier: string; marks: Record<string, PendingMark>; at: number };
+export type PendingMarks = { gym: string; wallId: string; marks: Record<string, PendingMark>; at: number };
 
 function read(now: number): PendingMarks | null {
   try {
@@ -34,10 +34,10 @@ export const pendingWall = (gym: string, now = Date.now()): string | null => {
   return p && p.gym === gym ? p.wallId : null;
 };
 
-/** The marks waiting for this wall and tier. Another tier's rows aren't on screen, so its marks are dropped rather than logged unseen. */
-export function pendingMarksFor(gym: string, wallId: string, tier: string, now = Date.now()): Record<string, PendingMark> {
+/** The marks waiting for this wall. Marks kept with a `tier` (before one map for everyone) come back the same. */
+export function pendingMarksFor(gym: string, wallId: string, now = Date.now()): Record<string, PendingMark> {
   const p = read(now);
-  return p && p.gym === gym && p.wallId === wallId && p.tier === tier ? p.marks : {};
+  return p && p.gym === gym && p.wallId === wallId ? p.marks : {};
 }
 
 export function clearPendingMarks(): void {

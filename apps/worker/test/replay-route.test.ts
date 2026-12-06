@@ -47,6 +47,17 @@ describe('GET /api/replay with ?gym=', () => {
     expect(await walls('&gym=memorial')).toEqual(['Memorial Wall']);
   });
 
+  it('an event stored per tier (layer_key w1:CORE) is still a replay event, pointing at the wall layer', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+      values ('old1', 'sst', 'w1:CORE', 'w1', 'wall', 'CORE', 'held', '${me.id}', null, ${NOW - HOUR})`);
+    const res = await app.request(`${ORIGIN}/api/replay?since=0`, { headers: { origin: ORIGIN, cookie: me.cookie, 'cf-connecting-ip': `10.8.3.${++ip}` } }, f.env);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { events: unknown[] }).events).toEqual([
+      { type: 'held', wall: 'The Arch', layerKey: 'w1', tier: 'CORE', at: NOW - HOUR },
+    ]);
+  });
+
   it('an unknown gym is 404', async () => {
     const me = await player('Mat');
     const res = await app.request(`${ORIGIN}/api/replay?since=0&gym=nonsense`, { headers: { origin: ORIGIN, cookie: me.cookie, 'cf-connecting-ip': `10.8.2.${++ip}` } }, f.env);

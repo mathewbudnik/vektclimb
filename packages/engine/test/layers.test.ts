@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_CONFIG as cfg, fadeMultiplier, scoreLayers, scoreSends } from '../src/index';
+import { DEFAULT_CONFIG as cfg, fadeMultiplier, latestTierOn, scoreLayers, scoreSends } from '../src/index';
 import type { Ascent, Climb, Wall, Tier } from '../src/index';
 
 const H = 3_600_000;
@@ -36,7 +36,7 @@ describe('scoreLayers', () => {
   it('empty input', () => expect(run([]).size).toBe(0));
 
   it('single player holds', () => {
-    const l = run([asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0)]).get('A:CORE')!;
+    const l = run([asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0)]).get('A')!;
     expect(l.holder).toBe('u');
     expect(l.standings[0].raw).toBe(200);
     expect(l.heldPct).toBe(1);
@@ -48,7 +48,7 @@ describe('scoreLayers', () => {
     const m = run([
       asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0),
       asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', core[3], 'CORE', T0, { isFlash: true }),
-    ]).get('A:CORE')!;
+    ]).get('A')!;
     expect(m.holder).toBe('v');
     expect(m.contested).toBe(true);
   });
@@ -62,7 +62,7 @@ describe('scoreLayers', () => {
         asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', base[0], 'CORE', T0),
       ],
       climbs: base, walls, cfg: cfg2, now: T0 + H, turfStartAt: {},
-    }).get('A:CORE')!;
+    }).get('A')!;
     expect(l.standings.map((s) => s.raw)).toEqual([200, 190]);
     expect(l.contested).toBe(true);
   });
@@ -70,8 +70,8 @@ describe('scoreLayers', () => {
   it('a repeat resets the shield', () => {
     const a = asc('1', 'u', core[0], 'CORE', T0);
     const r = asc('2', 'u', core[0], 'CORE', T0 + 5 * D, { isRepeat: true });
-    expect(runFading([a], T0 + 7 * D).get('A:CORE')!.standings[0].multiplier).toBeLessThan(1);
-    const s = runFading([a, r], T0 + 7 * D).get('A:CORE')!.standings[0];
+    expect(runFading([a], T0 + 7 * D).get('A')!.standings[0].multiplier).toBeLessThan(1);
+    const s = runFading([a, r], T0 + 7 * D).get('A')!.standings[0];
     expect(s.multiplier).toBe(1);
     expect(s.raw).toBe(100);
   });
@@ -81,23 +81,23 @@ describe('scoreLayers', () => {
   });
 
   it('duplicate non-repeat sends are treated as repeats', () => {
-    const l = run([asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[0], 'CORE', T0 + D)], T0 + 2 * D).get('A:CORE')!;
+    const l = run([asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[0], 'CORE', T0 + D)], T0 + 2 * D).get('A')!;
     expect(l.standings[0].raw).toBe(100);
     expect(l.standings[0].lastActivityAt).toBe(T0 + D);
   });
 
   it('warm-up cap: 3 BASE sends by a CORE player = 50', () => {
     const base = [1, 2, 3].map((i) => climb(`b${i}`, 'A', 1));
-    const l = run(base.map((c, i) => asc(`w${i}`, 'u', c, 'CORE', T0 + i)), T0 + H, [...core, ...base]).get('A:CORE')!;
+    const l = run(base.map((c, i) => asc(`w${i}`, 'u', c, 'CORE', T0 + i)), T0 + H, [...core, ...base]).get('A')!;
     expect(l.standings[0].raw).toBe(50);
     expect(l.standings[0].lastActivityAt).toBe(T0 + 2);
   });
 
-  it('no pooling: a wall with 1 climb at a tier is its own layer', () => {
+  it('a wall is one layer whatever tiers its climbs and climbers are in', () => {
     const apex = climb('a1', 'A', 8);
     const out = run([asc('1', 'u', apex, 'APEX', T0), asc('2', 'u', core[0], 'CORE', T0)], T0 + H, [...core, apex]);
-    expect([...out.keys()].sort()).toEqual(['A:APEX', 'A:CORE']);
-    expect(out.get('A:APEX')!.unit).toBe('A');
+    expect([...out.keys()]).toEqual(['A']);
+    expect(out.get('A')!.unit).toBe('A');
   });
 
   it('one send never takes more than one wall', () => {
@@ -114,7 +114,7 @@ describe('scoreLayers', () => {
     const a = asc('1', 'u', core[0], 'CORE', T0);
     expect(run([a], T0 + H, core, { s1: null }).size).toBe(0);
     const flip = T0 + 10 * H;
-    const l = run([a], flip + H, core, { s1: flip }).get('A:CORE')!;
+    const l = run([a], flip + H, core, { s1: flip }).get('A')!;
     expect(l.standings[0].lastActivityAt).toBe(flip);
     expect(l.standings[0].raw).toBe(100);
   });
@@ -129,7 +129,7 @@ describe('scoreLayers', () => {
   });
 
   it('zero-live layer has no holder and heldPct 0', () => {
-    const l = runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 96 * H + 20 * D).get('A:CORE')!;
+    const l = runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 96 * H + 20 * D).get('A')!;
     expect(l.holder).toBeNull();
     expect(l.heldPct).toBe(0);
     expect(l.contested).toBe(false);
@@ -139,7 +139,7 @@ describe('scoreLayers', () => {
     const first = asc('1', 'A', core[0], 'CORE', T0);
     const second = asc('2', 'B', core[1], 'CORE', T0 + 10 * H);
     for (const input of [[first, second], [second, first]]) {
-      const l = run(input, T0 + 50 * H).get('A:CORE')!;
+      const l = run(input, T0 + 50 * H).get('A')!;
       expect(l.standings.map((s) => s.live)).toEqual([100, 100]);
       expect(l.holder).toBe('A');
       expect(l.contested).toBe(true);
@@ -150,7 +150,7 @@ describe('scoreLayers', () => {
     const a = asc('1', 'A', core[0], 'CORE', T0);
     const b = asc('2', 'B', core[1], 'CORE', T0 + 10 * H);
     const repeat = asc('3', 'A', core[0], 'CORE', T0 + 20 * H, { isRepeat: true });
-    const l = run([a, b, repeat], T0 + 50 * H).get('A:CORE')!;
+    const l = run([a, b, repeat], T0 + 50 * H).get('A')!;
     expect(l.holder).toBe('A');
     expect(l.standings.find((s) => s.userId === 'A')!.reachedAt).toBe(T0);
   });
@@ -158,8 +158,8 @@ describe('scoreLayers', () => {
   it('equal effectiveAt results do not depend on input order', () => {
     const base = [climb('b1', 'A', 1), climb('b2', 'A', 1), climb('b3', 'A', 1)];
     const as = base.map((c, i) => asc(`w${i}`, 'u', c, 'CORE', T0));
-    const a = run(as, T0 + H, [...core, ...base]).get('A:CORE')!;
-    const b = run([...as].reverse(), T0 + H, [...core, ...base]).get('A:CORE')!;
+    const a = run(as, T0 + H, [...core, ...base]).get('A')!;
+    const b = run([...as].reverse(), T0 + H, [...core, ...base]).get('A')!;
     expect(a).toEqual(b);
   });
 
@@ -175,7 +175,7 @@ describe('scoreLayers', () => {
           ...extra,
         ],
         climbs: [...core, base], walls, cfg: cfg2, now, turfStartAt: {},
-      }).get('A:CORE')!;
+      }).get('A')!;
     };
 
     it('challenger within 100 who scored 47h ago', () => {
@@ -199,7 +199,7 @@ describe('scoreLayers', () => {
     const first = asc('1', 'u', core[0], 'CORE', T0);
     const r5 = asc('2', 'u', core[0], 'CORE', T0 + 5 * D, { isRepeat: true });
     const r8 = asc('3', 'u', core[0], 'CORE', T0 + 8 * D, { isRepeat: true });
-    const standing = run([first, r5, r8], T0 + 12 * D).get('A:CORE')!.standings[0];
+    const standing = run([first, r5, r8], T0 + 12 * D).get('A')!.standings[0];
     expect(standing.lastActivityAt).toBe(T0 + 5 * D);
   });
 
@@ -207,17 +207,17 @@ describe('scoreLayers', () => {
     const l = run([
       asc('1', 'u', core[0], 'CORE', T0), asc('2', 'u', core[1], 'CORE', T0),
       asc('3', 'v', core[2], 'CORE', T0), asc('4', 'v', core[3], 'CORE', T0, { isFlash: true }),
-    ]).get('A:CORE')!;
+    ]).get('A')!;
     expect(l.heldPct).toBeCloseTo(220 / 420);
   });
 
   it('fading flag set after shield', () => {
-    expect(runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 100 * H).get('A:CORE')!.fading).toBe(true);
-    expect(runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * H).get('A:CORE')!.fading).toBe(false);
+    expect(runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 100 * H).get('A')!.fading).toBe(true);
+    expect(runFading([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * H).get('A')!.fading).toBe(false);
   });
 
   it('a capture lasts until the strip: months on, the holder still holds at full points', () => {
-    const l = run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * D).get('A:CORE')!;
+    const l = run([asc('1', 'u', core[0], 'CORE', T0)], T0 + 90 * D).get('A')!;
     expect(l.holder).toBe('u');
     expect(l.standings[0]!.live).toBe(100);
     expect(l.fading).toBe(false);
@@ -225,11 +225,11 @@ describe('scoreLayers', () => {
 });
 
 describe('scoreLayers: stand-in tier', () => {
-  const apexLayer = (ls: ReturnType<typeof run>) => [...ls.values()].find((l) => l.tier === 'APEX')!;
+  const apexLayer = (ls: ReturnType<typeof run>) => ls.get('A')!;
   it('an Apex player on an all-Prime wall: 100 a send, no warm-up cap', () => {
     const prime = [1, 2, 3, 4].map((i) => climb(`p${i}`, 'A', 6));
-    // No Apex climbs on A, so A:APEX is its own layer, scored on the Prime climbs standing in.
-    const l = run(prime.map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, prime).get('A:APEX')!;
+    // No Apex climbs on A, so the Apex player's sends are scored on the Prime climbs standing in.
+    const l = run(prime.map((c, i) => asc(`${i}`, 'u', c, 'APEX', T0)), T0 + H, prime).get('A')!;
     expect(l.standings[0]!.raw).toBe(400);
   });
   it('a stripped Apex climb does not count as one on the wall: Prime still stands in', () => {
@@ -269,7 +269,7 @@ describe('scoreSends', () => {
 describe('comeback sends (owner, 2026-12-02): after three weeks, one re-send of a climb counts again', () => {
   const first = asc('1', 'u', core[0], 'CORE', T0, { isFlash: true });
   const again = (id: string, at: number) => asc(id, 'u', core[0], 'CORE', at, { isRepeat: true });
-  const rawAt = (ascents: Ascent[], now: number) => run(ascents, now).get('A:CORE')!.standings[0]!.raw;
+  const rawAt = (ascents: Ascent[], now: number) => run(ascents, now).get('A')!.standings[0]!.raw;
 
   it('a re-send 21 days on adds a plain send (never a flash)', () => {
     expect(rawAt([first, again('2', T0 + 21 * D)], T0 + 22 * D)).toBe(120 + 100);
@@ -290,8 +290,8 @@ describe('comeback sends (owner, 2026-12-02): after three weeks, one re-send of 
   it('it can take a piece back: 100 against a rival on 200 becomes 300 with the comeback and one new climb', () => {
     const rival = [asc('r1', 'v', core[1], 'CORE', T0 + D), asc('r2', 'v', core[2], 'CORE', T0 + D, { isRepeat: false })];
     const mine = asc('1', 'u', core[0], 'CORE', T0);
-    expect(run([mine, ...rival], T0 + 2 * D).get('A:CORE')!.holder).toBe('v');
-    const l = run([mine, ...rival, asc('2', 'u', core[0], 'CORE', T0 + 30 * D, { isRepeat: true }), asc('3', 'u', core[3], 'CORE', T0 + 30 * D)], T0 + 31 * D).get('A:CORE')!;
+    expect(run([mine, ...rival], T0 + 2 * D).get('A')!.holder).toBe('v');
+    const l = run([mine, ...rival, asc('2', 'u', core[0], 'CORE', T0 + 30 * D, { isRepeat: true }), asc('3', 'u', core[3], 'CORE', T0 + 30 * D)], T0 + 31 * D).get('A')!;
     expect(l.standings.map((x) => [x.userId, x.raw])).toEqual([['u', 300], ['v', 200]]);
   });
 
@@ -300,5 +300,55 @@ describe('comeback sends (owner, 2026-12-02): after three weeks, one re-send of 
     expect(rows.map((r) => [r.kind, r.comeback ?? false, r.points])).toEqual([['first', false, 120], ['first', true, 100]]);
     const lone = scoreSends({ ascents: [again('2', T0 + 30 * D)], climbs: core, cfg, turfStartAt: {} });
     expect(lone.map((r) => [r.kind, r.points])).toEqual([['repeat', 0]]);
+  });
+});
+
+describe('one holder per wall', () => {
+  // The wall has a V8 (climbs at the strong climber's grade), so no stand-in tier applies and easy sends stay warm-ups.
+  const easy = [0, 1, 1, 2, 2, 8].map((g, i) => climb(`e${i}`, 'A', g));
+  it('on a wall that has climbs at the strong climber\'s grade, a V8 on easy climbs cannot out-point a V2 at their own tier', () => {
+    // APEX player on BASE climbs: warm-ups, 25 each, only 2 count. BASE player: at-tier, 100 each.
+    const l = run([
+      asc('1', 'strong', easy[0], 'APEX', T0), asc('2', 'strong', easy[1], 'APEX', T0 + 1), asc('3', 'strong', easy[2], 'APEX', T0 + 2),
+      asc('4', 'new', easy[3], 'BASE', T0 + 3),
+    ], T0 + H, easy).get('A')!;
+    expect(l.holder).toBe('new');
+    expect(l.standings.find((s) => s.userId === 'strong')!.raw).toBe(50);
+    expect(l.standings.find((s) => s.userId === 'new')!.raw).toBe(100);
+  });
+  it('on an all-V0-V2 wall, stand-in tiers score an APEX climber at-tier, so 3 APEX sends out-point 2 BASE sends', () => {
+    // Pins current behaviour: with no climb at APEX grade the wall stands in, so APEX sends are not warm-ups here.
+    const allEasy = [0, 1, 1, 2, 2].map((g, i) => climb(`z${i}`, 'A', g));
+    const l = run([
+      asc('1', 'strong', allEasy[0], 'APEX', T0), asc('2', 'strong', allEasy[1], 'APEX', T0 + 1), asc('3', 'strong', allEasy[2], 'APEX', T0 + 2),
+      asc('4', 'new', allEasy[3], 'BASE', T0 + 3), asc('5', 'new', allEasy[4], 'BASE', T0 + 4),
+    ], T0 + H, allEasy).get('A')!;
+    expect(l.standings.find((s) => s.userId === 'strong')!.raw).toBe(300);
+    expect(l.standings.find((s) => s.userId === 'new')!.raw).toBe(200);
+    expect(l.holder).toBe('strong');
+  });
+  it('climbers of different tiers share one layer per wall', () => {
+    const m = run([asc('1', 'a', core[0], 'BASE', T0), asc('2', 'b', core[1], 'PRIME', T0 + 1)]);
+    expect([...m.keys()]).toEqual(['A']);
+    expect(m.get('A')!.standings.map((s) => s.userId).sort()).toEqual(['a', 'b']);
+  });
+  it('a stretch send scores 130 on the shared wall', () => {
+    const hard = [climb('h1', 'A', 5)];
+    const l = run([asc('1', 'new', hard[0], 'BASE', T0)], T0 + H, hard).get('A')!;
+    expect(l.holder).toBe('new');
+    expect(l.standings[0].raw).toBe(130);
+  });
+});
+
+describe('latestTierOn', () => {
+  const sendsFor = (ascents: Ascent[]) => scoreSends({ ascents, climbs: core, cfg, turfStartAt: {} });
+  it("is the tier of the user's latest send on the wall", () => {
+    const sends = sendsFor([asc('1', 'u', core[0], 'BASE', T0), asc('2', 'u', core[1], 'CORE', T0 + H), asc('3', 'v', core[2], 'APEX', T0 + 2 * H)]);
+    expect(latestTierOn(sends, 'u', 'A')).toBe('CORE');
+    expect(latestTierOn(sends, 'v', 'A')).toBe('APEX');
+  });
+  it('is null with no send on the wall', () => {
+    expect(latestTierOn(sendsFor([asc('1', 'u', core[0], 'BASE', T0)]), 'u', 'B')).toBeNull();
+    expect(latestTierOn(sendsFor([]), 'u', 'A')).toBeNull();
   });
 });

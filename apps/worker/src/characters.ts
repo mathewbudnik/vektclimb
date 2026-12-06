@@ -13,6 +13,7 @@ export const SEND_EVERY_MS = 20 * HOUR_MS;
 /** A tier's characters sit out when this many real players sent at the tier within ACTIVE_DAYS. */
 export const STEP_ASIDE_AT = 8;
 export const ACTIVE_DAYS = 14;
+/** Caps the walls held by all characters together, gym-wide (not per character). */
 export const MAX_PIECES = 4;
 export const MAX_SENDS_PER_PIECE = 2;
 /** A real holder who has not sent on a piece for this long has left it: a character may take it. Captures no longer fade (owner, 2026-12-02). */
@@ -44,7 +45,7 @@ export function decideSends(args: {
   active: Partial<Record<Tier, number>>;
   /** Points of one at-tier send (cfg.points.atTier). */
   sendPoints: number;
-  /** Per layer key, when its real holder last sent there. A missing key counts as just now. */
+  /** Per layer key (the wall id), when its real holder last sent there. A missing key counts as just now. */
   holderSentAt: Record<string, number>;
 }): CharPick[] {
   const { roster, walls, climbs, now, active, sendPoints } = args;
@@ -57,7 +58,6 @@ export function decideSends(args: {
     if ((active[ch.tier] ?? 0) >= STEP_ASIDE_AT) continue;
     const mine = sends.filter((s) => s.characterId === ch.id);
     if (mine.some((s) => now - s.effectiveAt < SEND_EVERY_MS)) continue;
-    if ([...layers.values()].filter((l) => l.holder === ch.id).length >= MAX_PIECES) continue;
 
     const sent = new Set(mine.map((s) => `${s.climbId}|${s.setId}`));
     const onPiece = (wallId: string) => mine.filter((s) => s.live && s.wallId === wallId && s.tier === ch.tier).length;
@@ -66,20 +66,21 @@ export function decideSends(args: {
     const rest = walls.filter((w) => w.named !== ch.home);
 
     const open = (w: CharWall) => {
-      const l = layers.get(`${w.id}:${ch.tier}`);
+      const l = layers.get(w.id);
       return !l?.holder && onPiece(w.id) < MAX_SENDS_PER_PIECE;
     };
     const left = (w: CharWall) => {
-      const l = layers.get(`${w.id}:${ch.tier}`);
-      return !!l?.holder && !isCharacterId(l.holder) && leftAlone(`${w.id}:${ch.tier}`) && onPiece(w.id) < MAX_SENDS_PER_PIECE && (onPiece(w.id) + 1) * sendPoints > l.live;
+      const l = layers.get(w.id);
+      return !!l?.holder && !isCharacterId(l.holder) && leftAlone(w.id) && onPiece(w.id) < MAX_SENDS_PER_PIECE && (onPiece(w.id) + 1) * sendPoints > l.live;
     };
-    const target = [home, rest].flatMap((group) => [group.find((w) => open(w) && climbFor(w.id)), group.find((w) => left(w) && climbFor(w.id))]).find(Boolean);
+    const charactersFull = [...layers.values()].filter((l) => l.holder !== null && isCharacterId(l.holder)).length >= MAX_PIECES;
+    const target = charactersFull ? undefined : [home, rest].flatMap((group) => [group.find((w) => open(w) && climbFor(w.id)), group.find((w) => left(w) && climbFor(w.id))]).find(Boolean);
     if (!target) continue;
 
     const climb = climbFor(target.id)!;
     const n = onPiece(target.id);
     sends.push({ characterId: ch.id, wallId: target.id, setId: climb.setId, climbId: climb.id, tier: ch.tier, effectiveAt: now, live: true });
-    layers.set(`${target.id}:${ch.tier}`, { holder: ch.id, live: (n + 1) * sendPoints });
+    layers.set(target.id, { holder: ch.id, live: (n + 1) * sendPoints });
     picks.push({ characterId: ch.id, climb });
   }
   return picks;
@@ -123,12 +124,12 @@ async function runGym(env: Env, gym: { id: string; slug: string }, roster: GameC
       .all<{ tier: Tier; n: number }>(),
     db
       .prepare(
-        `SELECT a.wall_id, a.tier_at_send AS tier, a.user_id, MAX(a.effective_at) AS at FROM ascents a JOIN sets s ON s.id = a.set_id
+        `SELECT a.wall_id, a.user_id, MAX(a.effective_at) AS at FROM ascents a JOIN sets s ON s.id = a.set_id
          WHERE a.gym_id = ? AND a.counts_for_territory = 1 AND a.is_repeat = 0 AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${live}
-         GROUP BY a.wall_id, a.tier_at_send, a.user_id`, // a re-send must not defend a piece (owner, 2026-12-02)
+         GROUP BY a.wall_id, a.user_id`, // a re-send must not defend a piece (owner, 2026-12-02)
       )
       .bind(gym.id, now)
-      .all<{ wall_id: string; tier: Tier; user_id: string; at: number }>(),
+      .all<{ wall_id: string; user_id: string; at: number }>(),
     env.GYM_ROOM.get(env.GYM_ROOM.idFromName(gym.slug)).getState(gym.slug),
   ]);
 
@@ -143,7 +144,7 @@ async function runGym(env: Env, gym: { id: string; slug: string }, roster: GameC
     sendPoints: cfg.points.atTier,
     holderSentAt: Object.fromEntries(
       state.layers.flatMap((l) => {
-        const at = lastRows.results.find((r) => r.wall_id === l.unit && r.tier === l.tier && r.user_id === l.holder?.userId)?.at;
+        const at = lastRows.results.find((r) => r.wall_id === l.key && r.user_id === l.holder?.userId)?.at;
         return at === undefined ? [] : [[l.key, at]];
       }),
     ),

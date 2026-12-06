@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, MeSchema } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, MeSchema } from './api';
 
 const wall = {
   id: 'w1',
@@ -115,5 +115,16 @@ describe('crew map', () => {
   it('a territory payload without crewMap still parses', () => {
     const t = TerritoryStateSchema.parse({ territory: [], sides: { u1: { name: 'Ada', crew: false } } });
     expect(t.crewMap).toBeUndefined();
+  });
+});
+
+describe('layers and territory carry no tier', () => {
+  it('parses a layer with and without tier', () => {
+    const base = { key: 'A', unit: 'A', unitKind: 'wall', holder: null, heldPct: 0, contested: false, fading: false, standings: [] };
+    expect(LayerStateSchema.parse(base).key).toBe('A');
+    expect(LayerStateSchema.parse({ ...base, key: 'A:CORE', tier: 'CORE' }).unit).toBe('A');
+  });
+  it('parses territory without tier', () => {
+    expect(TerritorySchema.parse({ areas: [], gym: { holder: null, counts: {}, endsAt: 0 } }).areas).toEqual([]);
   });
 });

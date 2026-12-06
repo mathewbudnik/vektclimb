@@ -1,6 +1,6 @@
 import type { Ascent, Climb, GymConfig, LayerKey, Tier, Wall } from './types';
 import { tierForGrade } from './tiers';
-import { scoreLayers } from './layers';
+import { latestTierOn, scoreLayers, scoreSends } from './layers';
 
 const HOUR_MS = 3_600_000;
 const TIERS: Tier[] = ['BASE', 'CORE', 'PRIME', 'APEX'];
@@ -73,27 +73,31 @@ export function bankWall(args: {
       .map(([u]) => u)
       .sort(byId);
 
-    // champion
-    const key = `${wallId}:${tier}` as LayerKey;
-    let champion: string | null = null;
+    if (eligible.length > 0) {
+      const each = Math.floor((pool * cfg.bank.sharedPct) / eligible.length);
+      for (const userId of eligible) events.push({ setId, tier, userId, xp: each, share: 'pool70' });
+    }
+  }
+
+  // One champion per wall: the longest controller of the wall's single layer, whatever their tier.
+  if (wallClimbs.length > 0) {
     integral ??= controlIntegral({
       ascents: setAscents, climbs, walls, cfg, now: endedAt, turfStartAt, from: turfStart, to: endedAt,
     });
-    const users = integral.get(key);
+    let champion: string | null = null;
     let best = 0;
-    for (const [u, ms] of [...(users ?? [])].sort(([a], [b]) => byId(a, b))) {
+    for (const [u, ms] of [...(integral.get(wallId) ?? [])].sort(([a], [b]) => byId(a, b))) {
       if (ms > best) {
         best = ms;
         champion = u;
       }
     }
-
-    if (eligible.length > 0) {
-      const each = Math.floor((pool * cfg.bank.sharedPct) / eligible.length);
-      for (const userId of eligible) events.push({ setId, tier, userId, xp: each, share: 'pool70' });
-    }
     if (champion !== null) {
-      events.push({ setId, tier, userId: champion, xp: Math.floor(pool * cfg.bank.champPct), share: 'champ30' });
+      const sends = scoreSends({ ascents: setAscents, climbs, cfg, turfStartAt });
+      const hardest = Math.max(...wallClimbs.map((c) => c.grade));
+      const tier = latestTierOn(sends, champion, wallId) ?? tierForGrade(hardest, cfg);
+      const xp = Math.floor(cfg.bank.poolPerClimb * wallClimbs.length * cfg.bank.champPct);
+      events.push({ setId, tier, userId: champion, xp, share: 'champ30' });
     }
   }
   return events;

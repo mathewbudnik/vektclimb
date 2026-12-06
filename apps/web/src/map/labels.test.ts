@@ -14,7 +14,7 @@ const gym: GymPayload = { ...raw, walls: raw.walls.map((w) => placeWall(w, MAP_V
 const wallId = (name: string) => gym.walls.find((w) => w.name === name)!.id;
 const who = { userId: 'u', displayName: 'Ada Climber' };
 const layer = (unit: string, o: Partial<LayerStateDTO> = {}): LayerStateDTO => ({
-  key: `${unit}:BASE`, unit, unitKind: 'wall', tier: 'BASE', holder: who, heldPct: 0.7, contested: false, fading: false, standings: [], ...o,
+  key: unit, unit, unitKind: 'wall', holder: who, heldPct: 0.7, contested: false, fading: false, standings: [], ...o,
 });
 const LAYERS: LayerStateDTO[] = [
   layer(wallId('Arch'), { heldPct: 0.9 }),
@@ -41,7 +41,7 @@ const SIZES: { name: string; size: [number, number]; tv: boolean }[] = [
 function place(size: [number, number], tv: boolean, selectedId: string | null, view?: (open: View) => View) {
   const { open } = viewsFor(worldOf(gym.walls), size, tv);
   const v = view ? view(open) : open;
-  return placeTags({ walls: gym.walls, layerFor, tier: 'BASE', view: v, bounds: labelBounds(size, tv), tv, viewer: tv ? { ...OUT, tv: true } : OUT, selectedId });
+  return placeTags({ walls: gym.walls, layerFor, view: v, bounds: labelBounds(size, tv), tv, viewer: tv ? { ...OUT, tv: true } : OUT, selectedId });
 }
 
 describe('layoutLabels on the real SST geometry', () => {
@@ -75,7 +75,7 @@ describe('layoutLabels on the real SST geometry', () => {
     const { open } = viewsFor(worldOf(gym.walls), size, false);
     const zoomed = { ...open, k: open.k * 2, x: open.x - 400, y: open.y - 300 };
     const sheet: Box = [1480, 0, 1920, 1080];
-    const out = placeTags({ walls: gym.walls, layerFor, tier: 'BASE', view: zoomed, bounds: labelBounds(size, false), tv: false, viewer: OUT, selectedId: wallId('Arch'), avoid: [sheet] });
+    const out = placeTags({ walls: gym.walls, layerFor, view: zoomed, bounds: labelBounds(size, false), tv: false, viewer: OUT, selectedId: wallId('Arch'), avoid: [sheet] });
     noOverlaps(out);
     for (const l of out) expect(overlap(l.box, sheet)).toBe(false);
   });
@@ -126,7 +126,7 @@ describe('what the labels say', () => {
 
   it('a selected wall in an area reads by its own layer', () => {
     const out = place([1920, 1080], false, wallId('Zone 7'));
-    expect(out.filter((l) => l.mode === 'focus').map((l) => l.text)).toEqual(['Zone 7, base 60% held']);
+    expect(out.filter((l) => l.mode === 'focus').map((l) => l.text)).toEqual(['Zone 7, 60% held']);
   });
 });
 

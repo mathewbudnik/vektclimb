@@ -2,7 +2,6 @@
 // Pure, so the copy and the inks are tested without a screen.
 import { INDIGO, defaultInk, inkHex, type CrewMapDTO, type LayerStateDTO, type TerritoryState } from '@vekt/shared';
 import { initials, markerName } from './areaMarker';
-import type { TierName } from './model';
 import { sectionShare } from './sectionStats';
 
 type Sides = TerritoryState['sides'];
@@ -74,9 +73,9 @@ export function crewLegend(map: CrewMapDTO, sides: Sides, viewerSide: string | n
     .sort((a, b) => Number(b.side === viewerSide) - Number(a.side === viewerSide) || b.held - a.held || a.name.localeCompare(b.name));
 }
 
-/** "4 held · 2 contested": your walls on this band; contested walls you hold or fight for count as held and contested. */
-export function individualHeader(layers: LayerStateDTO[], viewerId: string, tier: TierName): string {
-  const mine = layers.filter((l) => l.tier === tier && l.holder?.userId === viewerId);
+/** "4 held · 2 contested": your walls on the map; contested walls you hold or fight for count as held and contested. */
+export function individualHeader(layers: LayerStateDTO[], viewerId: string): string {
+  const mine = layers.filter((l) => l.holder?.userId === viewerId);
   const contested = mine.filter((l) => l.contested).length;
   return contested > 0 ? `${mine.length} held · ${contested} contested` : `${mine.length} held`;
 }

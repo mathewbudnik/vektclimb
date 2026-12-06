@@ -24,7 +24,7 @@ const map: CrewMapDTO = {
   ],
   gym: { holder: 'c2', counts: { c2: 3, c1: 1 }, endsAt: 0 },
 };
-const layer = (o: Partial<LayerStateDTO>) => ({ tier: 'CORE', contested: false, holder: null, ...o }) as LayerStateDTO;
+const layer = (o: Partial<LayerStateDTO>) => ({ contested: false, holder: null, ...o }) as LayerStateDTO;
 const mine = { userId: 'me', displayName: 'Mat' };
 const theirs = { userId: 'x', displayName: 'Xi' };
 
@@ -51,20 +51,19 @@ test('legend lists the crews on the map, yours first then by sections held', () 
   ]);
   expect(crewLegend(map, sides, 'c3').map((l) => l.side)).toEqual(['c3', 'c2', 'c1']);
 });
-test('individual header counts your held and contested walls on this band', () => {
+test('individual header counts your held and contested walls on the one map', () => {
   const layers = [
-    layer({ tier: 'CORE', holder: mine }),
-    layer({ tier: 'CORE', holder: mine }),
-    layer({ tier: 'CORE', holder: mine, contested: true }),
-    layer({ tier: 'CORE', holder: mine, contested: true }),
-    layer({ tier: 'CORE', holder: theirs }),
-    layer({ tier: 'BASE', holder: mine }),
+    layer({ holder: mine }),
+    layer({ holder: mine }),
+    layer({ holder: mine, contested: true }),
+    layer({ holder: mine, contested: true }),
+    layer({ holder: theirs }),
   ];
-  expect(individualHeader(layers, 'me', 'CORE')).toBe('4 held · 2 contested');
+  expect(individualHeader(layers, 'me')).toBe('4 held · 2 contested');
 });
 test('individual header drops "· 0 contested"', () => {
-  expect(individualHeader([layer({ holder: mine })], 'me', 'CORE')).toBe('1 held');
-  expect(individualHeader([], 'me', 'CORE')).toBe('0 held');
+  expect(individualHeader([layer({ holder: mine })], 'me')).toBe('1 held');
+  expect(individualHeader([], 'me')).toBe('0 held');
 });
 test('no crew word "zone" in any crew map copy', () => expect(JSON.stringify([crewHeader(map, null, sides), sectionBadge(fight, null, sides)])).not.toMatch(/zone(?!s? \d)/i));
 test('the line under a badge name', () => {

@@ -97,7 +97,7 @@ describe('GymRoom layer_events (the replay history)', () => {
 
   it('writes held when a layer gets its first holder, but nothing for the warm-up build', async () => {
     await send(room(), [asc('1', 'ua', 'a')]);
-    expect(events()).toEqual([{ type: 'held', user_id: 'ua', prev_user_id: null, layer_key: 'w1:BASE', tier: 'BASE' }]);
+    expect(events()).toEqual([{ type: 'held', user_id: 'ua', prev_user_id: null, layer_key: 'w1', tier: 'BASE' }]);
   });
 
   it('an overtake writes held for the new holder and lost for the old one', async () => {
@@ -105,8 +105,8 @@ describe('GymRoom layer_events (the replay history)', () => {
     await send(r, [asc('1', 'ua', 'a')]);
     await send(r, [asc('2', 'ub', 'a'), asc('3', 'ub', 'b'), asc('4', 'ub', 'c')]);
     expect(events().slice(1)).toEqual([
-      { type: 'held', user_id: 'ub', prev_user_id: 'ua', layer_key: 'w1:BASE', tier: 'BASE' },
-      { type: 'lost', user_id: 'ua', prev_user_id: 'ub', layer_key: 'w1:BASE', tier: 'BASE' },
+      { type: 'held', user_id: 'ub', prev_user_id: 'ua', layer_key: 'w1', tier: 'BASE' },
+      { type: 'lost', user_id: 'ua', prev_user_id: 'ub', layer_key: 'w1', tier: 'BASE' },
     ]);
   });
 
@@ -130,8 +130,8 @@ describe('GymRoom layer_events (the replay history)', () => {
     await r.rebuild();
     persist.mockRestore();
     expect(events().slice(n)).toEqual([
-      { type: 'held', user_id: 'ub', prev_user_id: 'ua', layer_key: 'w1:BASE', tier: 'BASE' },
-      { type: 'lost', user_id: 'ua', prev_user_id: 'ub', layer_key: 'w1:BASE', tier: 'BASE' },
+      { type: 'held', user_id: 'ub', prev_user_id: 'ua', layer_key: 'w1', tier: 'BASE' },
+      { type: 'lost', user_id: 'ua', prev_user_id: 'ub', layer_key: 'w1', tier: 'BASE' },
     ]);
   });
 
@@ -147,7 +147,7 @@ describe('GymRoom layer_events (the replay history)', () => {
     db.exec(`update layer_events set prev_user_id = null where prev_user_id = 'ua'`);
     db.exec(`delete from players where id = 'ua'`);
     await r.rebuild();
-    expect(events().slice(n)).toEqual([{ type: 'held', user_id: 'ub', prev_user_id: null, layer_key: 'w1:BASE', tier: 'BASE' }]);
+    expect(events().slice(n)).toEqual([{ type: 'held', user_id: 'ub', prev_user_id: null, layer_key: 'w1', tier: 'BASE' }]);
   });
 
   it('a failed write is logged and does not fail the recompute', async () => {
@@ -164,9 +164,9 @@ describe('GymRoom.applyAscents', () => {
   it('two sends from A create the layer with holder A', async () => {
     const diffs = await send(room(), [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
     expect(diffs).toHaveLength(1);
-    expect(diffs[0]).toMatchObject({ key: 'w1:BASE', before: null, flipped: true });
+    expect(diffs[0]).toMatchObject({ key: 'w1', before: null, flipped: true });
     expect(diffs[0]!.after).toMatchObject({
-      unit: 'w1', unitKind: 'wall', tier: 'BASE', holder: { userId: 'ua', displayName: 'Ada' }, heldPct: 1,
+      unit: 'w1', unitKind: 'wall', holder: { userId: 'ua', displayName: 'Ada' }, heldPct: 1,
     });
   });
 
@@ -207,7 +207,7 @@ describe('GymRoom.applyAscents', () => {
     await send(room(), [asc('1', 'ua', 'a')]);
     // The diff, then the area and gym summary it moved.
     expect(ws.sent.map((m) => m.type)).toEqual(['diff', 'territory']);
-    expect(ws.sent[0]).toMatchObject({ type: 'diff', diffs: [{ key: 'w1:BASE', flipped: true }] });
+    expect(ws.sent[0]).toMatchObject({ type: 'diff', diffs: [{ key: 'w1', flipped: true }] });
   });
 
   it('a send that changes nothing broadcasts nothing', async () => {
@@ -232,11 +232,90 @@ describe('GymRoom.applyAscents', () => {
   });
 });
 
+describe('GymRoom: one holder per wall', () => {
+  const events = () => db.prepare('select type, user_id, layer_key, unit, tier from layer_events order by rowid').all();
+  /** Sends inserted at a tier of their own (insertAscent writes BASE), then applied. */
+  const sendAt = async (r: GymRoom, tier: string, list: ReturnType<typeof asc>[]) => {
+    for (const a of list) {
+      insertAscent(a);
+      db.prepare('update ascents set tier_at_send = ? where id = ?').run(tier, a.id);
+    }
+    return r.applyAscents(list.map((a) => ({ ...a, tierAtSend: tier as 'BASE' })));
+  };
+
+  it('a BASE and a PRIME climber on one wall share one layer, and the territory has one entry', async () => {
+    const r = room();
+    await sendAt(r, 'BASE', [asc('1', 'ua', 'a')]);
+    await sendAt(r, 'PRIME', [asc('2', 'ub', 'b')]);
+    const state = await r.getState();
+    expect(state.layers).toHaveLength(1);
+    const [l] = state.layers;
+    expect(l).toMatchObject({ key: 'w1', unit: 'w1', holder: { userId: 'ua' } });
+    expect(l).not.toHaveProperty('tier');
+    expect(l!.standings.map((s) => s.userId).sort()).toEqual(['ua', 'ub']);
+    expect(state.territory).toHaveLength(1);
+    expect(state.territory![0]).not.toHaveProperty('tier');
+  });
+
+  it('layer_events are keyed by the wall and carry each climber\'s latest tier on it', async () => {
+    const r = room();
+    await sendAt(r, 'PRIME', [asc('1', 'ua', 'a')]); // the wall has no PRIME climbs: scored at-tier, 100
+    await sendAt(r, 'BASE', [asc('2', 'ub', 'b'), asc('3', 'ub', 'c'), asc('4', 'ub', 'd')]); // 300 at BASE takes it, uncontested
+    expect(events()).toEqual([
+      { type: 'held', user_id: 'ua', layer_key: 'w1', unit: 'w1', tier: 'PRIME' },
+      { type: 'held', user_id: 'ub', layer_key: 'w1', unit: 'w1', tier: 'BASE' },
+      { type: 'lost', user_id: 'ua', layer_key: 'w1', unit: 'w1', tier: 'PRIME' },
+    ]);
+  });
+
+  it('heldAt returns one row per wall, with the holder\'s latest tier there', async () => {
+    const r = room();
+    await sendAt(r, 'CORE', [asc('1', 'ua', 'a')]);
+    await sendAt(r, 'BASE', [asc('2', 'ub', 'b')]);
+    expect(await r.heldAt(T0 + 1)).toEqual([{ userId: 'ua', wallId: 'w1', tier: 'CORE' }]);
+  });
+
+  it('a loss by a player with no counted send left on the wall stores their placed tier', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
+    await send(r, [asc('3', 'ub', 'c')]);
+    db.exec(`insert into player_tiers (user_id, gym_id, tier, provisional, promoted_at) values ('ua', 'sst', 'APEX', 0, ${T0})`);
+    // Ada's sends stop counting: she loses the wall with no send of hers left to read a tier from.
+    db.exec(`update ascents set counts_for_territory = 0 where user_id = 'ua'`);
+    await r.rebuild();
+    expect(events().filter((e) => (e as { type: string }).type === 'lost')).toEqual([
+      { type: 'lost', user_id: 'ua', layer_key: 'w1', unit: 'w1', tier: 'APEX' },
+    ]);
+  });
+
+  it('a room saved with per-tier layers rebuilds to wall layers on load, writing no replay events', async () => {
+    await send(room(), [asc('1', 'ua', 'a')]);
+    const n = events().length;
+    // What a room saved before one holder per wall looks like: `w1:BASE` layers with a tier, four territories, tf 3.
+    const saved = storage.data.get('l:w1') as Record<string, unknown>;
+    storage.data.delete('l:w1');
+    storage.data.set('l:w1:BASE', { ...saved, key: 'w1:BASE', tier: 'BASE' });
+    const meta = storage.data.get('meta') as { version: number; keys: string[] };
+    storage.data.set('meta', { ...meta, keys: ['w1:BASE'] });
+    const t = storage.data.get('t') as { territory: object[] };
+    storage.data.set('t', { ...t, territory: ['BASE', 'CORE', 'PRIME', 'APEX'].map((tier) => ({ ...t.territory[0], tier })) });
+    storage.data.set('tf', 3);
+
+    const state = await room().getState();
+    expect(state.layers.map((l) => l.key)).toEqual(['w1']);
+    expect(state.layers[0]!.holder?.userId).toBe('ua');
+    expect(state.territory).toHaveLength(1);
+    expect(state.version).toBeGreaterThan(meta.version);
+    expect(storage.data.has('l:w1:BASE')).toBe(false);
+    expect(events()).toHaveLength(n);
+  });
+});
+
 describe('GymRoom slug', () => {
   it('works without ctx.id.name once the route has passed the slug, and remembers it across restarts', async () => {
     insertAscent(asc('1', 'ua', 'a'));
     const first = await room(null).getState('sst');
-    expect(first.layers.map((l) => l.key)).toEqual(['w1:BASE']);
+    expect(first.layers.map((l) => l.key)).toEqual(['w1']);
     // New instance, no name, no slug argument: read back from storage (the alarm path).
     const again = room(null);
     await expect(again.rebuild()).resolves.toEqual([]);
@@ -280,7 +359,7 @@ describe('GymRoom loader', () => {
     insertAscent(asc('fresh', 'ub', 'f', 's2', 'w2'));
     insertAscent(asc('ungraded', 'ub', 'ung'));
     const { layers } = await room().getState();
-    expect(layers.map((l) => l.key)).toEqual(['w1:BASE']);
+    expect(layers.map((l) => l.key)).toEqual(['w1']);
     expect(layers[0]!.standings.map((s) => s.userId)).toEqual(['ua']);
   });
 });
@@ -356,7 +435,7 @@ describe('GymRoom territory', () => {
   }
   const at = (n: number) => T0 - n * HOUR;
   const area = (t: { areas: { regionId: string }[] }) => t.areas.find((a) => a.regionId === 'r1')! as never as { holder: string | null; counts: Record<string, number>; open: number; name: string };
-  const base = async (r: GymRoom) => (await r.getState()).territory!.find((t) => t.tier === 'BASE')!;
+  const base = async (r: GymRoom) => (await r.getState()).territory![0]!;
 
   it('live snapshot carries territory and keeps a tied area with its previous holder across recomputes', async () => {
     twoWallArea();
@@ -382,7 +461,7 @@ describe('GymRoom territory', () => {
     const state = await r.getState();
     expect(state.sides).toMatchObject({ ua: { name: 'Ada', crew: false }, ub: { name: 'Bo', crew: false } });
     expect(state.timeZone).toBe('America/Chicago');
-    expect(state.territory).toHaveLength(4);
+    expect(state.territory).toHaveLength(1);
   });
 
   it('a new room reads the same territory back from storage', async () => {
@@ -416,7 +495,7 @@ describe('GymRoom territory', () => {
     // What a room saved while layers were still pooled by region looks like.
     storage.data.set('tf', 2);
     await base(room());
-    expect(storage.data.get('tf')).toBe(3);
+    expect(storage.data.get('tf')).toBe(4);
   });
 
   it('counts a crew as one side, named by the crew', async () => {
@@ -734,20 +813,19 @@ describe('GymRoom podiumAt (who is paid for the week)', () => {
     ]);
   });
 
-  it('a crew member who sent in the area at another tier is not paid for this tier', async () => {
+  it('one podium per section ranks every tier together; each payout carries the winner\'s latest tier', async () => {
     threeWallArea();
-    db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('c1', 'sst', 'Low Tide', 'ABC234', 'ua', ${T0})`);
-    db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('c1', 'ua', ${T0}), ('c1', 'ud', ${T0})`);
     const r = room();
-    // Ada sends at BASE, Di at CORE on the same wall: the crew places 1st in both tiers.
+    // Ada sends at BASE, Di at CORE on the same wall: same points (the wall has no CORE climbs, so Di's
+    // scores at-tier), Ada's send is earlier, so she places 1st and Di 2nd on the one podium.
     insertAscent({ ...asc('1', 'ua', 'a'), effectiveAt: at(5) });
     insertAscent({ ...asc('2', 'ud', 'b'), effectiveAt: at(4) });
     db.exec(`update ascents set tier_at_send = 'CORE' where id = '2'`);
     await r.rebuild();
     const got = await r.podiumAt(WEEK_START, T0);
-    expect(got.map(({ userId, tier, place }) => ({ userId, tier, place }))).toEqual([
-      { userId: 'ua', tier: 'BASE', place: 1 },
-      { userId: 'ud', tier: 'CORE', place: 1 },
+    expect(got.map(({ userId, regionId, tier, place }) => ({ userId, regionId, tier, place }))).toEqual([
+      { userId: 'ua', regionId: 'r1', tier: 'BASE', place: 1 },
+      { userId: 'ud', regionId: 'r1', tier: 'CORE', place: 2 },
     ]);
   });
 });
@@ -774,7 +852,7 @@ describe('GymRoom holdBountiesAt (who is paid for the wall hold bounties)', () =
     expect(JSON.stringify([...storage.data])).toBe(stored); // reads only
   });
 
-  it('a crew holder pays each member who sent on the wall at that tier, not the member who did not', async () => {
+  it('a crew holder pays each member who sent on the wall, not the member who did not', async () => {
     crew();
     const r = room();
     await send(r, [
@@ -786,6 +864,17 @@ describe('GymRoom holdBountiesAt (who is paid for the wall hold bounties)', () =
       { bountyId: 'b1', userId: 'ua' },
       { bountyId: 'b1', userId: 'ub' },
     ]);
+  });
+
+  it('the wall holder is paid for a sent week at any tier, whatever tier the bounty is', async () => {
+    const r = room();
+    await send(r, [
+      { ...asc('1', 'ua', 'a'), effectiveAt: at(5) },
+      { ...asc('2', 'ua', 'b'), effectiveAt: at(4) },
+    ]);
+    db.exec(`update ascents set tier_at_send = 'PRIME' where user_id = 'ua'`);
+    await r.rebuild();
+    expect(await r.holdBountiesAt(WEEK_START, T0, hold)).toEqual([{ bountyId: 'b1', userId: 'ua' }]);
   });
 
   it('a holder whose only sends on the wall were before the week is not paid', async () => {
@@ -843,13 +932,13 @@ describe('GymRoom names follow privacy', () => {
     db.exec(`update players set ink = 'pink' where id = 'ua'`);
     const r = room();
     await send(r, [asc('1', 'ua', 'a')]);
-    expect((await r.getState()).layers.find((l) => l.key === 'w1:BASE')?.holder?.displayName).toBe('Ada');
+    expect((await r.getState()).layers.find((l) => l.key === 'w1')?.holder?.displayName).toBe('Ada');
     sockets = [new FakeSocket()];
     db.exec(`update players set show_name = 0 where id = 'ua'`);
     await r.forgetNames(['ua']);
     const diff = sockets[0]!.sent.find((m) => m.type === 'diff') as Extract<LiveMessage, { type: 'diff' }>;
-    expect(diff.diffs.find((d) => d.key === 'w1:BASE')?.after.holder).toMatchObject({ displayName: 'A climber', ink: null });
-    expect((await r.getState()).layers.find((l) => l.key === 'w1:BASE')?.holder).toMatchObject({ displayName: 'A climber', ink: null });
+    expect(diff.diffs.find((d) => d.key === 'w1')?.after.holder).toMatchObject({ displayName: 'A climber', ink: null });
+    expect((await r.getState()).layers.find((l) => l.key === 'w1')?.holder).toMatchObject({ displayName: 'A climber', ink: null });
     const t = sockets[0]!.sent.find((m) => m.type === 'territory') as Extract<LiveMessage, { type: 'territory' }>;
     expect(Object.values(t.sides).map((s) => s.name)).not.toContain('Ada');
   });
@@ -859,7 +948,7 @@ describe('GymRoom names follow privacy', () => {
     await send(room(), [asc('1', 'ua', 'a')]);
     db.exec(`update players set show_name = 0 where id = 'ua'`);
     const state = await room().getState();
-    expect(state.layers.find((l) => l.key === 'w1:BASE')?.holder).toMatchObject({ displayName: 'A climber', ink: null });
+    expect(state.layers.find((l) => l.key === 'w1')?.holder).toMatchObject({ displayName: 'A climber', ink: null });
   });
 
   it.each([
@@ -876,17 +965,17 @@ describe('GymRoom names follow privacy', () => {
       { DB } as unknown as Env,
     );
     const state = await cold.getState();
-    const l = state.layers.find((x) => x.key === 'w1:BASE')!;
+    const l = state.layers.find((x) => x.key === 'w1')!;
     expect(l.holder).toMatchObject({ userId: 'ua', displayName: 'A climber', ink: null });
     expect(l.standings.map((s) => s.ink)).toEqual(l.standings.map(() => null));
-    expect(l.heldPct).toBe(before.layers.find((x) => x.key === 'w1:BASE')!.heldPct);
+    expect(l.heldPct).toBe(before.layers.find((x) => x.key === 'w1')!.heldPct);
     expect(Object.values(state.sides ?? {}).map((s) => s.name)).not.toContain('Ada');
-    expect((storage.data.get('l:w1:BASE') as { holder: { displayName: string } }).holder.displayName).toBe('Ada');
+    expect((storage.data.get('l:w1') as { holder: { displayName: string } }).holder.displayName).toBe('Ada');
   });
 });
 
 describe('GymRoom inks follow names', () => {
-  const w1 = (layers: { key: string }[]) => layers.find((l) => l.key === 'w1:BASE') as Extract<LiveMessage, { type: 'diff' }>['diffs'][number]['after'];
+  const w1 = (layers: { key: string }[]) => layers.find((l) => l.key === 'w1') as Extract<LiveMessage, { type: 'diff' }>['diffs'][number]['after'];
 
   it("layers carry each shown climber's ink", async () => {
     db.exec(`update players set ink = 'pink' where id = 'ua'`);
@@ -925,6 +1014,6 @@ describe('GymRoom inks follow names', () => {
     const l = w1((await room().getState()).layers);
     expect(l.holder?.ink).toBe('pink');
     expect(l.standings.find((s) => s.userId === 'ub')?.ink).toBe(defaultInk('ub'));
-    expect((storage.data.get('l:w1:BASE') as { holder: { ink: string } }).holder.ink).toBe('pink');
+    expect((storage.data.get('l:w1') as { holder: { ink: string } }).holder.ink).toBe('pink');
   });
 });
