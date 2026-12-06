@@ -41,7 +41,7 @@ function SwatchArt({ kind }: { kind: Swatch }) {
       {kind === 'badge' && (
         <>
           <circle r={13} fill={COBALT} />
-          <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill="#fff">
+          <text textAnchor="middle" y={4} fontSize={11} fontWeight={600} fill="#fff">
             LT
           </text>
         </>

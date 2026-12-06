@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Icon, type IconName } from '../design/icons';
 
-/** One of the map's corner tools: a 44 px cut-corner quiet button that sinks when pressed, named by `label`. */
+/** One of the map's corner tools: a 44 px round button on the page colour, with a hairline, named by `label`. */
 export function ToolButton({ icon, label, className, ...rest }: { icon: IconName; label: string } & Omit<ComponentProps<'button'>, 'children' | 'aria-label'>) {
   return (
     <button

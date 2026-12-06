@@ -563,7 +563,7 @@ type Props = {
   loop?: boolean;
 };
 
-/** Unified icon wrapper: Direction-A faceted glyphs for game marks, one-colour Remix Fill for UI chrome (close, back, bell…). */
+/** Unified icon wrapper: Direction-A faceted glyphs for game marks, one-colour Remix Line for UI chrome (close, back, bell…). */
 export function Icon({ name, className = 'size-6', fill, surface, play, loop }: Props) {
   const mapped = GLYPH_ALIAS[name];
   if (mapped) {

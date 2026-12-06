@@ -22,10 +22,10 @@ const themeBlock = (t: ThemeName): string => {
 
 describe('PALETTE', () => {
   it('locks the canvas and tile values', () => {
-    expect(PALETTE.light.bg).toBe('#DDD4FF');
-    expect(PALETTE.light.tile).toBe('#EFEAFF');
-    expect(PALETTE.dark.bg).toBe('#171326');
-    expect(PALETTE.dark.tile).toBe('#211B38');
+    expect(PALETTE.light.bg).toBe('#FFFFFF');
+    expect(PALETTE.light.tile).toBe('#F2F2F4');
+    expect(PALETTE.dark.bg).toBe('#121214');
+    expect(PALETTE.dark.tile).toBe('#1C1C1F');
   });
 
   for (const t of THEMES) {
@@ -42,6 +42,23 @@ describe('PALETTE', () => {
     expect(contrast('#FFFFFF', '#6F00FF')).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#6F00FF', PALETTE.light.bg)).toBeGreaterThanOrEqual(3);
   });
+
+  /** `bg` with `accent` at `tint` (0..1): the "yours" chip fill. */
+  const tinted = (bg: string, accent: string, tint: number): string => {
+    const a = parseInt(bg.slice(1), 16);
+    const b = parseInt(accent.slice(1), 16);
+    const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - tint) + ((b >> sh) & 255) * tint);
+    return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+  };
+  const TINT: Record<ThemeName, number> = { light: 0.07, dark: 0.16 };
+  for (const t of THEMES) {
+    it(`${t} accent: bar clears the hairline track, white reads on the fill, accent text reads on the tint`, () => {
+      const p = PALETTE[t];
+      expect(contrast(p.bar, p.hair)).toBeGreaterThanOrEqual(3);
+      expect(contrast('#FFFFFF', p.accent)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(p.yoursText, tinted(p.bg, p.accent, TINT[t]))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });
 
 describe('tokens.css', () => {
@@ -50,6 +67,20 @@ describe('tokens.css', () => {
       const block = themeBlock(t).toLowerCase();
       expect(block).toContain(PALETTE[t].bg.toLowerCase());
       expect(block).toContain(PALETTE[t].tile.toLowerCase());
+    });
+  }
+
+  it('has no per-tab page pattern', () => {
+    expect(css).not.toContain('html[data-tab=');
+  });
+
+  for (const t of THEMES) {
+    it(`${t} block carries the accent tokens`, () => {
+      const block = themeBlock(t).toLowerCase();
+      expect(block).toContain(`--indigo: ${PALETTE[t].accent.toLowerCase()}`);
+      expect(block).toContain(`--bar: ${PALETTE[t].bar.toLowerCase()}`);
+      expect(block).toContain(`--hair: ${PALETTE[t].hair.toLowerCase()}`);
+      expect(block).toContain('--yours-tint:');
     });
   }
 
@@ -106,5 +137,62 @@ describe('readableOnDark', () => {
   });
   it('leaves an already readable colour alone', () => {
     expect(readableOnDark('#F4F3EE')).toBe('#F4F3EE');
+  });
+});
+
+describe('type', () => {
+  it('caps the Chivo weight tokens at 600', () => {
+    expect(css).toContain('--font-weight-bold: 600;');
+    expect(css).toContain('--font-weight-extrabold: 600;');
+    expect(css).toContain('--font-weight-black: 600;');
+  });
+
+  it('has no 700-900 font-weight in tokens.css', () => {
+    expect(css).not.toMatch(/font-weight:\s*[7-9]00/);
+  });
+
+  it('loads Chivo at 400, 500 and 600 only', () => {
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('family=Chivo:wght@400;500;600&');
+    expect(html).not.toContain('wght@400;500;600;700');
+  });
+});
+
+describe('buttons', () => {
+  const block = (selector: string): string => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start, `${selector} block`).toBeGreaterThan(-1);
+    return css.slice(start, css.indexOf('}', start));
+  };
+
+  it('.vekt-cta is a 44px round pill with no clip-path', () => {
+    const cta = block('.vekt-cta');
+    expect(cta).toContain('border-radius: 999px');
+    expect(cta).toContain('min-height: 44px');
+    expect(cta).toContain('font-weight: 600');
+    expect(cta).not.toContain('clip-path');
+    expect(css).not.toMatch(/\.vekt-cta::(before|after)/);
+  });
+
+  it('presses with a scale and a darker indigo', () => {
+    expect(block('.vekt-cta:active:not(:disabled)')).toContain('scale(0.97)');
+  });
+
+  it('disabled is never indigo', () => {
+    const disabled = block('.vekt-cta:disabled');
+    expect(disabled).toContain('--cta-bg: var(--tile)');
+    expect(disabled).not.toMatch(/--cta-bg:[^;]*indigo/);
+  });
+
+  it('.vekt-key is a plain round tool that never turns indigo on press', () => {
+    const key = block('.vekt-key');
+    expect(key).toContain('--cta-bg: var(--bg)');
+    expect(key).toContain('--cta-bg-press: var(--tile)');
+  });
+
+  it('active chips use accent text, not the raw indigo fill', () => {
+    const chip = block(".vekt-chip[aria-pressed='true'],\n  .vekt-chip[data-active='true']");
+    expect(chip).toContain('color: var(--ink-yours-text)');
+    expect(chip).toContain('background: var(--yours-tint)');
   });
 });

@@ -24,10 +24,11 @@ vektclimb.com runs `main` at `8dc39c1` (worker version `e815ba15`).
 |---|---|---|
 | Strava pass, app-wide (owner yes 2026-12-06): spec `docs/superpowers/specs/2026-12-06-strava-pass-design.md`, DESIGN.md rewritten. Build order: foundations, then Divisions, You, the rest | `claude/divisions-redesign-c0b4b9` (worktree `divisions-redesign-c0b4b9`) | Spec in a PR; no code yet. Next: foundations branch once it merges |
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
+| Strava pass step 1, foundations: white / `#121214` pages, one rationed indigo, Chivo capped at 600, indigo pill buttons, Remix Line icons (Fill on the active tab), Log as a plain tab | `claude/strava-foundations-877ba8` | PR open, waiting for the owner's merge. Checked signed out at 390 px and desktop in both modes. Next steps: Divisions, You, then Crew/Settings/log sheet/Map HUD |
 
 ## Next
 
 - Check Crown the gym signed in: take and hold a wall with a real account (only checked signed out so far).
 - Check signed-in You on a real phone: the DNA should replace the old helix.
-- Feel the press-depth buttons on a real phone; make the map's Crew/Individual switch match (still a rounded pill).
+- Feel the new pill buttons on a real phone (they replace the press-depth buttons once foundations merges). The map's Crew/Individual switch is still the old black pill; the Map step restyles it.
 - Decide whether ties at the top of the DNA should break by strand instead of naming the climber Compass.

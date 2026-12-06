@@ -2,7 +2,7 @@
 
 /*
  * VEKT tokens. Every color is OKLCH (spec §8.1); hex in comments is the locked source value.
- * Two themes switch by `html[data-theme]`: light (periwinkle canvas) and dark (aubergine canvas).
+ * Two themes switch by `html[data-theme]`: light (white page) and dark (near-black page).
  * Components read the semantic tokens (--bg, --fg, --hair…), never the raw palette.
  */
 :root {
@@ -10,8 +10,7 @@
   --ink: oklch(19.13% 0 0); /* #141414 */
   /* 2026-11-24 reset: the old names now carry the new inks (DESIGN.md). cobalt = yours (indigo), vermilion = rivals (red). */
   --vermilion: #F15060; /* red */
-  --cobalt: #6F00FF; /* indigo */
-  --indigo: #6F00FF;
+  --cobalt: #6F00FF; /* the map's "yours" ink, not the page accent */
   --red: #F15060;
 
   /* Underdamped spring (k 1000, c 42) sampled to linear(): settles in ~290 ms with ~6 % overshoot. */
@@ -21,43 +20,50 @@
   --fade-ms: 200ms;
 }
 
+/* Strava pass (2026-12-06): plain white / near-black pages, one rationed indigo accent. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #DDD4FF;
-  --tile: #EFEAFF;
-  --fg: #171326;
-  --fg-muted: rgb(23 19 38 / 0.68);
-  --hair: rgb(111 0 255 / 0.18);
-  --hair-strong: rgb(111 0 255 / 0.34);
-  --grid: rgb(111 0 255 / 0.08);
-  /* The map floor's halftone (map/FloorScreen.tsx), and the page surfaces' lattice and screen. */
+  --bg: #FFFFFF;
+  --tile: #F2F2F4;
+  --fg: #16141C;
+  --fg-muted: #6B6875;
+  --hair: #E4E3E8;
+  --hair-strong: #C9C7D0;
+  --grid: rgb(22 20 28 / 0.06);
+  /* The map floor's halftone (map/FloorScreen.tsx) stays map art. */
   --screen: rgb(111 0 255 / 0.2);
-  --seam: rgb(111 0 255 / 0.1);
-  --screen-page: rgb(111 0 255 / 0.16);
-  --ink-ink: #171326;
+  --seam: rgb(22 20 28 / 0.08);
+  --screen-page: rgb(22 20 28 / 0.08);
+  --ink-ink: var(--fg);
   --lip-opacity: 0.42;
+  --indigo: #6F00FF;
+  --yours-tint: color-mix(in srgb, var(--indigo) 7%, var(--bg));
+  --bar: #6F00FF;
   --ink-yours-text: #5A00D1;
   --gold-text: #7A5800;
-  /* Red as text: the same coral-crimson hue, darkened to read on the periwinkle canvas and the tile. */
+  /* Red as text: the same coral-crimson hue, darkened to read on the white page and the tile. */
   --ink-vermilion-text: #B0182E;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #171326;
-  --tile: #211B38;
-  --fg: #F4F3EE;
-  --fg-muted: rgb(244 243 238 / 0.68);
-  --hair: rgb(195 168 255 / 0.16);
-  --hair-strong: rgb(195 168 255 / 0.34);
-  --grid: rgb(244 243 238 / 0.06);
+  --bg: #121214;
+  --tile: #1C1C1F;
+  --fg: #F2F2F3;
+  --fg-muted: #9A99A1;
+  --hair: #2A2A2E;
+  --hair-strong: #3A3A40;
+  --grid: rgb(242 242 243 / 0.05);
   --screen: rgb(195 168 255 / 0.2);
-  --seam: rgb(195 168 255 / 0.08);
-  --screen-page: rgb(195 168 255 / 0.13);
-  --ink-ink: #F4F3EE;
+  --seam: rgb(242 242 243 / 0.07);
+  --screen-page: rgb(242 242 243 / 0.08);
+  --ink-ink: var(--fg);
   --lip-opacity: 0.52;
-  --ink-yours-text: #C3A8FF;
+  --indigo: #7C1FFF;
+  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
+  --bar: #B38BFF;
+  --ink-yours-text: #B38BFF;
   --gold-text: #E0A800;
   --ink-vermilion-text: #FF6B7B;
 }
@@ -68,16 +74,16 @@
 [data-surface="paper"] {
   --vk-lit: #C3A8FF;
   --vk-mid: #6F00FF;
-  --vk-spark: #D99B16; /* citron melts into the periwinkle page (1.04 to 1): a deeper gold on light surfaces */
+  --vk-spark: #D99B16; /* citron melts into a white page: a deeper gold on light surfaces */
   --vk-rival: #F15060;
-  --vk-rival-sh: #171326;
-  --vk-shadow: #171326;
+  --vk-rival-sh: #16141C;
+  --vk-shadow: #16141C;
   --vk-send: #6F00FF;
   --vk-gold-sh: #F15060;
   --vk-spark-sh: #F15060;
   --vk-bolt-hi: #D99B16;
   --vk-bolt-mid: #6F00FF;
-  --vk-bolt-sh: #171326;
+  --vk-bolt-sh: #16141C;
 }
 
 :root[data-theme="dark"],
@@ -86,14 +92,14 @@
   --vk-mid: #9D4DFF;
   --vk-spark: #E5D849;
   --vk-rival: #FF6B7B;
-  --vk-rival-sh: #3E2878;
-  --vk-shadow: #3E2878;
+  --vk-rival-sh: #3A3A40;
+  --vk-shadow: #3A3A40;
   --vk-send: #9D4DFF;
   --vk-gold-sh: #FF6B7B;
   --vk-spark-sh: #FF6B7B;
   --vk-bolt-hi: #E5D849;
   --vk-bolt-mid: #9D4DFF;
-  --vk-bolt-sh: #3E2878;
+  --vk-bolt-sh: #3A3A40;
 }
 
 /* A glyph on the map's bounty badge (a dark disc in both themes): one flat yellow, so no facet sinks into the disc. */
@@ -116,13 +122,13 @@
   --vk-spark: #E5D849;
   --vk-rival: #FF7885;
   --vk-rival-sh: #C9283D;
-  --vk-shadow: #171326;
+  --vk-shadow: #16141C;
   --vk-send: #F4F3EE;
   --vk-gold-sh: #D99B16;
   --vk-spark-sh: #FFFFFF;
   --vk-bolt-hi: #FFF7AD;
   --vk-bolt-mid: #E5D849;
-  --vk-bolt-sh: #171326;
+  --vk-bolt-sh: #16141C;
 }
 
 /* The send arrow on indigo: white, a yellow strip on the shaft, one lilac fold. The near-black facet muddied it at 18 px. */
@@ -133,38 +139,19 @@
   --vk-shadow: #C3A8FF;
 }
 
-/* Unselected tabs: the faceted icon in one grey, so the selected tab is the only one in colour. */
-.vekt-tab-off .vk-svg {
-  --vk-lit: color-mix(in srgb, var(--fg-muted) 35%, transparent);
-  --vk-mid: color-mix(in srgb, var(--fg-muted) 65%, transparent);
-  --vk-shadow: var(--fg-muted);
-  --vk-spark: color-mix(in srgb, var(--fg-muted) 35%, transparent);
-  --vk-rival: color-mix(in srgb, var(--fg-muted) 65%, transparent);
-}
-
-/* The crest notch over the selected tab slides when the tab changes. */
-.vekt-tab-notch {
-  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .vekt-tab-notch {
-    transition: none;
-  }
-}
-
 [data-surface="coral"] {
   --vk-lit: #FFFFFF;
   --vk-mid: #DDD4FF;
   --vk-spark: #E5D849;
   --vk-rival: #B392FF;
   --vk-rival-sh: #6F45D8;
-  --vk-shadow: #171326;
+  --vk-shadow: #16141C;
   --vk-send: #F4F3EE;
   --vk-gold-sh: #D99B16;
   --vk-spark-sh: #FFFFFF;
   --vk-bolt-hi: #FFF7AD;
   --vk-bolt-mid: #E5D849;
-  --vk-bolt-sh: #171326;
+  --vk-bolt-sh: #16141C;
 }
 
 :root {
@@ -182,6 +169,8 @@
   --color-bg: var(--bg);
   --color-tile: var(--tile);
   --color-yours: var(--ink-yours-text);
+  --color-yours-tint: var(--yours-tint);
+  --color-bar: var(--bar);
   --color-ink-vermilion-text: var(--ink-vermilion-text);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
@@ -199,6 +188,11 @@
 @theme {
   /* 4 px base (Tailwind's own --spacing is 0.25rem = 4 px; restated so it can't drift). */
   --spacing: 4px;
+
+  /* Chivo is capped at 600: bold/extrabold/black all resolve to semibold. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
 }
 
 @layer base {
@@ -216,32 +210,6 @@
     margin: 0;
     background: var(--bg);
     overscroll-behavior: none;
-  }
-  /*
-   * Each tab stands on its own surface, drawn in VEKT's own print language (Shell sets html[data-tab]).
-   * The map has none: its halftone is on the floor plate and moves with the map (map/FloorScreen.tsx).
-   * You: a halftone screen that fades down the page. Divisions: the square lattice turned 45°.
-   * Crew: the isometric lattice (30° lines), the map's own projection.
-   */
-  html[data-tab="you"],
-  html[data-tab="you"] body {
-    background-image:
-      linear-gradient(180deg, transparent 0, var(--bg) 560px),
-      radial-gradient(circle, var(--screen-page) 2.2px, transparent 2.6px);
-    background-size: 100% 100%, 14px 14px;
-    background-repeat: no-repeat, repeat;
-  }
-  html[data-tab="divisions"],
-  html[data-tab="divisions"] body {
-    background-image:
-      repeating-linear-gradient(45deg, transparent 0 63px, var(--seam) 63px 64px),
-      repeating-linear-gradient(-45deg, transparent 0 63px, var(--seam) 63px 64px);
-  }
-  html[data-tab="crew"],
-  html[data-tab="crew"] body {
-    background-image:
-      repeating-linear-gradient(30deg, transparent 0 39px, var(--seam) 39px 40px),
-      repeating-linear-gradient(150deg, transparent 0 39px, var(--seam) 39px 40px);
   }
   :focus-visible {
     outline: 2px solid var(--fg);
@@ -324,78 +292,61 @@ svg[data-crest] {
     visibility: hidden;
   }
 
-  /* Primary button: a cut-corner face (::before) on a darker base (::after). Press drops the face into
-     the base in 60 ms; release springs it back with the house spring. `.vekt-key` is the quiet variant. */
+  /* Primary button: a round indigo pill. Variants only override --cta-bg / --cta-bg-press / --cta-fg.
+     Press scales it down 3% and darkens it in 60 ms; release springs back with the house spring. */
   .vekt-cta {
-    --cut: 9px;
-    --depth: 6px;
-    --cta-face: var(--indigo);
-    --cta-base: #4800a8;
-    position: relative;
-    isolation: isolate;
+    --cta-bg: var(--indigo);
+    --cta-bg-press: color-mix(in oklch, var(--indigo) 82%, black);
+    --cta-fg: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 18px;
+    padding: 0 20px;
     border: 0;
-    background: transparent;
-    color: #ffffff;
-    font-weight: 700;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: var(--cta-bg);
+    color: var(--cta-fg);
+    font-weight: 600;
     touch-action: manipulation;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
     transition:
       transform var(--spring-ms) var(--spring),
+      background-color 120ms ease,
       opacity 120ms ease;
   }
-  .vekt-cta::before,
-  .vekt-cta::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-  }
-  .vekt-cta::before {
-    z-index: -1;
-    background: var(--cta-face);
-  }
-  .vekt-cta::after {
-    z-index: -2;
-    background: var(--cta-base);
-    transform: translateY(var(--depth));
-    transition: transform var(--spring-ms) var(--spring);
-  }
   .vekt-cta:active:not(:disabled) {
-    transform: translateY(var(--depth));
-    transition: transform var(--press-ms) linear;
-  }
-  .vekt-cta:active:not(:disabled)::after {
-    transform: translateY(0);
-    transition: transform var(--press-ms) linear;
+    transform: scale(0.97);
+    background: var(--cta-bg-press);
+    transition:
+      transform var(--press-ms) linear,
+      background-color var(--press-ms) linear;
   }
   .vekt-cta:focus-visible {
     outline: 2px solid var(--indigo);
     outline-offset: 3px;
   }
   .vekt-cta:disabled {
-    --cta-face: var(--hair);
-    color: var(--fg-muted);
+    --cta-bg: var(--tile);
+    --cta-fg: var(--fg-muted);
+    box-shadow: inset 0 0 0 1px var(--hair);
     cursor: default;
-  }
-  .vekt-cta:disabled::after {
-    display: none;
   }
   .vekt-cta:disabled .vk-svg {
     opacity: 0.5;
   }
+  /* Map tool: a plain round button (the 44 px circle comes from size-11 + the pill radius). */
   .vekt-key {
-    --cta-face: var(--tile);
-    --cta-base: color-mix(in oklch, var(--fg) 30%, var(--tile));
+    --cta-bg: var(--bg);
+    --cta-bg-press: var(--tile);
+    --cta-fg: var(--fg);
     padding: 0;
-    color: var(--fg);
+    box-shadow:
+      0 0 0 1px var(--hair),
+      0 1px 3px rgb(0 0 0 / 0.12);
   }
 
   /* Tab icon: squeezes while held, pops when its tab becomes the current page. */
@@ -421,15 +372,13 @@ svg[data-crest] {
     justify-content: center;
     gap: 6px;
     min-height: 44px;
-    padding: 0 14px;
-    border-radius: 10px;
+    padding: 0 16px;
+    border-radius: 999px;
     border: 0;
-    background: color-mix(in oklch, var(--fg) 4%, var(--bg));
+    background: transparent;
     color: var(--fg);
-    font-weight: 600;
-    box-shadow:
-      inset 0 0 0 1.5px var(--hair-strong),
-      0 2px 0 var(--hair);
+    font-weight: 500;
+    box-shadow: inset 0 0 0 1px var(--hair-strong);
     touch-action: manipulation;
     user-select: none;
     transition:
@@ -438,17 +387,14 @@ svg[data-crest] {
       background-color 120ms ease;
   }
   .vekt-chip:active:not(:disabled) {
-    transform: translateY(1.5px);
-    box-shadow: inset 0 0 0 1.5px var(--hair-strong);
+    transform: scale(0.97);
   }
   .vekt-chip[aria-pressed='true'],
   .vekt-chip[data-active='true'] {
-    background: color-mix(in oklch, var(--indigo) 12%, var(--bg));
-    color: var(--indigo);
-    font-weight: 700;
-    box-shadow:
-      inset 0 0 0 1.5px var(--indigo),
-      0 2px 0 color-mix(in oklch, var(--indigo) 25%, transparent);
+    background: var(--yours-tint);
+    color: var(--ink-yours-text);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--indigo);
   }
   .vekt-chip:disabled {
     opacity: 0.45;
@@ -678,8 +624,6 @@ svg[data-crest] {
   .vekt-press:active:not(:disabled),
   .vekt-cta,
   .vekt-cta:active:not(:disabled),
-  .vekt-cta::after,
-  .vekt-cta:active:not(:disabled)::after,
   .vekt-tab-icon,
   .vekt-press:active .vekt-tab-icon,
   .vekt-chip,

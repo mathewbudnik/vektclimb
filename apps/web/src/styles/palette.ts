@@ -1,12 +1,12 @@
 /** The two themes. Mirrors the `[data-theme]` blocks in tokens.css. */
 export type ThemeName = 'light' | 'dark';
 
-type Palette = { bg: string; tile: string; fg: string; fgMuted: string; yoursText: string; rivalText: string; /** Gold as text: the accent itself on dark, a deep gold on light. */ goldText: string };
+type Palette = { bg: string; tile: string; fg: string; fgMuted: string; hair: string; /** Accent fill (buttons). */ accent: string; /** Progress-bar fill. */ bar: string; yoursText: string; rivalText: string; /** Gold as text: the accent itself on dark, a deep gold on light. */ goldText: string };
 
-/** Opaque hex for canvas code (Konva, theme-color meta) and for contrast tests. `fgMuted` is fg at 68 % flattened over bg. */
+/** Opaque hex for canvas code (Konva, theme-color meta) and for contrast tests. `fgMuted` is the opaque muted hex. */
 export const PALETTE: Record<ThemeName, Palette> = {
-  light: { bg: '#DDD4FF', tile: '#EFEAFF', fg: '#171326', fgMuted: '#56516B', yoursText: '#5A00D1', rivalText: '#B0182E', goldText: '#7A5800' },
-  dark: { bg: '#171326', tile: '#211B38', fg: '#F4F3EE', fgMuted: '#ADABAE', yoursText: '#C3A8FF', rivalText: '#FF6B7B', goldText: '#E0A800' },
+  light: { bg: '#FFFFFF', tile: '#F2F2F4', fg: '#16141C', fgMuted: '#6B6875', hair: '#E4E3E8', accent: '#6F00FF', bar: '#6F00FF', yoursText: '#5A00D1', rivalText: '#B0182E', goldText: '#7A5800' },
+  dark: { bg: '#121214', tile: '#1C1C1F', fg: '#F2F2F3', fgMuted: '#9A99A1', hair: '#2A2A2E', accent: '#7C1FFF', bar: '#B38BFF', yoursText: '#B38BFF', rivalText: '#FF6B7B', goldText: '#E0A800' },
 };
 
 const channel = (c: number): number => {
