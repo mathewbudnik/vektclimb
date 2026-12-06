@@ -1,20 +1,22 @@
-// Dev-only: renders apps/web/public/icons/vekt-icon-light.svg to the PNG set via Playwright.
+// Dev-only: renders the PNG icon set from the SVG sources in apps/web/public via Playwright.
 // Usage: node tools/render-icons.mjs
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const pub = path.resolve('apps/web/public');
-const light = fs.readFileSync(path.join(pub, 'icons/vekt-icon-light.svg'), 'utf8');
-// Full-bleed variant: square solid tile, no border, so iOS / maskable masks have no transparent corners.
-const fullBleed = light.replace(/<rect x="8"[^>]*\/>/, '<rect width="512" height="512" fill="#F4F3EE"/>');
+const read = (f) => fs.readFileSync(path.join(pub, f), 'utf8');
+const tile = read('icons/vekt-icon-light.svg');         // rounded tile, transparent corners
+const full = read('icons/vekt-icon-full.svg');          // full-bleed square: iOS rounds it itself
+const maskable = read('icons/vekt-icon-maskable.svg');  // full-bleed, mark inside the 80% safe circle
+const favicon = read('favicon.svg');                    // flat, heavier mark for tab sizes
 
 const jobs = [
-  ['apple-touch-icon.png', 180, fullBleed],
-  ['icon-192.png', 192, light],
-  ['icon-512.png', 512, light],
-  ['icon-512-maskable.png', 512, fullBleed],
-  ['favicon-32.png', 32, light],
+  ['apple-touch-icon.png', 180, full],
+  ['icon-192.png', 192, tile],
+  ['icon-512.png', 512, tile],
+  ['icon-512-maskable.png', 512, maskable],
+  ['favicon-32.png', 32, favicon],
 ];
 
 const browser = await chromium.launch();

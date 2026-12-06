@@ -21,6 +21,7 @@ vektclimb.com runs `main` at `acddaea` (worker version `6ff652cc`).
 | Work | Branch | State |
 |---|---|---|
 | Feed tab, Crew moved into Settings, private switch on You | `claude/feed` (worktree `feed`) | 18 commits, not merged; owner to decide whether to finish or drop |
+| New app icon: white 3D launch tick on indigo (light), on aubergine (dark); favicon, PNGs and manifest colours | `claude/app-icon` (worktree `app-icon`) | Committed, checked in the dev app; not pushed |
 
 ## Next
 
