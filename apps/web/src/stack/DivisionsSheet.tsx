@@ -1,7 +1,7 @@
 // All divisions: a bottom sheet of nine plain rows, opened from the header crest. Built like WeekResult
 // (motion/react, focus on open), with a grab handle and a scrim. Tap a row to view that division.
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { DivisionCrest } from './DivisionCrest';
 
 type Props = {
@@ -22,6 +22,10 @@ export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }:
   if (opener.current === null && typeof document !== 'undefined') opener.current = document.activeElement as HTMLElement | null;
   const close = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
+  // The frame (scrim, panel, header, Close) commits first; the nine rows follow in a transition,
+  // so the open never lands as one long task on slow phones. The empty list holds the height.
+  const [ready, setReady] = useState(false);
+  useEffect(() => startTransition(() => setReady(true)), []);
   useEffect(() => {
     // Focus goes to Close on open and back to whatever opened the sheet when it closes.
     const from = opener.current;
@@ -84,8 +88,8 @@ export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }:
             </svg>
           </button>
         </header>
-        <ul className="overflow-y-auto">
-          {floors.map((name, i) => {
+        <ul className="overflow-y-auto" style={ready ? undefined : { minHeight: `${floors.length * 3.5}rem` }}>
+          {ready && floors.map((name, i) => {
             const n = counts?.[i];
             const meta = i === mine ? 'Your division' : n != null ? `${n} ${n === 1 ? 'climber' : 'climbers'}` : null;
             return (

@@ -129,11 +129,14 @@ test('desktop: tapping a slab loads that floor too', async ({ page }) => {
 
 test('Last week shows frozen outcomes, muted, with the header still on this week', async ({ page }) => {
   const last = rows(12, 6, 'stay').map((r) => ({ ...r, result: r.rank <= 4 ? ('up' as const) : r.rank >= 10 ? ('down' as const) : ('stay' as const) }));
-  await serve(page, true, (q) => (q.week === 'last' ? board({ week: 'last', rows: last }) : board()));
+  await serve(page, true, (q) => (q.week === 'last' ? board({ week: 'last', floor: 1, rows: last }) : board()));
   await page.goto('/stack');
   await page.getByRole('button', { name: 'Last week' }).click();
   await expect(page.getByRole('button', { name: 'Last week' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'This week' })).toHaveAttribute('aria-pressed', 'false');
+  // The header stays this week's floor, even when last week's board was another floor.
+  await expect(page.getByRole('heading', { name: 'Gold League', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '12 climbers in Silver' })).toBeVisible();
   await expect(page.locator('[data-row="p1"] [data-outcome]')).toHaveText('Up');
   await expect(page.locator('[data-me-row] [data-outcome]')).toHaveText('Stayed');
   await expect(page.locator('[data-row="p12"] [data-outcome]')).toHaveText('Down');

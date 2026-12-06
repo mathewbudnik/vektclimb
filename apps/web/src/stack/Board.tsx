@@ -176,8 +176,10 @@ export function Board({
   const alone = n === 1;
   const mineHere = rows.find((r) => r.userId === meId);
 
-  // Until this week's board for the floor arrives, the header shows the name alone: no stats or goal.
-  const focusName = name;
+  // The header is the focused floor this week. Until that board arrives it borrows the list's; no stats or goal then.
+  const head = current ?? board;
+  const focusName = head.floors[head.floor] ?? name;
+  const elsewhere = head.floor !== floor;
   const now = Date.now();
   const days = daysLeftStat(Math.max(0, (current?.endsAt ?? now) - now));
   const myCurrent = current?.rows.find((r) => r.userId === meId);
@@ -205,7 +207,7 @@ export function Board({
           onClick={onDivisions}
           className="vekt-press grid size-11 shrink-0 place-items-center"
         >
-          <DivisionCrest floor={floor} size={44} animated={false} />
+          <DivisionCrest floor={head.floor} size={44} animated={false} />
         </button>
         <div className="min-w-0">
           <h2 className="truncate text-[22px] leading-tight font-semibold">
@@ -317,7 +319,7 @@ export function Board({
 
       {n > 0 && (
         <h3 className="px-4 pt-4 pb-1.5 text-[15px] font-semibold">
-          {n === 1 ? "1 climber" : `${n} climbers`}
+          {`${n === 1 ? "1 climber" : `${n} climbers`}${elsewhere ? ` in ${name}` : ""}`}
         </h3>
       )}
 
