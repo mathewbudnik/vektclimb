@@ -10,7 +10,7 @@ const native = vi.hoisted(() => ({
 vi.mock('../native/platform', () => ({ isNative: () => true, API_BASE: 'https://vektclimb.com' }));
 vi.mock('../native/push', () => native);
 
-import { disablePush, enablePush, lookAtDevice, releasePush } from './usePush';
+import { disablePush, enablePush, lookAtDevice, pushDenied, releasePush } from './usePush';
 
 beforeEach(() => {
   // A WKWebView reads as an iPhone outside the Home Screen, which on the web means install-needed.
@@ -46,5 +46,13 @@ describe('usePush in the iOS app', () => {
     await disablePush();
     await releasePush();
     expect(native.releaseNativePush).toHaveBeenCalledTimes(2);
+  });
+
+  it('after Don’t Allow on the iOS prompt, push reads as denied (there is no Notification in the app)', async () => {
+    expect(typeof (globalThis as { Notification?: unknown }).Notification).toBe('undefined');
+    native.nativePushState.mockResolvedValueOnce('denied');
+    expect(await pushDenied()).toBe(true);
+    native.nativePushState.mockResolvedValueOnce('ready');
+    expect(await pushDenied()).toBe(false);
   });
 });

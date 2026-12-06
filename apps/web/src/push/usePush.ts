@@ -99,6 +99,12 @@ export async function lookAtDevice(sync: boolean): Promise<{ state: PushState; o
   return { state, on: state === 'ready' && sync && (await syncSubscription()) };
 }
 
+/** Whether the climber has said no for good: iOS's answer in the app (a WKWebView has no Notification), the browser's on the web. */
+export async function pushDenied(): Promise<boolean> {
+  if (isNative()) return (await nativePushState()) === 'denied';
+  return typeof Notification !== 'undefined' && Notification.permission === 'denied';
+}
+
 const canRegister = () => typeof window !== 'undefined' && window.isSecureContext && 'serviceWorker' in navigator;
 
 /**
