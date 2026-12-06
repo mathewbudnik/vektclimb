@@ -2,6 +2,8 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Frame } from '../design/Frame';
+import { isNative } from '../native/platform';
+import { releaseNativePush } from '../native/push';
 import { deleteAccount } from '../safety/api';
 import { useMe, useRefreshMe } from '../session';
 import { BackButton, Download, action } from './Settings';
@@ -19,6 +21,8 @@ function DeleteForm() {
     setBusy(true);
     setError('');
     try {
+      // In the app, this phone stops getting pushes first (while still signed in), so the next player on it starts with push off.
+      if (isNative()) await releaseNativePush().catch(() => {});
       await deleteAccount();
       await refresh(); // the session is gone, so /api/me now answers signed out
       await router.navigate({ to: '/' });

@@ -488,6 +488,18 @@ export const previewLoginAttempts = sqliteTable(
   (t) => [index('preview_login_attempts_ip_idx').on(t.ip, t.at)],
 );
 
+// Emailed-code sends and sign-in attempts, one row each, for the per-email and per-IP limits
+// (auth.ts otpRateLimit). Rows older than the window are pruned on each attempt.
+export const otpAttempts = sqliteTable(
+  'otp_attempts',
+  {
+    kind: text('kind').notNull(),
+    key: text('key').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('otp_attempts_kind_key_idx').on(t.kind, t.key, t.at)],
+);
+
 // POST /api/log submits, one row per accepted request, for the per-user requests-per-minute
 // limit (spec §5.10). Rows older than the window are pruned on each submit.
 export const logRequests = sqliteTable(
@@ -692,4 +704,20 @@ export const pushThrottle = sqliteTable(
     at: integer('at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+// ---------- native push (0032) ----------
+
+/** One row per iOS device the app registered with APNs; it belongs to whoever registered it last. */
+export const nativePushTokens = sqliteTable(
+  'native_push_tokens',
+  {
+    token: text('token').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    platform: text('platform').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('native_push_tokens_player_idx').on(t.playerId), check('native_push_tokens_platform', sql`platform IN ('ios')`)],
 );

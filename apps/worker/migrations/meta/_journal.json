@@ -197,6 +197,20 @@
       "when": 1796669290000,
       "tag": "0030_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796669295000,
+      "tag": "0031_otp_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796669300000,
+      "tag": "0032_native_push",
+      "breakpoints": true
     }
   ]
 }

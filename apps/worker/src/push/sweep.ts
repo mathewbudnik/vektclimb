@@ -3,6 +3,7 @@
 import { DEFAULT_GYM, GYMS } from '@vekt/shared';
 import type { Env } from '../index';
 import { allUnitNames, inboxItems, type SourcedItem } from '../inbox/items';
+import { apnsConfig, sendApns } from './apns';
 import { composePushes, isQuiet } from './compose';
 import { sendPush, type PushSub } from './webpush';
 
@@ -32,14 +33,17 @@ type PlayerRow = {
   push_baseline_at: number | null;
 };
 
-const PLAYERS_SQL = `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
+/** Players with a device: a browser, or an iOS app once APNs is set up (without it, native tokens wait unswept). */
+const playersSql = (env: Env) => `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
          p.push_quiet, p.push_baseline_at
   FROM players p LEFT JOIN gyms g ON g.slug = p.home_gym_id
-  WHERE p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)`;
+  WHERE p.deleted_at IS NULL AND (EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)${
+    apnsConfig(env) ? ' OR EXISTS (SELECT 1 FROM native_push_tokens n WHERE n.player_id = p.id)' : ''
+  })`;
 
 /** `sent` counts pushes that reached at least one of the player's devices. */
 export async function pushSweep(env: Env, now: number): Promise<{ players: number; sent: number }> {
-  const { results: players } = await env.DB.prepare(`${PLAYERS_SQL} ORDER BY p.id`).all<PlayerRow>();
+  const { results: players } = await env.DB.prepare(`${playersSql(env)} ORDER BY p.id`).all<PlayerRow>();
   const sent = await sweepPlayers(env, players, now);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM push_sent WHERE at < ?').bind(now - SENT_KEEP_MS),
@@ -56,7 +60,7 @@ export async function pushSweep(env: Env, now: number): Promise<{ players: numbe
 export async function pushSweepFor(env: Env, userIds: string[], now: number): Promise<number> {
   if (userIds.length === 0) return 0;
   const { results: players } = await env.DB
-    .prepare(`${PLAYERS_SQL} AND p.id IN (${userIds.map(() => '?').join(', ')}) ORDER BY p.id`)
+    .prepare(`${playersSql(env)} AND p.id IN (${userIds.map(() => '?').join(', ')}) ORDER BY p.id`)
     .bind(...userIds)
     .all<PlayerRow>();
   return sweepPlayers(env, players, now, true);
@@ -160,13 +164,22 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   let devices = (
     await db.prepare('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?').bind(player.id).all<PushSub>()
   ).results;
+  let natives = apnsConfig(env)
+    ? (await db.prepare('SELECT token FROM native_push_tokens WHERE player_id = ?').bind(player.id).all<{ token: string }>()).results.map((r) => r.token)
+    : [];
   let delivered = 0;
   for (const push of composePushes(newestPerWall(wanted), { gymNames: GYM_NAMES })) {
-    const outcomes = await Promise.all(devices.map((d) => sendPush(env, d, push.payload, now)));
+    const [outcomes, nativeOutcomes] = await Promise.all([
+      Promise.all(devices.map((d) => sendPush(env, d, push.payload, now))),
+      Promise.all(natives.map((t) => sendApns(env, t, push.payload, now))),
+    ]);
     const gone = devices.filter((_, n) => outcomes[n] === 'gone');
     devices = devices.filter((_, n) => outcomes[n] !== 'gone');
     for (const d of gone) await db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').bind(d.endpoint).run();
-    if (!outcomes.includes('ok')) continue;
+    const goneNatives = natives.filter((_, n) => nativeOutcomes[n] === 'gone');
+    natives = natives.filter((_, n) => nativeOutcomes[n] !== 'gone');
+    for (const t of goneNatives) await db.prepare('DELETE FROM native_push_tokens WHERE token = ?').bind(t).run();
+    if (!outcomes.includes('ok') && !nativeOutcomes.includes('ok')) continue;
     delivered++;
     const keys = new Set(wanted.filter((i) => push.ids.includes(i.id) && (i.kind === 'wall_taken' || i.kind === 'new_set')).map(throttleKey));
     for (const key of keys) {

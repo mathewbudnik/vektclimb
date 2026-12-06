@@ -10,7 +10,7 @@ const json = (r: Route, body: unknown, status = 200) =>
 
 type Mock = { signedIn: boolean; name: string; birthYear: number | null; terms: boolean; extra?: Record<string, unknown> };
 
-async function mockApi(page: Page, providers = { google: false, magicLink: false, preview: true }) {
+async function mockApi(page: Page, providers: Record<string, boolean> = { google: false, magicLink: false, preview: true }) {
   const s: Mock = { signedIn: false, name: '', birthYear: null, terms: false };
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gym }));
   await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: 1 }));
@@ -124,6 +124,41 @@ test('Google button shows only when the provider is on', async ({ page }) => {
   await page.goto('/onboarding');
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Preview sign-in' })).toHaveCount(0);
+});
+
+test('emailed code: send, a wrong code, too many tries, then sign in', async ({ page }) => {
+  const s = await mockApi(page, { google: true, magicLink: false, preview: true, emailOtp: true });
+  let sends = 0;
+  await page.route('**/api/auth/email-otp/send-verification-otp', (r) => {
+    sends += 1;
+    return json(r, { success: true });
+  });
+  await page.route('**/api/auth/sign-in/email-otp', (r) => {
+    const { otp } = r.request().postDataJSON() as { otp: string };
+    if (otp === '999999') return json(r, { error: 'rate_limited' }, 429);
+    if (otp !== '123456') return json(r, { code: 'INVALID_OTP' }, 400);
+    s.signedIn = true;
+    return json(r, { token: 't' });
+  });
+  await page.goto('/onboarding');
+  const form = page.getByRole('form', { name: 'Sign in with an emailed code' });
+  await form.getByLabel('Email').fill('climber@example.com');
+  await form.getByRole('button', { name: 'Email me a code' }).click();
+  await expect(page.getByText('We emailed a 6-digit code to climber@example.com.')).toBeVisible();
+  expect(sends).toBe(1);
+  const code = page.getByRole('form', { name: 'Enter your code' }).getByLabel('Code');
+  await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
+  await expect(code).toHaveAttribute('inputmode', 'numeric');
+  const submit = page.getByRole('form', { name: 'Enter your code' }).getByRole('button', { name: 'Sign in' });
+  await code.fill('000000');
+  await submit.click();
+  await expect(page.getByText('That code didn’t work. Check it or send a new one.')).toBeVisible();
+  await code.fill('999999');
+  await submit.click();
+  await expect(page.getByText('Too many tries. Wait ten minutes.')).toBeVisible();
+  await code.fill('123456');
+  await submit.click();
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
 });
 
 test('signed in with no profile: onboarding opens at the profile step with an empty name', async ({ page }) => {

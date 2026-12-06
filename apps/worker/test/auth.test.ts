@@ -154,9 +154,9 @@ describe('Origin check', () => {
 });
 
 describe('GET /api/auth/providers', () => {
-  it('reports google and magic link off, preview on', async () => {
+  it('reports google, magic link and Apple off; preview and the emailed code on', async () => {
     const res = await app.request(`${ORIGIN}/api/auth/providers`, {}, env);
-    expect(ProvidersSchema.parse(await res.json())).toEqual({ google: false, magicLink: false, preview: true });
+    expect(ProvidersSchema.parse(await res.json())).toEqual({ google: false, magicLink: false, preview: true, apple: false, emailOtp: true });
   });
 
   it('reports preview off in production', async () => {
