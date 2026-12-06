@@ -185,9 +185,6 @@ export function createAuth(env: Env, requestUrl: string) {
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
     },
     telemetry: { enabled: false },
-    // Better Auth only turns this on when NODE_ENV is production, which Workers don't set. Per isolate, in memory;
-    // the emailed-code routes also have the D1 limits in otpRateLimit.
-    rateLimit: { enabled: true },
     plugins: [
       previewPlugin,
       // The app sends the session token as Authorization: Bearer; sign-in responses carry it as set-auth-token.

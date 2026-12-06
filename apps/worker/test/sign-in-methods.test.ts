@@ -216,22 +216,22 @@ describe('emailed code rate limits (D1, per 10 minutes)', () => {
   });
 
   it('at most 20 sends per IP, across emails', async () => {
-    // 19 earlier sends from this IP within the window (Better Auth's own in-memory limit, 3 a minute per IP,
-    // would stop a burst sooner, but only per isolate; the D1 limit holds across them).
-    const insert = db.prepare(`insert into otp_attempts (kind, key, at) values ('send-ip', '10.21.0.1', ?)`);
-    for (let i = 0; i < 19; i++) insert.run(Date.now() - 60_000);
-    expect((await sendFrom('c19@example.com', '10.21.0.1')).status).toBe(200);
+    for (let i = 0; i < 20; i++) expect((await sendFrom(`c${i}@example.com`, '10.21.0.1')).status).toBe(200);
     const res = await sendFrom('c20@example.com', '10.21.0.1');
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: 'rate_limited' });
-    expect(mail).toHaveLength(1);
+    expect(mail).toHaveLength(20);
     expect((await sendFrom('c20@example.com', '10.21.0.2')).status).toBe(200);
   });
 
-  it('Better Auth’s own limiter is on too (it is off by default without NODE_ENV=production)', async () => {
-    const codes = [];
-    for (let i = 0; i < 4; i++) codes.push((await sendFrom(`b${i}@example.com`, '10.24.0.1')).status);
-    expect(codes).toEqual([200, 200, 200, 429]);
+  it('no global per-IP limit on sign-in: climbers sharing gym Wi-Fi are not refused', async () => {
+    const statuses = [];
+    for (let i = 0; i < 4; i++) {
+      const res = await send('POST', '/api/auth/sign-in/social', { origin: WEB, 'cf-connecting-ip': '10.24.0.1' }, { provider: 'google', callbackURL: '/' },
+        { ...env, GOOGLE_CLIENT_ID: 'web.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'x' });
+      statuses.push(res.status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 200]);
   });
 
   it('at most 10 sign-in attempts per email, so a fixed review code cannot be brute-forced', async () => {
