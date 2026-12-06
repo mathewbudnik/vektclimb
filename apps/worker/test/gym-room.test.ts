@@ -275,6 +275,19 @@ describe('GymRoom: one holder per wall', () => {
     expect(await r.heldAt(T0 + 1)).toEqual([{ userId: 'ua', wallId: 'w1', tier: 'CORE' }]);
   });
 
+  it('a loss by a player with no counted send left on the wall stores their placed tier', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a'), asc('2', 'ua', 'b')]);
+    await send(r, [asc('3', 'ub', 'c')]);
+    db.exec(`insert into player_tiers (user_id, gym_id, tier, provisional, promoted_at) values ('ua', 'sst', 'APEX', 0, ${T0})`);
+    // Ada's sends stop counting: she loses the wall with no send of hers left to read a tier from.
+    db.exec(`update ascents set counts_for_territory = 0 where user_id = 'ua'`);
+    await r.rebuild();
+    expect(events().filter((e) => (e as { type: string }).type === 'lost')).toEqual([
+      { type: 'lost', user_id: 'ua', layer_key: 'w1', unit: 'w1', tier: 'APEX' },
+    ]);
+  });
+
   it('a room saved with per-tier layers rebuilds to wall layers on load, writing no replay events', async () => {
     await send(room(), [asc('1', 'ua', 'a')]);
     const n = events().length;

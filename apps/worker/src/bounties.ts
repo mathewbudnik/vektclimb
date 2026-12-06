@@ -36,7 +36,8 @@ async function voidGone(db: D1Database, gymId: string, weekStart: number, now: n
 /** One hold candidate per live wall, from the wall's own layer. */
 function wallLayers(layers: LayerStateDTO[], walls: Array<{ id: string; region_id: string | null }>) {
   const byWall = new Map(layers.filter((l) => l.unitKind === 'wall').map((l) => [l.unit, l]));
-  return walls.flatMap(({ id: wallId }) => {
+  // A wall with two live sets is two rows in `walls`: one candidate.
+  return [...new Set(walls.map((w) => w.id))].flatMap((wallId) => {
     const l = byWall.get(wallId);
     return l ? [{ wallId, holder: l.holder?.userId ?? null, top: l.standings[0]?.live ?? 0, second: l.standings[1]?.live ?? 0 }] : [];
   });
