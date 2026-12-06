@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import { nativeCors } from '../src/auth';
 import { app, type Env } from '../src/index';
 import { d1, migratedDb } from './d1';
 
@@ -75,6 +77,35 @@ describe('CORS for the native app', () => {
     const res = await send('POST', '/api/auth/preview', { origin: 'https://evil.example' }, { key: KEY, name: 'Test Climber' });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'bad_origin' });
+  });
+});
+
+describe('CORS edge cases', () => {
+  it('sets Vary: Origin on every response, even same-origin', async () => {
+    const res = await send('GET', '/api/health');
+    expect(res.headers.get('vary')).toContain('Origin');
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('preflight is cacheable for 10 minutes', async () => {
+    const res = await send('OPTIONS', '/api/log', { origin: NATIVE });
+    expect(res.headers.get('access-control-max-age')).toBe('600');
+  });
+
+  it('leaves a WebSocket upgrade untouched, even when the response headers are frozen', async () => {
+    const t = new Hono();
+    t.use('*', nativeCors as never);
+    t.get('/live', () => {
+      const res = new Response(null, { status: 200 });
+      const boom = () => { throw new TypeError('immutable'); };
+      Object.defineProperty(res.headers, 'set', { value: boom });
+      Object.defineProperty(res.headers, 'append', { value: boom });
+      return res;
+    });
+    const res = await t.request('http://localhost/live', { headers: { origin: NATIVE, upgrade: 'websocket' } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    expect(res.headers.get('vary')).toBeNull();
   });
 });
 

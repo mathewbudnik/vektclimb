@@ -246,20 +246,24 @@ export async function requireOwner(c: C): Promise<{ id: string; email: string }>
 // ---------- CORS: only the native app's origin (the web app is same-origin and needs none) ----------
 
 export const nativeCors: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
-  if (c.req.header('origin') !== NATIVE_ORIGIN) return next();
-  const cors = (res: Headers) => {
-    res.set('Access-Control-Allow-Origin', NATIVE_ORIGIN);
-    res.append('Vary', 'Origin');
-  };
-  if (c.req.method === 'OPTIONS') {
+  // The WebSocket handshake isn't subject to CORS, and its 101 response has immutable headers.
+  if (c.req.header('upgrade')?.toLowerCase() === 'websocket') return next();
+  const native = c.req.header('origin') === NATIVE_ORIGIN;
+  if (native && c.req.method === 'OPTIONS') {
     const res = new Response(null, { status: 204 });
-    cors(res.headers);
+    res.headers.set('Access-Control-Allow-Origin', NATIVE_ORIGIN);
     res.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.headers.set('Access-Control-Allow-Headers', 'authorization, content-type');
+    res.headers.set('Access-Control-Max-Age', '600');
+    res.headers.append('Vary', 'Origin');
     return res;
   }
   await next();
-  cors(c.res.headers);
+  if (c.res.status === 101) return;
+  // Vary on every response, so a shared cache never serves one origin's CORS answer to another.
+  c.res.headers.append('Vary', 'Origin');
+  if (!native) return;
+  c.res.headers.set('Access-Control-Allow-Origin', NATIVE_ORIGIN);
   // The app reads the bearer token from this header; browsers hide it from cross-origin pages otherwise.
   c.res.headers.set('Access-Control-Expose-Headers', 'set-auth-token');
 };
