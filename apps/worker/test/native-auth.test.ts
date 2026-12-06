@@ -39,7 +39,7 @@ describe('CORS for the native app', () => {
     const res = await send('OPTIONS', '/api/log', { origin: NATIVE, 'access-control-request-method': 'POST' });
     expect(res.status).toBe(204);
     expect(res.headers.get('access-control-allow-origin')).toBe(NATIVE);
-    expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, OPTIONS');
+    expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, PUT, DELETE, OPTIONS');
     expect(res.headers.get('access-control-allow-headers')).toContain('authorization');
     expect(res.headers.get('vary')).toContain('Origin');
   });
