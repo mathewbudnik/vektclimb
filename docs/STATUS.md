@@ -5,7 +5,7 @@ Last updated: 2026-12-06.
 
 ## Live now
 
-vektclimb.com runs `main` at `16c9f4f` (worker version `05a0c099`).
+vektclimb.com runs `main` at `8dc39c1` (worker version `e815ba15`).
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
@@ -16,6 +16,7 @@ vektclimb.com runs `main` at `16c9f4f` (worker version `05a0c099`).
 - **Crew Map badges:** each section's badge stays on its own pad or floor, tested against the real wall shapes.
 - **App icon:** the white 3D launch tick (a V that is also a tick and an arrow) on indigo, with a flat favicon for browser tabs. Sources are the SVGs in `apps/web/public/icons/`; `node tools/render-icons.mjs` re-renders the PNGs. Phones that already added VEKT keep the old icon until it's re-added.
 - **Crown the gym, step 1:** every wall has one holder, and all climbers race for it on one map (tier only scores the send; tier pills gone). Spec `docs/superpowers/specs/2026-12-05-crown-the-gym-design.md`.
+- **Press-depth buttons:** main buttons have cut corners on a darker base; they sink on tap and spring back. Map corner tools match. Tab bar and UI icons are Remix Fill; tab icons pop when opened. Spec `docs/superpowers/specs/2026-12-06-press-buttons-design.md`.
 
 ## In progress
 
@@ -27,4 +28,5 @@ vektclimb.com runs `main` at `16c9f4f` (worker version `05a0c099`).
 
 - Check Crown the gym signed in: take and hold a wall with a real account (only checked signed out so far).
 - Check signed-in You on a real phone: the DNA should replace the old helix.
+- Feel the press-depth buttons on a real phone; make the map's Crew/Individual switch match (still a rounded pill).
 - Decide whether ties at the top of the DNA should break by strand instead of naming the climber Compass.

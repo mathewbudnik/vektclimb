@@ -2,15 +2,15 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { pressFeedback } from './haptics';
 import { preloadHelix } from '../profile/preloadHelix';
-import { Icon, VektGlyph, type IconName } from './icons';
+import { RemixIcon, type RemixName } from './remixIcons';
 
 /** Four tabs, plus a Log button in the centre of the bar (owner, 2026-12-02: territory first, log from anywhere). */
 export const TABS = [
   { to: '/', label: 'Map', icon: 'map' },
-  { to: '/stack', label: 'Divisions', icon: 'ranking' },
+  { to: '/stack', label: 'Divisions', icon: 'divisions' },
   { to: '/crew', label: 'Crew', icon: 'crew' },
   { to: '/profile', label: 'You', icon: 'you' },
-] as const satisfies readonly { to: string; label: string; icon: IconName }[];
+] as const satisfies readonly { to: string; label: string; icon: RemixName }[];
 
 /** `/crew/` and `/crew` are the same route. */
 const normalize = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
@@ -61,7 +61,7 @@ export function TabBar() {
                       onClick={startLog}
                       className="vekt-cta h-11 w-full gap-1.5 px-2 text-[15px] lg:h-12 lg:gap-2"
                     >
-                      <VektGlyph name="send" size={18} />
+                      <RemixIcon name="log" className="size-5" />
                       <span>Log</span>
                     </button>
                   </li>
@@ -80,7 +80,7 @@ export function TabBar() {
                       active ? 'text-yours' : 'vekt-tab-off text-fg-muted hover:text-fg',
                     ].join(' ')}
                   >
-                    <Icon name={tab.icon} className="size-6" fillOpacity={active ? 0.35 : 0.2} />
+                    <RemixIcon name={tab.icon} className="vekt-tab-icon size-6" />
                     <span className={`text-[11px] lg:text-[15px] ${active ? 'font-bold' : 'font-medium'}`}>{tab.label}</span>
                   </Link>
                 </li>
