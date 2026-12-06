@@ -95,7 +95,7 @@ export function StackScreen() {
         <div className="pb-8 lg:order-1 lg:col-span-5 lg:overflow-y-auto lg:border-r lg:border-hair lg:px-4 lg:pt-4">
           {data ? (
             <div className={stale ? 'opacity-50 transition-opacity' : 'transition-opacity'} aria-busy={stale || undefined}>
-              <Board board={data} current={current ?? data} week={week} onWeek={setWeek} meId={user?.id ?? null} signedOut={signedOut} offlineSince={offlineSince} onDivisions={openDivisions} />
+              <Board board={data} current={current ?? (week === 'this' ? data : undefined)} week={week} onWeek={setWeek} meId={user?.id ?? null} signedOut={signedOut} offlineSince={offlineSince} onDivisions={openDivisions} />
             </div>
           ) : (
             <p className="px-4 text-[15px] text-fg-muted" aria-busy={league.isPending || undefined}>

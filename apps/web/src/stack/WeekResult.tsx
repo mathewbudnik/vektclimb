@@ -61,7 +61,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-bg px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-[max(env(safe-area-inset-bottom),1.25rem)]"
     >
       <div className="mx-auto flex min-h-0 w-full max-w-[420px] flex-1 flex-col items-center justify-center gap-4 overflow-y-auto py-2">
-        <div aria-hidden="true" data-crest-on="dark">
+        <div aria-hidden="true">
           <DivisionCrest floor={result.toFloor} size={crest} animated={false} />
         </div>
 
