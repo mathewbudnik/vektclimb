@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#DDD4FF" />
+    <meta name="theme-color" content="#FFFFFF" />
     <!-- vektclimb.com is the one address: sign-in only works there, so www and the old workers.dev address forward to it. -->
     <script>
       if (location.hostname === 'www.vektclimb.com' || location.hostname === 'vektclimb.dailylab.workers.dev')
@@ -22,7 +22,7 @@
         if (p === '/tv' || p.indexOf('/tv/') === 0) d = true;
         document.documentElement.dataset.theme = d ? 'dark' : 'light';
         var c = document.querySelector('meta[name="theme-color"]');
-        if (c) c.setAttribute('content', d ? '#171326' : '#DDD4FF');
+        if (c) c.setAttribute('content', d ? '#121214' : '#FFFFFF');
       })();
     </script>
     <!-- Start the map's API calls now so they download alongside the JS; the app's fetch() reuses them. Same rule as the gym picker.

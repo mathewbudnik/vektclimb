@@ -10,8 +10,7 @@
   --ink: oklch(19.13% 0 0); /* #141414 */
   /* 2026-11-24 reset: the old names now carry the new inks (DESIGN.md). cobalt = yours (indigo), vermilion = rivals (red). */
   --vermilion: #F15060; /* red */
-  --cobalt: #6F00FF; /* indigo */
-  --indigo: #6F00FF;
+  --cobalt: #6F00FF; /* the map's "yours" ink, not the page accent */
   --red: #F15060;
 
   /* Underdamped spring (k 1000, c 42) sampled to linear(): settles in ~290 ms with ~6 % overshoot. */
@@ -21,43 +20,50 @@
   --fade-ms: 200ms;
 }
 
+/* Strava pass (2026-12-06): plain white / near-black pages, one rationed indigo accent. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #DDD4FF;
-  --tile: #EFEAFF;
-  --fg: #171326;
-  --fg-muted: rgb(23 19 38 / 0.68);
-  --hair: rgb(111 0 255 / 0.18);
-  --hair-strong: rgb(111 0 255 / 0.34);
-  --grid: rgb(111 0 255 / 0.08);
-  /* The map floor's halftone (map/FloorScreen.tsx), and the page surfaces' lattice and screen. */
+  --bg: #FFFFFF;
+  --tile: #F2F2F4;
+  --fg: #16141C;
+  --fg-muted: #6B6875;
+  --hair: #E4E3E8;
+  --hair-strong: #C9C7D0;
+  --grid: rgb(22 20 28 / 0.06);
+  /* The map floor's halftone (map/FloorScreen.tsx) stays map art. */
   --screen: rgb(111 0 255 / 0.2);
-  --seam: rgb(111 0 255 / 0.1);
-  --screen-page: rgb(111 0 255 / 0.16);
-  --ink-ink: #171326;
+  --seam: rgb(22 20 28 / 0.08);
+  --screen-page: rgb(22 20 28 / 0.08);
+  --ink-ink: var(--fg);
   --lip-opacity: 0.42;
+  --indigo: #6F00FF;
+  --yours-tint: color-mix(in srgb, var(--indigo) 7%, var(--bg));
+  --bar: #6F00FF;
   --ink-yours-text: #5A00D1;
   --gold-text: #7A5800;
-  /* Red as text: the same coral-crimson hue, darkened to read on the periwinkle canvas and the tile. */
+  /* Red as text: the same coral-crimson hue, darkened to read on the white page and the tile. */
   --ink-vermilion-text: #B0182E;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #171326;
-  --tile: #211B38;
-  --fg: #F4F3EE;
-  --fg-muted: rgb(244 243 238 / 0.68);
-  --hair: rgb(195 168 255 / 0.16);
-  --hair-strong: rgb(195 168 255 / 0.34);
-  --grid: rgb(244 243 238 / 0.06);
+  --bg: #121214;
+  --tile: #1C1C1F;
+  --fg: #F2F2F3;
+  --fg-muted: #9A99A1;
+  --hair: #2A2A2E;
+  --hair-strong: #3A3A40;
+  --grid: rgb(242 242 243 / 0.05);
   --screen: rgb(195 168 255 / 0.2);
-  --seam: rgb(195 168 255 / 0.08);
-  --screen-page: rgb(195 168 255 / 0.13);
-  --ink-ink: #F4F3EE;
+  --seam: rgb(242 242 243 / 0.07);
+  --screen-page: rgb(242 242 243 / 0.08);
+  --ink-ink: var(--fg);
   --lip-opacity: 0.52;
-  --ink-yours-text: #C3A8FF;
+  --indigo: #7C1FFF;
+  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
+  --bar: #B38BFF;
+  --ink-yours-text: #B38BFF;
   --gold-text: #E0A800;
   --ink-vermilion-text: #FF6B7B;
 }
@@ -70,14 +76,14 @@
   --vk-mid: #6F00FF;
   --vk-spark: #D99B16; /* citron melts into the periwinkle page (1.04 to 1): a deeper gold on light surfaces */
   --vk-rival: #F15060;
-  --vk-rival-sh: #171326;
-  --vk-shadow: #171326;
+  --vk-rival-sh: #16141C;
+  --vk-shadow: #16141C;
   --vk-send: #6F00FF;
   --vk-gold-sh: #F15060;
   --vk-spark-sh: #F15060;
   --vk-bolt-hi: #D99B16;
   --vk-bolt-mid: #6F00FF;
-  --vk-bolt-sh: #171326;
+  --vk-bolt-sh: #16141C;
 }
 
 :root[data-theme="dark"],
@@ -86,14 +92,14 @@
   --vk-mid: #9D4DFF;
   --vk-spark: #E5D849;
   --vk-rival: #FF6B7B;
-  --vk-rival-sh: #3E2878;
-  --vk-shadow: #3E2878;
+  --vk-rival-sh: #3A3A40;
+  --vk-shadow: #3A3A40;
   --vk-send: #9D4DFF;
   --vk-gold-sh: #FF6B7B;
   --vk-spark-sh: #FF6B7B;
   --vk-bolt-hi: #E5D849;
   --vk-bolt-mid: #9D4DFF;
-  --vk-bolt-sh: #3E2878;
+  --vk-bolt-sh: #3A3A40;
 }
 
 /* A glyph on the map's bounty badge (a dark disc in both themes): one flat yellow, so no facet sinks into the disc. */
@@ -116,13 +122,13 @@
   --vk-spark: #E5D849;
   --vk-rival: #FF7885;
   --vk-rival-sh: #C9283D;
-  --vk-shadow: #171326;
+  --vk-shadow: #16141C;
   --vk-send: #F4F3EE;
   --vk-gold-sh: #D99B16;
   --vk-spark-sh: #FFFFFF;
   --vk-bolt-hi: #FFF7AD;
   --vk-bolt-mid: #E5D849;
-  --vk-bolt-sh: #171326;
+  --vk-bolt-sh: #16141C;
 }
 
 /* The send arrow on indigo: white, a yellow strip on the shaft, one lilac fold. The near-black facet muddied it at 18 px. */
@@ -158,13 +164,13 @@
   --vk-spark: #E5D849;
   --vk-rival: #B392FF;
   --vk-rival-sh: #6F45D8;
-  --vk-shadow: #171326;
+  --vk-shadow: #16141C;
   --vk-send: #F4F3EE;
   --vk-gold-sh: #D99B16;
   --vk-spark-sh: #FFFFFF;
   --vk-bolt-hi: #FFF7AD;
   --vk-bolt-mid: #E5D849;
-  --vk-bolt-sh: #171326;
+  --vk-bolt-sh: #16141C;
 }
 
 :root {
@@ -182,6 +188,8 @@
   --color-bg: var(--bg);
   --color-tile: var(--tile);
   --color-yours: var(--ink-yours-text);
+  --color-yours-tint: var(--yours-tint);
+  --color-bar: var(--bar);
   --color-ink-vermilion-text: var(--ink-vermilion-text);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
@@ -216,32 +224,6 @@
     margin: 0;
     background: var(--bg);
     overscroll-behavior: none;
-  }
-  /*
-   * Each tab stands on its own surface, drawn in VEKT's own print language (Shell sets html[data-tab]).
-   * The map has none: its halftone is on the floor plate and moves with the map (map/FloorScreen.tsx).
-   * You: a halftone screen that fades down the page. Divisions: the square lattice turned 45°.
-   * Crew: the isometric lattice (30° lines), the map's own projection.
-   */
-  html[data-tab="you"],
-  html[data-tab="you"] body {
-    background-image:
-      linear-gradient(180deg, transparent 0, var(--bg) 560px),
-      radial-gradient(circle, var(--screen-page) 2.2px, transparent 2.6px);
-    background-size: 100% 100%, 14px 14px;
-    background-repeat: no-repeat, repeat;
-  }
-  html[data-tab="divisions"],
-  html[data-tab="divisions"] body {
-    background-image:
-      repeating-linear-gradient(45deg, transparent 0 63px, var(--seam) 63px 64px),
-      repeating-linear-gradient(-45deg, transparent 0 63px, var(--seam) 63px 64px);
-  }
-  html[data-tab="crew"],
-  html[data-tab="crew"] body {
-    background-image:
-      repeating-linear-gradient(30deg, transparent 0 39px, var(--seam) 39px 40px),
-      repeating-linear-gradient(150deg, transparent 0 39px, var(--seam) 39px 40px);
   }
   :focus-visible {
     outline: 2px solid var(--fg);

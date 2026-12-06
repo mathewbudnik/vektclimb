@@ -53,7 +53,7 @@ function Panel({ step, head, children, lede, icon }: { step: Step; head: string;
     <div className="flex min-h-full flex-col justify-start gap-6 px-4 pt-4 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
       <div className="flex items-center gap-3">
         <div data-onboarding-progress aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-hair lg:max-w-[320px]">
-          <div className="h-full rounded-full bg-indigo transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-bar transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
         </div>
         <p className="shrink-0 text-[14px] text-fg-muted tabular-nums">
           Step {n} of {order.length}
