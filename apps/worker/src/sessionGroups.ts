@@ -1,9 +1,12 @@
 // One grouping of ascents into sessions (one climber, one gym, one gym-local day), shared by You and the feed.
 import { LOG_REASONS, holdName, isGymSlug, pieceName, type GymSlug, type SessionClimb } from '@vekt/shared';
+import { sentOnTry } from './projects';
 
 export type SendRow = {
   id: string; userId: string; at: number; flash: 0 | 1; counts: 0 | 1; holdUntil: number | null; reason: string | null;
   label: string | null; color: string | null; grade: number | null; wall: string; wallId: string; slug: string; tz: string; xp: number;
+  /** You's own sessions read these to say which try a send was; the feed leaves them out. */
+  repeat?: 0 | 1; triesBefore?: number | null;
 };
 
 export type GroupedClimb = SessionClimb & { gradeNum: number | null; color: string | null; wallId: string };
@@ -41,6 +44,7 @@ export function groupSessions(rows: SendRow[], opts: { now: number; scoredOnly: 
       hold: r.color ? holdName(r.color) : '',
       wall,
       flash: r.flash === 1,
+      ...(r.triesBefore !== undefined ? { sentOnTry: sentOnTry(r.triesBefore, r.flash === 1, r.repeat === 1) } : {}),
       scored,
       reason: scored ? null : reasonParsed,
       gradeNum: r.grade,

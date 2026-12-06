@@ -45,13 +45,15 @@ export type Post = (req: LogRequest) => Promise<LogResponse>;
  */
 export type FlushResult = Omit<LogResponse, 'tier'> & { tier: LogResponse['tier'] | null; dropped: string[] };
 
-const wire = ({ clientId, climbId, isFlash, isRepeat, tappedAt, geo }: QueuedSend | LogSend): LogSend => ({
+const wire = ({ clientId, climbId, isFlash, isRepeat, tappedAt, geo, tries }: QueuedSend | LogSend): LogSend => ({
   clientId,
   climbId,
   isFlash,
   isRepeat,
   tappedAt,
   geo,
+  // Only when counted, so records queued before tries existed post unchanged.
+  ...(typeof tries === 'number' ? { tries } : {}),
 });
 
 /**

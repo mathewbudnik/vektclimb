@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, MeSchema } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema } from './api';
 
 const wall = {
   id: 'w1',
@@ -126,5 +126,28 @@ describe('layers and territory carry no tier', () => {
   });
   it('parses territory without tier', () => {
     expect(TerritorySchema.parse({ areas: [], gym: { holder: null, counts: {}, endsAt: 0 } }).areas).toEqual([]);
+  });
+});
+
+describe('projects and tries schemas', () => {
+  const send = { clientId: '7d1c1c0e-3a52-4f3e-9c55-2a1a5b0f8c11', climbId: 'c1', isFlash: false, isRepeat: false, tappedAt: 1, geo: null };
+  it('LogSendSchema takes a send with or without tries, and rejects negative tries', () => {
+    expect(LogSendSchema.safeParse(send).success).toBe(true);
+    expect(LogSendSchema.parse({ ...send, tries: 5 }).tries).toBe(5);
+    expect(LogSendSchema.safeParse({ ...send, tries: -1 }).success).toBe(false);
+  });
+  it('TriesBodySchema only takes +1 or -1', () => {
+    expect(TriesBodySchema.safeParse({ delta: 1 }).success).toBe(true);
+    expect(TriesBodySchema.safeParse({ delta: -1 }).success).toBe(true);
+    expect(TriesBodySchema.safeParse({ delta: 2 }).success).toBe(false);
+  });
+  it('ProjectBodySchema wants a boolean', () => {
+    expect(ProjectBodySchema.safeParse({ on: true }).success).toBe(true);
+    expect(ProjectBodySchema.safeParse({ on: 1 }).success).toBe(false);
+  });
+  it('ProjectRowSchema checks the gym slug', () => {
+    const row = { climbId: 'c1', gym: 'sst', wallId: 'w1', wall: 'Zone 1', grade: 'V4', hold: 'Purple', holdColor: '#7f0f7e', setStartedAt: null, tries: 3, sentOnTry: null, sentAt: null, createdAt: 1 };
+    expect(ProjectRowSchema.safeParse(row).success).toBe(true);
+    expect(ProjectRowSchema.safeParse({ ...row, gym: 'nope' }).success).toBe(false);
   });
 });

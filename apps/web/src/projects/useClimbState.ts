@@ -1,0 +1,108 @@
+// Tries (before the first send, all days) and project flag for each climb the player has touched (GET /api/me/climbs), plus the
+// two taps that change them. Both taps update the cache first and roll back if the server says no.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { GymSlug, MyClimbs, TriesResponse } from '@vekt/shared';
+import { PROJECTS_KEY } from './useProjects';
+
+export const MY_CLIMBS_KEY = 'my-climbs';
+const keyOf = (gym: GymSlug) => [MY_CLIMBS_KEY, gym] as const;
+
+async function fetchMyClimbs(gym: GymSlug): Promise<MyClimbs> {
+  const res = await fetch(`/api/me/climbs?gym=${gym}`, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`/api/me/climbs → ${res.status}`);
+  const api = await import('@vekt/shared');
+  return api.MyClimbsSchema.parse(await res.json());
+}
+
+export function useClimbState(gym: GymSlug, enabled: boolean) {
+  return useQuery({ queryKey: keyOf(gym), queryFn: () => fetchMyClimbs(gym), enabled, retry: false, staleTime: 30_000 });
+}
+
+async function send(path: string, method: string, body: unknown): Promise<Response> {
+  const res = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${path} → ${res.status}`);
+  return res;
+}
+
+type Entry = { tries: number; project: boolean };
+
+/**
+ * Taps can land faster than the server answers, so the cache is changed by small patches, never by
+ * restoring a snapshot: a failed tap applies its inverse and later taps keep their counts, and only
+ * the last write in flight refetches.
+ */
+function useWrites(gym: GymSlug) {
+  const qc = useQueryClient();
+  const key = keyOf(gym);
+  const mutationKey = ['my-climbs-write', gym] as const;
+  const patch = (climbId: string, change: (cur: Entry) => Entry) => {
+    const prev = qc.getQueryData<MyClimbs>(key);
+    qc.setQueryData<MyClimbs>(key, { climbs: { ...prev?.climbs, [climbId]: change(prev?.climbs[climbId] ?? { tries: 0, project: false }) } });
+    return prev !== undefined;
+  };
+  return {
+    qc,
+    key,
+    mutationKey,
+    async apply(climbId: string, change: (cur: Entry) => Entry) {
+      await qc.cancelQueries({ queryKey: key });
+      return { hadEntry: patch(climbId, change) };
+    },
+    /** Undoes one failed write; with no cache entry to undo against, refetches instead. */
+    undo(climbId: string, inverse: (cur: Entry) => Entry, ctx?: { hadEntry: boolean }) {
+      if (ctx?.hadEntry) patch(climbId, inverse);
+      else void qc.invalidateQueries({ queryKey: key });
+    },
+    /** Refetch only once the last write in flight has answered. */
+    settle() {
+      if (qc.isMutating({ mutationKey }) === 1) void qc.invalidateQueries({ queryKey: key });
+    },
+  };
+}
+
+/** One tap on the tries counter. */
+export function useTry(gym: GymSlug) {
+  const w = useWrites(gym);
+  return useMutation({
+    mutationKey: w.mutationKey,
+    mutationFn: async ({ climbId, delta }: { climbId: string; delta: 1 | -1 }): Promise<TriesResponse> =>
+      (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta })).json(),
+    onMutate: async ({ climbId, delta }) => {
+      // A minus at 0 changes nothing, so its undo must change nothing either.
+      let applied = 0;
+      const ctx = await w.apply(climbId, (c) => {
+        const tries = Math.max(0, c.tries + delta);
+        applied = tries - c.tries;
+        return { ...c, tries };
+      });
+      return { ...ctx, applied };
+    },
+    onError: (_e, { climbId }, ctx) => w.undo(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries - (ctx?.applied ?? 0)) }), ctx),
+    onSettled: () => {
+      w.settle();
+      void w.qc.invalidateQueries({ queryKey: PROJECTS_KEY });
+    },
+  });
+}
+
+/** Mark or unmark a climb as a project. */
+export function useProjectToggle(gym: GymSlug) {
+  const w = useWrites(gym);
+  return useMutation({
+    mutationKey: w.mutationKey,
+    mutationFn: async ({ climbId, on }: { climbId: string; on: boolean }) => {
+      await send(`/api/climbs/${climbId}/project`, 'PUT', { on });
+    },
+    onMutate: ({ climbId, on }) => w.apply(climbId, (c) => ({ ...c, project: on })),
+    onError: (_e, { climbId, on }, ctx) => w.undo(climbId, (c) => ({ ...c, project: !on }), ctx),
+    onSettled: () => {
+      w.settle();
+      void w.qc.invalidateQueries({ queryKey: PROJECTS_KEY });
+    },
+  });
+}

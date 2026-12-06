@@ -31,7 +31,6 @@ async function open(page: Page, signedIn: boolean) {
   });
   await page.route('**/api/me?gym=*', (r) => signedIn ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME) }) : r.fulfill({ status: 401, body: '{}' }));
   await page.goto('/stack');
-  await page.locator('[data-plane]').first().waitFor();
   await page.locator('[data-board] [data-row]').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(700);
@@ -45,8 +44,9 @@ test('shot signed in with layers', async ({ page }) => { await open(page, true);
 test('shot signed out', async ({ page }) => { await open(page, false); await shot(page, 'signed-out'); });
 test('shot another floor picked', async ({ page }) => {
   await open(page, true);
-  await page.locator('[data-plane="3"] [data-hit]').click();
-  await page.getByRole('heading', { name: 'Platinum', exact: true }).waitFor();
+  await page.locator('[data-divisions-open]').click();
+  await page.locator('[data-division-row="3"]').click();
+  await page.getByRole('heading', { name: 'Platinum League', exact: true }).waitFor();
   await page.waitForTimeout(600);
   await shot(page, 'floor-picked');
 });

@@ -185,6 +185,13 @@
       "breakpoints": true
     },
     {
+      "idx": 28,
+      "version": "6",
+      "when": 1796669285000,
+      "tag": "0028_projects_and_tries",
+      "breakpoints": true
+    },
+    {
       "idx": 30,
       "version": "6",
       "when": 1796669290000,

@@ -132,8 +132,8 @@ test('no menu on your own row or on an "A climber" who is not your crewmate; the
   await expect(page.locator('[data-row="p1"]').getByRole('button', { name: 'More for Ana' })).toBeVisible();
   await expect(page.locator('[data-me-row]').getByRole('button', { name: /^More for/ })).toHaveCount(0);
   await expect(page.locator('[data-row="p3"]').getByRole('button', { name: /^More for/ })).toHaveCount(0);
-  // The 44 px target overhangs the name line rather than growing the row.
-  const [withMenu, without] = await Promise.all([page.locator('[data-row="p1"]').boundingBox(), page.locator('[data-row="p3"]').boundingBox()]);
+  // The 44 px target sits in a fixed column, so a row with the menu is the same height as one without (p2 and p3 both have a divider; p1 has none).
+  const [withMenu, without] = await Promise.all([page.locator('[data-row="p2"]').boundingBox(), page.locator('[data-row="p3"]').boundingBox()]);
   expect(Math.round(withMenu!.height)).toBe(Math.round(without!.height));
   const btn = await page.locator('[data-row="p1"]').getByRole('button', { name: 'More for Ana' }).boundingBox();
   expect(btn!.height).toBeGreaterThanOrEqual(44);
