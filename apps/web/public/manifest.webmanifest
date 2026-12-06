@@ -3,8 +3,8 @@
   "short_name": "VEKT",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F4F3EE",
-  "theme_color": "#F4F3EE",
+  "background_color": "#DDD4FF",
+  "theme_color": "#DDD4FF",
   "icons": [
     {
       "src": "/icons/vekt-icon-light.svg",
