@@ -70,7 +70,10 @@ export async function toggleRespect(qc: QueryClient, cache: RespectCache, sessio
     qc.setQueryData(cache.key, flipHere);
     ok = false;
   }
+  // The feed and the session page both show this tally: refresh both, whichever one was tapped.
   void qc.invalidateQueries({ queryKey: cache.key });
+  void qc.invalidateQueries({ queryKey: ['feed'] });
+  void qc.invalidateQueries({ queryKey: ['session', sessionId] });
   return ok;
 }
 

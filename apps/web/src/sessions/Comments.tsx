@@ -123,6 +123,7 @@ function CommentSheet({ comment, sessionId, sessionOwn, onClose }: { comment: Se
           userId={comment.author.userId}
           onBlocked={() => {
             void qc.invalidateQueries({ queryKey: sessionDetailKey(sessionId) });
+            void qc.invalidateQueries({ queryKey: ['feed'] }); // their posts leave the feed too
             onClose();
           }}
           onCancel={close}

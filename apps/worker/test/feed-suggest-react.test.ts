@@ -192,6 +192,22 @@ describe('feed reactions', () => {
     expect((await react(a, { targetType: 'session', targetId: sessionOf(d.id), kind: 'SEND' })).status).toBe(200);
   });
 
+  it('respect works on any session whose page opens, past the feed window; a private one is still 404', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await follow(a, b.id);
+    const OLD = '2026-10-09'; // 40 days back: no feed card any more, but the page still opens
+    send(b.id, NOW - 40 * DAY);
+    send(b.id, NOW - 41 * DAY);
+    const res = await react(a, { targetType: 'session', targetId: sessionOf(b.id, OLD), kind: 'RESPECT' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ on: true, reactions: { counts: { RESPECT: 1 }, mine: ['RESPECT'] } });
+
+    expect((await call('PUT', `/api/sessions/sst/2026-10-08/privacy`, { private: true }, b.cookie)).status).toBe(200);
+    expect((await react(a, { targetType: 'session', targetId: sessionOf(b.id, '2026-10-08'), kind: 'RESPECT' })).status).toBe(404);
+    expect(f.db.prepare('select count(*) as n from reactions').get()).toEqual({ n: 1 });
+  });
+
   it('a milestone takes RESPECT only; congratulating shows on the card', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

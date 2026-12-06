@@ -238,6 +238,14 @@ describe('session comments', () => {
     expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
   });
 
+  it('a session with no scored send takes no comments, its owner included', async () => {
+    const a = await player('Ada');
+    send(a.id, NOW - HOUR, { counts: false, reason: 'outside_hours' });
+    expect(await status(a, a)).toBe(200); // the owner still sees the page
+    expect((await comment(a, a)).status).toBe(404);
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
+  });
+
   it("a blocked author's comment is hidden from the viewer", async () => {
     const a = await player('Ada');
     const b = await player('Bo');

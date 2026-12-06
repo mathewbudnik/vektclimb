@@ -95,6 +95,15 @@ async function commentsOn(db: D1Database, viewerId: string, target: Target, ctx:
   return shown.map((r) => ({ id: r.id, author: people.get(r.author_id)!, body: r.body, at: r.created_at, own: r.author_id === viewerId }));
 }
 
+/**
+ * Whether the viewer may open this session's page, and whether it's private: the page's own rule (call 5), so a reaction
+ * or comment works wherever the page does, however old the session. null is the 404.
+ */
+export async function canOpenSession(db: D1Database, viewerId: string, target: Target, now: number): Promise<{ private: boolean } | null> {
+  const open = await openSession(db, viewerId, target, now);
+  return open && { private: open.isPrivate };
+}
+
 const targetOf = (userId: string, gym: string, day: string): Target | null => parseSessionId(`${userId}:${gym}:${day}`);
 
 export const sessionDetailRoutes = new Hono<{ Bindings: Env }>();
@@ -157,7 +166,8 @@ sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
   const open = await openSession(db, player.id, target, now);
-  if (!open || open.isPrivate) return notFound(); // nobody comments on a private session, its owner included
+  // Nobody comments on a private session, its owner included, nor on one with no scored send (nobody else could ever see it).
+  if (!open || open.isPrivate || open.group.scored === 0) return notFound();
 
   // The hourly count and the insert are one statement, so parallel posts can't slip past the limit.
   const id = crypto.randomUUID();

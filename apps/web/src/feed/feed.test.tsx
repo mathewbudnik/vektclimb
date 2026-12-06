@@ -186,6 +186,14 @@ describe('Respect', () => {
     expect(cardIn(qc)).toEqual({ counts: { SEND: 1, BURL: 0, CLEAN: 0, RESPECT: 1 }, mine: ['RESPECT'] });
   });
 
+  it('refreshes both the feed and the session page after a tap, whichever was tapped', async () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    await toggleRespect(qc, sessionRespectCache('u-lena:sst:2026-12-04'), 'u-lena:sst:2026-12-04');
+    const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: unknown }).queryKey);
+    expect(keys).toEqual(expect.arrayContaining([['feed'], ['session', 'u-lena:sst:2026-12-04']]));
+  });
+
   it("patches a session page's detail under ['session', id]", () => {
     const cache = sessionRespectCache('x');
     expect(cache.key).toEqual(['session', 'x']);

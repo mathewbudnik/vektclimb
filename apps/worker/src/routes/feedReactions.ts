@@ -1,14 +1,15 @@
 // POST /api/feed/reactions: a reaction on a session post, or a congratulation (RESPECT) on a milestone (spec calls 7, 12, 24).
-// Toggles, like routes/reactions.ts. Who may react is read off the same cards the feed builds: anyone the post is shown to,
-// except its poster; a private session takes none. Every refusal is the same 404, so it reveals nothing.
+// Toggles, like routes/reactions.ts. A session takes reactions from anyone who may open its page (routes/sessionDetail.ts),
+// however old it is; a milestone from anyone its card is shown to. Never from the poster; a private session takes none.
+// Every refusal is the same 404, so it reveals nothing.
 import { FeedReactionBodySchema, MilestoneKindSchema, parseSessionId, type FeedCard, type ReactionTally } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { milestoneCards } from '../feed/milestones';
 import { reactionTallies } from '../feed/reactions';
-import { sessionCards } from '../feed/sessions';
 import { feedContext } from '../feed/visible';
 import type { Env } from '../index';
+import { canOpenSession } from './sessionDetail';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 28;
@@ -31,18 +32,21 @@ feedReactionRoutes.post('/', async (c) => {
   c.header('Cache-Control', 'no-store');
   const notFound = () => c.json({ error: 'target_not_found' }, 404);
 
-  const author = targetType === 'session' ? (parseSessionId(targetId)?.userId ?? null) : milestoneAuthor(targetId);
+  const session = targetType === 'session' ? parseSessionId(targetId) : null;
+  const author = targetType === 'session' ? (session?.userId ?? null) : milestoneAuthor(targetId);
   if (!author || author === player.id) return notFound();
   const now = Date.now();
-  const window = { since: now - WINDOW_DAYS * DAY_MS, now };
   const ctx = await feedContext(db, player.id, 'following');
-  // The card as the reactor's feed would build it: missing, gone, blocked, hidden from them or private means no card.
-  const cards: FeedCard[] =
-    targetType === 'session'
-      ? await sessionCards(db, player.id, [author], window, ctx)
-      : await milestoneCards(db, player.id, [author], window, ctx);
-  const card = cards.find((x) => x.id === targetId);
-  if (!card || (card.type === 'session' && card.private)) return notFound();
+  if (session) {
+    // The session page's rule: missing, gone, blocked or hidden from them is null; private takes no reactions.
+    const open = await canOpenSession(db, player.id, session, now);
+    if (!open || open.private) return notFound();
+  } else {
+    // The card as the reactor's feed would build it: missing, gone, blocked or hidden from them means no card.
+    const window = { since: now - WINDOW_DAYS * DAY_MS, now };
+    const cards: FeedCard[] = await milestoneCards(db, player.id, [author], window, ctx);
+    if (!cards.some((x) => x.id === targetId)) return notFound();
+  }
 
   const removed = await db
     .prepare('DELETE FROM reactions WHERE user_id = ? AND target_type = ? AND target_id = ? AND kind = ?')
