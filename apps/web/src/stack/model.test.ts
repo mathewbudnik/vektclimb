@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { podiumLines } from './model';
-import { reachLine, reachToNext, zoneOf } from './model';
+import { goalLine, ordinal, reachLine, reachToNext, zoneOf } from './model';
 import { board, rows, FLOORS } from '../../e2e/fixtures/league';
 
 describe('zoneOf', () => {
@@ -54,5 +54,25 @@ describe('reachToNext', () => {
   });
   it('stops at the top division', () => {
     expect(reachLine(reachToNext(board({ floor: 8, up: 0 }), 'me', 8, FLOORS))).toBe('Top division reached');
+  });
+});
+
+describe('goalLine', () => {
+  it('turns a reach into a lead, an aside and a bar', () => {
+    expect(goalLine({ kind: 'xp', next: 'Silver', xp: 40 }, 5, 50)).toEqual({ lead: '40 XP to Silver', aside: 'Top 5 move up', bar: 50 / 90 });
+    expect(goalLine({ kind: 'xp', next: 'Silver', xp: 1 }, 5, 0).bar).toBe(0);
+    expect(goalLine({ kind: 'in', next: 'Silver', up: 5 }, 5, 120)).toEqual({ lead: 'In the top 5 · hold it to reach Silver', aside: null, bar: 1 });
+    expect(goalLine({ kind: 'rule', next: 'Silver', up: 5 }, 5, 0)).toEqual({ lead: 'Top 5 move up to Silver', aside: null, bar: null });
+    const none = goalLine({ kind: 'rule', next: 'Silver', up: 0 }, 0, 0);
+    expect(none.lead).toBe('Silver is next');
+    expect(none.bar).toBeNull();
+    expect(goalLine({ kind: 'top' }, 0, 0)).toEqual({ lead: 'Top division', aside: null, bar: null });
+  });
+});
+
+describe('ordinal', () => {
+  it('suffixes ranks', () => {
+    const got = [1, 2, 3, 4, 11, 12, 13, 21, 22, 102].map(ordinal);
+    expect(got).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '102nd']);
   });
 });
