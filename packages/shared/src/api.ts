@@ -132,11 +132,12 @@ export const GymPayloadSchema = z.object({
 
 /** One contest layer's live state (spec §5). Display names only: never email or birth year. */
 export const LayerStateSchema = z.object({
-  /** `<unitId>:<TIER>` */
+  /** `<unitId>` */
   key: z.string(),
   unit: z.string(),
   unitKind: z.enum(['wall', 'region']),
-  tier: TierSchema,
+  /** Older servers sent it; ignore. */
+  tier: TierSchema.optional(),
   /** `ink`: missing = an older server sent none; null = the climber is hidden. `character`: a game character, always labelled as one. */
   holder: z.object({ userId: z.string(), displayName: z.string(), ink: InkIdSchema.nullable().optional(), character: z.boolean().optional() }).nullable(),
   heldPct: z.number(),
@@ -153,7 +154,8 @@ export const LayerStateSchema = z.object({
  * keyed by side: a crew id, or the player's own id when they have no crew.
  */
 export const TerritorySchema = z.object({
-  tier: TierSchema,
+  /** Older servers sent it; ignore. */
+  tier: TierSchema.optional(),
   areas: z.array(
     z.object({
       regionId: z.string(),
