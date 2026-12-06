@@ -29,50 +29,68 @@ async function send(path: string, method: string, body: unknown): Promise<Respon
   return res;
 }
 
-/** Applies `patch` to one climb's entry in the cache (creating it if missing); returns the cache as it was. */
-function useOptimistic(gym: GymSlug) {
+type Entry = { tries: number; project: boolean };
+
+/**
+ * Taps can land faster than the server answers, so the cache is changed by small patches, never by
+ * restoring a snapshot: a failed tap applies its inverse and later taps keep their counts, and only
+ * the last write in flight refetches.
+ */
+function useWrites(gym: GymSlug) {
   const qc = useQueryClient();
   const key = keyOf(gym);
+  const mutationKey = ['my-climbs-write', gym] as const;
+  const patch = (climbId: string, change: (cur: Entry) => Entry) => {
+    const prev = qc.getQueryData<MyClimbs>(key);
+    qc.setQueryData<MyClimbs>(key, { climbs: { ...prev?.climbs, [climbId]: change(prev?.climbs[climbId] ?? { tries: 0, project: false }) } });
+    return prev !== undefined;
+  };
   return {
     qc,
     key,
-    async apply(climbId: string, patch: (cur: { tries: number; project: boolean }) => { tries: number; project: boolean }) {
+    mutationKey,
+    async apply(climbId: string, change: (cur: Entry) => Entry) {
       await qc.cancelQueries({ queryKey: key });
-      const prev = qc.getQueryData<MyClimbs>(key);
-      const cur = prev?.climbs[climbId] ?? { tries: 0, project: false };
-      qc.setQueryData<MyClimbs>(key, { climbs: { ...prev?.climbs, [climbId]: patch(cur) } });
-      return { prev };
+      return { hadEntry: patch(climbId, change) };
     },
-    rollback(ctx?: { prev: MyClimbs | undefined }) {
-      qc.setQueryData(key, ctx?.prev);
+    /** Undoes one failed write; with no cache entry to undo against, refetches instead. */
+    undo(climbId: string, inverse: (cur: Entry) => Entry, ctx?: { hadEntry: boolean }) {
+      if (ctx?.hadEntry) patch(climbId, inverse);
+      else void qc.invalidateQueries({ queryKey: key });
+    },
+    /** Refetch only once the last write in flight has answered. */
+    settle() {
+      if (qc.isMutating({ mutationKey }) === 1) void qc.invalidateQueries({ queryKey: key });
     },
   };
 }
 
 /** One tap on the tries counter. */
 export function useTry(gym: GymSlug) {
-  const o = useOptimistic(gym);
+  const w = useWrites(gym);
   return useMutation({
+    mutationKey: w.mutationKey,
     mutationFn: async ({ climbId, delta }: { climbId: string; delta: 1 | -1 }): Promise<TriesResponse> =>
       (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta })).json(),
-    onMutate: ({ climbId, delta }) => o.apply(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries + delta) })),
-    onError: (_e, _v, ctx) => o.rollback(ctx),
-    onSettled: () => o.qc.invalidateQueries({ queryKey: o.key }),
+    onMutate: ({ climbId, delta }) => w.apply(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries + delta) })),
+    onError: ({ message: _m }, { climbId, delta }, ctx) => w.undo(climbId, (c) => ({ ...c, tries: Math.max(0, c.tries - delta) }), ctx),
+    onSettled: () => w.settle(),
   });
 }
 
 /** Mark or unmark a climb as a project. */
 export function useProjectToggle(gym: GymSlug) {
-  const o = useOptimistic(gym);
+  const w = useWrites(gym);
   return useMutation({
+    mutationKey: w.mutationKey,
     mutationFn: async ({ climbId, on }: { climbId: string; on: boolean }) => {
       await send(`/api/climbs/${climbId}/project`, 'PUT', { on });
     },
-    onMutate: ({ climbId, on }) => o.apply(climbId, (c) => ({ ...c, project: on })),
-    onError: (_e, _v, ctx) => o.rollback(ctx),
+    onMutate: ({ climbId, on }) => w.apply(climbId, (c) => ({ ...c, project: on })),
+    onError: (_e, { climbId, on }, ctx) => w.undo(climbId, (c) => ({ ...c, project: !on }), ctx),
     onSettled: () => {
-      void o.qc.invalidateQueries({ queryKey: o.key });
-      void o.qc.invalidateQueries({ queryKey: PROJECTS_KEY });
+      w.settle();
+      void w.qc.invalidateQueries({ queryKey: PROJECTS_KEY });
     },
   });
 }
