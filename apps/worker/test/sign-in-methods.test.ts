@@ -246,6 +246,35 @@ function stubFetch(reply: (url: string) => Response) {
   return calls;
 }
 
+describe('the /api/auth/* handler with Apple and Google iOS on', () => {
+  const redirect = async (provider: string, e: Env) => {
+    const res = await send('POST', '/api/auth/sign-in/social', { origin: WEB }, { provider, callbackURL: '/' }, e);
+    expect(res.status).toBe(200);
+    return new URL(((await res.json()) as { url: string }).url);
+  };
+
+  it('signs the Apple client secret before Better Auth runs, so the web redirect works', async () => {
+    const url = await redirect('apple', { ...env, ...(await appleEnv()) });
+    expect(url.origin + url.pathname).toBe('https://appleid.apple.com/auth/authorize');
+    expect(url.searchParams.get('client_id')).toBe('app.vekt.signin');
+  });
+
+  it('a bad Apple key is logged and the other sign-in routes still work', async () => {
+    const e = { ...env, ...(await appleEnv()), APPLE_PRIVATE_KEY: 'not a key' };
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await signInWithCode('climber@example.com', (m) => codeIn(m[0]!)!, e);
+    expect(res.status).toBe(200);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('Google keeps the web client for the redirect when the iOS client is added', async () => {
+    const e = { ...env, GOOGLE_CLIENT_ID: 'web.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'x', GOOGLE_IOS_CLIENT_ID: 'ios.apps.googleusercontent.com' };
+    const url = await redirect('google', e);
+    expect(url.searchParams.get('client_id')).toBe('web.apps.googleusercontent.com');
+  });
+});
+
 describe('Apple token exchange and revocation', () => {
   it('revokeApple POSTs the refresh token to Apple as the app', async () => {
     const e = { ...env, ...(await appleEnv()) };
@@ -297,6 +326,18 @@ describe('POST /api/auth/apple/code and account deletion', () => {
     const res = await send('POST', '/api/auth/apple/code', auth, { code: 'c-1' }, e);
     expect(res.status).toBe(204);
     expect(storedToken()).toBe('rt-stored');
+  });
+
+  it('a refused code is logged and stores nothing', async () => {
+    const e = { ...env, ...(await appleEnv()) };
+    const auth = await applePlayer(e);
+    stubFetch(() => Response.json({ error: 'invalid_grant' }, { status: 400 }));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await send('POST', '/api/auth/apple/code', auth, { code: 'c-1' }, e);
+    expect(res.status).toBe(204);
+    expect(err).toHaveBeenCalledWith('apple code exchange failed');
+    err.mockRestore();
+    expect(storedToken()).toBeNull();
   });
 
   it('is a 204 no-op when Apple is off', async () => {

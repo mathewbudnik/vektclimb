@@ -207,9 +207,14 @@ export function createAuth(env: Env, requestUrl: string) {
   });
 }
 
-/** Better Auth's own routes, with the Apple client secret signed first (createAuth is sync, signing isn't). */
+/**
+ * Better Auth's own routes, with the Apple client secret signed first (createAuth is sync, signing isn't).
+ * A bad key only breaks Apple's web redirect: every other route, the native Apple sign-in included, still runs.
+ */
 export async function authHandler(c: C): Promise<Response> {
-  if (enabled(c.env).apple) await appleClientSecret(c.env);
+  if (enabled(c.env).apple) {
+    await appleClientSecret(c.env).catch((err) => console.error('apple client secret failed', err));
+  }
   return getAuth(c).handler(c.req.raw);
 }
 
@@ -355,16 +360,18 @@ const AppleCodeBody = z.object({ code: z.string().min(1).max(2048) });
  */
 export async function appleCode(c: C) {
   const u = await requireUser(c);
+  if (!enabled(c.env).apple) return c.body(null, 204);
   const body = AppleCodeBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'invalid', field: 'code' }, 400);
-  if (!enabled(c.env).apple) return c.body(null, 204);
   const db = c.env.DB;
   const row = await db.prepare(`SELECT id FROM account WHERE user_id = ? AND provider_id = 'apple'`).bind(u.id).first<{ id: string }>();
   if (!row) return c.body(null, 204);
   const refreshToken = await exchangeAppleCode(c.env, body.data.code);
-  if (refreshToken) {
-    await db.prepare('UPDATE account SET refresh_token = ?, updated_at = ? WHERE id = ?').bind(refreshToken, Date.now(), row.id).run();
+  if (!refreshToken) {
+    console.error('apple code exchange failed'); // deletion can't revoke this account's tokens
+    return c.body(null, 204);
   }
+  await db.prepare('UPDATE account SET refresh_token = ?, updated_at = ? WHERE id = ?').bind(refreshToken, Date.now(), row.id).run();
   return c.body(null, 204);
 }
 
