@@ -32,6 +32,8 @@ import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } 
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { climbsByWall, shownGym } from '../map/model';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
+import { CrownLine } from '../map/CrownLine';
+import { crownLine } from '../map/crown';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
 import { ToolButton } from '../map/ToolButton';
@@ -449,6 +451,9 @@ export function MapScreen() {
               {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
               {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId)} />}
             </div>
+            {view === 'individual' && live.lastUpdate > 0 && (
+              <CrownLine line={crownLine(layers, viewer.userId, payload.gym.config.atTierPoints)} onOpen={() => setZonesOpen(true)} />
+            )}
             {view === 'crew' && crewMap && (
               <div className="pointer-events-auto max-w-full self-start">
                 <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
