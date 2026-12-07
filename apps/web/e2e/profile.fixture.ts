@@ -41,6 +41,8 @@ export async function mockProfile(page: Page, me: typeof ME | null | number, pro
   await page.route('**/api/me/progress', (r) =>
     r.fulfill(json({ pyramid: { d30: pyramid, d90: pyramid, all: pyramid }, bests: { hardestSend: null, hardestFlash: null, sessionSends: null, weekRun: null }, currentRun: 0 })),
   );
+  // The week's goal (You, and the tick moment's Week goal row): none set, so nothing shows unless a spec routes its own.
+  await page.route('**/api/me/weeks', (r) => r.fulfill(json({ goal: null, nextGoal: null, streak: 0, bestStreak: 0, weeks: [] })));
   await page.route('**/api/me?gym=*', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/me/profile', (r) => r.fulfill(typeof profile === 'number' ? json({ error: 'boom' }, profile) : json(profile)));
 }

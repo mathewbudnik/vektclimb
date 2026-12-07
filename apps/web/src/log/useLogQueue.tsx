@@ -13,6 +13,7 @@ import { ME_KEY, useMe } from '../session';
 import { SENT_KEY } from '../sent/useSent';
 import { MY_CLIMBS_KEY } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
+import { WEEKS_KEY } from '../sessions/useWeeks';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 import { tagQueue } from './tagQueue';
 
@@ -153,6 +154,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: PROGRESS_KEY }); // personal bests, for the tick moment's Best rows
         qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] }); // a send closes the climb's tries and project
         qc.invalidateQueries({ queryKey: PROJECTS_KEY }); // a sent project moves to Sent
+        qc.invalidateQueries({ queryKey: WEEKS_KEY }); // the week's sessions and goal, for You and the tick row
       }
       if (res) publishLate(res.bounties, true);
       if (res && res.accepted.length > 0) void tagQueue.flush(userId); // tags wait for their send to be on the server
