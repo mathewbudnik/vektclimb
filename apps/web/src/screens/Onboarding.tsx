@@ -6,7 +6,21 @@ import { gymFromUrl, useGym } from '../gym/GymContext';
 import { readGym } from '../gym/storage';
 import { Icon, type IconName } from '../design/icons';
 import { LegalLinks } from '../legal/Legal';
-import { ApiError, googleSignIn, postHomeGym, previewSignIn, saveProfile, useMe, useProviders, useRefreshMe } from '../session';
+import { isNative } from '../native/platform';
+import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
+import {
+  ApiError,
+  googleSignIn,
+  nativeSocialSignIn,
+  postHomeGym,
+  previewSignIn,
+  saveProfile,
+  sendEmailCode,
+  signInWithCode,
+  useMe,
+  useProviders,
+  useRefreshMe,
+} from '../session';
 
 // Kaya linking isn't open (KAYA_IMPORT_ENABLED is off), so onboarding doesn't offer it: no promise it can't keep.
 type After = 'howto-1' | 'howto-2' | 'howto-3';
@@ -118,6 +132,132 @@ const PREVIEW_ERRORS: Record<number, string> = {
 };
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 
+/** Apple's logo for "Continue with Apple" (HIG: black button, white logo and text). */
+function AppleLogo() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-5 fill-current">
+      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+    </svg>
+  );
+}
+
+const appleButton =
+  'vekt-press flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-black text-[17px] font-semibold text-white ring-1 ring-white/25 disabled:opacity-50 lg:w-auto lg:self-start lg:px-8';
+const outlineButton =
+  'vekt-press min-h-12 w-full rounded-full border border-hair-strong text-[17px] font-semibold disabled:opacity-50 lg:w-auto lg:self-start lg:px-8';
+
+const TOO_MANY = 'Too many tries. Wait ten minutes.';
+const FAILED = 'Couldn’t sign in. Try again.';
+
+/** Message for a failed send or sign-in; `signingIn` maps a refused code to its own line. */
+function codeError(err: unknown, signingIn: boolean): string {
+  const status = err instanceof ApiError ? err.status : 0;
+  if (status === 429) return TOO_MANY;
+  if (signingIn && (status === 400 || status === 401 || status === 403)) return 'That code didn’t work. Check it or send a new one.';
+  return FAILED;
+}
+
+/** The emailed 6-digit code: an email field, then the code field. */
+function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState<string>();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const errId = useId();
+
+  async function run(task: () => Promise<void>, signingIn: boolean) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await task();
+    } catch (err) {
+      setError(codeError(err, signingIn));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    const to = email.trim();
+    void run(async () => {
+      await sendEmailCode(to);
+      setCode('');
+      setSentTo(to);
+    }, false);
+  };
+
+  const signIn = (e: FormEvent) => {
+    e.preventDefault();
+    if (!sentTo) return;
+    void run(async () => {
+      await signInWithCode(sentTo, code);
+      await onSignedIn();
+    }, true);
+  };
+
+  const restart = () => {
+    setSentTo(undefined);
+    setCode('');
+    setError(undefined);
+  };
+
+  if (!sentTo)
+    return (
+      <form onSubmit={send} className="flex max-w-[420px] flex-col gap-3" aria-label="Sign in with an emailed code">
+        <label className="flex flex-col gap-1">
+          <span className={label}>Email</span>
+          <input
+            className={input}
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-describedby={errId}
+          />
+        </label>
+        <FieldError id={errId}>{error}</FieldError>
+        <ActionBar>
+          <button type="submit" disabled={busy} className={primary}>
+            Email me a code
+          </button>
+        </ActionBar>
+      </form>
+    );
+
+  return (
+    <form onSubmit={signIn} className="flex max-w-[420px] flex-col gap-3" aria-label="Enter your code">
+      <p className="text-[17px] leading-[1.4]">We emailed a 6-digit code to {sentTo}.</p>
+      <label className="flex flex-col gap-1">
+        <span className={label}>Code</span>
+        <input
+          className={`${input} tracking-[0.3em] tabular-nums`}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]*"
+          maxLength={6}
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          aria-describedby={errId}
+        />
+      </label>
+      <FieldError id={errId}>{error}</FieldError>
+      <button type="button" className={action} onClick={restart} disabled={busy}>
+        Use a different email
+      </button>
+      <ActionBar>
+        <button type="submit" disabled={busy || code.length !== 6} className={primary}>
+          Sign in
+        </button>
+      </ActionBar>
+    </form>
+  );
+}
+
 function SignIn() {
   const providers = useProviders();
   const refresh = useRefreshMe();
@@ -125,7 +265,11 @@ function SignIn() {
   const [name, setName] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [socialError, setSocialError] = useState<string>();
+  const [socialBusy, setSocialBusy] = useState(false);
   const errId = useId();
+  const socialErrId = useId();
+  const native = isNative();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -142,16 +286,54 @@ function SignIn() {
     }
   }
 
+  async function social(provider: 'apple' | 'google') {
+    setSocialBusy(true);
+    setSocialError(undefined);
+    try {
+      await nativeSocialSignIn(provider);
+      await refresh();
+    } catch (err) {
+      setSocialError(err instanceof ApiError && err.status === 429 ? TOO_MANY : FAILED);
+    } finally {
+      setSocialBusy(false);
+    }
+  }
+
   const p = providers.data;
+  // The native Google sheet needs the iOS client ID built in; without it the button would only fail.
+  const methods = p ? visibleProviders(p, native).filter((m) => !(native && m === 'google' && !NATIVE_GOOGLE_READY)) : [];
+  const showApple = methods.includes('apple');
+  const showGoogle = methods.includes('google');
   return (
     <Panel step="signin" head="Sign in" lede="Sign in to log climbs and hold walls.">
       {providers.isPending && <p className={label}>Checking sign-in</p>}
-      {p?.google && (
+      {native && (showApple || showGoogle) && (
+        <div className="flex max-w-[420px] flex-col gap-3 lg:max-w-none">
+          {showApple && (
+            <button type="button" className={appleButton} disabled={socialBusy} onClick={() => void social('apple')} aria-describedby={socialErrId}>
+              <AppleLogo />
+              Continue with Apple
+            </button>
+          )}
+          {showGoogle && native && (
+            <button type="button" className={outlineButton} disabled={socialBusy} onClick={() => void social('google')} aria-describedby={socialErrId}>
+              Continue with Google
+            </button>
+          )}
+          <FieldError id={socialErrId}>{socialError}</FieldError>
+        </div>
+      )}
+      {showGoogle && !native && (
         <ActionBar>
           <button type="button" className={primary} onClick={() => void googleSignIn()}>
             Continue with Google
           </button>
         </ActionBar>
+      )}
+      {methods.includes('emailOtp') && (
+        <div className={showApple || showGoogle ? 'border-t border-hair pt-4' : undefined}>
+          <EmailCode onSignedIn={refresh} />
+        </div>
       )}
       {p?.preview && (
         <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3 border-t border-hair pt-4" aria-label="Preview sign-in">
@@ -189,7 +371,7 @@ function SignIn() {
           </ActionBar>
         </form>
       )}
-      {p && !p.google && !p.preview && (
+      {p && methods.length === 0 && !p.preview && (
         <p className={label}>Sign-in isn’t open yet.</p>
       )}
       {providers.isError && <p className={label}>Couldn’t reach sign-in. Reload to try again.</p>}

@@ -1,13 +1,20 @@
-// Settings: change your display name, hide it from strangers, choose your pushes, download everything VEKT stores about you, or delete it.
+// Settings: change your display name, manage your crew and who you follow, hide your name from strangers, choose your pushes,
+// download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { pill } from '../design/pill';
 import { useThemeMode, type ThemeMode } from '../design/themeMode';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
+import { CONTACT } from '../legal/copy';
+import { openInBrowser } from '../native/feel';
+import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
+import { CrewSettings } from '../settings/CrewSettings';
+import { FollowingSettings } from '../settings/FollowingSettings';
 import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
@@ -18,6 +25,8 @@ const input =
   'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 export const action =
   'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
+/** A plain row link, split by hairlines. */
+const rowLink = 'vekt-press flex min-h-14 items-center border-t border-hair text-[15px] first:border-t-0';
 
 export function BackButton() {
   const router = useRouter();
@@ -28,7 +37,7 @@ export function BackButton() {
       onClick={() => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/' }))}
       className="vekt-press grid size-11 place-items-center"
     >
-      <Icon name="arrowLeft" className="size-6" />
+      <RemixIcon className="size-6" name="arrowLeft" />
     </button>
   );
 }
@@ -83,7 +92,7 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
       <p role="alert" data-name-status className="min-h-5 text-[15px] font-medium">
         {error || (saved ? 'Saved' : '')}
       </p>
-      <button type="submit" disabled={busy} className={action}>
+      <button type="submit" disabled={busy} className="vekt-cta self-start text-[15px]">
         Save
       </button>
     </form>
@@ -115,7 +124,7 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center justify-between gap-4">
-        <span id="privacy-label" className="text-[17px] font-medium">
+        <span id="privacy-label" className="text-[15px]">
           Show my name to everyone
         </span>
         <button
@@ -165,7 +174,7 @@ function BlockedList() {
   const list = blocks.data ?? [];
   return (
     <div className="flex flex-col gap-1 pt-2">
-      <h3 id="blocked-label" className="text-[17px] font-medium">
+      <h3 id="blocked-label" className="text-[15px] font-semibold">
         Blocked climbers
       </h3>
       {blocks.isPending ? (
@@ -179,14 +188,14 @@ function BlockedList() {
       ) : (
         <ul aria-labelledby="blocked-label" data-blocked className="flex flex-col">
           {list.map((b) => (
-            <li key={b.userId} className="flex min-h-12 items-center justify-between gap-4 border-t border-hair">
-              <span className="truncate text-[16px]">{b.displayName}</span>
+            <li key={b.userId} className="flex min-h-14 items-center justify-between gap-4 border-t border-hair">
+              <span className="truncate text-[15px]">{b.displayName}</span>
               <button
                 type="button"
                 aria-label={`Unblock ${b.displayName}`}
                 disabled={busy === b.userId}
                 onClick={() => void unblock(b.userId)}
-                className={`${action} self-center`}
+                className={pill}
               >
                 Unblock
               </button>
@@ -201,9 +210,22 @@ function BlockedList() {
   );
 }
 
+// The export is a file download, which the app's WebView can't save: in the app it opens the website's Settings.
+const WEB_SETTINGS = 'https://vektclimb.com/settings';
+
 export function Download({ label = 'Download my data', blurb = true }: { label?: string; blurb?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  if (isNative())
+    return (
+      <div className="flex flex-col gap-1">
+        {blurb && <p className="text-[17px] leading-[1.4]">Your data export downloads from the website. Sign in at vektclimb.com and download it from Settings.</p>}
+        <button type="button" onClick={() => void openInBrowser(WEB_SETTINGS)} className={action}>
+          {label} on vektclimb.com
+        </button>
+      </div>
+    );
 
   async function download() {
     setBusy(true);
@@ -272,10 +294,11 @@ function Appearance() {
   );
 }
 
+/** One settings section: a sentence-case 15/600 header, split from the next by the 8 px tile band. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border-t border-hair-strong pt-3">
-      <h2 className="text-[17px] font-semibold">{title}</h2>
+    <section className="flex flex-col gap-3 border-b-8 border-tile px-4 py-4 last:border-b-0 lg:px-8">
+      <h2 className="text-[15px] font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -288,7 +311,7 @@ export function SettingsScreen() {
   else if (me.isError)
     body = (
       <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8 lg:py-10">
-        <p className="text-[20px] leading-[1.2] font-bold">Could not load settings.</p>
+        <p className="text-[17px] leading-[1.2] font-semibold">Could not load settings.</p>
         <button type="button" onClick={() => void me.refetch()} className={action}>
           Try again
         </button>
@@ -305,12 +328,18 @@ export function SettingsScreen() {
     );
   else
     body = (
-      <div className="flex flex-col gap-6 px-4 py-6 lg:max-w-[720px] lg:px-8 lg:py-10">
+      <div className="flex flex-col lg:max-w-[720px] lg:py-6">
         <Section title="Appearance">
           <Appearance />
         </Section>
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
+        </Section>
+        <Section title="Crew">
+          <CrewSettings />
+        </Section>
+        <Section title="Following">
+          <FollowingSettings />
         </Section>
         <Section title="Privacy">
           <PrivacyToggle showName={me.data.showName} />
@@ -321,15 +350,20 @@ export function SettingsScreen() {
         </Section>
         <Section title="Your data">
           <Download />
-          <Link to="/settings/delete" className={action}>
-            Delete account
-          </Link>
-          <Link to="/privacy" className={action}>
-            Privacy Policy
-          </Link>
-          <Link to="/terms" className={action}>
-            Terms of Use
-          </Link>
+          <div className="flex flex-col">
+            <Link to="/settings/delete" className={rowLink}>
+              Delete account
+            </Link>
+            <Link to="/privacy" className={rowLink}>
+              Privacy Policy
+            </Link>
+            <Link to="/terms" className={rowLink}>
+              Terms of Use
+            </Link>
+            <a href={`mailto:${CONTACT}`} className={rowLink}>
+              Contact us
+            </a>
+          </div>
         </Section>
       </div>
     );

@@ -56,7 +56,7 @@ for (const theme of THEMES) {
       if (theme === 'dark') {
         // An unheld wall face is a tile, not the canvas.
         const fills = await page.locator('[data-layer="base"] [data-fk] > polygon:first-child').evaluateAll((els) => els.map((e) => getComputedStyle(e).fill));
-        expect(fills).toContain('rgb(33, 27, 56)');
+        expect(fills).toContain('rgb(28, 28, 31)'); // dark --tile #1C1C1F (Strava pass)
       }
       await page.locator('[data-area-markers] [data-badge-state="Contested"]').click();
       await page.locator('[data-sheet-view="area"]').waitFor();
@@ -70,8 +70,8 @@ for (const theme of THEMES) {
 
     test('crew', async ({ page }) => {
       await mockCrew(page, ME_IN_CREW, CREW);
-      await page.goto('/crew');
-      await page.locator('[data-crew-score]').first().waitFor();
+      await page.goto('/settings'); // the Crew tab became Feed; the crew itself lives in Settings
+      await page.locator('[data-settings-crew] [data-roster]').waitFor();
       await shot(page, 'crew', theme);
     });
 
@@ -139,7 +139,7 @@ for (const theme of THEMES) {
           expect(sheetBg).not.toBe(body);
           // The primary button keeps its indigo and white text.
           const log = sheet.getByRole('button', { name: /^Log \d/ });
-          expect(await log.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(111, 0, 255)');
+          expect(await log.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(124, 31, 255)'); // dark --indigo #7C1FFF (Strava pass)
           expect(await log.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 255, 255)');
         }
 

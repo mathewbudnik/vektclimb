@@ -405,3 +405,65 @@ describe('reports', () => {
     expect(f.db.prepare('select count(*) n from moderation_holds').get()).toEqual({ n: 0 });
   });
 });
+
+describe('reporting a comment', () => {
+  const DAY_OF = '2026-11-18'; // NOW is 12:00 Chicago
+  /** A session by `host` with one scored send, and a comment on it by `author`. */
+  function commented(host: P, author: P) {
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('as-${host.id}', 'cl-${host.id}', '${host.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 1)`);
+    f.db.exec(`insert into session_comments (id, owner_id, gym_slug, day, author_id, body, created_at)
+      values ('cm1', '${host.id}', 'sst', '${DAY_OF}', '${author.id}', 'rude words', ${NOW - 1000})`);
+    return `/api/sessions/${host.id}/sst/${DAY_OF}`;
+  }
+  const bodies = async (viewer: P, url: string) =>
+    ((await json<{ comments: { body: string }[] }>(await call('GET', url, undefined, viewer.cookie))).comments).map((k) => k.body);
+
+  it('a report is accepted and the reporter no longer sees the comment', async () => {
+    const host = await player('Host');
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    const url = commented(host, troll);
+    expect(await bodies(a, url)).toEqual(['rude words']);
+    expect((await report(a, 'comment', 'cm1')).status).toBe(200);
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'comment', targetId: 'cm1' }] });
+    expect(await bodies(a, url)).toEqual([]);
+    expect(await bodies(host, url)).toEqual(['rude words']);
+    expect((await report(a, 'comment', 'nope')).status).toBe(404);
+  });
+
+  it('three reporters hide it for everyone but its author', async () => {
+    const host = await player('Host');
+    const troll = await player('Troll');
+    const other = await player('Other');
+    const url = commented(host, troll);
+    await threeReports('comment', 'cm1');
+    expect(held('comment', 'cm1').n).toBe(1);
+    expect(await bodies(host, url)).toEqual([]);
+    expect(await bodies(other, url)).toEqual([]);
+    expect(await bodies(troll, url)).toEqual(['rude words']);
+  });
+
+  it('Remove deletes the comment; Keep leaves it and lifts the hold', async () => {
+    const host = await player('Host');
+    const troll = await player('Troll');
+    const own = await owner(await player('Boss'));
+    const url = commented(host, troll);
+    await threeReports('comment', 'cm1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'comment', targetId: 'cm1', label: 'rude words', held: true });
+    expect((await resolve(own, 'comment', 'cm1', 'keep')).status).toBe(200);
+    expect(await bodies(host, url)).toEqual(['rude words']);
+    expect((await resolve(own, 'comment', 'cm1', 'remove')).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from session_comments').get()).toEqual({ n: 0 });
+    expect(await bodies(host, url)).toEqual([]);
+  });
+
+  it('reporting your own comment is 400 self', async () => {
+    const host = await player('Host');
+    const troll = await player('Troll');
+    commented(host, troll);
+    const res = await report(troll, 'comment', 'cm1');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'self' });
+  });
+});

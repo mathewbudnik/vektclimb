@@ -11,7 +11,7 @@ import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
 import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy';
 import { PushAskSheet } from '../push/PushAskSheet';
-import { usePush } from '../push/usePush';
+import { pushDenied, usePush } from '../push/usePush';
 import type { PayoffRun } from '../log/Payoff';
 import { TickMoment, type TickRun } from '../log/TickMoment';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
@@ -235,7 +235,7 @@ export function MapScreen() {
       // Said in the sheet; the climber can try again.
     }
     // Done once it is on, or once the browser has said no for good (Settings has the switch). Anything else keeps the ask.
-    if (on || (typeof Notification !== 'undefined' && Notification.permission === 'denied')) {
+    if (on || (await pushDenied().catch(() => false))) {
       recordDone();
       setAsk(null);
     } else setAskFailed(true);

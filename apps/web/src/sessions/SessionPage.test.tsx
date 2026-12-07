@@ -1,0 +1,242 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { DEFAULT_GYM, type FeedPerson, type Me, type SessionComment, type SessionDetail } from '@vekt/shared';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIVATE_NOTE } from '../feed/cards/SessionCard';
+import { sessionPath } from '../feed/share';
+import { addComment, commentActions, commentError, removeComment } from './Comments';
+import { SessionView, commentFromSearch, duration, startLabel } from './SessionPage';
+import { fetchSessionDetail, idFromParam, sessionDetailKey } from './useSessionDetail';
+import { ApiError, ME_KEY } from '../session';
+
+const ID = 'u-lena:sst:2026-12-01';
+// Tue 1 Dec 2026, 6:12 PM in Houston (UTC-6).
+const START = Date.UTC(2026, 11, 2, 0, 12);
+
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const person = (over: Partial<FeedPerson> = {}): FeedPerson => ({
+  userId: 'u-lena',
+  name: 'Lena K.',
+  ink: 'teal',
+  grade: 'V6',
+  followable: true,
+  following: true,
+  ...over,
+});
+
+const comment = (over: Partial<SessionComment> = {}): SessionComment => ({
+  id: 'c1',
+  author: person({ userId: 'u-sam', name: 'Sam R.' }),
+  body: 'That Comp Wall 15 heel is brutal. Nice.',
+  at: START + 3_600_000,
+  own: false,
+  ...over,
+});
+
+const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
+  id: ID,
+  person: person(),
+  own: false,
+  private: false,
+  gym: 'sst',
+  day: '2026-12-01',
+  startAt: START,
+  minutes: 102,
+  sends: 7,
+  flashes: 2,
+  hardest: 'V5',
+  piecesTaken: ['w15', 'g20'],
+  pieceNames: ['Comp Wall 15', 'Geo 20'],
+  climbs: [
+    { ascentId: 'a1', at: START, grade: 'V5', hold: 'Purple', holdHex: '#7F0F7E', wall: 'Comp Wall 15', flash: true, scored: true, reason: null },
+    { ascentId: 'a2', at: START + 60_000, grade: 'V4', hold: 'Red', holdHex: null, wall: 'Geo 20', flash: false, scored: true, reason: null },
+  ],
+  reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 4 }, mine: ['RESPECT'] },
+  comments: [comment(), comment({ id: 'c2', author: person({ userId: 'u-me', name: 'Boodnik' }), body: 'Taking Geo 20 back tomorrow.', own: true })],
+  ...over,
+});
+
+/** Signed in as Boodnik (u-me), so the safety menus know who "you" are. */
+const client = () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc.setQueryData([...ME_KEY, DEFAULT_GYM], { id: 'u-me', displayName: 'Boodnik', profileComplete: true, crewId: null } as Me);
+  return qc;
+};
+
+function render(data: SessionDetail | null, qc = client(), focusComment = false) {
+  qc.setQueryData(sessionDetailKey(ID), data);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <SessionView id={ID} go={() => {}} focusComment={focusComment} />
+    </QueryClientProvider>,
+  );
+}
+
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+describe('SessionView', () => {
+  it('shows who and where, the title, the stats, the climbs and the comments', () => {
+    const html = render(detail());
+    const t = text(html);
+    expect(t).toContain('Lena K.');
+    expect(t).toContain('Tue 1 Dec · 6:12 PM · Silver Street');
+    expect(t).toContain('Took Comp Wall 15 and Geo 20');
+    for (const [label, value] of [['Time at the gym', '1h 42m'], ['Sends', '7'], ['Flashes', '2'], ['Hardest', 'V5'], ['Walls taken', '2']])
+      expect(t).toContain(`${label} ${value}`);
+    expect(t).toContain('2 climbs');
+    expect([...html.matchAll(/data-session-climb="([^"]+)"/g)].map((m) => m[1])).toEqual(['a1', 'a2']);
+    expect(html).toContain('background:#7F0F7E'); // the climb's own hold colour
+    expect(html).toContain('background:#FC0D1B'); // no holdHex: Red from the hold name
+    expect(t).toContain('Comp Wall 15 , purple Flash');
+    expect(t).toContain('2 comments');
+    expect(t).toContain('That Comp Wall 15 heel is brutal. Nice.');
+    expect(t).toContain('You');
+    expect(t).toContain('Taking Geo 20 back tomorrow.');
+    expect(html).toContain('placeholder="Add a comment"');
+    expect(html).toContain(`maxLength="500"`);
+    expect(html).toContain('data-respect=');
+    expect(t).toContain('4 gave respect');
+    expect(html).toContain('aria-label="Share this session"');
+  });
+
+  it('leaves Time at the gym out with no check-in', () => {
+    const t = text(render(detail({ minutes: null })));
+    expect(t).not.toContain('Time at the gym');
+    expect(t).toContain('Sends 7');
+  });
+
+  it("offers Report and Block on someone else's session, the private switch on your own", () => {
+    expect(render(detail())).toContain('aria-label="More for Lena K."');
+    const own = render(detail({ own: true, person: person({ userId: 'u-me', name: 'Boodnik', followable: false, following: false }) }));
+    expect(own).toContain('aria-label="More for this session"');
+    expect(own).not.toContain('aria-label="More for Lena K."');
+  });
+
+  it('shows your unscored sends with their reason', () => {
+    const climbs = [
+      ...detail().climbs,
+      { ascentId: 'a3', at: START, grade: 'V3', hold: 'Blue', holdHex: null, wall: 'Arch 2', flash: false, scored: false, reason: 'outside_hours' as const },
+    ];
+    const t = text(render(detail({ own: true, climbs })));
+    expect(t).toContain('3 climbs');
+    expect(t).toContain('Not scored: outside hours');
+  });
+
+  it('marks your own private session "Private" with the note, and has no Respect or comment field', () => {
+    const html = render(detail({ own: true, private: true, comments: [], reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] } }));
+    const t = text(html);
+    expect(t).toContain('Private');
+    expect(t).toContain(PRIVATE_NOTE);
+    expect(html).not.toContain('data-respect=');
+    expect(html).not.toContain('data-comment-composer');
+    expect(html).not.toContain('Add a comment');
+  });
+
+  it("says a session that isn't there isn't available, with a way back to Feed", () => {
+    const html = render(null);
+    expect(text(html)).toContain("This session isn't available.");
+    expect(html).toContain('href="/feed"');
+    expect(html).not.toContain('data-session-share');
+  });
+
+  it('opens with the field focused from the Comment button', () => {
+    expect(render(detail(), client(), true)).toMatch(/<input[^>]*autofocus/i);
+    expect(render(detail(), client(), false)).not.toMatch(/<input[^>]*autofocus/i);
+  });
+});
+
+describe('comments', () => {
+  it('posts a comment and shows it under the others', async () => {
+    const posted = comment({ id: 'c3', author: person({ userId: 'u-me', name: 'Boodnik' }), body: 'Nice one', own: true, at: START + 7_200_000 });
+    fetchMock.mockImplementation(async () => json(posted, 201));
+    const qc = client();
+    qc.setQueryData(sessionDetailKey(ID), detail());
+    await addComment(qc, ID, 'Nice one');
+    expect(fetchMock).toHaveBeenCalledWith('/api/sessions/u-lena/sst/2026-12-01/comments', expect.objectContaining({ method: 'POST', body: JSON.stringify({ body: 'Nice one' }) }));
+    expect(qc.getQueryData<SessionDetail>(sessionDetailKey(ID))!.comments.map((c) => c.id)).toEqual(['c1', 'c2', 'c3']);
+    const t = text(render(qc.getQueryData<SessionDetail>(sessionDetailKey(ID))!, qc));
+    expect(t).toContain('3 comments');
+    expect(t).toContain('Nice one');
+  });
+
+  it('says why a post failed', async () => {
+    fetchMock.mockImplementation(async () => json({ error: 'rate_limited' }, 429));
+    const err = await addComment(client(), ID, 'again').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(commentError(err)).toBe('Too many comments. Try again in a bit.');
+    expect(commentError(new ApiError(400, 'invalid'))).toBe('Couldn’t post. Try again.');
+    expect(commentError(new TypeError('offline'))).toBe('Couldn’t post. Try again.');
+  });
+
+  it('deletes a comment and drops it from the page', async () => {
+    fetchMock.mockImplementation(async () => new Response(null, { status: 204 }));
+    const qc = client();
+    qc.setQueryData(sessionDetailKey(ID), detail());
+    await removeComment(qc, ID, 'c2');
+    expect(fetchMock).toHaveBeenCalledWith('/api/comments/c2', expect.objectContaining({ method: 'DELETE' }));
+    expect(qc.getQueryData<SessionDetail>(sessionDetailKey(ID))!.comments.map((c) => c.id)).toEqual(['c1']);
+  });
+
+  it("offers Delete on your own comment and Report on someone else's", () => {
+    expect(commentActions({ own: true }, false)).toEqual(['Delete']);
+    expect(commentActions({ own: false }, false)).toEqual(['Report comment', 'Block', 'Report climber']);
+    // The session's owner may delete any comment on it.
+    expect(commentActions({ own: false }, true)).toEqual(['Delete', 'Report comment', 'Block', 'Report climber']);
+    const html = render(detail());
+    expect(html).toContain(`aria-label="More for your comment"`);
+    expect(html).toContain(`aria-label="More for Sam R.&#x27;s comment"`);
+  });
+});
+
+describe('loading a session', () => {
+  it('reads a 404 as not available', async () => {
+    fetchMock.mockImplementation(async () => json({ error: 'not_found' }, 404));
+    await expect(fetchSessionDetail(ID)).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith('/api/sessions/u-lena/sst/2026-12-01', expect.anything());
+  });
+
+  it("doesn't ask for an id that isn't a session", async () => {
+    await expect(fetchSessionDetail('nonsense')).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('parses the page data', async () => {
+    fetchMock.mockImplementation(async () => json(detail()));
+    expect((await fetchSessionDetail(ID))?.sends).toBe(7);
+  });
+
+  it('gets the id back from the address the feed links to', async () => {
+    const root = createRootRoute();
+    const page = createRoute({ getParentRoute: () => root, path: '/session/$id' });
+    const router = createRouter({ routeTree: root.addChildren([page]), history: createMemoryHistory({ initialEntries: [sessionPath(ID)] }) });
+    await router.load();
+    const params = router.state.matches[router.state.matches.length - 1]!.params as { id: string };
+    expect(idFromParam(params.id)).toBe(ID);
+    expect(idFromParam('u-lena%3Asst%3A2026-12-01')).toBe(ID);
+  });
+});
+
+describe('formatting', () => {
+  it('reads the start in the gym timezone', () => {
+    expect(startLabel(START)).toBe('Tue 1 Dec · 6:12 PM');
+  });
+
+  it('writes time at the gym as hours and minutes', () => {
+    expect(duration(102)).toBe('1h 42m');
+    expect(duration(48)).toBe('48m');
+    expect(duration(120)).toBe('2h');
+  });
+
+  it('takes ?comment=1 however the router parses it', () => {
+    for (const v of [true, 1, '1', 'true']) expect(commentFromSearch({ comment: v })).toBe(true);
+    expect(commentFromSearch({})).toBe(false);
+  });
+});

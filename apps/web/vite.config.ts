@@ -1,9 +1,22 @@
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
+// `vite build --mode ios` bundles the app for Capacitor: Chivo comes from @fontsource (native/fonts.ts),
+// and the web-only head scripts (www redirect, early /api preloads) would misfire on capacitor://localhost.
+const iosHtml = (): Plugin => ({
+  name: 'vekt-ios-html',
+  transformIndexHtml: (html) =>
+    html
+      .replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.(googleapis|gstatic)\.com"[^>]*>/g, '')
+      .replace(/\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>/g, '')
+      .replace(/\s*<!-- vektclimb\.com is the one address[\s\S]*?<\/script>/, '')
+      .replace(/\s*<!-- Start the map's API calls now[\s\S]*?<script data-early-fetch>[\s\S]*?<\/script>/, ''),
+});
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), ...(mode === 'ios' ? [iosHtml()] : [])],
   build: {
     rolldownOptions: {
       output: {
@@ -23,4 +36,4 @@ export default defineConfig({
   },
   server: { proxy: { '/api': process.env.API_PROXY ?? 'http://localhost:8787' } },
   test: { include: ['src/**/*.test.{ts,tsx}'] },
-});
+}));

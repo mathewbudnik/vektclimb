@@ -21,7 +21,7 @@ const pathOf = (li: string) => /<path d="([^"]+)"/.exec(li)![1];
 describe('TabBar', () => {
   it('has five tabs in order, Log is a plain outline tab', () => {
     const lis = items();
-    expect(lis.map(text)).toEqual(['Map', 'Divisions', 'Log', 'Crew', 'You']);
+    expect(lis.map(text)).toEqual(['Map', 'Divisions', 'Log', 'Feed', 'You']);
     expect(lis[2]).toContain('<button');
     expect(lis[2]).toContain('data-log-anywhere');
     expect(lis[2]).toContain('aria-label="Log a climb"');
@@ -35,8 +35,20 @@ describe('TabBar', () => {
     expect(pathOf(lis[1])).toBe(REMIX_FILL.divisions);
     expect(lis[1]).toContain('aria-current="page"');
     expect(pathOf(lis[0])).toBe(REMIX.map);
-    expect(pathOf(lis[3])).toBe(REMIX.crew);
+    expect(pathOf(lis[3])).toBe(REMIX.home);
     expect(pathOf(lis[4])).toBe(REMIX.you);
     expect(html().match(/aria-current/g)).toHaveLength(1);
+  });
+
+  it('keeps Feed lit on a session page', () => {
+    mockPath = '/session/u-lena%3Asst%3A2026-12-01';
+    try {
+      const lis = items();
+      expect(lis[3]).toContain('aria-current="page"');
+      expect(pathOf(lis[3])).toBe(REMIX_FILL.home);
+      expect(html().match(/aria-current/g)).toHaveLength(1);
+    } finally {
+      mockPath = '/stack';
+    }
   });
 });

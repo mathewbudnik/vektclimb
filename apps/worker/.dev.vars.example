@@ -5,6 +5,28 @@ OWNER_EMAILS=
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=
+# Native iOS push (APNs). All five on turns it on; unset, native sends are skipped. APNS_PRIVATE_KEY is the .p8 key's PEM
+# text (literal \n line breaks are fine), APNS_TOPIC the app's bundle ID, APNS_ENV 'development' (sandbox host, for
+# Xcode builds) or 'production' (TestFlight and App Store). Set the real values in .dev.vars or as worker secrets, never here.
+APNS_KEY_ID=
+APNS_TEAM_ID=
+APNS_PRIVATE_KEY=
+APNS_TOPIC=
+APNS_ENV=
 # The Plastic login the set sync reads with (read-only). Paste the real value into .dev.vars or set it as a worker
 # secret, never here. Unset turns the sync off.
 PLASTIC_REFRESH_TOKEN=
+# Sign in with Apple. All five on turns it on. APPLE_CLIENT_ID is the Services ID, APPLE_APP_BUNDLE_ID the iOS app's
+# bundle ID, APPLE_PRIVATE_KEY the .p8 key's PEM text (literal \n line breaks are fine). Set the real values in
+# .dev.vars or as worker secrets, never here.
+APPLE_CLIENT_ID=
+APPLE_TEAM_ID=
+APPLE_KEY_ID=
+APPLE_PRIVATE_KEY=
+APPLE_APP_BUNDLE_ID=
+# The iOS app's Google OAuth client ID; its ID tokens are accepted alongside the web client's. Unset: web client only.
+GOOGLE_IOS_CLIENT_ID=
+# App Review's demo login: this address signs in with this fixed emailed code, and no email is sent. Set them only as
+# worker secrets for review builds, never here. Unset: no such login.
+REVIEW_LOGIN_EMAIL=
+REVIEW_LOGIN_CODE=

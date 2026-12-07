@@ -266,6 +266,7 @@ export const ascents = sqliteTable(
     index('ascents_climb_idx').on(t.climbId),
     index('ascents_set_user_idx').on(t.setId, t.userId),
     index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
+    index('ascents_gym_logged_idx').on(t.gymId, t.loggedAt), // the feed's window at one gym
   ],
 );
 
@@ -487,6 +488,18 @@ export const previewLoginAttempts = sqliteTable(
   (t) => [index('preview_login_attempts_ip_idx').on(t.ip, t.at)],
 );
 
+// Emailed-code sends and sign-in attempts, one row each, for the per-email and per-IP limits
+// (auth.ts otpRateLimit). Rows older than the window are pruned on each attempt.
+export const otpAttempts = sqliteTable(
+  'otp_attempts',
+  {
+    kind: text('kind').notNull(),
+    key: text('key').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('otp_attempts_kind_key_idx').on(t.kind, t.key, t.at)],
+);
+
 // POST /api/log submits, one row per accepted request, for the per-user requests-per-minute
 // limit (spec §5.10). Rows older than the window are pruned on each submit.
 export const logRequests = sqliteTable(
@@ -564,6 +577,50 @@ export const playerGrades = sqliteTable(
     seenAt: integer('seen_at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.gymId] })],
+);
+
+// ---------- feed (0027) ----------
+
+/** Who follows whom. Posts are derived from climbing, so this and `session_privacy` are all the feed stores. */
+export const follows = sqliteTable(
+  'follows',
+  {
+    followerId: text('follower_id').notNull(),
+    followeeId: text('followee_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follows_followee_idx').on(t.followeeId)],
+);
+
+/** A climber's choice to keep one session (gym slug + gym-local day) off the feed. */
+export const sessionPrivacy = sqliteTable(
+  'session_privacy',
+  {
+    userId: text('user_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    day: text('day').notNull(),
+    private: integer('private').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gymSlug, t.day] })],
+);
+
+/** A comment on one climber's session (owner, gym slug, gym-local day). */
+export const sessionComments = sqliteTable(
+  'session_comments',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    day: text('day').notNull(),
+    authorId: text('author_id').notNull(),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('session_comments_session_idx').on(t.ownerId, t.gymSlug, t.day, t.createdAt),
+    index('session_comments_author_idx').on(t.authorId, t.createdAt),
+  ],
 );
 
 // ---------- safety ----------
@@ -647,4 +704,20 @@ export const pushThrottle = sqliteTable(
     at: integer('at').notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+// ---------- native push (0032) ----------
+
+/** One row per iOS device the app registered with APNs; it belongs to whoever registered it last. */
+export const nativePushTokens = sqliteTable(
+  'native_push_tokens',
+  {
+    token: text('token').primaryKey(),
+    playerId: text('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    platform: text('platform').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('native_push_tokens_player_idx').on(t.playerId), check('native_push_tokens_platform', sql`platform IN ('ios')`)],
 );

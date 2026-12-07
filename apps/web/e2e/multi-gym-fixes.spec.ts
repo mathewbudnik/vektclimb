@@ -26,20 +26,20 @@ test.describe('signed in at an unseeded gym (Katy)', () => {
     await expect(page.locator('[data-inbox-bell]')).toBeVisible(); // the bell only shows when signed in
   });
 
-  test('the Crew tab does not offer Create or Join for a gym that is not there', async ({ page }) => {
+  test('Settings, Crew does not offer Create or Join for a gym that is not there', async ({ page }) => {
     await serve(page, ME_IN_CREW);
-    await page.goto('/crew');
+    await page.goto('/settings');
     await expect(page.locator('[data-gym-missing]')).toBeVisible();
     await expect(page.getByRole('form', { name: 'Start a crew' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Create crew' })).toHaveCount(0);
     await expect(page.locator('[data-retry]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
-    await page.screenshot({ path: 'test-results/crew-katy-missing.png' });
+    await page.screenshot({ path: 'test-results/settings-crew-katy-missing.png' });
   });
 
   test('a climber with no crew can still start one while Katy is selected', async ({ page }) => {
     await serve(page, ME);
-    await page.goto('/crew');
+    await page.goto('/feed?view=crew');
     await expect(page.getByRole('form', { name: 'Start a crew' })).toBeVisible();
   });
 });

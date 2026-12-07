@@ -42,20 +42,20 @@ describe('withoutReported', () => {
   const sides = { c1: { name: 'Low Tide', crew: true }, c2: { name: 'Night Shift', crew: true }, bo: { name: 'Bo', crew: false } };
   const none = new Set<string>();
   it('shows a crew you reported as "A crew" and a player you reported as "A climber", to you', () => {
-    const out = withoutReported(sides, { player: new Set(['bo']), crew: new Set(['c2']), fa: none });
+    const out = withoutReported(sides, { player: new Set(['bo']), crew: new Set(['c2']), fa: none, comment: none });
     expect(out).toEqual({ ...sides, c2: { name: 'A crew', crew: true }, bo: { name: 'A climber', crew: false } });
   });
   it('leaves the sides alone when you reported none of them', () => {
-    expect(withoutReported(sides, { player: none, crew: new Set(['c9']), fa: none })).toBe(sides);
+    expect(withoutReported(sides, { player: none, crew: new Set(['c9']), fa: none, comment: none })).toBe(sides);
   });
   it('composes with withOwnCrew: your own crew keeps its name', () => {
-    const out = withOwnCrew(withoutReported(sides, { player: none, crew: new Set(['c1']), fa: none }), { id: 'c1', name: 'Low Tide' });
+    const out = withOwnCrew(withoutReported(sides, { player: none, crew: new Set(['c1']), fa: none, comment: none }), { id: 'c1', name: 'Low Tide' });
     expect(out.c1!.name).toBe('Low Tide');
   });
 });
 
 describe('mapSides', () => {
-  const none = { player: new Set<string>(), crew: new Set<string>(), fa: new Set<string>() };
+  const none = { player: new Set<string>(), crew: new Set<string>(), fa: new Set<string>(), comment: new Set<string>() };
   const sides = { me: { name: 'A climber', crew: false }, c1: { name: 'A crew', crew: true }, bo: { name: 'A climber', crew: false } };
   it('shows you your own solo side by your real name, even while it is held or private', () => {
     const out = mapSides(sides, none, { id: 'me', displayName: 'Mat', crewId: null }, null);

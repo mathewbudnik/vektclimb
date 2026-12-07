@@ -19,6 +19,9 @@ async function post(url: string, body: unknown): Promise<Response> {
 
 export const postSubscribe = async (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) => void (await post('/api/push/subscribe', sub));
 export const postUnsubscribe = async (endpoint: string) => void (await post('/api/push/unsubscribe', { endpoint }));
+/** The iOS app's APNs device token, for whoever is signed in; release drops it (sign-out, or push switched off). */
+export const postNativeToken = async (token: string) => void (await post('/api/push/native', { token, platform: 'ios' }));
+export const postNativeRelease = async (token: string) => void (await post('/api/push/native/release', { token }));
 
 /** Saves the switches you changed; answers with all of them. */
 export const postPushPrefs = async (changed: Partial<PushPrefs>): Promise<PushPrefs> => (await (await post('/api/push/prefs', changed)).json()) as PushPrefs;

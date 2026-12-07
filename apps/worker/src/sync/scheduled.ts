@@ -6,6 +6,7 @@ import { ownerEmails } from '../auth';
 import type { Env } from '../index';
 import { fetchGymData, fetchWalls, PlasticError, plasticQuery, wallsFingerprint, type Fetch } from '../plastic/client';
 import { toSnapshot } from '../plastic/toSnapshot';
+import { apnsConfig, sendApns } from '../push/apns';
 import { sendPush, type PushSub } from '../push/webpush';
 import { PENDING_STRIPS_KEY, recordRun, runSync } from './apply';
 import { forgetBearer, PlasticAuthBlocked, plasticBearer } from './plasticAuth';
@@ -49,14 +50,21 @@ export const plasticSource = (gym: GymInfo, load: () => Promise<Parameters<typeo
 export const notifyOwner: Notify = async (env, body, at) => {
   const emails = [...ownerEmails(env)];
   if (emails.length === 0) return;
+  const owners = `lower(u.email) IN (${emails.map(() => '?').join(', ')})`;
   const { results } = await env.DB
-    .prepare(
-      `SELECT s.endpoint, s.p256dh, s.auth FROM push_subscriptions s JOIN user u ON u.id = s.user_id
-       WHERE lower(u.email) IN (${emails.map(() => '?').join(', ')})`,
-    )
+    .prepare(`SELECT s.endpoint, s.p256dh, s.auth FROM push_subscriptions s JOIN user u ON u.id = s.user_id WHERE ${owners}`)
     .bind(...emails)
     .all<PushSub>();
-  await Promise.all(results.map((d) => sendPush(env, d, { title: 'VEKT sync', body, url: '/', tag: 'sync-health' }, at)));
+  const natives = apnsConfig(env)
+    ? (
+        await env.DB
+          .prepare(`SELECT n.token FROM native_push_tokens n JOIN user u ON u.id = n.player_id WHERE ${owners}`)
+          .bind(...emails)
+          .all<{ token: string }>()
+      ).results
+    : [];
+  const payload = { title: 'VEKT sync', body, url: '/', tag: 'sync-health' };
+  await Promise.all([...results.map((d) => sendPush(env, d, payload, at)), ...natives.map((n) => sendApns(env, n.token, payload, at))]);
 };
 
 export async function syncTurn(env: Env, at: number, opts: TurnOptions = {}): Promise<{ slug: string; outcome: TurnOutcome }> {

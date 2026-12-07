@@ -52,6 +52,8 @@ async function mockSettings(page: Page) {
   await page.route('**/api/me/sessions', (r) => r.fulfill(json({ sessions: [], weeks: [] })));
   await page.route('**/api/reports/mine', (r) => r.fulfill(json({ items: [] })));
   await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
+  await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404))); // Settings, Crew
+  await page.route('**/api/me/following', (r) => r.fulfill(json({ people: [] }))); // Settings, Following
   await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: 'BAECAwQ' })));
   await page.route('**/api/push/subscribe', (r) => r.fulfill(json({ ok: true })));
   await page.route('**/api/push/unsubscribe', (r) => r.fulfill(json({ ok: true })));

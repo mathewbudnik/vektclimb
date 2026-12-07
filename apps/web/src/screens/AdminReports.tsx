@@ -19,7 +19,7 @@ const REASON: Record<ReportReason, string> = {
   impersonation: 'Impersonation',
   other: 'Something else',
 };
-const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name' };
+const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment' };
 const ACTIONS: { id: AdminAction; label: string }[] = [
   { id: 'keep', label: 'Keep' },
   { id: 'remove', label: 'Remove' },

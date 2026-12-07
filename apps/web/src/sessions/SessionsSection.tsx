@@ -1,13 +1,19 @@
 // Profile: the "This week" summary (three numbers over the 8-week sends line) and the session list,
-// one card per gym-day that opens to its climbs.
-import { gymInfo, type LogReason, type PlayerSession, type SessionClimb, type Sessions } from '@vekt/shared';
+// one row per gym-day that opens its session page (sessions-feed spec, call 9), each with its private switch.
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { gymInfo, sessionId, type LogReason, type PlayerSession, type SessionPrivacyList, type Sessions } from '@vekt/shared';
 import { useState } from 'react';
+import { setSessionPrivate } from '../feed/api';
+import { SESSION_PRIVACY_KEY, useSessionPrivacy } from '../feed/useFeed';
+import { Switch } from '../push/NotificationSettings';
+import { useMe } from '../session';
 import { thisWeek } from './thisWeek';
 import { useSessions } from './useSessions';
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
 
-const NOT_SCORED: Record<LogReason, string> = {
+export const NOT_SCORED: Record<LogReason, string> = {
   outside_hours: 'outside hours',
   unverified: 'location not confirmed',
   stale: 'logged too late',
@@ -25,8 +31,6 @@ const dayLabel = (day: string) =>
 export const sessionKey = (s: Pick<PlayerSession, 'gym' | 'day'>) => `${s.gym}-${s.day}`;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-export const climbLine = (c: SessionClimb) => [`${[c.grade, c.hold].filter(Boolean).join(' ')} on ${c.wall}`, c.flash ? 'Flashed' : null, c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : null].filter(Boolean).join('. ');
 
 function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
   const W = 320;
@@ -52,35 +56,96 @@ function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
   );
 }
 
-function SessionCard({ s }: { s: PlayerSession }) {
-  const [open, setOpen] = useState(false);
+/** Keep one session out of the feed. `on: null` while the list of private sessions loads. Saves at once, puts itself back on failure. */
+function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on: boolean | null }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const id = sessionId(userId, s.gym, s.day);
+
+  async function toggle() {
+    const next = !on;
+    const before = qc.getQueryData<SessionPrivacyList>(SESSION_PRIVACY_KEY);
+    qc.setQueryData<SessionPrivacyList>(SESSION_PRIVACY_KEY, (l) => l && { private: next ? [...l.private, id] : l.private.filter((p) => p !== id) }); // optimistic
+    setBusy(true);
+    setError('');
+    try {
+      await setSessionPrivate(s.gym, s.day, next);
+    } catch {
+      qc.setQueryData(SESSION_PRIVACY_KEY, before);
+      setError('Couldn’t save. Try again.');
+    } finally {
+      setBusy(false);
+    }
+    void qc.invalidateQueries({ queryKey: ['feed'] });
+  }
+
+  return (
+    <div data-session-private className="pb-2">
+      <Switch label="Keep this session private" on={on} disabled={busy} onToggle={() => void toggle()} />
+      <p className={note}>Hidden from the feed. Walls you take still show your name.</p>
+      {error ? (
+        <p role="alert" className="text-[15px] font-medium">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SessionCard({ s, userId, isPrivate }: { s: PlayerSession; userId: string | null; isPrivate: boolean | null }) {
   const unscored = s.sends - s.scored;
-  const id = `session-${sessionKey(s)}`;
+  const row = 'vekt-press flex min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left text-fg';
+  const summary = (
+    <>
+      <span className="flex w-full items-baseline gap-3">
+        <span className="text-[15px] font-semibold">{dayLabel(s.day)}</span>
+        <span className="text-[15px] text-fg-muted">{gymInfo(s.gym).name}</span>
+        <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span>
+      </span>
+      <span className="text-[15px]">{s.walls.join(', ')}</span>
+      <span className="text-[15px] tabular-nums">
+        {plural(s.sends, 'send')}
+        {s.flashes > 0 ? ` · ${plural(s.flashes, 'flash', 'flashes')}` : ''}
+      </span>
+      {unscored > 0 ? <span className={note}>{unscored} not scored</span> : null}
+    </>
+  );
   return (
     <li data-session={s.day} data-session-gym={s.gym} className="border-t border-hair">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="vekt-press flex min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left">
-        <span className="flex w-full items-baseline gap-3">
-          <span className="text-[15px] font-semibold">{dayLabel(s.day)}</span>
-          <span className="text-[15px] text-fg-muted">{gymInfo(s.gym).name}</span>
-          <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span>
-        </span>
-        <span className="text-[15px]">{s.walls.join(', ')}</span>
-        <span className="text-[15px] tabular-nums">
-          {plural(s.sends, 'send')}
-          {s.flashes > 0 ? ` · ${plural(s.flashes, 'flash', 'flashes')}` : ''}
-        </span>
-        {unscored > 0 ? <span className={note}>{unscored} not scored</span> : null}
-      </button>
-      {open ? (
-        <ul id={id} data-session-climbs className="pb-2">
-          {s.climbs.map((c) => (
-            <li key={c.ascentId} className="flex min-h-11 items-center border-t border-hair pl-3 text-[15px]">
-              {climbLine(c)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {userId ? (
+        <Link to="/session/$id" params={{ id: sessionId(userId, s.gym, s.day) }} data-session-link className={row}>
+          {summary}
+        </Link>
+      ) : (
+        <div className={row}>{summary}</div>
+      )}
+      {userId ? <PrivateSwitch s={s} userId={userId} on={isPrivate} /> : null}
     </li>
+  );
+}
+
+/** Rendered only once there are sessions, so a climber with none makes no privacy request. */
+function SessionList({ sessions }: { sessions: PlayerSession[] }) {
+  const userId = useMe().data?.id ?? null;
+  const privacy = useSessionPrivacy();
+  const ids = privacy.data ? new Set(privacy.data.private) : null;
+  return (
+    <>
+      {privacy.isError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-x-2">
+          <p className={note}>Couldn't load which sessions are private.</p>
+          <button type="button" onClick={() => void privacy.refetch()} className="vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4">
+            Retry
+          </button>
+        </div>
+      ) : null}
+      <ul data-sessions>
+        {sessions.map((s) => (
+          <SessionCard key={sessionKey(s)} s={s} userId={userId} isPrivate={ids && userId ? ids.has(sessionId(userId, s.gym, s.day)) : null} />
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -98,13 +163,7 @@ export function SessionsSection({ enabled }: { enabled: boolean }) {
   }
   if (!q.data) return <p className={note} aria-busy="true">Reading your sessions.</p>;
   if (q.data.sessions.length === 0) return <p className="text-[15px] leading-[1.4]">No sessions yet. Log a climb and it shows up here.</p>;
-  return (
-    <ul data-sessions>
-      {q.data.sessions.map((s) => (
-        <SessionCard key={sessionKey(s)} s={s} />
-      ))}
-    </ul>
-  );
+  return <SessionList sessions={q.data.sessions} />;
 }
 
 /** Strava's "This week": three numbers, then the weekly line. Quiet while loading; the list below shows any error. */

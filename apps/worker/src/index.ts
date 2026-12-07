@@ -1,8 +1,13 @@
 import { Hono } from 'hono';
 import pkg from '../package.json';
-import { enabled, getAuth, isServedAuthRoute, originCheck, previewLogin } from './auth';
+import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin } from './auth';
 import { GymRoom } from './gym-room';
 import { blockRoutes } from './routes/blocks';
+import { feedRoutes } from './routes/feed';
+import { feedReactionRoutes } from './routes/feedReactions';
+import { followRoutes, followingRoutes } from './routes/follows';
+import { commentRoutes, sessionDetailRoutes } from './routes/sessionDetail';
+import { sessionPrivacyListRoutes, sessionPrivacyRoutes } from './routes/sessionPrivacy';
 import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
@@ -45,8 +50,19 @@ export type Env = {
   AUTH_URL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** The iOS app's Google client; its ID tokens are accepted alongside the web client's. */
+  GOOGLE_IOS_CLIENT_ID?: string;
+  /** Sign in with Apple: the Services ID, team, key ID, .p8 key (PEM) and the app's bundle ID. Secrets, never in the repo. */
+  APPLE_CLIENT_ID?: string;
+  APPLE_TEAM_ID?: string;
+  APPLE_KEY_ID?: string;
+  APPLE_PRIVATE_KEY?: string;
+  APPLE_APP_BUNDLE_ID?: string;
+  /** App Review's demo login: this address signs in with this fixed emailed code, and nothing is sent. Unset: no such login. */
+  REVIEW_LOGIN_EMAIL?: string;
+  REVIEW_LOGIN_CODE?: string;
   EMAIL_FROM?: string;
-  /** Email sending binding for magic links; not configured yet. */
+  /** Email sending binding for magic links and emailed codes; not configured yet. */
   EMAIL?: { send(msg: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   PREVIEW_LOGIN_KEY?: string;
   /** Comma-separated sign-in emails allowed on /admin/reports. A server secret, never in the repo. */
@@ -55,6 +71,12 @@ export type Env = {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** Native iOS push (APNs): the .p8 key's ID and PEM, the team, the app's bundle ID as topic, and 'development' or 'production'. All five on turns it on. Secrets, never in the repo. */
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  APNS_PRIVATE_KEY?: string;
+  APNS_TOPIC?: string;
+  APNS_ENV?: string;
   /** The Plastic login the set sync reads with. A server secret, never in the repo. Unset turns the sync off. */
   PLASTIC_REFRESH_TOKEN?: string;
 };
@@ -63,7 +85,7 @@ export { GymRoom };
 
 export const app = new Hono<{ Bindings: Env }>();
 
-app.use('/api/*', originCheck);
+app.use('/api/*', nativeCors, originCheck);
 
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);
@@ -73,6 +95,14 @@ app.route('/api/me/export', exportRoutes);
 app.route('/api/me/sessions', sessionsRoutes);
 app.route('/api/me/progress', progressRoutes);
 app.route('/api/me/sent', sentRoutes);
+app.route('/api/me/following', followingRoutes);
+app.route('/api/me/session-privacy', sessionPrivacyListRoutes);
+app.route('/api/follows', followRoutes);
+app.route('/api/feed/reactions', feedReactionRoutes);
+app.route('/api/feed', feedRoutes);
+app.route('/api/sessions', sessionPrivacyRoutes);
+app.route('/api/sessions', sessionDetailRoutes);
+app.route('/api/comments', commentRoutes);
 app.route('/api/me', privacyRoutes);
 app.route('/api/me', meRoutes);
 app.route('/api/me', dnaRoutes);
@@ -97,8 +127,9 @@ app.route('/api/climbs', climbProjectRoutes);
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
 app.post('/api/auth/preview', previewLogin);
+app.post('/api/auth/apple/code', appleCode);
 app.on(['GET', 'POST'], '/api/auth/*', (c) =>
-  isServedAuthRoute(c.req.method, c.req.path) ? getAuth(c).handler(c.req.raw) : c.json({ error: 'not_found' }, 404),
+  isServedAuthRoute(c.req.method, c.req.path) ? authHandler(c) : c.json({ error: 'not_found' }, 404),
 );
 
 // Every 10 minutes: roll each gym's league week (idempotent; league reads also roll it lazily), lock scouted climbs

@@ -61,7 +61,10 @@ meRoutes.get('/', async (c) => {
         terms_version: string | null;
       }>(),
     pushPrefsOf(db, u.id),
-    db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').bind(u.id).first<{ n: number }>(),
+    db
+      .prepare('SELECT (SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?1) + (SELECT COUNT(*) FROM native_push_tokens WHERE player_id = ?1) AS n')
+      .bind(u.id)
+      .first<{ n: number }>(),
   ]);
   const g = gym ? await gymLeague(db, gym.id) : null;
   const grade = g ? (await gradeBadges(db, gym!.id, [u.id], Date.now(), g.cfg)).get(u.id)! : { consistent: null, hardest: null };

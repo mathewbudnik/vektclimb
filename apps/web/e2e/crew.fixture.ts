@@ -47,10 +47,18 @@ export const EVENTS: ReplayEvent[] = [
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-/** Mocks /api/me and GET /api/crews/mine. `me` null = signed out; a number = that HTTP error; crew null = 404. */
+/** Mocks /api/me and GET /api/crews/mine, plus an empty feed. `me` null = signed out; a number = that HTTP error; crew null = 404. */
 export async function mockCrew(page: Page, me: typeof ME | null | number, crew: CrewMine | null = null) {
+  await mockFeed(page);
   await page.route('**/api/me?gym=*', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/crews/mine*', (r) => r.fulfill(crew ? json(crew) : json({ error: 'not_in_crew' }, 404)));
+}
+
+/** The Feed's reads, empty: no cards (caught up), nobody followed, no private sessions. A spec that needs more routes it after. */
+export async function mockFeed(page: Page) {
+  await page.route('**/api/feed?*', (r) => r.fulfill(json({ cards: [], nextBefore: null, caughtUp: true, suggestions: null })));
+  await page.route('**/api/me/following', (r) => r.fulfill(json({ people: [] })));
+  await page.route('**/api/me/session-privacy', (r) => r.fulfill(json({ private: [] })));
 }
 
 export const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');

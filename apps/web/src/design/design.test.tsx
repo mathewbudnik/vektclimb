@@ -63,9 +63,9 @@ describe('LogButton', () => {
 describe('tab paths', () => {
   it('treats trailing slashes as the same route', () => {
     expect(isTabActive('/stack/', '/stack')).toBe(true);
-    expect(isTabActive('/crew/', '/crew')).toBe(true);
+    expect(isTabActive('/feed/', '/feed')).toBe(true);
     expect(isTabActive('/', '/')).toBe(true);
-    expect(isTabActive('/crew', '/')).toBe(false);
+    expect(isTabActive('/feed', '/')).toBe(false);
   });
 });
 
