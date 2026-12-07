@@ -33,6 +33,9 @@ export function rangeLabel(weekStart: string): string {
   return `Mon ${start} – Sun ${sun.getUTCDate()} ${MONTHS[sun.getUTCMonth()]}`;
 }
 
+/** "Monday 8 Dec": the Monday after the week starting `weekStart`. */
+export const nextMondayLabel = (weekStart: string) => `Monday ${dayMonth(addDays(weekStart, 7).toISOString().slice(0, 10))}`;
+
 /** "Week of 13 Oct". */
 export const weekOfLabel = (weekStart: string) => `Week of ${dayMonth(weekStart)}`;
 
@@ -61,8 +64,8 @@ export function delta(now: number, before: number, picked: boolean): string {
 /** The goal sheet's line for a pick of `n`: how many of the shown weeks reached it. */
 export function sheetHint(weeks: Week[], n: number): string {
   const hit = weeks.filter((w) => w.sessions >= n).length;
-  const times = n === 1 ? '1 time or more' : `${n} or more times`;
-  return `You climbed ${times} in ${hit} of the last ${weeks.length} weeks.`;
+  const what = n === 1 ? 'at least once' : `${n} or more times`;
+  return `You climbed ${what} in ${hit} of the last ${weeks.length} weeks.`;
 }
 
 /** The bar indexes the streak bracket covers: ending at this week when it's met, else last week. Null with no streak. */

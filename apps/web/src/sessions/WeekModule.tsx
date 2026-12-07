@@ -4,6 +4,7 @@ import type { Week, Weeks } from '@vekt/shared';
 import { useState, type KeyboardEvent } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { dayMonth, delta, heroLine, rangeLabel, streakRun, weekDays, weekdayShort, weekOfLabel } from './weekCopy';
+import { GoalSheet } from './GoalSheet';
 import { useWeeks } from './useWeeks';
 
 const textButton = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
@@ -129,7 +130,7 @@ function Chart({ data, picked, onPick }: { data: Weeks; picked: number; onPick: 
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Sessions, last 12 weeks" className="mt-1 block h-auto w-full" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {grid.map((g) => (
-          <g key={g} aria-hidden="true">
+          <g key={g} aria-hidden="true" pointerEvents="none">
             <line x1={0} x2={W - AXIS} y1={y(g)} y2={y(g)} stroke="var(--hair)" />
             {g !== goal && (
               <text x={W} y={y(g) + 4} fontSize="11" fill="var(--fg-muted)" textAnchor="end">
@@ -139,7 +140,7 @@ function Chart({ data, picked, onPick }: { data: Weeks; picked: number; onPick: 
           </g>
         ))}
         {run && (
-          <g aria-hidden="true">
+          <g aria-hidden="true" pointerEvents="none">
             <path d={`M${x(run[0])} 24 v-5 H${x(run[1]) + BW} v5`} fill="none" stroke="var(--bar)" strokeWidth="1.5" />
             <text
               x={Math.min(W - AXIS - 45, Math.max(45, (x(run[0]) + x(run[1]) + BW) / 2))}
@@ -168,7 +169,7 @@ function Chart({ data, picked, onPick }: { data: Weeks; picked: number; onPick: 
           );
         })}
         {goal !== null && (
-          <g aria-hidden="true">
+          <g aria-hidden="true" pointerEvents="none">
             <line x1={0} x2={W - AXIS} y1={y(goal)} y2={y(goal)} stroke="var(--fg)" strokeDasharray="3 3" />
             <text x={W} y={y(goal) + 4} fontSize="11" fill="var(--fg)" textAnchor="end">
               Goal
@@ -177,11 +178,11 @@ function Chart({ data, picked, onPick }: { data: Weeks; picked: number; onPick: 
         )}
         {weeks.map((w, i) =>
           i === last ? (
-            <text key={w.weekStart} x={x(i) + BW} y={H - 12} fontSize="11" fill="var(--fg-muted)" textAnchor="end" aria-hidden="true">
+            <text key={w.weekStart} x={x(i) + BW} y={H - 12} fontSize="11" fill="var(--fg-muted)" textAnchor="end" aria-hidden="true" pointerEvents="none">
               This week
             </text>
           ) : i % 4 === 0 && i < last - 2 ? (
-            <text key={w.weekStart} x={x(i)} y={H - 12} fontSize="11" fill="var(--fg-muted)" aria-hidden="true">
+            <text key={w.weekStart} x={x(i)} y={H - 12} fontSize="11" fill="var(--fg-muted)" aria-hidden="true" pointerEvents="none">
               {dayMonth(w.weekStart)}
             </text>
           ) : null,
@@ -194,12 +195,12 @@ function Chart({ data, picked, onPick }: { data: Weeks; picked: number; onPick: 
 /** This week on You. Quiet while loading; one line and Retry on error. */
 export function WeekModule({ enabled }: { enabled: boolean }) {
   const q = useWeeks(enabled);
-  const [picked, setPicked] = useState(11);
-  // Task 5 opens the goal sheet from this state (data-goal-open).
+  // The picked week by its Monday, so a refetch that shifts the 12 weeks keeps the pick on the same week.
+  const [pickedStart, setPickedStart] = useState<string | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
   const band = 'border-t-8 border-tile px-4 pt-4 pb-4';
 
-  if (q.isError) {
+  if (q.isError && !q.data) {
     return (
       <section data-week-module aria-label="This week" className={band}>
         <div role="alert" data-week-error className="flex flex-wrap items-center gap-x-2">
@@ -215,7 +216,8 @@ export function WeekModule({ enabled }: { enabled: boolean }) {
 
   const data = q.data;
   const last = data.weeks.length - 1;
-  const shown = Math.min(picked, last);
+  const found = pickedStart === null ? -1 : data.weeks.findIndex((w) => w.weekStart === pickedStart);
+  const shown = found === -1 ? last : found;
   const past = shown !== last;
   const week = data.weeks[shown]!;
   const hero = heroLine(week, data.streak, past);
@@ -228,7 +230,7 @@ export function WeekModule({ enabled }: { enabled: boolean }) {
           <p className="text-[13px] text-fg-muted">{rangeLabel(week.weekStart)}</p>
         </div>
         {past ? (
-          <button type="button" data-week-back onClick={() => setPicked(last)} className={`${textButton} -mt-3 -mr-2 shrink-0 whitespace-nowrap`}>
+          <button type="button" data-week-back onClick={() => setPickedStart(null)} className={`${textButton} -mt-3 -mr-2 shrink-0 whitespace-nowrap`}>
             Back to this week
           </button>
         ) : (
@@ -248,7 +250,8 @@ export function WeekModule({ enabled }: { enabled: boolean }) {
 
       <DayStrip week={week} />
       <Stats week={week} before={data.weeks[shown - 1]} picked={past} />
-      <Chart data={data} picked={shown} onPick={setPicked} />
+      <Chart data={data} picked={shown} onPick={(i) => setPickedStart(data.weeks[i]!.weekStart)} />
+      {goalOpen && <GoalSheet weeks={data} onClose={() => setGoalOpen(false)} />}
     </section>
   );
 }

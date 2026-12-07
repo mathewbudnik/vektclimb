@@ -1,6 +1,6 @@
 import type { Week } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { delta, heroLine, rangeLabel, sheetHint, streakRun, weekOfLabel } from './weekCopy';
+import { delta, heroLine, nextMondayLabel, rangeLabel, sheetHint, streakRun, weekOfLabel } from './weekCopy';
 
 const wk = (over: Partial<Week> = {}): Week => ({
   weekStart: '2025-12-01',
@@ -57,7 +57,7 @@ describe('delta', () => {
 describe('sheetHint', () => {
   const weeks = twelve([1, 3, 2, 0, 3, 3, 4, 3, 3, 4, 3, 2]);
   it('counts weeks at or above n', () => expect(sheetHint(weeks, 3)).toBe('You climbed 3 or more times in 8 of the last 12 weeks.'));
-  it('says "1 time" for n = 1', () => expect(sheetHint(weeks, 1)).toBe('You climbed 1 time or more in 11 of the last 12 weeks.'));
+  it('says "at least once" for n = 1', () => expect(sheetHint(weeks, 1)).toBe('You climbed at least once in 11 of the last 12 weeks.'));
 });
 
 describe('streakRun', () => {
@@ -71,4 +71,8 @@ describe('streakRun', () => {
   });
   it('is null with no streak', () => expect(streakRun(twelve(Array(12).fill(0)), 0)).toBeNull());
   it('clamps a streak longer than the chart', () => expect(streakRun(twelve(Array(12).fill(3)), 30)).toEqual([0, 11]));
+});
+
+describe('nextMondayLabel', () => {
+  it('names the Monday after the week', () => expect(nextMondayLabel('2026-12-01')).toBe('Monday 8 Dec'));
 });
