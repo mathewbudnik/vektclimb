@@ -46,10 +46,9 @@ Territory is the game and capturing a wall is the hook, but a take today is one 
 - On the map, under the view switch, a pill row reads "Crown Sam · 9" on the left and "You 4 · 5 sends to it" on the right, for signed-in climbers.
 - **The crown holder** is whoever holds the most walls in the gym's live layers. Characters never count.
   - The spec breaks ties by whoever got there first, but the client can't see take times. *(Claude's call: a tie names both, "Crown Sam and Lena · 9", which is true without guessing.)*
-- **Sends to the crown:** the fewest sends that put you strictly above the crown count.
-  - A wall taken from the crown holder adds one to you and takes one from them. A wall taken from anyone else only adds one to you.
-  - Each wall costs `sendsToTake(holderLive, mineLive, perSend)`.
-  - Sort both kinds by cost and try every number k of walls taken from the crown holder. The cheapest k plus the cheapest remaining walls from others is the exact minimum. *(Claude's call: this resolves the spec's "several routes cost the same" question, since any minimum is the same number.)*
+- **Sends to the crown:** the fewest sends that put you strictly above every other real climber.
+  - Each wall costs `sendsToTake(holderLive, mineLive, perSend)`. Taking a wall adds one to you and takes one from its holder.
+  - For each final count m above yours, take from every rival holding m or more the cheapest walls that bring them below m, then fill the rest of the m − mine walls from the cheapest takeable walls left. The minimum over m is exact. *(Claude's call, updated after review: the first version only counted walls taken from the crown holder and could ignore the runner-up. A brute-force check over random gyms covers it.)*
 - **Other states:**
   - You wear the crown: "You wear the crown · Sam is 2 walls behind".
   - Nobody holds a wall yet: "Crown open · 1 send takes a wall".
