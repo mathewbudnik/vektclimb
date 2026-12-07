@@ -117,7 +117,7 @@ describe('bulk tagging', () => {
   });
 
   it('skips a soft-deleted climb as not_found', async () => {
-    f.db.prepare('update setter_climbs set deleted_at = 1 where id = ?').run(slots[0]);
+    f.db.prepare('update setter_climbs set deleted_at = 1 where id = ?').run(slots[0]!);
     const res = await (await tag({ ids: [slots[0], slots[1]], add: ['holds-crimp'] })).json();
     expect(res).toEqual({ changed: [slots[1]], skipped: [{ id: slots[0], reason: 'not_found' }] });
   });
