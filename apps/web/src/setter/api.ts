@@ -1,0 +1,103 @@
+// The setter app's calls to /api/setter and the queries the screens share.
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  SetterClimbSchema,
+  SetterGymSchema,
+  SetterMeSchema,
+  SetterWallSchema,
+  type ClimbEdit,
+  type SetterClimb,
+  type SetterGym,
+  type SetterMe,
+  type SetterWall,
+} from '@vekt/shared';
+
+/** An error the API answered with (`{error}`), e.g. `stale` when someone else saved first. */
+export class SetterError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+export async function call<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/setter${path}`, {
+    method,
+    credentials: 'same-origin',
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`);
+  return json as T;
+}
+
+export const KEYS = {
+  me: ['setter', 'me'] as const,
+  gym: (slug: string) => ['setter', 'gym', slug] as const,
+  wall: (id: string, set?: string) => ['setter', 'wall', id, set ?? 'current'] as const,
+  climb: (id: string) => ['setter', 'climb', id] as const,
+};
+
+/** null when signed out. */
+export function useSetterMe() {
+  return useQuery({
+    queryKey: KEYS.me,
+    queryFn: async (): Promise<SetterMe | null> => {
+      try {
+        return SetterMeSchema.parse(await call('GET', '/me'));
+      } catch (e) {
+        if (e instanceof SetterError && e.status === 401) return null;
+        throw e;
+      }
+    },
+    retry: false,
+  });
+}
+
+export const useSetterGym = (slug: string) =>
+  useQuery({ queryKey: KEYS.gym(slug), queryFn: async (): Promise<SetterGym> => SetterGymSchema.parse(await call('GET', `/gyms/${slug}`)), retry: false });
+
+export const useSetterWall = (id: string, set?: string) =>
+  useQuery({
+    queryKey: KEYS.wall(id, set),
+    queryFn: async (): Promise<SetterWall> => SetterWallSchema.parse(await call('GET', `/walls/${id}${set ? `?set=${set}` : ''}`)),
+    enabled: id !== '',
+    retry: false,
+  });
+
+export const useSetterClimb = (id: string) =>
+  useQuery({ queryKey: KEYS.climb(id), queryFn: async (): Promise<SetterClimb> => SetterClimbSchema.parse(await call('GET', `/climbs/${id}`)), retry: false });
+
+export const saveClimb = async (id: string, edit: ClimbEdit) => SetterClimbSchema.parse(await call('PUT', `/climbs/${id}`, edit));
+
+/** Refreshes every setter query: after a write, the gym, wall and climb views all reload. */
+export function useRefreshSetter() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['setter'] });
+}
+
+export const editOf = (c: SetterClimb): ClimbEdit => ({
+  version: c.version,
+  colorId: c.colorId,
+  grade: c.grade,
+  status: c.status,
+  setterIds: c.setterIds,
+  tags: c.tags,
+  risk: c.risk,
+  intensity: c.intensity,
+  complexity: c.complexity,
+  notes: c.notes,
+  name: c.name,
+  gem: c.gem,
+  benchmark: c.benchmark,
+  points: c.points,
+  pin: c.pin,
+  dateSet: c.dateSet,
+});
+
+/** "12 Nov 2026" in the viewer's time zone. */
+export const day = (ms: number | null) =>
+  ms == null ? '' : new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

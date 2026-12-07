@@ -17,6 +17,7 @@ import type { MapView } from './map/print';
 import { logFromSearch } from './map/wallParam';
 import { MapScreen } from './screens/Map';
 import { useMe } from './session';
+import { isSetterPath, setterRoutes } from './setter/routes';
 import { PALETTE } from './styles/palette';
 
 // The map is the landing screen and ships in the main chunk; every other screen is its own chunk.
@@ -115,7 +116,7 @@ function Shell() {
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
-    if (atMount === '/tv' || atMount.startsWith('/tv/')) return;
+    if (atMount === '/tv' || atMount.startsWith('/tv/') || isSetterPath(atMount)) return;
     return whenIdle(preloadTabScreens);
   }, []);
   useLayoutEffect(() => {
@@ -123,8 +124,8 @@ function Shell() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTE[theme].bg);
   }, [theme]);
 
-  // The TV is a bare wall display: no tab bar, no log queue.
-  if (pathname === '/tv' || pathname.startsWith('/tv/')) {
+  // The TV is a bare wall display, and the setter app has its own frame: neither gets the tab bar, log queue or gates.
+  if (pathname === '/tv' || pathname.startsWith('/tv/') || isSetterPath(pathname)) {
     return (
       <MotionConfig reducedMotion="user">
         <DitherDefs />
@@ -228,6 +229,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/terms', component: TermsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/agree', component: AgreeScreen }),
+  ...setterRoutes(rootRoute),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' });

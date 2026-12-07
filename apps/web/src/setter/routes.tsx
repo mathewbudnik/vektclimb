@@ -1,0 +1,26 @@
+// The setter app's routes, under /setter. The router adds them beside the climber screens; each screen is its own chunk.
+import { createRoute, lazyRouteComponent, type AnyRoute } from '@tanstack/react-router';
+
+const SetterHome = lazyRouteComponent(() => import('./SignIn'), 'SetterHome');
+const GymScreen = lazyRouteComponent(() => import('./GymScreen'), 'GymScreen');
+const WallScreen = lazyRouteComponent(() => import('./WallScreen'), 'WallScreen');
+const ClimbScreen = lazyRouteComponent(() => import('./ClimbScreen'), 'ClimbScreen');
+const UsersScreen = lazyRouteComponent(() => import('./UsersScreen'), 'UsersScreen');
+const ColorsScreen = lazyRouteComponent(() => import('./ColorsScreen'), 'ColorsScreen');
+
+export const isSetterPath = (pathname: string) => pathname === '/setter' || pathname.startsWith('/setter/');
+
+export const setterRoutes = <R extends AnyRoute>(root: R) => [
+  createRoute({ getParentRoute: () => root, path: '/setter', component: SetterHome }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym', component: GymScreen }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/wall/$wall',
+    component: WallScreen,
+    // `?set=` shows a pending or past set instead of the current one.
+    validateSearch: (search: Record<string, unknown>): { set?: string } => (typeof search.set === 'string' && search.set ? { set: search.set } : {}),
+  }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/climb/$climb', component: ClimbScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/users', component: UsersScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/colors', component: ColorsScreen }),
+];
