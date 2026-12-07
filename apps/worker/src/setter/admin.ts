@@ -34,6 +34,11 @@ export const adminRoutes = new Hono<{ Bindings: Env }>();
 /** The name the setter app shows for a wall: its label, else the climber name for its stored name. */
 export const shownName = (slug: string, name: string, label: string | null): string => label ?? pieceName(slug as GymSlug, name);
 
+// For the setter reads, over `walls w`: the name to send (the label, else the stored name, which callers still pass through
+// pieceName as before; a label isn't a Plastic zone name, so pieceName leaves it alone), and "the wall isn't retired".
+export const WALL_NAME_SQL = 'coalesce((SELECT sw_l.label FROM setter_walls sw_l WHERE sw_l.wall_id = w.id), w.name)';
+export const NOT_RETIRED_SQL = 'NOT EXISTS (SELECT 1 FROM setter_walls sw_r WHERE sw_r.wall_id = w.id AND sw_r.retired_at IS NOT NULL)';
+
 /** Each wall of a gym with its label and retirement, by wall id (walls with no setter_walls row are absent). */
 export async function wallAdminFacts(db: D1Database, gymId: string): Promise<Map<string, { label: string | null; retiredAt: number | null }>> {
   const { results } = await db
@@ -179,6 +184,8 @@ adminRoutes.put('/walls/:id/label', async (c) => {
   const { label } = await body(c, WallLabelSchema);
   // A label that only repeats the usual name is no label.
   const keep = label && label !== pieceName(w.slug as GymSlug, w.name) ? label : null;
+  // A Plastic zone name ("Zone 16") would show as that zone's piece name everywhere, so it can't be a label.
+  if (keep && pieceName(w.slug as GymSlug, keep) !== keep) return fail(c, 409, 'zone_name');
   await upsertWall(c.env.DB, w.id, 'label', keep).run();
   return c.json({ ok: true, label: keep });
 });

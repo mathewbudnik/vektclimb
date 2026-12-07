@@ -32,6 +32,7 @@ const message = (e: unknown): string => {
   if (code === 'in_use') return 'Something in the game still points at this wall, so it can’t be deleted. Retire it instead.';
   if (code === 'not_run_by_vekt') return 'This gym is still run in Plastic. Take it over first.';
   if (code === 'invalid') return 'Names are 1 to 40 characters.';
+  if (code === 'zone_name') return 'That is another wall’s Plastic zone name. Pick a different name.';
   return 'That didn’t go through. Try again.';
 };
 

@@ -56,7 +56,7 @@ wallRoutes.get('/walls/:id', async (c) => {
   }
 
   const { results: sets } = await db
-    .prepare(`SELECT ${SET_COLS} FROM setter_sets WHERE wall_id = ? ORDER BY set_date DESC, created_at DESC`)
+    .prepare(`SELECT ${SET_COLS} FROM setter_sets WHERE wall_id = ? AND deleted_at IS NULL ORDER BY set_date DESC, created_at DESC`)
     .bind(w.id)
     .all<SetRow>();
   const viewing = c.req.query('set');

@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import type { Assignment } from '@vekt/shared';
 import type { Env } from '../index';
 import { gymOf, requireStaff } from './access';
+import { WALL_NAME_SQL } from './admin';
 import { loadSet, SET_COLS, type SetRow } from './dto';
 
 export const assignmentRoutes = new Hono<{ Bindings: Env }>();
@@ -15,8 +16,8 @@ export const localDay = (ms: number, timeZone: string) =>
 async function gymSets(db: D1Database, gymId: string) {
   const { results } = await db
     .prepare(
-      `SELECT ${SET_COLS.split(',').map((col) => `s.${col.trim()}`).join(', ')}, w.name AS wall_name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
-       WHERE s.gym_id = ? ORDER BY s.set_date DESC, w.display_order`,
+      `SELECT ${SET_COLS.split(',').map((col) => `s.${col.trim()}`).join(', ')}, ${WALL_NAME_SQL} AS wall_name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
+       WHERE s.gym_id = ? AND s.deleted_at IS NULL ORDER BY s.set_date DESC, w.display_order`,
     )
     .bind(gymId)
     .all<SetRow & { wall_name: string }>();
