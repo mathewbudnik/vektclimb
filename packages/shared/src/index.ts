@@ -18,3 +18,4 @@ export * from './setterChecks';
 export * from './setterTargets';
 export * from './setterMedia';
 export * from './setterAdmin';
+export * from './setterRopes';
