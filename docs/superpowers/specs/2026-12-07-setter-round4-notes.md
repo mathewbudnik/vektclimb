@@ -65,4 +65,5 @@ A running list of what the owner says while picking the app apart. Problems and 
 
 - ~~Pairs or two tallies?~~ Pairs (see 7).
 - Are the 4-boulder areas fixed places on each wall, or divided fresh each reset? (Working assumption: the app divides each wall evenly from the plan, and places dots evenly inside each area.)
-- Front and back of one structure: is an orange V5 on the front of Geo and another on the back a problem even when they are far apart along the wall?
+- ~~Front and back of one structure?~~ "Yes, front and back is still a problem, just less of a priority." So two levels: the same colour and grade close together (fewer than about 15 boulders apart) is the main warning; the same pair elsewhere on one structure, front and back included, is a quieter note.
+- Plastic has seven climb statuses and only four names are known (Not set, Complete, Checked off, Cut short). What are the other three, and which does the crew use?
