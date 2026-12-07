@@ -25,8 +25,8 @@ The owner then widened the round: build the whole setting tool, with the feature
 - **Slot**: one planned climb, a colour and a grade. A `setter_climbs` row with status "Not set".
 - **Pool**: a planned set's slots that nobody has taken yet. This is the whiteboard.
 - **Stretch**: one setter's run of boulders on a wall, four by default, set left to right. The crew calls this a "zone"; this doc doesn't, because Plastic's zones are walls.
-- **Hand**: all the slots one setter holds on one setting day, across walls.
-- **Setting day**: every pending set at a gym that shares a set date.
+- **Hand**: the slots a setter holds in one stretch. A setter with two stretches has two hands, and each is checked on its own.
+- **Setting day**: every set at a gym that shares a set date, pending or already published. A wall stays on the day's board after it goes live.
 
 ## Goals
 
@@ -40,7 +40,7 @@ A setter on a phone, at a gym run in VEKT, can:
 6. **Finish a climb at the wall** from one sheet: tap its spot, tap style chips, done. Tag many climbs at once.
 7. Set **spread targets** for the gym and for a wall, and see where a plan misses them.
 8. Head setters: a **calendar** of resets weeks ahead, setters' days off, and a **task list** (strip, wash, inspect).
-9. Head setters: **reports** on what each setter set, the gym's spread and styles, and how climbers graded and rated each climb.
+9. Head setters: **reports** on what each setter set, the gym's spread and styles, and how climbers sent, tried and graded each climb.
 
 Then an **audit**: agents compare the built app, feature by feature, against the Plastic audit and the research doc, and write down what's still missing.
 
@@ -99,8 +99,8 @@ Each warning is `{ kind, slotIds, staffIds, text }`. The thresholds are my calls
 | `same-colour-neighbour` | Two neighbouring climbs have the same colour | Neighbours, below |
 | `family-neighbour` | Two neighbours are both warm or both cool | Neighbours. Neutral is exempt |
 | `clash-neighbour` | Two neighbours are a pair in `setter_color_clashes` | Neighbours |
-| `hand-repeat` | A setter's hand has the same grade twice, or the same colour twice | One hand |
-| `hand-bunched` | A full hand of 4 spans fewer than 4 grades (V0–V3 spans 3; V2/V4/V6/V8 spans 6) | One hand |
+| `hand-repeat` | A hand has the same grade twice, or the same colour twice | One stretch |
+| `hand-bunched` | A full stretch spans fewer grades than it has places (for 4 places: V0–V3 spans 3, so it fires; V2/V4/V6/V8 spans 6) | One stretch |
 | `bad-remainder` | After a pick, the pool on that wall has 2+ slots left and they span fewer than 3 grades | One wall's pool; shown to the picker before they confirm |
 | `style-cluster` | 3+ climbs of one grade share a holds or movement tag | The setting day. Terrain tags don't count: the wall decides those |
 
@@ -114,10 +114,15 @@ As round 1: any staff member of the gym can plan, claim, take, release and finis
 
 ### Worker API (added under `/api/setter`)
 
-- `GET /gyms/:slug/due`: walls with current set date, age in days, rotation weeks, days over or left, pending set date if any; plus the gym's turnover line (share of walls inside rotation).
+- `GET /gyms/:slug/due`: walls with current set date, age in days, rotation weeks, days over or left, pending set date if any; plus how many walls are over. `rotation_weeks = 0` means the wall has no rotation: it sits at the bottom of the list and never counts as over. How the gyms' turnover quota is measured isn't known yet (owner: later), so no quota number is shown.
 - `PUT /walls/:id/settings` (admin): rotation weeks, stretch size, grade targets.
 - `GET /gyms/:slug/day?date=`: the setting day. For each pending set on that date: wall, structure, stretches with holder, slots (pool and placed), and for the gym: staff, hands, warnings, a `rev` number. `?rev=` returns 204 when nothing changed.
-- `POST /gyms/:slug/day`: plan a day: `{date, walls: [{wallId, distribution}]}` creates one pending set per wall through round 1's set creation. Returns the plan's warnings.
+- `PUT /gyms/:slug/day/:date`: save the plan: `{walls: [{wallId, distribution}]}`. It is the whole day, so the same call creates and edits. Per wall:
+  - no pending set: one is created through round 1's set creation;
+  - a pending set on this date: counts going up add pool slots; counts going down remove unclaimed pool slots of that colour and grade, and the save is refused, naming the holders, if that would need a taken slot;
+  - a pending set on another date (from round 1's Reset screen or an earlier plan): it moves to this date and is then treated as above;
+  - a wall left out of the list that has a pending set on this date: the set is deleted if none of its slots is taken, else the save is refused, naming the holders.
+  The save is all-or-nothing across walls. Returns the plan's warnings. Fill-ins on a wall that stays up keep round 1's flow and aren't part of a day.
 - `POST /gyms/:slug/day/check`: the warnings for a distribution without saving (the plan screen calls it as numbers change; the checks also run in the browser, this is the authority for live climbs on other walls).
 - `POST /sets/:id/stretches/:n/claim`, `.../release`.
 - `POST /climbs/:id/take` `{stretch, pos, tag?}`: only if the slot is unclaimed, the stretch is the caller's, and the place is empty. `POST /climbs/:id/release`. `POST /climbs/:id/move` `{pos}` inside the caller's stretch.
@@ -125,6 +130,22 @@ As round 1: any staff member of the gym can plan, claim, take, release and finis
 - `PUT /gyms/:slug/targets`, `PUT /colors/:id` gains `family`, `GET/POST/DELETE /gyms/:slug/clashes` (admin).
 - `GET/POST/PUT /gyms/:slug/tasks`, `GET/PUT /gyms/:slug/days-off`, `GET /gyms/:slug/calendar?from=&to=`.
 - `GET /gyms/:slug/reports/setters?from=&to=`, `/reports/spread`, `/reports/climbs`.
+
+A setter may hold more than one stretch (a second round of four once the first is done); nothing limits it.
+
+An owner account (`OWNER_EMAILS`) with no staff row gets one, as admin, the first time it opens a gym in the setter app, so claims always key on a `setter_staff.id`.
+
+**Round 1 routes and claims.** In a pending set:
+- A slot's colour and grade change only through the plan. `PUT /climbs/:id` refuses a different colour or grade there.
+- Only the holder or an admin may edit, strip or delete a taken slot. Pool slots are removed through the plan.
+- `claimed_by` is the truth. The holder is always in `setter_ids_json`; the editor can add co-setters but can't remove the holder.
+- Release puts the slot back in the pool as it was planned: holder and co-setters, stretch, place, style tags, spot and status are cleared.
+Climbs in a current set keep round 1's rules.
+
+**Publishing.** Round 1's publish puts every climb of the set on the climber map, blank ones too. Round 2 changes two things in `publishSet`:
+- Order and default spots follow wall order: `stretch`, then `pos`, then `created_at` for slots never placed.
+- When the set has slots that are in the pool or not Complete, the publish button asks: "Publish all 12" (round 1's behaviour, for crews who finish details afterwards) or "Publish the 9 finished" (the rest are deleted from the set).
+The board keeps the wall after it's published, marked live.
 
 Claims and takes are single conditional statements (`INSERT ... ON CONFLICT DO NOTHING` for a stretch; `UPDATE ... WHERE id = ? AND claimed_by IS NULL` for a slot) and report `taken` with the holder's name when they change nothing. Stretch count for a set is `ceil(slots / stretch_size)`.
 
@@ -190,7 +211,7 @@ Base: `claude/setter-round1` (PR #31), which isn't merged. Each stage branches f
 
 - **Setters:** per setter in a date range: climbs set, sets worked, grade histogram, style counts, gems.
 - **Spread:** the gym's live climbs by grade against the target, by colour, by style; per wall on tap.
-- **Climbs:** per live climb: sends and tries (VEKT's ascents), the climbers' consensus grade against the setter's ("stiffness"), reactions. Sortable, so sandbags and climbs nobody tries stand out.
+- **Climbs:** per live climb: sends (`ascents`), tries (`climb_tries`), and the climbers' consensus grade against the setter's ("stiffness"). Sortable, so sandbags and climbs nobody tries stand out. VEKT has no rating of a climb; adding one is a climber-side change and goes on the audit's list.
 
 No exports or emailed reports in this round; they go on the audit's list.
 
@@ -212,3 +233,6 @@ Component structure, query keys, exact SQL, the bar chart's drawing, icons, empt
 - The default colour families and the single default clash pair (red/green).
 - The thresholds in the checks table.
 - Any setter can plan a day and release only their own claims; admins can release anyone's.
+- A setter can hold more than one stretch, and the hand checks run per stretch.
+- Publishing a wall with unfinished slots asks "all" or "finished only".
+- No turnover-quota number until you say how Momentum measures it; walls can be marked "no rotation".
