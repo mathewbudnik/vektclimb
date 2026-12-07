@@ -142,6 +142,19 @@ From [B], with what VEKT holds today beside it.
 |---|---|---|---|
 | Data export | CSV / Excel exports of setting data (Enterprise "Data Export"); comments CSV; report PDF and JPEG. | [U][K] | **Part.** VEKT has a climber's own JSON export (`/api/me/export`), nothing for gyms. |
 
+## Weakness: Plastic on a phone
+
+The owner, 2026-12-06: Plastic isn't an app on the App Store, and on a phone it's "this kind of terrible browser thing". Setters use it at the wall, often one-handed.
+
+- **Browser only.** Plastic is a web app at `set.plastick.rocks`. There's no Plastic app in the App Store; Kaya is the climbers' app only. [owner]
+- **Built desktop-first, shrunk down.** Kaya's page calls it "mobile-responsive" [K], but the code has three layout widths (phone, tablet from 600 px, desktop from 770 px) and some actions refuse to work on a phone: "Download Requires Desktop View". [U]
+- **No app features.** A website can't do what an installed app does: no offline use on a wall with bad signal, no camera shortcut for set photos, no home-screen icon, no push to setters. [owner][U]
+
+What this means for VEKT:
+
+- **Design the setter tool for the phone first.** The 390 px layout is the main design and desktop comes second. Every step of the demo (pick a wall, create a climb, place it, publish, strip) has to work with one thumb.
+- **Ship it through the App Store.** VEKT already has a Capacitor iOS shell (PR #25, `docs/superpowers/specs/2026-12-06-ios-app-store-design.md`), so the setter tool reuses that approach. The Stage 2 spec decides whether it ships as its own App Store app or as a setter mode inside the VEKT app, gives a recommendation, and lets the owner pick.
+
 ## What VEKT already does that Plastic doesn't
 
 - A real map climbers use: iso walls, traced pads, wall parts, per-climb pins on the floor.
@@ -167,6 +180,8 @@ From `apps/worker/src/sync/apply.ts` and `plan.ts`:
 | 3. Create a climb with grade, colour, position and setter | Climb columns for setter(s), status and created-by; a gym colour list (circuits); a write route; a wall view to tap a position on. |
 | 4. Publish it; it shows on the climber map in place of Plastic | A draft vs live state on the climb (or a pending set), the per-gym source switch above, and the map reading VEKT-fed gyms the same way it reads synced ones. |
 | 5. Strip or retire climbs | A strip action that sets `removed_at`, and a full reset that ends the set through `endSetAndBank` so territory banks the same way it does after a Plastic reset. |
+
+All five steps are designed at 390 px first and run inside the Capacitor shell as well as the browser.
 
 None of these block later work on the owner's complaints: the role table, circuits, set states and setter columns are the same pieces planning, targets and reports need.
 
