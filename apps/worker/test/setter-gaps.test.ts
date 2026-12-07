@@ -170,3 +170,13 @@ describe('GET /walls/:id rev', () => {
     await step('a climb stripped');
   });
 });
+
+describe('wall rev and past sets', () => {
+  it('changes when a past set is renamed', async () => {
+    const first = await (await reset(true)).json();
+    await reset(true); // the first goes past
+    const rev = (await (await f.call('GET', `${API}/walls/w1`, undefined, cookie)).json()).rev;
+    await f.call('PUT', `${API}/sets/${first.id}`, { name: 'Old name', notes: null }, cookie);
+    expect((await (await f.call('GET', `${API}/walls/w1`, undefined, cookie)).json()).rev).not.toBe(rev);
+  });
+});

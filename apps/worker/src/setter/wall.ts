@@ -74,7 +74,8 @@ wallRoutes.get('/walls/:id', async (c) => {
         .bind(...watched.map((s) => s.id))
         .first<{ n: number; v: number; u: number }>()
     : null;
-  const rev = [agg?.n ?? 0, agg?.v ?? 0, agg?.u ?? 0, stampOf(watched.map((s) => [s.id, s.status, s.name, s.notes, s.set_date, s.live_set_id]))].join('-');
+  const past = sets.filter((s) => s.status === 'past').map((s) => [s.id, s.name]); // renaming a past set refreshes the screen too
+  const rev = [agg?.n ?? 0, agg?.v ?? 0, agg?.u ?? 0, stampOf([watched.map((s) => [s.id, s.status, s.name, s.notes, s.set_date, s.live_set_id]), past])].join('-');
   if (c.req.query('rev') === rev) return c.body(null, 204);
 
   // The wall's 3D pieces (the Arch's blocks and ribs), as the climber map draws them; most walls have none.

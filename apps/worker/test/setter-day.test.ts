@@ -486,3 +486,17 @@ describe('a slot taken between the read and the write', () => {
     expect(left).toEqual([taken!.id, stripped!.id, deleted!.id].sort());
   });
 });
+
+describe('rev and a set moved or renamed', () => {
+  it('moving a pending set to another date changes the day rev for both dates; a rename changes it too', async () => {
+    const next = '2026-11-25';
+    const made = await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Move me', setDate: Date.UTC(2026, 10, 25, 18), distribution: [{ colorId: orange, counts: { '5': 1 } }], setNow: false }, cookie)).json();
+    const [a, b] = [(await get(DATE)).rev, (await get(next)).rev];
+    expect((await f.call('PUT', `/api/setter/sets/${made.id}`, { name: 'Move me', notes: null, setDate: DATE }, cookie)).status).toBe(200);
+    const [a2, b2] = [(await get(DATE)).rev, (await get(next)).rev];
+    expect(a2).not.toBe(a);
+    expect(b2).not.toBe(b);
+    await f.call('PUT', `/api/setter/sets/${made.id}`, { name: 'Renamed', notes: null }, cookie);
+    expect((await get(DATE)).rev).not.toBe(a2);
+  });
+});

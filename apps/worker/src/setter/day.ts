@@ -31,7 +31,7 @@ export function noonOn(date: string, timeZone: string): number {
 }
 
 type WallRow = { id: string; name: string };
-type SetRow = { id: string; wall_id: string; set_date: number; status: 'pending' | 'current' };
+type SetRow = { id: string; wall_id: string; set_date: number; status: 'pending' | 'current'; name: string; notes: string | null };
 type ClimbOfSet = ClimbRow & { updated_at: number };
 type StretchRow = { set_id: string; n: number; staff_id: string; claimed_at: number };
 
@@ -40,7 +40,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   const slug = gym.slug as GymSlug;
   const { results: walls } = await db.prepare('SELECT id, name FROM walls WHERE gym_id = ? ORDER BY display_order, name').bind(gym.id).all<WallRow>();
   const { results: sets } = await db
-    .prepare("SELECT id, wall_id, set_date, status FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current') ORDER BY created_at")
+    .prepare("SELECT id, wall_id, set_date, status, name, notes FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current') ORDER BY created_at")
     .bind(gym.id)
     .all<SetRow>();
   const { results: climbs } = await db
@@ -82,6 +82,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   let stretchCount = 0;
   let claimTimes = 0;
   const heldBy = new Set<string>();
+  const setFacts: (string | null)[][] = []; // which set is on this date and which is elsewhere, per wall, with name, notes and status: a move or rename changes no climb
   const liveSeen: (string | number | null)[][] = []; // live climbs on walls with nothing on this date: the duplicate check reads their colour and grade
   const day: SetterDay['walls'] = walls.map((w, i) => {
     const own = sets.filter((s) => s.wall_id === w.id);
@@ -92,6 +93,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     const setClimbs = set ? climbs.filter((c) => c.set_id === set.id) : [];
     const setStretches = set ? stretchRows.filter((r) => r.set_id === set.id) : [];
     // the wall's pending set on another date is read too (a save moves and resizes it), so its climbs count towards the rev
+    setFacts.push([w.id, ...[set, other].flatMap((x) => (x ? [x.id, x.name, x.notes, x.status] : [null, null, null, null]))]);
     const otherClimbs = other ? climbs.filter((c) => c.set_id === other.id) : [];
     for (const c of [...setClimbs, ...otherClimbs]) {
       climbCount += 1;
@@ -133,7 +135,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen, setFacts])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
