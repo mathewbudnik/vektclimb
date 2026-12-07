@@ -87,6 +87,9 @@ export const SetterClimbSchema = z.object({
   live: z.boolean(),
   stripped: z.boolean(),
   version: z.number(),
+  claimedBy: z.string().nullable(), // the holder's staff id; null in the pool
+  stretch: z.number().nullable(),
+  pos: z.number().nullable(),
 });
 export type SetterClimb = z.infer<typeof SetterClimbSchema>;
 
@@ -224,7 +227,8 @@ export type DayPlan = z.infer<typeof DayPlanSchema>;
 /** One setting day: every wall of the gym with its set on this date (if any), the colours, clashes and the day's warnings. */
 export const SetterDaySchema = z.object({
   date: z.string(), // YYYY-MM-DD in the gym's zone
-  rev: z.number(), // newest updated_at among the day's climbs, 0 when none
+  rev: z.number(), // changes whenever a claim, take, release, move, style change or delete touches the day
+  me: z.string(), // the caller's staff id
   walls: z.array(
     z.object({
       id: z.string(),
@@ -232,6 +236,7 @@ export const SetterDaySchema = z.object({
       structure: z.string(),
       wallOrder: z.number(),
       stretchSize: z.number(),
+      stretches: z.array(z.object({ n: z.number(), staffId: z.string().nullable() })), // ceil(slots / stretchSize) of them; staffId null when open
       set: z.object({ id: z.string(), status: z.enum(['pending', 'current']), climbs: z.array(SetterClimbSchema) }).nullable(), // this date's set
       otherPending: z.object({ setDate: z.number(), climbs: z.array(SetterClimbSchema) }).nullable(), // a pending set on another date: saving moves it to this day
       live: z.array(z.object({ id: z.string(), colorId: z.string().nullable(), grade: z.number().nullable() })), // current climbs, not stripped
@@ -240,6 +245,12 @@ export const SetterDaySchema = z.object({
   colors: z.array(SetterColorSchema),
   clashes: z.array(z.tuple([z.string(), z.string()])),
   staff: z.array(SetterStaffSchema),
+  names: z.record(z.string(), z.string()), // staff id to name: everyone in `staff` plus removed staff who still hold something
   warnings: z.array(WarningSchema),
 });
 export type SetterDay = z.infer<typeof SetterDaySchema>;
+
+export const TakeSchema = z.object({ stretch: z.number().int().min(0), pos: z.number().int().min(0), tag: Tag.nullable().default(null) });
+export type Take = z.infer<typeof TakeSchema>;
+export const MoveSchema = z.object({ pos: z.number().int().min(0) });
+export const ClimbStyleSchema = z.object({ tag: Tag.nullable() });

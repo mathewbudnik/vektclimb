@@ -2,6 +2,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../index';
 import { assignmentRoutes } from './assignment';
+import { claimRoutes } from './claims';
 import { climbRoutes } from './climbs';
 import { colorRoutes } from './colors';
 import { dayRoutes } from './day';
@@ -24,3 +25,4 @@ setterRoutes.route('/', stripRoutes);
 setterRoutes.route('/', assignmentRoutes);
 setterRoutes.route('/', dueRoutes);
 setterRoutes.route('/', dayRoutes);
+setterRoutes.route('/', claimRoutes);

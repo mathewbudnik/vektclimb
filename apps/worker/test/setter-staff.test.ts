@@ -37,7 +37,9 @@ describe('staff', () => {
     const me = await (await f.call('GET', '/api/setter/me', undefined, s.cookie)).json();
     expect(me.gyms).toEqual([{ slug: 'sst', name: 'SST', role: 'setter' }]);
     const list = await (await f.call('GET', '/api/setter/gyms/sst/staff', undefined, s.cookie)).json();
-    expect(list).toEqual([expect.objectContaining({ email: s.email.toLowerCase(), name: 'Sam', role: 'setter', joined: true })]);
+    // the owner has a row of their own now (claims key on a staff id)
+    expect(list).toEqual(expect.arrayContaining([expect.objectContaining({ email: s.email.toLowerCase(), name: 'Sam', role: 'setter', joined: true }), expect.objectContaining({ name: 'owner', role: 'admin' })]));
+    expect(list).toHaveLength(2);
   });
 
   it('a setter cannot add staff', async () => {
@@ -67,7 +69,7 @@ describe('staff', () => {
     const o = await owner(f);
     await f.call('POST', '/api/setter/gyms/sst/staff', { email: 'a@example.com', name: 'A', role: 'setter' }, o.cookie);
     await f.call('POST', '/api/setter/gyms/sst/staff', { email: 'a@example.com', name: 'A', role: 'admin' }, o.cookie);
-    const list = (await (await f.call('GET', '/api/setter/gyms/sst/staff', undefined, o.cookie)).json()) as { role: string }[];
-    expect(list).toEqual([expect.objectContaining({ role: 'admin', joined: false })]);
+    const list = (await (await f.call('GET', '/api/setter/gyms/sst/staff', undefined, o.cookie)).json()) as { email: string; role: string }[];
+    expect(list.filter((r) => r.email === 'a@example.com')).toEqual([expect.objectContaining({ role: 'admin', joined: false })]);
   });
 });

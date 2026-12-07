@@ -6,7 +6,7 @@ import { getAuth, ownerEmails } from '../auth';
 import type { Env } from '../index';
 
 export type C = Context<{ Bindings: Env }>;
-export type Staff = { userId: string; email: string; role: SetterRole; staffId: string | null };
+export type Staff = { userId: string; email: string; role: SetterRole; staffId: string };
 export type GymRef = { id: string; slug: string; name: string; timezone: string };
 
 const fail = (c: C, status: 400 | 401 | 403 | 404 | 409, error: string): never => {
@@ -15,10 +15,10 @@ const fail = (c: C, status: 400 | 401 | 403 | 404 | 409, error: string): never =
 export { fail };
 
 /** The signed-in account's id and lower-cased email; 401 when signed out. */
-export async function sessionEmail(c: C): Promise<{ userId: string; email: string }> {
+export async function sessionEmail(c: C): Promise<{ userId: string; email: string; name: string }> {
   const s = await getAuth(c).api.getSession({ headers: c.req.raw.headers });
   if (!s?.user.email) return fail(c, 401, 'unauthorized');
-  return { userId: s.user.id, email: s.user.email.trim().toLowerCase() };
+  return { userId: s.user.id, email: s.user.email.trim().toLowerCase(), name: s.user.name?.trim() ?? '' };
 }
 
 export async function gymOf(c: C, slug: string): Promise<GymRef> {
@@ -26,18 +26,33 @@ export async function gymOf(c: C, slug: string): Promise<GymRef> {
   return g ?? fail(c, 404, 'gym_not_found');
 }
 
+/** An owner's own staff row at a gym; one that was removed comes back as admin. Safe when two first requests race. */
+async function addOwnerRow(c: C, gymId: string, email: string, name: string, userId: string): Promise<string> {
+  const db = c.env.DB;
+  await db
+    .prepare(
+      `INSERT INTO setter_staff (id, gym_id, email, user_id, name, role, added_at) VALUES (?, ?, ?, ?, ?, 'admin', ?)
+       ON CONFLICT (gym_id, email) DO UPDATE SET removed_at = NULL, role = 'admin'`,
+    )
+    .bind(crypto.randomUUID(), gymId, email, userId, name || email.split('@')[0]!, Date.now())
+    .run();
+  const row = await db.prepare('SELECT id FROM setter_staff WHERE gym_id = ? AND email = ?').bind(gymId, email).first<{ id: string }>();
+  return row!.id;
+}
+
 /**
  * The caller's role at the gym: 401 signed out, 403 `not_staff` when not on the team, 403 `admin_only` when `need` is
- * 'admin' and they are a setter. The staff row learns its user id on the first request that matches its email.
+ * 'admin' and they are a setter. The staff row learns its user id on the first request that matches its email. An owner
+ * with no row at the gym gets one (admin), so claims always key on a setter_staff id.
  */
 export async function requireStaff(c: C, gymId: string, need?: 'admin'): Promise<Staff> {
-  const { userId, email } = await sessionEmail(c);
+  const { userId, email, name } = await sessionEmail(c);
   const row = await c.env.DB
     .prepare('SELECT id, role, user_id FROM setter_staff WHERE gym_id = ? AND email = ? AND removed_at IS NULL')
     .bind(gymId, email)
     .first<{ id: string; role: SetterRole; user_id: string | null }>();
   let staff: Staff;
-  if (ownerEmails(c.env).has(email)) staff = { userId, email, role: 'admin', staffId: row?.id ?? null };
+  if (ownerEmails(c.env).has(email)) staff = { userId, email, role: 'admin', staffId: row?.id ?? (await addOwnerRow(c, gymId, email, name, userId)) };
   else if (row) staff = { userId, email, role: row.role, staffId: row.id };
   else return fail(c, 403, 'not_staff');
   if (row && row.user_id !== userId) await c.env.DB.prepare('UPDATE setter_staff SET user_id = ? WHERE id = ?').bind(userId, row.id).run();

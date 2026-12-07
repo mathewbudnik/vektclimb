@@ -36,9 +36,10 @@ export function noonOn(date: string, timeZone: string): number {
 type WallRow = { id: string; name: string };
 type SetRow = { id: string; wall_id: string; set_date: number; status: 'pending' | 'current' };
 type ClimbOfSet = ClimbRow & { updated_at: number };
+type StretchRow = { set_id: string; n: number; staff_id: string; claimed_at: number };
 
 /** The setting day for `date`: see SetterDaySchema. */
-export async function loadDay(db: D1Database, gym: GymRef, date: string): Promise<SetterDay> {
+export async function loadDay(db: D1Database, gym: GymRef, date: string, me: string): Promise<SetterDay> {
   const slug = gym.slug as GymSlug;
   const { results: walls } = await db.prepare('SELECT id, name FROM walls WHERE gym_id = ? ORDER BY display_order, name').bind(gym.id).all<WallRow>();
   const { results: sets } = await db
@@ -52,12 +53,18 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string): Promis
     )
     .bind(gym.id)
     .all<ClimbOfSet>();
+  const { results: stretchRows } = await db
+    .prepare(`SELECT set_id, n, staff_id, claimed_at FROM setter_stretches WHERE set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status IN ('pending', 'current'))`)
+    .bind(gym.id)
+    .all<StretchRow>();
   const [colors, clashes, staff] = await Promise.all([listColors(db, gym.id), listClashes(db, gym.id), listStaff(db, gym.id)]);
   const stretchSizes = await Promise.all(walls.map(async (w) => (await wallSettings(db, w.id)).stretchSize));
 
   const onDate = (s: SetRow) => localDay(s.set_date, gym.timezone) === date;
-  const dayClimbs = new Set<string>();
+  // rev moves on every write to the day: the newest timestamp, plus counts (a delete) and versions (two writes in one millisecond).
   let rev = 0;
+  let count = 0;
+  const heldBy = new Set<string>();
   const day: SetterDay['walls'] = walls.map((w, i) => {
     const own = sets.filter((s) => s.wall_id === w.id);
     const set = own.find((s) => s.status === 'pending' && onDate(s)) ?? own.find((s) => s.status === 'current' && onDate(s)) ?? null;
@@ -65,28 +72,47 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string): Promis
     const current = own.find((s) => s.status === 'current');
     const structure = structureOf(slug, w.name);
     const setClimbs = set ? climbs.filter((c) => c.set_id === set.id) : [];
+    const setStretches = set ? stretchRows.filter((r) => r.set_id === set.id) : [];
     for (const c of setClimbs) {
-      dayClimbs.add(c.id);
       rev = Math.max(rev, c.updated_at);
+      count += 1 + c.version;
+      if (c.claimed_by) heldBy.add(c.claimed_by);
     }
+    for (const r of setStretches) {
+      rev = Math.max(rev, r.claimed_at);
+      count += 1;
+      heldBy.add(r.staff_id);
+    }
+    const slotCount = setClimbs.filter((c) => c.stripped_at == null).length;
+    const holderOf = new Map(setStretches.map((r) => [r.n, r.staff_id]));
     return {
       id: w.id,
       name: pieceName(slug, w.name),
       structure: structure.name,
       wallOrder: structure.order,
       stretchSize: stretchSizes[i]!,
+      stretches: Array.from({ length: Math.ceil(slotCount / stretchSizes[i]!) }, (_, n) => ({ n, staffId: holderOf.get(n) ?? null })),
       set: set ? { id: set.id, status: set.status, climbs: setClimbs.map(toClimb) } : null,
       otherPending: other ? { setDate: other.set_date, climbs: climbs.filter((c) => c.set_id === other.id && c.stripped_at == null).map(toClimb) } : null,
       live: current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [],
     };
   });
 
-  const out: SetterDay = { date, rev, walls: day, colors, clashes, staff, warnings: [] };
+  const names = Object.fromEntries(staff.map((p) => [p.id, p.name]));
+  const away = [...heldBy].filter((id) => !(id in names));
+  if (away.length) {
+    const { results } = await db
+      .prepare(`SELECT id, name FROM setter_staff WHERE gym_id = ? AND id IN (${away.map(() => '?').join(',')})`)
+      .bind(gym.id, ...away)
+      .all<{ id: string; name: string }>();
+    for (const r of results) names[r.id] = r.name;
+  }
+  const out: SetterDay = { date, rev: rev + count, me, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
     clashes,
-    staffNames: Object.fromEntries(staff.map((p) => [p.id, p.name])),
+    staffNames: names,
     stretchSize: Object.fromEntries(day.map((w) => [w.id, w.stretchSize])),
   });
   return out;
@@ -95,19 +121,21 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string): Promis
 /** The day as check slots: this date's climbs, plus the live climbs of walls with nothing on this date (those stay up). */
 export function daySlots(day: SetterDay): CheckSlot[] {
   return day.walls.flatMap((w): CheckSlot[] => {
-    const base = { wallId: w.id, wallName: w.name, structure: w.structure, wallOrder: w.wallOrder, tags: [], staffId: null, stretch: null, pos: null };
-    if (w.set) return w.set.climbs.filter((c) => !c.stripped).map((c) => ({ ...base, id: c.id, colorId: c.colorId, grade: c.grade, tags: c.tags, live: false }));
-    return w.live.map((c) => ({ ...base, id: c.id, colorId: c.colorId, grade: c.grade, live: true }));
+    const base = { wallId: w.id, wallName: w.name, structure: w.structure, wallOrder: w.wallOrder, tags: [] };
+    if (w.set) return w.set.climbs.filter((c) => !c.stripped).map((c) => ({ ...base, id: c.id, colorId: c.colorId, grade: c.grade, tags: c.tags, staffId: c.claimedBy, stretch: c.stretch, pos: c.pos, live: false }));
+    return w.live.map((c) => ({ ...base, id: c.id, colorId: c.colorId, grade: c.grade, staffId: null, stretch: null, pos: null, live: true }));
   });
 }
 
 dayRoutes.get('/gyms/:slug/day/:date', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const gym = await gymOf(c, c.req.param('slug'));
-  await requireStaff(c, gym.id);
+  const me = await requireStaff(c, gym.id);
   const date = c.req.param('date');
   if (!isDay(date)) return fail(c, 400, 'invalid');
-  return c.json(await loadDay(c.env.DB, gym, date));
+  const day = await loadDay(c.env.DB, gym, date, me.staffId);
+  if (c.req.query('rev') === String(day.rev)) return c.body(null, 204);
+  return c.json(day);
 });
 
 type Pending = { id: string; wall_id: string; set_date: number };
@@ -203,5 +231,5 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
 
   if (holders.length) return c.json({ error: 'slot_taken', holders: [...new Set(holders)] }, 409);
   if (statements.length) await db.batch(statements);
-  return c.json(await loadDay(db, gym, date));
+  return c.json(await loadDay(db, gym, date, me.staffId));
 });
