@@ -345,6 +345,9 @@ describe('session comments', () => {
     const res = await call('GET', '/api/me/export', undefined, a.cookie);
     expect(res.status).toBe(200);
     expect(((await res.json()) as { betaClips: unknown[] }).betaClips).toEqual([]);
+    const b = await player('Bo');
+    const rep = await call('POST', '/api/reports', { targetType: 'clip', targetId: 'clip1', reason: 'other' }, b.cookie);
+    expect(rep.status).toBe(404);
     f.db.exec(`update players set deleted_at = ${NOW - 31 * DAY} where id = '${a.id}'`);
     expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
     expect((f.db.prepare('select count(*) n from players where id = ?').get(a.id) as { n: number }).n).toBe(0);

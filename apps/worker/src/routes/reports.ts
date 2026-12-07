@@ -75,6 +75,8 @@ reportRoutes.post('/', async (c) => {
   const note = parsed.data.note || null;
   const db = c.env.DB;
 
+  // No bucket, no clips (and maybe no beta_clips table yet): nothing to report.
+  if (targetType === 'clip' && !c.env.BETA) return c.json({ error: 'target_not_found' }, 404);
   const target = await ownerOf(db, targetType, targetId);
   if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
   if (target.owner === u.id) return c.json({ error: 'self' }, 400);
