@@ -29,16 +29,18 @@ Registered in `VektBridgeViewController.capacitorDidLoad` with `bridge?.register
 | Method | Does |
 |---|---|
 | `status()` | `{ status: 'unavailable' \| 'notDetermined' \| 'authorized' \| 'denied' }`, from `HKHealthStore.isHealthDataAvailable()` and `authorizationStatus(for: HKObjectType.workoutType())` (share status is readable, unlike read status) |
-| `requestAuthorization()` | `requestAuthorization(toShare: [workoutType], read: [heartRate])`, then answers `status()` |
+| `requestAuthorization()` | `requestAuthorization(toShare: [workoutType], read: [heartRate, workoutType])`, then answers `status()` |
 | `heartRate({ start, end })` | `HKStatisticsQuery` on `.heartRate` with `.discreteAverage` and `.discreteMax` in the window: `{ avg, max }` in bpm (rounded), or `{}` when Health has none. HealthKit hides whether read access was denied, so "none" and "denied" look the same |
 | `saveWorkout({ syncId, version, start, end, brand })` | `HKWorkoutBuilder` (activity `.climbing`, location `.indoor`), metadata `HKMetadataKeyIndoorWorkout: true`, `HKMetadataKeyWorkoutBrandName: brand` (the gym name), `HKMetadataKeySyncIdentifier: syncId`, `HKMetadataKeySyncVersion: version`; `beginCollection(start)`, `endCollection(end)`, `finishWorkout`. Times are ms since epoch |
+| `overlappingWorkouts({ start, end })` | `HKSampleQuery` on workouts, activity `.climbing`, any that overlap the window, from any app: `{ workouts: [{ start, end, syncId? }] }`. Empty when read access is refused |
+| `deleteWorkout({ syncId })` | `deleteObjects` for workouts with that sync id **and** `HKSource.default()` (VEKT's own only; HealthKit never lets an app delete another app's samples) |
 
 Saving again with the same `syncId` and a higher `version` replaces the earlier workout (HealthKit header). That is how a session that grows after it was written gets corrected.
 
 Project files:
 
 - `App.entitlements`: `com.apple.developer.healthkit` true, `com.apple.developer.healthkit.access` empty array (no clinical records).
-- `Info.plist`: `NSHealthUpdateUsageDescription` = "VEKT saves each gym session to Apple Health as a climbing workout. It only does this after you turn it on in Settings." `NSHealthShareUsageDescription` = "VEKT reads your heart rate during a gym session to show it on that session's page. It stays on your phone." 
+- `Info.plist`: `NSHealthUpdateUsageDescription` = "VEKT saves each gym session to Apple Health as a climbing workout. It only does this after you turn it on in Settings." `NSHealthShareUsageDescription` = "VEKT reads your heart rate during a gym session to show it on that session's page, and your climbing workouts so a session your Watch already recorded isn't saved twice. It stays on your phone." 
 - `PrivacyInfo.xcprivacy`: unchanged. Health data never leaves the phone, so it isn't "collected" in Apple's sense. HealthKit isn't a required-reason API.
 - `project.pbxproj`: the new Swift file in the App group and Sources phase. HealthKit links through Swift's module autolinking, so no framework entry is needed.
 
@@ -54,6 +56,8 @@ A VEKT session is derived: one climber, one gym, one gym-local day (`/api/me/ses
 - **Ledger:** on the phone (`@capacitor/preferences`), key `vekt.health`: `{ on, since, written: { [syncId]: { start, end, version } } }`. A session is rewritten only when its window changed; the version goes up by one each time.
 - **Sync id:** `vekt:{userId}:{gym}:{day}`, so two accounts on one phone never replace each other's workouts. `userId` comes from `/api/me`.
 - **Gym name:** from the gym list the app already has, else the slug.
+
+- **Another climbing workout wins (agreed with the Watch session, 2026-12-06):** a climbing workout in Health whose sync id doesn't start with `vekt:` (the VEKT Watch app, Apple's Workout app, any other app) has the real heart rate and energy. Before writing a due session, the sync asks Health for climbing workouts overlapping its window; if one of those exists, VEKT writes nothing and marks the ledger entry `skipped: 'watch'`. On each run it also re-checks its own workouts from the last 48 hours and deletes any that such a workout now overlaps (the Watch workout often syncs after the phone already wrote one).
 
 Turning it off stops writing. Workouts already in Health stay; the climber can delete them in Health. Nothing about Health is sent to the worker: the switch, the ledger and the status live only on the phone.
 
@@ -104,4 +108,7 @@ Apple Health
 4. A seeded 6:13–7:28 PM session at Silver Street was written at once: the ledger holds version 1 with that window, and Health shows a 1 hr 15 min Climbing workout from VEKT (`4-health-workout.png`).
 5. A 142 bpm reading added in Health at 6:35 PM (`5-health-heart-sample.png`) shows on that session page as "142 avg · 142 max bpm" (`6-session-heart-rate.png`).
 
-Not checked: the version-2 rewrite in real HealthKit (unit-tested only), a real Watch's heart rate, and the denied path on a device.
+6. After the build that reads workouts, the sheet asks for Workouts read with the new string (`7-healthkit-sheet-workouts-read.png`).
+7. Dedup: a Climbing workout added by hand in Health for 6:42–7:42 PM (standing in for a Watch workout) sat next to VEKT's (`8-dedup-before-two-workouts.png`). On the next foreground VEKT deleted its own workout and the ledger entry became `skipped: "watch"`; Health shows only the hand-added one (`9-dedup-after-vekt-retracted.png`).
+
+Not checked: the version-2 rewrite in real HealthKit (unit-tested only), a real Watch's heart rate and workout, and the denied path on a device.
