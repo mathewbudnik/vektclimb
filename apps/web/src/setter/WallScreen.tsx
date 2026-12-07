@@ -5,11 +5,14 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { SetterError, call, day, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { SetterError, call, day, editOf, saveClimb, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { EntrySheet } from './EntrySheet';
 import { tagNotice } from './entry';
 import { dayOfMs } from './calendar';
 import { tagLabel } from './tags';
+import { listed, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
+import { Sheet } from './Sheet';
+import { Field, input, toDay } from './fields';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { TagSheet } from './TagSheet';
@@ -63,8 +66,15 @@ export function WallScreen() {
   const [error, setError] = useState<string | null>(null);
   const [entry, setEntry] = useState<string | null>(null);
   const [tagging, setTagging] = useState(false);
+  const [editingSet, setEditingSet] = useState(false);
+  const [statusFor, setStatusFor] = useState<string | null>(null);
+  const [hideFinished, setHideFinishedRaw] = useState(readHideFinished);
+  const setHideFinished = (on: boolean) => {
+    writeHideFinished(on);
+    setHideFinishedRaw(on);
+  };
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
-  const wall = useSetterWall(wallId, set, { poll: entry === null && !tagging && !selecting && !bulk.open });
+  const wall = useSetterWall(wallId, set, { poll: entry === null && !tagging && !selecting && !bulk.open && !editingSet && statusFor === null });
 
   const back = { to: `/setter/${slug}`, label: 'What’s due' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
@@ -78,6 +88,9 @@ export function WallScreen() {
   const kind: SetterSet['status'] = set && w.pending?.id === set ? 'pending' : set ? 'past' : !w.current && w.pending ? 'pending' : 'current';
   const shown = kind === 'pending' ? w.pending : w.current;
   const climbs = (shown?.climbs ?? []).filter((c) => !c.stripped).sort(sorters[sort](colors));
+  // Finished climbs can be hidden from the list of a planned set; the drawing and the bulk tools still see every climb.
+  const hideOn = hideFinished && kind === 'pending';
+  const rows = listed(climbs, hideOn);
   const stripped = (shown?.climbs ?? []).filter((c) => c.stripped);
   const editable = g.runByVekt && kind !== 'past';
   // A slot not finished yet in a pending set opens the one-sheet entry; anything else opens the full editor.
@@ -205,7 +218,14 @@ export function WallScreen() {
                 </span>
               )}
             </p>
-            <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
+            <div className="flex flex-wrap items-center gap-2">
+              {g.runByVekt && shown && (
+                <button type="button" className={pill} onClick={() => setEditingSet(true)}>
+                  Edit
+                </button>
+              )}
+              <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
+            </div>
           </div>
           {shown?.notes && <p className="px-4 pb-3 text-[15px] text-fg-muted lg:px-0">{shown.notes}</p>}
           {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
@@ -309,8 +329,15 @@ export function WallScreen() {
               ))}
             </div>
           )}
+          {kind === 'pending' && !selecting && pendingClimbs.some((c) => c.status >= SETTER_STATUS.COMPLETE) && (
+            <label className="flex min-h-11 items-center gap-3 border-b border-hair px-4 text-[15px] font-semibold lg:px-0">
+              <input type="checkbox" className="size-5 accent-fg" checked={hideFinished} onChange={(e) => setHideFinished(e.target.checked)} />
+              Hide finished
+              {hideOn && rows.length < climbs.length && <span className="font-normal text-fg-muted">{climbs.length - rows.length} hidden</span>}
+            </label>
+          )}
           <ul className="divide-y divide-hair">
-            {climbs.map((c) => {
+            {rows.map((c) => {
               const row = (
                 <>
                   <Swatch color={colors.get(c.colorId ?? '')} />
@@ -318,14 +345,14 @@ export function WallScreen() {
                   <span className="truncate text-[15px] text-fg-muted">
                     {[colors.get(c.colorId ?? '')?.name ?? 'No colour', c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ')}
                   </span>
-                  <span className="text-[13px] text-fg-muted">{STATUS_NAMES[c.status]}</span>
                 </>
               );
-              const grid = 'grid min-h-14 w-full grid-cols-[auto_3rem_1fr_auto] items-center gap-3 px-4 text-left lg:px-0';
+              const grid = 'grid min-h-14 min-w-0 flex-1 grid-cols-[auto_3rem_1fr] items-center gap-3 pl-4 text-left lg:pl-0';
+              const state = STATUS_NAMES[c.status] ?? `Status ${c.status}`;
               return (
-                <li key={c.id}>
+                <li key={c.id} className="flex items-center">
                   {selecting ? (
-                    <label className={`${grid} grid-cols-[auto_auto_3rem_1fr_auto]`}>
+                    <label className={`${grid} grid-cols-[auto_auto_3rem_1fr]`}>
                       <input type="checkbox" className="size-5" checked={picked.includes(c.id)} onChange={() => setPicked(toggle(picked, c.id))} />
                       {row}
                     </label>
@@ -338,16 +365,42 @@ export function WallScreen() {
                       {row}
                     </Link>
                   )}
+                  {editable && !selecting ? (
+                    <button type="button" className="min-h-14 shrink-0 px-4 text-right text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4 lg:pr-0" aria-label={`${gradeLabel(c.grade)} ${colors.get(c.colorId ?? '')?.name ?? 'no colour'}: ${state}. Change status`} onClick={() => setStatusFor(c.id)}>
+                      {state}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 px-4 text-[13px] text-fg-muted lg:pr-0">{state}</span>
+                  )}
                 </li>
               );
             })}
           </ul>
           {shown && climbs.length === 0 && <Note>No climbs on this set.</Note>}
+          {shown && climbs.length > 0 && rows.length === 0 && <Note>Every climb on this set is finished. Turn off Hide finished to see them.</Note>}
           {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
           {stripped.length > 0 && <p className="px-4 py-3 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
         </div>
       </div>
       {entry && <EntrySheet slug={slug} climbId={entry} onClose={() => setEntry(null)} />}
+      {editingSet && shown && <SetEditSheet set={shown} onClose={() => setEditingSet(false)} onSaved={() => void refresh()} />}
+      {statusFor && climbs.find((c) => c.id === statusFor) && (
+        <StatusSheet
+          climb={climbs.find((c) => c.id === statusFor)!}
+          onClose={() => setStatusFor(null)}
+          onPick={async (status) => {
+            const c = climbs.find((x) => x.id === statusFor)!;
+            setStatusFor(null);
+            setError(null);
+            try {
+              await saveClimb(c.id, { ...editOf(c), status });
+            } catch (e) {
+              setError(statusMessage(e));
+            }
+            await refresh().catch(() => undefined);
+          }}
+        />
+      )}
       {tagging && <TagSheet count={picked.length} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
     </SetterShell>
   );
@@ -359,5 +412,75 @@ function Chips({ label, children }: { label: string; children: ReactNode }) {
       <legend className="pb-1 text-[13px] font-semibold text-fg-muted">{label}</legend>
       <div className="flex flex-wrap gap-2">{children}</div>
     </fieldset>
+  );
+}
+
+function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (status: number) => void; onClose: () => void }) {
+  return (
+    <Sheet label="Change status" onClose={onClose}>
+      <h2 className="text-[17px] font-semibold">Status</h2>
+      <ul className="flex flex-col gap-2">
+        {statusChoices(climb.status).map((o) => (
+          <li key={o.status}>
+            <button type="button" className={`${pill} w-full justify-start`} aria-pressed={o.status === climb.status} onClick={() => (o.status === climb.status ? onClose() : onPick(o.status))}>
+              {o.name}
+              {o.status === climb.status && <span className="ml-2 font-normal text-fg-muted">now</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+function SetEditSheet({ set, onSaved, onClose }: { set: SetterSet; onSaved: () => void; onClose: () => void }) {
+  const was = toDay(set.setDate);
+  const [name, setName] = useState(set.name);
+  const [notes, setNotes] = useState(set.notes ?? '');
+  const [date, setDate] = useState(was);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await call('PUT', `/sets/${set.id}`, setEditBody(set, { name, notes, date, was }));
+    } catch (e) {
+      setProblem(setEditMessage(e));
+      setBusy(false);
+      return;
+    }
+    onSaved();
+    onClose();
+  };
+  return (
+    <Sheet
+      label="Edit set"
+      onClose={onClose}
+      footer={
+        <div className="flex gap-2">
+          <button type="button" className={pill} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className={`${primary} flex-1`} disabled={busy || !name.trim()} onClick={() => void save()}>
+            Save
+          </button>
+        </div>
+      }
+    >
+      <h2 className="text-[17px] font-semibold">Edit set</h2>
+      <Field label="Name">
+        <input className={input} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="Notes">
+        <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+      {set.status === 'pending' && (
+        <Field label="Date">
+          <input className={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+      )}
+      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+    </Sheet>
   );
 }
