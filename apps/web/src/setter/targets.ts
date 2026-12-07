@@ -21,3 +21,9 @@ export function expectedOf(targets: GradeTargets | null, planned: Record<string,
 
 /** How far (px) a bar's count label must rise so a target tick standing above the bar never runs through it: to 2 px over the tick. */
 export const labelLift = (barPx: number, tickPx: number | null): number => (tickPx !== null && tickPx > barPx ? tickPx - barPx + 2 : 0);
+
+/** The gym's default rotation from its text field: whole weeks, 1 to 520; null when the text is anything else. */
+export function defaultWeeks(text: string): number | null {
+  const n = Number(text.trim());
+  return text.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 520 ? n : null;
+}

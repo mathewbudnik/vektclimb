@@ -8,7 +8,7 @@ import { call, useRefreshSetter, useSetterGym, useTargets, wallLabel, type Targe
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { SpreadChart } from './SpreadChart';
-import { targetsOf } from './targets';
+import { defaultWeeks, targetsOf } from './targets';
 
 const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] tabular-nums outline-none focus:border-fg';
 const step = 'grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[20px] font-semibold disabled:opacity-40';
@@ -43,6 +43,46 @@ function Steppers({ weights, onChange, label, maxGrade }: { weights: Weights; on
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The rotation a wall without its own uses. Saves on its own: a wall's form or the spread is never sent with it. */
+function DefaultRotation({ slug, saved }: { slug: string; saved: number }) {
+  const refresh = useRefreshSetter();
+  const [text, setText] = useState(String(saved));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const weeks = defaultWeeks(text);
+  const save = async () => {
+    if (weeks == null) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('PUT', `/gyms/${slug}/settings`, { staleWeeks: weeks });
+      await refresh();
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+  return (
+    <section aria-label="Default rotation" className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[17px] font-semibold">Default rotation</h2>
+        <p className="text-[13px] text-fg-muted">How many weeks a wall stays up before it is due, when the wall has no rotation of its own.</p>
+      </div>
+      <div className="flex items-end gap-3">
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Weeks
+          <input className={`${field} w-28`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <button type="button" className={pill} disabled={busy || weeks == null || weeks === saved} onClick={() => void save()}>
+          Save default
+        </button>
+      </div>
+      {text.trim() !== '' && weeks == null && <p className="text-[13px] text-fg-muted">Whole weeks, 1 to 520.</p>}
+      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+    </section>
   );
 }
 
@@ -157,12 +197,13 @@ export function TargetsScreen() {
   return (
     <SetterShell gym={shell} title={title}>
       <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
+        <DefaultRotation key={t.staleWeeks} slug={slug} saved={t.staleWeeks} />
         <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} />
         <section aria-label="Walls">
           <h2 className="text-[17px] font-semibold">Walls</h2>
           <ul className="divide-y divide-hair">
             {t.walls.map((w) => (
-              <WallTargets key={JSON.stringify(w)} slug={slug} wall={w} gymDefault={g.staleWeeks} gym={t.gym} maxGrade={maxGrade} />
+              <WallTargets key={JSON.stringify(w)} slug={slug} wall={w} gymDefault={t.staleWeeks} gym={t.gym} maxGrade={maxGrade} />
             ))}
           </ul>
         </section>

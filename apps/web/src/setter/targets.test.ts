@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expectedOf, labelLift, targetsFor, targetsOf } from './targets';
+import { defaultWeeks, expectedOf, labelLift, targetsFor, targetsOf } from './targets';
 
 describe('targetsOf', () => {
   it('keeps positive weights, clamped to 99', () => {
@@ -42,5 +42,16 @@ describe('labelLift', () => {
   it('lifts the count clear above a tick that stands over the bar', () => {
     expect(labelLift(10, 25)).toBe(17);
     expect(labelLift(2, 6)).toBe(6);
+  });
+});
+
+describe('defaultWeeks', () => {
+  it('takes whole weeks from 1 to 520', () => {
+    expect(defaultWeeks('8')).toBe(8);
+    expect(defaultWeeks(' 520 ')).toBe(520);
+    expect(defaultWeeks('1')).toBe(1);
+  });
+  it('refuses anything else', () => {
+    for (const bad of ['', '0', '521', '2.5', 'six', '-3']) expect(defaultWeeks(bad)).toBeNull();
   });
 });
