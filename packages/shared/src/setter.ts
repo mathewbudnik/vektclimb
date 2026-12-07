@@ -38,6 +38,7 @@ export const SetterStaffSchema = z.object({ id: z.string(), email: z.string(), n
 export type SetterStaff = z.infer<typeof SetterStaffSchema>;
 export const AddStaffSchema = z.object({ email: z.string().trim().toLowerCase().email(), name: z.string().trim().min(1).max(40), role: SetterRoleSchema });
 
+const ColorFamilySchema = z.enum(['warm', 'cool', 'neutral']);
 export const SetterColorSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -46,6 +47,7 @@ export const SetterColorSchema = z.object({
   gradeStart: z.number().nullable(),
   gradeEnd: z.number().nullable(),
   sort: z.number(),
+  family: ColorFamilySchema,
 });
 export type SetterColor = z.infer<typeof SetterColorSchema>;
 export const ColorBodySchema = z.object({
@@ -55,7 +57,13 @@ export const ColorBodySchema = z.object({
   gradeStart: Grade.default(null),
   gradeEnd: Grade.default(null),
   sort: z.number().int().default(0),
+  /** Left out, the route picks it from the name. */
+  family: ColorFamilySchema.optional(),
 });
+
+export const ClashSchema = z.object({ a: z.string(), b: z.string(), reason: z.string().max(60).default('red-green') });
+export type Clash = z.infer<typeof ClashSchema>;
+export const ClashBodySchema = z.object({ a: z.string(), b: z.string() });
 
 export const SetterClimbSchema = z.object({
   id: z.string(),

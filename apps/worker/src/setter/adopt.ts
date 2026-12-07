@@ -1,3 +1,5 @@
+import { familyOfName } from '@vekt/shared';
+
 // Taking a gym over from Plastic: from now on its setters run it in VEKT and the Plastic sync skips it.
 // Copies the live sets and climbs into the setter tables, linked to their climbs rows, so nothing on the map moves.
 
@@ -63,8 +65,19 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
     colorIds.set(key, id);
     const [hex, hex2] = key.split('|') as [string, string];
     const name = COLOR_NAMES[hex] && !hex2 ? COLOR_NAMES[hex]! : `Colour ${n + 1}`;
-    stmts.push(db.prepare('INSERT INTO setter_colors (id, gym_id, name, hex, hex2, sort) VALUES (?, ?, ?, ?, ?, ?)').bind(id, gymId, name, hex, hex2 || null, n++));
+    stmts.push(db.prepare('INSERT INTO setter_colors (id, gym_id, name, hex, hex2, sort, family) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, gymId, name, hex, hex2 || null, n++, familyOfName(name)));
   }
+  // Red and green are the pair climbers most often mix up.
+  stmts.push(
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO setter_color_clashes (gym_id, color_a, color_b, reason)
+         SELECT r.gym_id, CASE WHEN r.id < g.id THEN r.id ELSE g.id END, CASE WHEN r.id < g.id THEN g.id ELSE r.id END, 'red-green'
+         FROM setter_colors r JOIN setter_colors g ON g.gym_id = r.gym_id
+         WHERE r.gym_id = ? AND lower(r.name) LIKE '%red%' AND lower(g.name) LIKE '%green%' AND r.retired_at IS NULL AND g.retired_at IS NULL`,
+      )
+      .bind(gymId),
+  );
 
   const setterSetOf = new Map<string, string>();
   for (const s of sets) {
