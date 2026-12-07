@@ -105,7 +105,8 @@ setRoutes.post('/sets/:id/fill', async (c) => {
   return c.json(await loadSet(db, set));
 });
 
-const parseJson = (t: string): unknown => {
+/** A request body's JSON, or null when it isn't JSON (the schema then refuses it). */
+export const parseJson = (t: string): unknown => {
   try {
     return JSON.parse(t);
   } catch {

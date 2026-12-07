@@ -2,14 +2,14 @@
 // never lets two setters hold the same stretch or slot: each claim and take is one conditional statement, read from
 // `meta.changes`, backed by a primary key (stretches) and a unique index (places).
 import { Hono } from 'hono';
-import { MoveSchema, ClimbStyleSchema, TakeSchema, type GymSlug } from '@vekt/shared';
+import { ClaimStretchSchema, MoveSchema, ClimbStyleSchema, TakeSchema, type GymSlug } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C, type GymRef, type Staff } from './access';
 import { localDay } from './assignment';
 import { loadDay } from './day';
 import { CLIMB_COLS, type ClimbRow } from './dto';
 import { wallSettings } from './due';
-import { requireVektRun } from './sets';
+import { parseJson, requireVektRun } from './sets';
 
 export const claimRoutes = new Hono<{ Bindings: Env }>();
 
@@ -99,13 +99,24 @@ claimRoutes.post('/sets/:id/stretches/:n/claim', async (c) => {
   const n = Number(c.req.param('n'));
   const { count } = await stretchCount(db, set);
   if (!Number.isInteger(n) || n < 0 || n >= count) return fail(c, 400, 'no_such_stretch');
+  // No body at all is a claim for yourself; a head setter (admin) may name an active setter of the gym to assign it to.
+  const text = (await c.req.text()).trim();
+  const parsed = ClaimStretchSchema.safeParse(text ? parseJson(text) : {});
+  if (!parsed.success) return fail(c, 400, 'invalid');
+  const { staffId } = parsed.data;
+  if (staffId && staffId !== me.staffId) {
+    if (me.role !== 'admin') return fail(c, 403, 'admin_only');
+    const active = await db.prepare('SELECT 1 AS ok FROM setter_staff WHERE id = ? AND gym_id = ? AND removed_at IS NULL').bind(staffId, set.gym.id).first();
+    if (!active) return fail(c, 400, 'invalid');
+  }
+  const holder = staffId ?? me.staffId;
   const insert = () =>
-    db.prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(set.id, n, me.staffId, Date.now()).run();
+    db.prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(set.id, n, holder, Date.now()).run();
   const holderNow = () => db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
   if ((await insert()).meta.changes === 0) {
     let held = await holderNow();
     if (!held && (await insert()).meta.changes === 0) held = await holderNow(); // released in between: try once more
-    if (!held || held.staff_id !== me.staffId) return c.json({ error: 'taken', holder: await nameOf(db, held?.staff_id ?? null) }, 409);
+    if (!held || held.staff_id !== holder) return c.json({ error: 'taken', holder: await nameOf(db, held?.staff_id ?? null) }, 409);
   }
   return dayOf(c, set, me);
 });

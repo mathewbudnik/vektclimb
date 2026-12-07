@@ -91,6 +91,37 @@ describe('stretches', () => {
     expect(f.db.prepare('select count(*) as n from setter_stretches').get()).toEqual({ n: 0 });
   });
 
+  it('a head setter assigns a stretch to a setter, who then takes slots into it', async () => {
+    const assign = (n: number, staffId: string, cookie = ownerCookie) => f.call('POST', `${API}/sets/${setId}/stretches/${n}/claim`, { staffId }, cookie);
+    const res = await assign(0, ana.staffId);
+    expect(res.status).toBe(200);
+    expect((await res.json()).walls[0].stretches[0]).toEqual({ n: 0, staffId: ana.staffId });
+    expect((await take(slots[0]!, 0, 0, ana)).status).toBe(200);
+    expect((await assign(0, ana.staffId)).status).toBe(200); // already hers
+    const taken = await assign(0, ben.staffId);
+    expect(taken.status).toBe(409);
+    expect(await taken.json()).toMatchObject({ error: 'taken', holder: 'ana' });
+    expect((await assign(9, ben.staffId)).status).toBe(400);
+  });
+
+  it('only an admin assigns, and only to active staff of the gym', async () => {
+    const assign = (staffId: string, cookie = ownerCookie) => f.call('POST', `${API}/sets/${setId}/stretches/1/claim`, { staffId }, cookie);
+    const setter = await assign(ana.staffId, ben.cookie);
+    expect(setter.status).toBe(403);
+    expect(await setter.json()).toEqual({ error: 'admin_only' });
+    expect((await assign('ghost')).status).toBe(400);
+    f.db.exec(`update setter_staff set removed_at = 1 where id = '${ben.staffId}'`);
+    const removed = await assign(ben.staffId);
+    expect(removed.status).toBe(400);
+    expect(await removed.json()).toEqual({ error: 'invalid' });
+    f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values ('other', 'other', 'Other', 'America/Chicago', 0, 0, '{}', '{}')`);
+    f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('far', 'other', 'far@x.test', 'Far', 'setter', 0)`);
+    expect((await assign('far')).status).toBe(400);
+    expect(f.db.prepare('select count(*) as n from setter_stretches').get()).toEqual({ n: 0 });
+    // no body at all is a claim for yourself, as before
+    expect((await f.call('POST', `${API}/sets/${setId}/stretches/1/claim`, undefined, ana.cookie)).status).toBe(200);
+  });
+
   it('an admin can release anyone\'s stretch', async () => {
     await claim(1, ana);
     expect((await releaseStretch(1, ownerCookie)).status).toBe(200);

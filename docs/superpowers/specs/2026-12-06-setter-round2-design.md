@@ -123,7 +123,7 @@ As round 1: any staff member of the gym can plan, claim, take, release and finis
   - a pending set on another date (from round 1's Reset screen or an earlier plan): it moves to this date and is then treated as above;
   - a wall left out of the list that has a pending set on this date: the set is deleted if none of its slots is taken, else the save is refused, naming the holders.
   The save is all-or-nothing across walls. Returns the plan's warnings. Fill-ins on a wall that stays up keep round 1's flow and aren't part of a day.
-- `POST /sets/:id/stretches/:n/claim`, `.../release`.
+- `POST /sets/:id/stretches/:n/claim` (optional `{staffId}`: an admin assigns the stretch to an active setter of the gym; same conflict rules), `.../release`.
 - `POST /climbs/:id/take` `{stretch, pos, tag?}`: only if the slot is unclaimed, the stretch is the caller's, and the place is empty. `POST /climbs/:id/release`. `POST /climbs/:id/move` `{pos}` inside the caller's stretch.
 - `POST /climbs/tag` `{ids, add: [tags], remove: [tags]}`: bulk tagging. Each climb's version moves on.
 - `PUT /gyms/:slug/targets`, `PUT /colors/:id` gains `family`, `GET/POST/DELETE /gyms/:slug/clashes` (admin).
