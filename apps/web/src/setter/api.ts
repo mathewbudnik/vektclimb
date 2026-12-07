@@ -2,11 +2,13 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   AssignmentSchema,
+  SetterCalendarSchema,
   SetterClimbSchema,
   SetterDaySchema,
   SetterDueSchema,
   SetterGymSchema,
   SetterMeSchema,
+  SetterTasksSchema,
   SetterWallSchema,
   pieceName,
   type Assignment,
@@ -15,11 +17,14 @@ import {
   type GradeTargets,
   type GymSlug,
   type ClimbEdit,
+  type SetterCalendar,
   type SetterClimb,
   type SetterDay,
   type SetterDue,
   type SetterGym,
   type SetterMe,
+  type SetterTasks,
+  type TaskKind,
   type SetterWall,
 } from '@vekt/shared';
 
@@ -57,6 +62,8 @@ export const KEYS = {
   dates: (slug: string) => ['setter', 'dates', slug] as const,
   targets: (slug: string) => ['setter', 'targets', slug] as const,
   assignment: (slug: string, date: string) => ['setter', 'assignment', slug, date] as const,
+  tasks: (slug: string, open: boolean) => ['setter', 'tasks', slug, open ? 'open' : 'all'] as const,
+  calendar: (slug: string, from: string, to: string) => ['setter', 'calendar', slug, from, to] as const,
 };
 
 /** null when signed out. */
@@ -137,6 +144,33 @@ export type TargetsView = { gym: GradeTargets | null; walls: { id: string; name:
 
 export const useTargets = (slug: string, enabled = true) =>
   useQuery({ queryKey: KEYS.targets(slug), queryFn: () => call<TargetsView>('GET', `/gyms/${slug}/targets`), enabled, retry: false });
+
+/** The crew's tasks, already in the server's order; `open` leaves out the done ones. */
+export const useTasks = (slug: string, open = false) =>
+  useQuery({
+    queryKey: KEYS.tasks(slug, open),
+    queryFn: async (): Promise<SetterTasks> => SetterTasksSchema.parse(await call('GET', `/gyms/${slug}/tasks${open ? '?open=1' : ''}`)),
+    retry: false,
+  });
+
+/** What's on each day from `from` to `to` (at most 62 days): sets, who is off, tasks due, conflicts. */
+export const useCalendar = (slug: string, from: string, to: string) =>
+  useQuery({
+    queryKey: KEYS.calendar(slug, from, to),
+    queryFn: async (): Promise<SetterCalendar> => SetterCalendarSchema.parse(await call('GET', `/gyms/${slug}/calendar?from=${from}&to=${to}`)),
+    retry: false,
+  });
+
+export const TASK_KINDS: { kind: TaskKind; label: string }[] = [
+  { kind: 'strip', label: 'Strip' },
+  { kind: 'wash', label: 'Wash holds' },
+  { kind: 'inspect', label: 'Inspect' },
+  { kind: 'other', label: 'Other' },
+];
+
+/** The signed-in setter's staff id in this gym, from their email. */
+export const myStaffId = (email: string | undefined, staff: { id: string; email: string }[]): string | undefined =>
+  email ? staff.find((s) => s.email.toLowerCase() === email.toLowerCase())?.id : undefined;
 
 export const saveClimb = async (id: string, edit: ClimbEdit) => SetterClimbSchema.parse(await call('PUT', `/climbs/${id}`, edit));
 

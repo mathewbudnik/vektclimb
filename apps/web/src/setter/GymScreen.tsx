@@ -3,7 +3,8 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterDue } from '@vekt/shared';
-import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym } from './api';
+import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym, useTasks } from './api';
+import { daysLate } from './calendar';
 import { dueLabel, type DueTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
@@ -118,6 +119,19 @@ function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue
   );
 }
 
+function TasksLine({ slug, today }: { slug: string; today: string }) {
+  const tasks = useTasks(slug, true);
+  if (!tasks.data || tasks.data.tasks.length === 0) return null;
+  const open = tasks.data.tasks.length;
+  const late = tasks.data.tasks.filter((t) => daysLate(t.dueDay, today) > 0).length;
+  return (
+    <Link to="/setter/$gym/tasks" params={{ gym: slug }} className="mx-4 mt-3 flex min-h-11 items-center justify-between rounded-xl border border-hair px-4 text-[15px] lg:mx-8">
+      <span className="font-semibold">{open} open {open === 1 ? 'task' : 'tasks'}</span>
+      <span className={late > 0 ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}>{late} overdue</span>
+    </Link>
+  );
+}
+
 function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: boolean; onEdit: () => void }) {
   const label = dueLabel(w);
   return (
@@ -165,6 +179,7 @@ export function GymScreen() {
         </div>
       )}
       {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
+      {due.data && <TasksLine slug={g.slug} today={due.data.today} />}
       {due.data && (
         <ul className="mt-2">
           {due.data.walls.map((w) => (
