@@ -260,6 +260,22 @@ describe('rev', () => {
   });
 });
 
+describe('maxGrade', () => {
+  it('is 10, or the highest active colour end, planned or live grade in the gym, capped at 17', async () => {
+    expect((await get()).maxGrade).toBe(10);
+    await f.call('PUT', `/api/setter/gyms/sst/colors/${blue}`, { name: 'Blue', hex: '#376bfb', gradeEnd: 12 }, cookie);
+    expect((await get()).maxGrade).toBe(12);
+    f.db.exec(`insert into setter_colors (id, gym_id, name, hex, sort, grade_end, retired_at) values ('old', 'sst', 'Old', '#000001', 9, 16, 1)`);
+    expect((await get()).maxGrade).toBe(12); // a retired colour doesn't count
+    await put([A({ '13': 1 })], '2026-12-01'); // planned on another day still counts
+    expect((await get()).maxGrade).toBe(13);
+    f.db.exec(`update climbs set grade_numeric = 15 where id = 'c1'`); // the live climb on the map
+    expect((await get()).maxGrade).toBe(15);
+    f.db.exec(`update climbs set grade_numeric = 22 where id = 'c1'`);
+    expect((await get()).maxGrade).toBe(17);
+  });
+});
+
 describe('reading the day', () => {
   it('reads every wall\'s settings in one query', async () => {
     f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('z1', 'sst', 'Slab', '[]', '{}', 2), ('z2', 'sst', 'Roof', '[]', '{}', 3)`);

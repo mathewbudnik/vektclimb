@@ -21,6 +21,7 @@ const day = (walls: DayWall[]): SetterDay => ({
   rev: '0',
   me: 'j',
   targets: null,
+  maxGrade: 10,
   walls,
   colors: [colour('o', 'Orange'), colour('g', 'Green')],
   clashes: [],

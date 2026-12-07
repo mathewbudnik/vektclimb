@@ -1,7 +1,7 @@
 // A setting day: every wall's planned climbs for one date, read and saved whole (setter round 2, Plan the day).
 // Saving creates and edits round 1's pending sets; it is all-or-nothing across walls.
 import { Hono } from 'hono';
-import { checkDay, DayPlanSchema, pieceName, structureOf, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
+import { checkDay, DayPlanSchema, MAX_GRADE, pieceName, structureOf, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type GymRef } from './access';
 import { localDay } from './assignment';
@@ -63,6 +63,18 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   const wallSets = walls.map((w) => settings.get(w.id)!);
   const stretchSizes = wallSets.map((s) => s.stretchSize);
   const targets = await gymTargets(db, gym.id);
+  const live = await db
+    .prepare(
+      `SELECT max(c.grade_numeric) AS g FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+       WHERE w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL`,
+    )
+    .bind(gym.id)
+    .first<{ g: number | null }>();
+  // The count grid's last column: V10, or past it when a colour, a planned or a live climb goes higher (never past V17).
+  const maxGrade = Math.min(
+    MAX_GRADE,
+    Math.max(10, live?.g ?? 0, ...colors.map((x) => x.gradeEnd ?? 0), ...climbs.filter((x) => x.stripped_at == null).map((x) => x.grade ?? 0)),
+  );
 
   const onDate = (s: SetRow) => localDay(s.set_date, gym.timezone) === date;
   // rev is built from separate fields so two different boards can't share one: climb count, sum of versions (every write bumps
@@ -120,7 +132,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names])].join('-'), me, targets, walls: day, colors, clashes, staff, names, warnings: [] };
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),

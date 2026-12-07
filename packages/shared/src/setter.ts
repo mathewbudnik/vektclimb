@@ -247,6 +247,7 @@ export const SetterDaySchema = z.object({
   rev: z.string(), // changes whenever a claim, take, release, move, style change or delete touches the day
   me: z.string(), // the caller's staff id
   targets: GradeTargetsSchema.nullable(), // the gym's target grade spread; null when none is set
+  maxGrade: z.number(), // the count grid's last grade: max of 10, active colours' gradeEnd, live and planned climbs' grades; at most 17
   walls: z.array(
     z.object({
       id: z.string(),

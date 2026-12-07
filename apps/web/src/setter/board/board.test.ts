@@ -17,7 +17,7 @@ const wall = (over: Partial<DayWall> & Pick<DayWall, 'id'>): DayWall => ({
 });
 const pending = (climbs: SetterClimb[]): DayWall['set'] => ({ id: 's', status: 'pending', climbs });
 const day = (walls: DayWall[], over: Partial<SetterDay> = {}): SetterDay => ({
-  date: '2026-12-10', rev: '0', me: 'me', targets: null, walls,
+  date: '2026-12-10', rev: '0', me: 'me', targets: null, maxGrade: 10, walls,
   colors: [colour('r', 'Red', 'warm'), colour('g', 'Green', 'cool'), colour('k', 'Black', 'neutral')],
   clashes: [['r', 'g']],
   staff: [
