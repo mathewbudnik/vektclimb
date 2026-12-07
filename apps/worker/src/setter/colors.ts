@@ -46,6 +46,36 @@ colorRoutes.put('/gyms/:slug/colors/:id', async (c) => {
   return c.json(await listColors(c.env.DB, gym.id));
 });
 
+/** A climb of a pending or current set that is neither stripped nor deleted: the ones that keep a colour in use. */
+const IN_USE = `EXISTS (SELECT 1 FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+  WHERE sc.color_id = setter_colors.id AND ss.status IN ('pending', 'current') AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL)`;
+
+// Retire a colour (Plastic's delete colour). One still on a climb of a pending or current set is refused with how many climbs have it.
+colorRoutes.delete('/gyms/:slug/colors/:id', async (c) => {
+  const gym = await gymOf(c, c.req.param('slug'));
+  await requireStaff(c, gym.id, 'admin');
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const [retire] = await db.batch([
+    // the guard is in the UPDATE, so a climb given this colour since a read can't be left holding a retired one
+    db.prepare(`UPDATE setter_colors SET retired_at = ? WHERE id = ? AND gym_id = ? AND retired_at IS NULL AND NOT ${IN_USE}`).bind(Date.now(), id, gym.id),
+    db.prepare('DELETE FROM setter_color_clashes WHERE gym_id = ? AND (color_a = ? OR color_b = ?) AND EXISTS (SELECT 1 FROM setter_colors WHERE id = ? AND retired_at IS NOT NULL)').bind(gym.id, id, id, id),
+  ]);
+  if (retire!.meta.changes === 0) {
+    const live = await db.prepare('SELECT 1 AS x FROM setter_colors WHERE id = ? AND gym_id = ? AND retired_at IS NULL').bind(id, gym.id).first();
+    if (!live) return fail(c, 404, 'color_not_found');
+    const used = await db
+      .prepare(
+        `SELECT count(*) AS n FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+         WHERE sc.color_id = ? AND ss.status IN ('pending', 'current') AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL`,
+      )
+      .bind(id)
+      .first<{ n: number }>();
+    return c.json({ error: 'in_use', count: used?.n ?? 0 }, 409);
+  }
+  return c.json(await listColors(db, gym.id));
+});
+
 /** The gym's hard-to-tell-apart pairs, smaller colour id first. */
 export async function listClashes(db: D1Database, gymId: string): Promise<[string, string][]> {
   const { results } = await db

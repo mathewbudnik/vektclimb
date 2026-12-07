@@ -60,3 +60,46 @@ describe('PUT /sets/:id', () => {
     expect((await f.call('PUT', `${API}/sets/nope`, body, cookie)).status).toBe(404);
   });
 });
+
+describe('DELETE /gyms/:slug/colors/:id', () => {
+  const add = async (name: string, hex: string) => {
+    const list = await (await f.call('POST', `${API}/gyms/sst/colors`, { name, hex }, cookie)).json();
+    return list.find((c: { name: string }) => c.name === name).id as string;
+  };
+
+  it('retires a colour nobody uses and drops its clash pairs; the list no longer shows it', async () => {
+    const teal = await add('Teal', '#008080');
+    const lime = await add('Lime', '#00ff00');
+    await f.call('POST', `${API}/gyms/sst/clashes`, { a: teal, b: lime }, cookie);
+    await f.call('POST', `${API}/gyms/sst/clashes`, { a: teal, b: purple }, cookie);
+    await f.call('POST', `${API}/gyms/sst/clashes`, { a: lime, b: purple }, cookie);
+    const res = await f.call('DELETE', `${API}/gyms/sst/colors/${teal}`, undefined, cookie);
+    expect(res.status).toBe(200);
+    expect((await res.json()).map((c: { id: string }) => c.id)).not.toContain(teal);
+    expect(f.db.prepare('select retired_at from setter_colors where id = ?').get(teal)).toEqual({ retired_at: expect.any(Number) });
+    expect(await (await f.call('GET', `${API}/gyms/sst/clashes`, undefined, cookie)).json()).toEqual([expect.objectContaining(lime < purple ? { a: lime, b: purple } : { a: purple, b: lime })]);
+    expect((await f.call('DELETE', `${API}/gyms/sst/colors/${teal}`, undefined, cookie)).status).toBe(404); // already retired
+  });
+
+  it('is refused with the count while a climb in a pending or current set uses it; stripped and deleted ones do not count', async () => {
+    const teal = await add('Teal', '#008080');
+    const made = await (await f.call('POST', `${API}/walls/w1/sets`, { name: 'R', setDate: NOW, distribution: [{ colorId: teal, counts: { '3': 3 } }], setNow: false }, cookie)).json();
+    const res = await f.call('DELETE', `${API}/gyms/sst/colors/${teal}`, undefined, cookie);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'in_use', count: 3 });
+    expect(f.db.prepare('select retired_at from setter_colors where id = ?').get(teal)).toEqual({ retired_at: null });
+    const [a, b] = made.climbs as { id: string }[];
+    f.db.exec(`update setter_climbs set stripped_at = 1 where id = '${a!.id}'; update setter_climbs set deleted_at = 1 where id = '${b!.id}'`);
+    expect(await (await f.call('DELETE', `${API}/gyms/sst/colors/${teal}`, undefined, cookie)).json().then((x) => x.error)).toBe('in_use'); // one left
+    f.db.exec(`update setter_climbs set deleted_at = 1 where color_id = '${teal}'`);
+    expect((await f.call('DELETE', `${API}/gyms/sst/colors/${teal}`, undefined, cookie)).status).toBe(200);
+  });
+
+  it('is for admins, and only for this gym\'s colours', async () => {
+    const teal = await add('Teal', '#008080');
+    const setter = await f.signIn('sam');
+    f.addStaff(setter.email, 'setter');
+    expect((await f.call('DELETE', `${API}/gyms/sst/colors/${teal}`, undefined, setter.cookie)).status).toBe(403);
+    expect((await f.call('DELETE', `${API}/gyms/sst/colors/nope`, undefined, cookie)).status).toBe(404);
+  });
+});
