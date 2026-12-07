@@ -17,11 +17,13 @@ type Props = {
   /** A slot already chosen (a pool chip tapped on the board): the sheet opens on its styles. */
   picked?: string;
   busy: boolean;
+  /** The board's last refusal, shown here while the sheet is open (it says who took the slot, so the sheet doesn't say it twice). */
+  refusal?: string | null;
   onTake: (climbId: string, tag: string | null) => void;
   onClose: () => void;
 };
 
-export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, onTake, onClose }: Props) {
+export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refusal = null, onTake, onClose }: Props) {
   const [pickedId, setPickedId] = useState<string | null>(chosen ?? null);
   const colors = new Map(day.colors.map((c) => [c.id, c]));
   // The rows are the pool as it was when the sheet opened, so nothing moves under a finger while others take slots.
@@ -47,7 +49,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, onTak
           <Swatch color={colors.get(picked.colorId ?? '')} />
           {colors.get(picked.colorId ?? '')?.name} {gradeLabel(picked.grade)}
         </h2>
-        {gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
+        {refusal ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p> : gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
         <StyleChips groups={['holds', 'movement']} single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
         <button type="button" className={pill} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
           Place without a style
@@ -62,6 +64,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, onTak
     <Sheet label="The pool" onClose={onClose}>
       <h2 className="text-[17px] font-semibold">{wall.name}: place {pos + 1} of stretch {stretch + 1}</h2>
       {openedWith.length === 0 && <p className="text-[15px] text-fg-muted">Nothing is left in the pool.</p>}
+      {refusal && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p>}
       <ul className="flex flex-col">
         {openedWith.map((id) => {
           const c = every.get(id);

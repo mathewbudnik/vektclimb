@@ -1,7 +1,7 @@
 // One wall on the board: its stretches left to right, who holds each, and what is left in its pool. A wall already
 // live is shown as it is, read only.
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
@@ -14,8 +14,10 @@ import { SlotChip } from './SlotChip';
 
 export type BoardActions = {
   claim: (wall: DayWall, n: number) => Promise<unknown>;
-  /** Shows a line in the board's bar. */
+  /** Shows a line in the board's bar, or inside the open sheet. */
   say: (text: string) => void;
+  /** A sheet opened (+1) or closed (-1): the board keeps its bar for when none is open. */
+  sheet: (delta: number) => void;
   /** A head setter gives an open stretch to a setter. */
   assign: (wall: DayWall, n: number, staffId: string) => Promise<unknown>;
   releaseStretch: (wall: DayWall, n: number) => Promise<unknown>;
@@ -36,20 +38,29 @@ type Props = {
   highlighted: Set<string>;
   /** Slots any warning names: marked. */
   warned: Set<string>;
+  /** The board's last refusal, when it belongs in an open sheet. */
+  refusal: string | null;
   on: BoardActions;
 };
 
 const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
 
-function SlotActions({ climb, wall, color, warnings, busy, on, onFinish, onClose }: { climb: SetterClimb; wall: DayWall; color: string; warnings: string[]; busy: boolean; on: BoardActions; onFinish: () => void; onClose: () => void }) {
+/** A refusal line inside a sheet. */
+const Refusal = ({ text }: { text: string | null }) => (text ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{text}</p> : null);
+
+/** A sheet closes once its action went through (null) or needed nothing more (use_move); a refusal keeps it open with the line in it. */
+const wentThrough = (code: unknown) => code == null || code === 'use_move';
+
+function SlotActions({ climb, wall, color, warnings, busy, refusal, on, onFinish, onClose }: { climb: SetterClimb; wall: DayWall; color: string; warnings: string[]; busy: boolean; refusal: string | null; on: BoardActions; onFinish: () => void; onClose: () => void }) {
   const [styling, setStyling] = useState(false);
   const pos = climb.pos ?? 0;
-  const done = (run: Promise<unknown>) => void run.finally(onClose);
+  const done = (run: Promise<unknown>) => void run.then((code) => wentThrough(code) && onClose());
   const item = 'min-h-11 w-full justify-start';
   if (styling) {
     return (
       <Sheet label="Change style" onClose={onClose}>
         <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}: style</h2>
+        <Refusal text={refusal} />
         <StyleChips groups={['holds', 'movement']} single value={climb.tags.filter((t) => !t.startsWith('terrain-'))} disabled={busy} onChange={([t]) => done(on.setStyle(climb, t ?? null))} />
         <button type="button" className={pill} disabled={busy} onClick={() => done(on.setStyle(climb, null))}>
           No style
@@ -63,6 +74,7 @@ function SlotActions({ climb, wall, color, warnings, busy, on, onFinish, onClose
       {warnings.map((w) => (
         <p key={w} className="text-[15px] text-ink-vermilion-text">{w}</p>
       ))}
+      <Refusal text={refusal} />
       <button type="button" className={`${pill} ${item}`} disabled={busy || pos === 0} onClick={() => done(on.move(climb, pos - 1))}>
         Move left
       </button>
@@ -82,12 +94,19 @@ function SlotActions({ climb, wall, color, warnings, busy, on, onFinish, onClose
   );
 }
 
-export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, on }: Props) {
+export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, refusal, on }: Props) {
   const [pool, setPool] = useState<{ stretch: number; pos: number; picked?: string } | null>(null);
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<number | null>(null);
   const colors = new Map(day.colors.map((c) => [c.id, c]));
+  const sheetOpen = pool !== null || actionsFor !== null || finishing !== null || assigning !== null;
+  useEffect(() => {
+    if (!sheetOpen) return;
+    on.sheet(1);
+    return () => on.sheet(-1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheetOpen]);
   const live = wall.set?.status === 'current';
   const acting = wall.set?.climbs.find((c) => c.id === actionsFor && c.claimedBy === day.me) ?? null;
   const left = poolOf(wall);
@@ -197,15 +216,16 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           pos={pool.pos}
           picked={pool.picked}
           busy={busy}
+          refusal={refusal}
           onClose={() => setPool(null)}
           onTake={(id, tag) => {
             const climb = left.find((c) => c.id === id);
-            // Lost to someone else: the sheet stays open and says who took it.
-            if (climb) void on.take(wall, climb, pool.stretch, pool.pos, tag).then((code) => code !== 'taken' && setPool(null));
+            // Refused (lost to someone else, place filled): the sheet stays open and the line is inside it.
+            if (climb) void on.take(wall, climb, pool.stretch, pool.pos, tag).then((code) => wentThrough(code) && setPool(null));
           }}
         />
       )}
-      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groups.next, ...groups.hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
+      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groups.next, ...groups.hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} refusal={refusal} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
       {finishing && <EntrySheet slug={slug} climbId={finishing} onClose={() => setFinishing(null)} />}
       {assigning !== null && (
         <Sheet label="Assign a stretch" onClose={() => setAssigning(null)}>
@@ -213,6 +233,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
             {wall.name}: stretch {assigning + 1}
           </h2>
           <p className="text-[15px] text-fg-muted">Who sets it?</p>
+          <Refusal text={refusal} />
           <ul className="flex flex-col divide-y divide-hair border-y border-hair">
             {day.staff.map((p) => (
               <li key={p.id}>
@@ -220,7 +241,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
                   type="button"
                   className="vekt-press flex min-h-12 w-full items-center text-left text-[15px] font-semibold disabled:opacity-40"
                   disabled={busy}
-                  onClick={() => void on.assign(wall, assigning, p.id).finally(() => setAssigning(null))}
+                  onClick={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
                 >
                   {p.id === day.me ? `${p.name} (you)` : p.name}
                 </button>
