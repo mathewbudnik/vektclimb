@@ -92,9 +92,10 @@ wallRoutes.get('/walls/:id', async (c) => {
     parts = null;
   }
 
+  const label = await db.prepare('SELECT label FROM setter_walls WHERE wall_id = ?').bind(w.id).first<{ label: string | null }>(); // track A's rename
   const payload: SetterWall = {
     id: w.id,
-    name: w.name,
+    name: label?.label ?? w.name,
     gymSlug: w.slug,
     polyline,
     zone,

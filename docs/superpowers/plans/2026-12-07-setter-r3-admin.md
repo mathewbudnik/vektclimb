@@ -29,7 +29,7 @@ The board, Plan, the board's Hands list and task lines print the wall name the w
 
 ## Report
 
-Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). Commits: 8c8539b (worker routes, migration 0043, shared schemas, 29 worker tests), 535a872 (web screens, slots, nav, routes, 10 web tests), 36d56d7 (copy fixes, screenshots, this report), 99961ed (setter pass, retaken delete sheet, typecheck fix), 84ab526 (labels, retirement and deleted sets in the reads track A may touch), 1d6d946 (slow wall switch, zone-name labels refused) and the report commit after it.
+Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). Commits: 8c8539b (worker routes, migration 0043, shared schemas, 29 worker tests), 535a872 (web screens, slots, nav, routes, 10 web tests), 36d56d7 (copy fixes, screenshots, this report), 99961ed (setter pass, retaken delete sheet, typecheck fix), 84ab526 (labels, retirement and deleted sets in the reads track A may touch), 1d6d946 (slow wall switch, zone-name labels refused), 7ca7717 (report) and the commit after it (label on the wall screen, copy, browser pass). The branch is still based on a7485cb; `claude/setter-r2-done` has since moved to 1f5b22a (docs only).
 
 **Tests.** Run on 2026-12-07 after the last change: `npm test` passes in every workspace (worker 1374, web 977, and the other three 222, 45 and 142). `npm run typecheck` is clean in every workspace once a cast in `setter-admin-walls.test.ts` was fixed. Track A adds `setter-admin-walls.test.ts` (16), `setter-admin-sets.test.ts` (13) and `setter-admin-reads.test.ts` (7: labels, retired walls, deleted sets and slow walls in the other reads), covering each route, every refusal, the last-admin race guard and the all-or-none bulk edit, plus `admin.test.tsx` (10), covering both wall-screen slots and the helpers.
 
@@ -54,7 +54,7 @@ Done in 84ab526. `admin.ts` exports two SQL pieces for any read over `walls w`: 
 - `targets.ts`: label, retired walls left out.
 - `tasks.ts`: label on task lines and calendar sets; the calendar's due walls skip retired walls and show labels (they come from `wallsWithRotation` in `due.ts`, so the filter sits in `tasks.ts`).
 - `assignment.ts`: label; deleted sets left out of the day and of set-dates.
-- `wall.ts`: deleted sets leave the wall's sets (past list and `?set=`).
+- `wall.ts`: the wall screen's header shows the label; deleted sets leave the wall's sets (past list and `?set=`).
 - The rename route now refuses a Plastic zone name ("Zone 16") as a label with 409 `zone_name`, since `pieceName` would show it as another wall's name.
 
 Still missing, for the session that goes next on R's branch:
@@ -67,7 +67,9 @@ Until then:
 - What's due still lists a retired wall and the usual name of a renamed one.
 - Reports still count climbs of deleted sets.
 
-**Slow walls** (owner, relayed by the round 2 session): each row on the walls list has "Slow wall: leave out of what's due". It writes rotation 0 through the existing `PUT /walls/:id/settings`, sending the wall's stretch size back unchanged and leaving its grade targets alone. Turning it off sets the wall back to the gym's rotation (an own rotation set earlier in Targets isn't remembered). The row says "slow wall". Checked in the browser: on, What's due shows Comp Wall 13 as "No rotation", off again (screenshots 15, 16). No climb counts are hard-coded.
+**Slow walls** (owner, relayed by the round 2 session): each row on the walls list has "Slow wall: leave out of what's due". It writes rotation 0 through the existing `PUT /walls/:id/settings`, sending the wall's stretch size back unchanged and leaving its grade targets alone. Turning it off sets the wall back to the gym's rotation (an own rotation set earlier in Targets isn't remembered). The row says "slow wall". Checked in the browser: on, What's due shows Comp Wall 13 as "No rotation", off again (screenshots 15, 16), and dark mode (18). No climb counts are hard-coded.
+
+Browser check of the reads, at 390 px as an admin: the task wall picker and a task line show "Comp Wall East" (17), so does the wall screen's header and Assignment. Training Wall's deleted set is gone from its past list, and its day (7 Dec) from Assignment's dates. Comp Wall 16, once retired, left Targets, then came back. The retire confirm and the rename sheet now say what still shows the old state (02 retaken). Not checked in the browser: the calendar's label and retired filter (worker tests cover both). No web screen keys on the Plastic name or looks walls up by id in the gym read, so a label in `name` and a missing retired wall break nothing there.
 
 Other findings:
 - The climber map lists every wall, so a new wall shows as stripped before its first publish and a retired wall stays on the map (game code).

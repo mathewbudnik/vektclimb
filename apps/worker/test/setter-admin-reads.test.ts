@@ -30,6 +30,7 @@ describe('a label shows where the wall’s name does', () => {
   it('on the gym screen, Targets, the assignment day and the calendar', async () => {
     expect((await get('/gyms/sst')).walls.find((w: { id: string }) => w.id === 'w1').name).toBe('Big Arch');
     expect((await get('/gyms/sst/targets')).walls.find((w: { id: string }) => w.id === 'w1').name).toBe('Big Arch');
+    expect((await get('/walls/w1')).name).toBe('Big Arch');
     expect((await get(`/gyms/sst/assignment?date=${day}`)).sets[0].wall.name).toBe('Big Arch');
     const cal = await get('/gyms/sst/calendar?from=2027-01-01&to=2027-01-31');
     expect(cal.days.flatMap((d: { dueWalls: { id: string; name: string }[] }) => d.dueWalls).find((w: { id: string }) => w.id === 'w1').name).toBe('Big Arch');
