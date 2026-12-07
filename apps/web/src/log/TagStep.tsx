@@ -23,10 +23,9 @@ const ROWS: { key: TagKey; strand: Strand; label: string }[] = [
 const EMPTY: ClimbTag = { terrain: null, hold: null, movement: null };
 const NONE: SkillsByStrand = { terrain: [], hold: [], movement: [] };
 
-const CHOICE = 'vekt-press inline-flex min-h-11 items-center justify-center rounded-xl border-2 px-3 text-[15px] font-semibold';
+const CHOICE = 'vekt-chip text-[15px]';
 /** A skill chip: narrower than CHOICE so three and More share a 375 px line. `truncate` only lets ChipRow measure a name that doesn't fit. */
-const CHIP = 'vekt-press inline-flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-xl border-2 px-1.5 text-[14px] font-semibold';
-const chosen = (on: boolean) => (on ? 'border-indigo bg-indigo text-white' : 'border-hair');
+const CHIP = 'vekt-chip min-w-0 flex-auto px-3 text-[14px]';
 const LINK = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 const GRADE_CHOICES = [
   { offset: -1, text: 'Softer' },
@@ -100,7 +99,7 @@ export function TagStep({ run, accepted, userId, onDone }: { run: TickRun; accep
   return (
     <>
       {paid !== null && (
-        <p data-scout-result role="status" className="text-center text-[16px] font-semibold text-yours">
+        <p data-scout-result role="status" className="text-center text-[15px] font-semibold text-yours">
           {paid > 15 ? `+${paid} XP: scout, accurate` : `+${paid} XP scout`}
         </p>
       )}
@@ -183,11 +182,11 @@ function ClimbTags({ climb, userId, scout, start, common, usual, onPaid, onNext 
       data-tag-step
       data-scout-step={scout ? '' : undefined}
       aria-label="What did it use?"
-      className="flex w-full flex-col gap-2 rounded-2xl border-2 border-hair p-3"
+      className="flex w-full flex-col gap-2 border-t border-hair pt-3"
     >
       {scout && (
         <>
-          <p className="text-[16px] font-semibold">
+          <p className="text-[15px] font-semibold">
             Be one of the first {SCOUT_CAP} to scout {climb.grade} {climb.holdName}.
           </p>
           <div role="group" aria-label="Grade against the setter" className="flex gap-2">
@@ -197,7 +196,7 @@ function ClimbTags({ climb, userId, scout, start, common, usual, onPaid, onNext 
                 type="button"
                 aria-pressed={offset === g.offset}
                 onClick={() => setOffset(offset === g.offset ? null : g.offset)}
-                className={`${CHOICE} flex-1 ${chosen(offset === g.offset)}`}
+                className={`${CHOICE} flex-1`}
               >
                 {g.text}
               </button>
@@ -208,7 +207,7 @@ function ClimbTags({ climb, userId, scout, start, common, usual, onPaid, onNext 
       {/* -my-1.5: the 44 px "+ Terrain" target may overhang the gaps rather than add height. */}
       <div className="-my-1.5 flex items-center justify-between gap-2">
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-[16px] font-semibold">What did it use?</span>
+          <span className="text-[15px] font-semibold">What did it use?</span>
           {/* The scout line above already names the climb. */}
           {!scout && (
             <span className="text-[14px] text-fg-muted">
@@ -239,7 +238,7 @@ function ClimbTags({ climb, userId, scout, start, common, usual, onPaid, onNext 
             type="button"
             disabled={busy || (offset === null && tag.hold === null && tag.movement === null)}
             onClick={() => void sendScout()}
-            className="vekt-press min-h-11 flex-1 rounded-xl bg-indigo px-3 text-[15px] font-bold text-white disabled:opacity-50"
+            className="vekt-cta flex-1 text-[15px]"
           >
             Send scout
           </button>
@@ -273,10 +272,10 @@ function ChipRow({ tagKey, label, suggested, all, picked, onPick }: ChipRowProps
   });
   return (
     <div role="group" aria-label={label} data-tag-row={tagKey} className="flex flex-col gap-0.5">
-      <p className="text-[13px] leading-4 font-bold text-fg-muted">{label}</p>
+      <p className="text-[13px] leading-4 text-fg-muted">{label}</p>
       <div ref={line} className={`flex gap-1 ${open ? 'flex-wrap' : ''}`}>
         {ids.map((id) => (
-          <button key={id} type="button" aria-pressed={picked === id} onClick={() => onPick(id)} className={`${CHIP} ${chosen(picked === id)}`}>
+          <button key={id} type="button" aria-pressed={picked === id} onClick={() => onPick(id)} className={CHIP}>
             <span data-chip-name className="truncate">
               {skillLabel(id)}
             </span>
