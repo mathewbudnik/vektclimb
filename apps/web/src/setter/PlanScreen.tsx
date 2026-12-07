@@ -8,7 +8,7 @@ import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSet
 import { CountGrid } from './CountGrid';
 import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
-import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
+import { lowerBlocked, newlyPlanned, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
@@ -20,15 +20,19 @@ const TONE: Record<DueTone, string> = { over: 'font-semibold text-ink-vermilion-
 
 type DayWall = SetterDay['walls'][number];
 
-function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: SetterDue; date: string }) {
+function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: SetterDay; due: SetterDue; date: string; onReload: () => Promise<void> }) {
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
+  // The plan is made against the day as it was when the grid filled; its rev goes with the save, so a change by
+  // someone else meanwhile is refused (409 stale) instead of overwritten. Reload refills everything from the latest.
+  const [day] = useState(loaded);
   // Walls already planned for this date start picked, filled from their pending set.
   const [counts, setCounts] = useState<Record<string, Counts>>(() => Object.fromEntries(day.walls.filter((w) => w.set?.status === 'pending').map((w) => [w.id, prefillOf(w)])));
   const [initial] = useState(counts);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; reload?: boolean } | null>(null);
+  const [reloading, setReloading] = useState(false);
 
   const dayWall = new Map(day.walls.map((w) => [w.id, w]));
   const dueOf = new Map(due.walls.map((w) => [w.id, w]));
@@ -71,17 +75,25 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
     setBusy(true);
     setError(null);
     try {
-      await call('PUT', `/gyms/${g.slug}/day/${date}`, { walls: payload });
+      await call('PUT', `/gyms/${g.slug}/day/${date}`, { walls: payload, rev: day.rev });
       await refresh();
       void navigate({ to: '/setter/$gym/day/$date', params: { gym: g.slug, date } });
     } catch (e) {
-      if (e instanceof SetterError && e.code === 'slot_taken') {
+      const code = e instanceof SetterError ? e.code : '';
+      if (code === 'slot_taken') {
         const named = lowerBlocked(day, plan);
-        setError(`${named.length ? named.join(' ') : `${e.holders.join(' and ') || 'Someone'} already took a climb you lowered.`} Lower it after they release it.`);
-      } else if (e instanceof SetterError && e.code === 'not_run_by_vekt') setError('This gym’s climbs still come from Plastic.');
-      else setError('That didn’t save. Try again.');
+        setError({ text: `${named.length ? named.join(' ') : `${(e as SetterError).holders.join(' and ') || 'Someone'} already took a climb you lowered.`} Lower it after they release it.` });
+      } else if (code === 'stale') setError({ text: 'The plan changed while you were editing. Reload to see it, then make your change again.', reload: true });
+      else if (code === 'pending_exists') setError({ text: `Someone just planned ${newlyPlanned(day, plan)}. Reload to see it.`, reload: true });
+      else if (code === 'not_run_by_vekt') setError({ text: 'This gym’s climbs still come from Plastic.' });
+      else setError({ text: 'That didn’t save. Try again.' });
       setBusy(false);
     }
+  };
+  const reload = async () => {
+    setReloading(true);
+    await onReload();
+    setReloading(false);
   };
 
   return (
@@ -165,7 +177,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
               <p className="mb-2 text-[13px] text-fg-muted">
                 {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new pending set.' : w.otherPending ? 'Filled from its pending set; saving moves that set here.' : 'Filled from the climbs up now.'}
               </p>
-              <CountGrid colors={day.colors} counts={counts[id]!} onChange={(next) => setCounts({ ...counts, [id]: next })} />
+              <CountGrid colors={day.colors} counts={counts[id]!} maxGrade={day.maxGrade} onChange={(next) => setCounts({ ...counts, [id]: next })} />
               {targetsFor(w.targets, null) && (
                 <div className="mt-2 flex flex-col gap-1">
                   <p className="text-[13px] text-fg-muted">This wall has its own spread.</p>
@@ -179,7 +191,16 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
 
       <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-hair bg-bg px-4 py-3 lg:px-8">
         {removedNames.length > 0 && <p className="w-full text-[15px]">Removes the plan for {removedNames.join(' and ')}</p>}
-        {error && <p className="w-full text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+        {error && (
+          <div className="flex w-full flex-wrap items-center gap-3" role="alert">
+            <p className="min-w-0 flex-1 text-[15px] text-ink-vermilion-text">{error.text}</p>
+            {error.reload && (
+              <button type="button" className={pill} disabled={reloading} onClick={() => void reload()}>
+                Reload
+              </button>
+            )}
+          </div>
+        )}
         <p className="text-[15px] font-semibold tabular-nums">{nClimbs(total)}</p>
         <button type="button" className={`${primary} ml-auto`} disabled={busy || (payload.length === 0 && removed.length === 0)} onClick={save}>
           Save plan
@@ -195,7 +216,13 @@ export function PlanScreen() {
   const date = picked ?? today();
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
-  const day = useSetterDay(slug, date);
+  const day = useSetterDay(slug, date, { poll: false });
+  // Bumped by Reload: the grid starts again from the day as the server now has it.
+  const [gen, setGen] = useState(0);
+  const reload = async () => {
+    await day.refetch();
+    setGen((n) => n + 1);
+  };
   const title = 'Plan a day';
   if (gym.isPending || due.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
@@ -205,7 +232,7 @@ export function PlanScreen() {
   if (!due.data || !day.data) return <SetterShell gym={shell} title={title}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
   return (
     <SetterShell gym={shell} title={title}>
-      <PlanBody key={date} g={g} day={day.data} due={due.data} date={date} />
+      <PlanBody key={`${date}:${gen}`} g={g} day={day.data} due={due.data} date={date} onReload={reload} />
     </SetterShell>
   );
 }

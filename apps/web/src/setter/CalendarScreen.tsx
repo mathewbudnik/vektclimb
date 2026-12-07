@@ -17,7 +17,13 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
   const sets = info?.sets.length ?? 0;
   const off = info?.off.length ?? 0;
   const tasks = info?.tasks ?? 0;
-  const said = [sets > 0 && `${sets} ${sets === 1 ? 'wall' : 'walls'} being set`, off > 0 && `${off} off`, tasks > 0 && `${tasks} ${tasks === 1 ? 'task' : 'tasks'} due`].filter(Boolean).join(', ');
+  const due = info?.due.length ?? 0;
+  const said = [
+    sets > 0 && `${sets} ${sets === 1 ? 'wall' : 'walls'} being set`,
+    due > 0 && `${due} ${due === 1 ? 'wall' : 'walls'} due`,
+    off > 0 && `${off} off`,
+    tasks > 0 && `${tasks} ${tasks === 1 ? 'task' : 'tasks'} due`,
+  ].filter(Boolean).join(', ');
   return (
     <button
       type="button"
@@ -35,8 +41,9 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
           {sets > MAX_DOTS && <span className="text-[10px] font-semibold leading-none">+{sets - MAX_DOTS}</span>}
         </span>
       )}
-      {(off > 0 || tasks > 0) && (
-        <span className="flex items-center gap-1 text-[10px] font-semibold leading-none text-fg-muted" aria-hidden="true">
+      {(due > 0 || off > 0 || tasks > 0) && (
+        <span className="flex flex-wrap items-center justify-center gap-1 text-[10px] font-semibold leading-none text-fg-muted lg:justify-start" aria-hidden="true">
+          {due > 0 && <span className="text-ink-vermilion-text">due</span>}
           {off > 0 && <span className="rounded-sm border border-hair-strong px-0.5">off</span>}
           {tasks > 0 && <span className="rounded-sm bg-tile px-1 py-0.5 text-fg">{tasks}</span>}
         </span>
@@ -98,6 +105,26 @@ function DayPanel({ g, day, info, names, myId, tasks, todayDay }: { g: SetterGym
               </li>
             ))}
           </ul>
+        )}
+        {(info?.due.length ?? 0) > 0 && (
+          <p className="text-[15px]">
+            <span className="font-semibold">Due: </span>
+            {info!.due.map((name, i) => {
+              const wall = g.walls.find((w) => wallLabel(g.slug, w.name) === name);
+              return (
+                <span key={name}>
+                  {i > 0 && ', '}
+                  {wall ? (
+                    <Link to="/setter/$gym/wall/$wall" params={{ gym: g.slug, wall: wall.id }} className="underline underline-offset-2">
+                      {name}
+                    </Link>
+                  ) : (
+                    name
+                  )}
+                </span>
+              );
+            })}
+          </p>
         )}
         {sets.length > 0 ? (
           <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date: day }} className={linkPill}>

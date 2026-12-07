@@ -81,7 +81,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
     setBusy(true);
     setProblem(null);
     try {
-      await saveClimb(c.id, doneEdit(c, { pin, tags }));
+      await saveClimb(c.id, doneEdit(c, { pin, tags }, myId));
     } catch (e) {
       if (e instanceof SetterError && e.status === 409) {
         await refresh().catch(() => undefined);

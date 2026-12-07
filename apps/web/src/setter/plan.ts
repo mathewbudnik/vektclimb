@@ -17,6 +17,13 @@ export function countsOf(climbs: { colorId: string | null; grade: number | null;
   return out;
 }
 
+/** The count grid's columns: V0 up to `maxGrade` (at least V10), any higher grade the counts already hold, then "none". */
+export function gradeColumns(maxGrade: number, counts: Counts): string[] {
+  const top = Math.max(10, maxGrade);
+  const high = new Set(Object.values(counts).flatMap((row) => Object.keys(row).filter((k) => k !== 'none' && Number(k) > top)));
+  return [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...[...high].sort((a, b) => Number(a) - Number(b)), 'none'];
+}
+
 export const toDistribution = (counts: Counts): Distribution =>
   Object.entries(counts)
     .map(([colorId, row]) => ({ colorId, counts: Object.fromEntries(Object.entries(row).filter(([, n]) => n > 0)) }))
@@ -93,4 +100,10 @@ export function lowerBlocked(day: SetterDay, plan: Record<string, Distribution>)
     }
   }
   return out;
+}
+
+/** The walls a save would give a new pending set (no set on this date and none to move here), for "Someone just planned …". */
+export function newlyPlanned(day: SetterDay, plan: Record<string, Distribution>): string {
+  const names = day.walls.filter((w) => plan[w.id] && !w.set && !w.otherPending).map((w) => w.name);
+  return names.length ? names.join(' or ') : 'one of these walls';
 }

@@ -27,6 +27,11 @@ describe('doneEdit', () => {
   it('allows no spot at all', () => {
     expect(doneEdit(climb, { pin: null, tags: [] }).pin).toBeNull();
   });
+  it('puts the finisher on a climb nobody is named on, and leaves named setters as they are', () => {
+    expect(doneEdit({ ...climb, setterIds: [] }, { pin: null, tags: [] }, 'me').setterIds).toEqual(['me']);
+    expect(doneEdit(climb, { pin: null, tags: [] }, 'me').setterIds).toEqual(['a', 'b']);
+    expect(doneEdit({ ...climb, setterIds: [] }, { pin: null, tags: [] }, undefined).setterIds).toEqual([]);
+  });
 });
 
 describe('tagLabel', () => {

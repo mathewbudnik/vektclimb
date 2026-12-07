@@ -7,23 +7,13 @@ import { pill } from '../design/pill';
 import { SetterError, call, day, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { CountGrid } from './CountGrid';
 import { nClimbs } from './grades';
-import { totalOf, toDistribution, type Counts } from './plan';
+import { countsOf, totalOf, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
 
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
 // The setter's own calendar day (toISOString would give tomorrow's date on a Houston evening).
 const today = () => new Date().toLocaleDateString('en-CA');
 
-/** Counts per colour and grade in a set, for "Use current set counts". */
-function countsOf(set: SetterSet | null): Counts {
-  const out: Counts = {};
-  for (const c of set?.climbs ?? []) {
-    if (c.stripped || !c.colorId) continue;
-    const key = c.grade == null ? 'none' : String(Math.min(c.grade, 10));
-    out[c.colorId] = { ...out[c.colorId], [key]: (out[c.colorId]?.[key] ?? 0) + 1 };
-  }
-  return out;
-}
 
 export function ResetScreen() {
   const { gym: slug, wall: wallId } = useParams({ strict: false }) as { gym: string; wall: string };
@@ -109,13 +99,13 @@ export function ResetScreen() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[15px] font-semibold">Climbs by colour and grade</p>
           {!fill && w.current && (
-            <button type="button" className={pill} onClick={() => setCounts(countsOf(w.current))}>
+            <button type="button" className={pill} onClick={() => setCounts(countsOf(w.current!.climbs))}>
               Use current set counts
             </button>
           )}
         </div>
 
-        <CountGrid colors={g.colors} counts={counts} onChange={setCounts} />
+        <CountGrid colors={g.colors} counts={counts} maxGrade={Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0))} onChange={setCounts} />
 
         <div className="flex flex-wrap items-center gap-3">
           <p className="w-full text-[15px]">

@@ -1,6 +1,6 @@
 // /setter/$gym/reports?tab=setters|spread|climbs: what each setter set, how the gym's live climbs spread against its
 // target, and how climbers sent, tried and graded each live climb. Counts only; no climber names.
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import type { SetterColor, SetterReportSetters, SetterReportSpread } from '@vekt/shared';
 import { useClimbsReport, useSetterDue, useSetterGym, useSettersReport, useSpreadReport, wallLabel } from './api';
@@ -92,16 +92,14 @@ function SetterCard({ s }: { s: SetterReportSetters['setters'][number] }) {
   );
 }
 
-function SettersTab({ slug }: { slug: string }) {
+function SettersTab({ slug, range, setRange }: { slug: string; range: { from: string; to: string } | null; setRange: (r: { from: string; to: string }) => void }) {
   const due = useSetterDue(slug);
-  const climbs = useClimbsReport(slug);
-  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const today = due.data?.today;
   const shown = range ?? (today ? rangeOf('8w', today) : null);
   const valid = !!shown && shown.from <= shown.to && dayCount(shown.from, shown.to) <= MAX_DAYS;
   const report = useSettersReport(slug, shown?.from ?? '', shown?.to ?? '', valid);
   if (!today || !shown) return <Note>Loading…</Note>;
-  const notRun = climbs.data ? !climbs.data.climbs.some((c) => c.setters.length > 0) : false;
+  const notRun = report.data ? !report.data.runByVekt : false;
   return (
     <div className="flex flex-col gap-5">
       <RangePicker today={today} from={shown.from} to={shown.to} onChange={setRange} />
@@ -184,7 +182,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
                 <h3 className="truncate text-[15px] font-semibold">{wallLabel(slug, w.name)}</h3>
                 <span className="text-[13px] text-fg-muted">{plural(w.total, 'climb')}</span>
               </div>
-              <SpreadChart planned={w.grades} expected={expectedOf(r.targets, w.grades)} compact />
+              <SpreadChart planned={w.grades} compact />
             </li>
           ))}
         </ul>
@@ -289,7 +287,11 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
 
 export function ReportsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
-  const { tab = 'setters' } = useSearch({ strict: false }) as { tab?: Tab };
+  const search = useSearch({ strict: false }) as { tab?: Tab; from?: string; to?: string };
+  const { tab = 'setters' } = search;
+  const range = search.from && search.to ? { from: search.from, to: search.to } : null;
+  const navigate = useNavigate();
+  const setRange = (r: { from: string; to: string }) => void navigate({ to: '/setter/$gym/reports', params: { gym: slug }, search: { ...search, ...r }, replace: true });
   const gym = useSetterGym(slug);
   const title = 'Reports';
   if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
@@ -298,14 +300,23 @@ export function ReportsScreen() {
   return (
     <SetterShell gym={shell} title={title}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
-        <nav className="flex gap-2" role="tablist" aria-label="Reports">
+        <nav className="flex gap-2" aria-label="Reports">
           {TABS.map((t) => (
-            <Link key={t.tab} to={`/setter/${slug}/reports`} search={{ tab: t.tab }} replace role="tab" aria-selected={tab === t.tab} className="flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-selected:border-fg aria-selected:bg-fg aria-selected:text-bg">
+            <Link
+              key={t.tab}
+              to="/setter/$gym/reports"
+              params={{ gym: slug }}
+              search={{ ...search, tab: t.tab }}
+              replace
+              activeOptions={{ exact: true, includeSearch: true }}
+              aria-current={tab === t.tab ? 'page' : undefined}
+              className="flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-[current=page]:border-fg aria-[current=page]:bg-fg aria-[current=page]:text-bg"
+            >
               {t.label}
             </Link>
           ))}
         </nav>
-        {tab === 'setters' && <SettersTab slug={slug} />}
+        {tab === 'setters' && <SettersTab slug={slug} range={range} setRange={setRange} />}
         {tab === 'spread' && <SpreadTab slug={slug} colors={gym.data.colors} />}
         {tab === 'climbs' && <ClimbsTab slug={slug} colors={gym.data.colors} />}
       </div>

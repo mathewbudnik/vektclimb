@@ -21,7 +21,7 @@ export function ClimbScreen() {
   const wall = useSetterWall(climb.data?.wallId ?? '', undefined);
   const [edit, setEdit] = useState<ClimbEdit | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<'stale' | 'failed' | null>(null);
+  const [problem, setProblem] = useState<'stale' | 'planned_in_day' | 'not_yours' | 'failed' | null>(null);
 
   // The form fills once, from a copy fetched when the screen opened (never an older cached one). A background
   // refetch never replaces what the setter is typing; a newer save by someone else shows up as the conflict
@@ -44,6 +44,9 @@ export function ClimbScreen() {
   const toggle = (k: 'setterIds', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
   const sameSet = [wall.data?.current, wall.data?.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
+  // A climb in a pending set takes its colour and grade from the day's plan; until the wall loads it isn't known, so they wait.
+  const planned = !wall.data || wall.data.pending?.id === c.setId;
+  const holder = c.claimedBy ? g.staff.find((s) => s.id === c.claimedBy)?.name : undefined;
 
   const save = async () => {
     setBusy(true);
@@ -53,7 +56,8 @@ export function ClimbScreen() {
       await refresh();
       void navigate({ to: wallTo });
     } catch (e) {
-      setProblem(e instanceof SetterError && e.status === 409 ? 'stale' : 'failed');
+      const code = e instanceof SetterError ? e.code : '';
+      setProblem(code === 'stale' || code === 'planned_in_day' || code === 'not_yours' ? code : 'failed');
     } finally {
       setBusy(false);
     }
@@ -84,6 +88,8 @@ export function ClimbScreen() {
           </button>
         </div>
       )}
+      {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+      {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{holder ? `This one is ${holder}’s.` : 'This one is someone else’s.'}</p>}
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}
 
@@ -117,7 +123,7 @@ export function ClimbScreen() {
         <div className="flex flex-col gap-5 px-4 py-5 lg:px-0 lg:py-0">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Colour">
-              <select className={select} value={edit.colorId ?? ''} onChange={(e) => set('colorId', e.target.value || null)}>
+              <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.colorId ?? ''} onChange={(e) => set('colorId', e.target.value || null)}>
                 <option value="">None</option>
                 {colors.map((k) => (
                   <option key={k.id} value={k.id}>{k.name}</option>
@@ -125,13 +131,18 @@ export function ClimbScreen() {
               </select>
             </Field>
             <Field label="Grade">
-              <select className={select} value={edit.grade ?? ''} onChange={(e) => set('grade', e.target.value === '' ? null : Number(e.target.value))}>
+              <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.grade ?? ''} onChange={(e) => set('grade', e.target.value === '' ? null : Number(e.target.value))}>
                 <option value="">V?</option>
                 {GRADES.map((n) => (
                   <option key={n} value={n}>{gradeLabel(n)}</option>
                 ))}
               </select>
             </Field>
+            {planned && wall.data && (
+              <p id="planned-hint" className="col-span-2 -mt-1 text-[13px] text-fg-muted">
+                Change it in Plan a day.
+              </p>
+            )}
             <Field label="Status">
               <select className={select} value={edit.status} onChange={(e) => set('status', Number(e.target.value))}>
                 {Object.entries(STATUS_NAMES).map(([n, name]) => (

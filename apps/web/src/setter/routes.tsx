@@ -16,6 +16,8 @@ const CalendarScreen = lazyRouteComponent(() => import('./CalendarScreen'), 'Cal
 const ReportsScreen = lazyRouteComponent(() => import('./ReportsScreen'), 'ReportsScreen');
 const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 'AssignmentScreen');
 
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
 export const isSetterPath = (pathname: string) => pathname === '/setter' || pathname.startsWith('/setter/');
 
 export const setterRoutes = <R extends AnyRoute>(root: R) => [
@@ -66,7 +68,10 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     getParentRoute: () => root,
     path: '/setter/$gym/reports',
     component: ReportsScreen,
-    validateSearch: (search: Record<string, unknown>): { tab?: 'setters' | 'spread' | 'climbs' } =>
-      search.tab === 'setters' || search.tab === 'spread' || search.tab === 'climbs' ? { tab: search.tab } : {},
+    // `from` and `to` keep the Setters tab's range when switching tabs.
+    validateSearch: (search: Record<string, unknown>): { tab?: 'setters' | 'spread' | 'climbs'; from?: string; to?: string } => ({
+      ...(search.tab === 'setters' || search.tab === 'spread' || search.tab === 'climbs' ? { tab: search.tab } : {}),
+      ...(isDay(search.from) && isDay(search.to) ? { from: search.from, to: search.to } : {}),
+    }),
   }),
 ];

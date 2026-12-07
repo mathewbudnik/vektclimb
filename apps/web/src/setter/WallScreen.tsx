@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { call, day, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { SetterError, call, day, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { EntrySheet } from './EntrySheet';
 import { tagNotice } from './entry';
 import { dayOfMs } from './calendar';
@@ -90,7 +90,7 @@ export function WallScreen() {
   const finished = pendingClimbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).length;
   const bulkCount = climbs.filter((c) => (c.colorId && bulk.colorIds.includes(c.colorId)) || c.tags.some((t) => bulk.tags.includes(t))).length;
 
-  const act = async (run: () => Promise<unknown>) => {
+  const act = async (run: () => Promise<unknown>, failure: (e: unknown) => string | null = () => null) => {
     setBusy(true);
     setError(null);
     try {
@@ -99,8 +99,8 @@ export function WallScreen() {
       setSelecting(false);
       setPicked([]);
       setBulk({ open: false, colorIds: [], tags: [] });
-    } catch {
-      setError('That didn’t go through. Reload and try again.');
+    } catch (e) {
+      setError(failure(e) ?? 'That didn’t go through. Reload and try again.');
     } finally {
       setBusy(false);
     }
@@ -149,10 +149,18 @@ export function WallScreen() {
         ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.`
         : `Publish ${w.pending.name}?`;
     if (!window.confirm(finishedOnly && up ? `${ask} The ${nClimbs(up)} up now come off the climber map.` : ask)) return;
-    void act(async () => {
-      await call('POST', `/sets/${w.pending!.id}/publish`, finishedOnly ? { finishedOnly: true } : {});
-      void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
-    });
+    void act(
+      async () => {
+        await call('POST', `/sets/${w.pending!.id}/publish`, finishedOnly ? { finishedOnly: true } : {});
+        void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
+      },
+      (e) => {
+        if (!(e instanceof SetterError)) return null;
+        if (e.code === 'nothing_finished') return 'Nothing is finished yet.';
+        if (e.code === 'not_yours') return `${e.holders.join(' and ') || 'Others'} still hold unfinished climbs on this wall. Ask them, or publish all.`;
+        return null;
+      },
+    );
   };
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const usedColors = [...new Set(climbs.map((c) => c.colorId).filter((x): x is string => !!x))];

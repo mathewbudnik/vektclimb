@@ -112,15 +112,15 @@ export async function readDay(qc: QueryClient, slug: string, date: string): Prom
   return SetterDaySchema.parse(res);
 }
 
-/** The day, re-read every 4 seconds while the tab is visible. */
-export function useSetterDay(slug: string, date: string) {
+/** The day, re-read every 4 seconds while the tab is visible; `poll: false` reads it once (the plan, which must not change under the setter). */
+export function useSetterDay(slug: string, date: string, { poll = true }: { poll?: boolean } = {}) {
   const qc = useQueryClient();
   return useQuery({
     queryKey: KEYS.day(slug, date),
     queryFn: () => readDay(qc, slug, date),
     enabled: date !== '',
     retry: false,
-    refetchInterval: 4000,
+    refetchInterval: poll ? 4000 : false,
     refetchIntervalInBackground: false,
   });
 }

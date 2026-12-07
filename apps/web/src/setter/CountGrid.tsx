@@ -1,17 +1,12 @@
 // The colour × grade count grid, shared by the Reset screen and Plan the day.
 import type { SetterColor } from '@vekt/shared';
 import { gradeLabel, nClimbs } from './grades';
-import { totalOf, type Counts } from './plan';
+import { gradeColumns, totalOf, type Counts } from './plan';
 import { Swatch } from './Swatch';
 
-/** V0–V10, any higher grade the counts already hold, then no grade. */
-const columnsOf = (counts: Counts) => {
-  const high = new Set(Object.values(counts).flatMap((row) => Object.keys(row).filter((k) => k !== 'none' && Number(k) > 10)));
-  return [...Array.from({ length: 11 }, (_, g) => String(g)), ...[...high].sort((a, b) => Number(a) - Number(b)), 'none'];
-};
-
-export function CountGrid({ colors, counts, onChange }: { colors: SetterColor[]; counts: Counts; onChange: (next: Counts) => void }) {
-  const cols = columnsOf(counts);
+/** `maxGrade`: the highest grade column (at least V10); higher grades the counts already hold get a column too. */
+export function CountGrid({ colors, counts, maxGrade, onChange }: { colors: SetterColor[]; counts: Counts; maxGrade: number; onChange: (next: Counts) => void }) {
+  const cols = gradeColumns(maxGrade, counts);
   const set = (colorId: string, col: string, n: number) => onChange({ ...counts, [colorId]: { ...counts[colorId], [col]: Math.max(0, Math.min(40, n)) } });
   return (
     <ul className="flex flex-col divide-y divide-hair border-y border-hair">

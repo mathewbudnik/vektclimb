@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
-import { countsOf, lowerBlocked, planPayload, prefillOf, planSlots, spread, toDistribution } from './plan';
+import { countsOf, gradeColumns, lowerBlocked, newlyPlanned, planPayload, prefillOf, planSlots, spread, toDistribution } from './plan';
 
 type DayWall = SetterDay['walls'][number];
 const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
@@ -134,4 +134,35 @@ describe('lowerBlocked through a pending set on another date', () => {
     expect(lowerBlocked(d, { a: [{ colorId: 'g', counts: { '2': 1 } }] })).toEqual(['Jared already took an orange V5 on Comp Wall a.']);
   });
   it('is quiet when the wall is not planned, since Save leaves that set alone', () => expect(lowerBlocked(d, {})).toEqual([]));
+});
+
+describe('gradeColumns', () => {
+  it('runs V0 to V10 then "none" when the highest grade is 10 or less', () => {
+    expect(gradeColumns(10, {})).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'none']);
+    expect(gradeColumns(7, {})).toHaveLength(12);
+  });
+  it('runs up to a higher highest grade', () => {
+    expect(gradeColumns(13, {}).slice(-4)).toEqual(['11', '12', '13', 'none']);
+  });
+  it('adds a column for any higher grade the counts already hold, in order', () => {
+    expect(gradeColumns(10, { o: { '15': 1, '3': 2 }, g: { '12': 1, none: 1 } }).slice(-3)).toEqual(['12', '15', 'none']);
+    expect(gradeColumns(12, { o: { '12': 1 } }).filter((c) => c === '12')).toHaveLength(1);
+  });
+});
+
+describe('newlyPlanned', () => {
+  const d = day([
+    wall({ id: 'a' }),
+    wall({ id: 'b', name: 'Geo 21' }),
+    wall({ id: 'c', set: { id: 's', status: 'pending', climbs: [] } }),
+    wall({ id: 'd', otherPending: { setDate: 0, climbs: [] } }),
+  ]);
+  const dist = [{ colorId: 'o', counts: { '3': 1 } }];
+  it('names the walls the save would give a new pending set', () => {
+    expect(newlyPlanned(d, { a: dist, c: dist, d: dist })).toBe('Comp Wall a');
+    expect(newlyPlanned(d, { a: dist, b: dist })).toBe('Comp Wall a or Geo 21');
+  });
+  it('falls back to "one of these walls" when none is new', () => {
+    expect(newlyPlanned(d, { c: dist })).toBe('one of these walls');
+  });
 });
