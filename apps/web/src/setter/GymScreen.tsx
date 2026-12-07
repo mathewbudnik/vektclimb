@@ -1,8 +1,10 @@
-// /setter/$gym: every wall with its set date and climb count, like Plastic's gym overview. Walls older than the
-// gym's rotation are marked, as are walls with a pending set.
+// /setter/$gym: what's due. Every wall ordered by how far past its own rotation it is, with today's setting day on top.
+// Admins set each wall's rotation and stretch size from the row.
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { call, day, useRefreshSetter, useSetterGym } from './api';
+import type { SetterDue } from '@vekt/shared';
+import { call, day, useRefreshSetter, useSetterDue, useSetterGym } from './api';
+import { dueLabel, type DueTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
 
 function Adopt({ slug, name }: { slug: string; name: string }) {
@@ -35,45 +37,136 @@ function Adopt({ slug, name }: { slug: string; name: string }) {
   );
 }
 
+type DueWall = SetterDue['walls'][number];
+
+const TONE: Record<DueTone, string> = {
+  over: 'font-semibold text-ink-vermilion-text',
+  soon: 'font-semibold text-fg',
+  ok: 'text-fg-muted',
+  none: 'text-fg-muted',
+};
+
+const field = 'min-h-11 w-full rounded-lg border border-hair bg-bg px-3 text-[15px] tabular-nums';
+
+function SettingsSheet({ wall, gymDefault, onClose }: { wall: DueWall; gymDefault: number; onClose: () => void }) {
+  const refresh = useRefreshSetter();
+  const [rotation, setRotation] = useState(wall.ownRotation == null ? '' : String(wall.ownRotation));
+  const [stretch, setStretch] = useState(String(wall.stretchSize));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const rotationWeeks = rotation.trim() === '' ? null : Number(rotation);
+  const stretchSize = Number(stretch);
+  const valid =
+    (rotationWeeks == null || (Number.isInteger(rotationWeeks) && rotationWeeks >= 0 && rotationWeeks <= 520)) &&
+    Number.isInteger(stretchSize) &&
+    stretchSize >= 1 &&
+    stretchSize <= 12;
+  const save = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('PUT', `/walls/${wall.id}/settings`, { rotationWeeks, stretchSize });
+      await refresh();
+      onClose();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 lg:items-center" role="dialog" aria-modal="true" aria-label={`${wall.name} settings`}>
+      <div className="flex w-full max-w-md flex-col gap-4 rounded-t-2xl bg-bg p-5 lg:rounded-2xl">
+        <h2 className="text-[17px] font-semibold">{wall.name}</h2>
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Rotation in weeks
+          <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
+          <span className="text-[13px] font-normal text-fg-muted">Empty uses the gym’s {gymDefault} weeks. 0 means this wall isn’t rotated.</span>
+        </label>
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Stretch size
+          <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
+          <span className="text-[13px] font-normal text-fg-muted">Climbs reset in one go, 1 to 12.</span>
+        </label>
+        {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className={primary} disabled={busy || !valid} onClick={save}>
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue['day']> }) {
+  return (
+    <Link to="/setter/$gym/assignment" params={{ gym: slug }} search={{ date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
+      <p className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">Today</p>
+      <ul className="mt-2 flex flex-col gap-2">
+        {today.walls.map((w) => (
+          <li key={w.id} className="flex flex-col text-[15px]">
+            <span className="font-semibold">
+              {w.name} <span className="font-normal text-fg-muted">· {w.done} of {w.slots} set</span>
+            </span>
+            {w.setters.length > 0 && <span className="text-[13px] text-fg-muted">{w.setters.join(', ')}</span>}
+          </li>
+        ))}
+      </ul>
+    </Link>
+  );
+}
+
+function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: boolean; onEdit: () => void }) {
+  const label = dueLabel(w);
+  return (
+    <li className="flex items-center border-b border-hair pr-4 lg:pr-8">
+      <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: w.id }} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 lg:pl-8">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[15px] font-semibold">{w.name}</span>
+          <span className="text-[13px] text-fg-muted">
+            {w.setDate != null && `Set ${day(w.setDate)} · ${w.ageDays} ${w.ageDays === 1 ? 'day' : 'days'} up · `}{w.climbs} {w.climbs === 1 ? 'climb' : 'climbs'}
+          </span>
+          {w.pendingDate != null && <span className="mt-1 self-start rounded-full bg-tile px-2 text-[12px] font-semibold">Pending {day(w.pendingDate)}</span>}
+        </span>
+        <span className={`shrink-0 text-right text-[15px] ${TONE[label.tone]}`}>{label.text}</span>
+      </Link>
+      {admin && (
+        <button type="button" className="ml-2 min-h-11 shrink-0 rounded-full px-3 text-[13px] font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${w.name} settings`}>
+          Edit
+        </button>
+      )}
+    </li>
+  );
+}
+
 export function GymScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const gym = useSetterGym(slug);
-  if (gym.isPending) return <SetterShell title="Walls"><Note>Loading…</Note></SetterShell>;
-  if (gym.isError || !gym.data) return <SetterShell title="Walls"><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const due = useSetterDue(slug);
+  const [editing, setEditing] = useState<DueWall | null>(null);
+  const title = 'What’s due';
+  if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (gym.isError || !gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
+  const over = due.data?.over ?? 0;
   return (
-    <SetterShell gym={shell} title="Walls">
+    <SetterShell gym={shell} title={title} action={due.data && <span className={`text-[15px] ${over > 0 ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{over} {over === 1 ? 'wall' : 'walls'} over</span>}>
       {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
-      <table className="w-full text-left text-[15px]">
-        <thead className="text-[13px] text-fg-muted">
-          <tr className="border-b border-hair">
-            <th className="py-2 pl-4 font-semibold lg:pl-8">Wall</th>
-            <th className="py-2 font-semibold">Set</th>
-            <th className="py-2 pr-4 text-right font-semibold lg:pr-8">Climbs</th>
-          </tr>
-        </thead>
-        <tbody>
-          {g.walls.map((w) => (
-            <tr key={w.id} className="border-b border-hair">
-              <td className="py-0 pl-4 lg:pl-8">
-                <Link to="/setter/$gym/wall/$wall" params={{ gym: g.slug, wall: w.id }} className="flex min-h-12 items-center gap-2 font-semibold">
-                  {w.name}
-                  {w.pending && <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Pending</span>}
-                </Link>
-              </td>
-              <td className={w.stale ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}>
-                {w.setDate ? day(w.setDate) : '—'}
-                {w.stale && <span className="sr-only"> (older than {g.staleWeeks} weeks)</span>}
-              </td>
-              <td className="pr-4 text-right tabular-nums lg:pr-8">{w.climbs}</td>
-            </tr>
+      {due.isPending && <Note>Loading…</Note>}
+      {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
+      {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
+      {due.data && (
+        <ul className="mt-2">
+          {due.data.walls.map((w) => (
+            <DueRow key={w.id} slug={g.slug} w={w} admin={g.role === 'admin'} onEdit={() => setEditing(w)} />
           ))}
-        </tbody>
-      </table>
-      {g.walls.some((w) => w.stale) && (
-        <p className="px-4 py-3 text-[13px] text-fg-muted lg:px-8">Dates in red are older than {g.staleWeeks} weeks.</p>
+        </ul>
       )}
+      {editing && <SettingsSheet wall={editing} gymDefault={g.staleWeeks} onClose={() => setEditing(null)} />}
     </SetterShell>
   );
 }

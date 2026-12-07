@@ -3,12 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AssignmentSchema,
   SetterClimbSchema,
+  SetterDueSchema,
   SetterGymSchema,
   SetterMeSchema,
   SetterWallSchema,
   type Assignment,
   type ClimbEdit,
   type SetterClimb,
+  type SetterDue,
   type SetterGym,
   type SetterMe,
   type SetterWall,
@@ -39,6 +41,7 @@ export async function call<T = unknown>(method: string, path: string, body?: unk
 export const KEYS = {
   me: ['setter', 'me'] as const,
   gym: (slug: string) => ['setter', 'gym', slug] as const,
+  due: (slug: string) => ['setter', 'due', slug] as const,
   wall: (id: string, set?: string) => ['setter', 'wall', id, set ?? 'current'] as const,
   climb: (id: string) => ['setter', 'climb', id] as const,
   dates: (slug: string) => ['setter', 'dates', slug] as const,
@@ -63,6 +66,9 @@ export function useSetterMe() {
 
 export const useSetterGym = (slug: string) =>
   useQuery({ queryKey: KEYS.gym(slug), queryFn: async (): Promise<SetterGym> => SetterGymSchema.parse(await call('GET', `/gyms/${slug}`)), retry: false });
+
+export const useSetterDue = (slug: string) =>
+  useQuery({ queryKey: KEYS.due(slug), queryFn: async (): Promise<SetterDue> => SetterDueSchema.parse(await call('GET', `/gyms/${slug}/due`)), retry: false });
 
 export const useSetterWall = (id: string, set?: string) =>
   useQuery({
