@@ -27,6 +27,7 @@ vektclimb.com runs `main` at `8f263c5` (worker version `b5f92c15`), deployed 202
 
 | Work | Branch | State |
 |---|---|---|
+| Setter backend (VEKT's own Plastic replacement), stage 1: Plastic audit `docs/superpowers/specs/2026-12-06-plastic-audit.md`. Stage 2 (demo: setter sign-in, create, publish, strip) waits for the owner's yes and complaints list | `claude/setter-backend-ae44b1` | Audit PR open. |
 | You page in the Strava pass: plain identity + stats, division as one row like the Divisions header (wood card and hex route gone), plain This week, DNA heading in sentence case, banded sections | `claude/you-page-pass-6ceeb1` | PR open, not merged or deployed. |
 | iOS app for App Review (Capacitor 9), code merged and live (PR #25): bundled shell, emailed-code sign-in + review login, Sign in with Apple and native Google behind secrets, native push (APNs), one native location prompt, haptics helper (not hooked yet: `log/*` owner), privacy manifest, in-app delete releases push. Spec `docs/superpowers/specs/2026-12-06-ios-app-store-design.md` (§6 checklist, §10 owner to-do) | `claude/app-store-ios-1c3703` (worktree `app-store-ios-1c3703`) | Merged and deployed. Checked in the iOS Simulator (iPhone 18 Pro Max) against a local worker: sign-in, map, log a climb, Divisions, You, Settings, push token + banner + tap, delete account, keyboard, offline. Needs owner: Apple/Google accounts, worker secrets, signing, TestFlight. |
 
