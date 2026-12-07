@@ -5,7 +5,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { familyOfName, type Clash, type ColorFamily, type SetterColor } from '@vekt/shared';
 import { call, useRefreshSetter, useSetterGym } from './api';
+import { retireAsk, retireMessage } from './colors';
 import { GRADES, gradeLabel } from './grades';
+import { pill } from '../design/pill';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Swatch } from './Swatch';
 
@@ -175,6 +177,50 @@ function ClashSection({ slug, colors }: { slug: string; colors: SetterColor[] })
   );
 }
 
+/** The Retire button of a colour's row; asks in place before it calls the worker. */
+function RetireColor({ slug, color }: { slug: string; color: SetterColor }) {
+  const refresh = useRefreshSetter();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const retire = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await call('DELETE', `/gyms/${slug}/colors/${color.id}`);
+      await refresh();
+    } catch (e) {
+      setProblem(retireMessage(e, color.name));
+      setAsking(false);
+      setBusy(false);
+    }
+  };
+  if (!asking)
+    return (
+      <div className="mt-3 flex flex-col gap-2">
+        <div>
+          <button type="button" className={pill} aria-label={`Retire ${color.name}`} onClick={() => { setProblem(null); setAsking(true); }}>
+            Retire
+          </button>
+        </div>
+        {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+      </div>
+    );
+  return (
+    <div className="mt-3 flex flex-col gap-2" role="group" aria-label={`Retire ${color.name}`}>
+      <p className="text-[15px]">{retireAsk(color.name)}</p>
+      <div className="flex gap-2">
+        <button type="button" className={primary} disabled={busy} onClick={() => void retire()}>
+          Retire {color.name.toLowerCase()}
+        </button>
+        <button type="button" className={pill} disabled={busy} onClick={() => setAsking(false)}>
+          Keep it
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ColorsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const gym = useSetterGym(slug);
@@ -229,6 +275,7 @@ export function ColorsScreen() {
                 await refresh();
               }}
             />
+            <RetireColor slug={slug} color={c} />
           </li>
         ))}
       </ul>
