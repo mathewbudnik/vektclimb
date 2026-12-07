@@ -89,7 +89,7 @@ describe('counts', () => {
 });
 
 describe('a taken slot', () => {
-  const take = (id: string, staffId: string) => f.db.exec(`update setter_climbs set setter_ids_json = '["${staffId}"]' where id = '${id}'`);
+  const take = (id: string, staffId: string) => f.db.exec(`update setter_climbs set claimed_by = '${staffId}', claimed_at = 1, setter_ids_json = '["${staffId}"]' where id = '${id}'`);
   let pat: string;
   beforeEach(() => {
     f.addStaff('pat@example.com', 'setter');
@@ -116,16 +116,19 @@ describe('a taken slot', () => {
     await put([A({ '5': 2 })]);
     const [, newest] = rowsOf('w1');
     take(newest!.id, pat);
-    f.db.exec(`update setter_climbs set setter_ids_json = '[]' where id = '${first!.id}'`);
+    f.db.exec(`update setter_climbs set claimed_by = null, claimed_at = null, setter_ids_json = '[]' where id = '${first!.id}'`);
     expect((await put([A({ '5': 1 })])).status).toBe(200);
     expect(rowsOf('w1').map((r) => r.id)).toEqual([newest!.id]);
     expect(second!.id).not.toBe(newest!.id);
   });
 
-  it('counts a climb past "Not set" as taken', async () => {
+  it('takes a slot as taken by its claim, not by how far its status got', async () => {
     await put([A({ '5': 1 })]);
     f.db.exec(`update setter_climbs set status = 5 where id = '${rowsOf('w1')[0]!.id}'`);
-    expect((await put([A({ '5': 0 })])).status).toBe(409);
+    expect((await put([A({ '5': 0 })])).status).toBe(200);
+    await put([A({ '5': 1 })]);
+    f.db.exec(`update setter_climbs set setter_ids_json = '["${pat}"]' where id = '${rowsOf('w1')[0]!.id}'`);
+    expect((await put([A({ '5': 0 })])).status).toBe(200); // co-setters alone don't make a slot taken
   });
 
   it('dropping a wall deletes its set, unless a slot is taken', async () => {
@@ -166,7 +169,7 @@ describe('a refused save', () => {
     await put([A({ '5': 1 })]);
     f.addStaff('pat@example.com', 'setter');
     const pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
-    f.db.exec(`update setter_climbs set setter_ids_json = '["${pat}"]' where id = '${rowsOf('w1')[0]!.id}'`);
+    f.db.exec(`update setter_climbs set claimed_by = '${pat}', claimed_at = 1, setter_ids_json = '["${pat}"]' where id = '${rowsOf('w1')[0]!.id}'`);
     expect((await put([A({ '5': 0 }), B({ '3': 1 })])).status).toBe(409);
     expect((f.db.prepare('select set_date from setter_sets where id = ?').get(made.id) as { set_date: number }).set_date).toBe(next);
   });
@@ -241,5 +244,56 @@ describe('who may save', () => {
     expect((await put([A({ '5': 1 })], 'tomorrow')).status).toBe(400);
     expect((await put([A({ '5': 1 })], '2026-13-45')).status).toBe(400);
     expect((await f.call('GET', '/api/setter/gyms/sst/day/2026-13-45', undefined, cookie)).status).toBe(400);
+  });
+});
+
+describe('slots without a colour', () => {
+  it('a count change never removes them', async () => {
+    await put([A({ '5': 2 })]);
+    const setId = (f.db.prepare(`select id from setter_sets where wall_id = 'w1' and status = 'pending'`).get() as { id: string }).id;
+    f.db.prepare(`insert into setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) values ('blank', ?, 'w1', null, null, 1, 1, 1)`).run(setId);
+    expect((await put([A({ '5': 1 })])).status).toBe(200);
+    expect(rowsOf('w1').map((r) => r.id)).toContain('blank');
+    expect(rowsOf('w1')).toHaveLength(2);
+    expect((await put([A({ '5': 0 })])).status).toBe(200); // lowering to zero keeps the pending set and its blank slot
+    expect(rowsOf('w1').map((r) => r.id)).toEqual(['blank']);
+  });
+});
+
+describe('a slot taken between the read and the write', () => {
+  it('survives the delete, and the answer shows it', async () => {
+    await put([A({ '5': 3 })]);
+    const [a, b, c3] = rowsOf('w1');
+    f.addStaff('pat@example.com', 'setter');
+    const pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
+    // The two newest slots are the ones the plan removes; pat takes the newest after the plan was read and before the batch runs.
+    const batch = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+      f.db.exec(`update setter_climbs set claimed_by = '${pat}', claimed_at = 1 where id = '${c3!.id}'`);
+      return batch(statements);
+    }) as typeof f.env.DB.batch;
+    const res = await put([A({ '5': 1 })]);
+    expect(res.status).toBe(200);
+    expect(rowsOf('w1').map((r) => r.id)).toEqual([a!.id, c3!.id]);
+    expect(b!.id).not.toBe(c3!.id);
+    const d = await res.json();
+    expect(d.walls[0].set.climbs.map((x: { id: string }) => x.id)).toEqual([a!.id, c3!.id]);
+    expect(d.walls[0].set.climbs[1].claimedBy).toBe(pat);
+  });
+
+  it('a wall dropped from the plan keeps its set when a slot was taken meanwhile', async () => {
+    await put([A({ '5': 1 }), B({ '3': 2 })]);
+    f.addStaff('pat@example.com', 'setter');
+    const pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
+    const [taken] = rowsOf('w2');
+    const batch = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+      f.db.exec(`update setter_climbs set claimed_by = '${pat}', claimed_at = 1 where id = '${taken!.id}'`);
+      return batch(statements);
+    }) as typeof f.env.DB.batch;
+    const res = await put([A({ '5': 1 })]);
+    expect(res.status).toBe(200);
+    expect(rowsOf('w2').map((r) => r.id)).toContain(taken!.id);
+    expect((await res.json()).walls[1].set).not.toBeNull();
   });
 });

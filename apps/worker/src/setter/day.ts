@@ -139,10 +139,10 @@ dayRoutes.get('/gyms/:slug/day/:date', async (c) => {
 });
 
 type Pending = { id: string; wall_id: string; set_date: number };
-type Slot = { id: string; set_id: string; color_id: string | null; grade: number | null; status: number; setter_ids_json: string };
+type Slot = { id: string; set_id: string; color_id: string | null; grade: number | null; claimed_by: string | null };
 
 const keyOf = (colorId: string | null, grade: number | null) => `${colorId}|${grade}`;
-const isTaken = (s: Slot) => s.status > 1 || (JSON.parse(s.setter_ids_json) as string[]).length > 0;
+const isTaken = (s: Slot) => s.claimed_by != null;
 
 dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
@@ -165,22 +165,23 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     .all<Pending>();
   const { results: slots } = await db
     .prepare(
-      `SELECT id, set_id, color_id, grade, status, setter_ids_json FROM setter_climbs
+      `SELECT id, set_id, color_id, grade, claimed_by FROM setter_climbs
        WHERE deleted_at IS NULL AND stripped_at IS NULL AND set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status = 'pending') ORDER BY created_at DESC, id DESC`,
     )
     .bind(gym.id)
     .all<Slot>();
-  const staffName = new Map((await listStaff(db, gym.id)).map((p) => [p.id, p.name]));
-  const holdersOf = (taken: Slot[]) => [
-    ...new Set(taken.flatMap((s) => { const names = (JSON.parse(s.setter_ids_json) as string[]).map((id) => staffName.get(id) ?? 'Someone'); return names.length ? names : ['Someone']; })),
-  ];
+  // Names of everyone who ever held a slot here, released from the team or not.
+  const { results: people } = await db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(gym.id).all<{ id: string; name: string }>();
+  const staffName = new Map(people.map((p) => [p.id, p.name]));
+  const holdersOf = (taken: Slot[]) => [...new Set(taken.map((s) => staffName.get(s.claimed_by!) ?? 'Someone'))];
 
   const at = Date.now();
   const statements: D1PreparedStatement[] = [];
   const holders: string[] = [];
   const planned = new Set(plan.walls.map((w) => w.wallId));
   const noon = noonOn(date, gym.timezone);
-  const del = (ids: string[]) => ids.map((id) => db.prepare("DELETE FROM setter_climbs WHERE id = ? AND status <= 1 AND setter_ids_json = '[]'").bind(id));
+  // A slot someone takes between the read and this batch is left alone: the guard is the claim itself.
+  const del = (ids: string[]) => ids.map((id) => db.prepare('DELETE FROM setter_climbs WHERE id = ? AND claimed_by IS NULL').bind(id));
 
   for (const w of plan.walls) {
     const wall = wallById.get(w.wallId)!;
@@ -201,7 +202,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       continue;
     }
     if (localDay(existing.set_date, gym.timezone) !== date) statements.push(db.prepare('UPDATE setter_sets SET set_date = ? WHERE id = ?').bind(noon, existing.id));
-    const mine = slots.filter((s) => s.set_id === existing.id); // newest first
+    const mine = slots.filter((s) => s.set_id === existing.id && s.color_id != null); // newest first; slots with no colour are in no distribution
     const have = new Map<string, Slot[]>();
     for (const s of mine) have.set(keyOf(s.color_id, s.grade), [...(have.get(keyOf(s.color_id, s.grade)) ?? []), s]);
     const adds: { colorId: string | null; grade: number | null }[] = [];
@@ -226,7 +227,15 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     const mine = slots.filter((s) => s.set_id === p.id);
     const taken = mine.filter(isTaken);
     if (taken.length) holders.push(...holdersOf(taken));
-    else statements.push(db.prepare('DELETE FROM setter_climbs WHERE set_id = ?').bind(p.id), db.prepare('DELETE FROM setter_sets WHERE id = ?').bind(p.id));
+    else {
+      // Nothing is taken as far as this read knows; each delete re-checks, so a slot taken since keeps its set.
+      const noClaims = 'NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ? AND claimed_by IS NOT NULL)';
+      statements.push(
+        db.prepare(`DELETE FROM setter_stretches WHERE set_id = ? AND ${noClaims}`).bind(p.id, p.id),
+        db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND ${noClaims}`).bind(p.id, p.id),
+        db.prepare('DELETE FROM setter_sets WHERE id = ? AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)').bind(p.id, p.id),
+      );
+    }
   }
 
   if (holders.length) return c.json({ error: 'slot_taken', holders: [...new Set(holders)] }, 409);

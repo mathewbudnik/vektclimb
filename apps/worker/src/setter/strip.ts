@@ -5,14 +5,20 @@ import { Hono } from 'hono';
 import { StripSchema } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank } from '../sets/lifecycle';
-import { body, fail, requireStaff } from './access';
+import { body, fail, requireStaff, type Staff } from './access';
 import { requireVektRun } from './sets';
 
 export const stripRoutes = new Hono<{ Bindings: Env }>();
 
-type Target = { id: string; set_id: string; wall_id: string; gym_id: string; live_climb_id: string | null; tags_json: string; color_id: string | null };
+type Target = {
+  id: string; set_id: string; wall_id: string; gym_id: string; live_climb_id: string | null; tags_json: string; color_id: string | null;
+  claimed_by: string | null; set_status: string;
+};
 
-const TARGET_COLS = `sc.id, sc.set_id, sc.wall_id, ss.gym_id, sc.live_climb_id, sc.tags_json, sc.color_id`;
+const TARGET_COLS = `sc.id, sc.set_id, sc.wall_id, ss.gym_id, sc.live_climb_id, sc.tags_json, sc.color_id, sc.claimed_by, ss.status AS set_status`;
+
+/** In a pending set a taken slot is its holder's (or an admin's) to strip or delete; current sets keep round 1's rules. */
+const takenByAnother = (rows: Target[], me: Staff) => rows.some((r) => r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin');
 
 /** Take climbs off the map; then end and bank every touched wall whose live set is now empty. Returns walls stripped bare. */
 async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'deleted_at', at: number): Promise<string[]> {
@@ -69,8 +75,9 @@ stripRoutes.post('/climbs/strip', async (c) => {
   const gyms = [...new Set(rows.map((r) => r.gym_id))];
   if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
   if (gyms.length === 0) return c.json({ stripped: 0, wallStripped: false });
-  await requireStaff(c, gyms[0]!);
+  const me = await requireStaff(c, gyms[0]!);
   await requireVektRun(c, gyms[0]!);
+  if (takenByAnother(rows, me)) return fail(c, 403, 'not_yours');
   const bare = await takeDown(c.env, rows, 'stripped_at', Date.now());
   return c.json({ stripped: rows.length, wallStripped: bare.length > 0 });
 });
@@ -82,8 +89,9 @@ stripRoutes.delete('/climbs/:id', async (c) => {
     .bind(c.req.param('id'))
     .first<Target & { stripped_at?: number }>();
   if (!row) return fail(c, 404, 'climb_not_found');
-  await requireStaff(c, row.gym_id);
+  const me = await requireStaff(c, row.gym_id);
   await requireVektRun(c, row.gym_id);
+  if (takenByAnother([row], me)) return fail(c, 403, 'not_yours');
   const bare = await takeDown(c.env, [row], 'deleted_at', Date.now());
   return c.json({ deleted: true, wallStripped: bare.length > 0 });
 });

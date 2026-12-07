@@ -168,6 +168,9 @@ export const NewSetSchema = z.object({
 
 export const NewClimbSchema = z.object({ setId: z.string(), colorId: z.string().nullable(), grade: Grade });
 
+/** POST /sets/:id/publish: with `finishedOnly`, slots below status 5 are left off the map and removed from the set. */
+export const PublishSchema = z.object({ finishedOnly: z.boolean().optional() });
+
 export const StripSchema = z.union([
   z.object({ ids: z.array(z.string()).min(1).max(100) }),
   z.object({ setId: z.string(), colorIds: z.array(z.string()).min(1) }),

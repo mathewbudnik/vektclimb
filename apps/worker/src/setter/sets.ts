@@ -2,7 +2,7 @@
 // straight away; filling in more climbs; adding one climb; publishing a pending set.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { DistributionSchema, NewClimbSchema, NewSetSchema, type Distribution } from '@vekt/shared';
+import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, type Distribution } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
@@ -96,6 +96,14 @@ setRoutes.post('/sets/:id/fill', async (c) => {
   return c.json(await loadSet(db, set));
 });
 
+const parseJson = (t: string): unknown => {
+  try {
+    return JSON.parse(t);
+  } catch {
+    return null;
+  }
+};
+
 setRoutes.post('/sets/:id/publish', async (c) => {
   const db = c.env.DB;
   const set = await setWithGym(db, c.req.param('id'));
@@ -103,7 +111,11 @@ setRoutes.post('/sets/:id/publish', async (c) => {
   await requireStaff(c, set.gym_id);
   await requireVektRun(c, set.gym_id);
   if (set.status !== 'pending') return fail(c, 409, 'not_pending');
-  await publishSet(c.env, set.id, Date.now());
+  const text = (await c.req.text()).trim(); // no body at all means publish everything
+  const parsed = PublishSchema.safeParse(text ? parseJson(text) : {});
+  if (!parsed.success) return fail(c, 400, 'invalid');
+  const { finishedOnly } = parsed.data;
+  await publishSet(c.env, set.id, Date.now(), { finishedOnly });
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
 

@@ -9,14 +9,14 @@ import { mirrorStatement } from './mirror';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
-export async function climbWithGym(db: D1Database, id: string): Promise<(ClimbRow & { gym_id: string }) | null> {
+export async function climbWithGym(db: D1Database, id: string): Promise<(ClimbRow & { gym_id: string; set_status: string }) | null> {
   return db
     .prepare(
-      `SELECT ${CLIMB_COLS.split(',').map((col) => `sc.${col.trim()}`).join(', ')}, ss.gym_id
+      `SELECT ${CLIMB_COLS.split(',').map((col) => `sc.${col.trim()}`).join(', ')}, ss.gym_id, ss.status AS set_status
        FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id = ? AND sc.deleted_at IS NULL`,
     )
     .bind(id)
-    .first<ClimbRow & { gym_id: string }>();
+    .first<ClimbRow & { gym_id: string; set_status: string }>();
 }
 
 climbRoutes.get('/climbs/:id', async (c) => {
@@ -32,8 +32,14 @@ climbRoutes.put('/climbs/:id', async (c) => {
   const id = c.req.param('id');
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');
-  await requireStaff(c, row.gym_id);
+  const me = await requireStaff(c, row.gym_id);
   const e = await body(c, ClimbEditSchema);
+  // In a pending set the day's plan owns colour and grade, and a taken slot belongs to its holder (an admin may step in).
+  // The holder always stays among the setters. A current set keeps round 1's rules.
+  const pending = row.set_status === 'pending';
+  if (pending && row.claimed_by && row.claimed_by !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
+  if (pending && (e.colorId !== row.color_id || e.grade !== row.grade)) return fail(c, 409, 'planned_in_day');
+  const setterIds = pending && row.claimed_by && !e.setterIds.includes(row.claimed_by) ? [row.claimed_by, ...e.setterIds] : e.setterIds;
   if (e.colorId) {
     const ok = await db.prepare('SELECT 1 AS x FROM setter_colors WHERE id = ? AND gym_id = ?').bind(e.colorId, row.gym_id).first();
     if (!ok) return fail(c, 400, 'color_not_found');
@@ -54,7 +60,7 @@ climbRoutes.put('/climbs/:id', async (c) => {
        WHERE id = ? AND version = ?`,
     )
     .bind(
-      e.colorId, e.grade, e.status, JSON.stringify(e.setterIds), next.tags_json, e.risk, e.intensity, e.complexity, e.notes, e.name,
+      e.colorId, e.grade, e.status, JSON.stringify(setterIds), next.tags_json, e.risk, e.intensity, e.complexity, e.notes, e.name,
       e.gem ? 1 : 0, e.benchmark ? 1 : 0, e.points, next.pin_x, next.pin_y, e.dateSet, Date.now(), id, e.version,
     );
   const res = await update.run();
