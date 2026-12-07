@@ -12,6 +12,7 @@ import { setRoutes } from './sets';
 import { staffRoutes } from './staff';
 import { stripRoutes } from './strip';
 import { targetRoutes } from './targets';
+import { taskRoutes } from './tasks';
 import { wallRoutes } from './wall';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
@@ -28,3 +29,4 @@ setterRoutes.route('/', dueRoutes);
 setterRoutes.route('/', dayRoutes);
 setterRoutes.route('/', claimRoutes);
 setterRoutes.route('/', targetRoutes);
+setterRoutes.route('/', taskRoutes);

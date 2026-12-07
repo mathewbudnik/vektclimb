@@ -270,3 +270,53 @@ export const TakeSchema = z.object({ stretch: z.number().int().min(0), pos: z.nu
 export type Take = z.infer<typeof TakeSchema>;
 export const MoveSchema = z.object({ pos: z.number().int().min(0) });
 export const ClimbStyleSchema = z.object({ tag: Tag.nullable() });
+
+// Stage 6: the crew's task list, days off and the calendar.
+/** A real calendar day, YYYY-MM-DD. */
+export const DayStringSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => {
+    const ms = Date.parse(`${d}T00:00:00Z`);
+    return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(d);
+  });
+export const TaskKindSchema = z.enum(['strip', 'wash', 'inspect', 'other']);
+export type TaskKind = z.infer<typeof TaskKindSchema>;
+export const SetterTaskSchema = z.object({
+  id: z.string(),
+  kind: TaskKindSchema,
+  title: z.string(),
+  wallId: z.string().nullable(),
+  wallName: z.string().nullable(),
+  dueDay: z.string().nullable(),
+  assignee: z.string().nullable(), // staff id
+  doneAt: z.number().nullable(),
+  doneBy: z.string().nullable(), // staff id
+  createdBy: z.string(), // staff id
+});
+export type SetterTask = z.infer<typeof SetterTaskSchema>;
+export const TaskBodySchema = z.object({
+  kind: TaskKindSchema,
+  title: z.string().trim().min(1).max(80),
+  wallId: z.string().nullable().optional(),
+  dueDay: DayStringSchema.nullable().optional(),
+  assignee: z.string().nullable().optional(),
+});
+export type TaskBody = z.infer<typeof TaskBodySchema>;
+export const SetterTasksSchema = z.object({ tasks: z.array(SetterTaskSchema), names: z.record(z.string(), z.string()) });
+export type SetterTasks = z.infer<typeof SetterTasksSchema>;
+export const DayOffSchema = z.object({ staffId: z.string(), day: DayStringSchema });
+export const DayOffBodySchema = DayOffSchema.extend({ off: z.boolean() });
+export const SetterCalendarSchema = z.object({
+  days: z.array(
+    z.object({
+      day: z.string(),
+      sets: z.array(z.object({ wallId: z.string(), wallName: z.string(), status: z.enum(['pending', 'current']), slots: z.number(), taken: z.number() })),
+      off: z.array(z.string()), // staff ids
+      tasks: z.number(), // open tasks due that day
+      conflicts: z.array(z.string()), // plain sentences: "Jared is off but holds 4 slots"
+    }),
+  ), // only days that have something
+  names: z.record(z.string(), z.string()),
+});
+export type SetterCalendar = z.infer<typeof SetterCalendarSchema>;
