@@ -6,6 +6,7 @@ import type { SetterDue } from '@vekt/shared';
 import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym } from './api';
 import { dueLabel, type DueTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
+import { Sheet } from './Sheet';
 
 function Adopt({ slug, name }: { slug: string; name: string }) {
   const refresh = useRefreshSetter();
@@ -74,30 +75,28 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 lg:items-center" role="dialog" aria-modal="true" aria-label={`${wallLabel(slug, wall.name)} settings`}>
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-t-2xl bg-bg p-5 lg:rounded-2xl">
-        <h2 className="text-[17px] font-semibold">{wallLabel(slug, wall.name)}</h2>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Rotation in weeks
-          <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
-          <span className="text-[13px] font-normal text-fg-muted">Empty uses the gym’s {gymDefault} weeks. 0 means this wall isn’t rotated.</span>
-        </label>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Stretch size
-          <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
-          <span className="text-[13px] font-normal text-fg-muted">Climbs reset in one go, 1 to 12.</span>
-        </label>
-        {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className={primary} disabled={busy || !valid} onClick={save}>
-            Save
-          </button>
-        </div>
+    <Sheet label={`${wallLabel(slug, wall.name)} settings`} onClose={onClose}>
+      <h2 className="text-[17px] font-semibold">{wallLabel(slug, wall.name)}</h2>
+      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+        Rotation in weeks
+        <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
+        <span className="text-[13px] font-normal text-fg-muted">Empty uses the gym’s {gymDefault} weeks. 0 means this wall isn’t rotated.</span>
+      </label>
+      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+        Stretch size
+        <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
+        <span className="text-[13px] font-normal text-fg-muted">Climbs reset in one go, 1 to 12.</span>
+      </label>
+      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+      <div className="flex justify-end gap-2">
+        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="button" className={primary} disabled={busy || !valid} onClick={save}>
+          Save
+        </button>
       </div>
-    </div>
+    </Sheet>
   );
 }
 

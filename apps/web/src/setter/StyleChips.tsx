@@ -2,7 +2,7 @@
 // `single` makes a tap pick just that one (the board's pool sheet). Used by the entry sheet, the bulk tag sheet,
 // the climb editor and the pool sheet.
 import { DNA_SKILLS } from '@vekt/shared';
-import { tagLabel } from './entry';
+import { tagLabel } from './tags';
 
 export type TagGroup = 'terrain' | 'holds' | 'movement';
 const ALL: TagGroup[] = ['terrain', 'holds', 'movement'];

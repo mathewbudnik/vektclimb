@@ -7,7 +7,8 @@ import { gradeLabel } from '../grades';
 import { groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
 import { StyleChips } from '../StyleChips';
-import { PoolSheet, Sheet } from './PoolSheet';
+import { Sheet } from '../Sheet';
+import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 
 export type BoardActions = {

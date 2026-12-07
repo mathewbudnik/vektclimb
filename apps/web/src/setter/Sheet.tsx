@@ -1,0 +1,36 @@
+// A bottom sheet on a phone, a centred card on a laptop. Escape closes it, it takes focus when it opens, the page
+// behind it doesn't scroll, and a swipe at the sheet's own edge doesn't carry on to the page. `footer` stays at the
+// panel's bottom edge while the content scrolls.
+import { useEffect, useRef, type ReactNode } from 'react';
+
+type Props = { label: string; onClose: () => void; children: ReactNode; footer?: ReactNode };
+
+export function Sheet({ label, onClose, children, footer }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useEffect(() => {
+    panel.current?.focus();
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = before;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={label}>
+      <button type="button" tabIndex={-1} aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div ref={panel} tabIndex={-1} className="relative flex max-h-[85dvh] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-bg outline-none lg:rounded-2xl">
+        <div className="flex flex-col gap-3 p-5">{children}</div>
+        {footer && <div className="sticky bottom-0 mt-auto border-t border-hair bg-bg px-5 py-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}

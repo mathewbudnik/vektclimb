@@ -1,4 +1,5 @@
-// Pure helpers for the one-sheet entry: what Done saves, and how a style tag reads on a chip.
+// Pure helpers for the one-sheet entry and bulk tagging: what Done saves, who the sheet is read only for, whether
+// the setter has tapped anything yet, and the line shown after a bulk tag.
 import { SETTER_STATUS, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { editOf } from './api';
 
@@ -10,5 +11,29 @@ export const doneEdit = (climb: SetterClimb, patch: { pin: [number, number] | nu
   status: Math.max(climb.status, SETTER_STATUS.COMPLETE),
 });
 
-/** "holds-crimp" is shown "crimp"; "movement-drop-knee" "drop knee". */
-export const tagLabel = (tag: string): string => tag.split('-').slice(1).join(' ');
+/** The staff id of the setter holding a slot the caller may not change, or null when the caller may edit it. In a pending set a held slot is its holder's; an admin may step in. */
+export const heldBy = (s: { claimedBy: string | null; pending: boolean; myId: string | undefined; admin: boolean }): string | null =>
+  s.pending && s.claimedBy && s.claimedBy !== s.myId && !s.admin ? s.claimedBy : null;
+
+/** True when the sheet's spot, tags or More fields differ from the climb as last loaded. */
+export const isDirty = (climb: SetterClimb, now: { pin: [number, number] | null; tags: string[]; more: Partial<SetterClimb> }): boolean =>
+  JSON.stringify(now.pin) !== JSON.stringify(climb.pin) ||
+  [...now.tags].sort().join() !== [...climb.tags].sort().join() ||
+  Object.keys(now.more).length > 0;
+
+/** The line after a bulk tag, from the route's answer. */
+export const tagNotice = (res: { changed: string[]; skipped: { reason: string }[] }): string => {
+  const count = (reason: string) => res.skipped.filter((s) => s.reason === reason).length;
+  const mine = count('not_yours');
+  const stale = count('stale');
+  const gone = count('not_found');
+  const other = res.skipped.length - mine - stale - gone;
+  const parts = [
+    res.changed.length > 0 && `${res.changed.length} tagged.`,
+    mine > 0 && `${mine} skipped: they’re someone else’s.`,
+    stale > 0 && `${stale} changed while you were tagging: try those again.`,
+    gone > 0 && `${gone} couldn’t be found.`,
+    other > 0 && `${other} skipped.`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' ') : 'Those already had it.';
+};

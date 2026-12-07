@@ -1,46 +1,16 @@
 // /setter/$gym/climb/$climb: every field of one climb, like Plastic's climb editor. The spot is set by tapping the
 // wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
+import { Field, Scale, chip, fromDay, input, select, toDay } from './fields';
 import { GRADES, gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { StyleChips } from './StyleChips';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
-
-export const select = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px]';
-export const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-export const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
-
-export const toDay = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10));
-export const fromDay = (s: string) => (s ? Date.parse(`${s}T12:00:00Z`) : null);
-
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1 text-[15px] font-semibold">
-      {label}
-      {children}
-    </label>
-  );
-}
-
-export function Scale({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
-  return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="pb-1 text-[15px] font-semibold">{label}</legend>
-      <div className="flex gap-2">
-        {[0, 1, 2, 3].map((n) => (
-          <button key={n} type="button" className={`${chip} min-w-11`} aria-pressed={value === n} onClick={() => onChange(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 export function ClimbScreen() {
   const { gym: slug, climb: climbId } = useParams({ strict: false }) as { gym: string; climb: string };

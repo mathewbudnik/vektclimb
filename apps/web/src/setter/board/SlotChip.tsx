@@ -2,7 +2,7 @@
 import type { SetterClimb, SetterColor } from '@vekt/shared';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
-import { styleLabel } from './board';
+import { tagLabel } from '../tags';
 
 type Props = {
   climb: SetterClimb;
@@ -24,7 +24,7 @@ export function SlotChip({ climb, color, warned, highlighted, onClick }: Props) 
         {climb.status >= 5 && <span className="text-[13px] font-semibold" aria-label="Complete">✓</span>}
         {warned && <span role="img" aria-label="Has a warning" className="size-2.5 rounded-full bg-ink-vermilion-text" />}
       </span>
-      {style && <span className="truncate text-[11px] text-fg-muted">{styleLabel(style)}</span>}
+      {style && <span className="truncate text-[11px] text-fg-muted">{tagLabel(style)}</span>}
     </>
   );
   const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-lg bg-tile px-2 text-left ${ring}`;

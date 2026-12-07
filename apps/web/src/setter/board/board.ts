@@ -96,6 +96,3 @@ export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos:
   const after = slots.map((s) => (s.id === climbId ? { ...s, staffId: day.me, stretch, pos } : s));
   return newWarnings(checkDay(checkInput(day, slots)), checkDay(checkInput(day, after)));
 }
-
-/** "holds-sidepull" is shown "sidepull"; "movement-drop-knee" "drop knee". */
-export const styleLabel = (tag: string): string => tag.split('-').slice(1).join(' ');

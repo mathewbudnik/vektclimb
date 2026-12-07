@@ -7,11 +7,11 @@ import { type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
 import { SetterError, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall } from './api';
-import { Sheet } from './board/PoolSheet';
-import { chip, fromDay, input, toDay, Field, Scale } from './ClimbScreen';
-import { doneEdit } from './entry';
+import { doneEdit, heldBy, isDirty } from './entry';
+import { chipTall, fromDay, input, toDay, Field, Scale } from './fields';
 import { gradeLabel } from './grades';
 import { primary } from './SetterShell';
+import { Sheet } from './Sheet';
 import { StyleChips } from './StyleChips';
 import { Swatch } from './Swatch';
 import { WallView3D } from './WallView3D';
@@ -39,6 +39,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
   const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
+  const [confirming, setConfirming] = useState(false);
 
   // The sheet fills once, from a copy fetched when it opened (never an older cached one); a background refetch
   // doesn't replace what the setter has tapped. A stale save refills it from the latest.
@@ -63,9 +64,11 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
   const color = g.colors.find((k) => k.id === c.colorId);
   const myId = g.staff.find((s) => s.email.toLowerCase() === me.data!.email.toLowerCase())?.id;
   const pending = wall.data.pending?.id === c.setId;
-  const heldBy = pending && c.claimedBy && c.claimedBy !== myId && g.role !== 'admin' ? c.claimedBy : null;
-  const holderName = heldBy ? (g.staff.find((s) => s.id === heldBy)?.name ?? 'someone else') : null;
-  const editable = !heldBy && !c.stripped;
+  const holder = heldBy({ claimedBy: c.claimedBy, pending, myId, admin: g.role === 'admin' });
+  const holderName = holder ? (g.staff.find((s) => s.id === holder)?.name ?? 'someone else') : null;
+  const editable = !holder && !c.stripped;
+  // Closing with taps that aren't saved asks first.
+  const requestClose = () => (editable && isDirty(climb.data!, { pin, tags, more }) ? setConfirming(true) : onClose());
   const sameSet = [wall.data.current, wall.data.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
   const dot = (x: SetterClimb, at: Pt | null) => {
@@ -79,11 +82,9 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
     setProblem(null);
     try {
       await saveClimb(c.id, doneEdit(c, { pin, tags }));
-      await refresh();
-      onClose();
     } catch (e) {
       if (e instanceof SetterError && e.status === 409) {
-        await refresh();
+        await refresh().catch(() => undefined);
         const latest = await climb.refetch();
         if (latest.data) {
           setPin(latest.data.pin);
@@ -92,13 +93,42 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
         }
         setProblem('stale');
       } else setProblem(e instanceof SetterError && e.code === 'not_yours' ? 'not_yours' : 'failed');
-    } finally {
       setBusy(false);
+      return;
     }
+    // The save landed. A failed re-read afterwards is not a failed save, and the sheet closes either way.
+    await refresh().catch(() => undefined);
+    setBusy(false);
+    onClose();
   };
 
+  const footer = confirming ? (
+    <div className="flex flex-col gap-2" role="alert">
+      <p className="text-[15px] font-semibold">Close without saving?</p>
+      <div className="flex gap-2">
+        <button type="button" className={`${pill} flex-1`} onClick={() => setConfirming(false)}>
+          Keep editing
+        </button>
+        <button type="button" className={`${pill} flex-1`} onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  ) : (
+    <div className="flex gap-2">
+      <button type="button" className={pill} onClick={requestClose}>
+        {editable ? 'Cancel' : 'Close'}
+      </button>
+      {editable && (
+        <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={() => void done()}>
+          Done
+        </button>
+      )}
+    </div>
+  );
+
   return (
-    <Sheet label="Finish climb" onClose={onClose}>
+    <Sheet label="Finish climb" onClose={requestClose} footer={footer}>
       <h2 className="flex items-center gap-2 text-[17px] font-semibold">
         <Swatch color={color} />
         {color?.name ?? 'No colour'} {gradeLabel(c.grade)}
@@ -135,7 +165,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
                 <legend className="pb-1 text-[15px] font-semibold">Setters</legend>
                 <div className="flex flex-wrap gap-2">
                   {g.staff.map((s) => (
-                    <button key={s.id} type="button" className={chip} aria-pressed={c.setterIds.includes(s.id)} onClick={() => put('setterIds', c.setterIds.includes(s.id) ? c.setterIds.filter((x) => x !== s.id) : [...c.setterIds, s.id])}>
+                    <button key={s.id} type="button" className={chipTall} aria-pressed={c.setterIds.includes(s.id)} onClick={() => put('setterIds', c.setterIds.includes(s.id) ? c.setterIds.filter((x) => x !== s.id) : [...c.setterIds, s.id])}>
                       {s.name}
                     </button>
                   ))}
@@ -150,13 +180,13 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
                 </Field>
               </div>
               <div className="flex gap-2">
-                <button type="button" className={chip} aria-pressed={c.gem} onClick={() => put('gem', !c.gem)}>Gem</button>
-                <button type="button" className={chip} aria-pressed={c.benchmark} onClick={() => put('benchmark', !c.benchmark)}>Benchmark</button>
+                <button type="button" className={chipTall} aria-pressed={c.gem} onClick={() => put('gem', !c.gem)}>Gem</button>
+                <button type="button" className={chipTall} aria-pressed={c.benchmark} onClick={() => put('benchmark', !c.benchmark)}>Benchmark</button>
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-4">
-                <Scale label="Risk" value={c.risk} onChange={(n) => put('risk', n)} />
-                <Scale label="Intensity" value={c.intensity} onChange={(n) => put('intensity', n)} />
-                <Scale label="Complexity" value={c.complexity} onChange={(n) => put('complexity', n)} />
+                <Scale tall label="Risk" value={c.risk} onChange={(n) => put('risk', n)} />
+                <Scale tall label="Intensity" value={c.intensity} onChange={(n) => put('intensity', n)} />
+                <Scale tall label="Complexity" value={c.complexity} onChange={(n) => put('complexity', n)} />
               </div>
               <Field label="Notes">
                 <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={c.notes ?? ''} onChange={(e) => put('notes', e.target.value || null)} />
@@ -168,17 +198,6 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
           )}
         </>
       )}
-
-      <div className="sticky -bottom-5 -mx-5 -mb-5 flex gap-2 border-t border-hair bg-bg px-5 py-3">
-        <button type="button" className={pill} onClick={onClose}>
-          {editable ? 'Cancel' : 'Close'}
-        </button>
-        {editable && (
-          <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={() => void done()}>
-            Done
-          </button>
-        )}
-      </div>
     </Sheet>
   );
 }

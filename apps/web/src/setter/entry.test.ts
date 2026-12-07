@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { editOf } from './api';
-import { doneEdit, tagLabel } from './entry';
+import { doneEdit, heldBy, isDirty, tagNotice } from './entry';
+import { tagLabel } from './tags';
 
 const climb: SetterClimb = {
   id: 'c1', setId: 's1', wallId: 'w1', colorId: 'col1', grade: 4, status: 1, setterIds: ['a', 'b'], tags: ['terrain-slab'],
@@ -20,6 +21,7 @@ describe('doneEdit', () => {
   });
   it('leaves a climb already past Complete where it is', () => {
     expect(doneEdit({ ...climb, status: 6 }, { pin: null, tags: [] }).status).toBe(6);
+    expect(doneEdit({ ...climb, status: 7 }, { pin: null, tags: [] }).status).toBe(7);
     expect(doneEdit({ ...climb, status: 5 }, { pin: null, tags: [] }).status).toBe(5);
   });
   it('allows no spot at all', () => {
@@ -32,4 +34,37 @@ describe('tagLabel', () => {
     expect(tagLabel('holds-crimp')).toBe('crimp');
     expect(tagLabel('movement-drop-knee')).toBe('drop knee');
   });
+});
+
+describe('heldBy', () => {
+  const base = { claimedBy: 'jo', pending: true, myId: 'sam', admin: false };
+  it('names the holder when a setter opens someone else\'s slot in a pending set', () => expect(heldBy(base)).toBe('jo'));
+  it('lets the holder, an admin, a free slot and a live set through', () => {
+    expect(heldBy({ ...base, myId: 'jo' })).toBeNull();
+    expect(heldBy({ ...base, admin: true })).toBeNull();
+    expect(heldBy({ ...base, claimedBy: null })).toBeNull();
+    expect(heldBy({ ...base, pending: false })).toBeNull();
+  });
+});
+
+describe('isDirty', () => {
+  const now = { pin: climb.pin, tags: [...climb.tags], more: {} };
+  it('is false until something changes', () => expect(isDirty(climb, now)).toBe(false));
+  it('sees a new spot, a tag change or a More edit', () => {
+    expect(isDirty(climb, { ...now, pin: [9, 9] })).toBe(true);
+    expect(isDirty(climb, { ...now, tags: ['holds-jug'] })).toBe(true);
+    expect(isDirty(climb, { ...now, more: { notes: 'x' } })).toBe(true);
+  });
+});
+
+describe('tagNotice', () => {
+  it('counts what was tagged', () => expect(tagNotice({ changed: ['a', 'b'], skipped: [] })).toBe('2 tagged.'));
+  it('names each skip reason', () => {
+    expect(tagNotice({ changed: ['a', 'b'], skipped: [{ reason: 'not_yours' }, { reason: 'stale' }, { reason: 'not_found' }] })).toBe(
+      '2 tagged. 1 skipped: they’re someone else’s. 1 changed while you were tagging: try those again. 1 couldn’t be found.',
+    );
+  });
+  it('leaves out the tagged part when nothing was tagged', () => expect(tagNotice({ changed: [], skipped: [{ reason: 'not_yours' }] })).toBe('1 skipped: they’re someone else’s.'));
+  it('calls an unknown reason a skip', () => expect(tagNotice({ changed: [], skipped: [{ reason: 'odd' }] })).toBe('1 skipped.'));
+  it('says so when nothing changed and nothing was skipped', () => expect(tagNotice({ changed: [], skipped: [] })).toBe('Those already had it.'));
 });

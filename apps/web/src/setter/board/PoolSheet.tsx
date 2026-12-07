@@ -1,22 +1,13 @@
 // The pool as a sheet: the wall's unclaimed slots by grade, each marked with what taking it would warn about. Tap a slot,
 // then one style chip (or "Place without a style") and it is placed.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import type { SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
+import { Sheet } from '../Sheet';
 import { Swatch } from '../Swatch';
 import { StyleChips } from '../StyleChips';
 import { poolOf, wouldWarn, type DayWall } from './board';
-
-/** A bottom sheet on a phone, a centred card on a laptop. */
-export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={label}>
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative flex max-h-[85dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl bg-bg p-5 lg:rounded-2xl">{children}</div>
-    </div>
-  );
-}
 
 type Props = {
   day: SetterDay;

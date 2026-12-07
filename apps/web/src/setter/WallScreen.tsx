@@ -7,11 +7,11 @@ import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type S
 import { pill } from '../design/pill';
 import { call, day, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { EntrySheet } from './EntrySheet';
-import { tagLabel } from './entry';
+import { tagNotice } from './entry';
+import { tagLabel } from './tags';
 import { gradeLabel, nClimbs } from './grades';
-import { Sheet } from './board/PoolSheet';
 import { Note, SetterShell, primary } from './SetterShell';
-import { StyleChips } from './StyleChips';
+import { TagSheet } from './TagSheet';
 import { Swatch } from './Swatch';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
@@ -52,13 +52,17 @@ export function WallScreen() {
   const wall = useSetterWall(wallId, set);
   const [sort, setSort] = useState<Sort>('grade');
   const [selecting, setSelecting] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPickedRaw] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const setPicked = (ids: string[]) => {
+    setNotice(null);
+    setPickedRaw(ids);
+  };
   const [bulk, setBulk] = useState<{ open: boolean; colorIds: string[]; tags: string[] }>({ open: false, colorIds: [], tags: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [entry, setEntry] = useState<string | null>(null);
   const [tagging, setTagging] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const back = { to: `/setter/${slug}`, label: 'Walls' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
@@ -106,12 +110,11 @@ export function WallScreen() {
     setNotice(null);
     try {
       const res = await tagClimbs({ ids: picked, add, remove });
-      await refresh();
-      const skipped = res.skipped.length;
-      setNotice(`${res.changed.length} tagged${skipped ? `, ${skipped} skipped${res.skipped.every((x) => x.reason === 'not_yours') ? ': they’re someone else’s.' : '.'}` : '.'}`);
+      setNotice(tagNotice(res));
       setTagging(false);
       setSelecting(false);
-      setPicked([]);
+      setPickedRaw([]);
+      await refresh().catch(() => undefined); // the tags are saved; a failed re-read is not "didn't go through"
     } catch {
       setError('That didn’t go through. Reload and try again.');
     } finally {
@@ -216,7 +219,7 @@ export function WallScreen() {
                   </Link>
                   {climbs.length > 0 && (
                     <>
-                      <button type="button" className={pill} onClick={() => setSelecting(true)}>
+                      <button type="button" className={pill} onClick={() => { setNotice(null); setSelecting(true); }}>
                         Select
                       </button>
                       <button type="button" className={pill} aria-expanded={bulk.open} onClick={() => setBulk({ ...bulk, open: !bulk.open })}>
@@ -325,31 +328,6 @@ export function WallScreen() {
       {entry && <EntrySheet slug={slug} climbId={entry} onClose={() => setEntry(null)} />}
       {tagging && <TagSheet count={picked.length} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
     </SetterShell>
-  );
-}
-
-/** Add or remove style tags on the picked climbs. */
-function TagSheet({ count, busy, onApply, onClose }: { count: number; busy: boolean; onApply: (add: string[], remove: string[]) => void; onClose: () => void }) {
-  const [mode, setMode] = useState<'add' | 'remove'>('add');
-  const [tags, setTags] = useState<string[]>([]);
-  return (
-    <Sheet label="Tag climbs" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Tag {nClimbs(count)}</h2>
-      <div className="flex gap-2" role="group" aria-label="Add or remove">
-        {(['add', 'remove'] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className="min-h-11 flex-1 rounded-full border border-hair-strong px-4 text-[15px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg">
-            {m}
-          </button>
-        ))}
-      </div>
-      <StyleChips value={tags} onChange={setTags} />
-      <button type="button" className={primary} disabled={busy || tags.length === 0} onClick={() => onApply(mode === 'add' ? tags : [], mode === 'remove' ? tags : [])}>
-        {mode === 'add' ? 'Add' : 'Remove'} {tags.length} {tags.length === 1 ? 'tag' : 'tags'}
-      </button>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-        Cancel
-      </button>
-    </Sheet>
   );
 }
 
