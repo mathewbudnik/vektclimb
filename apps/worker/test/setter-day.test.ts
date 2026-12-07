@@ -241,6 +241,19 @@ describe('live climbs', () => {
   });
 });
 
+describe('reading the day', () => {
+  it('reads every wall\'s settings in one query', async () => {
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('z1', 'sst', 'Slab', '[]', '{}', 2), ('z2', 'sst', 'Roof', '[]', '{}', 3)`);
+    await f.call('PUT', '/api/setter/walls/z1/settings', { rotationWeeks: null, stretchSize: 6 }, cookie);
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    const seen: string[] = [];
+    f.env.DB.prepare = ((sql: string) => (seen.push(sql), prepare(sql))) as typeof f.env.DB.prepare;
+    const day = await get();
+    expect(day.walls.map((w: { id: string; stretchSize: number }) => [w.id, w.stretchSize])).toEqual([['w1', 4], ['w2', 4], ['z1', 6], ['z2', 4]]);
+    expect(seen.filter((s) => /\bsetter_walls\b/.test(s))).toHaveLength(1);
+  });
+});
+
 describe('who may save', () => {
   it('needs a gym run by VEKT', async () => {
     f.db.exec('update setter_gyms set run_by_vekt = 0');

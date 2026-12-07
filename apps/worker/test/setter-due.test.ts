@@ -103,6 +103,20 @@ describe('due', () => {
     expect(d.day).toEqual({ date: '2026-11-18', walls: [{ id: 'w1', name: 'The Arch', slots: 3, done: 1, setters: ['Sam'] }] });
     expect(d.walls.find((w: { id: string }) => w.id === 'w2').pendingDate).toBe(NOW + 3 * DAY);
   });
+
+  it("reads today's slots in one query however many walls are set today", async () => {
+    await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('w3', 'sst', 'Slab', '[]', '{}', 2)`);
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values
+      ('p1', 'sst', 'w1', 'A', ${NOW}, 'pending', 0), ('p2', 'sst', 'w2', 'B', ${NOW}, 'pending', 0), ('p3', 'sst', 'w3', 'C', ${NOW}, 'pending', 0)`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, status, created_at, updated_at) values ('k1', 'p1', 'w1', 5, 0, 0), ('k2', 'p2', 'w2', 1, 0, 0), ('k3', 'p3', 'w3', 1, 0, 0)`);
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    const seen: string[] = [];
+    f.env.DB.prepare = ((sql: string) => (seen.push(sql), prepare(sql))) as typeof f.env.DB.prepare;
+    const d = await due();
+    expect(d.day.walls.map((w: { id: string; slots: number; done: number }) => [w.id, w.slots, w.done])).toEqual([['w1', 1, 1], ['w2', 1, 0], ['w3', 1, 0]]);
+    expect(seen.filter((s) => /FROM setter_climbs WHERE/.test(s) && /status, setter_ids_json/.test(s))).toHaveLength(1);
+  });
 });
 
 describe('settings access', () => {

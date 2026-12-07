@@ -32,10 +32,25 @@ const VEKT_WALLS = `
   LEFT JOIN setter_walls sw ON sw.wall_id = w.id
   WHERE w.gym_id = ? ORDER BY w.display_order`;
 
+type SettingsRow = { rotation_weeks: number | null; stretch_size: number | null; grade_targets_json: string | null };
+const settingsOf = (r: SettingsRow | null | undefined): WallSettings => ({
+  rotationWeeks: r?.rotation_weeks ?? null,
+  stretchSize: r?.stretch_size ?? DEFAULT_STRETCH,
+  gradeTargets: readTargets(r?.grade_targets_json),
+});
+
 /** A wall's own settings; rotation null means "use the gym's", gradeTargets null means no spread of its own. */
 export async function wallSettings(db: D1Database, wallId: string): Promise<WallSettings> {
-  const r = await db.prepare('SELECT rotation_weeks, stretch_size, grade_targets_json FROM setter_walls WHERE wall_id = ?').bind(wallId).first<{ rotation_weeks: number | null; stretch_size: number; grade_targets_json: string | null }>();
-  return { rotationWeeks: r?.rotation_weeks ?? null, stretchSize: r?.stretch_size ?? DEFAULT_STRETCH, gradeTargets: readTargets(r?.grade_targets_json) };
+  return settingsOf(await db.prepare('SELECT rotation_weeks, stretch_size, grade_targets_json FROM setter_walls WHERE wall_id = ?').bind(wallId).first<SettingsRow>());
+}
+
+/** Every wall's own settings at a gym, in one read; a wall with no row of its own has the defaults. */
+export async function gymWallSettings(db: D1Database, gymId: string): Promise<Map<string, WallSettings>> {
+  const { results } = await db
+    .prepare('SELECT w.id, sw.rotation_weeks, sw.stretch_size, sw.grade_targets_json FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ?')
+    .bind(gymId)
+    .all<SettingsRow & { id: string }>();
+  return new Map(results.map((r) => [r.id, settingsOf(r)]));
 }
 
 /** Whole calendar days from one local day ("2026-12-06") to another. */
@@ -95,17 +110,16 @@ async function settingDay(db: D1Database, gymId: string, timeZone: string, today
   if (todays.length === 0) return null;
   const { results: staff } = await db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string }>();
   const nameOf = new Map(staff.map((p) => [p.id, p.name]));
-  const walls = await Promise.all(
-    todays.map(async (s) => {
-      const { results: climbs } = await db
-        .prepare('SELECT status, setter_ids_json FROM setter_climbs WHERE set_id = ? AND stripped_at IS NULL AND deleted_at IS NULL')
-        .bind(s.id)
-        .all<{ status: number; setter_ids_json: string }>();
-      const names = new Set<string>();
-      for (const cl of climbs) for (const id of JSON.parse(cl.setter_ids_json) as string[]) if (nameOf.has(id)) names.add(nameOf.get(id)!);
-      return { id: s.wall_id, name: s.name, slots: climbs.length, done: climbs.filter((cl) => cl.status >= 5).length, setters: [...names] };
-    }),
-  );
+  const { results: slots } = await db
+    .prepare(`SELECT set_id, status, setter_ids_json FROM setter_climbs WHERE set_id IN (${todays.map(() => '?').join(',')}) AND stripped_at IS NULL AND deleted_at IS NULL`)
+    .bind(...todays.map((s) => s.id))
+    .all<{ set_id: string; status: number; setter_ids_json: string }>();
+  const walls = todays.map((s) => {
+    const climbs = slots.filter((cl) => cl.set_id === s.id);
+    const names = new Set<string>();
+    for (const cl of climbs) for (const id of JSON.parse(cl.setter_ids_json) as string[]) if (nameOf.has(id)) names.add(nameOf.get(id)!);
+    return { id: s.wall_id, name: s.name, slots: climbs.length, done: climbs.filter((cl) => cl.status >= 5).length, setters: [...names] };
+  });
   return { date: today, walls };
 }
 

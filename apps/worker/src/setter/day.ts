@@ -7,7 +7,7 @@ import { body, fail, gymOf, requireStaff, type GymRef } from './access';
 import { localDay } from './assignment';
 import { listClashes, listColors } from './colors';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
-import { wallSettings } from './due';
+import { gymWallSettings } from './due';
 import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
 import { listStaff } from './staff';
 import { gymTargets, targetsStamp } from './targets';
@@ -59,7 +59,8 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     .bind(gym.id)
     .all<StretchRow>();
   const [colors, clashes, staff] = await Promise.all([listColors(db, gym.id), listClashes(db, gym.id), listStaff(db, gym.id)]);
-  const wallSets = await Promise.all(walls.map((w) => wallSettings(db, w.id)));
+  const settings = await gymWallSettings(db, gym.id);
+  const wallSets = walls.map((w) => settings.get(w.id)!);
   const stretchSizes = wallSets.map((s) => s.stretchSize);
   const targets = await gymTargets(db, gym.id);
 
