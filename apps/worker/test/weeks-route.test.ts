@@ -64,6 +64,45 @@ const send = (user: string, at: number) => {
 };
 
 describe('weeks route', () => {
+  it('a goal set after a removal has taken effect applies this week', async () => {
+    const me = await player('Mat');
+    await setGoal(me.cookie, 3);
+    await setGoal(me.cookie, null);
+    vi.setSystemTime(NOW + 4 * DAY);
+    const gone = await weeks(me.cookie);
+    expect(gone.goal).toBeNull();
+    expect(gone.nextGoal).toBeNull();
+    const again = await setGoal(me.cookie, 4);
+    expect(again.goal).toBe(4);
+    expect(again.nextGoal).toBeNull();
+  });
+
+  it('going back to the goal in force leaves nothing pending', async () => {
+    const me = await player('Mat');
+    await setGoal(me.cookie, 3);
+    expect((await setGoal(me.cookie, 4)).nextGoal).toEqual({ sessions: 4, from: '2026-11-30' });
+    const back = await setGoal(me.cookie, 3);
+    expect(back.goal).toBe(3);
+    expect(back.nextGoal).toBeNull();
+    expect(f.db.prepare('select week_start from weekly_goals where user_id = ?').all(me.id)).toEqual([{ week_start: '2026-11-23' }]);
+  });
+
+  it('removing the goal waits for next Monday', async () => {
+    const me = await player('Mat');
+    await setGoal(me.cookie, 3);
+    const removed = await setGoal(me.cookie, null);
+    expect(removed.goal).toBe(3);
+    expect(removed.nextGoal).toEqual({ sessions: null, from: '2026-11-30' });
+  });
+
+  it('names the hardest wall by its piece name', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('wz', 'sst', 'Zone 15', '[]', '{}', 9)`);
+    send(me.id, NOW - HOUR);
+    f.db.exec(`update ascents set wall_id = 'wz' where id = 'a${seq}'`);
+    expect((await weeks(me.cookie)).weeks.at(-1)?.hardest?.wall).toBe('Comp Wall 15');
+  });
+
   it('signed out gets 401 on both', async () => {
     expect((await call()).status).toBe(401);
     expect((await put(undefined, { sessions: 3 })).status).toBe(401);

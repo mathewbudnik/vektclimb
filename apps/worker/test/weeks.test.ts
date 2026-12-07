@@ -124,8 +124,12 @@ describe('weeksOf', () => {
 });
 
 describe('goalRowWeek', () => {
-  it('is this Monday with no goal row yet, next Monday otherwise', () => {
-    expect(goalRowWeek(false, NOW, TZ)).toBe('2026-11-30');
-    expect(goalRowWeek(true, NOW, TZ)).toBe('2026-12-07');
+  it('is this Monday when no goal is in force and no change is pending', () => {
+    expect(goalRowWeek(null, false, NOW, TZ)).toBe('2026-11-30');
+  });
+  it('is next Monday when a goal is in force or a change is pending', () => {
+    expect(goalRowWeek(3, false, NOW, TZ)).toBe('2026-12-07');
+    expect(goalRowWeek(null, true, NOW, TZ)).toBe('2026-12-07');
+    expect(goalRowWeek(3, true, NOW, TZ)).toBe('2026-12-07');
   });
 });

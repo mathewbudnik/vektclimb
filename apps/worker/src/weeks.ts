@@ -9,10 +9,13 @@ export type GoalRow = { weekStart: string; sessions: number | null };
 
 const thisMondayOf = (now: number, homeTz: string) => mondayOf(localDay(homeTz, now));
 
-/** The Monday a goal change is written for: this Monday for a first goal, next Monday for every later change. */
-export function goalRowWeek(hasAnyGoalRow: boolean, now: number, homeTz: string): string {
+/**
+ * The Monday a goal change is written for: this Monday when no goal is in force and no change is pending
+ * (a week with no goal is already met at 1 session, so a new goal can only raise the bar), else next Monday.
+ */
+export function goalRowWeek(goalInForce: number | null, changePending: boolean, now: number, homeTz: string): string {
   const monday = thisMondayOf(now, homeTz);
-  return hasAnyGoalRow ? dayString(dayNumber(monday) + 7) : monday;
+  return goalInForce === null && !changePending ? monday : dayString(dayNumber(monday) + 7);
 }
 
 type Day = { day: string; gym: GymSlug; rows: WeekRow[] };

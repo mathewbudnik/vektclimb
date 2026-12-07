@@ -58,7 +58,7 @@ CREATE TABLE weekly_goals (
 );
 ```
 
-**When a change takes effect (Claude's call):** the first goal a climber ever sets starts this week. Every later change, including removing it, starts next Monday (upsert of next Monday's row, so several changes in one week keep the last). So a week's goal never moves while the week runs: no lowering it on Sunday to meet the week, no raising it after meeting it to undo the week, and the after-logging row can't fire twice. `GET` returns `nextGoal` when a change is waiting. The goal for week W is the row with the greatest `week_start <= W`. With no row, there's no goal.
+**When a change takes effect (Claude's call):** a goal set while no goal is in force and no change is pending starts this week (the first goal ever, or setting one again after a removal took effect). A week with no goal is already met at 1 session, so a new goal can only raise the bar. Every other change, including removing the goal, starts next Monday (upsert of next Monday's row, so several changes in one week keep the last; setting it back to the goal in force deletes that row, so nothing stays pending). So a week's goal never moves while the week runs: no lowering it on Sunday to meet the week, no raising it after meeting it to undo the week, and the after-logging row can't fire twice. `GET` returns `nextGoal` when a change is waiting. The goal for week W is the row with the greatest `week_start <= W`. With no row, there's no goal.
 
 ### `GET /api/me/weeks` → `Weeks` (Zod in `packages/shared`)
 
