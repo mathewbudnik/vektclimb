@@ -71,8 +71,8 @@ describe('crownLine', () => {
     const line = crownLine([...walls(SAM, 9), ...walls(LENA, 9), ...walls(ME, 2)], 'me', 10);
     expect(line.holders.map((h) => h.name)).toEqual(['Sam', 'Lena']);
     expect(crownText(line).left).toBe('Crown Sam and Lena · 9');
-    // Tie among others: must end strictly above 9. All costs 1, mine 2, k from Sam: need = 9-k-2+1 = 8-k; k=7 -> 7 sends needs j=1 invalid(B has Lena's 9 walls -> j=1 ok) => k=7+1=8? k=8,j=0 -> 8; k=7,j=1 -> 8. So 8.
-    expect(line.sendsToCrown).toBe(8);
+    // Both must fall: 3 from each takes you to 8 against 6 and 6... cheapest is 6 sends (me 8, Sam 7, Lena 7).
+    expect(line.sendsToCrown).toBe(6);
   });
 
   it('three or more holders in a tie', () => {
@@ -130,5 +130,52 @@ describe('crownLine', () => {
   it('skips region layers', () => {
     const region = { ...wall(SAM), unitKind: 'region' as const };
     expect(crownLine([region, region, wall(LENA)], 'me', 10).holders).toEqual([{ userId: 'lena', name: 'Lena' }]);
+  });
+
+  it('a runner-up who stays put counts: Sam 9, Lena 8, you 0 -> 7', () => {
+    expect(crownLine([...walls(SAM, 9), ...walls(LENA, 8)], 'me', 10).sendsToCrown).toBe(7);
+  });
+
+  it('matches a brute-force search on random gyms', () => {
+    let seed = 12345;
+    const rnd = (max: number) => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return Math.floor((seed / 4294967296) * max);
+    };
+    const others: Who[] = [SAM, LENA, { id: 'cat', name: 'Cat' }];
+    for (let round = 0; round < 200; round++) {
+      const layers: LayerStateDTO[] = [];
+      const costs: number[] = []; // index-aligned with layers: cost of taking it
+      const add = (who: Who | null, cost: number) => {
+        // live points chosen so sendsToTake gives `cost` at perSend 10 with you on 0 points
+        layers.push(wall(who, (cost - 1) * 10));
+        costs.push(cost);
+      };
+      const nOthers = 2 + rnd(2);
+      for (let o = 0; o < nOthers; o++) for (let i = rnd(7); i > 0; i--) add(others[o]!, 1 + rnd(3));
+      for (let i = rnd(4); i > 0; i--) add(null, 1);
+      for (let i = rnd(3); i > 0; i--) layers.push(wall(ME, 0));
+      const mineCount = layers.filter((l) => l.holder?.userId === 'me').length;
+      const takeable = layers.map((l, i) => i).filter((i) => layers[i]!.holder?.userId !== 'me');
+      if (takeable.length > 12) continue;
+      let best: number | null = null;
+      for (let mask = 0; mask < 1 << takeable.length; mask++) {
+        let cost = 0;
+        let got = 0;
+        const left = new Map<string, number>();
+        takeable.forEach((idx, bit) => {
+          const owner = layers[idx]!.holder?.userId;
+          if (mask & (1 << bit)) {
+            cost += layers[idx]!.holder ? costs[idx]! : 1;
+            got += 1;
+          } else if (owner) left.set(owner, (left.get(owner) ?? 0) + 1);
+        });
+        if (mineCount + got > Math.max(0, ...left.values()) && (best === null || cost < best)) best = cost;
+      }
+      const line = crownLine(layers, 'me', 10);
+      const wearsAlone = line.youHold && line.holders.length === 1;
+      if (wearsAlone || line.holders.length === 0) expect(line.sendsToCrown).toBeNull();
+      else expect(line.sendsToCrown).toBe(best);
+    }
   });
 });

@@ -29,35 +29,40 @@ function wallCost(layer: LayerStateDTO, me: string, perSend: number): number {
   return Math.max(1, sendsToTake(heldLive, mineLive, perSend));
 }
 
-const prefix = (costs: number[]) => {
-  const sorted = [...costs].sort((a, b) => a - b);
-  const sums = [0];
-  for (const c of sorted) sums.push(sums[sums.length - 1]! + c);
-  return sums;
-};
-
-/** Fewest sends so you end strictly above everyone: k walls taken from the first other holder, j from the rest. */
-function sendsToCrown(walls: LayerStateDTO[], holders: string[], count: number, me: string, mine: number, perSend: number): number | null {
-  const first = holders.find((id) => id !== me);
-  if (first === undefined) return null;
-  const alone = holders.length === 1;
-  const a: number[] = [];
-  const b: number[] = [];
+/**
+ * Fewest sends so you hold strictly more walls than every other climber. For each final count m, every climber
+ * holding more than m-1 walls must be taken down to m-1 (cheapest walls first); the cheapest remaining walls fill the rest.
+ */
+function sendsToCrown(walls: LayerStateDTO[], me: string, mine: number, perSend: number): number | null {
+  const owned = new Map<string, number[]>();
+  const rest: number[] = [];
+  const all: { owner: string | null; cost: number }[] = [];
   for (const w of walls) {
     if (w.holder?.userId === me) continue;
     const cost = wallCost(w, me, perSend);
-    if (w.holder && !w.holder.character && w.holder.userId === first) a.push(cost);
-    else b.push(cost);
+    const owner = w.holder && !w.holder.character ? w.holder.userId : null;
+    all.push({ owner, cost });
+    if (owner) owned.set(owner, [...(owned.get(owner) ?? []), cost]);
   }
-  const prefA = prefix(a);
-  const prefB = prefix(b);
+  for (const list of owned.values()) list.sort((a, b) => a - b);
   let best: number | null = null;
-  for (let k = 0; k <= a.length; k++) {
-    // A lone holder drops as you rise (2 per take); another tied holder stays at `count`, so only 1 per take.
-    const need = count - (alone ? 2 * k : k) - mine + 1;
-    const j = Math.max(0, need);
-    if (j > b.length) continue;
-    const cost = prefA[k]! + prefB[j]!;
+  for (let m = mine + 1; m <= mine + all.length; m++) {
+    let forcedCost = 0;
+    let forcedN = 0;
+    const left: number[] = [...all.filter((x) => x.owner === null).map((x) => x.cost)];
+    for (const list of owned.values()) {
+      const forced = Math.max(0, list.length - (m - 1));
+      for (let i = 0; i < list.length; i++) {
+        if (i < forced) {
+          forcedCost += list[i]!;
+          forcedN += 1;
+        } else left.push(list[i]!);
+      }
+    }
+    const extra = Math.max(0, m - mine - forcedN);
+    if (extra > left.length) continue;
+    left.sort((a, b) => a - b);
+    const cost = forcedCost + left.slice(0, extra).reduce((t, c) => t + c, 0);
     if (best === null || cost < best) best = cost;
   }
   return best;
@@ -90,7 +95,7 @@ export function crownLine(layers: LayerStateDTO[], me: string | null, perSend: n
         runnerUp = runner.name;
       }
     } else {
-      sends = sendsToCrown(walls, holders.map((h) => h.userId), count, me, mine, perSend);
+      sends = sendsToCrown(walls, me, mine, perSend);
     }
   }
   return { holders, count, mine, sendsToCrown: sends, behind, runnerUp, youHold: me !== null && holders.some((h) => h.userId === me) };
