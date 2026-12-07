@@ -14,6 +14,7 @@ import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
+import { notYoursLine } from './wallList';
 
 /** The day's planned climbs per grade, for the header chart. */
 const spreadOf = (day: SetterDay): Record<string, number> => {
@@ -86,7 +87,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       else if (code === 'climb_not_found') say('That climb was taken off the plan.');
       else if (code === 'not_pending') say('That wall is already live.');
       else if (code === 'not_your_stretch') say('That stretch isn’t yours.');
-      else if (code === 'not_yours') say(`That climb is ${(e as SetterError).holder ?? 'someone else'}’s.`);
+      else if (code === 'not_yours') say(notYoursLine(e) ?? '');
       else if (code !== 'use_move') say('That didn’t go through. Try again.');
       if (e instanceof SetterError) await qc.invalidateQueries({ queryKey: key }); // someone changed it first: show how it stands
       return code;

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
 import { pill } from '../design/pill';
+import { notYoursLine } from './wallList';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { Field, Scale, chip, fromDay, input, select, toDay } from './fields';
 import { GRADES, gradeLabel } from './grades';
@@ -22,7 +23,7 @@ export function ClimbScreen() {
   const [edit, setEdit] = useState<ClimbEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'stale' | 'planned_in_day' | 'not_yours' | 'failed' | null>(null);
-  const [refusedBy, setRefusedBy] = useState<string | undefined>();
+  const [refusal, setRefusal] = useState<string | undefined>();
 
   // The form fills once, from a copy fetched when the screen opened (never an older cached one). A background
   // refetch never replaces what the setter is typing; a newer save by someone else shows up as the conflict
@@ -58,7 +59,7 @@ export function ClimbScreen() {
       void navigate({ to: wallTo });
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
-      setRefusedBy(e instanceof SetterError ? e.holder : undefined);
+      setRefusal(notYoursLine(e) ?? undefined);
       setProblem(code === 'stale' || code === 'planned_in_day' || code === 'not_yours' ? code : 'failed');
     } finally {
       setBusy(false);
@@ -91,7 +92,7 @@ export function ClimbScreen() {
         </div>
       )}
       {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
-      {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusedBy ?? holder ? `This one is ${refusedBy ?? holder}’s.` : 'This one is someone else’s.'}</p>}
+      {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}
 

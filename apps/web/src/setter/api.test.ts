@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SetterDay } from '@vekt/shared';
-import { KEYS, readDay, readWall } from './api';
+import { KEYS, SetterError, call, readDay, readWall } from './api';
 
 const day = (rev: string) => ({ date: '2026-12-07', rev, me: 'a', targets: null, maxGrade: 10, walls: [], colors: [], clashes: [], staff: [], names: {}, warnings: [] }) as SetterDay;
 
@@ -45,5 +45,13 @@ describe('readWall', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(readWall(new QueryClient(), 'w1')).rejects.toBeDefined();
     expect(fetch.mock.calls[0]?.[0]).toBe('/api/setter/walls/w1');
+  });
+});
+
+describe('call', () => {
+  it('carries the worker\'s own words on the error: the wall, the holder, the count', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: 'pending_exists', wall: 'Geo 21', holder: 'Sam', count: 3 }), { status: 409 }));
+    const e = await call('PUT', '/x', {}).catch((err) => err as SetterError);
+    expect(e).toMatchObject({ status: 409, code: 'pending_exists', wall: 'Geo 21', holder: 'Sam', count: 3 });
   });
 });

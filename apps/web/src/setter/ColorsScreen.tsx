@@ -214,7 +214,7 @@ function RetireColor({ slug, color }: { slug: string; color: SetterColor }) {
     <div className="mt-3 flex flex-col gap-2" role="group" aria-label={`Retire ${color.name}`}>
       <p className="text-[15px]">{retireAsk(color.name)}</p>
       <div className="flex gap-2">
-        <button type="button" className={primary} disabled={busy} onClick={() => void retire()}>
+        <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy} onClick={() => void retire()}>
           Retire {color.name.toLowerCase()}
         </button>
         <button type="button" className={pill} disabled={busy} onClick={() => setAsking(false)}>

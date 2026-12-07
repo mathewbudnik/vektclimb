@@ -8,6 +8,7 @@ import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
 import { SetterError, myStaffId, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { doneEdit, heldBy, isDirty } from './entry';
+import { notYoursLine } from './wallList';
 import { chipTall, fromDay, input, toDay, Field, Scale } from './fields';
 import { gradeLabel } from './grades';
 import { primary } from './SetterShell';
@@ -22,7 +23,7 @@ type Pt = [number, number];
 
 const MESSAGES: Record<Exclude<Problem, null>, string> = {
   stale: 'Someone else changed this climb. Here’s the latest.',
-  not_yours: 'That climb isn’t yours.', // with the holder's name, when the worker gave one
+  not_yours: 'This one is someone else’s.',
   failed: 'That didn’t save. Check your connection and try again.',
 };
 
@@ -39,7 +40,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
   const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
-  const [refusedBy, setRefusedBy] = useState<string | undefined>();
+  const [refusal, setRefusal] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
 
   // The sheet fills once, from a copy fetched when it opened (never an older cached one); a background refetch
@@ -94,7 +95,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
         }
         setProblem('stale');
       } else {
-        setRefusedBy(e instanceof SetterError ? e.holder : undefined);
+        setRefusal(notYoursLine(e) ?? undefined);
         setProblem(e instanceof SetterError && e.code === 'not_yours' ? 'not_yours' : 'failed');
       }
       setBusy(false);
@@ -139,7 +140,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
       </h2>
       {holderName && <p className="text-[15px] text-ink-vermilion-text">This one is {holderName}’s.</p>}
       {c.stripped && <p className="text-[15px] text-fg-muted">This climb has been stripped. It can be read but not changed.</p>}
-      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem === 'not_yours' && refusedBy ? `That climb is ${refusedBy}’s.` : MESSAGES[problem]}</p>}
+      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{(problem === 'not_yours' && refusal) || MESSAGES[problem]}</p>}
 
       <div className="-mx-5">
         <WallView3D
