@@ -3,7 +3,7 @@
 import type { Week, Weeks } from '@vekt/shared';
 import { useState, type KeyboardEvent } from 'react';
 import { RemixIcon } from '../design/remixIcons';
-import { dayMonth, delta, heroLine, rangeLabel, streakRun, weekDays, weekdayShort, weekOfLabel } from './weekCopy';
+import { clampToWeek, dayMonth, delta, heroLine, pendingLabel, rangeLabel, streakRun, weekDays, weekdayShort, weekOfLabel } from './weekCopy';
 import { GoalSheet } from './GoalSheet';
 import { useWeeks } from './useWeeks';
 
@@ -45,8 +45,10 @@ function Ring({ n, goal }: { n: number; goal: number }) {
   );
 }
 
-function DayStrip({ week }: { week: Week }) {
-  const today = localToday();
+function DayStrip({ week, past }: { week: Week; past: boolean }) {
+  // The device's date can sit outside the shown week (timezone, midnight); keep one day ringed.
+  // A past week has no today: every unclimbed day in it is behind.
+  const today = past ? '9999-12-31' : clampToWeek(localToday(), week.weekStart);
   const climbed = new Set(week.sessionDays.map((s) => s.day));
   return (
     <ul data-week-days className="mt-4 grid grid-cols-7 text-center">
@@ -245,10 +247,15 @@ export function WeekModule({ enabled }: { enabled: boolean }) {
         <div className="min-w-0">
           <p className="text-[22px] leading-tight font-semibold tabular-nums">{hero.title}</p>
           {hero.sub && <p className="mt-0.5 text-[13px] text-fg-muted tabular-nums">{hero.sub}</p>}
+          {!past && data.nextGoal && (
+            <p data-week-pending className="mt-0.5 text-[13px] text-fg-muted tabular-nums">
+              {pendingLabel(data.nextGoal)}
+            </p>
+          )}
         </div>
       </div>
 
-      <DayStrip week={week} />
+      <DayStrip week={week} past={past} />
       <Stats week={week} before={data.weeks[shown - 1]} picked={past} />
       <Chart data={data} picked={shown} onPick={(i) => setPickedStart(data.weeks[i]!.weekStart)} />
       {goalOpen && <GoalSheet weeks={data} onClose={() => setGoalOpen(false)} />}

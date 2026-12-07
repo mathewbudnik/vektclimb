@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { weekOfLabel } from '../src/sessions/weekCopy';
+import { pendingLabel, weekOfLabel } from '../src/sessions/weekCopy';
 import { ME, MONDAYS, mockProfile, weeksFixture } from './profile.fixture';
 
 // You > This week: set a weekly goal from the goal sheet. The weeks API is mocked per test with weeksFixture.
@@ -25,6 +25,43 @@ test('set a goal from This week', async ({ page }) => {
   await expect(page.locator('[data-week-hero]')).toContainText('2 of 3 sessions');
   expect(body).toEqual({ sessions: 3 });
   await expect(page.locator('[data-goal-open]')).toHaveAttribute('aria-expanded', 'false');
+});
+
+const NEXT_MONDAY = new Date(new Date(`${MONDAYS[11]}T00:00:00Z`).getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+
+test('a mid-week change shows as a pending line', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksFixture(3))));
+  let body: unknown = null;
+  await page.route('**/api/me/goal', (r) => {
+    body = r.request().postDataJSON();
+    return r.fulfill(json({ ...weeksFixture(3), nextGoal: { sessions: 4, from: NEXT_MONDAY } }));
+  });
+  await page.goto('/profile');
+  await expect(page.locator('[data-week-pending]')).toHaveCount(0);
+  await page.locator('[data-goal-open]').click();
+  await page.locator('[data-goal-sheet]').getByRole('radio', { name: '4', exact: true }).click();
+  await page.locator('[data-goal-save]').click();
+  expect(body).toEqual({ sessions: 4 });
+  await expect(page.locator('[data-week-pending]')).toHaveText(pendingLabel({ sessions: 4, from: NEXT_MONDAY }));
+  await expect(page.locator('[data-week-pending]')).toContainText(/^Goal 4 from Mon \d+ \w{3}$/);
+});
+
+test('remove the goal waits for next Monday', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksFixture(3))));
+  let body: unknown = null;
+  await page.route('**/api/me/goal', (r) => {
+    body = r.request().postDataJSON();
+    return r.fulfill(json({ ...weeksFixture(3), nextGoal: { sessions: null, from: NEXT_MONDAY } }));
+  });
+  await page.goto('/profile');
+  await page.locator('[data-goal-open]').click();
+  await page.locator('[data-goal-remove]').click();
+  await expect(page.locator('[data-goal-sheet]')).toHaveCount(0);
+  expect(body).toEqual({ sessions: null });
+  await expect(page.locator('[data-week-pending]')).toHaveText(pendingLabel({ sessions: null, from: NEXT_MONDAY }));
+  await expect(page.locator('[data-week-pending]')).toContainText(/^No goal from Mon /);
 });
 
 test('a failed save keeps the sheet open and focus inside it', async ({ page }) => {

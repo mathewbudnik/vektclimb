@@ -36,6 +36,16 @@ export function rangeLabel(weekStart: string): string {
 /** "Monday 8 Dec": the Monday after the week starting `weekStart`. */
 export const nextMondayLabel = (weekStart: string) => `Monday ${dayMonth(addDays(weekStart, 7).toISOString().slice(0, 10))}`;
 
+/** "Goal 4 from Mon 7 Dec", or "No goal from Mon 7 Dec" when the waiting change removes the goal. */
+export const pendingLabel = (next: { sessions: number | null; from: string }) =>
+  `${next.sessions === null ? 'No goal' : `Goal ${next.sessions}`} from Mon ${dayMonth(next.from)}`;
+
+/** `day` held inside the week starting `weekStart`: before Monday gives Monday, after Sunday gives Sunday. */
+export function clampToWeek(day: string, weekStart: string): string {
+  const days = weekDays(weekStart);
+  return day < days[0]! ? days[0]! : day > days[6]! ? days[6]! : day;
+}
+
 /** "Week of 13 Oct". */
 export const weekOfLabel = (weekStart: string) => `Week of ${dayMonth(weekStart)}`;
 

@@ -22,7 +22,7 @@ const SESSIONS = {
 };
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-test('cards render with the weekly line and link to their session pages', async ({ page }) => {
+test('cards render and link to their session pages', async ({ page }) => {
   await mockProfile(page, ME);
   await page.route('**/api/me/sessions', (r) => r.fulfill(json(SESSIONS)));
   await page.goto('/profile');

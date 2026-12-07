@@ -15,6 +15,8 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const hasGoal = weeks.goal !== null || weeks.nextGoal !== null;
+  // Remove only helps while a goal will still be in force after any waiting change.
+  const canRemove = (weeks.nextGoal ? weeks.nextGoal.sessions : weeks.goal) !== null;
   const last = weeks.weeks.at(-1);
 
   const dismiss = useRef(onClose);
@@ -80,7 +82,7 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
         <p className="mt-4 text-[15px] leading-[1.4]">{sheetHint(weeks.weeks, pick)}</p>
         <p className="mt-1.5 text-[13px] leading-[1.4] text-fg-muted">
           Your streak counts the weeks you meet it.
-          {hasGoal && last && ` The new goal starts ${nextMondayLabel(last.weekStart)}.${weeks.goal !== null ? ` This week keeps ${weeks.goal}.` : ''}`}
+          {hasGoal && last && ` The new goal starts ${nextMondayLabel(last.weekStart)}.${weeks.goal !== null ? ` This week keeps ${weeks.goal}.` : ' This week has no goal.'}`}
         </p>
         {failed && (
           <p role="alert" className="mt-3 text-[15px] leading-[1.4] font-semibold">
@@ -90,7 +92,7 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
         <button type="button" data-goal-save onClick={() => void save(pick)} disabled={busy} className="vekt-cta mt-5 min-h-12 w-full text-[17px]">
           Save goal
         </button>
-        {hasGoal && (
+        {canRemove && (
           <button type="button" data-goal-remove onClick={() => void save(null)} disabled={busy} className="vekt-press mt-2 min-h-11 w-full text-[15px] font-medium underline underline-offset-4">
             Remove goal
           </button>

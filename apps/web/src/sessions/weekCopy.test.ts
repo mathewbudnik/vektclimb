@@ -1,6 +1,6 @@
 import type { Week } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { delta, heroLine, nextMondayLabel, rangeLabel, sheetHint, streakRun, weekOfLabel } from './weekCopy';
+import { clampToWeek, delta, heroLine, nextMondayLabel, pendingLabel, rangeLabel, sheetHint, streakRun, weekOfLabel } from './weekCopy';
 
 const wk = (over: Partial<Week> = {}): Week => ({
   weekStart: '2025-12-01',
@@ -75,4 +75,15 @@ describe('streakRun', () => {
 
 describe('nextMondayLabel', () => {
   it('names the Monday after the week', () => expect(nextMondayLabel('2026-12-01')).toBe('Monday 8 Dec'));
+});
+
+describe('pendingLabel', () => {
+  it('names a waiting goal and its Monday', () => expect(pendingLabel({ sessions: 4, from: '2026-12-07' })).toBe('Goal 4 from Mon 7 Dec'));
+  it('says no goal when the change removes it', () => expect(pendingLabel({ sessions: null, from: '2026-12-07' })).toBe('No goal from Mon 7 Dec'));
+});
+
+describe('clampToWeek', () => {
+  it('keeps a day inside the week', () => expect(clampToWeek('2026-12-03', '2026-11-30')).toBe('2026-12-03'));
+  it('moves a day before the week to Monday', () => expect(clampToWeek('2026-11-29', '2026-11-30')).toBe('2026-11-30'));
+  it('moves a day after the week to Sunday', () => expect(clampToWeek('2026-12-07', '2026-11-30')).toBe('2026-12-06'));
 });
