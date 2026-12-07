@@ -333,6 +333,7 @@ export const SetterReportSettersSchema = z.object({
   from: DayStringSchema,
   to: DayStringSchema,
   total: z.number(), // climbs in the range, each counted once
+  runByVekt: z.boolean(), // false: the gym's climbs still come from Plastic, so there is no setter data to count
   setters: z.array(
     z.object({
       staffId: z.string(),

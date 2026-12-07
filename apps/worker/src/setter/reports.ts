@@ -86,7 +86,8 @@ reportRoutes.get('/gyms/:slug/reports/setters', async (c) => {
   const setters = [...by.values()]
     .map(({ setIds, ...s }) => ({ ...s, sets: setIds.size }))
     .sort((a, b) => b.climbs - a.climbs || a.name.localeCompare(b.name));
-  return c.json({ from, to, total: inRange.length, setters } satisfies SetterReportSetters);
+  const sg = await db.prepare('SELECT run_by_vekt FROM setter_gyms WHERE gym_id = ?').bind(gym.id).first<{ run_by_vekt: number }>();
+  return c.json({ from, to, total: inRange.length, setters, runByVekt: sg?.run_by_vekt === 1 } satisfies SetterReportSetters);
 });
 
 type LiveRow = {

@@ -126,7 +126,7 @@ describe('setters report', () => {
     expect(r).toMatchObject({ from: shift(t, -55), to: t, total: 3 });
     expect(r.setters.map((s: { staffId: string }) => s.staffId)).toEqual(['ana', 'bo']);
     const empty = await json(`setters?from=${shift(t, -300)}&to=${shift(t, -290)}`);
-    expect(empty).toEqual({ from: shift(t, -300), to: shift(t, -290), total: 0, setters: [] });
+    expect(empty).toEqual({ from: shift(t, -300), to: shift(t, -290), total: 0, setters: [], runByVekt: false });
   });
 
   it('refuses bad, reversed and over-long ranges', async () => {
@@ -150,7 +150,14 @@ describe('setters report', () => {
   });
 
   it('works without setter data (a gym not run in VEKT)', async () => {
-    expect(await json('setters')).toMatchObject({ total: 0, setters: [] });
+    expect(await json('setters')).toMatchObject({ total: 0, setters: [], runByVekt: false });
+  });
+
+  it('says whether the gym is run in VEKT', async () => {
+    runByVekt();
+    const r = await json('setters');
+    expect(r.runByVekt).toBe(true);
+    expect(SetterReportSettersSchema.safeParse(r).success).toBe(true);
   });
 });
 
