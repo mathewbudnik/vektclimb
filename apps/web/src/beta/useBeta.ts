@@ -66,16 +66,23 @@ export function invalidateBeta(qc: QueryClient, climbId: string): Promise<unknow
 
 type Upload = { climbId: string; file: File; kind: BetaKind; durationMs: number; poster: Blob | null };
 
-/** PUTs the video with progress (fetch can't report upload progress), then the poster. A poster that fails is skipped. */
+/** No progress for this long and the upload is given up (ApiError code `timeout`). */
+export const UPLOAD_IDLE_MS = 30_000;
+
+/**
+ * PUTs the video with progress (fetch can't report upload progress), then the poster. A poster that fails is skipped.
+ * Aborting `signal` stops it (ApiError code `aborted`); so does a stall of UPLOAD_IDLE_MS (code `timeout`).
+ */
 export async function uploadBeta(
   { climbId, file, kind, durationMs, poster }: Upload,
   onProgress: (sent: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<{ id: string }> {
   const type = clipContentType(file);
   if (!type) throw new ApiError(415, 'unsupported_type');
   const path = `/api/beta/climbs/${encodeURIComponent(climbId)}?kind=${kind}&durationMs=${Math.round(durationMs)}`;
-  const { id } = await putWithProgress(apiUrl(path), file, type, onProgress);
-  if (poster && poster.size <= BETA_MAX_POSTER_BYTES) {
+  const { id } = await putWithProgress(apiUrl(path), file, type, onProgress, signal);
+  if (poster && poster.size <= BETA_MAX_POSTER_BYTES && !signal?.aborted) {
     await fetch(`/api/beta/clips/${encodeURIComponent(id)}/poster`, {
       method: 'PUT',
       credentials: 'same-origin',
@@ -86,9 +93,31 @@ export async function uploadBeta(
   return { id };
 }
 
-function putWithProgress(url: string, body: Blob, type: string, onProgress: (sent: number, total: number) => void): Promise<{ id: string }> {
+function putWithProgress(
+  url: string,
+  body: Blob,
+  type: string,
+  onProgress: (sent: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<{ id: string }> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new ApiError(0, 'aborted'));
     const xhr = new XMLHttpRequest();
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    let stalled = false;
+    const done = () => {
+      clearTimeout(idle);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => xhr.abort();
+    /** Restarted by every progress event: a stall on gym wifi ends in an error, not a sheet that never closes. */
+    const arm = () => {
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        stalled = true;
+        xhr.abort();
+      }, UPLOAD_IDLE_MS);
+    };
     xhr.open('PUT', url);
     xhr.setRequestHeader('Content-Type', type);
     if (isNative()) {
@@ -97,9 +126,24 @@ function putWithProgress(url: string, body: Blob, type: string, onProgress: (sen
     } else {
       xhr.withCredentials = true;
     }
-    xhr.upload.onprogress = (e) => onProgress(e.loaded, e.lengthComputable ? e.total : body.size);
-    xhr.onerror = () => reject(new ApiError(0, 'network'));
+    xhr.upload.onprogress = (e) => {
+      arm();
+      onProgress(e.loaded, e.lengthComputable ? e.total : body.size);
+    };
+    xhr.onerror = () => {
+      done();
+      reject(new ApiError(0, 'network'));
+    };
+    xhr.onabort = () => {
+      done();
+      reject(new ApiError(0, stalled ? 'timeout' : 'aborted'));
+    };
+    xhr.ontimeout = () => {
+      done();
+      reject(new ApiError(0, 'timeout'));
+    };
     xhr.onload = () => {
+      done();
       let json: { id?: string; error?: string } = {};
       try {
         json = JSON.parse(xhr.responseText) as typeof json;
@@ -109,6 +153,8 @@ function putWithProgress(url: string, body: Blob, type: string, onProgress: (sen
       if (xhr.status >= 200 && xhr.status < 300 && json.id) resolve({ id: json.id });
       else reject(new ApiError(xhr.status, json.error ?? 'failed'));
     };
+    signal?.addEventListener('abort', onAbort);
+    arm();
     xhr.send(body);
   });
 }

@@ -88,7 +88,8 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
         e.stopPropagation();
         if (menu) setMenu(false);
         else onClose();
-      } else if (e.key === 'ArrowLeft') go(-1);
+      } else if (e.target instanceof HTMLInputElement) return; // the seek bar's own arrows seek
+      else if (e.key === 'ArrowLeft') go(-1);
       else if (e.key === 'ArrowRight') go(1);
     };
     document.addEventListener('keydown', onKey, true);

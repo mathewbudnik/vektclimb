@@ -1,7 +1,7 @@
 // Add beta: pick a video, say whether it's a send or a try, post. Posting again replaces your clip on this climb.
 import type { BetaKind } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RemixIcon } from '../design/remixIcons';
 import { ApiError } from '../session';
@@ -38,11 +38,24 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
   const [progress, setProgress] = useState<{ sent: number; total: number } | null>(null);
   const [error, setError] = useState<{ text: string; clipProblem: boolean } | null>(null);
   const uploading = progress !== null;
+  const upload = useRef<AbortController | null>(null);
+  /** Counts picks, so only the latest one's read lands; 0 once the sheet is gone. */
+  const pickId = useRef(0);
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     input.current?.click(); // the sheet opens from a tap, so the picker may open with it
+    return () => {
+      pickId.current = 0;
+      upload.current?.abort();
+    };
   }, []);
+
+  /** Closing mid-upload cancels it: a stalled upload never traps you behind the sheet. */
+  const close = useCallback(() => {
+    upload.current?.abort();
+    onClose();
+  }, [onClose]);
 
   useEffect(() => () => void (picked?.posterUrl && URL.revokeObjectURL(picked.posterUrl)), [picked]);
 
@@ -50,18 +63,20 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      if (!uploading) onClose();
+      close();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [onClose, uploading]);
+  }, [close]);
 
   async function pick(file: File | undefined) {
     if (!file) return;
+    const id = ++pickId.current;
     setError(null);
     setReading(true);
     // A type we won't take isn't worth reading: the sheet says so straight away.
     const { durationMs, poster } = clipContentType(file) ? await readClip(file) : { durationMs: 0, poster: null };
+    if (id !== pickId.current) return; // a newer pick, or the sheet closed: no poster URL is made, so none leaks
     setPicked({ file, durationMs, poster, posterUrl: poster ? URL.createObjectURL(poster) : null });
     setReading(false);
   }
@@ -70,13 +85,22 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
     if (!picked) return;
     setError(null);
     setProgress({ sent: 0, total: picked.file.size });
+    const controller = new AbortController();
+    upload.current = controller;
     try {
-      await uploadBeta({ climbId, file: picked.file, kind, durationMs: picked.durationMs, poster: picked.poster }, (sent, total) => setProgress({ sent, total }));
+      await uploadBeta(
+        { climbId, file: picked.file, kind, durationMs: picked.durationMs, poster: picked.poster },
+        (sent, total) => setProgress({ sent, total }),
+        controller.signal,
+      );
       await invalidateBeta(qc, climbId);
       onClose();
     } catch (err) {
+      if (controller.signal.aborted) return; // you cancelled: the sheet is already closing
       setError(postError(err));
       setProgress(null);
+    } finally {
+      if (upload.current === controller) upload.current = null;
     }
   }
 
@@ -86,7 +110,7 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
   return createPortal(
     // Taps in here stay here: React events bubble through portals to the row behind.
     <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <div aria-hidden="true" onClick={() => !uploading && onClose()} className="fixed inset-0 z-40 bg-black/40" />
+      <div aria-hidden="true" onClick={close} className="fixed inset-0 z-40 bg-black/40" />
       <section
         role="dialog"
         aria-modal="true"
@@ -161,6 +185,9 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
             <p className="mt-1.5 text-[13px] text-fg-muted tabular-nums">
               Uploading · {mb(progress.sent)} of {mb(progress.total)} MB
             </p>
+            <button type="button" data-beta-cancel onClick={close} className="vekt-press -ml-2 mt-2 inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4">
+              Cancel
+            </button>
           </div>
         ) : (
           <>
