@@ -154,6 +154,8 @@ type Pending = { id: string; wall_id: string; set_date: number };
 type Slot = { id: string; set_id: string; color_id: string | null; grade: number | null; claimed_by: string | null };
 
 const keyOf = (colorId: string | null, grade: number | null) => `${colorId}|${grade}`;
+/** A guard for one set's statements, bound to its id: a set published between the read and the batch is left alone. */
+const stillPending = "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')";
 const isTaken = (s: Slot) => s.claimed_by != null;
 
 dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
@@ -240,10 +242,12 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     const taken = mine.filter(isTaken);
     if (taken.length) holders.push(...holdersOf(taken));
     else {
-      // Nothing is taken as far as this read knows; each delete re-checks, so a slot taken since keeps its set.
-      const noClaims = 'NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ? AND claimed_by IS NOT NULL)';
+      // Nothing is taken as far as this read knows; each delete re-checks, so a slot taken since keeps its set. Only live slots
+      // count: a stripped or deleted one keeps claimed_by as a record, and those rows go with the set whoever had them.
+      const noClaims = 'NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ? AND claimed_by IS NOT NULL AND deleted_at IS NULL AND stripped_at IS NULL)';
       statements.push(
         db.prepare(`DELETE FROM setter_stretches WHERE set_id = ? AND ${noClaims}`).bind(p.id, p.id),
+        db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND (deleted_at IS NOT NULL OR stripped_at IS NOT NULL) AND ${stillPending}`).bind(p.id, p.id),
         db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND ${noClaims}`).bind(p.id, p.id),
         db.prepare('DELETE FROM setter_sets WHERE id = ? AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)').bind(p.id, p.id),
       );

@@ -160,6 +160,23 @@ describe('dropping a wall with leftovers', () => {
     expect(f.db.prepare(`select count(*) as n from setter_sets where wall_id = 'w2'`).get()).toEqual({ n: 0 });
     expect(f.db.prepare(`select count(*) as n from setter_climbs where wall_id = 'w2'`).get()).toEqual({ n: 0 });
   });
+
+  it('a wall whose only taken slot was stripped, and one whose taken slot was deleted, can be dropped', async () => {
+    f.addStaff('pat@example.com', 'setter');
+    const pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('z1', 'sst', 'Slab', '[]', '{}', 2)`);
+    await put([A({ '5': 1 }), B({ '3': 2 }), { wallId: 'z1', distribution: [{ colorId: blue, counts: { '2': 1 } }] }]);
+    const [stripped] = rowsOf('w2');
+    f.db.exec(`update setter_climbs set claimed_by = '${pat}', claimed_at = 1, stripped_at = 1 where id = '${stripped!.id}'`);
+    const [deleted] = rowsOf('z1');
+    f.db.exec(`update setter_climbs set claimed_by = '${pat}', claimed_at = 1, deleted_at = 1 where id = '${deleted!.id}'`);
+    const res = await put([A({ '5': 1 })]);
+    expect(res.status).toBe(200);
+    for (const wall of ['w2', 'z1']) {
+      expect(f.db.prepare(`select count(*) as n from setter_sets where wall_id = ?`).get(wall)).toEqual({ n: 0 });
+      expect(f.db.prepare(`select count(*) as n from setter_climbs where wall_id = ?`).get(wall)).toEqual({ n: 0 });
+    }
+  });
 });
 
 describe('a refused save', () => {
