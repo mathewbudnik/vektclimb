@@ -39,6 +39,15 @@ A running list of what the owner says while picking the app apart. Problems and 
 - "If I grab an orange V5... but I end up going to the back of the hold room and I'm like, oh, I don't actually want to set an orange V5. I want to set an orange V2. And then my purple is going to be V5."
 - "It has to be extremely flexible... if you decide to change your plan, it's very intuitive and easy for them to swap a color or swap something."
 
+## 6. Each gym has its own hold colours
+
+- "Just remember the colors for the respective gyms. Each of the gyms have specific colors. Everything that's up right now is what exists. There's no mint at Silver Street. Mint's exclusive to Memorial."
+- What the app does today: when a gym is moved to VEKT, its colour list is built from the hold colours of that gym's own live climbs, so Silver Street never gets a colour only Memorial has. Checked against the snapshots in `data/snapshots/`:
+  - Silver Street (2026-11-22): 8 colours: blue `#376bfb`, yellow `#fffd38`, purple `#7f0f7e`, black `#000000`, green `#389867`, pink `#fc28fc`, orange `#fd9827`, red `#fc0d1b`.
+  - Memorial (2026-11-27): 10 colours, all different values from Silver Street's: `#35b0df`, `#ffe674`, `#42df35`, `#ff3ae8`, `#aaf0d1` (the mint), `#b020f4`, `#e60000`, `#9e9e9e`, `#262626`, `#e6e6e6`. No orange in that snapshot.
+- **Gap found:** the names table in `apps/worker/src/setter/adopt.ts` only knows Silver Street's exact values. Memorial's ten would all come in as "Colour 1" to "Colour 10" and be treated as neutral, so none of the warm/cool or red/green checks would fire there until a head setter renamed them and set each family by hand. Katy hasn't been checked (no snapshot in the repo).
+- Wanted: each gym's colours named and given a family correctly when the gym is moved over (mint is cool), from that gym's real values, with the head setter able to correct any of them.
+
 ## Open questions put to the owner
 
 - Is the whiteboard a list of colour-and-grade pairs, or two separate tallies (so many of each grade, so many of each colour)? This decides whether swapping a grade between two of your own colours is free.
