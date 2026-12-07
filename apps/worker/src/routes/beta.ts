@@ -1,0 +1,222 @@
+// Beta clips. PUT /climbs/:id uploads (or replaces) your clip on a climb, GET /climbs/:id lists a climb's clips,
+// GET /counts counts them for a list of climbs, PUT /clips/:id/poster adds a poster, DELETE /clips/:id removes a clip,
+// and GET /media/:id/video|poster serves the bytes behind a signed URL, with Range support.
+import { BETA_CLIP_TYPES, BETA_KINDS, BETA_MAX_BYTES, BETA_MAX_MS, BETA_MAX_POSTER_BYTES, betaTypeOf, type BetaClip, type BetaCounts, type BetaKind, type BetaList, type BetaUploaded } from '@vekt/shared';
+import { Hono, type Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { refuseIfSuspended, requirePlayer } from '../auth';
+import { VISIBLE_CLIPS_SQL, deleteClipObjects, posterKey, signMedia, verifyMedia, videoKey, type MediaKind } from '../beta';
+import type { Env } from '../index';
+import { inChunks, namesSeenBy } from '../names';
+
+type C = Context<{ Bindings: Env }>;
+
+export const betaRoutes = new Hono<{ Bindings: Env }>();
+
+const MAX_COUNT_IDS = 100;
+
+/** requirePlayer, with this feature's 401 body. */
+const signedIn = (c: C) =>
+  requirePlayer(c).catch((err: unknown) => {
+    if (err instanceof HTTPException && err.status === 401) throw new HTTPException(401, { res: c.json({ error: 'signed_out' }, 401) });
+    throw err;
+  });
+
+/** The file extension for a stored clip type; the type always came from the allow-list. */
+const extOf = (contentType: string) => {
+  const type = betaTypeOf(contentType);
+  return type ? BETA_CLIP_TYPES[type] : 'mp4';
+};
+
+/** The declared body length, or a 411/413 response. */
+const bodyLength = (c: C, max: number): number | Response => {
+  const header = c.req.header('content-length');
+  if (header == null || !/^\d+$/.test(header)) return c.json({ error: 'length_required' }, 411);
+  const bytes = Number(header);
+  if (bytes > max) return c.json({ error: 'too_large' }, 413);
+  return bytes;
+};
+
+betaRoutes.get('/climbs/:climbId', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const player = await signedIn(c);
+  if (!c.env.BETA) return c.json({ enabled: false, clips: [] } satisfies BetaList);
+  const db = c.env.DB;
+  const now = Date.now();
+  const { results } = await db
+    .prepare(
+      `SELECT b.id, b.user_id, b.kind, b.duration_ms, b.has_poster, b.created_at FROM beta_clips b
+       WHERE b.climb_id = ?3 AND ${VISIBLE_CLIPS_SQL}
+       ORDER BY (b.user_id = ?1) DESC, b.created_at DESC, b.id`,
+    )
+    .bind(player.id, now, c.req.param('climbId'))
+    .all<{ id: string; user_id: string; kind: BetaKind; duration_ms: number; has_poster: number; created_at: number }>();
+  const names = await namesSeenBy(db, player.id, results.map((r) => r.user_id));
+  const clips = await Promise.all(
+    results.map(async (r): Promise<BetaClip> => ({
+      id: r.id,
+      userId: r.user_id,
+      name: names.get(r.user_id)!,
+      own: r.user_id === player.id,
+      kind: r.kind,
+      durationMs: r.duration_ms,
+      createdAt: r.created_at,
+      videoUrl: `/api/beta/media/${r.id}/video?${await signMedia(c.env, r.id, 'video', now)}`,
+      posterUrl: r.has_poster ? `/api/beta/media/${r.id}/poster?${await signMedia(c.env, r.id, 'poster', now)}` : null,
+    })),
+  );
+  return c.json({ enabled: true, clips } satisfies BetaList);
+});
+
+betaRoutes.get('/counts', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const player = await signedIn(c);
+  const ids = [...new Set((c.req.query('climbs') ?? '').split(',').filter((id) => id !== ''))];
+  if (ids.length > MAX_COUNT_IDS) return c.json({ error: 'too_many' }, 400);
+  if (!c.env.BETA) return c.json({ enabled: false, counts: {} } satisfies BetaCounts);
+  const now = Date.now();
+  const rows = await inChunks(ids, async (chunk) => {
+    const { results } = await c.env.DB
+      .prepare(
+        `SELECT b.climb_id, count(*) AS n FROM beta_clips b
+         WHERE b.climb_id IN (${chunk.map((_, i) => `?${i + 3}`).join(', ')}) AND ${VISIBLE_CLIPS_SQL}
+         GROUP BY b.climb_id`,
+      )
+      .bind(player.id, now, ...chunk)
+      .all<{ climb_id: string; n: number }>();
+    return results;
+  });
+  return c.json({ enabled: true, counts: Object.fromEntries(rows.map((r) => [r.climb_id, r.n])) } satisfies BetaCounts);
+});
+
+betaRoutes.put('/climbs/:climbId', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const player = await signedIn(c);
+  const bucket = c.env.BETA;
+  if (!bucket) return c.json({ error: 'disabled' }, 503);
+  await refuseIfSuspended(c, player.id);
+  const db = c.env.DB;
+
+  const climbId = c.req.param('climbId');
+  const climb = await db
+    .prepare('SELECT w.gym_id FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id WHERE c.id = ? AND c.removed_at IS NULL')
+    .bind(climbId)
+    .first<{ gym_id: string }>();
+  if (!climb) return c.json({ error: 'climb_not_found' }, 404);
+  const type = betaTypeOf(c.req.header('content-type') ?? '');
+  if (!type) return c.json({ error: 'unsupported_type' }, 415);
+  const bytes = bodyLength(c, BETA_MAX_BYTES);
+  if (bytes instanceof Response) return bytes;
+  const kind = c.req.query('kind');
+  if (!BETA_KINDS.includes(kind as BetaKind)) return c.json({ error: 'invalid', field: 'kind' }, 400);
+  const durationMs = Math.min(BETA_MAX_MS, Math.max(0, Math.round(Number(c.req.query('durationMs')) || 0)));
+
+  const previous = await db
+    .prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ? AND climb_id = ?')
+    .bind(player.id, climbId)
+    .first<{ id: string; content_type: string }>();
+  const id = crypto.randomUUID();
+  await bucket.put(videoKey(id, BETA_CLIP_TYPES[type]), c.req.raw.body, { httpMetadata: { contentType: type } });
+  try {
+    await db
+      .prepare(
+        `INSERT INTO beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9)
+         ON CONFLICT (user_id, climb_id) DO UPDATE SET id = ?1, gym_id = ?4, kind = ?5, duration_ms = ?6, bytes = ?7, content_type = ?8, has_poster = 0, created_at = ?9`,
+      )
+      .bind(id, player.id, climbId, climb.gym_id, kind, durationMs, bytes, type, Date.now())
+      .run();
+  } catch (err) {
+    await deleteClipObjects(c.env, id, BETA_CLIP_TYPES[type]); // no row points at it
+    throw err;
+  }
+  if (previous) await deleteClipObjects(c.env, previous.id, extOf(previous.content_type));
+  return c.json({ id } satisfies BetaUploaded, 201);
+});
+
+betaRoutes.put('/clips/:id/poster', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const player = await signedIn(c);
+  const bucket = c.env.BETA;
+  if (!bucket) return c.json({ error: 'disabled' }, 503);
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const clip = await db.prepare('SELECT id FROM beta_clips WHERE id = ? AND user_id = ?').bind(id, player.id).first();
+  if (!clip) return c.json({ error: 'clip_not_found' }, 404);
+  if (c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'image/jpeg') return c.json({ error: 'unsupported_type' }, 415);
+  const bytes = bodyLength(c, BETA_MAX_POSTER_BYTES);
+  if (bytes instanceof Response) return bytes;
+  await bucket.put(posterKey(id), c.req.raw.body, { httpMetadata: { contentType: 'image/jpeg' } });
+  await db.prepare('UPDATE beta_clips SET has_poster = 1 WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
+});
+
+betaRoutes.delete('/clips/:id', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const player = await signedIn(c);
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const clip = await db
+    .prepare('DELETE FROM beta_clips WHERE id = ? AND user_id = ? RETURNING content_type')
+    .bind(id, player.id)
+    .first<{ content_type: string }>();
+  if (!clip) return c.json({ error: 'clip_not_found' }, 404);
+  await deleteClipObjects(c.env, id, extOf(clip.content_type));
+  return c.json({ ok: true });
+});
+
+type ByteRange = { start: number; end: number };
+
+/** A single `bytes=` range against `size`: the range, 'unsatisfiable', or null to serve the whole body (absent, malformed or multi-range). */
+function parseRange(header: string | undefined, size: number): ByteRange | 'unsatisfiable' | null {
+  const m = header?.trim().match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  if (m[1] === '') {
+    const suffix = Number(m[2]);
+    if (suffix === 0 || size === 0) return 'unsatisfiable';
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(m[1]);
+  const end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (start >= size || end < start) return 'unsatisfiable';
+  return { start, end };
+}
+
+const serveMedia = (kind: MediaKind) => async (c: C) => {
+  const id = c.req.param('id') ?? '';
+  const now = Date.now();
+  if (!(await verifyMedia(c.env, id, kind, c.req.query('exp') ?? null, c.req.query('sig') ?? null, now))) {
+    return c.json({ error: 'forbidden' }, 403);
+  }
+  const bucket = c.env.BETA;
+  if (!bucket) return c.json({ error: 'not_found' }, 404);
+  const clip = await c.env.DB.prepare('SELECT content_type, has_poster FROM beta_clips WHERE id = ?').bind(id).first<{ content_type: string; has_poster: number }>();
+  if (!clip || (kind === 'poster' && !clip.has_poster)) return c.json({ error: 'not_found' }, 404);
+  const key = kind === 'video' ? videoKey(id, extOf(clip.content_type)) : posterKey(id);
+  const head = await bucket.head(key);
+  if (!head) return c.json({ error: 'not_found' }, 404);
+
+  const headers = new Headers({
+    'Content-Type': kind === 'video' ? (betaTypeOf(clip.content_type) ?? 'video/mp4') : 'image/jpeg',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, max-age=3600',
+    'Accept-Ranges': 'bytes',
+  });
+  const range = parseRange(c.req.header('range'), head.size);
+  if (range === 'unsatisfiable') {
+    headers.set('Content-Range', `bytes */${head.size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  const object = await bucket.get(key, range ? { range: { offset: range.start, length: range.end - range.start + 1 } } : undefined);
+  if (!object) return c.json({ error: 'not_found' }, 404);
+  if (!range) {
+    headers.set('Content-Length', String(object.size));
+    return new Response(object.body, { status: 200, headers });
+  }
+  headers.set('Content-Range', `bytes ${range.start}-${range.end}/${object.size}`);
+  headers.set('Content-Length', String(range.end - range.start + 1));
+  return new Response(object.body, { status: 206, headers });
+};
+
+betaRoutes.get('/media/:id/video', serveMedia('video'));
+betaRoutes.get('/media/:id/poster', serveMedia('poster'));

@@ -34,6 +34,7 @@ import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
 import { climbProjectRoutes, meProjectRoutes } from './routes/projects';
+import { betaRoutes } from './routes/beta';
 import { tagRoutes, tagsRoutes } from './routes/tags';
 import { lockDueScouts } from './scout';
 import { adminSyncRoutes } from './routes/sync';
@@ -125,6 +126,7 @@ app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
 app.route('/api/climbs', tagRoutes);
 app.route('/api/climbs', climbProjectRoutes);
+app.route('/api/beta', betaRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));

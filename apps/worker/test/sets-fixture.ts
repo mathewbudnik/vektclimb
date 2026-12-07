@@ -9,9 +9,43 @@ export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
 export const NOW = Date.UTC(2026, 10, 18, 18, 0, 0);
 
-export type Fixture = { db: DatabaseSync; env: Env; events: SetEvent[]; kv: Map<string, string> };
+export type R2Stored = { bytes: Uint8Array; contentType: string | undefined };
+export type Fixture = { db: DatabaseSync; env: Env; events: SetEvent[]; kv: Map<string, string>; r2: Map<string, R2Stored> };
 
-export function fixture(): Fixture {
+type StubRange = { offset?: number; length?: number; suffix?: number };
+
+/** An in-memory stand-in for the beta R2 bucket: put reads a stream to bytes, get honours a range. */
+function r2Stub(r2: Map<string, R2Stored>) {
+  const meta = (key: string, o: R2Stored) => ({ key, size: o.bytes.length, httpMetadata: { contentType: o.contentType } });
+  return {
+    put: async (key: string, body: ReadableStream | ArrayBuffer | Uint8Array, opts?: { httpMetadata?: { contentType?: string } }) => {
+      const bytes = body instanceof ReadableStream ? new Uint8Array(await new Response(body).arrayBuffer()) : new Uint8Array(body);
+      const o = { bytes, contentType: opts?.httpMetadata?.contentType };
+      r2.set(key, o);
+      return meta(key, o);
+    },
+    get: async (key: string, opts?: { range?: StubRange }) => {
+      const o = r2.get(key);
+      if (!o) return null;
+      const size = o.bytes.length;
+      const r = opts?.range;
+      const start = r?.suffix != null ? Math.max(0, size - r.suffix) : (r?.offset ?? 0);
+      const end = r?.suffix != null ? size : r?.length != null ? Math.min(size, start + r.length) : size;
+      const slice = o.bytes.slice(start, end);
+      return { ...meta(key, o), body: new Blob([slice]).stream(), range: r ? { offset: start, length: end - start } : undefined };
+    },
+    head: async (key: string) => {
+      const o = r2.get(key);
+      return o ? meta(key, o) : null;
+    },
+    delete: async (keys: string | string[]) => {
+      for (const k of Array.isArray(keys) ? keys : [keys]) r2.delete(k);
+    },
+  };
+}
+
+/** `beta: false` leaves the BETA bucket unbound (the feature reports enabled: false). */
+export function fixture(opts: { beta?: boolean } = {}): Fixture {
   const db = migratedDb();
   db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values
     ('sst', 'sst', 'SST', 'America/Chicago', 29.77, -95.37, '{}', '${JSON.stringify(DEFAULT_CONFIG)}')`);
@@ -19,6 +53,7 @@ export function fixture(): Fixture {
     ('w1', 'sst', 'The Arch', '[]', '{}', 0), ('w2', 'sst', 'Cave', '[]', '{}', 1)`);
   const events: SetEvent[] = [];
   const kv = new Map<string, string>();
+  const r2 = new Map<string, R2Stored>();
   const room = {
     getState: async () => ({ layers: [] }),
     onSetEvent: async (e: SetEvent) => void events.push(e),
@@ -36,8 +71,9 @@ export function fixture(): Fixture {
     KAYA_IMPORT_ENABLED: 'false',
     BETTER_AUTH_SECRET: 's'.repeat(64),
     PREVIEW_LOGIN_KEY: 'a'.repeat(32),
+    ...(opts.beta === false ? {} : { BETA: r2Stub(r2) }),
   } as unknown as Env;
-  return { db, env, events, kv };
+  return { db, env, events, kv, r2 };
 }
 
 export const addPlayer = (db: DatabaseSync, id: string, name = id) =>
