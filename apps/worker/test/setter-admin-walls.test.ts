@@ -122,7 +122,7 @@ describe('create', () => {
     expect(outline[outline.length - 1]).toEqual([300, 300]); // closed, so spread() uses the face only
     expect(outline).toHaveLength(5);
     expect(Object.keys(JSON.parse(row.iso_geometry_json as string))).toEqual(expect.arrayContaining(['footprint', 'face', 'cap', 'pins', 'labelAnchor', 'bbox']));
-    expect(f.db.prepare('select name, wall_ids_json from regions where id = ?').get(row.region_id)).toEqual({ name: 'New Slab', wall_ids_json: JSON.stringify([id]) });
+    expect(f.db.prepare('select name, wall_ids_json from regions where id = ?').get(row.region_id as string)).toEqual({ name: 'New Slab', wall_ids_json: JSON.stringify([id]) });
   });
 
   it('appears in the setter app at once, and its first published set reaches the climber map', async () => {
