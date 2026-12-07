@@ -4,6 +4,7 @@ import { useParams } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import type { SetterRole } from '@vekt/shared';
 import { SetterError, call, useRefreshSetter, useSetterGym, useSetterMe } from './api';
+import { changeRole } from './apiAdmin';
 import { Note, SetterShell, primary } from './SetterShell';
 
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
@@ -51,6 +52,16 @@ export function UsersScreen() {
     }
   };
 
+  const changeRoleOf = async (id: string, next: SetterRole) => {
+    setError(null);
+    try {
+      await changeRole(slug, id, next);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof SetterError && err.code === 'last_admin' ? 'The gym needs at least one admin. Make someone else an admin first.' : 'That didn’t go through. Try again.');
+    }
+  };
+
   return (
     <SetterShell gym={shell} title="Users">
       <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-hair px-4 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
@@ -80,10 +91,14 @@ export function UsersScreen() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-[17px] font-semibold">{s.name}</p>
               <p className="truncate text-[13px] text-fg-muted">
-                {s.email} · {s.role === 'admin' ? 'Admin' : 'Setter'}
+                {s.email}
                 {!s.joined && ' · hasn’t signed in yet'}
               </p>
             </div>
+            <select className="min-h-11 shrink-0 rounded-lg border border-hair-strong bg-bg px-2 text-[15px]" aria-label={`Role for ${s.name}`} value={s.role} onChange={(e) => void changeRoleOf(s.id, e.target.value as SetterRole)}>
+              <option value="setter">Setter</option>
+              <option value="admin">Admin</option>
+            </select>
             {s.email !== me.data?.email && (
               <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-ink-vermilion-text" onClick={() => remove(s.id, s.name)}>
                 Remove

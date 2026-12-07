@@ -15,6 +15,9 @@ const TasksScreen = lazyRouteComponent(() => import('./TasksScreen'), 'TasksScre
 const CalendarScreen = lazyRouteComponent(() => import('./CalendarScreen'), 'CalendarScreen');
 const ReportsScreen = lazyRouteComponent(() => import('./ReportsScreen'), 'ReportsScreen');
 const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 'AssignmentScreen');
+const WallsAdminScreen = lazyRouteComponent(() => import('./admin/WallsAdminScreen'), 'WallsAdminScreen');
+const NewWallScreen = lazyRouteComponent(() => import('./admin/NewWallScreen'), 'NewWallScreen');
+const GymSettingsScreen = lazyRouteComponent(() => import('./admin/GymSettingsScreen'), 'GymSettingsScreen');
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -74,4 +77,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
       ...(isDay(search.from) && isDay(search.to) ? { from: search.from, to: search.to } : {}),
     }),
   }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls', component: WallsAdminScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls/new', component: NewWallScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/settings', component: GymSettingsScreen }),
 ];
