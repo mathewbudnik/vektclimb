@@ -1,5 +1,5 @@
 // The numbers behind Plan the day: a wall's counts, the check slots they make, and the spread across walls.
-import type { CheckSlot, Distribution, SetterDay } from '@vekt/shared';
+import { ROPE_GRADES, type CheckSlot, type Distribution, type SetterDay, type WallKind } from '@vekt/shared';
 
 /** Climbs per colour, then per grade ("0".."17", or "none"): what the count grid edits. */
 export type Counts = Record<string, Record<string, number>>;
@@ -17,8 +17,12 @@ export function countsOf(climbs: { colorId: string | null; grade: number | null;
   return out;
 }
 
-/** The count grid's columns: V0 up to `maxGrade` (at least V10), any higher grade the counts already hold, then "none". */
-export function gradeColumns(maxGrade: number, counts: Counts): string[] {
+/**
+ * The count grid's columns: V0 up to `maxGrade` (at least V10), any higher grade the counts already hold, then "none".
+ * A rope wall's grid runs the whole route scale (5.Intro to 5.12c), then "none".
+ */
+export function gradeColumns(maxGrade: number, counts: Counts, kind: WallKind = 'boulder'): string[] {
+  if (kind === 'rope') return [...ROPE_GRADES.map((_, g) => String(g)), 'none'];
   const top = Math.max(10, maxGrade);
   const high = new Set(Object.values(counts).flatMap((row) => Object.keys(row).filter((k) => k !== 'none' && Number(k) > top)));
   return [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...[...high].sort((a, b) => Number(a) - Number(b)), 'none'];

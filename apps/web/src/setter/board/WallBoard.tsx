@@ -2,7 +2,7 @@
 // live is shown as it is, read only.
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import type { SetterClimb, SetterDay } from '@vekt/shared';
+import type { SetterClimb, SetterDay, WallKind } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
 import { firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
@@ -13,6 +13,8 @@ import { joinNames } from '../wallList';
 import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 import { AgeChip } from '../age/AgeChip';
+import { kindOf, layoutFor, useSetterRopes } from '../apiRopes';
+import { AnchorBoard } from '../ropes/AnchorBoard';
 
 export type BoardActions = {
   claim: (wall: DayWall, n: number) => Promise<unknown>;
@@ -53,7 +55,7 @@ const Refusal = ({ text }: { text: string | null }) => (text ? <p className="tex
 /** A sheet closes once its action went through (null) or needed nothing more (use_move); a refusal keeps it open with the line in it. */
 const wentThrough = (code: unknown) => code == null || code === 'use_move';
 
-function SlotActions({ climb, wall, color, warnings, busy, refusal, on, onFinish, onClose }: { climb: SetterClimb; wall: DayWall; color: string; warnings: string[]; busy: boolean; refusal: string | null; on: BoardActions; onFinish: () => void; onClose: () => void }) {
+function SlotActions({ climb, wall, color, warnings, busy, refusal, on, onFinish, onClose, kind }: { climb: SetterClimb; wall: DayWall; color: string; warnings: string[]; busy: boolean; refusal: string | null; on: BoardActions; onFinish: () => void; onClose: () => void; kind: WallKind }) {
   const [styling, setStyling] = useState(false);
   const pos = climb.pos ?? 0;
   const done = (run: Promise<unknown>) => void run.then((code) => wentThrough(code) && onClose());
@@ -61,7 +63,7 @@ function SlotActions({ climb, wall, color, warnings, busy, refusal, on, onFinish
   if (styling) {
     return (
       <Sheet label="Change style" onClose={onClose}>
-        <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}: style</h2>
+        <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade, kind)}: style</h2>
         <Refusal text={refusal} />
         <StyleChips groups={['holds', 'movement']} single value={climb.tags.filter((t) => !t.startsWith('terrain-'))} disabled={busy} onChange={([t]) => done(on.setStyle(climb, t ?? null))} />
         <button type="button" className={pill} disabled={busy} onClick={() => done(on.setStyle(climb, null))}>
@@ -72,7 +74,7 @@ function SlotActions({ climb, wall, color, warnings, busy, refusal, on, onFinish
   }
   return (
     <Sheet label="Slot actions" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}</h2>
+      <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade, kind)}</h2>
       {warnings.map((w) => (
         <p key={w} className="text-[15px] text-ink-vermilion-text">{w}</p>
       ))}
@@ -102,6 +104,10 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   const [finishing, setFinishing] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<number | null>(null);
   const colors = new Map(day.colors.map((c) => [c.id, c]));
+  // Rope walls (round 3): grades read 5.x, and a wall with anchors is drawn anchor by anchor.
+  const ropes = useSetterRopes(slug).data;
+  const kind = kindOf(ropes, wall.id);
+  const layout = layoutFor(ropes, wall.id);
   const sheetOpen = pool !== null || actionsFor !== null || finishing !== null || assigning !== null;
   useEffect(() => {
     if (!sheetOpen) return;
@@ -136,7 +142,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
         <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
         <div className="flex flex-wrap gap-2">
           {climbs.map((c) => (
-            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} />
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} />
           ))}
         </div>
       </section>
@@ -156,6 +162,23 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           Publish…
         </Link>
       </div>
+      {layout ? (
+        <AnchorBoard
+          day={day}
+          wall={wall}
+          layout={layout}
+          colors={colors}
+          admin={admin}
+          busy={busy}
+          warned={warned}
+          highlighted={highlighted}
+          onPlace={(stretch, pos) => setPool({ stretch, pos })}
+          onSlot={(c, mine) => (mine ? setActionsFor(c.id) : setFinishing(c.id))}
+          onClaim={(n) => void on.claim(wall, n)}
+          onAssign={(n) => setAssigning(n)}
+          onRelease={(n) => void on.releaseStretch(wall, n)}
+        />
+      ) : (
       <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:flex-wrap lg:overflow-visible lg:px-0">
         {wall.stretches.map((s) => {
           const mine = s.staffId === day.me;
@@ -206,11 +229,12 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           );
         })}
       </div>
+      )}
       <div className="flex flex-col gap-2 px-4 lg:px-0">
         <p className="text-[13px] font-semibold text-fg-muted">Pool · {left.length} left</p>
         <div className="flex flex-wrap gap-2">
           {left.map((c) => (
-            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} onClick={busy ? undefined : () => pickFromPool(c.id)} />
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} onClick={busy ? undefined : () => pickFromPool(c.id)} />
           ))}
         </div>
       </div>
@@ -223,6 +247,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           picked={pool.picked}
           busy={busy}
           refusal={refusal}
+          ropes={ropes}
           onClose={() => setPool(null)}
           onTake={(id, tag) => {
             const climb = left.find((c) => c.id === id);
@@ -231,12 +256,12 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           }}
         />
       )}
-      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groups.next, ...groups.hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} refusal={refusal} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
+      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groups.next, ...groups.hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} refusal={refusal} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} kind={kind} />}
       {finishing && <EntrySheet slug={slug} climbId={finishing} onClose={() => setFinishing(null)} />}
       {assigning !== null && (
         <Sheet label="Assign a stretch" onClose={() => setAssigning(null)}>
           <h2 className="text-[17px] font-semibold">
-            {wall.name}: stretch {assigning + 1}
+            {wall.name}: {kind === 'rope' ? 'pair' : 'stretch'} {assigning + 1}
           </h2>
           <p className="text-[15px] text-fg-muted">Who sets it?</p>
           <Refusal text={refusal} />
@@ -250,7 +275,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                   onClick={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
                 >
                   {p.id === day.me ? `${p.name} (you)` : p.name}
-                  {holds(p.id) && <span className="ml-2 font-normal text-fg-muted">has stretch {holds(p.id)}</span>}
+                  {holds(p.id) && <span className="ml-2 font-normal text-fg-muted">has {kind === 'rope' ? 'pair' : 'stretch'} {holds(p.id)}</span>}
                 </button>
               </li>
             ))}

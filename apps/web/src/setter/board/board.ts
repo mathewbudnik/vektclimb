@@ -1,6 +1,6 @@
 // The numbers behind the setting-day board: who holds what, what is left in each wall's pool, and what a pick would
 // warn about. Pure; the screens only draw it.
-import { checkDay, newWarnings, type CheckSlot, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
+import { checkDay, newWarnings, ropeCheckInput, type CheckSlot, type SetterClimb, type SetterDay, type SetterRopes, type Warning } from '@vekt/shared';
 
 export type DayWall = SetterDay['walls'][number];
 
@@ -13,7 +13,9 @@ export function slotsOf(day: SetterDay): CheckSlot[] {
   });
 }
 
-const checkInput = (day: SetterDay, slots: CheckSlot[]) => ({
+/** `ropes` (the gym's rope read) makes rope walls check anchor by anchor, as the worker does. */
+const checkInput = (day: SetterDay, slots: CheckSlot[], ropes?: SetterRopes) => ({
+  ...ropeCheckInput(ropes),
   slots,
   colors: day.colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
   clashes: day.clashes,
@@ -99,19 +101,19 @@ export function handsOf(day: SetterDay): Hand[] {
 }
 
 /** The warnings the caller would add by taking this slot into (stretch, pos), with `tag` as its style if given: the day checked with it placed, minus what it already has. */
-export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos: number, tag: string | null = null): Warning[] {
+export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos: number, tag: string | null = null, ropes?: SetterRopes): Warning[] {
   const slots = slotsOf(day);
   const slot = slots.find((s) => s.id === climbId);
   if (!slot || slot.staffId !== null) return [];
   const after = slots.map((s) => (s.id === climbId ? { ...s, staffId: day.me, stretch, pos, tags: tag ? [tag] : s.tags } : s));
-  return newWarnings(checkDay(checkInput(day, slots)), checkDay(checkInput(day, after)));
+  return newWarnings(checkDay(checkInput(day, slots, ropes)), checkDay(checkInput(day, after, ropes)));
 }
 
 /** For each of `tags`, the style-cluster warning taking the slot with that style would add; tags that add none are left out. */
-export function styleWarnings(day: SetterDay, climbId: string, stretch: number, pos: number, tags: string[]): Record<string, string> {
+export function styleWarnings(day: SetterDay, climbId: string, stretch: number, pos: number, tags: string[], ropes?: SetterRopes): Record<string, string> {
   const out: Record<string, string> = {};
   for (const tag of tags) {
-    const cluster = wouldWarn(day, climbId, stretch, pos, tag).find((w) => w.kind === 'style-cluster');
+    const cluster = wouldWarn(day, climbId, stretch, pos, tag, ropes).find((w) => w.kind === 'style-cluster');
     if (cluster) out[tag] = cluster.text;
   }
   return out;
