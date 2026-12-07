@@ -78,7 +78,7 @@ describe('editing a slot in a pending set', () => {
     await take(slots[0]!, 0, 0, ana);
     const refused = await save(slots[0]!, { notes: 'mine now' }, ben.cookie);
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: 'not_yours' });
+    expect(await refused.json()).toEqual({ error: 'not_yours', holder: 'ana' });
     expect(row(slots[0]!).notes).toBeNull();
     expect((await save(slots[0]!, { notes: 'by ana' }, ana.cookie)).status).toBe(200);
     expect((await save(slots[0]!, { notes: 'by the owner' }, ownerCookie)).status).toBe(200);
@@ -108,7 +108,7 @@ describe('stripping and deleting a taken slot', () => {
   it('strip: another setter gets not_yours and nothing is stripped; the holder and an admin may', async () => {
     const refused = await f.call('POST', `${API}/climbs/strip`, { ids: [slots[1]!, slots[0]!] }, ben.cookie);
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: 'not_yours' });
+    expect(await refused.json()).toEqual({ error: 'not_yours', holder: 'ana' });
     expect(row(slots[1]!).stripped_at).toBeNull();
     expect(row(slots[0]!).stripped_at).toBeNull();
     expect((await f.call('POST', `${API}/climbs/strip`, { ids: [slots[0]!] }, ana.cookie)).status).toBe(200);
@@ -127,7 +127,7 @@ describe('stripping and deleting a taken slot', () => {
   it('delete: another setter gets not_yours; the holder and an admin may; a pool slot is anyone\'s', async () => {
     const refused = await f.call('DELETE', `${API}/climbs/${slots[0]}`, undefined, ben.cookie);
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ error: 'not_yours' });
+    expect(await refused.json()).toEqual({ error: 'not_yours', holder: 'ana' });
     expect(row(slots[0]!).deleted_at).toBeNull();
     expect((await f.call('DELETE', `${API}/climbs/${slots[0]}`, undefined, ana.cookie)).status).toBe(200);
     expect((await f.call('DELETE', `${API}/climbs/${slots[3]}`, undefined, ben.cookie)).status).toBe(200);
@@ -159,7 +159,7 @@ describe('a slot taken between the read and the strip or delete', () => {
     takeMeanwhile(slots[1]!, ana);
     const res = await f.call('DELETE', `${API}/climbs/${slots[1]}`, undefined, ben.cookie);
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'not_yours' });
+    expect(await res.json()).toEqual({ error: 'not_yours', holder: 'ana' });
     expect(row(slots[1]!).deleted_at).toBeNull();
   });
 

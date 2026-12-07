@@ -7,6 +7,7 @@ import type { Env } from '../index';
 import { endSetAndBank } from '../sets/lifecycle';
 import { body, fail, requireStaff, type Staff } from './access';
 import { requireVektRun } from './sets';
+import { staffName } from './staff';
 
 export const stripRoutes = new Hono<{ Bindings: Env }>();
 
@@ -18,7 +19,7 @@ type Target = {
 const TARGET_COLS = `sc.id, sc.set_id, sc.wall_id, ss.gym_id, sc.live_climb_id, sc.tags_json, sc.color_id, sc.claimed_by, ss.status AS set_status`;
 
 /** In a pending set a taken slot is its holder's (or an admin's) to strip or delete; current sets keep round 1's rules. */
-const takenByAnother = (rows: Target[], me: Staff) => rows.some((r) => r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin');
+const takenByAnother = (rows: Target[], me: Staff) => rows.find((r) => r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin');
 
 /**
  * Take climbs off the map; then end and bank every touched wall whose live set is now empty. Returns how many setter climbs
@@ -88,7 +89,8 @@ stripRoutes.post('/climbs/strip', async (c) => {
   if (gyms.length === 0) return c.json({ stripped: 0, wallStripped: false });
   const me = await requireStaff(c, gyms[0]!);
   await requireVektRun(c, gyms[0]!);
-  if (takenByAnother(rows, me)) return fail(c, 403, 'not_yours');
+  const another = takenByAnother(rows, me);
+  if (another) return c.json({ error: 'not_yours', holder: await staffName(db, another.claimed_by) }, 403);
   const { changed, bare } = await takeDown(c.env, rows, 'stripped_at', Date.now(), me);
   return c.json({ stripped: changed, wallStripped: bare.length > 0 });
 });
@@ -102,8 +104,12 @@ stripRoutes.delete('/climbs/:id', async (c) => {
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
   await requireVektRun(c, row.gym_id);
-  if (takenByAnother([row], me)) return fail(c, 403, 'not_yours');
+  if (takenByAnother([row], me)) return c.json({ error: 'not_yours', holder: await staffName(db, row.claimed_by) }, 403);
   const { changed, bare } = await takeDown(c.env, [row], 'deleted_at', Date.now(), me);
-  if (changed === 0) return fail(c, 403, 'not_yours'); // taken by someone else since the read
+  if (changed === 0) {
+    // taken by someone else since the read: say who
+    const now = await db.prepare('SELECT claimed_by FROM setter_climbs WHERE id = ?').bind(row.id).first<{ claimed_by: string | null }>();
+    return c.json({ error: 'not_yours', holder: await staffName(db, now?.claimed_by ?? null) }, 403);
+  }
   return c.json({ deleted: true, wallStripped: bare.length > 0 });
 });

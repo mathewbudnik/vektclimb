@@ -6,6 +6,7 @@ import type { Env } from '../index';
 import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { mirrorStatement } from './mirror';
+import { staffName } from './staff';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
@@ -112,7 +113,7 @@ climbRoutes.put('/climbs/:id', async (c) => {
   // In a pending set the day's plan owns colour and grade, and a taken slot belongs to its holder (an admin may step in).
   // The holder always stays among the setters. A current set keeps round 1's rules.
   const pending = row.set_status === 'pending';
-  if (pending && row.claimed_by && row.claimed_by !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
+  if (pending && row.claimed_by && row.claimed_by !== me.staffId && me.role !== 'admin') return c.json({ error: 'not_yours', holder: await staffName(db, row.claimed_by) }, 403);
   if (pending && (e.colorId !== row.color_id || e.grade !== row.grade)) return fail(c, 409, 'planned_in_day');
   const setterIds = pending && row.claimed_by && !e.setterIds.includes(row.claimed_by) ? [row.claimed_by, ...e.setterIds] : e.setterIds;
   if (e.colorId) {

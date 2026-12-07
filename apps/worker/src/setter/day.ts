@@ -216,6 +216,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const statements: D1PreparedStatement[] = [];
   const holders: string[] = [];
   const planned = new Set(plan.walls.map((w) => w.wallId));
+  const newWalls: string[] = []; // walls this save makes a first pending set for, in plan order
   const noon = noonOn(date, gym.timezone);
   // A slot someone takes between the read and this batch is left alone: the guard is the claim itself.
   const del = (setId: string, ids: string[]) =>
@@ -238,6 +239,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       want.set(k, { colorId: r.colorId, grade: r.grade, n: (want.get(k)?.n ?? 0) + 1 });
     }
     if (!existing) {
+      newWalls.push(wall.id);
       const setId = crypto.randomUUID();
       statements.push(
         db
@@ -291,7 +293,15 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     try {
       await db.batch(statements);
     } catch (e) {
-      if (isSecondPending(e)) return fail(c, 409, 'pending_exists'); // a pending set landed on a wall since the read; the batch rolled back
+      if (isSecondPending(e)) {
+        // a pending set landed on a wall since the read; the batch rolled back. Say which of the new walls it was.
+        const hit = await db
+          .prepare(`SELECT wall_id FROM setter_sets WHERE status = 'pending' AND wall_id IN (SELECT value FROM json_each(?))`)
+          .bind(JSON.stringify(newWalls))
+          .all<{ wall_id: string }>();
+        const first = newWalls.find((id) => hit.results.some((r) => r.wall_id === id)) ?? newWalls[0]!;
+        return c.json({ error: 'pending_exists', wall: pieceName(gym.slug as GymSlug, wallById.get(first)!.name) }, 409);
+      }
       throw e;
     }
   }

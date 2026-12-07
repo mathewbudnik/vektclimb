@@ -448,7 +448,7 @@ describe('a slot taken between the read and the write', () => {
     }) as typeof f.env.DB.batch;
     const res = await put([A({ '5': 2 }), B({ '3': 1 })]);
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: 'pending_exists' });
+    expect(await res.json()).toEqual({ error: 'pending_exists', wall: (await get()).walls[1].name });
     expect(rowsOf('w1')).toEqual(before);
     expect(f.db.prepare(`select id from setter_sets where wall_id = 'w2'`).all()).toEqual([{ id: 'race' }]);
   });
