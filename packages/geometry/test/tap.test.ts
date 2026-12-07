@@ -75,7 +75,37 @@ describe('tapOnParts', () => {
             const rib = top && parts[Number(top.key.split('.')[0])]?.kind === 'rib';
             const drawn = !top ? 'floor' : top.floor ? 'deck' : top.cap && !rib ? 'cap' : 'face';
             const tap = tapOnParts(parts, H, view, s);
-            if (tap.on !== drawn) expect(toEdge(s, faces), `${w.name} at turn ${k}`).toBeLessThanOrEqual(slack);
+            const at = `${w.name} at turn ${k}, ${top?.key ?? 'floor'}`;
+            if (tap.on !== drawn) {
+              expect(toEdge(s, faces), at).toBeLessThanOrEqual(slack);
+              continue;
+            }
+            // the same face as the one drawn on top, with the spot on its visible side
+            if (top && !top.cap && toEdge(s, faces) > slack) {
+              const part = parts[Number(top.key.split('.')[0])]!;
+              const edge = top.key.split('.')[1]!;
+              if (part.kind === 'block') {
+                const ring = [...part.poly, part.poly[0]!];
+                const i = Number(edge);
+                const [a, b] = [ring[i]!, ring[i + 1]!];
+                expect(distToSeg(tap.pin, a, b).d, at).toBeLessThanOrEqual(TAP_OUT + 1e-6);
+                // on the viewer's side of that face (the line of sight comes from above it), unless kept on the line
+                const eye = unproject(view, s, 200);
+                const side = (q: Pt) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+                if (Math.abs(side(tap.pin)) > 1e-6) expect(Math.sign(side(tap.pin)), at).toBe(Math.sign(side(eye)));
+              } else if (/[lr]$/.test(edge)) {
+                // a rib's left or right side: the spot is on that side of the rib, within TAP_OUT of it
+                const line = part.line;
+                let near = { d: Infinity, cross: 0 };
+                for (let n = 0; n < line.length - 1; n++) {
+                  const [a, b] = [line[n]!, line[n + 1]!];
+                  const e = distToSeg(tap.pin, a, b);
+                  if (e.d < near.d) near = { d: e.d, cross: (b[0] - a[0]) * (tap.pin[1] - a[1]) - (b[1] - a[1]) * (tap.pin[0] - a[0]) };
+                }
+                expect(near.d, at).toBeLessThanOrEqual(TAP_OUT + 0.5);
+                if (near.d > 1) expect(Math.sign(near.cross), at).toBe(edge.endsWith('l') ? 1 : -1);
+              }
+            }
             // a face or cap spot sits on the floor outside the wall or, in a tight corner, on its line; never inside a block
             if (tap.on === 'face' || tap.on === 'cap') {
               for (const b of blocks.filter((b) => inside(tap.pin, b))) {
