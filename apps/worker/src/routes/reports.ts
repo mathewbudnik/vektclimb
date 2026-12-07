@@ -140,7 +140,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     crew: 'SELECT name AS label FROM crews WHERE id = ?',
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
-    clip: "SELECT '' AS label", // TODO Task 3: a real label for a clip
+    clip: "SELECT '' AS label WHERE ? IS NOT NULL", // TODO Task 3: a real label for a clip
   }[type];
   return (await db.prepare(sql).bind(id).first<{ label: string | null }>())?.label ?? '';
 }

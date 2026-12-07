@@ -14,7 +14,7 @@ export type BetaKind = (typeof BETA_KINDS)[number];
 /** The allowed clip type for a Content-Type header value, or null. Case and `;` parameters are ignored. */
 export const betaTypeOf = (contentType: string): keyof typeof BETA_CLIP_TYPES | null => {
   const base = contentType.split(';')[0]?.trim().toLowerCase() ?? '';
-  return base in BETA_CLIP_TYPES ? (base as keyof typeof BETA_CLIP_TYPES) : null;
+  return Object.hasOwn(BETA_CLIP_TYPES, base) ? (base as keyof typeof BETA_CLIP_TYPES) : null;
 };
 
 export const BetaClipSchema = z.object({

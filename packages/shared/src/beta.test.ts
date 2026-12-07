@@ -9,6 +9,10 @@ describe('betaTypeOf', () => {
   it('rejects non-video types', () => {
     expect(betaTypeOf('text/html')).toBeNull();
   });
+  it('ignores inherited Object.prototype keys', () => {
+    expect(betaTypeOf('constructor')).toBeNull();
+    expect(betaTypeOf('toString')).toBeNull();
+  });
 });
 
 describe('BetaListSchema', () => {
