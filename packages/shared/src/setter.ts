@@ -286,6 +286,13 @@ export const DayStringSchema = z
     const ms = Date.parse(`${d}T00:00:00Z`);
     return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(d);
   });
+/** PUT /sets/:id: rename a set, change its notes, and (a pending set only) move it to another day. */
+export const SetEditSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  notes: z.string().max(500).nullable(),
+  setDate: DayStringSchema.optional(),
+});
+export type SetEdit = z.infer<typeof SetEditSchema>;
 export const TaskKindSchema = z.enum(['strip', 'wash', 'inspect', 'other']);
 export type TaskKind = z.infer<typeof TaskKindSchema>;
 export const SetterTaskSchema = z.object({

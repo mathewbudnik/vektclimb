@@ -2,9 +2,10 @@
 // straight away; filling in more climbs; adding one climb; publishing a pending set.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, type Distribution } from '@vekt/shared';
+import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
+import { noonOn } from './day';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
 import { addLiveClimb, publishSet } from './publish';
 import { wallOf } from './wall';
@@ -89,6 +90,24 @@ setRoutes.post('/walls/:id/sets', async (c) => {
   await insertClimbs(db, id, wall.id, climbsOf(b.distribution), at);
   if (b.setNow) await publishSet(c.env, id, at);
   return c.json(await loadSet(db, (await setWithGym(db, id))!));
+});
+
+setRoutes.put('/sets/:id', async (c) => {
+  const db = c.env.DB;
+  const set = await setWithGym(db, c.req.param('id'));
+  if (!set) return fail(c, 404, 'set_not_found');
+  await requireStaff(c, set.gym_id);
+  await requireVektRun(c, set.gym_id);
+  const b = await body(c, SetEditSchema);
+  if (b.setDate !== undefined && set.status !== 'pending') return fail(c, 409, 'not_pending');
+  const zone = b.setDate === undefined ? null : await db.prepare('SELECT timezone FROM gyms WHERE id = ?').bind(set.gym_id).first<{ timezone: string }>();
+  // the same wall keeps its one pending set, so a move can't clash with another; a set published since the read stays where it is
+  const res = await db
+    .prepare(`UPDATE setter_sets SET name = ?, notes = ?, set_date = coalesce(?, set_date) WHERE id = ? AND (? = 0 OR status = 'pending')`)
+    .bind(b.name, b.notes, zone ? noonOn(b.setDate!, zone.timezone) : null, set.id, zone ? 1 : 0)
+    .run();
+  if (res.meta.changes === 0) return fail(c, 409, 'not_pending');
+  return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
 
 setRoutes.post('/sets/:id/fill', async (c) => {
