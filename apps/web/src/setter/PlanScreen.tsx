@@ -153,7 +153,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
             ) : (
               <ul className="flex flex-col gap-2" aria-label="Warnings">
                 {warnings.map((w) => (
-                  <li key={`${w.kind}|${w.slotIds.join(',')}`}>
+                  <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
                     <button type="button" onClick={() => scrollTo(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text">
                       {w.text}
                     </button>

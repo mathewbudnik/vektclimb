@@ -43,7 +43,7 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
       {!folded && (
         <ul className="flex flex-col gap-2">
           {items.map((w) => (
-            <li key={`${w.kind}|${w.slotIds.join(',')}`}>
+            <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
               <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
                 {w.text}
               </button>
