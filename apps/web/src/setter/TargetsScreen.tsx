@@ -1,0 +1,166 @@
+// /setter/$gym/targets (admins): the gym's target grade spread, and each wall's rotation, stretch size and optional own spread.
+// A spread is a weight per grade; the plan and the board scale it to the day's size and say where the plan misses it.
+import { useParams } from '@tanstack/react-router';
+import { useState } from 'react';
+import { expected, type GradeTargets } from '@vekt/shared';
+import { call, useRefreshSetter, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
+import { gradeLabel } from './grades';
+import { Note, SetterShell, primary } from './SetterShell';
+import { SpreadChart } from './SpreadChart';
+import { targetsOf } from './targets';
+
+const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] tabular-nums outline-none focus:border-fg';
+const step = 'grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[20px] font-semibold disabled:opacity-40';
+/** A pretend gym of this many climbs, for the preview. */
+const PREVIEW = 40;
+
+type Weights = Record<string, number>;
+const weightsOf = (t: GradeTargets | null): Weights => ({ ...(t ?? {}) });
+const same = (a: GradeTargets | null, b: GradeTargets | null) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+
+/** V0 to V10, then any higher grade that already has a weight. */
+function Steppers({ weights, onChange, label }: { weights: Weights; onChange: (next: Weights) => void; label: string }) {
+  const high = Object.keys(weights).filter((g) => Number(g) > 10 && weights[g]).sort((a, b) => Number(a) - Number(b));
+  const grades = [...Array.from({ length: 11 }, (_, g) => String(g)), ...high];
+  const set = (g: string, n: number) => onChange({ ...weights, [g]: Math.max(0, Math.min(99, n)) });
+  return (
+    <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2" aria-label={label}>
+      {grades.map((g) => (
+        <li key={g} className="flex min-h-12 items-center gap-2 border-b border-hair py-1">
+          <span className="w-12 text-[15px] font-semibold">{gradeLabel(Number(g))}</span>
+          <button type="button" className={step} aria-label={`Less ${gradeLabel(Number(g))}`} disabled={!weights[g]} onClick={() => set(g, (weights[g] ?? 0) - 1)}>−</button>
+          <input
+            aria-label={`${gradeLabel(Number(g))} weight`}
+            className="h-11 w-14 rounded-lg border border-hair-strong bg-bg text-center text-[16px] tabular-nums outline-none focus:border-fg"
+            inputMode="numeric"
+            value={weights[g] || ''}
+            placeholder="0"
+            onChange={(e) => set(g, Number(e.target.value.replace(/\D/g, '')) || 0)}
+          />
+          <button type="button" className={step} aria-label={`More ${gradeLabel(Number(g))}`} onClick={() => set(g, (weights[g] ?? 0) + 1)}>+</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GymTargets({ slug, saved }: { slug: string; saved: GradeTargets | null }) {
+  const refresh = useRefreshSetter();
+  const [weights, setWeights] = useState(() => weightsOf(saved));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const next = targetsOf(weights);
+  const save = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('PUT', `/gyms/${slug}/targets`, { targets: next });
+      await refresh();
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+  return (
+    <section aria-label="Gym spread" className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-[17px] font-semibold">Gym spread</h2>
+        <p className="text-[13px] text-fg-muted">How many climbs each grade should get, relative to the others. 2 at V3 and 1 at V4 means twice as many V3s. Leave everything at 0 for no target.</p>
+      </div>
+      <Steppers weights={weights} onChange={setWeights} label="Gym spread" />
+      <div>
+        <p className="mb-1 text-[13px] text-fg-muted">A {PREVIEW}-climb gym would have</p>
+        <SpreadChart planned={expected(next, PREVIEW) ?? {}} />
+      </div>
+      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+      <div><button type="button" className={primary} disabled={busy || same(next, saved)} onClick={save}>Save gym spread</button></div>
+    </section>
+  );
+}
+
+function WallTargets({ slug, wall, gymDefault, gym }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null }) {
+  const refresh = useRefreshSetter();
+  const [rotation, setRotation] = useState(wall.rotationWeeks == null ? '' : String(wall.rotationWeeks));
+  const [stretch, setStretch] = useState(String(wall.stretchSize));
+  const [own, setOwn] = useState(!!wall.targets);
+  const [weights, setWeights] = useState(() => weightsOf(wall.targets));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const rotationWeeks = rotation.trim() === '' ? null : Number(rotation);
+  const stretchSize = Number(stretch);
+  const valid =
+    (rotationWeeks == null || (Number.isInteger(rotationWeeks) && rotationWeeks >= 0 && rotationWeeks <= 520)) &&
+    Number.isInteger(stretchSize) &&
+    stretchSize >= 1 &&
+    stretchSize <= 12;
+  const gradeTargets = own ? targetsOf(weights) : null;
+  const dirty = rotationWeeks !== wall.rotationWeeks || stretchSize !== wall.stretchSize || !same(gradeTargets, wall.targets);
+  const save = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('PUT', `/walls/${wall.id}/settings`, { rotationWeeks, stretchSize, gradeTargets });
+      await refresh();
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+  const name = wallLabel(slug, wall.name);
+  return (
+    <li className="flex flex-col gap-3 py-4" aria-label={name}>
+      <h3 className="text-[17px] font-semibold">{name}</h3>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Rotation in weeks
+          <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Stretch size
+          <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
+        </label>
+      </div>
+      <p className="text-[13px] text-fg-muted">Rotation: empty uses the gym’s {gymDefault} weeks, 0 means not rotated. Stretch: climbs reset in one go, 1 to 12.</p>
+      <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
+        <input type="checkbox" className="size-5 accent-fg" checked={own} onChange={(e) => setOwn(e.target.checked)} />
+        Own spread
+        {!own && <span className="text-[13px] font-normal text-fg-muted">{gym ? 'follows the gym’s' : 'no target set'}</span>}
+      </label>
+      {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} />}
+      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+      <div><button type="button" className={primary} disabled={busy || !valid || !dirty} onClick={save}>Save {name}</button></div>
+    </li>
+  );
+}
+
+export function TargetsScreen() {
+  const { gym: slug } = useParams({ strict: false }) as { gym: string };
+  const gym = useSetterGym(slug);
+  const admin = gym.data?.role === 'admin';
+  const targets = useTargets(slug, admin);
+  const title = 'Targets';
+  if (gym.isPending || (admin && targets.isPending)) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const g = gym.data;
+  const shell = { slug: g.slug, name: g.name, role: g.role };
+  if (!admin) return <SetterShell gym={shell} title={title}><Note>Only an admin can set targets.</Note></SetterShell>;
+  if (!targets.data) return <SetterShell gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
+  const t = targets.data;
+  // Re-keyed on what the server holds, so a save elsewhere resets the forms.
+  const stamp = JSON.stringify(t);
+  return (
+    <SetterShell gym={shell} title={title}>
+      <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8" key={stamp}>
+        <GymTargets slug={slug} saved={t.gym} />
+        <section aria-label="Walls">
+          <h2 className="text-[17px] font-semibold">Walls</h2>
+          <ul className="divide-y divide-hair">
+            {t.walls.map((w) => (
+              <WallTargets key={w.id} slug={slug} wall={w} gymDefault={g.staleWeeks} gym={t.gym} />
+            ))}
+          </ul>
+        </section>
+      </div>
+    </SetterShell>
+  );
+}

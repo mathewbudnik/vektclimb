@@ -8,9 +8,10 @@ import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSet
 import { CountGrid } from './CountGrid';
 import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
-import { lowerBlocked, planPayload, planSlots, prefillOf, spread, type Counts } from './plan';
+import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
-import { SpreadChart } from './SpreadChart';
+import { GapLines, SpreadChart } from './SpreadChart';
+import { expectedOf, targetsFor } from './targets';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const input = 'min-h-11 rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
@@ -49,6 +50,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
   );
   const wallOfSlot = new Map(slots.map((s) => [s.id, s.wallId]));
   const total = Object.values(plan).reduce((sum, dist) => sum + dist.reduce((a, d) => a + Object.values(d.counts).reduce((x, y) => x + y, 0), 0), 0);
+  const planned = spread(plan);
   const dirty = JSON.stringify(counts) !== JSON.stringify(initial);
   const removedNames = removed.map((id) => dayWall.get(id)!.name);
 
@@ -132,7 +134,8 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
               <span className="font-semibold tabular-nums">{nClimbs(total)}</span>
               <span className="text-fg-muted"> on {pickedIds.length} {pickedIds.length === 1 ? 'wall' : 'walls'}</span>
             </p>
-            <SpreadChart planned={spread(plan)} />
+            <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} />
+            <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
             {warnings.length === 0 ? (
               <p className="text-[15px] text-fg-muted">No warnings.</p>
             ) : (
@@ -163,6 +166,12 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
                 {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new pending set.' : w.otherPending ? 'Filled from its pending set; saving moves that set here.' : 'Filled from the climbs up now.'}
               </p>
               <CountGrid colors={day.colors} counts={counts[id]!} onChange={(next) => setCounts({ ...counts, [id]: next })} />
+              {targetsFor(w.targets, null) && (
+                <div className="mt-2 flex flex-col gap-1">
+                  <p className="text-[13px] text-fg-muted">This wall has its own spread.</p>
+                  <GapLines targets={w.targets} planned={spread({ [id]: toDistribution(counts[id]!) })} />
+                </div>
+              )}
             </section>
           );
         })}

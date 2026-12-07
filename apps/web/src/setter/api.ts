@@ -12,6 +12,7 @@ import {
   type Assignment,
   type BulkTag,
   type BulkTagResult,
+  type GradeTargets,
   type GymSlug,
   type ClimbEdit,
   type SetterClimb,
@@ -54,6 +55,7 @@ export const KEYS = {
   wall: (id: string, set?: string) => ['setter', 'wall', id, set ?? 'current'] as const,
   climb: (id: string) => ['setter', 'climb', id] as const,
   dates: (slug: string) => ['setter', 'dates', slug] as const,
+  targets: (slug: string) => ['setter', 'targets', slug] as const,
   assignment: (slug: string, date: string) => ['setter', 'assignment', slug, date] as const,
 };
 
@@ -130,6 +132,11 @@ export const useAssignment = (slug: string, date: string) =>
     enabled: date !== '',
     retry: false,
   });
+
+export type TargetsView = { gym: GradeTargets | null; walls: { id: string; name: string; targets: GradeTargets | null; rotationWeeks: number | null; stretchSize: number }[] };
+
+export const useTargets = (slug: string, enabled = true) =>
+  useQuery({ queryKey: KEYS.targets(slug), queryFn: () => call<TargetsView>('GET', `/gyms/${slug}/targets`), enabled, retry: false });
 
 export const saveClimb = async (id: string, edit: ClimbEdit) => SetterClimbSchema.parse(await call('PUT', `/climbs/${id}`, edit));
 

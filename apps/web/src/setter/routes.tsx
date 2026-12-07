@@ -7,6 +7,7 @@ const WallScreen = lazyRouteComponent(() => import('./WallScreen'), 'WallScreen'
 const ClimbScreen = lazyRouteComponent(() => import('./ClimbScreen'), 'ClimbScreen');
 const UsersScreen = lazyRouteComponent(() => import('./UsersScreen'), 'UsersScreen');
 const ColorsScreen = lazyRouteComponent(() => import('./ColorsScreen'), 'ColorsScreen');
+const TargetsScreen = lazyRouteComponent(() => import('./TargetsScreen'), 'TargetsScreen');
 const ResetScreen = lazyRouteComponent(() => import('./ResetScreen'), 'ResetScreen');
 const PlanScreen = lazyRouteComponent(() => import('./PlanScreen'), 'PlanScreen');
 const BoardScreen = lazyRouteComponent(() => import('./BoardScreen'), 'BoardScreen');
@@ -27,6 +28,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/climb/$climb', component: ClimbScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/users', component: UsersScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/colors', component: ColorsScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/targets', component: TargetsScreen }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/wall/$wall/reset',

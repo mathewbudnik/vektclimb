@@ -11,7 +11,8 @@ import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
-import { SpreadChart } from './SpreadChart';
+import { GapLines, SpreadChart } from './SpreadChart';
+import { expectedOf, targetsFor } from './targets';
 
 const longDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 
@@ -101,6 +102,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   const walls: DayWall[] = day.walls.filter((w) => w.set);
   const poolLeft = walls.filter((w) => w.set?.status === 'pending').reduce((n, w) => n + poolOf(w).length, 0);
   const structures = [...new Set(walls.map((w) => w.structure))];
+  const planned = spreadOf(day);
   const groups = groupWarnings(day.warnings);
   const warned = dottedSlots(groups);
   const lit = new Set(highlighted);
@@ -117,7 +119,10 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             </span>
           </div>
           <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0 flex-1"><SpreadChart planned={spreadOf(day)} compact /></div>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} compact />
+              <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
+            </div>
             <span className="text-[15px] tabular-nums text-fg-muted">pool {poolLeft} left</span>
           </div>
         </header>

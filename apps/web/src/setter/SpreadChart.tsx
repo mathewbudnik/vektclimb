@@ -1,6 +1,8 @@
 // The climbs-per-grade chart: one bar per grade V0 to V10 (more when a higher grade is planned), then no grade, with the
 // count on top of each bar and its grade underneath. `expected` draws a tick where a target says the bar should reach.
 
+import { gaps, type GradeTargets } from '@vekt/shared';
+
 type Props = {
   planned: Record<string, number>;
   expected?: Record<string, number> | null;
@@ -25,5 +27,18 @@ export function SpreadChart({ planned, expected = null, compact = false }: Props
         </div>
       ))}
     </div>
+  );
+}
+
+/** Where a plan is two or more climbs off the targets, one line each ("2 short at V4"). Nothing when there are no targets or no gaps. */
+export function GapLines({ targets, planned }: { targets: GradeTargets | null; planned: Record<string, number> }) {
+  const found = gaps(targets, planned);
+  if (found.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]" aria-label="Against the targets">
+      {found.map((g) => (
+        <li key={g.grade} className={g.diff < 0 ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}>{g.text}</li>
+      ))}
+    </ul>
   );
 }

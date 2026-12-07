@@ -59,6 +59,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
               <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>
               <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Users</NavLink>
               <NavLink to={`/setter/${gym.slug}/colors`} onClick={onPick}>Colours</NavLink>
+              <NavLink to={`/setter/${gym.slug}/targets`} onClick={onPick}>Targets</NavLink>
             </>
           )}
         </>
