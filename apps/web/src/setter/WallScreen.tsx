@@ -70,7 +70,8 @@ export function WallScreen() {
   const w = wall.data;
   const colors = new Map(g.colors.map((c) => [c.id, c]));
   const staff = new Map(g.staff.map((s) => [s.id, s.name]));
-  const kind: SetterSet['status'] = set && w.pending?.id === set ? 'pending' : set ? 'past' : 'current';
+  // With nothing up, the wall opens on its pending set, if it has one.
+  const kind: SetterSet['status'] = set && w.pending?.id === set ? 'pending' : set ? 'past' : !w.current && w.pending ? 'pending' : 'current';
   const shown = kind === 'pending' ? w.pending : w.current;
   const climbs = (shown?.climbs ?? []).filter((c) => !c.stripped).sort(sorters[sort](colors));
   const stripped = (shown?.climbs ?? []).filter((c) => c.stripped);
@@ -147,7 +148,7 @@ export function WallScreen() {
               <span className="font-semibold">{shown?.name ?? 'No set up'}</span>
               {shown && <span className="text-fg-muted"> · {kind === 'pending' ? 'Pending' : kind === 'past' ? 'Past' : 'Up now'} · {day(shown.setDate)} · {nClimbs(climbs.length)}</span>}
             </p>
-            <SetPicker wall={w} shown={set} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
+            <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
           </div>
           {shown?.notes && <p className="px-4 pb-3 text-[15px] text-fg-muted lg:px-0">{shown.notes}</p>}
           {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
