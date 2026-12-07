@@ -254,6 +254,19 @@ describe('publishing', () => {
     for (const id of slots) expect(row(id).deleted_at).toBeNull();
   });
 
+  it('a slot that reached status 5 after the read is deleted, not left in the set without a live climb', async () => {
+    await save(slots[0]!, { status: 5 }, ownerCookie);
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    f.env.DB.prepare = ((sql: string) => {
+      if (sql.startsWith('UPDATE setter_climbs SET deleted_at')) f.db.exec(`update setter_climbs set status = 5 where id = '${slots[1]}'`); // finished between the read and the batch
+      return prepare(sql);
+    }) as typeof f.env.DB.prepare;
+    expect((await publish({ finishedOnly: true })).status).toBe(200);
+    expect(row(slots[0]!).deleted_at).toBeNull();
+    expect(row(slots[1]!).deleted_at).not.toBeNull();
+    expect(liveOrder().map((c) => c.source_id)).toEqual([slots[0]]);
+  });
+
   it('no body, or finishedOnly false, publishes all', async () => {
     expect((await publish()).status).toBe(200);
     expect(liveOrder()).toHaveLength(5);

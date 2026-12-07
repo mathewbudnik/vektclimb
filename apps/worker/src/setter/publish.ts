@@ -81,11 +81,11 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
   await endSetAndBank(env, set.wall_id, at);
   const { setId: liveSetId } = await startNewSet(env, set.wall_id, news, at);
   await db.batch([
-    // the unfinished ones: every climb below status 5 that didn't go up just now
+    // everything in the set that didn't go up just now, whatever its status is by now: a slot finished since the read is not left behind
     ...(opts.finishedOnly
       ? [
           db
-            .prepare('UPDATE setter_climbs SET deleted_at = ? WHERE set_id = ? AND deleted_at IS NULL AND status < 5 AND id NOT IN (SELECT value FROM json_each(?))')
+            .prepare('UPDATE setter_climbs SET deleted_at = ? WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL AND id NOT IN (SELECT value FROM json_each(?))')
             .bind(at, setId, JSON.stringify(placed.map((c) => c.id))),
         ]
       : []),
