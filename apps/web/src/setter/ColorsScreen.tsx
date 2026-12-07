@@ -27,7 +27,7 @@ function GradeSelect({ label, value, onChange }: { label: string; value: number 
   );
 }
 
-function ColorForm({ start, onSave, label }: { start: Draft; onSave: (d: Draft) => Promise<void>; label: string }) {
+function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (d: Draft) => Promise<void>; onCancel?: () => void; label: string }) {
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -70,6 +70,11 @@ function ColorForm({ start, onSave, label }: { start: Draft; onSave: (d: Draft) 
         <button type="button" className={`${primary} min-h-10 px-4`} disabled={busy || !d.name.trim()} onClick={save}>
           {label}
         </button>
+        {onCancel && (
+          <button type="button" className="min-h-10 rounded-full px-3 text-[15px] font-semibold text-fg-muted" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
         {failed && <span className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</span>}
       </div>
     </div>
@@ -104,6 +109,7 @@ export function ColorsScreen() {
         <div className="border-b border-hair bg-tile px-4 py-4 lg:px-8">
           <ColorForm
             label="Add colour"
+            onCancel={() => setAdding(false)}
             start={{ name: '', hex: '#376bfb', hex2: null, gradeStart: null, gradeEnd: null, sort: g.colors.length }}
             onSave={async (d) => {
               await call('POST', `/gyms/${slug}/colors`, d);

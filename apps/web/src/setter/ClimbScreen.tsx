@@ -52,11 +52,13 @@ export function ClimbScreen() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'stale' | 'failed' | null>(null);
 
-  // The form fills once. A background refetch never replaces what the setter is typing; a newer save by someone
-  // else shows up as the conflict message, and "Load their version" refills the form.
+  // The form fills once, from a copy fetched when the screen opened (never an older cached one). A background
+  // refetch never replaces what the setter is typing; a newer save by someone else shows up as the conflict
+  // message, and "Load their version" refills the form.
+  const fresh = climb.isFetchedAfterMount && !climb.isFetching;
   useEffect(() => {
-    if (climb.data && !edit) setEdit(editOf(climb.data));
-  }, [climb.data, edit]);
+    if (climb.data && !edit && fresh) setEdit(editOf(climb.data));
+  }, [climb.data, edit, fresh]);
 
   const wallTo = climb.data ? `/setter/${slug}/wall/${climb.data.wallId}` : `/setter/${slug}`;
   const back = { to: wallTo, label: 'Back to the wall' };
