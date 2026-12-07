@@ -136,6 +136,40 @@ describe('stripping and deleting a taken slot', () => {
   });
 });
 
+describe('a slot taken between the read and the strip or delete', () => {
+  const takeMeanwhile = (id: string, by: Who) => {
+    const batch = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+      f.db.exec(`update setter_climbs set claimed_by = '${by.staffId}', claimed_at = 1 where id = '${id}'`);
+      f.env.DB.batch = batch;
+      return batch(statements);
+    }) as typeof f.env.DB.batch;
+  };
+
+  it('is not stripped by another setter, and the count says so', async () => {
+    takeMeanwhile(slots[1]!, ana);
+    const res = await f.call('POST', `${API}/climbs/strip`, { ids: [slots[1]!, slots[2]!] }, ben.cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ stripped: 1 });
+    expect(row(slots[1]!).stripped_at).toBeNull();
+    expect(row(slots[2]!).stripped_at).not.toBeNull();
+  });
+
+  it('is not deleted by another setter: not_yours', async () => {
+    takeMeanwhile(slots[1]!, ana);
+    const res = await f.call('DELETE', `${API}/climbs/${slots[1]}`, undefined, ben.cookie);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'not_yours' });
+    expect(row(slots[1]!).deleted_at).toBeNull();
+  });
+
+  it('an admin still strips it', async () => {
+    takeMeanwhile(slots[1]!, ana);
+    expect(await (await f.call('POST', `${API}/climbs/strip`, { ids: [slots[1]!] }, ownerCookie)).json()).toMatchObject({ stripped: 1 });
+    expect(row(slots[1]!).stripped_at).not.toBeNull();
+  });
+});
+
 describe('a current set keeps round 1\'s rules', () => {
   it('a taken climb of a current set edits, strips and deletes freely, colour included', async () => {
     await claim(0, ana);

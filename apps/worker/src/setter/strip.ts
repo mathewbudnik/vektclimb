@@ -20,19 +20,25 @@ const TARGET_COLS = `sc.id, sc.set_id, sc.wall_id, ss.gym_id, sc.live_climb_id, 
 /** In a pending set a taken slot is its holder's (or an admin's) to strip or delete; current sets keep round 1's rules. */
 const takenByAnother = (rows: Target[], me: Staff) => rows.some((r) => r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin');
 
-/** Take climbs off the map; then end and bank every touched wall whose live set is now empty. Returns walls stripped bare. */
-async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'deleted_at', at: number): Promise<string[]> {
+/**
+ * Take climbs off the map; then end and bank every touched wall whose live set is now empty. Returns how many setter climbs
+ * changed and the walls stripped bare.
+ */
+async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'deleted_at', at: number, me: Staff): Promise<{ changed: number; bare: string[] }> {
   const db = env.DB;
   const live = targets.filter((t) => t.live_climb_id);
-  await db.batch([
+  // A pending slot someone else took after the read is left alone (an admin may still take it down): the guard is in the UPDATE.
+  const guard = (t: Target) => (t.set_status === 'pending' && me.role !== 'admin' ? ' AND (claimed_by IS NULL OR claimed_by = ?)' : '');
+  const done = await db.batch([
     // a slot stripped from a pending set frees its place; claimed_by and setter_ids_json stay as the record of who had it
     ...targets.map((t) =>
       db
-        .prepare(`UPDATE setter_climbs SET ${column} = ?, updated_at = ?${column === 'stripped_at' && t.set_status === 'pending' ? ', stretch = NULL, pos = NULL' : ''} WHERE id = ?`)
-        .bind(at, at, t.id),
+        .prepare(`UPDATE setter_climbs SET ${column} = ?, updated_at = ?${column === 'stripped_at' && t.set_status === 'pending' ? ', stretch = NULL, pos = NULL' : ''} WHERE id = ?${guard(t)}`)
+        .bind(at, at, t.id, ...(guard(t) ? [me.staffId] : [])),
     ),
     ...live.map((t) => db.prepare('UPDATE climbs SET removed_at = ? WHERE id = ? AND removed_at IS NULL').bind(at, t.live_climb_id)),
   ]);
+  const changed = done.slice(0, targets.length).filter((r) => r.meta.changes > 0).length;
   const bare: string[] = [];
   for (const wallId of new Set(live.map((t) => t.wall_id))) {
     const left = await db
@@ -49,7 +55,7 @@ async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'de
       bare.push(wallId);
     }
   }
-  return bare;
+  return { changed, bare };
 }
 
 stripRoutes.post('/climbs/strip', async (c) => {
@@ -83,8 +89,8 @@ stripRoutes.post('/climbs/strip', async (c) => {
   const me = await requireStaff(c, gyms[0]!);
   await requireVektRun(c, gyms[0]!);
   if (takenByAnother(rows, me)) return fail(c, 403, 'not_yours');
-  const bare = await takeDown(c.env, rows, 'stripped_at', Date.now());
-  return c.json({ stripped: rows.length, wallStripped: bare.length > 0 });
+  const { changed, bare } = await takeDown(c.env, rows, 'stripped_at', Date.now(), me);
+  return c.json({ stripped: changed, wallStripped: bare.length > 0 });
 });
 
 stripRoutes.delete('/climbs/:id', async (c) => {
@@ -97,6 +103,7 @@ stripRoutes.delete('/climbs/:id', async (c) => {
   const me = await requireStaff(c, row.gym_id);
   await requireVektRun(c, row.gym_id);
   if (takenByAnother([row], me)) return fail(c, 403, 'not_yours');
-  const bare = await takeDown(c.env, [row], 'deleted_at', Date.now());
+  const { changed, bare } = await takeDown(c.env, [row], 'deleted_at', Date.now(), me);
+  if (changed === 0) return fail(c, 403, 'not_yours'); // taken by someone else since the read
   return c.json({ deleted: true, wallStripped: bare.length > 0 });
 });
