@@ -33,7 +33,7 @@ type Props = {
 
 const card = 'flex w-48 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
 
-function SlotActions({ climb, wall, slug, color, busy, on, onClose }: { climb: SetterClimb; wall: DayWall; slug: string; color: string; busy: boolean; on: BoardActions; onClose: () => void }) {
+function SlotActions({ climb, wall, slug, color, warnings, busy, on, onClose }: { climb: SetterClimb; wall: DayWall; slug: string; color: string; warnings: string[]; busy: boolean; on: BoardActions; onClose: () => void }) {
   const [styling, setStyling] = useState(false);
   const pos = climb.pos ?? 0;
   const done = (run: Promise<void>) => void run.finally(onClose);
@@ -52,6 +52,9 @@ function SlotActions({ climb, wall, slug, color, busy, on, onClose }: { climb: S
   return (
     <Sheet label="Slot actions" onClose={onClose}>
       <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}</h2>
+      {warnings.map((w) => (
+        <p key={w} className="text-[15px] text-ink-vermilion-text">{w}</p>
+      ))}
       <button type="button" className={`${pill} ${item}`} disabled={busy || pos === 0} onClick={() => done(on.move(climb, pos - 1))}>
         Move left
       </button>
@@ -165,7 +168,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           }}
         />
       )}
-      {acting && <SlotActions climb={acting} wall={wall} slug={slug} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} busy={busy} on={on} onClose={() => setActionsFor(null)} />}
+      {acting && <SlotActions climb={acting} wall={wall} slug={slug} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={day.warnings.filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onClose={() => setActionsFor(null)} />}
     </section>
   );
 }

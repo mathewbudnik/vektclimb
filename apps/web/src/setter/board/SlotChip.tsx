@@ -1,4 +1,4 @@
-// One slot on the board: colour swatch, grade, a tick once it is complete, a mark when a warning names it, and its style once tagged.
+// One slot on the board: colour swatch, grade, a tick once it is complete, a dot when a warning names it, and its style once tagged.
 import type { SetterClimb, SetterColor } from '@vekt/shared';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../WallScreen';
@@ -22,7 +22,7 @@ export function SlotChip({ climb, color, warned, highlighted, onClick }: Props) 
         <Swatch color={color} />
         <span className="text-[15px] font-semibold tabular-nums">{gradeLabel(climb.grade)}</span>
         {climb.status >= 5 && <span className="text-[13px] font-semibold" aria-label="Complete">✓</span>}
-        {warned && <span className="text-[13px] font-bold text-ink-vermilion-text" aria-label="Has a warning">!</span>}
+        {warned && <span role="img" aria-label="Has a warning" className="size-2.5 rounded-full bg-ink-vermilion-text" />}
       </span>
       {style && <span className="truncate text-[11px] text-fg-muted">{styleLabel(style)}</span>}
     </>
