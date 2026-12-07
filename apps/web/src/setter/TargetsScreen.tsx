@@ -2,10 +2,11 @@
 // A spread is a weight per grade; the plan and the board scale it to the day's size and say where the plan misses it.
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { expected, type GradeTargets } from '@vekt/shared';
+import { expected, ROPE_GRADES, type GradeTargets, type WallKind } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { call, useRefreshSetter, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
-import { gradeLabel } from './grades';
+import { kindOf, useSetterRopes } from './apiRopes';
+import { gradeLabel as gradeLabelBy } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { SpreadChart } from './SpreadChart';
 import { defaultWeeks, targetsOf } from './targets';
@@ -19,11 +20,12 @@ type Weights = Record<string, number>;
 const weightsOf = (t: GradeTargets | null): Weights => ({ ...(t ?? {}) });
 const same = (a: GradeTargets | null, b: GradeTargets | null) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
 
-/** V0 to V10 or the gym's top grade if higher, then any higher grade that already has a weight. */
-function Steppers({ weights, onChange, label, maxGrade }: { weights: Weights; onChange: (next: Weights) => void; label: string; maxGrade: number }) {
+/** V0 to V10 or the gym's top grade if higher, then any higher grade that already has a weight. A rope wall: every route grade. */
+function Steppers({ weights, onChange, label, maxGrade, kind = 'boulder' }: { weights: Weights; onChange: (next: Weights) => void; label: string; maxGrade: number; kind?: WallKind }) {
   const top = Math.max(10, maxGrade);
   const high = Object.keys(weights).filter((g) => Number(g) > top && weights[g]).sort((a, b) => Number(a) - Number(b));
-  const grades = [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...high];
+  const grades = kind === 'rope' ? ROPE_GRADES.map((_, g) => String(g)) : [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...high];
+  const gradeLabel = (g: number) => gradeLabelBy(g, kind);
   const set = (g: string, n: number) => onChange({ ...weights, [g]: Math.max(0, Math.min(99, n)) });
   return (
     <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2" aria-label={label}>
@@ -122,6 +124,8 @@ function GymTargets({ slug, saved, maxGrade }: { slug: string; saved: GradeTarge
 
 function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null; maxGrade: number }) {
   const refresh = useRefreshSetter();
+  // A rope wall's hand is always two routes (set with its anchors on the wall screen), so its stretch size isn't edited here.
+  const kind = kindOf(useSetterRopes(slug).data, wall.id);
   const [rotation, setRotation] = useState(wall.rotationWeeks == null ? '' : String(wall.rotationWeeks));
   const [stretch, setStretch] = useState(String(wall.stretchSize));
   const [own, setOwn] = useState(!!wall.targets);
@@ -157,18 +161,25 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; 
           Rotation in weeks
           <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Stretch size
-          <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
-        </label>
+        {kind === 'rope' ? (
+          <p className="flex flex-col gap-1 text-[15px] font-semibold">
+            Routes per setter
+            <span className="flex min-h-11 items-center font-normal text-fg-muted">2, on one anchor or two</span>
+          </p>
+        ) : (
+          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+            Stretch size
+            <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
+          </label>
+        )}
       </div>
-      <p className="text-[13px] text-fg-muted">Rotation: empty uses the gym’s {gymDefault} weeks, 0 means not rotated. Stretch: climbs reset in one go, 1 to 12.</p>
+      <p className="text-[13px] text-fg-muted">Rotation: empty uses the gym’s {gymDefault} weeks, 0 means not rotated.{kind === 'rope' ? '' : ' Stretch: climbs reset in one go, 1 to 12.'}</p>
       <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
         <input type="checkbox" className="size-5 accent-fg" checked={own} onChange={(e) => setOwn(e.target.checked)} />
         Own spread
         {!own && <span className="text-[13px] font-normal text-fg-muted">{gym ? 'follows the gym’s' : 'no target set'}</span>}
       </label>
-      {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} maxGrade={maxGrade} />}
+      {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} maxGrade={maxGrade} kind={kind} />}
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
       <div>
         <button type="button" className={pill} disabled={busy || !valid || !dirty} onClick={save}>
@@ -181,6 +192,7 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; 
 
 /** What a setter who isn't a head setter sees: the same numbers, nothing to change. */
 function ReadOnlyTargets({ slug, t }: { slug: string; t: TargetsView }) {
+  const ropes = useSetterRopes(slug).data;
   const rotation = (weeks: number | null) => (weeks == null ? `the gym’s ${t.staleWeeks} weeks` : weeks === 0 ? 'not rotated' : `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`);
   return (
     <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
@@ -206,8 +218,8 @@ function ReadOnlyTargets({ slug, t }: { slug: string; t: TargetsView }) {
           {t.walls.map((w) => (
             <li key={w.id} className="flex flex-col gap-2 py-4">
               <h3 className="text-[17px] font-semibold">{wallLabel(slug, w.name)}</h3>
-              <p className="text-[15px] text-fg-muted">Rotation: {rotation(w.rotationWeeks)}. Stretch size {w.stretchSize}.</p>
-              {w.targets ? <SpreadChart planned={expected(w.targets, PREVIEW) ?? {}} /> : <p className="text-[15px] text-fg-muted">{t.gym ? 'Follows the gym’s spread.' : 'No target set.'}</p>}
+              <p className="text-[15px] text-fg-muted">Rotation: {rotation(w.rotationWeeks)}. {kindOf(ropes, w.id) === 'rope' ? 'Two routes per setter.' : `Stretch size ${w.stretchSize}.`}</p>
+              {w.targets ? <SpreadChart planned={expected(w.targets, PREVIEW) ?? {}} kind={kindOf(ropes, w.id)} /> : <p className="text-[15px] text-fg-muted">{t.gym ? 'Follows the gym’s spread.' : 'No target set.'}</p>}
             </li>
           ))}
         </ul>

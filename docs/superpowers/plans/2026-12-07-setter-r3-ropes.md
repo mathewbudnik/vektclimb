@@ -48,6 +48,9 @@ Checked at 390 px and 1280 px, dark and light, signed in as a head setter, on a 
 - **Plan a day:** the 5.x chart and a grid that scrolls sideways inside each colour row; the page itself doesn't scroll sideways (`katy-plan-*`).
 - **Board:**
   - Eight anchors. Pair 3 is on anchor 4 (one anchor) and pair 1 spans anchors 1 and 2 (two anchors, assigned to Jo).
+  - In the UI: the head setter claimed pair 3, placed a red 5.10a and an orange 5.9 on it, and assigned pair 1 to Jo.
+  - Seeded in the local database, not clicked: the other four pairs' claims and the other 10 routes' places, so the board was full for the warnings and the publish.
+  - Only the worker test covers "neither setter can take the other's route or place".
   - The pool's what-if shows the blend, warm-warm and clash lines.
   - Once every route was placed, the board warned about:
     - blend on one anchor
@@ -63,6 +66,11 @@ Checked at 390 px and 1280 px, dark and light, signed in as a head setter, on a 
   - Routes by anchor, with the All / Lead only / Top rope filter.
   - Publish wrote 5.x labels with a null numeric grade, and each route's anchor.
   - Strip by anchor 4 to 6 took 5 routes off after the in-page confirm (`katy-wall-*`, `katy-strip-*`).
+- **Pins after publish:** the seven routes still up sit along The Bow's line (`katy-wall-pins-after-publish-390`). The drawing labels them in V grades; see below.
+- **Targets:**
+  - A rope wall's own spread runs 5.Intro to 5.12c.
+  - Its stretch size reads "2, on one anchor or two" and can't be edited there (`katy-targets-rope-wall-390`).
+  - The gym spread stays V grades, because it only drives boulder days.
 - **Silver Street:** What's due, the plan chart, the plan grid and the board match their before shots (`before-sst-*`, `after-sst-*`). The only difference is the "Planned 8 Dec" chip on Geo 20, which is the local plan made for the shots.
 - **Console:** clean apart from one 401 and one 403, both from the local sign-in being lost (below).
 
@@ -71,7 +79,20 @@ Fixed during the check:
 - The board's grade chart and Hands showed V grades for rope routes. A rope-only day now charts 5.x and Hands reads "11a·9". A mixed day keeps the chart to boulders, as Plan a day does.
 - The anchor headers read "Anchor 4" instead of "4 anchor".
 
+- Targets labelled a rope wall's spread in V grades and offered a stretch size other than 2.
+
+Plan items not met:
+- **Route fields in the entry sheet.** The entry sheet has no slot for them, and `EntrySheet.tsx` is off limits to this track. Only the climb editor mounts `RouteFields`.
+- **Item 8, matching what the sync writes for a Katy route.** Blocked: the sync skips rope walls and only reads V grades.
+- **Reports by kind.** Not done. `reports.ts` sums every wall's grades into one gym spread, and `ReportsScreen.tsx` (the data track's file) labels them V. Katy's reports mix V and 5.x ordinals. The fix splits the gym spread by kind in `reports.ts` and passes `kind` to `SpreadChart` and `gradeLabel` in `ReportsScreen.tsx`. It needs the data track's agreement.
+
+Shown in V grades on a rope wall, in screens this track may not touch:
+- `ClimbScreen.tsx`: the title "Red V7" and the V grade select.
+- `WallScreen.tsx`: the climb list ("V4 pink") and the pin labels on the drawing.
+- `EntrySheet.tsx`: the grade select.
+
+Each needs a `kind` pass by whichever track owns it.
+
 Not checked:
-- The entry sheet has no route-fields slot. Only the climb editor mounts `RouteFields`.
 - A real second browser login for Jo. Jo's pair was assigned by the head setter instead.
 - The local sign-in dropped twice while on `localhost`. The likely cause is another session's app on the same host replacing the cookie. Moving to `ropes.localhost` stopped it.
