@@ -68,7 +68,7 @@ One gym visit must be one workout in Health. The Watch's is the better one (real
 4. **Permission:** to see workouts the phone didn't write, the phone must ask to **read** `HKObjectType.workoutType()` too (`read: [heartRate, workoutType]`). Whether a workout saved by the embedded Watch target counts as the phone app's own (same app family, readable with share-only access) is not settled by the headers; it is checked in the paired simulators on this branch (§6) and the result is written here. Asking for read either way is the safe choice, and the usage string already covers reading.
 5. **Heart rate row (§7 of the Health design):** unchanged. It reads heart rate samples in the window; Watch samples are there either way.
 
-Message sent to the phone session with this rule on 2026-12-06.
+Message sent to the phone session with this rule on 2026-12-06. Built there in mathewbudnik/vektclimb#38 (`5b60763`, fix `a553302`): any climbing workout whose sync id does not start with `vekt:` wins, so the Watch must never set a `vekt:` sync id (it sets none).
 
 ## 5. Owner to-do (Apple account)
 
