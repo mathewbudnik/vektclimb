@@ -26,6 +26,8 @@ type Props = {
   onPick?: (pt: Pt) => void;
   /** Called when a dot is tapped (when there is no onPick). */
   onSelect?: (id: string) => void;
+  /** A shorter drawing, for inside a sheet. */
+  compact?: boolean;
 };
 
 /** Wall height in plan units: the height the climber map stands every wall at (the worker's WALL_HEIGHT). */
@@ -54,7 +56,7 @@ export function boxOf(points: Pt[]): [number, number, number, number] {
 
 type Item = { kind: 'face'; face: Face; depth: number } | { kind: 'climb'; climb: DrawnClimb & { pin: Pt }; at: Pt; depth: number };
 
-export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, angle = DEFAULT_ANGLE, onPick, onSelect }: Props) {
+export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, angle = DEFAULT_ANGLE, onPick, onSelect, compact = false }: Props) {
   const [turn, setTurn] = useState(angle);
   const view = { angle: turn };
   const proj = projector(view);
@@ -103,7 +105,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
     <div>
       <svg
         viewBox={box.join(' ')}
-        className={`block h-[50dvh] max-h-[460px] w-full touch-manipulation bg-tile ${onPick ? 'cursor-crosshair' : ''}`}
+        className={`block ${compact ? 'h-[32dvh] max-h-[300px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-manipulation bg-tile ${onPick ? 'cursor-crosshair' : ''}`}
         onClick={pick}
         role={onPick ? 'button' : 'img'}
         aria-label={onPick ? 'The wall in 3D: tap a face or the floor where the climb starts' : 'The wall in 3D'}
@@ -142,7 +144,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
           return <rect data-selected x={at[0] - w / 2 - pad} y={at[1] - h / 2 - pad} width={w + pad * 2} height={h + pad * 2} rx={h * 0.45} fill="none" stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
         })()}
       </svg>
-      <div className="flex justify-end gap-2 px-4 pt-2 lg:px-0">
+      <div className={`flex justify-end gap-2 px-4 pt-2 ${compact ? '' : 'lg:px-0'}`}>
         <button type="button" className={pill} onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left">
           Turn left
         </button>

@@ -1,12 +1,13 @@
 // One wall on the board: its stretches left to right, who holds each, and what is left in its pool. A wall already
 // live is shown as it is, read only.
-import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterClimb, SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
 import { groupWarnings, placed, poolOf, type DayWall } from './board';
-import { PoolSheet, Sheet, StyleChips } from './PoolSheet';
+import { EntrySheet } from '../EntrySheet';
+import { StyleChips } from '../StyleChips';
+import { PoolSheet, Sheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 
 export type BoardActions = {
@@ -33,7 +34,7 @@ type Props = {
 
 const card = 'flex w-48 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
 
-function SlotActions({ climb, wall, slug, color, warnings, busy, on, onClose }: { climb: SetterClimb; wall: DayWall; slug: string; color: string; warnings: string[]; busy: boolean; on: BoardActions; onClose: () => void }) {
+function SlotActions({ climb, wall, color, warnings, busy, on, onFinish, onClose }: { climb: SetterClimb; wall: DayWall; color: string; warnings: string[]; busy: boolean; on: BoardActions; onFinish: () => void; onClose: () => void }) {
   const [styling, setStyling] = useState(false);
   const pos = climb.pos ?? 0;
   const done = (run: Promise<void>) => void run.finally(onClose);
@@ -42,7 +43,7 @@ function SlotActions({ climb, wall, slug, color, warnings, busy, on, onClose }: 
     return (
       <Sheet label="Change style" onClose={onClose}>
         <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}: style</h2>
-        <StyleChips disabled={busy} current={climb.tags.find((t) => !t.startsWith('terrain-'))} onPick={(t) => done(on.setStyle(climb, t))} />
+        <StyleChips groups={['holds', 'movement']} single value={climb.tags.filter((t) => !t.startsWith('terrain-'))} disabled={busy} onChange={([t]) => done(on.setStyle(climb, t ?? null))} />
         <button type="button" className={pill} disabled={busy} onClick={() => done(on.setStyle(climb, null))}>
           No style
         </button>
@@ -67,9 +68,9 @@ function SlotActions({ climb, wall, slug, color, warnings, busy, on, onClose }: 
       <button type="button" className={`${pill} ${item}`} disabled={busy} onClick={() => done(on.releaseSlot(climb))}>
         Release
       </button>
-      <Link to="/setter/$gym/climb/$climb" params={{ gym: slug, climb: climb.id }} className={`${pill} ${item}`}>
+      <button type="button" className={`${pill} ${item}`} onClick={onFinish}>
         Finish
-      </Link>
+      </button>
     </Sheet>
   );
 }
@@ -77,6 +78,7 @@ function SlotActions({ climb, wall, slug, color, warnings, busy, on, onClose }: 
 export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, on }: Props) {
   const [pool, setPool] = useState<{ stretch: number; pos: number } | null>(null);
   const [actionsFor, setActionsFor] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState<string | null>(null);
   const colors = new Map(day.colors.map((c) => [c.id, c]));
   const live = wall.set?.status === 'current';
   const acting = wall.set?.climbs.find((c) => c.id === actionsFor && c.claimedBy === day.me) ?? null;
@@ -121,7 +123,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
                       color={colors.get(c.colorId ?? '')}
                       warned={warned.has(c.id)}
                       highlighted={highlighted.has(c.id)}
-                      onClick={mine ? () => setActionsFor(c.id) : undefined}
+                      onClick={() => (mine ? setActionsFor(c.id) : setFinishing(c.id))}
                     />
                   ) : mine ? (
                     <button key={pos} type="button" aria-label={`Place a slot in place ${pos + 1}`} className="vekt-press min-h-12 rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted" onClick={() => setPool({ stretch: s.n, pos })}>
@@ -168,7 +170,8 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           }}
         />
       )}
-      {acting && <SlotActions climb={acting} wall={wall} slug={slug} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groupWarnings(day.warnings).next, ...groupWarnings(day.warnings).hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onClose={() => setActionsFor(null)} />}
+      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groupWarnings(day.warnings).next, ...groupWarnings(day.warnings).hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
+      {finishing && <EntrySheet slug={slug} climbId={finishing} onClose={() => setFinishing(null)} />}
     </section>
   );
 }

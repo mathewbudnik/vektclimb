@@ -2,23 +2,23 @@
 // wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { DNA_SKILLS, STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
+import { STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { GRADES, gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { StyleChips } from './StyleChips';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
 
-const select = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px]';
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+export const select = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px]';
+export const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
+export const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
-const tagLabel = (t: string) => t.split('-').slice(1).join(' ');
-const toDay = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10));
-const fromDay = (s: string) => (s ? Date.parse(`${s}T12:00:00Z`) : null);
+export const toDay = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10));
+export const fromDay = (s: string) => (s ? Date.parse(`${s}T12:00:00Z`) : null);
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1 text-[15px] font-semibold">
       {label}
@@ -27,7 +27,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Scale({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+export function Scale({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="pb-1 text-[15px] font-semibold">{label}</legend>
@@ -71,7 +71,7 @@ export function ClimbScreen() {
   const colors = g.colors;
   const color = colors.find((x) => x.id === edit.colorId);
   const set = <K extends keyof ClimbEdit>(k: K, v: ClimbEdit[K]) => setEdit({ ...edit, [k]: v });
-  const toggle = (k: 'setterIds' | 'tags', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
+  const toggle = (k: 'setterIds', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
   const sameSet = [wall.data?.current, wall.data?.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
 
@@ -186,18 +186,7 @@ export function ClimbScreen() {
             </div>
           </fieldset>
 
-          {(['terrain', 'holds', 'movement'] as const).map((strand) => (
-            <fieldset key={strand} className="flex flex-col gap-2">
-              <legend className="pb-1 text-[15px] font-semibold capitalize">{strand}</legend>
-              <div className="flex flex-wrap gap-2">
-                {DNA_SKILLS[strand].map((t) => (
-                  <button key={t} type="button" className={`${chip} capitalize`} aria-pressed={edit.tags.includes(t)} onClick={() => toggle('tags', t)}>
-                    {tagLabel(t)}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          <StyleChips value={edit.tags} onChange={(tags) => set('tags', tags)} />
 
           <div className="flex flex-wrap gap-x-6 gap-y-4">
             <Scale label="Risk" value={edit.risk} onChange={(n) => set('risk', n)} />

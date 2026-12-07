@@ -5,9 +5,13 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { call, day, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { call, day, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { EntrySheet } from './EntrySheet';
+import { tagLabel } from './entry';
 import { gradeLabel, nClimbs } from './grades';
+import { Sheet } from './board/PoolSheet';
 import { Note, SetterShell, primary } from './SetterShell';
+import { StyleChips } from './StyleChips';
 import { Swatch } from './Swatch';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
@@ -52,6 +56,9 @@ export function WallScreen() {
   const [bulk, setBulk] = useState<{ open: boolean; colorIds: string[]; tags: string[] }>({ open: false, colorIds: [], tags: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [entry, setEntry] = useState<string | null>(null);
+  const [tagging, setTagging] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const back = { to: `/setter/${slug}`, label: 'Walls' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
@@ -66,8 +73,14 @@ export function WallScreen() {
   const shown = kind === 'pending' ? w.pending : w.current;
   const climbs = (shown?.climbs ?? []).filter((c) => !c.stripped).sort(sorters[sort](colors));
   const stripped = (shown?.climbs ?? []).filter((c) => c.stripped);
-  const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: id } });
   const editable = g.runByVekt && kind !== 'past';
+  // A slot not finished yet in a pending set opens the one-sheet entry; anything else opens the full editor.
+  const quick = (c: SetterClimb) => editable && kind === 'pending' && c.status === SETTER_STATUS.NOT_SET;
+  const open = (id: string) => {
+    const c = climbs.find((x) => x.id === id);
+    if (c && quick(c)) setEntry(id);
+    else void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: id } });
+  };
   const pendingClimbs = (w.pending?.climbs ?? []).filter((c) => !c.stripped);
   const finished = pendingClimbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).length;
   const bulkCount = climbs.filter((c) => (c.colorId && bulk.colorIds.includes(c.colorId)) || c.tags.some((t) => bulk.tags.includes(t))).length;
@@ -81,6 +94,24 @@ export function WallScreen() {
       setSelecting(false);
       setPicked([]);
       setBulk({ open: false, colorIds: [], tags: [] });
+    } catch {
+      setError('That didn’t go through. Reload and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const tag = async (add: string[], remove: string[]) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await tagClimbs({ ids: picked, add, remove });
+      await refresh();
+      const skipped = res.skipped.length;
+      setNotice(`${res.changed.length} tagged${skipped ? `, ${skipped} skipped${res.skipped.every((x) => x.reason === 'not_yours') ? ': they’re someone else’s.' : '.'}` : '.'}`);
+      setTagging(false);
+      setSelecting(false);
+      setPicked([]);
     } catch {
       setError('That didn’t go through. Reload and try again.');
     } finally {
@@ -226,6 +257,9 @@ export function WallScreen() {
           {selecting && (
             <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-y border-hair bg-bg px-4 py-2 lg:px-0">
               <span className="mr-auto text-[15px] font-semibold">{picked.length} picked</span>
+              <button type="button" className={pill} disabled={busy || picked.length === 0} onClick={() => setTagging(true)}>
+                Tag
+              </button>
               <button type="button" className={pill} disabled={busy || picked.length === 0} onClick={() => strip(picked)}>
                 Strip
               </button>
@@ -238,6 +272,7 @@ export function WallScreen() {
             </div>
           )}
           {error && <p className="px-4 py-2 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
+          {notice && <p className="px-4 py-2 text-[15px] lg:px-0" role="status">{notice}</p>}
 
           {climbs.length > 0 && !selecting && (
             <div className="flex items-center gap-2 border-y border-hair px-4 py-2 text-[13px] lg:px-0" role="group" aria-label="Sort climbs">
@@ -256,7 +291,7 @@ export function WallScreen() {
                   <Swatch color={colors.get(c.colorId ?? '')} />
                   <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                   <span className="truncate text-[15px] text-fg-muted">
-                    {[c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', ')].filter(Boolean).join(' · ') || colors.get(c.colorId ?? '')?.name || ''}
+                    {[c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ') || colors.get(c.colorId ?? '')?.name || ''}
                   </span>
                   <span className="text-[13px] text-fg-muted">{STATUS_NAMES[c.status]}</span>
                 </>
@@ -269,6 +304,10 @@ export function WallScreen() {
                       <input type="checkbox" className="size-5" checked={picked.includes(c.id)} onChange={() => setPicked(toggle(picked, c.id))} />
                       {row}
                     </label>
+                  ) : quick(c) ? (
+                    <button type="button" className={grid} onClick={() => setEntry(c.id)}>
+                      {row}
+                    </button>
                   ) : (
                     <Link to="/setter/$gym/climb/$climb" params={{ gym: slug, climb: c.id }} className={grid} disabled={!g.runByVekt}>
                       {row}
@@ -283,7 +322,34 @@ export function WallScreen() {
           {stripped.length > 0 && <p className="px-4 py-3 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
         </div>
       </div>
+      {entry && <EntrySheet slug={slug} climbId={entry} onClose={() => setEntry(null)} />}
+      {tagging && <TagSheet count={picked.length} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
     </SetterShell>
+  );
+}
+
+/** Add or remove style tags on the picked climbs. */
+function TagSheet({ count, busy, onApply, onClose }: { count: number; busy: boolean; onApply: (add: string[], remove: string[]) => void; onClose: () => void }) {
+  const [mode, setMode] = useState<'add' | 'remove'>('add');
+  const [tags, setTags] = useState<string[]>([]);
+  return (
+    <Sheet label="Tag climbs" onClose={onClose}>
+      <h2 className="text-[17px] font-semibold">Tag {nClimbs(count)}</h2>
+      <div className="flex gap-2" role="group" aria-label="Add or remove">
+        {(['add', 'remove'] as const).map((m) => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className="min-h-11 flex-1 rounded-full border border-hair-strong px-4 text-[15px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg">
+            {m}
+          </button>
+        ))}
+      </div>
+      <StyleChips value={tags} onChange={setTags} />
+      <button type="button" className={primary} disabled={busy || tags.length === 0} onClick={() => onApply(mode === 'add' ? tags : [], mode === 'remove' ? tags : [])}>
+        {mode === 'add' ? 'Add' : 'Remove'} {tags.length} {tags.length === 1 ? 'tag' : 'tags'}
+      </button>
+      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+        Cancel
+      </button>
+    </Sheet>
   );
 }
 

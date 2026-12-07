@@ -10,6 +10,8 @@ import {
   SetterWallSchema,
   pieceName,
   type Assignment,
+  type BulkTag,
+  type BulkTagResult,
   type GymSlug,
   type ClimbEdit,
   type SetterClimb,
@@ -130,6 +132,9 @@ export const useAssignment = (slug: string, date: string) =>
   });
 
 export const saveClimb = async (id: string, edit: ClimbEdit) => SetterClimbSchema.parse(await call('PUT', `/climbs/${id}`, edit));
+
+/** Adds and removes style tags on many climbs in one request; climbs that aren't the caller's come back in `skipped`. */
+export const tagClimbs = (body: BulkTag) => call<BulkTagResult>('POST', '/climbs/tag', body);
 
 /** Refreshes every setter query: after a write, the gym, wall and climb views all reload. */
 export function useRefreshSetter() {

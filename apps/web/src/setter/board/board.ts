@@ -1,6 +1,6 @@
 // The numbers behind the setting-day board: who holds what, what is left in each wall's pool, and what a pick would
 // warn about. Pure; the screens only draw it.
-import { DNA_SKILLS, checkDay, newWarnings, type CheckSlot, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
+import { checkDay, newWarnings, type CheckSlot, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
 
 export type DayWall = SetterDay['walls'][number];
 
@@ -96,12 +96,6 @@ export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos:
   const after = slots.map((s) => (s.id === climbId ? { ...s, staffId: day.me, stretch, pos } : s));
   return newWarnings(checkDay(checkInput(day, slots)), checkDay(checkInput(day, after)));
 }
-
-/** The twelve styles a setter tags a slot with (the six terrain tags are a wall's, not a slot's). */
-export const STYLE_GROUPS: { label: string; tags: readonly string[] }[] = [
-  { label: 'Holds', tags: DNA_SKILLS.holds },
-  { label: 'Movement', tags: DNA_SKILLS.movement },
-];
 
 /** "holds-sidepull" is shown "sidepull"; "movement-drop-knee" "drop knee". */
 export const styleLabel = (tag: string): string => tag.split('-').slice(1).join(' ');

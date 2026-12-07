@@ -5,7 +5,8 @@ import type { SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
-import { STYLE_GROUPS, poolOf, styleLabel, wouldWarn, type DayWall } from './board';
+import { StyleChips } from '../StyleChips';
+import { poolOf, wouldWarn, type DayWall } from './board';
 
 /** A bottom sheet on a phone, a centred card on a laptop. */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
@@ -13,33 +14,6 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={label}>
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative flex max-h-[85dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl bg-bg p-5 lg:rounded-2xl">{children}</div>
-    </div>
-  );
-}
-
-/** The twelve style chips; one tap picks. */
-export function StyleChips({ onPick, current, disabled = false }: { onPick: (tag: string) => void; current?: string | undefined; disabled?: boolean }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {STYLE_GROUPS.map((g) => (
-        <fieldset key={g.label} className="flex flex-col gap-2">
-          <legend className="pb-1 text-[13px] font-semibold text-fg-muted">{g.label}</legend>
-          <div className="flex flex-wrap gap-2">
-            {g.tags.map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={current === t}
-                disabled={disabled}
-                onClick={() => onPick(t)}
-                className="vekt-press min-h-11 rounded-full border border-hair-strong px-4 disabled:opacity-50 text-[15px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg"
-              >
-                {styleLabel(t)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ))}
     </div>
   );
 }
@@ -77,7 +51,7 @@ export function PoolSheet({ day, wall, stretch, pos, busy, onTake, onClose }: Pr
           {colors.get(picked.colorId ?? '')?.name} {gradeLabel(picked.grade)}
         </h2>
         {gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
-        <StyleChips disabled={busy || gone} onPick={(t) => onTake(picked.id, t)} />
+        <StyleChips groups={['holds', 'movement']} single value={[]} disabled={busy || gone} onChange={([t]) => onTake(picked.id, t ?? null)} />
         <button type="button" className={pill} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
           Place without a style
         </button>
