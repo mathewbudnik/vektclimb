@@ -206,7 +206,7 @@ const liveCount = async (db: D1Database, col: 'climb_id' | 'set_id', id: string,
 
 /** Public: whether setter media is on here at all (the bucket is bound). */
 mediaRoutes.get('/media/status', (c) => {
-  c.header('Cache-Control', 'public, max-age=300');
+  c.header('Cache-Control', 'no-store'); // never cached: once the binding goes, the controls must go with it
   return c.json({ enabled: Boolean(c.env.SETTER_MEDIA) } satisfies SetterMediaStatus);
 });
 

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetterClimb, SetterGym, SetterMediaItem, SetterSet, SetterWall } from '@vekt/shared';
 import { KEYS, SetterError } from '../api';
-import { MEDIA_KEYS, mediaErrorLine } from '../apiMedia';
+import { MEDIA_KEYS, mediaErrorLine, readList } from '../apiMedia';
 import { CameraButton } from './CameraButton';
 import { ClimbMedia } from './ClimbMedia';
 import { RowThumb } from './RowThumb';
@@ -49,6 +49,16 @@ describe('mediaErrorLine', () => {
     expect(mediaErrorLine(new SetterError(413, 'too_large'))).toMatch(/12 MB/);
     expect(mediaErrorLine(new SetterError(403, 'not_yours', [], 'Alex'))).toMatch(/^Alex has this climb/);
     expect(mediaErrorLine(new Error('net'))).toMatch(/didn’t go through/);
+  });
+});
+
+describe('readList', () => {
+  it('a media_off answer switches media off and reads as empty', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"media_off"}', { status: 503 })));
+    const qc = new QueryClient();
+    qc.setQueryData(MEDIA_KEYS.status, true);
+    expect(await readList(qc, '/sets/s1/media')).toEqual([]);
+    expect(qc.getQueryData(MEDIA_KEYS.status)).toBe(false);
   });
 });
 

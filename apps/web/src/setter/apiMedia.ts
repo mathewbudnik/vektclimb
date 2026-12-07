@@ -14,30 +14,51 @@ export const MEDIA_KEYS = {
 export function useMediaEnabled(): boolean {
   const q = useQuery({
     queryKey: MEDIA_KEYS.status,
-    queryFn: async () => SetterMediaStatusSchema.parse(await call('GET', '/media/status')).enabled,
+    // no-store: a cached answer from before the binding went away would show controls whose routes answer 503
+    queryFn: async () => {
+      const res = await fetch('/api/setter/media/status', { credentials: 'same-origin', cache: 'no-store' });
+      return res.ok && SetterMediaStatusSchema.parse(await res.json()).enabled;
+    },
     staleTime: 5 * 60_000,
     retry: false,
   });
   return q.data === true;
 }
 
-export const useClimbMedia = (climbId: string, enabled: boolean) =>
-  useQuery({
+/** A list read; a `media_off` answer (the binding went away since the status was read) switches every media control off. */
+export async function readList(qc: QueryClient, path: string): Promise<SetterMediaItem[]> {
+  try {
+    return SetterMediaListSchema.parse(await call('GET', path)).items;
+  } catch (e) {
+    if (e instanceof SetterError && e.code === 'media_off') {
+      qc.setQueryData(MEDIA_KEYS.status, false);
+      return [];
+    }
+    throw e;
+  }
+}
+
+export const useClimbMedia = (climbId: string, enabled: boolean) => {
+  const qc = useQueryClient();
+  return useQuery({
     queryKey: MEDIA_KEYS.climb(climbId),
-    queryFn: async () => SetterMediaListSchema.parse(await call('GET', `/climbs/${climbId}/media`)).items,
+    queryFn: () => readList(qc, `/climbs/${climbId}/media`),
     enabled: enabled && climbId !== '',
     retry: false,
   });
+};
 
 /** Everything on a set: its own photos and its climbs' media. Every row thumbnail on a wall shares this one read. */
-export const useSetMedia = (setId: string | null | undefined, enabled: boolean) =>
-  useQuery({
+export const useSetMedia = (setId: string | null | undefined, enabled: boolean) => {
+  const qc = useQueryClient();
+  return useQuery({
     queryKey: MEDIA_KEYS.set(setId ?? ''),
-    queryFn: async () => SetterMediaListSchema.parse(await call('GET', `/sets/${setId}/media`)).items,
+    queryFn: () => readList(qc, `/sets/${setId}/media`),
     enabled: enabled && !!setId,
     staleTime: 30_000,
     retry: false,
   });
+};
 
 export type UploadTarget = { climbId: string; setId: string; kind: 'photo' | 'video' } | { setId: string; kind: 'set' };
 export type UploadMeta = { width?: number; height?: number; durationS?: number };

@@ -61,8 +61,10 @@ const photo = async (climbId: string, who = cookie) => {
 const listClimb = async (climbId: string) => SetterMediaListSchema.parse(await (await f.call('GET', `/api/setter/climbs/${climbId}/media`, undefined, cookie)).json()).items;
 
 describe('setter media', () => {
-  it('status says on with the binding', async () => {
-    expect(await (await f.call('GET', '/api/setter/media/status')).json()).toEqual({ enabled: true });
+  it('status says on with the binding, and is never cached', async () => {
+    const res = await f.call('GET', '/api/setter/media/status');
+    expect(await res.json()).toEqual({ enabled: true });
+    expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
   it('uploads a climb photo, lists it and serves the bytes behind a signed url', async () => {
