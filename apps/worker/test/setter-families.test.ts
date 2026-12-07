@@ -99,3 +99,32 @@ describe('clashes', () => {
     expect((await f.call('POST', '/api/setter/gyms/sst/clashes', { a, b: a }, cookie)).status).toBe(400);
   });
 });
+
+describe('adopting a gym whose colours the old table did not know', () => {
+  it('names Memorial\'s ten colours from how they look, with families and one red/green pair', async () => {
+    addMemorial(f.db);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms1', 'memorial-w1', 'turf', ${NOW - 70 * DAY})`);
+    const hexes = ['#35b0df', '#ffe674', '#42df35', '#ff3ae8', '#aaf0d1', '#b020f4', '#e60000', '#9e9e9e', '#262626', '#e6e6e6'];
+    f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, set_at, style_tags_json, is_feature) values
+      ${hexes.map((h, i) => `('mc${i}', 'ms1', 'mp${i}', ${i}, 1, 1, 'V4', 4, '${h}', '${h}', ${NOW}, '[]', 0)`).join(',')}`);
+    expect((await f.call('POST', '/api/setter/gyms/memorial/adopt', {}, cookie)).status).toBe(200);
+    const list = (await (await f.call('GET', '/api/setter/gyms/memorial/colors', undefined, cookie)).json()) as { id: string; name: string; family: string }[];
+    expect(Object.fromEntries(list.map((c) => [c.name, c.family]))).toEqual({
+      'Light blue': 'cool', Yellow: 'warm', Green: 'cool', Pink: 'warm', Mint: 'cool', Purple: 'cool', Red: 'warm', Grey: 'neutral', Black: 'neutral', White: 'neutral',
+    });
+    expect(list.some((c) => c.name.startsWith('Colour '))).toBe(false);
+    const clashes = (await (await f.call('GET', '/api/setter/gyms/memorial/clashes', undefined, cookie)).json()) as { a: string; b: string }[];
+    const red = list.find((c) => c.name === 'Red')!.id;
+    const green = list.find((c) => c.name === 'Green')!.id;
+    expect(clashes).toEqual([{ a: [red, green].sort()[0], b: [red, green].sort()[1], reason: 'red-green' }]);
+  });
+
+  it('numbers two colours that get the same name', async () => {
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 70 * DAY})`);
+    f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, set_at, style_tags_json, is_feature) values
+      ('c1', 's1', 'p1', 0, 1, 1, 'V4', 4, '#389867', '#389867', ${NOW}, '[]', 0),
+      ('c2', 's1', 'p2', 1, 1, 1, 'V4', 4, '#42df35', '#42df35', ${NOW}, '[]', 0)`);
+    expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie)).status).toBe(200);
+    expect((await colors()).map((c) => c.name).sort()).toEqual(['Green', 'Green 2']);
+  });
+});
