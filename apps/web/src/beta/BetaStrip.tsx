@@ -2,6 +2,7 @@
 import type { BetaClip } from '@vekt/shared';
 import { useState } from 'react';
 import { RemixIcon } from '../design/remixIcons';
+import { useNameFor } from '../safety/useNameFor';
 import { AddBetaSheet } from './AddBetaSheet';
 import { BetaPlayer } from './BetaPlayer';
 import { NO_POSTER, clipLength } from './media';
@@ -62,9 +63,10 @@ export function BetaStrip({ climbId, name, signedIn, sentHere }: Props) {
 }
 
 function ClipTile({ clip, onOpen }: { clip: BetaClip; onOpen: () => void }) {
-  const who = clip.own ? 'Your beta' : clip.name;
+  const nameFor = useNameFor();
+  const who = clip.own ? 'Your beta' : nameFor(clip.userId, clip.name);
   return (
-    <button type="button" data-beta-clip={clip.id} aria-label={`Play beta by ${clip.own ? 'you' : clip.name}`} onClick={onOpen} className="vekt-press w-[72px] shrink-0 text-left">
+    <button type="button" data-beta-clip={clip.id} aria-label={`Play beta by ${clip.own ? 'you' : who}`} onClick={onOpen} className="vekt-press w-[72px] shrink-0 text-left">
       <span className={`${TILE} ${clip.posterUrl ? 'bg-black' : NO_POSTER} text-white`}>
         {clip.posterUrl && <img src={apiUrl(clip.posterUrl)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <RemixIcon name="play" filled className="relative size-[22px] opacity-90 drop-shadow" />
@@ -73,7 +75,7 @@ function ClipTile({ clip, onOpen }: { clip: BetaClip; onOpen: () => void }) {
             Try
           </span>
         )}
-        <span className="absolute right-[5px] bottom-1 text-[11px] font-medium tabular-nums drop-shadow">{clipLength(clip.durationMs)}</span>
+        {clip.durationMs > 0 && <span className="absolute right-[5px] bottom-1 text-[11px] font-medium tabular-nums drop-shadow">{clipLength(clip.durationMs)}</span>}
       </span>
       <span className={`mt-1 block truncate text-[12px] ${clip.own ? 'font-medium text-yours' : 'text-fg-muted'}`}>{who}</span>
     </button>

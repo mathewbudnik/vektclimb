@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { BlockStep, Sheet } from '../safety/PersonMenu';
+import { useNameFor } from '../safety/useNameFor';
 import { ReportSheet, SHEET_ACTION } from '../safety/ReportSheet';
 import { clipLength } from './media';
 import { apiUrl, deleteBeta, invalidateBeta, useBetaList } from './useBeta';
@@ -16,6 +17,7 @@ type Props = { climbId: string; name: string; startClipId?: string; onClose: () 
 type Step = { kind: 'report' | 'block' | 'delete'; clip: BetaClip };
 
 const SWIPE_PX = 40;
+const AUTOPLAY_GRACE_MS = 800;
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
 const initials = (name: string) =>
@@ -28,6 +30,7 @@ const initials = (name: string) =>
 
 export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
   const qc = useQueryClient();
+  const nameFor = useNameFor();
   const list = useBetaList(climbId, true);
   const clips = list.data?.enabled ? list.data.clips : [];
   const [currentId, setCurrentId] = useState<string | null>(startClipId ?? null);
@@ -35,6 +38,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
   const [muted, setMuted] = useState(true);
   const [time, setTime] = useState(0);
   const [length, setLength] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [menu, setMenu] = useState(false);
   const [step, setStep] = useState<Step | null>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -51,9 +55,21 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
   }, [index]);
 
   const loaded = list.isSuccess;
+  // Once nothing is left (and no report, block or delete sheet is still up), the player closes.
   useEffect(() => {
-    if (loaded && clips.length === 0) onClose();
-  }, [loaded, clips.length, onClose]);
+    if (loaded && clips.length === 0 && !step) onClose();
+  }, [loaded, clips.length, step, onClose]);
+
+  // A new clip starts from zero, whether stepped to or moved into place by a shrinking list.
+  const clipId = clip?.id;
+  useEffect(() => {
+    setTime(0);
+    setLength(0);
+    setPaused(false);
+    // Autoplay can be refused (low-power mode, sound on) without a pause event: look once it's had a moment.
+    const check = setTimeout(() => setPaused(video.current?.paused ?? false), AUTOPLAY_GRACE_MS);
+    return () => clearTimeout(check);
+  }, [clipId]);
 
   useEffect(() => closeButton.current?.focus({ preventScroll: true }), []);
 
@@ -61,7 +77,6 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
     const next = clips[index + delta];
     if (!next) return;
     setMenu(false);
-    setTime(0);
     setCurrentId(next.id);
   };
 
@@ -107,7 +122,8 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
     await invalidateBeta(qc, climbId);
   }
 
-  const who = clip ? (clip.own ? 'You' : clip.name) : '';
+  const shownName = clip ? nameFor(clip.userId, clip.name) : '';
+  const who = clip?.own ? 'You' : shownName;
   const shown = length || (clip ? clip.durationMs / 1000 : 0);
 
   return createPortal(
@@ -125,11 +141,16 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
             preload="auto"
             onLoadedMetadata={(e) => setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
             onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+            onPlay={() => setPaused(false)}
+            onPause={() => setPaused(true)}
             onEnded={() => go(1)}
             className="absolute inset-0 size-full object-contain"
           />
         )}
-        <div aria-hidden="true" onPointerDown={onPointerDown} onPointerUp={onPointerUp} className="absolute inset-0 touch-pan-y" />
+        <div aria-hidden="true" onPointerDown={onPointerDown} onPointerUp={onPointerUp} className="absolute inset-0 grid touch-pan-y place-items-center">
+          {/* Paused, or autoplay was refused: the middle third plays it. */}
+          {clip && paused && <RemixIcon name="play" filled className="pointer-events-none size-14 opacity-85" />}
+        </div>
 
         <div className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] flex gap-1">
           {clips.map((c, i) => (
@@ -150,7 +171,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
           <div className="absolute inset-x-0 bottom-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="mb-3 grid grid-cols-[40px_1fr_44px] items-center gap-2.5">
               <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[#2a2a2e] text-[14px] font-semibold">
-                {initials(clip.name)}
+                {initials(shownName)}
               </span>
               <span className="min-w-0">
                 <b className="block truncate text-[15px] font-semibold">{who}</b>
@@ -194,7 +215,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
                 ) : (
                   <>
                     <MenuItem icon="flag" label="Report clip" onSelect={() => setStep({ kind: 'report', clip })} close={() => setMenu(false)} />
-                    <MenuItem icon="forbid" label={`Block ${clip.name}`} onSelect={() => setStep({ kind: 'block', clip })} close={() => setMenu(false)} />
+                    <MenuItem icon="forbid" label={`Block ${shownName}`} onSelect={() => setStep({ kind: 'block', clip })} close={() => setMenu(false)} />
                   </>
                 )}
               </div>
@@ -209,7 +230,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
         </Sheet>
       )}
       {step?.kind === 'block' && (
-        <Sheet title={`Block ${step.clip.name}?`} onClose={() => setStep(null)}>
+        <Sheet title={`Block ${nameFor(step.clip.userId, step.clip.name)}?`} onClose={() => setStep(null)}>
           <BlockStep
             userId={step.clip.userId}
             onBlocked={() => {
