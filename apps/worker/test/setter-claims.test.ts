@@ -118,7 +118,8 @@ describe('stretches', () => {
     f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('far', 'other', 'far@x.test', 'Far', 'setter', 0)`);
     expect((await assign('far')).status).toBe(400);
     expect(f.db.prepare('select count(*) as n from setter_stretches').get()).toEqual({ n: 0 });
-    // no body at all is a claim for yourself, as before
+    // naming yourself is an ordinary claim, and no body at all is a claim for yourself, as before
+    expect((await assign(ana.staffId, ana.cookie)).status).toBe(200);
     expect((await f.call('POST', `${API}/sets/${setId}/stretches/1/claim`, undefined, ana.cookie)).status).toBe(200);
   });
 
