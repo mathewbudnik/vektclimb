@@ -67,12 +67,12 @@ function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
     <li data-session-climb={c.ascentId} data-scored={c.scored} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
       <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
       <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${c.scored ? '' : 'text-fg-muted'}`}>{c.grade}</span>
-      <span className={`shrink-0 text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
+      <span className={`min-w-0 shrink truncate text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
         {c.wall}
         <span className="sr-only">, {c.hold.toLowerCase()}</span>
       </span>
-      {/* The note takes what's left and truncates, so the wall name keeps its width beside the play button. */}
-      <span className={`${quiet} min-w-0 flex-1 truncate text-right`}>{right}</span>
+      {/* The note takes what's left and shrinks twice as fast as the wall name, so a short name stays whole beside the play button. */}
+      <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{right}</span>
       {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
     </li>
   );

@@ -21,6 +21,22 @@ const SWIPE_PX = 40;
 const AUTOPLAY_GRACE_MS = 800;
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
+export const WONT_PLAY = 'This clip won’t play here.';
+
+/** True the first time a clip errors: its link may just have expired, so the list is fetched again once to re-sign it. */
+export function firstError(seen: Set<string>, clipId: string): boolean {
+  if (seen.has(clipId)) return false;
+  seen.add(clipId);
+  return true;
+}
+
+/** The line over the black when a clip can't be decoded or its link is dead; the sides still step. */
+export const WontPlay = () => (
+  <p role="alert" className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 text-center text-[17px] leading-[1.4]">
+    {WONT_PLAY}
+  </p>
+);
+
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -42,6 +58,9 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
   const [paused, setPaused] = useState(false);
   const [menu, setMenu] = useState(false);
   const [step, setStep] = useState<Step | null>(null);
+  /** The video url that last failed to play; a re-signed (new) url gets another try. */
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const resigned = useRef(new Set<string>());
   const video = useRef<HTMLVideoElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const press = useRef<{ x: number; y: number } | null>(null);
@@ -124,6 +143,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
     await invalidateBeta(qc, climbId);
   }
 
+  const failed = clip !== undefined && clip.videoUrl === failedUrl;
   const shownName = clip ? nameFor(clip.userId, clip.name) : '';
   const who = clip?.own ? 'You' : shownName;
   const shown = length || (clip ? clip.durationMs / 1000 : 0);
@@ -148,13 +168,19 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
               onPlay={() => setPaused(false)}
               onPause={() => setPaused(true)}
               onEnded={() => go(1)}
+              onError={() => {
+                setFailedUrl(clip.videoUrl);
+                if (firstError(resigned.current, clip.id)) void invalidateBeta(qc, climbId);
+              }}
               className="absolute inset-0 size-full object-contain"
             />
           )}
           <div aria-hidden="true" onPointerDown={onPointerDown} onPointerUp={onPointerUp} className="absolute inset-0 grid touch-pan-y place-items-center">
             {/* Paused, or autoplay was refused: the middle third plays it. */}
-            {clip && paused && <RemixIcon name="play" filled className="pointer-events-none size-14 opacity-85" />}
+            {clip && paused && !failed && <RemixIcon name="play" filled className="pointer-events-none size-14 opacity-85" />}
           </div>
+
+          {failed && <WontPlay />}
 
           {/* Scrims keep the white type legible over bright footage. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/70 to-transparent" />
@@ -299,7 +325,7 @@ function DeleteStep({ onDelete, onDone }: { onDelete: () => Promise<void>; onDon
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[17px] leading-[1.4]">It goes for everyone, and can't be undone.</p>
+      <p className="text-[17px] leading-[1.4]">It goes for everyone, and can’t be undone.</p>
       {error && (
         <p role="alert" className="text-[15px] font-medium">
           {error}

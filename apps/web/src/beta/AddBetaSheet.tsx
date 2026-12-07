@@ -25,9 +25,12 @@ const mb = (bytes: number) => {
 };
 
 /** The server's refusals read as the same lines the sheet shows before posting. */
-function postError(err: unknown): { text: string; clipProblem: boolean } {
+export function postError(err: unknown): { text: string; clipProblem: boolean } {
   if (err instanceof ApiError && err.status === 413) return { text: TOO_BIG, clipProblem: true };
   if (err instanceof ApiError && err.status === 415) return { text: WRONG_TYPE, clipProblem: true };
+  if (err instanceof ApiError && err.status === 403 && err.code === 'suspended') return { text: 'Your account can’t post right now.', clipProblem: false };
+  if (err instanceof ApiError && err.status === 404 && err.code === 'climb_not_found') return { text: 'This climb is no longer on the wall.', clipProblem: false };
+  if (err instanceof ApiError && err.status === 503 && err.code === 'disabled') return { text: 'Beta isn’t available right now.', clipProblem: false };
   return { text: 'Couldn’t post. Try again.', clipProblem: false };
 }
 
