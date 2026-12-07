@@ -33,3 +33,25 @@ describe('AgeChip on other screens', () => {
     }
   });
 });
+
+describe('AgeChip for slow walls and ropes', () => {
+  const at = (ageDays: number, rotationWeeks: number, limitWeeks: number | undefined, where: 'due' | 'wall') =>
+    renderToStaticMarkup(<AgeChip ageDays={ageDays} rotationWeeks={rotationWeeks} limitWeeks={limitWeeks} where={where} />);
+  it('a slow wall shows its age in grey words on the wall screen, nothing on What’s due', () => {
+    const out = at(300, 0, undefined, 'wall');
+    expect(out).toContain('data-age="slow"');
+    expect(out).toContain('42 weeks up');
+    expect(at(300, 0, undefined, 'due')).toBe('');
+  });
+  it('a rope wall past its aim says so in the chip itself', () => {
+    const out = at(91, 12, 16, 'wall');
+    expect(out).toContain('data-age="orange"');
+    expect(out).toContain('13 weeks up, past the 12-week aim');
+  });
+  it('a rope wall under its aim is orange from half of it, red at the limit', () => {
+    expect(at(41, 12, 16, 'wall')).toBe('');
+    expect(at(50, 12, 16, 'wall')).toContain('over half the 12-week aim');
+    expect(at(112, 12, 16, 'wall')).toContain('data-age="red"');
+    expect(at(112, 12, 16, 'wall')).toContain('past the 16-week limit');
+  });
+});
