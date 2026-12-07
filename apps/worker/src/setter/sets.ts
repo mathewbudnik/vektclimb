@@ -52,6 +52,10 @@ export async function insertClimbs(db: D1Database, setId: string, wallId: string
   return ids;
 }
 
+/** True for the refusal of a second pending set on one wall (the setter_sets_one_pending_uq index). */
+export const isSecondPending = (e: unknown): boolean =>
+  e instanceof Error && /UNIQUE constraint failed: setter_sets\.wall_id/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`);
+
 async function setWithGym(db: D1Database, id: string): Promise<SetRow | null> {
   return db.prepare(`SELECT ${SET_COLS} FROM setter_sets WHERE id = ?`).bind(id).first<SetRow>();
 }
@@ -69,13 +73,18 @@ setRoutes.post('/walls/:id/sets', async (c) => {
 
   const at = Date.now();
   const id = crypto.randomUUID();
-  await db
-    .prepare(
-      `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-    )
-    .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at)
-    .run();
+  try {
+    await db
+      .prepare(
+        `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+      )
+      .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at)
+      .run();
+  } catch (e) {
+    if (isSecondPending(e)) return fail(c, 409, 'pending_exists'); // another pending set landed since the check
+    throw e;
+  }
   await insertClimbs(db, id, wall.id, climbsOf(b.distribution), at);
   if (b.setNow) await publishSet(c.env, id, at);
   return c.json(await loadSet(db, (await setWithGym(db, id))!));

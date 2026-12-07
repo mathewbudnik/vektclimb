@@ -8,7 +8,7 @@ import { localDay } from './assignment';
 import { listClashes, listColors } from './colors';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { wallSettings } from './due';
-import { checkColors, climbInserts, climbsOf, requireVektRun } from './sets';
+import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
 import { listStaff } from './staff';
 import { gymTargets, targetsStamp } from './targets';
 
@@ -251,6 +251,13 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   }
 
   if (holders.length) return c.json({ error: 'slot_taken', holders: [...new Set(holders)] }, 409);
-  if (statements.length) await db.batch(statements);
+  if (statements.length) {
+    try {
+      await db.batch(statements);
+    } catch (e) {
+      if (isSecondPending(e)) return fail(c, 409, 'pending_exists'); // a pending set landed on a wall since the read; the batch rolled back
+      throw e;
+    }
+  }
   return c.json(await loadDay(db, gym, date, me.staffId));
 });

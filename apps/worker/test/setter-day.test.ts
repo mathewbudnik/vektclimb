@@ -281,6 +281,21 @@ describe('a slot taken between the read and the write', () => {
     expect(d.walls[0].set.climbs[1].claimedBy).toBe(pat);
   });
 
+  it('a pending set made for a wall meanwhile answers pending_exists and nothing is written', async () => {
+    await put([A({ '5': 1 })]);
+    const before = rowsOf('w1');
+    const batch = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+      f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('race', 'sst', 'w2', 'Race', ${NOW}, 'pending', 0)`);
+      return batch(statements);
+    }) as typeof f.env.DB.batch;
+    const res = await put([A({ '5': 2 }), B({ '3': 1 })]);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'pending_exists' });
+    expect(rowsOf('w1')).toEqual(before);
+    expect(f.db.prepare(`select id from setter_sets where wall_id = 'w2'`).all()).toEqual([{ id: 'race' }]);
+  });
+
   it('a wall dropped from the plan keeps its set when a slot was taken meanwhile', async () => {
     await put([A({ '5': 1 }), B({ '3': 2 })]);
     f.addStaff('pat@example.com', 'setter');
