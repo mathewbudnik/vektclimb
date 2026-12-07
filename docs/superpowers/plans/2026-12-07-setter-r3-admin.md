@@ -29,9 +29,9 @@ The board, Plan, the board's Hands list and task lines print the wall name the w
 
 ## Report
 
-Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). Commits: 8c8539b (worker routes, migration 0043, shared schemas, 29 worker tests), 535a872 (web screens, slots, nav, routes, 10 web tests), 36d56d7 (copy fixes, screenshots, this report) and 99961ed (setter pass, retaken delete sheet, typecheck fix).
+Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). Commits: 8c8539b (worker routes, migration 0043, shared schemas, 29 worker tests), 535a872 (web screens, slots, nav, routes, 10 web tests), 36d56d7 (copy fixes, screenshots, this report), 99961ed (setter pass, retaken delete sheet, typecheck fix), 84ab526 (labels, retirement and deleted sets in the reads track A may touch), 1d6d946 (slow wall switch, zone-name labels refused) and the report commit after it.
 
-**Tests.** Run on 2026-12-07 after the last change: `npm test` passes in every workspace (worker 1367, web 977, and the other three 222, 45 and 142). `npm run typecheck` is clean in every workspace once a cast in `setter-admin-walls.test.ts` was fixed. Track A adds `setter-admin-walls.test.ts` (16) and `setter-admin-sets.test.ts` (13), covering each route, every refusal, the last-admin race guard and the all-or-none bulk edit, plus `admin.test.tsx` (10), covering both wall-screen slots and the helpers.
+**Tests.** Run on 2026-12-07 after the last change: `npm test` passes in every workspace (worker 1374, web 977, and the other three 222, 45 and 142). `npm run typecheck` is clean in every workspace once a cast in `setter-admin-walls.test.ts` was fixed. Track A adds `setter-admin-walls.test.ts` (16), `setter-admin-sets.test.ts` (13) and `setter-admin-reads.test.ts` (7: labels, retired walls, deleted sets and slow walls in the other reads), covering each route, every refusal, the last-admin race guard and the all-or-none bulk edit, plus `admin.test.tsx` (10), covering both wall-screen slots and the helpers.
 
 **Checked in the browser** (local worker on a copy of the D1 data with 0043 applied locally, signed in as an admin; screenshots in `docs/screenshots/setter-r3/admin/`):
 - Walls list at 390 px: reorder, rename Comp Wall 15 to Comp Wall East (the climber map still says Zone 15), retire Comp Wall 16 with 11 climbs (the climber map shows it stripped), bring it back.
@@ -47,10 +47,29 @@ Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). 
 
 **Not checked.** A gym still run in Plastic in the browser (worker tests cover the 409). Remote D1: migration 0043 is not applied there.
 
-**Gap answer.** No reply came from the round 2 session, so track A stayed inside its files. Not met, and waiting on the owner or the round 2 session:
-- Labels show only in the walls admin list, the new-wall drawing and `/wall-labels`. The board, Plan, Hands and task lines still print the usual name.
-- Retired walls still appear in What's due, Plan, Calendar and Targets.
-- Deleted sets still appear in the wall's past list and in reports.
+**Gap answer** (round 3 parent session, 2026-12-07): add the helper in `admin.ts` and the calls in the reads no other track owns; leave `day.ts`, `due.ts` and `reports.ts` alone (track R's). The calls missing there are added after R lands, by the next session on R's branch (track B is cut from it).
+
+Done in 84ab526. `admin.ts` exports two SQL pieces for any read over `walls w`: `WALL_NAME_SQL` (the label, else `w.name`) and `NOT_RETIRED_SQL`. `wallAdminFacts` and `shownName` serve reads that work row by row.
+- `gym.ts`: both wall reads send the label as `name`; the VEKT read leaves retired walls out. So the gym screen and every wall picker fed by it (tasks, plan pickers) drop retired walls.
+- `targets.ts`: label, retired walls left out.
+- `tasks.ts`: label on task lines and calendar sets; the calendar's due walls skip retired walls and show labels (they come from `wallsWithRotation` in `due.ts`, so the filter sits in `tasks.ts`).
+- `assignment.ts`: label; deleted sets left out of the day and of set-dates.
+- `wall.ts`: deleted sets leave the wall's sets (past list and `?set=`).
+- The rename route now refuses a Plastic zone name ("Zone 16") as a label with 409 `zone_name`, since `pieceName` would show it as another wall's name.
+
+Still missing, for the session that goes next on R's branch:
+- `day.ts` line 41 (`SELECT id, name FROM walls`, the day read behind Today's board, Plan and Hands): add `${WALL_NAME_SQL} AS shown` and `AND ${NOT_RETIRED_SQL}`. Keep `w.name` for `structureOf` (line 95 keys on the Plastic name); use `shown` where it prints the name (line 123 `name`, and `daySlots` line 161 `wallName`). Line 197 (save a plan): select `shown` too and use it for the new set's name (line 257) and the `pending_exists` message (line 313).
+- `due.ts` lines 28 and 36: `${WALL_NAME_SQL} AS name`; line 36's read (VEKT-run) also `AND ${NOT_RETIRED_SQL}`, which takes retired walls out of What's due and of `wallsWithRotation`. Line 117 (the setting-day list): `${WALL_NAME_SQL} AS name`.
+- `reports.ts` line 46 (setter and spread reports): `AND ss.deleted_at IS NULL`. Lines 104 to 111 (the climbs report, over live climbs): leave out climbs of a deleted set, for example `AND s.id NOT IN (SELECT live_set_id FROM setter_sets WHERE deleted_at IS NOT NULL AND live_set_id IS NOT NULL)`, and `${WALL_NAME_SQL} AS wall_name`.
+
+Until then:
+- Today's board, Plan and Hands print a renamed wall under its usual name (Comp Wall 15, not Comp Wall East), and still list a retired wall, which can still be planned.
+- What's due still lists a retired wall and the usual name of a renamed one.
+- Reports still count climbs of deleted sets.
+
+**Slow walls** (owner, relayed by the round 2 session): each row on the walls list has "Slow wall: leave out of what's due". It writes rotation 0 through the existing `PUT /walls/:id/settings`, sending the wall's stretch size back unchanged and leaving its grade targets alone. Turning it off sets the wall back to the gym's rotation (an own rotation set earlier in Targets isn't remembered). The row says "slow wall". Checked in the browser: on, What's due shows Comp Wall 13 as "No rotation", off again (screenshots 15, 16). No climb counts are hard-coded.
+
+Other findings:
 - The climber map lists every wall, so a new wall shows as stripped before its first publish and a retired wall stays on the map (game code).
 - Gym settings has no link to Targets for per-wall rotation; that needs `TargetsScreen`, track R's file.
 - In the local browser pane, the signed-in session dropped four times, each 10 to 60 seconds after sign-in. Each time `/me` turned 401 after plain GETs, with no admin request before it, while the session row was still valid on the server. That points to the pane no longer sending the cookie (set `secure`, through the Vite proxy); track A's code isn't involved, but nobody has found the cause.
