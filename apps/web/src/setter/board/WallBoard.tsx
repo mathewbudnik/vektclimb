@@ -42,7 +42,7 @@ function SlotActions({ climb, wall, slug, color, warnings, busy, on, onClose }: 
     return (
       <Sheet label="Change style" onClose={onClose}>
         <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}: style</h2>
-        <StyleChips current={climb.tags.find((t) => !t.startsWith('terrain-'))} onPick={(t) => done(on.setStyle(climb, t))} />
+        <StyleChips disabled={busy} current={climb.tags.find((t) => !t.startsWith('terrain-'))} onPick={(t) => done(on.setStyle(climb, t))} />
         <button type="button" className={pill} disabled={busy} onClick={() => done(on.setStyle(climb, null))}>
           No style
         </button>
