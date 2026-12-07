@@ -175,9 +175,49 @@ describe('publishing', () => {
     expect((await publish({ finishedOnly: true })).status).toBe(200);
     expect(liveOrder().map((c) => c.source_id).sort()).toEqual([slots[0], slots[3]].sort());
     for (const id of [slots[1]!, slots[2]!, slots[4]!]) expect(row(id).deleted_at).not.toBeNull();
-    const set = await (await f.call('GET', `${API}/walls/w1`, undefined, ownerCookie)).json();
-    const ids = JSON.stringify(set);
-    expect(ids).not.toContain(slots[2]!);
+    const wall = await (await f.call('GET', `${API}/walls/w1`, undefined, ownerCookie)).json();
+    expect(wall.current.id).toBe(setId);
+    expect(wall.current.climbs.map((c: { id: string }) => c.id).sort()).toEqual([slots[0], slots[3]].sort());
+  });
+
+  it('finishedOnly with nothing finished answers nothing_finished and changes nothing', async () => {
+    const res = await publish({ finishedOnly: true });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'nothing_finished' });
+    for (const id of slots) expect(row(id).deleted_at).toBeNull();
+    expect(f.db.prepare('select status from setter_sets where id = ?').get(setId)).toEqual({ status: 'pending' });
+  });
+
+  it('finishedOnly would delete someone else\'s unfinished slot: a setter gets not_yours with the holders; the holder and an admin may', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana); // ana's, not finished
+    await save(slots[1]!, { status: 5 }, ownerCookie);
+    const refused = await publish({ finishedOnly: true }, ben.cookie);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: 'not_yours', holders: ['ana'] });
+    for (const id of slots) expect(row(id).deleted_at).toBeNull();
+    expect((await publish({ finishedOnly: true }, ana.cookie)).status).toBe(200);
+    expect(row(slots[0]!).deleted_at).not.toBeNull();
+  });
+
+  it('an admin may publish the finished over a setter\'s unfinished slot', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana);
+    await save(slots[1]!, { status: 5 }, ownerCookie);
+    expect((await publish({ finishedOnly: true })).status).toBe(200);
+    expect(liveOrder().map((c) => c.source_id)).toEqual([slots[1]]);
+  });
+
+  it('a publish that fails leaves the unfinished slots in the set', async () => {
+    await save(slots[0]!, { status: 5 }, ownerCookie);
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    f.env.DB.prepare = ((sql: string) => {
+      if (sql.startsWith('SELECT id, started_at, turf_started_at FROM sets')) throw new Error('lost the connection'); // banking the live set fails
+      return prepare(sql);
+    }) as typeof f.env.DB.prepare;
+    const res = await publish({ finishedOnly: true });
+    expect(res.status).toBe(500);
+    for (const id of slots) expect(row(id).deleted_at).toBeNull();
   });
 
   it('no body, or finishedOnly false, publishes all', async () => {

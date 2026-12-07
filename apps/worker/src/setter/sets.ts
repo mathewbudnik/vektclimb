@@ -117,13 +117,30 @@ setRoutes.post('/sets/:id/publish', async (c) => {
   const db = c.env.DB;
   const set = await setWithGym(db, c.req.param('id'));
   if (!set) return fail(c, 404, 'set_not_found');
-  await requireStaff(c, set.gym_id);
+  const me = await requireStaff(c, set.gym_id);
   await requireVektRun(c, set.gym_id);
   if (set.status !== 'pending') return fail(c, 409, 'not_pending');
   const text = (await c.req.text()).trim(); // no body at all means publish everything
   const parsed = PublishSchema.safeParse(text ? parseJson(text) : {});
   if (!parsed.success) return fail(c, 400, 'invalid');
   const { finishedOnly } = parsed.data;
+  if (finishedOnly) {
+    // Publishing the finished deletes the rest from the set: nothing to publish is refused, and so is deleting a slot someone
+    // else holds, unless the caller is an admin.
+    const { results } = await db
+      .prepare('SELECT status, claimed_by FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL')
+      .bind(set.id)
+      .all<{ status: number; claimed_by: string | null }>();
+    if (!results.some((r) => r.status >= 5)) return fail(c, 409, 'nothing_finished');
+    const others = [...new Set(results.filter((r) => r.status < 5 && r.claimed_by && r.claimed_by !== me.staffId).map((r) => r.claimed_by!))];
+    if (others.length && me.role !== 'admin') {
+      const { results: people } = await db
+        .prepare(`SELECT name FROM setter_staff WHERE id IN (${others.map(() => '?').join(',')}) ORDER BY name`)
+        .bind(...others)
+        .all<{ name: string }>();
+      return c.json({ error: 'not_yours', holders: people.map((p) => p.name) }, 403);
+    }
+  }
   await publishSet(c.env, set.id, Date.now(), { finishedOnly });
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
