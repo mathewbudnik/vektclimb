@@ -17,8 +17,12 @@ const KINDS: { value: BetaKind; label: string }[] = [
   { value: 'try', label: 'Try' },
 ];
 
-/** 48,213,000 → "48"; under 10 MB keeps a decimal so a small clip doesn't read "0". */
-const mb = (bytes: number) => (bytes < 10_000_000 ? (bytes / 1_000_000).toFixed(1) : String(Math.round(bytes / 1_000_000)));
+/** 48,213,000 → "48"; under 10 MB keeps a decimal, and a file that rounds to nothing reads "<0.1". */
+const mb = (bytes: number) => {
+  if (bytes >= 10_000_000) return String(Math.round(bytes / 1_000_000));
+  const tenths = (bytes / 1_000_000).toFixed(1);
+  return tenths === '0.0' && bytes > 0 ? '<0.1' : tenths;
+};
 
 /** The server's refusals read as the same lines the sheet shows before posting. */
 function postError(err: unknown): { text: string; clipProblem: boolean } {

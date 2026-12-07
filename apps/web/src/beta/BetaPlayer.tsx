@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
+import { Avatar } from '../feed/cards/parts';
 import { BlockStep, Sheet } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { ReportSheet, SHEET_ACTION } from '../safety/ReportSheet';
@@ -130,99 +131,110 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
   return createPortal(
     <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       <div role="dialog" aria-modal="true" aria-label={`Beta for ${name}`} data-beta-player className="fixed inset-0 z-[35] overflow-hidden bg-black text-white select-none">
-        {clip && (
-          <video
-            key={clip.id}
-            ref={video}
-            src={apiUrl(clip.videoUrl)}
-            poster={clip.posterUrl ? apiUrl(clip.posterUrl) : undefined}
-            autoPlay
-            muted={muted}
-            playsInline
-            preload="auto"
-            onLoadedMetadata={(e) => setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
-            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-            onPlay={() => setPaused(false)}
-            onPause={() => setPaused(true)}
-            onEnded={() => go(1)}
-            className="absolute inset-0 size-full object-contain"
-          />
-        )}
-        <div aria-hidden="true" onPointerDown={onPointerDown} onPointerUp={onPointerUp} className="absolute inset-0 grid touch-pan-y place-items-center">
-          {/* Paused, or autoplay was refused: the middle third plays it. */}
-          {clip && paused && <RemixIcon name="play" filled className="pointer-events-none size-14 opacity-85" />}
-        </div>
-
-        <div className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] flex gap-1">
-          {clips.map((c, i) => (
-            <span key={c.id} className={`h-0.5 flex-1 rounded-full ${i <= index ? 'bg-white' : 'bg-white/35'}`} />
-          ))}
-        </div>
-        <div className="absolute inset-x-2 top-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] flex items-center justify-between text-[13px]">
-          <button ref={closeButton} type="button" aria-label="Close" onClick={onClose} className="vekt-press grid size-11 place-items-center">
-            <RemixIcon name="closeSmall" />
-          </button>
-          <span className="min-w-0 truncate">{name}</span>
-          <button type="button" aria-label={muted ? 'Sound on' : 'Sound off'} aria-pressed={!muted} onClick={() => setMuted((m) => !m)} className="vekt-press grid size-11 place-items-center">
-            <RemixIcon name={muted ? 'volumeMute' : 'volumeUp'} />
-          </button>
-        </div>
-
-        {clip && (
-          <div className="absolute inset-x-0 bottom-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            <div className="mb-3 grid grid-cols-[40px_1fr_44px] items-center gap-2.5">
-              <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[#2a2a2e] text-[14px] font-semibold">
-                {initials(shownName)}
-              </span>
-              <span className="min-w-0">
-                <b className="block truncate text-[15px] font-semibold">{who}</b>
-                <small className="text-[13px] text-white/75">
-                  {clip.kind === 'send' ? 'Sent' : 'Try'} · {DAY.format(clip.createdAt)}
-                </small>
-              </span>
-              <button
-                type="button"
-                aria-label="More for this clip"
-                aria-haspopup="menu"
-                aria-expanded={menu}
-                data-beta-more
-                onClick={() => setMenu((m) => !m)}
-                className="vekt-press grid size-11 place-items-center"
-              >
-                <RemixIcon name="dotsThree" className="size-[22px]" />
-              </button>
-            </div>
-            <input
-              type="range"
-              aria-label="Seek"
-              min={0}
-              max={shown || 1}
-              step={0.1}
-              value={Math.min(time, shown || 1)}
-              onChange={(e) => {
-                if (video.current) video.current.currentTime = Number(e.target.value);
-              }}
-              className="block h-3 w-full cursor-pointer accent-white"
+        {/* A phone-width column: unchanged on a phone, black either side on a desktop. */}
+        <div className="relative mx-auto h-full w-full max-w-[480px]">
+          {clip && (
+            <video
+              key={clip.id}
+              ref={video}
+              src={apiUrl(clip.videoUrl)}
+              poster={clip.posterUrl ? apiUrl(clip.posterUrl) : undefined}
+              autoPlay
+              muted={muted}
+              playsInline
+              preload="auto"
+              onLoadedMetadata={(e) => setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
+              onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+              onPlay={() => setPaused(false)}
+              onPause={() => setPaused(true)}
+              onEnded={() => go(1)}
+              className="absolute inset-0 size-full object-contain"
             />
-            <div className="mt-1 flex justify-between text-[12px] text-white/75 tabular-nums">
-              <span>{clipLength(time * 1000)}</span>
-              <span>{clipLength(shown * 1000)}</span>
-            </div>
-
-            {menu && (
-              <div role="menu" className="absolute right-3 bottom-[calc(100%-0.5rem)] w-[200px] overflow-hidden rounded-xl bg-[#1C1C1F] text-[15px]">
-                {clip.own ? (
-                  <MenuItem icon="deleteBin" label="Delete clip" onSelect={() => setStep({ kind: 'delete', clip })} close={() => setMenu(false)} />
-                ) : (
-                  <>
-                    <MenuItem icon="flag" label="Report clip" onSelect={() => setStep({ kind: 'report', clip })} close={() => setMenu(false)} />
-                    <MenuItem icon="forbid" label={`Block ${shownName}`} onSelect={() => setStep({ kind: 'block', clip })} close={() => setMenu(false)} />
-                  </>
-                )}
-              </div>
-            )}
+          )}
+          <div aria-hidden="true" onPointerDown={onPointerDown} onPointerUp={onPointerUp} className="absolute inset-0 grid touch-pan-y place-items-center">
+            {/* Paused, or autoplay was refused: the middle third plays it. */}
+            {clip && paused && <RemixIcon name="play" filled className="pointer-events-none size-14 opacity-85" />}
           </div>
-        )}
+
+          {/* Scrims keep the white type legible over bright footage. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/70 to-transparent" />
+          {clip && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/70 to-transparent" />}
+
+          <div className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] flex gap-1">
+            {clips.map((c, i) => (
+              <span key={c.id} className={`h-0.5 flex-1 rounded-full ${i <= index ? 'bg-white' : 'bg-white/35'}`} />
+            ))}
+          </div>
+          <div className="absolute inset-x-2 top-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] flex items-center justify-between text-[13px]">
+            <button ref={closeButton} type="button" aria-label="Close" onClick={onClose} className="vekt-press grid size-11 place-items-center">
+              <RemixIcon name="closeSmall" />
+            </button>
+            <span className="min-w-0 truncate">{name}</span>
+            <button type="button" aria-label={muted ? 'Sound on' : 'Sound off'} aria-pressed={!muted} onClick={() => setMuted((m) => !m)} className="vekt-press grid size-11 place-items-center">
+              <RemixIcon name={muted ? 'volumeMute' : 'volumeUp'} />
+            </button>
+          </div>
+
+          {clip && (
+            <div className="absolute inset-x-0 bottom-0 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <div className="mb-3 grid grid-cols-[40px_1fr_44px] items-center gap-2.5">
+                {clip.own ? (
+                  <Avatar name={shownName} you />
+                ) : (
+                  <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[#2a2a2e] text-[14px] font-semibold">
+                    {initials(shownName)}
+                  </span>
+                )}
+                <span className="min-w-0">
+                  <b className="block truncate text-[15px] font-semibold">{who}</b>
+                  <small className="text-[13px] text-white/75">
+                    {clip.kind === 'send' ? 'Sent' : 'Try'} · {DAY.format(clip.createdAt)}
+                  </small>
+                </span>
+                <button
+                  type="button"
+                  aria-label="More for this clip"
+                  aria-haspopup="menu"
+                  aria-expanded={menu}
+                  data-beta-more
+                  onClick={() => setMenu((m) => !m)}
+                  className="vekt-press grid size-11 place-items-center"
+                >
+                  <RemixIcon name="dotsThree" className="size-[22px]" />
+                </button>
+              </div>
+              <input
+                type="range"
+                aria-label="Seek"
+                min={0}
+                max={shown || 1}
+                step={0.1}
+                value={Math.min(time, shown || 1)}
+                onChange={(e) => {
+                  if (video.current) video.current.currentTime = Number(e.target.value);
+                }}
+                className="block h-3 w-full cursor-pointer accent-white"
+              />
+              <div className="mt-1 flex justify-between text-[12px] text-white/75 tabular-nums">
+                <span>{clipLength(time * 1000)}</span>
+                <span>{clipLength(shown * 1000)}</span>
+              </div>
+
+              {menu && (
+                <div role="menu" className="absolute right-3 bottom-[calc(100%-0.5rem)] w-[200px] overflow-hidden rounded-xl bg-[#1C1C1F] text-[15px]">
+                  {clip.own ? (
+                    <MenuItem icon="deleteBin" label="Delete clip" onSelect={() => setStep({ kind: 'delete', clip })} close={() => setMenu(false)} />
+                  ) : (
+                    <>
+                      <MenuItem icon="flag" label="Report clip" onSelect={() => setStep({ kind: 'report', clip })} close={() => setMenu(false)} />
+                      <MenuItem icon="forbid" label={`Block ${shownName}`} onSelect={() => setStep({ kind: 'block', clip })} close={() => setMenu(false)} />
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {step?.kind === 'report' && (
