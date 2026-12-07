@@ -1,5 +1,5 @@
 // /setter/$gym/climb/$climb: every field of one climb, like Plastic's climb editor. The spot is set by tapping the
-// wall drawing. A save carries the version it started from; if someone else saved first, nothing is overwritten.
+// wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DNA_SKILLS, STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
@@ -7,7 +7,8 @@ import { pill } from '../design/pill';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { GRADES, gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
-import { WallDrawing } from './WallDrawing';
+import { openingAngle } from '../map/camera';
+import { WallView3D } from './WallView3D';
 
 const select = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px]';
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
@@ -119,10 +120,12 @@ export function ClimbScreen() {
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-6">
         <section aria-label="Spot on the wall">
           {wall.data ? (
-            <WallDrawing
+            <WallView3D
               polyline={wall.data.polyline}
               zone={wall.data.zone}
               pads={wall.data.pads}
+              parts={wall.data.parts}
+              angle={openingAngle(slug)}
               selectedId={c.id}
               climbs={[
                 ...others.map((x) => {
@@ -137,7 +140,7 @@ export function ClimbScreen() {
             <Note>Loading the wall…</Note>
           )}
           <p className="px-4 pt-2 text-[13px] text-fg-muted lg:px-0">
-            {edit.pin ? 'Tap the drawing to move this climb’s spot.' : 'Tap the drawing where this climb starts.'}
+            {edit.pin ? 'Tap the wall or the floor to move this climb’s spot.' : 'Tap the wall or the floor where this climb starts.'}
           </p>
         </section>
 
