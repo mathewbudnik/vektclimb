@@ -113,6 +113,15 @@ export const ClimbEditSchema = z.object({
 });
 export type ClimbEdit = z.infer<typeof ClimbEditSchema>;
 
+/** POST /climbs/tag: add and remove style tags on many climbs at once. */
+export const BulkTagSchema = z.object({
+  ids: z.array(z.string()).min(1).max(200),
+  add: z.array(Tag).max(18).default([]),
+  remove: z.array(Tag).max(18).default([]),
+});
+export type BulkTag = z.infer<typeof BulkTagSchema>;
+export type BulkTagResult = { changed: string[]; skipped: { id: string; reason: 'not_yours' | 'not_found' }[] };
+
 export const SetterSetSchema = z.object({
   id: z.string(),
   name: z.string(),

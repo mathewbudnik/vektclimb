@@ -1,9 +1,9 @@
 // The climb editor: PUT /api/setter/climbs/:id. Every edit names the version it was made from, so two setters
 // saving the same climb can't silently overwrite each other (Plastic's worst bug, per the owner): the second gets 409.
 import { Hono } from 'hono';
-import { ClimbEditSchema } from '@vekt/shared';
+import { BulkTagSchema, ClimbEditSchema, SETTER_TAGS, type BulkTagResult } from '@vekt/shared';
 import type { Env } from '../index';
-import { body, fail, requireStaff } from './access';
+import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { mirrorStatement } from './mirror';
 
@@ -18,6 +18,64 @@ export async function climbWithGym(db: D1Database, id: string): Promise<(ClimbRo
     .bind(id)
     .first<ClimbRow & { gym_id: string; set_status: string }>();
 }
+
+type TagRow = {
+  id: string; gym_id: string; set_status: string; claimed_by: string | null; stripped_at: number | null;
+  tags_json: string; version: number; live_climb_id: string | null; color_id: string | null; grade: number | null; pin_x: number | null; pin_y: number | null;
+};
+
+// Tag many climbs: one read for all ids, one batch for every change. Climbs that can't be tagged are reported, not an error.
+climbRoutes.post('/climbs/tag', async (c) => {
+  const db = c.env.DB;
+  const b = await body(c, BulkTagSchema);
+  const ids = [...new Set(b.ids)];
+  const { results } = await db
+    .prepare(
+      `SELECT sc.id, ss.gym_id, ss.status AS set_status, sc.claimed_by, sc.stripped_at, sc.tags_json, sc.version, sc.live_climb_id,
+         sc.color_id, sc.grade, sc.pin_x, sc.pin_y
+       FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+       WHERE sc.id IN (SELECT value FROM json_each(?)) AND sc.deleted_at IS NULL`,
+    )
+    .bind(JSON.stringify(ids))
+    .all<TagRow>();
+  const gyms = [...new Set(results.map((r) => r.gym_id))];
+  if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
+  const result: BulkTagResult = { changed: [], skipped: [] };
+  if (gyms.length === 0) {
+    await sessionEmail(c);
+    result.skipped = ids.map((id) => ({ id, reason: 'not_found' }));
+    return c.json(result);
+  }
+  const me = await requireStaff(c, gyms[0]!);
+  const byId = new Map(results.map((r) => [r.id, r]));
+  const now = Date.now();
+  const statements: D1PreparedStatement[] = [];
+  for (const id of ids) {
+    const r = byId.get(id);
+    // Stripped climbs and climbs in past sets are out of reach.
+    if (!r || r.stripped_at != null || r.set_status === 'past') {
+      result.skipped.push({ id, reason: 'not_found' });
+      continue;
+    }
+    if (r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin') {
+      result.skipped.push({ id, reason: 'not_yours' });
+      continue;
+    }
+    const had = JSON.parse(r.tags_json) as string[];
+    const kept = had.filter((t) => !b.remove.includes(t));
+    const next = [...kept, ...SETTER_TAGS.filter((t) => b.add.includes(t) && !kept.includes(t))];
+    if (next.length === had.length && next.every((t, i) => t === had[i])) continue;
+    const tags_json = JSON.stringify(next);
+    statements.push(
+      db.prepare('UPDATE setter_climbs SET tags_json = ?, version = version + 1, updated_at = ? WHERE id = ?').bind(tags_json, now, id),
+    );
+    const mirror = await mirrorStatement(db, { ...r, tags_json }, { id, version: r.version + 1 });
+    if (mirror) statements.push(mirror);
+    result.changed.push(id);
+  }
+  if (statements.length) await db.batch(statements);
+  return c.json(result);
+});
 
 climbRoutes.get('/climbs/:id', async (c) => {
   c.header('Cache-Control', 'private, no-store');
