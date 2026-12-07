@@ -4,6 +4,7 @@ import type { Env } from '../index';
 import { climbRoutes } from './climbs';
 import { colorRoutes } from './colors';
 import { gymRoutes } from './gym';
+import { setRoutes } from './sets';
 import { staffRoutes } from './staff';
 import { wallRoutes } from './wall';
 
@@ -14,3 +15,4 @@ setterRoutes.route('/', gymRoutes);
 setterRoutes.route('/', colorRoutes);
 setterRoutes.route('/', wallRoutes);
 setterRoutes.route('/', climbRoutes);
+setterRoutes.route('/', setRoutes);
