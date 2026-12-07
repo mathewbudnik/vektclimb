@@ -89,6 +89,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       else if (code === 'place_full') say('That place just filled. Pick another.');
       else if (code === 'climb_not_found') say('That climb was taken off the plan.');
       else if (code === 'not_pending') say('That wall is already live.');
+      else if (code === 'admin_only') say('Only a head setter can assign.');
       else if (code === 'not_your_stretch') say('That stretch isn’t yours.');
       else if (code === 'not_yours') say(notYoursLine(e) ?? '');
       else if (code !== 'use_move') say('That didn’t go through. Try again.');

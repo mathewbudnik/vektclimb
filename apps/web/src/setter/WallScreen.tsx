@@ -10,7 +10,7 @@ import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
 import { dayOfMs } from './calendar';
 import { tagLabel } from './tags';
-import { listed, notYoursLine, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
+import { holdersLine, listed, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
 import { Field, input, toDay } from './fields';
 import { gradeLabel, nClimbs } from './grades';
@@ -159,7 +159,7 @@ export function WallScreen() {
     const up = w.current?.climbs.filter((c) => !c.stripped).length ?? 0;
     const cut = pendingClimbs.length - finished;
     const ask = finishedOnly
-      ? `Publish the ${finished} finished ${finished === 1 ? 'climb' : 'climbs'}? The other ${cut} are removed from the set.`
+      ? `Publish the ${finished} finished ${finished === 1 ? 'climb' : 'climbs'}? ${othersRemoved(cut)}`
       : up
         ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.`
         : `Publish ${w.pending.name}?`;
@@ -172,7 +172,7 @@ export function WallScreen() {
       (e) => {
         if (!(e instanceof SetterError)) return null;
         if (e.code === 'nothing_finished') return 'Nothing is finished yet.';
-        if (e.code === 'not_yours') return `${e.holders.join(' and ') || 'Others'} still ${e.holders.length === 1 ? 'holds' : 'hold'} unfinished climbs on this wall. Ask them, or publish all.`;
+        if (e.code === 'not_yours') return holdersLine(e.holders);
         return null;
       },
     );
@@ -204,16 +204,19 @@ export function WallScreen() {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-0 lg:pt-0">
             <p className="text-[15px]">
-              <span className="font-semibold">{shown?.name ?? 'No set up'}</span>
+              <span className="font-semibold">{shown ? setTitle(shown.name) : 'No set up'}</span>
               {shown && (
                 <span className="text-fg-muted">
-                  {' · '}{kind === 'pending' ? 'Planned' : kind === 'past' ? 'Past' : 'Up now'} ·{' '}
+                  {' · '}
                   {kind === 'pending' ? (
-                    <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(shown.setDate) }} className="font-semibold text-fg underline underline-offset-2">
-                      {day(shown.setDate)}
-                    </Link>
+                    <>
+                      Planned for{' '}
+                      <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(shown.setDate) }} className="font-semibold text-fg underline underline-offset-2">
+                        {new Date(shown.setDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                      </Link>
+                    </>
                   ) : (
-                    day(shown.setDate)
+                    <>{kind === 'past' ? 'Past' : 'Up now'} · {day(shown.setDate)}</>
                   )}
                   {' · '}{nClimbs(climbs.length)}
                 </span>
@@ -281,7 +284,7 @@ export function WallScreen() {
                 {usedColors.map((id) => (
                   <button key={id} type="button" className={`${chip} inline-flex items-center gap-2`} aria-pressed={bulk.colorIds.includes(id)} onClick={() => setBulk({ ...bulk, colorIds: toggle(bulk.colorIds, id) })}>
                     <Swatch color={colors.get(id)} />
-                    {colors.get(id)?.name}
+                    {colors.get(id)?.name.toLowerCase()}
                   </button>
                 ))}
               </Chips>
@@ -344,7 +347,7 @@ export function WallScreen() {
                   <Swatch color={colors.get(c.colorId ?? '')} />
                   <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                   <span className="truncate text-[15px] text-fg-muted">
-                    {[colors.get(c.colorId ?? '')?.name ?? 'No colour', c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ')}
+                    {[colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour', c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ')}
                   </span>
                 </>
               );
@@ -367,7 +370,7 @@ export function WallScreen() {
                     </Link>
                   )}
                   {editable && !selecting ? (
-                    <button type="button" className="min-h-14 shrink-0 px-4 text-right text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4 lg:pr-0" aria-label={`${gradeLabel(c.grade)} ${colors.get(c.colorId ?? '')?.name ?? 'no colour'}: ${state}. Change status`} onClick={() => setStatusFor(c.id)}>
+                    <button type="button" className="min-h-14 shrink-0 px-4 text-right text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4 lg:pr-0" aria-label={`${gradeLabel(c.grade)} ${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}: ${state}. Change status`} onClick={() => setStatusFor(c.id)}>
                       {state}
                     </button>
                   ) : (

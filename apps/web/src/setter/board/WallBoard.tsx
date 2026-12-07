@@ -9,6 +9,7 @@ import { firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './b
 import { EntrySheet } from '../EntrySheet';
 import { StyleChips } from '../StyleChips';
 import { Sheet } from '../Sheet';
+import { joinNames } from '../wallList';
 import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 
@@ -108,6 +109,8 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheetOpen]);
   const live = wall.set?.status === 'current';
+  // "has stretch 2" (or "2 and 3") beside a setter who already holds one on this wall.
+  const holds = (staffId: string): string => joinNames(wall.stretches.filter((s) => s.staffId === staffId).map((s) => String(s.n + 1)));
   const acting = wall.set?.climbs.find((c) => c.id === actionsFor && c.claimedBy === day.me) ?? null;
   const left = poolOf(wall);
   const groups = groupWarnings(day.warnings);
@@ -123,7 +126,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     return (
       <section aria-label={wall.name} className="flex flex-col gap-2 px-4 py-4 lg:px-0">
         <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="underline-offset-4 hover:underline">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="underline underline-offset-4">
             {wall.name}
           </Link>
           <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
@@ -142,7 +145,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     <section aria-label={wall.name} className="flex flex-col gap-2 py-4">
       <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
         <h2 className="text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="underline-offset-4 hover:underline">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="underline underline-offset-4">
             {wall.name}
           </Link>
         </h2>
@@ -244,6 +247,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                   onClick={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
                 >
                   {p.id === day.me ? `${p.name} (you)` : p.name}
+                  {holds(p.id) && <span className="ml-2 font-normal text-fg-muted">has stretch {holds(p.id)}</span>}
                 </button>
               </li>
             ))}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { SetterError } from './api';
-import { listed, setEditBody, setEditMessage, statusChoices, statusMessage } from './wallList';
+import { holdersLine, joinNames, listed, othersRemoved, setEditBody, setTitle, setEditMessage, statusChoices, statusMessage } from './wallList';
 
 const climb = (id: string, status: number) => ({ id, status }) as SetterClimb;
 
@@ -43,5 +43,26 @@ describe('messages', () => {
     expect(statusMessage(new SetterError(409, 'stale'))).toBe('Someone else changed this climb. Here’s the latest.');
     expect(statusMessage(new SetterError(403, 'not_yours', [], 'Zachary'))).toBe('This one is Zachary’s.');
     expect(statusMessage(new SetterError(500, 'boom'))).toBe('That didn’t save. Try again.');
+  });
+});
+
+describe('wording helpers', () => {
+  it('joins names with commas and a final and', () => {
+    expect(joinNames(['Sam'])).toBe('Sam');
+    expect(joinNames(['Sam', 'Jo'])).toBe('Sam and Jo');
+    expect(joinNames(['Sam', 'Jo', 'Zac'])).toBe('Sam, Jo and Zac');
+  });
+  it('agrees the verb with the holders', () => {
+    expect(holdersLine(['Sam'])).toBe('Sam still holds unfinished climbs on this wall. Ask them, or publish all.');
+    expect(holdersLine(['Sam', 'Jo', 'Zac'])).toContain('Sam, Jo and Zac still hold unfinished');
+    expect(holdersLine([])).toContain('Others still hold');
+  });
+  it('counts what a finished-only publish removes', () => {
+    expect(othersRemoved(1)).toBe('The other climb is removed from the set.');
+    expect(othersRemoved(7)).toBe('The other 7 climbs are removed from the set.');
+  });
+  it('drops the date the worker puts on a set name', () => {
+    expect(setTitle('Wave Wall 4 2026-12-14')).toBe('Wave Wall 4');
+    expect(setTitle('Spring refresh')).toBe('Spring refresh');
   });
 });

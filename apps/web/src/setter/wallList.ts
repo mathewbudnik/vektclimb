@@ -49,3 +49,18 @@ export const statusMessage = (e: unknown): string => {
   if (e instanceof SetterError && e.code === 'stale') return 'Someone else changed this climb. Here’s the latest.';
   return notYoursLine(e) ?? 'That didn’t save. Try again.';
 };
+
+/** "A, B and C": names joined with commas and a final "and". */
+export const joinNames = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/** The "still hold(s)" sentence of a refused publish. */
+export const holdersLine = (holders: string[]): string => {
+  const who = joinNames(holders) || 'Others';
+  return `${who} still ${holders.length === 1 ? 'holds' : 'hold'} unfinished climbs on this wall. Ask them, or publish all.`;
+};
+
+/** A set's name without the date the worker appends ("Wave Wall 4 2026-12-14" is "Wave Wall 4"), since the header shows the date. */
+export const setTitle = (name: string): string => name.replace(/\s+\d{4}-\d{2}-\d{2}$/, '');
+
+/** "The other climb is removed" or "The other 3 climbs are removed". */
+export const othersRemoved = (n: number): string => `The other ${n === 1 ? 'climb is' : `${n} climbs are`} removed from the set.`;

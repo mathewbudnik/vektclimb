@@ -11,6 +11,7 @@ import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
+import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
 
@@ -81,7 +82,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
       const code = e instanceof SetterError ? e.code : '';
       if (code === 'slot_taken') {
         const named = lowerBlocked(day, plan);
-        setError({ text: `${named.length ? named.join(' ') : `${(e as SetterError).holders.join(' and ') || 'Someone'} already took a climb you lowered.`} Lower it after they release it.` });
+        setError({ text: `${named.length ? named.join(' ') : `${joinNames((e as SetterError).holders) || 'Someone'} already took a climb you lowered.`} Lower it after they release it.` });
       } else if (code === 'stale') setError({ text: 'The plan changed while you were editing. Reload to see it, then make your change again.', reload: true });
       else if (code === 'pending_exists') setError({ text: `Someone just planned ${(e as SetterError).wall ?? 'one of these walls'}. Reload to see it.`, reload: true });
       else if (code === 'not_run_by_vekt') setError({ text: 'This gym’s climbs still come from Plastic.' });
@@ -174,7 +175,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
                 </button>
               </div>
               <p className="mb-2 text-[13px] text-fg-muted">
-                {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new pending set.' : w.otherPending ? 'Filled from its pending set; saving moves that set here.' : 'Filled from the climbs up now.'}
+                {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new set.' : w.otherPending ? 'Filled from its planned set; saving moves that set here.' : 'Filled from the climbs up now.'}
               </p>
               <CountGrid colors={day.colors} counts={counts[id]!} maxGrade={day.maxGrade} onChange={(next) => setCounts({ ...counts, [id]: next })} />
               {targetsFor(w.targets, null) && (

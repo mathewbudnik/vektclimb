@@ -46,8 +46,8 @@ export function ClimbScreen() {
   const toggle = (k: 'setterIds', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
   const sameSet = [wall.data?.current, wall.data?.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
-  // A climb in a pending set takes its colour and grade from the day's plan; until the wall loads it isn't known, so they wait.
-  const planned = !wall.data || wall.data.pending?.id === c.setId;
+  // A climb in a planned set takes its colour and grade from the day's plan; while the wall loads that isn't known, so they wait.
+  const planned = wall.isPending || wall.data?.pending?.id === c.setId; // if the wall can't be read the selects stay usable (the worker still refuses a planned slot)
   const holder = c.claimedBy ? g.staff.find((s) => s.id === c.claimedBy)?.name : undefined;
 
   const save = async () => {

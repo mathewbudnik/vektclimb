@@ -168,8 +168,8 @@ export const useAssignment = (slug: string, date: string) =>
 
 export type TargetsView = { gym: GradeTargets | null; staleWeeks: number; walls: { id: string; name: string; targets: GradeTargets | null; rotationWeeks: number | null; stretchSize: number }[] };
 
-export const useTargets = (slug: string, enabled = true) =>
-  useQuery({ queryKey: KEYS.targets(slug), queryFn: () => call<TargetsView>('GET', `/gyms/${slug}/targets`), enabled, retry: false });
+export const useTargets = (slug: string) =>
+  useQuery({ queryKey: KEYS.targets(slug), queryFn: () => call<TargetsView>('GET', `/gyms/${slug}/targets`), retry: false });
 
 /** The crew's tasks, already in the server's order; `open` leaves out the done ones. */
 export const useTasks = (slug: string, open = false) =>

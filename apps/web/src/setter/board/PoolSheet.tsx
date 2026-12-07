@@ -77,7 +77,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
                 <Swatch color={colors.get(c.colorId ?? '')} />
                 <span className="w-9 text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[15px] text-fg-muted">{colors.get(c.colorId ?? '')?.name ?? 'No colour'}</span>
+                  <span className="text-[15px] text-fg-muted">{colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}</span>
                   {taken ? (
                     <span className="text-[13px] text-fg-muted">{holder(id)} took it</span>
                   ) : (

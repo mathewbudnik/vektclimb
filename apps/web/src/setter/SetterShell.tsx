@@ -56,7 +56,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   return (
     <nav className="flex h-full flex-col gap-1 p-3" aria-label="Setter sections">
       <div className="px-3 pb-3 pt-1">
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">VEKT Setter</p>
+        <p className="text-[13px] font-semibold text-fg-muted">VEKT setter</p>
         {gym && <p className="mt-1 text-[17px] font-semibold">{gym.name}</p>}
       </div>
       {gym && (

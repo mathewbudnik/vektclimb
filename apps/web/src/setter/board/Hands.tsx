@@ -20,9 +20,12 @@ export function Hands({ hands, me }: { hands: Hand[]; me: string }) {
                   {i === 0 ? (h.staffId === me ? 'You' : h.name) : <span className="sr-only">{h.staffId === me ? 'You' : h.name}</span>}
                 </span>
                 <span className="tabular-nums">
-                  {s.wallName}: {gradesOf(s.grades)}
-                  {s.full && !s.warned && <span aria-label="Full, no warnings"> ✓</span>}
-                  {s.warned && <span className="font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning"> !</span>}
+                  {s.wallName}:{' '}
+                  <span className="whitespace-nowrap">
+                    {gradesOf(s.grades)}
+                    {s.full && !s.warned && <span aria-label="Full, no warnings"> ✓</span>}
+                    {s.warned && <span className="font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning"> !</span>}
+                  </span>
                 </span>
               </li>
             )),

@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { SetterCalendar, SetterGym, SetterTask } from '@vekt/shared';
 import { call, myStaffId, useCalendar, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
 import { dayLabel, dueText, monthGrid, monthOf, shiftMonth } from './calendar';
+import { nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
 
 type CalDay = SetterCalendar['days'][number];
@@ -101,7 +102,7 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed, todayDay }: {
             {sets.map((s) => (
               <li key={s.wallId} className="flex items-baseline justify-between gap-3 text-[15px]">
                 <span className="font-semibold">{wallLabel(g.slug, s.wallName)}</span>
-                <span className="text-right text-[13px] text-fg-muted">{s.status === 'pending' ? 'Planned' : 'Live'} · {s.taken} of {s.slots} taken</span>
+                <span className="text-right text-[13px] text-fg-muted">{s.status === 'pending' ? `Planned · ${s.taken} of ${s.slots} taken` : `Live · ${nClimbs(s.slots)}`}</span>
               </li>
             ))}
           </ul>

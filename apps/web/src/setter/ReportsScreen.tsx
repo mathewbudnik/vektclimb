@@ -153,7 +153,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
           {colors.map((c) => (
             <li key={c.colorId ?? 'none'} className="flex min-h-11 items-center gap-2 border-b border-hair text-[15px]">
               <Swatch color={paintOf(gymColors, c)} />
-              <span className="min-w-0 flex-1 truncate">{c.name}</span>
+              <span className="min-w-0 flex-1 truncate">{c.name.toLowerCase()}</span>
               <span className="font-semibold tabular-nums">{c.count}</span>
             </li>
           ))}
@@ -219,7 +219,7 @@ function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimb; colors: S
       <td className={cell}>
         <span className="flex items-center gap-2">
           <Swatch color={paintOf(colors, { colorId: c.colorId, name: c.colorName, hex: c.hex, hex2: c.hex2 })} />
-          <span>{c.colorName ?? 'No colour'}</span>
+          <span>{c.colorName?.toLowerCase() ?? 'no colour'}</span>
           <span className="font-semibold">{gradeLabel(c.grade)}</span>
         </span>
       </td>
