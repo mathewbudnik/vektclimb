@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>This week v2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" />
+<style>
+.light{--bg:#fff;--tile:#F2F2F4;--fg:#16141C;--fg-muted:#6B6875;--hair:#E4E3E8;--hair-strong:#C9C7D0;--indigo:#6F00FF;--bar:#6F00FF;--soft:#D9C8FF}
+.dark{--bg:#121214;--tile:#1C1C1F;--fg:#F2F2F3;--fg-muted:#9A99A1;--hair:#2A2A2E;--hair-strong:#3A3A40;--indigo:#7C1FFF;--bar:#B38BFF;--soft:#4A3A6E}
+body{margin:0;font-family:Chivo,system-ui,sans-serif}
+.row{display:flex;gap:24px;padding:24px;align-items:flex-start}
+.row.dark{background:#000}.row.light{background:#ddd}
+.cap{font:600 13px system-ui;color:#444;margin:0 0 6px}.dark .cap{color:#aaa}
+.phone{width:390px;height:800px;background:var(--bg);color:var(--fg);position:relative;overflow:hidden;border-radius:8px}
+.top{height:52px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;border-bottom:1px solid var(--hair)}
+.band{border-top:8px solid var(--tile)}
+.sec{padding:16px}
+h2{font-size:15px;font-weight:600;margin:0}
+p{margin:0}
+.muted{color:var(--fg-muted)}
+.hd{display:flex;align-items:baseline;justify-content:space-between}
+.link{font-size:15px;font-weight:500;color:var(--fg);text-decoration:underline;text-underline-offset:4px}
+.hero{display:flex;gap:16px;align-items:center;margin-top:14px}
+.hero .big{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.hero .sub{font-size:13px;color:var(--fg-muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.days{display:grid;grid-template-columns:repeat(7,1fr);margin-top:16px;text-align:center}
+.days .d{font-size:12px;color:var(--fg-muted)}
+.days .dot{width:30px;height:30px;border-radius:50%;margin:6px auto 4px;display:grid;place-items:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.dot.on{background:var(--indigo);color:#fff}
+.dot.off{box-shadow:inset 0 0 0 1px var(--hair-strong)}
+.dot.today{box-shadow:inset 0 0 0 2px var(--fg)}
+.dot.future{box-shadow:inset 0 0 0 1px var(--hair)}
+.days .n{font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums;height:13px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--hair)}
+dt{font-size:13px;color:var(--fg-muted)}dd{margin:0;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+dd small{display:block;font-size:12px;font-weight:400;color:var(--fg-muted)}
+.ch{margin-top:18px;padding-top:14px;border-top:1px solid var(--hair)}
+.chh{display:flex;justify-content:space-between;font-size:13px;color:var(--fg-muted)}
+.chh b{color:var(--fg);font-weight:600;font-size:15px}
+svg{display:block}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:16px 16px 0 0;padding:8px 16px 24px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--hair-strong);margin:0 auto 12px}
+.seg{display:flex;height:44px;border-radius:999px;background:var(--tile);box-shadow:inset 0 0 0 1px var(--hair-strong);margin:12px 0 10px}
+.seg span{flex:1;display:grid;place-items:center;font-size:15px;font-weight:500;border-radius:999px}
+.seg .on{background:var(--indigo);color:#fff}
+.cta{display:flex;justify-content:center;align-items:center;height:44px;border-radius:999px;background:var(--indigo);color:#fff;font-weight:600;font-size:15px;margin-top:16px}
+.txt{display:flex;justify-content:center;min-height:44px;align-items:center;font-size:15px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+</style></head><body>
+<script>
+// Ring: Apple-style single ring, sessions done / goal.
+const ring = (done, goal, size = 64) => {
+  const r = size / 2 - 5, c = 2 * Math.PI * r, f = Math.min(1, done / goal);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--tile)" stroke-width="7"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--bar)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="600" fill="var(--fg)" style="font-variant-numeric:tabular-nums">${done}/${goal}</text></svg>`;
+};
+// 12-week bars: sessions per week, goal as a dashed line, met weeks filled, the streak bracketed.
+const weeks = [1,3,2,0,3,3,4,3,3,4,3,2];
+const labels = ['15 Sep','','','','13 Oct','','','','10 Nov','','','This week'];
+const bars = (goal, sel = 11, streak = true) => {
+  const W = 358, H = 160, top = 36, base = 118, max = 5, bw = 18, gap = (W - 30 - bw * 12) / 11;
+  const y = (v) => base - (v / max) * (base - top);
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  for (const g of [0, 2, 4]) s += `<line x1="0" x2="${W-30}" y1="${y(g)}" y2="${y(g)}" stroke="var(--hair)"/><text x="${W}" y="${y(g)+4}" font-size="11" fill="var(--fg-muted)" text-anchor="end">${g}</text>`;
+  weeks.forEach((v, i) => {
+    const x = i * (bw + gap), met = goal ? v >= goal : v > 0, now = i === 11;
+    const fill = now && !(goal ? v >= goal : v > 0) ? 'var(--soft)' : met ? 'var(--bar)' : 'var(--hair-strong)';
+    if (i === sel) s += `<rect x="${x-4}" y="${top-6}" width="${bw+8}" height="${base-top+6}" rx="4" fill="var(--tile)"/>`;
+    s += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(2, base - y(v))}" rx="3" fill="${fill}"/>`;
+    if (labels[i]) s += `<text x="${i === 11 ? x + bw : x}" y="${H-12}" font-size="11" fill="var(--fg-muted)" text-anchor="${i===11?'end':'start'}">${labels[i]}</text>`;
+  });
+  if (goal) s += `<line x1="0" x2="${W-30}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--fg)" stroke-dasharray="3 3"/><text x="${W}" y="${y(goal)+4}" font-size="11" fill="var(--fg)" text-anchor="end">Goal</text>`;
+  if (streak) { // bracket over the current run of met weeks (weeks 4..10 when goal 3)
+    const a = 4 * (bw + gap), b = 10 * (bw + gap) + bw;
+    s += `<path d="M${a} 24 v-5 H${b} v5" fill="none" stroke="var(--bar)" stroke-width="1.5"/><text x="${(a+b)/2}" y="13" font-size="11" fill="var(--bar)" text-anchor="middle" font-weight="600">${goal ? '7-week streak' : '8 weeks in a row'}</text>`;
+  }
+  return s + '</svg>';
+};
+const days = (marks) => `<div class="days">${['M','T','W','T','F','S','S'].map((d, i) => {
+  const m = marks[i];
+  const cls = m === 'today' ? 'today' : m === null ? 'future' : m ? 'on' : 'off';
+  return `<div><div class="d">${d}</div><div class="dot ${cls}">${m && m !== 'today' ? '&#x2713;' : ''}</div><div class="n">${m && m !== 'today' ? '' : ''}</div></div>`;
+}).join('')}</div>`;
+const stats = (a, b, c) => `<dl><div><dt>Sends</dt><dd>${a}</dd></div><div><dt>Flashes</dt><dd>${b}</dd></div><div><dt>Hardest</dt><dd>${c}</dd></div></dl>`;
+const header = (right, range = 'Mon 1 – Sun 7 Dec') => `<div class="hd"><div><h2>This week</h2><p class="muted" style="font-size:13px">${range}</p></div>${right}</div>`;
+const shell = (inner) => `<div class="phone"><div class="top">You</div><div style="padding:12px 16px;color:var(--fg-muted);font-size:13px">↑ identity + division as today</div><div class="band sec">${inner}</div></div>`;
+
+const inProgress = shell(header('<a class="link">Edit goal</a>') +
+  `<div class="hero">${ring(2,3)}<div><p class="big">2 of 3 sessions</p><p class="sub">6-week streak · best 9 weeks</p></div></div>` +
+  days(['x|6', 0, 'x|8', 'today', null, null, null]) +
+  stats('14<small>+3 vs last week</small>', '3<small>same as last week</small>', 'V6<small>Arch, Wed</small>') +
+  `<div class="ch"><div class="chh"><span>Sessions, last 12 weeks</span><span>Tap a week</span></div>${bars(3)}</div>`);
+
+const met = shell(header('<a class="link">Edit goal</a>') +
+  `<div class="hero">${ring(3,3)}<div><p class="big">3 of 3 sessions</p><p class="sub">Goal met · 7-week streak · best 9 weeks</p></div></div>` +
+  days(['x|6', 0, 'x|8', 'x|5', 'today', null, null]) +
+  stats('19<small>+8 vs last week</small>', '4<small>+1 vs last week</small>', 'V6<small>Arch, Wed</small>') +
+  `<div class="ch"><div class="chh"><span>Sessions, last 12 weeks</span><span>Tap a week</span></div>${bars(3).replace(/(<rect x="[^"]+" y=")([^"]+)(" width="18" height=")([^"]+)(" rx="3" fill=")var\(--soft\)/, '$1$2$3$4$5var(--bar)')}</div>`);
+
+const noGoal = shell(header('<a class="link">Set a goal</a>') +
+  `<div class="hero"><div><p class="big">2 sessions</p><p class="sub">Climbed 8 weeks in a row · best 9 weeks</p></div></div>` +
+  days(['x|6', 0, 'x|8', 'today', null, null, null]) +
+  stats('14<small>+3 vs last week</small>', '3<small>same as last week</small>', 'V6<small>Arch, Wed</small>') +
+  `<div class="ch"><div class="chh"><span>Sessions, last 12 weeks</span><span>Tap a week</span></div>${bars(0)}</div>`);
+
+const tapped = shell(header('<a class="link">Back to this week</a>', 'Mon 13 – Sun 19 Oct').replace('This week','Week of 13 Oct') +
+  `<div class="hero">${ring(3,3)}<div><p class="big">3 of 3 sessions</p><p class="sub">Goal met</p></div></div>` +
+  days(['x|4', 0, 'x|7', 0, 0, 'x|9', 0]) +
+  stats('20<small>+11 vs week before</small>', '5<small>+2 vs week before</small>', 'V5<small>Zone 4, Sat</small>') +
+  `<div class="ch"><div class="chh"><span>Sessions, last 12 weeks</span><span>Tap a week</span></div>${bars(3, 4)}</div>`);
+
+const sheet = `<div class="phone"><div class="top">You</div><div class="scrim"></div><div class="sheet"><div class="grab"></div><h2 style="font-size:17px">Weekly goal</h2><p class="muted" style="font-size:15px;margin-top:4px">Sessions per week. A session is a day you log at a gym.</p><div class="seg">${[1,2,3,4,5,6,7].map(n=>`<span class="${n===3?'on':''}">${n}</span>`).join('')}</div><p style="font-size:15px">You climbed 3 or more times in 8 of the last 12 weeks.</p><p class="muted" style="font-size:13px;margin-top:6px">Your streak counts the weeks you meet it. Changing the goal doesn't change past weeks.</p><div class="cta">Save goal</div><div class="txt">Remove goal</div></div></div>`;
+
+const phones = [['Goal in progress (Thursday)', inProgress], ['Goal met', met], ['No goal', noGoal], ['Tapped a past week', tapped], ['Goal sheet', sheet]];
+for (const t of ['light','dark']) document.write(`<div class="row ${t}">${phones.map(([c,h])=>`<div><p class="cap">${t} · ${c}</p>${h}</div>`).join('')}</div>`);
+</script>
+</body></html>
