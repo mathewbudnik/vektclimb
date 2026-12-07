@@ -3,7 +3,8 @@ import Foundation
 import HealthKit
 
 // Apple Health for VEKT (spec docs/superpowers/specs/2026-12-06-apple-health-design.md §3).
-// Writes a gym session as an indoor Climbing workout and reads heart rate in a session's window.
+// Writes a gym session as an indoor Climbing workout and reads heart rate in a session's window. Reads climbing
+// workouts too, so a session the Watch (or another app) already recorded isn't saved a second time.
 // Nothing here talks to the network: Health data stays on the phone. JS times are ms since 1970.
 @objc(VektHealthPlugin)
 public class VektHealthPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -14,6 +15,8 @@ public class VektHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveWorkout", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "heartRate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "overlappingWorkouts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deleteWorkout", returnType: CAPPluginReturnPromise),
     ]
 
     private let store = HKHealthStore()
@@ -38,7 +41,7 @@ public class VektHealthPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func requestAuthorization(_ call: CAPPluginCall) {
         guard HKHealthStore.isHealthDataAvailable() else { return call.resolve(["status": "unavailable"]) }
-        store.requestAuthorization(toShare: [workoutType], read: [heartRateType]) { [weak self] _, error in
+        store.requestAuthorization(toShare: [workoutType], read: [heartRateType, workoutType]) { [weak self] _, error in
             if let error { return call.reject(error.localizedDescription) }
             call.resolve(["status": self?.currentStatus() ?? "unavailable"])
         }
@@ -89,5 +92,39 @@ public class VektHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(out)
         }
         store.execute(query)
+    }
+
+    /// Climbing workouts from any app that overlap the window: `{ workouts: [{ start, end, syncId? }] }`.
+    @objc func overlappingWorkouts(_ call: CAPPluginCall) {
+        guard let start = call.getDouble("start"), let end = call.getDouble("end"), end > start
+        else { return call.reject("start and end (after start) are required") }
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForWorkouts(activityPredicate: HKQuery.predicateForWorkoutActivities(workoutActivityType: .climbing)),
+            // No options: any sample that overlaps the window.
+            HKQuery.predicateForSamples(withStart: Self.date(start), end: Self.date(end), options: []),
+        ])
+        let query = HKSampleQuery(sampleType: workoutType, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+            // Read access refused looks the same as none: an empty list.
+            let workouts: [[String: Any]] = (samples ?? []).map { s in
+                var w: [String: Any] = ["start": s.startDate.timeIntervalSince1970 * 1000, "end": s.endDate.timeIntervalSince1970 * 1000]
+                if let id = s.metadata?[HKMetadataKeySyncIdentifier] as? String { w["syncId"] = id }
+                return w
+            }
+            call.resolve(["workouts": workouts])
+        }
+        store.execute(query)
+    }
+
+    /// Deletes this app's own workout with the sync id. HealthKit never lets it delete another app's samples.
+    @objc func deleteWorkout(_ call: CAPPluginCall) {
+        guard let syncId = call.getString("syncId") else { return call.reject("syncId is required") }
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [syncId]),
+            HKQuery.predicateForObjects(from: HKSource.default()),
+        ])
+        store.deleteObjects(of: workoutType, predicate: predicate) { _, _, error in
+            if let error { return call.reject(error.localizedDescription) }
+            call.resolve()
+        }
     }
 }

@@ -9,8 +9,18 @@ const SETTLE_MS = 60 * MIN;
 /** Turning it on also writes the session that ended up to a day before. */
 const BACKFILL_MS = 24 * 60 * MIN;
 
-/** On the phone only (Preferences). `written` is keyed by sync id. */
-export type Ledger = { on: boolean; since: number; written: Record<string, { start: number; end: number; version: number }> };
+/** Own workouts this recent are re-checked for a Watch workout that arrived later. */
+export const RETRACT_MS = 48 * 60 * MIN;
+
+/** On the phone only (Preferences). `written` is keyed by sync id. `skipped: 'watch'`: another climbing workout covers it, so VEKT wrote none. */
+export type Ledger = {
+  on: boolean;
+  since: number;
+  written: Record<string, { start: number; end: number; version: number; skipped?: 'watch' }>;
+};
+
+/** A climbing workout in Health that VEKT's phone sync didn't write: the VEKT Watch, Apple's Workout app, any other app. It wins. */
+export const isOtherWorkout = (w: { syncId?: string }): boolean => !w.syncId?.startsWith('vekt:');
 export const EMPTY_LEDGER: Ledger = { on: false, since: 0, written: {} };
 
 export type Window = { start: number; end: number };

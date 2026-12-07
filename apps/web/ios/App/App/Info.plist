@@ -36,7 +36,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>VEKT reads your heart rate during a gym session to show it on that session's page. It stays on your phone.</string>
+	<string>VEKT reads your heart rate during a gym session to show it on that session's page, and your climbing workouts so a session your Watch already recorded isn't saved twice. It stays on your phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>VEKT saves each gym session to Apple Health as a climbing workout. It only does this after you turn it on in Settings.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

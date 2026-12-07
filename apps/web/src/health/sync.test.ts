@@ -9,6 +9,8 @@ const { bridge, store } = vi.hoisted(() => ({
     healthStatus: vi.fn(async () => 'authorized' as string),
     requestHealth: vi.fn(async () => 'authorized' as string),
     saveWorkout: vi.fn(async (_w: unknown) => {}),
+    overlappingWorkouts: vi.fn(async (_w: unknown) => [] as { start: number; end: number; syncId?: string }[]),
+    deleteWorkout: vi.fn(async (_syncId: string) => {}),
   },
   store: { ledger: null as Ledger | null },
 }));
@@ -35,6 +37,9 @@ beforeEach(() => {
   bridge.healthStatus.mockResolvedValue('authorized');
   bridge.requestHealth.mockResolvedValue('authorized');
   bridge.saveWorkout.mockClear();
+  bridge.deleteWorkout.mockClear();
+  bridge.overlappingWorkouts.mockReset();
+  bridge.overlappingWorkouts.mockResolvedValue([]);
   fetch = answer();
   vi.stubGlobal('fetch', fetch);
 });
@@ -81,6 +86,44 @@ describe('syncHealth', () => {
   it('never sends anything from Health to the worker', async () => {
     await syncHealth(NOW);
     for (const [, init] of fetch.mock.calls as [string, RequestInit | undefined][]) expect(init?.body).toBeUndefined();
+  });
+});
+
+describe('Watch and other apps win (no double workouts)', () => {
+  const ID = 'vekt:u1:sst:2026-12-06';
+  const watch = { start: NOW - 4 * HOUR + 60_000, end: NOW - 2 * HOUR - 60_000 };
+
+  it('skips a session that overlaps a climbing workout from another app or the VEKT Watch', async () => {
+    bridge.overlappingWorkouts.mockResolvedValue([watch]);
+    expect(await syncHealth(NOW)).toBe(0);
+    expect(bridge.saveWorkout).not.toHaveBeenCalled();
+    expect(store.ledger?.written[ID]).toEqual({ start: NOW - 4 * HOUR, end: NOW - 2 * HOUR, version: 1, skipped: 'watch' });
+    expect(await syncHealth(NOW)).toBe(0); // not due again while the window is the same
+    expect(bridge.saveWorkout).not.toHaveBeenCalled();
+  });
+
+  it("writes over VEKT's own workouts (any account's sync id)", async () => {
+    bridge.overlappingWorkouts.mockResolvedValue([{ ...watch, syncId: 'vekt:u2:sst:2026-12-06' }]);
+    expect(await syncHealth(NOW)).toBe(1);
+  });
+
+  it('retracts its own workout when a Watch workout shows up later', async () => {
+    store.ledger = { ...EMPTY_LEDGER, on: true, since: NOW - HOUR, written: { [ID]: { start: NOW - 4 * HOUR, end: NOW - 2 * HOUR, version: 1 } } };
+    bridge.overlappingWorkouts.mockResolvedValue([watch, { start: NOW - 4 * HOUR, end: NOW - 2 * HOUR, syncId: ID }]);
+    await syncHealth(NOW);
+    expect(bridge.deleteWorkout).toHaveBeenCalledWith(ID);
+    expect(store.ledger?.written[ID]).toMatchObject({ version: 1, skipped: 'watch' });
+    expect(bridge.saveWorkout).not.toHaveBeenCalled();
+  });
+
+  it('leaves workouts older than 48 hours alone', async () => {
+    const old = 'vekt:u1:sst:2026-12-01';
+    store.ledger = { ...EMPTY_LEDGER, on: true, since: NOW - HOUR, written: { [old]: { start: NOW - 60 * HOUR, end: NOW - 49 * HOUR, version: 1 } } };
+    fetch = answer();
+    bridge.overlappingWorkouts.mockResolvedValue([watch]);
+    await syncHealth(NOW);
+    expect(bridge.deleteWorkout).not.toHaveBeenCalled();
+    expect(store.ledger?.written[old]?.skipped).toBeUndefined();
   });
 });
 
