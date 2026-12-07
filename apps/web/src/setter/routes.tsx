@@ -7,6 +7,8 @@ const WallScreen = lazyRouteComponent(() => import('./WallScreen'), 'WallScreen'
 const ClimbScreen = lazyRouteComponent(() => import('./ClimbScreen'), 'ClimbScreen');
 const UsersScreen = lazyRouteComponent(() => import('./UsersScreen'), 'UsersScreen');
 const ColorsScreen = lazyRouteComponent(() => import('./ColorsScreen'), 'ColorsScreen');
+const ResetScreen = lazyRouteComponent(() => import('./ResetScreen'), 'ResetScreen');
+const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 'AssignmentScreen');
 
 export const isSetterPath = (pathname: string) => pathname === '/setter' || pathname.startsWith('/setter/');
 
@@ -23,4 +25,18 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/climb/$climb', component: ClimbScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/users', component: UsersScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/colors', component: ColorsScreen }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/wall/$wall/reset',
+    component: ResetScreen,
+    // `?mode=fill` adds climbs to the pending or current set instead of planning a new one.
+    validateSearch: (search: Record<string, unknown>): { mode?: 'fill' } => (search.mode === 'fill' ? { mode: 'fill' } : {}),
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/assignment',
+    component: AssignmentScreen,
+    validateSearch: (search: Record<string, unknown>): { date?: string } =>
+      typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
+  }),
 ];

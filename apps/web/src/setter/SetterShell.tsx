@@ -1,6 +1,6 @@
 // The setter app's frame, laid out like Plastic: a sidebar of sections on a laptop; on a phone the sidebar opens
 // from the menu button in the top bar.
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
@@ -51,6 +51,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
       {gym && (
         <>
           <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>Walls</NavLink>
+          <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
           {gym.role === 'admin' && (
             <>
               <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>
@@ -77,6 +78,10 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
 
 export function SetterShell({ gym, title, back, action, children }: Props) {
   const [open, setOpen] = useState(false);
+  const me = useSetterMe();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
+  if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="hidden border-r border-hair lg:block">

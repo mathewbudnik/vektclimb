@@ -36,6 +36,9 @@ describe('climbsOf', () => {
   it('spreads spots evenly along the wall', () => {
     expect(spread([[0, 0], [100, 0]], 2)).toEqual([[25, 0], [75, 0]]);
   });
+  it('spreads along one face of a wall drawn as a closed outline', () => {
+    expect(spread([[0, 0], [100, 0], [100, 2], [0, 2], [0, 0]], 2)).toEqual([[25.5, 0], [76.5, 0]]);
+  });
 });
 
 describe('reset', () => {
@@ -46,6 +49,10 @@ describe('reset', () => {
     expect(s.status).toBe('pending');
     expect(s.climbs.map((c: { grade: number | null }) => c.grade)).toEqual([3, 3, null]);
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
+    // Looking at the pending set still sends the set that's up now (Publish warns what comes off the map).
+    const w = await (await f.call('GET', `/api/setter/walls/w1?set=${s.id}`, undefined, cookie)).json();
+    expect(w.pending.id).toBe(s.id);
+    expect(w.current.climbs).toHaveLength(1);
   });
 
   it('allows one pending set per wall', async () => {
@@ -75,6 +82,9 @@ describe('reset', () => {
     const s = await (await reset(true, { '5': 1 })).json();
     expect(s.status).toBe('current');
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V5']);
+    // Climbs carry the set's date, not the moment someone pressed the button.
+    expect(f.db.prepare("select set_at from climbs where source_id != 'p1'").all()).toEqual([{ set_at: NOW }]);
+    expect(f.db.prepare('select date_set from setter_climbs where set_id = ?').all(s.id)).toEqual([{ date_set: NOW }]);
   });
 
   it('refuses a gym still run by Plastic', async () => {

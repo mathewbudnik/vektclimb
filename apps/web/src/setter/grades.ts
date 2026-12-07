@@ -5,3 +5,6 @@ export const gradeLabel = gradeLabelOf;
 
 /** Every grade a climb can have, easiest first. */
 export const GRADES: number[] = Array.from({ length: MAX_GRADE + 1 }, (_, g) => g);
+
+/** "1 climb", "3 climbs". */
+export const nClimbs = (n: number) => `${n} climb${n === 1 ? '' : 's'}`;

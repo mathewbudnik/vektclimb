@@ -9,12 +9,18 @@ import { labelPoint, wallOf } from './wall';
 
 type Pt = [number, number];
 
-/** `n` points spread evenly along a wall's line, for climbs that haven't been given a spot yet. */
+/**
+ * `n` points spread evenly along a wall's line, for climbs that haven't been given a spot yet. A line that closes on
+ * itself is the outline of the wall (out along one face, back along the other), so only its first half is used:
+ * spreading over the whole loop would fold the points back onto each other.
+ */
 export function spread(line: Pt[], n: number): Pt[] {
   if (line.length === 0 || n === 0) return Array.from({ length: n }, () => [0, 0] as Pt);
   if (line.length === 1) return Array.from({ length: n }, () => line[0]!);
   const seg = line.slice(1).map((p, i) => Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]));
-  const total = seg.reduce((a, b) => a + b, 0) || 1;
+  const loop = seg.reduce((a, b) => a + b, 0) || 1;
+  const [first, last] = [line[0]!, line[line.length - 1]!];
+  const total = line.length > 3 && Math.hypot(first[0] - last[0], first[1] - last[1]) < 1 ? loop / 2 : loop;
   return Array.from({ length: n }, (_, k) => {
     let d = ((k + 0.5) / n) * total;
     for (let i = 0; i < seg.length; i++) {
@@ -37,7 +43,7 @@ export function spread(line: Pt[], n: number): Pt[] {
  */
 export async function publishSet(env: Env, setId: string, at: number): Promise<void> {
   const db = env.DB;
-  const set = await db.prepare('SELECT id, wall_id FROM setter_sets WHERE id = ?').bind(setId).first<{ id: string; wall_id: string }>();
+  const set = await db.prepare('SELECT id, wall_id, set_date FROM setter_sets WHERE id = ?').bind(setId).first<{ id: string; wall_id: string; set_date: number }>();
   if (!set) throw new Error(`unknown setter set ${setId}`);
   const wall = (await wallOf(db, set.wall_id))!;
   const { results: climbs } = await db
@@ -62,7 +68,7 @@ export async function publishSet(env: Env, setId: string, at: number): Promise<v
       gradeSource: 'setter',
       holdColor: hex,
       holdColor2: hex2 ?? hex,
-      setAt: c.date_set ?? at,
+      setAt: c.date_set ?? set.set_date,
       styleTags: JSON.parse(c.tags_json) as string[],
     });
   }
@@ -78,7 +84,7 @@ export async function publishSet(env: Env, setId: string, at: number): Promise<v
           `UPDATE setter_climbs SET pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?),
              live_climb_id = (SELECT id FROM climbs WHERE set_id = ? AND source_id = ?) WHERE id = ?`,
         )
-        .bind(c.pin[0], c.pin[1], at, liveSetId, c.id, c.id),
+        .bind(c.pin[0], c.pin[1], set.set_date, liveSetId, c.id, c.id),
     ),
   ]);
 }

@@ -56,7 +56,8 @@ wallRoutes.get('/walls/:id', async (c) => {
     .bind(w.id)
     .all<SetRow>();
   const viewing = c.req.query('set');
-  const shown = viewing ? sets.find((s) => s.id === viewing && s.status === 'past') : sets.find((s) => s.status === 'current');
+  // `?set=` picks a past set to look at; any other id (the pending set, say) still sends the set that's up now.
+  const shown = (viewing && sets.find((s) => s.id === viewing && s.status === 'past')) || sets.find((s) => s.status === 'current');
   const pending = sets.find((s) => s.status === 'pending');
 
   const payload: SetterWall = {

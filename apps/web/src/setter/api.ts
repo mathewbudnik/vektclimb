@@ -1,10 +1,12 @@
 // The setter app's calls to /api/setter and the queries the screens share.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AssignmentSchema,
   SetterClimbSchema,
   SetterGymSchema,
   SetterMeSchema,
   SetterWallSchema,
+  type Assignment,
   type ClimbEdit,
   type SetterClimb,
   type SetterGym,
@@ -39,6 +41,8 @@ export const KEYS = {
   gym: (slug: string) => ['setter', 'gym', slug] as const,
   wall: (id: string, set?: string) => ['setter', 'wall', id, set ?? 'current'] as const,
   climb: (id: string) => ['setter', 'climb', id] as const,
+  dates: (slug: string) => ['setter', 'dates', slug] as const,
+  assignment: (slug: string, date: string) => ['setter', 'assignment', slug, date] as const,
 };
 
 /** null when signed out. */
@@ -70,6 +74,17 @@ export const useSetterWall = (id: string, set?: string) =>
 
 export const useSetterClimb = (id: string) =>
   useQuery({ queryKey: KEYS.climb(id), queryFn: async (): Promise<SetterClimb> => SetterClimbSchema.parse(await call('GET', `/climbs/${id}`)), retry: false });
+
+export const useSetDates = (slug: string) =>
+  useQuery({ queryKey: KEYS.dates(slug), queryFn: () => call<string[]>('GET', `/gyms/${slug}/set-dates`), retry: false });
+
+export const useAssignment = (slug: string, date: string) =>
+  useQuery({
+    queryKey: KEYS.assignment(slug, date),
+    queryFn: async (): Promise<Assignment> => AssignmentSchema.parse(await call('GET', `/gyms/${slug}/assignment?date=${date}`)),
+    enabled: date !== '',
+    retry: false,
+  });
 
 export const saveClimb = async (id: string, edit: ClimbEdit) => SetterClimbSchema.parse(await call('PUT', `/climbs/${id}`, edit));
 
