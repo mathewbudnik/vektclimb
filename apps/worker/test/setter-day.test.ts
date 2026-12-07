@@ -448,4 +448,21 @@ describe('a slot taken between the read and the write', () => {
     expect(rowsOf('w2').map((r) => r.id)).toContain(taken!.id);
     expect((await res.json()).walls[1].set).not.toBeNull();
   });
+
+  it('keeps the stripped and deleted rows of a set that survives', async () => {
+    await put([A({ '5': 1 }), B({ '3': 3 })]);
+    f.addStaff('pat@example.com', 'setter');
+    const pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
+    const [taken, stripped, deleted] = rowsOf('w2');
+    f.db.exec(`update setter_climbs set stripped_at = 5 where id = '${stripped!.id}'`);
+    f.db.exec(`update setter_climbs set deleted_at = 5 where id = '${deleted!.id}'`);
+    const batch = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+      f.db.exec(`update setter_climbs set claimed_by = '${pat}', claimed_at = 1 where id = '${taken!.id}'`);
+      return batch(statements);
+    }) as typeof f.env.DB.batch;
+    expect((await put([A({ '5': 1 })])).status).toBe(200);
+    const left = (f.db.prepare(`select c.id from setter_climbs c join setter_sets s on s.id = c.set_id where s.wall_id = 'w2'`).all() as { id: string }[]).map((r) => r.id).sort();
+    expect(left).toEqual([taken!.id, stripped!.id, deleted!.id].sort());
+  });
 });

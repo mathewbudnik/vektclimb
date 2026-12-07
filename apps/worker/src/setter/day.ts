@@ -272,11 +272,11 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     if (taken.length) holders.push(...holdersOf(taken));
     else {
       // Nothing is taken as far as this read knows; each delete re-checks, so a slot taken since keeps its set. Only live slots
-      // count: a stripped or deleted one keeps claimed_by as a record, and those rows go with the set whoever had them.
+      // count: a stripped or deleted one keeps claimed_by as a record, and those rows go with the set whoever had them, but only while the set itself is going (a live slot taken since keeps them).
       const noClaims = 'NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ? AND claimed_by IS NOT NULL AND deleted_at IS NULL AND stripped_at IS NULL)';
       statements.push(
         db.prepare(`DELETE FROM setter_stretches WHERE set_id = ? AND ${noClaims} AND ${stillPending}`).bind(p.id, p.id, p.id),
-        db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND (deleted_at IS NOT NULL OR stripped_at IS NOT NULL) AND ${stillPending}`).bind(p.id, p.id),
+        db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND (deleted_at IS NOT NULL OR stripped_at IS NOT NULL) AND ${noClaims} AND ${stillPending}`).bind(p.id, p.id, p.id),
         db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND ${noClaims} AND ${stillPending}`).bind(p.id, p.id, p.id),
         db.prepare("DELETE FROM setter_sets WHERE id = ? AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)").bind(p.id, p.id),
       );
