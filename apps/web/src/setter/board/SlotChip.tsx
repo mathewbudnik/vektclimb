@@ -1,7 +1,7 @@
 // One slot on the board: colour swatch, grade, a tick once it is complete, a dot when a warning names it, and its style once tagged.
 import type { SetterClimb, SetterColor } from '@vekt/shared';
 import { gradeLabel } from '../grades';
-import { Swatch } from '../WallScreen';
+import { Swatch } from '../Swatch';
 import { styleLabel } from './board';
 
 type Props = {

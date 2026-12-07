@@ -5,7 +5,7 @@ import { STATUS_NAMES } from '@vekt/shared';
 import { useAssignment, useSetDates, useSetterGym } from './api';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
-import { Swatch } from './WallScreen';
+import { Swatch } from './Swatch';
 
 const label = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const STATE = { pending: 'Pending', current: 'Up now', past: 'Past' } as const;

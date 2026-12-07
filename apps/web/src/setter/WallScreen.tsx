@@ -8,6 +8,7 @@ import { pill } from '../design/pill';
 import { call, day, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { Swatch } from './Swatch';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
 
@@ -18,17 +19,6 @@ const sorters: Record<Sort, (colors: Map<string, SetterColor>) => (a: SetterClim
   colour: (colors) => (a, b) => (colors.get(a.colorId ?? '')?.sort ?? 99) - (colors.get(b.colorId ?? '')?.sort ?? 99) || (a.grade ?? 99) - (b.grade ?? 99),
   status: () => (a, b) => a.status - b.status || (a.grade ?? 99) - (b.grade ?? 99),
 };
-
-export function Swatch({ color }: { color: SetterColor | undefined }) {
-  return (
-    <span
-      className="inline-block size-5 shrink-0 rounded-full border border-hair-strong"
-      style={{ background: color ? (color.hex2 ? `linear-gradient(135deg, ${color.hex} 50%, ${color.hex2} 50%)` : color.hex) : 'transparent' }}
-      aria-label={color?.name ?? 'No colour'}
-      role="img"
-    />
-  );
-}
 
 function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null; pending: SetterSet | null; past: { id: string; name: string; setDate: number }[] }; shown: string | undefined; onPick: (id: string | undefined) => void }) {
   const options = [

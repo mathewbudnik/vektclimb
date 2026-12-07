@@ -7,7 +7,7 @@ import { familyOfName, type Clash, type ColorFamily, type SetterColor } from '@v
 import { call, useRefreshSetter, useSetterGym } from './api';
 import { GRADES, gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
-import { Swatch } from './WallScreen';
+import { Swatch } from './Swatch';
 
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px] outline-none focus:border-fg';
 

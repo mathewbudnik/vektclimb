@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
-import { Swatch } from '../WallScreen';
+import { Swatch } from '../Swatch';
 import { STYLE_GROUPS, poolOf, styleLabel, wouldWarn, type DayWall } from './board';
 
 /** A bottom sheet on a phone, a centred card on a laptop. */

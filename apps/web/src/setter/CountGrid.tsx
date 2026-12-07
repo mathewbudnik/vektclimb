@@ -2,7 +2,7 @@
 import type { SetterColor } from '@vekt/shared';
 import { gradeLabel, nClimbs } from './grades';
 import { totalOf, type Counts } from './plan';
-import { Swatch } from './WallScreen';
+import { Swatch } from './Swatch';
 
 /** V0–V10, any higher grade the counts already hold, then no grade. */
 const columnsOf = (counts: Counts) => {
