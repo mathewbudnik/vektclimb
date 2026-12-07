@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Beta video · mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.3.0/fonts/remixicon.css">
+<style>
+/* Strava pass tokens (docs/superpowers/specs/2026-12-06-strava-pass-design.md). Three 390 px screens. Add #dark for black. */
+:root { --bg:#FFFFFF; --sec:#F2F2F4; --fg:#16141C; --muted:#6B6875; --line:#E4E3E8; --acc:#6F00FF; --acc-text:#5A00D1; --acc-tint:rgb(111 0 255 / .07); }
+.dark { --bg:#121214; --sec:#1C1C1F; --fg:#F2F2F3; --muted:#9A99A1; --line:#2A2A2E; --acc:#7C1FFF; --acc-text:#B38BFF; --acc-tint:rgb(124 31 255 / .16); }
+* { box-sizing:border-box; margin:0; }
+html { background:var(--sec); }
+body { color:var(--fg); font:400 15px/1.35 "Chivo",system-ui,sans-serif; font-variant-numeric:tabular-nums; display:flex; gap:24px; padding:24px; align-items:flex-start; }
+.phone { width:390px; height:780px; background:var(--bg); border:1px solid var(--line); border-radius:28px; overflow:hidden; position:relative; flex:none; display:flex; flex-direction:column; }
+.cap { font-size:13px; color:var(--muted); margin:0 0 8px 4px; }
+.map { height:250px; background:var(--sec); display:grid; place-items:center; color:var(--muted); font-size:13px; flex:none; }
+.sheet { flex:1; display:flex; flex-direction:column; border-top:1px solid var(--line); }
+.sh { padding:12px 16px 8px; } .sh h2 { font-size:22px; font-weight:600; } .sh p { color:var(--muted); font-size:13px; margin-top:2px; }
+ul { list-style:none; padding:0 16px; flex:1; }
+li { border-top:1px solid var(--line); }
+.row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px; min-height:56px; }
+.who { display:flex; gap:12px; align-items:center; min-width:0; }
+.dot { width:12px; height:12px; border-radius:50%; box-shadow:0 0 0 1px rgb(127 127 127 / .5); flex:none; }
+.nm b { font-weight:500; font-size:15px; display:block; } .nm small { color:var(--muted); font-size:13px; }
+.nm small .p { color:var(--acc-text); }
+.pill { height:36px; padding:0 14px; border-radius:18px; border:1px solid var(--line); background:none; color:var(--fg); font:500 14px "Chivo"; display:inline-flex; align-items:center; gap:6px; }
+.pill.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+li.picked { background:var(--acc-tint); margin:0 -16px; padding:0 16px; }
+.acts { display:flex; gap:8px; align-items:center; padding:0 0 12px 24px; }
+.acts .n { font-weight:600; }
+.acts .undo { color:var(--muted); font-size:13px; padding:0 8px; height:36px; display:inline-flex; align-items:center; }
+.acts .pill.p.on { background:none; color:var(--acc-text); border-color:var(--acc-text); }
+footer { display:flex; gap:16px; align-items:center; border-top:1px solid var(--line); padding:8px 16px 26px; }
+.cta { height:46px; padding:0 22px; border-radius:23px; border:0; background:var(--acc); color:#fff; font:600 15px "Chivo"; display:inline-flex; align-items:center; gap:8px; white-space:nowrap; flex:none; }
+footer p { color:var(--muted); font-size:13px; }
+/* tick moment */
+.tick { padding:56px 20px 0; flex:1; }
+.tick h3 { font-size:13px; font-weight:600; color:var(--acc-text); }
+.tick .st { margin-top:6px; color:var(--muted); } .tick .st b { color:var(--acc-text); font-weight:600; }
+.sends { display:flex; align-items:center; gap:8px; font-size:22px; font-weight:600; margin:18px 0 8px; }
+.fact { display:grid; grid-template-columns:104px 1fr auto; gap:10px; align-items:center; border-top:1px solid var(--line); padding:12px 0; }
+.fact span:first-child { color:var(--muted); font-size:13px; } .fact span:nth-child(2) { font-size:17px; font-weight:600; } .fact span:last-child { color:var(--muted); font-size:14px; }
+.done { margin:20px; width:calc(100% - 40px); justify-content:center; }
+/* projects */
+header { height:52px; display:grid; grid-template-columns:44px 1fr 44px; align-items:center; text-align:center; font-size:17px; font-weight:600; flex:none; }
+header i { font-size:22px; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); padding:12px 16px 16px; border-bottom:8px solid var(--sec); }
+.stats small { display:block; color:var(--muted); font-size:13px; } .stats b { font-size:22px; font-weight:600; }
+h4 { font-size:15px; font-weight:600; padding:16px 16px 6px; }
+.pl li .row { min-height:60px; } .pl .r { text-align:right; font-size:13px; color:var(--muted); } .pl .r b { display:block; color:var(--fg); font-weight:600; font-size:15px; }
+.band { height:8px; background:var(--sec); margin-top:8px; }
+.note { color:var(--muted); font-size:13px; padding:14px 16px; }
+nav { margin-top:auto; height:76px; padding-bottom:18px; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); text-align:center; font-size:11px; flex:none; }
+nav div { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; } nav i { font-size:24px; } nav .on { color:var(--acc-text); font-weight:600; }
+
+/* beta */
+.beta { padding:0 0 14px 24px; }
+.beta .bh { display:flex; align-items:baseline; justify-content:space-between; padding-right:0; margin-bottom:8px; }
+.beta .bh b { font-weight:600; font-size:14px; } .beta .bh span { color:var(--muted); font-size:13px; }
+.strip { display:flex; gap:8px; overflow:hidden; }
+.clip { width:72px; flex:none; }
+.th { width:72px; height:104px; border-radius:10px; position:relative; overflow:hidden; background:linear-gradient(160deg,#5b5864,#2b2a30); display:grid; place-items:center; color:#fff; }
+.th.b { background:linear-gradient(160deg,#6d6a58,#33312a); } .th.c { background:linear-gradient(160deg,#4f5a66,#25292f); }
+.th i { font-size:22px; opacity:.9; }
+.th .dur { position:absolute; right:5px; bottom:4px; font-size:11px; font-weight:500; }
+.th .att { position:absolute; left:5px; top:4px; font-size:11px; font-weight:500; background:rgb(0 0 0 / .45); border-radius:6px; padding:0 4px; }
+.clip small { display:block; font-size:12px; color:var(--muted); margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.clip.me small { color:var(--acc-text); font-weight:500; }
+.add { width:72px; height:104px; border-radius:10px; border:1px solid var(--line); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-size:12px; font-weight:500; color:var(--fg); }
+.add i { font-size:22px; }
+.nm small .bv { display:inline-flex; align-items:center; gap:2px; } 
+/* player */
+.player { background:#000; color:#fff; }
+.player .vid { flex:1; position:relative; background:linear-gradient(170deg,#4a4752 0%,#26252b 55%,#111 100%); display:grid; place-items:center; }
+.player .top { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:52px 8px 0 8px; font-size:13px; }
+.player .top i { font-size:24px; width:44px; height:44px; display:grid; place-items:center; }
+.player .bars { position:absolute; top:40px; left:12px; right:12px; display:flex; gap:4px; } .player .bars span { flex:1; height:2px; background:rgb(255 255 255 / .35); border-radius:1px; } .player .bars span.on { background:#fff; }
+.player .playi { font-size:56px; opacity:.85; }
+.player .info { position:absolute; left:16px; right:8px; bottom:72px; display:grid; grid-template-columns:40px 1fr 44px; gap:10px; align-items:center; }
+.av { width:40px; height:40px; border-radius:50%; background:#2a2a2e; display:grid; place-items:center; font-weight:600; font-size:14px; color:#fff; }
+.player .info b { font-weight:600; font-size:15px; display:block; } .player .info small { font-size:13px; color:rgb(255 255 255 / .75); }
+.player .info i { font-size:22px; text-align:center; }
+.player .seek { position:absolute; left:16px; right:16px; bottom:48px; height:3px; background:rgb(255 255 255 / .3); border-radius:2px; } .player .seek span { display:block; width:38%; height:100%; background:#fff; border-radius:2px; }
+.player .t { position:absolute; left:16px; right:16px; bottom:24px; display:flex; justify-content:space-between; font-size:12px; color:rgb(255 255 255 / .75); }
+.menu { position:absolute; right:12px; bottom:118px; background:#1C1C1F; border-radius:12px; width:200px; overflow:hidden; font-size:15px; }
+.menu div { padding:13px 16px; border-top:1px solid #2A2A2E; display:flex; gap:10px; align-items:center; } .menu div:first-child { border-top:0; }
+/* add sheet */
+.scrim { flex:1; background:rgb(0 0 0 / .4); }
+.addsheet { background:var(--bg); border-radius:16px 16px 0 0; padding:8px 16px 26px; }
+.grab { width:36px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 12px; }
+.addsheet h2 { font-size:17px; font-weight:600; } .addsheet .sub { color:var(--muted); font-size:13px; margin-top:2px; }
+.prev { display:flex; gap:12px; margin:16px 0; align-items:center; }
+.prev .th { width:84px; height:120px; }
+.prev p { font-size:13px; color:var(--muted); } .prev p b { display:block; color:var(--fg); font-size:15px; font-weight:500; margin-bottom:2px; }
+.seg { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:20px; padding:3px; margin-bottom:8px; }
+.seg span { height:34px; border-radius:17px; display:grid; place-items:center; font-weight:500; font-size:14px; color:var(--muted); } .seg span.on { background:var(--sec); color:var(--fg); font-weight:600; }
+.prog { height:4px; background:var(--line); border-radius:2px; margin:14px 0 6px; } .prog span { display:block; height:100%; width:64%; background:var(--acc); border-radius:2px; }
+.dark .prog span { background:var(--acc-text); }
+.fine { font-size:13px; color:var(--muted); margin-top:12px; }
+.addsheet .cta { width:100%; justify-content:center; margin-top:16px; }
+</style></head><body>
+
+<div><p class="cap">1 · Wall sheet: a picked climb shows its beta under + Try</p>
+<div class="phone">
+  <div class="map">map · Zone 3 lifted</div>
+  <div class="sheet">
+    <div class="sh"><h2>Zone 3</h2><p>Set Nov 18 · you hold 2 of 8</p></div>
+    <ul>
+      <li><div class="row"><div class="who"><i class="dot" style="background:#fd9827"></i><span class="nm"><b>V5 Orange</b><small>Set Nov 18 · <span class="bv"><i class="ri-play-circle-line"></i>2 beta</span></small></span></div><button class="pill">Log</button></div></li>
+      <li class="picked"><div class="row"><div class="who"><i class="dot" style="background:#fffd38"></i><span class="nm"><b>V4 Yellow</b><small><span class="p">Project</span> · 5 tries</small></span></div><button class="pill">Log</button></div>
+        <div class="acts"><button class="pill"><i class="ri-add-line"></i>Try</button><span class="n">5 tries</span><span class="undo">Undo</span><span style="flex:1"></span><button class="pill p on"><i class="ri-bookmark-fill"></i>Project</button></div>
+        <div class="beta">
+          <div class="bh"><b>Beta</b><span>3 clips</span></div>
+          <div class="strip">
+            <div class="add"><i class="ri-video-add-line"></i>Add beta</div>
+            <div class="clip"><div class="th"><i class="ri-play-fill"></i><span class="dur">0:24</span></div><small>Lena K.</small></div>
+            <div class="clip"><div class="th b"><i class="ri-play-fill"></i><span class="dur">0:41</span></div><small>Marco</small></div>
+            <div class="clip"><div class="th c"><span class="att">Try</span><i class="ri-play-fill"></i><span class="dur">0:18</span></div><small>Dev P.</small></div>
+          </div>
+        </div></li>
+      <li><div class="row"><div class="who"><i class="dot" style="background:#376bfb"></i><span class="nm"><b>V2 Blue</b><small>Set Nov 18</small></span></div><button class="pill on"><i class="ri-check-line"></i>Sent</button></div></li>
+    </ul>
+    <footer><button class="cta"><i class="ri-check-line"></i>Log 1</button><p>Tap what you sent. A climb you've tried can't be flashed.</p></footer>
+  </div>
+</div></div>
+
+<div><p class="cap">2 · Player: full screen, always black; swipe for the next clip</p>
+<div class="phone player">
+  <div class="vid">
+    <div class="bars"><span class="on"></span><span></span><span></span></div>
+    <div class="top"><i class="ri-close-line"></i><span>V4 Yellow · Zone 3</span><i class="ri-volume-mute-line"></i></div>
+    <i class="ri-play-fill playi"></i>
+    <div class="info"><span class="av">LK</span><span><b>Lena K.</b><small>Sent · Dec 4</small></span><i class="ri-more-fill"></i></div>
+    <div class="menu"><div><i class="ri-flag-line"></i>Report clip</div><div><i class="ri-forbid-line"></i>Block Lena K.</div></div>
+    <div class="seek"><span></span></div>
+    <div class="t"><span>0:09</span><span>0:24</span></div>
+  </div>
+</div></div>
+
+<div><p class="cap">3 · Add beta: pick a video, say send or try, post</p>
+<div class="phone">
+  <div class="scrim"></div>
+  <div class="addsheet">
+    <div class="grab"></div>
+    <h2>Beta for V4 Yellow</h2><p class="sub">Zone 3 · Silver Street</p>
+    <div class="prev"><div class="th"><i class="ri-play-fill"></i><span class="dur">0:32</span></div><p><b>IMG_4182.mov</b>0:32 · 48 MB</p></div>
+    <div class="seg"><span class="on">Send</span><span>Try</span></div>
+    <div class="prog"><span></span></div><p class="fine" style="margin-top:0">Uploading · 31 of 48 MB</p>
+    <button class="cta">Post beta</button>
+    <p class="fine">Up to 60 seconds. Climbers signed in to VEKT can watch it. Delete it any time from the clip.</p>
+  </div>
+</div></div>
+<script>if(location.hash==="#dark")document.documentElement.classList.add("dark")</script>
+</body></html>

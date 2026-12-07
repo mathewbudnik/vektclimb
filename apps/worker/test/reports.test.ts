@@ -467,3 +467,87 @@ describe('reporting a comment', () => {
     expect(await res.json()).toEqual({ error: 'self' });
   });
 });
+
+describe('reporting a beta clip', () => {
+  /** A clip by `by` on c1 (made yellow, V4), with its video and poster objects. */
+  function clipBy(by: P, id = 'k1') {
+    f.db.exec(`update climbs set grade_label = 'V4', hold_color = '#fffd38' where id = 'c1'`);
+    f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+      values ('${id}', '${by.id}', 'c1', 'sst', 'send', 5000, 10, 'video/mp4', 1, ${NOW})`);
+    f.r2.set(`beta/${id}.mp4`, { bytes: new Uint8Array(10), contentType: 'video/mp4' } as never);
+    f.r2.set(`beta/${id}.jpg`, { bytes: new Uint8Array(10), contentType: 'image/jpeg' } as never);
+  }
+  const listed = async (viewer: P) =>
+    ((await json<{ clips: { id: string }[] }>(await call('GET', '/api/beta/climbs/c1', undefined, viewer.cookie))).clips).map((k) => k.id);
+  const counted = async (viewer: P) =>
+    (await json<{ counts: Record<string, number> }>(await call('GET', '/api/beta/counts?climbs=c1', undefined, viewer.cookie))).counts.c1 ?? 0;
+
+  it('three reporters hide a clip from list and counts; reporter sees it hidden at once after one report', async () => {
+    const lena = await player('Lena');
+    const other = await player('Other');
+    clipBy(lena);
+    const [a, b, c] = [await player('Ada'), await player('Bo'), await player('Cy')];
+    expect(await listed(a)).toEqual(['k1']);
+    expect((await report(a, 'clip', 'k1')).status).toBe(200);
+    expect(await listed(a)).toEqual([]);
+    expect(await counted(a)).toBe(0);
+    expect(await listed(other)).toEqual(['k1']);
+    expect(held('clip', 'k1').n).toBe(0);
+    await report(b, 'clip', 'k1');
+    await report(c, 'clip', 'k1');
+    expect(held('clip', 'k1').n).toBe(1);
+    expect(await listed(other)).toEqual([]);
+    expect(await counted(other)).toBe(0);
+    expect(await listed(lena)).toEqual(['k1']); // their own view is unaffected
+    expect(await counted(lena)).toBe(1);
+    expect((await report(lena, 'clip', 'k1')).status).toBe(400);
+    expect((await report(a, 'clip', 'nope')).status).toBe(404);
+  });
+
+  it("admin label reads 'V4 Yellow · The Arch clip by Lena'", async () => {
+    const lena = await player('Lena');
+    const own = await owner(await player('Boss'));
+    clipBy(lena);
+    await threeReports('clip', 'k1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'clip', targetId: 'k1', label: 'V4 Yellow · The Arch clip by Lena', held: true });
+  });
+
+  it('admin item for a clip carries a signed video link, only while the bucket is bound', async () => {
+    const lena = await player('Lena');
+    const own = await owner(await player('Boss'));
+    clipBy(lena);
+    await threeReports('clip', 'k1');
+    const item = (await adminList(own)).items[0] as { mediaUrl?: string };
+    expect(item.mediaUrl).toMatch(/^\/api\/beta\/media\/k1\/video\?exp=\d+&sig=/);
+    expect((await app.request(`${ORIGIN}${item.mediaUrl}`, {}, f.env)).status).toBe(200); // held, and still watchable by the owner
+    // Not for other kinds of item.
+    await threeReports('player', lena.id);
+    const items = (await adminList(own)).items as { targetType: string; mediaUrl?: string }[];
+    expect(items.find((i) => i.targetType === 'player')?.mediaUrl).toBeUndefined();
+    delete (f.env as { BETA?: unknown }).BETA;
+    expect(((await adminList(own)).items as { mediaUrl?: string }[]).every((i) => i.mediaUrl === undefined)).toBe(true);
+  });
+
+  it('admin remove deletes row and objects; keep leaves them and unhides', async () => {
+    const lena = await player('Lena');
+    const other = await player('Other');
+    const own = await owner(await player('Boss'));
+    clipBy(lena);
+    await threeReports('clip', 'k1');
+    expect((await resolve(own, 'clip', 'k1', 'keep')).status).toBe(200);
+    expect(await listed(other)).toEqual(['k1']);
+    expect(f.r2.size).toBe(2);
+    expect((await resolve(own, 'clip', 'k1', 'remove')).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from beta_clips').get()).toEqual({ n: 0 });
+    expect(f.r2.size).toBe(0);
+  });
+
+  it('suspending from a clip report suspends the climber', async () => {
+    const lena = await player('Lena');
+    const own = await owner(await player('Boss'));
+    clipBy(lena);
+    await threeReports('clip', 'k1');
+    expect((await resolve(own, 'clip', 'k1', 'suspend7')).status).toBe(200);
+    expect(f.db.prepare('select suspended_until from players where id = ?').get(lena.id)).toEqual({ suspended_until: NOW + 7 * DAY });
+  });
+});

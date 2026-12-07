@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Frame } from '../design/Frame';
+import { apiUrl } from '../beta/useBeta';
 import { fetchAdminReports, resolveReport } from '../safety/api';
 import { BackButton, action } from './Settings';
 
@@ -19,7 +20,7 @@ const REASON: Record<ReportReason, string> = {
   impersonation: 'Impersonation',
   other: 'Something else',
 };
-const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment' };
+const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video' };
 const ACTIONS: { id: AdminAction; label: string }[] = [
   { id: 'keep', label: 'Keep' },
   { id: 'remove', label: 'Remove' },
@@ -56,6 +57,11 @@ function ItemCard({ item }: { item: Item }) {
         <span className="text-[14px] text-fg-muted">{TYPE[item.targetType]}</span>
         {item.held && <span className="rounded-full border border-fg px-2 text-[13px] font-semibold">Hidden</span>}
       </div>
+      {item.mediaUrl && (
+        <a href={apiUrl(item.mediaUrl)} target="_blank" rel="noopener" className={action}>
+          Open clip
+        </a>
+      )}
       <ul className="flex flex-col gap-2">
         {item.reports.map((r, i) => (
           <li key={i} className="flex flex-col text-[15px] leading-[1.4]">

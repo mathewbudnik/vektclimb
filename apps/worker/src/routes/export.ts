@@ -16,7 +16,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, tries, projects, follows, sessionPrivacy, comments, pushDevices] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -46,6 +46,12 @@ exportRoutes.get('/', async (c) => {
     q('SELECT id, owner_id AS ownerId, gym_slug AS gymSlug, day, body, created_at AS createdAt FROM session_comments WHERE author_id = ? ORDER BY created_at, id'),
     // The app's push devices: which platform and since when. Never the device token itself.
     q('SELECT platform, created_at AS createdAt FROM native_push_tokens WHERE player_id = ? ORDER BY created_at, token'),
+    // Beta clips: what they are and where, never the video, its url or its id.
+    // Without the bucket the table may not exist yet (main deploys before migration 0033), so it is not read.
+    !c.env.BETA ? Promise.resolve({ results: [] as unknown[] }) : q(`SELECT b.climb_id AS climbId, c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall, w.gym_id AS gymId,
+              b.kind, b.duration_ms AS durationMs, b.bytes, b.created_at AS createdAt
+       FROM beta_clips b JOIN climbs c ON c.id = b.climb_id JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+       WHERE b.user_id = ? ORDER BY b.created_at, b.id`),
   ]);
 
   const day = new Date(now).toISOString().slice(0, 10);
@@ -77,6 +83,7 @@ exportRoutes.get('/', async (c) => {
         sessionPrivacy: sessionPrivacy.results,
         comments: comments.results,
         pushDevices: pushDevices.results,
+        betaClips: named(betaClips.results),
       },
       null,
       2,

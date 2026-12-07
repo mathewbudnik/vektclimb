@@ -721,3 +721,26 @@ export const nativePushTokens = sqliteTable(
   },
   (t) => [index('native_push_tokens_player_idx').on(t.playerId), check('native_push_tokens_platform', sql`platform IN ('ios')`)],
 );
+
+// ---------- beta videos (0033) ----------
+
+/** One short clip per climber per climb; the file is in R2 at beta/<id> (poster at beta/<id>.jpg). */
+export const betaClips = sqliteTable(
+  'beta_clips',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    kind: text('kind').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    bytes: integer('bytes').notNull(),
+    contentType: text('content_type').notNull(),
+    hasPoster: integer('has_poster').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('beta_clips_user_climb_idx').on(t.userId, t.climbId),
+    index('beta_clips_climb_idx').on(t.climbId, t.createdAt),
+  ],
+);
