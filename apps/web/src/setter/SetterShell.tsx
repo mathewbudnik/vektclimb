@@ -78,7 +78,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
 export function SetterShell({ gym, title, back, action, children }: Props) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="grid h-dvh bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="hidden border-r border-hair lg:block">
         <Sidebar gym={gym} />
       </aside>

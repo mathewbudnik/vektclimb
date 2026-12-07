@@ -53,7 +53,7 @@ export function UsersScreen() {
 
   return (
     <SetterShell gym={shell} title="Users">
-      <form onSubmit={add} className="grid gap-3 border-b border-hair px-4 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
+      <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-hair px-4 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
         <label className="flex flex-col gap-1 text-[15px] font-semibold">
           Email
           <input className={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

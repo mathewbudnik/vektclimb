@@ -52,11 +52,11 @@ export function ClimbScreen() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'stale' | 'failed' | null>(null);
 
+  // The form fills once. A background refetch never replaces what the setter is typing; a newer save by someone
+  // else shows up as the conflict message, and "Load their version" refills the form.
   useEffect(() => {
-    if (climb.data && (!edit || edit.version !== climb.data.version)) setEdit(editOf(climb.data));
-    // Only a newly loaded version resets the form.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [climb.data?.version]);
+    if (climb.data && !edit) setEdit(editOf(climb.data));
+  }, [climb.data, edit]);
 
   const wallTo = climb.data ? `/setter/${slug}/wall/${climb.data.wallId}` : `/setter/${slug}`;
   const back = { to: wallTo, label: 'Back to the wall' };
@@ -194,7 +194,7 @@ export function ClimbScreen() {
             </fieldset>
           ))}
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="flex flex-wrap gap-x-6 gap-y-4">
             <Scale label="Risk" value={edit.risk} onChange={(n) => set('risk', n)} />
             <Scale label="Intensity" value={edit.intensity} onChange={(n) => set('intensity', n)} />
             <Scale label="Complexity" value={edit.complexity} onChange={(n) => set('complexity', n)} />
