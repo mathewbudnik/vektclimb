@@ -259,6 +259,32 @@ describe('climbs report', () => {
     expect(c).toMatchObject({ colorName: 'Red', hex: '#ff0000', grade: 7, setters: ['Ana', 'Bo'], ageDays: 20 });
   });
 
+  it('carries colorId and hex2: a setter colour\'s own, else the live climb\'s second hold colour when it differs', async () => {
+    liveSet('ls1');
+    liveClimb('plain', { set: 'ls1', hex: '#AA0000' });
+    liveClimb('twin', { set: 'ls1', hex: '#AA0000' });
+    liveClimb('same', { set: 'ls1', hex: '#AA0000' });
+    f.db.exec(`update climbs set hold_color2 = '#0000FF' where id = 'twin'; update climbs set hold_color2 = '#AA0000' where id = 'same'`);
+    let by = Object.fromEntries((await json('climbs')).climbs.map((c: { id: string }) => [c.id, c]));
+    expect(by.plain).toMatchObject({ colorId: null, hex2: null });
+    expect(by.twin).toMatchObject({ colorId: null, hex: '#aa0000', hex2: '#0000ff' });
+    expect(by.same).toMatchObject({ colorId: null, hex2: null });
+
+    runByVekt();
+    color('red', 'Red', '#ff0000');
+    color('duo', 'Duo', '#00ff00');
+    f.db.exec(`update setter_colors set hex2 = '#FFFF00' where id = 'duo'`);
+    setterSet('s1', today(), 'w1', 'current');
+    liveClimb('r', { set: 'ls1', hex: '#ff0000' });
+    liveClimb('d', { set: 'ls1', hex: '#00ff00' });
+    setterClimb({ set: 's1', color: 'red', live: 'r' });
+    setterClimb({ set: 's1', color: 'duo', live: 'd' });
+    by = Object.fromEntries((await json('climbs')).climbs.map((c: { id: string }) => [c.id, c]));
+    expect(by.r).toMatchObject({ colorId: 'red', hex2: null });
+    expect(by.d).toMatchObject({ colorId: 'duo', hex: '#00ff00', hex2: '#ffff00' });
+    expect(SetterReportClimbsSchema.safeParse({ climbs: Object.values(by) }).success).toBe(true);
+  });
+
   it('counts only sends that count and are not held', async () => {
     liveSet('ls1');
     liveClimb('c', { set: 'ls1' });

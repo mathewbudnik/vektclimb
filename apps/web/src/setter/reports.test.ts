@@ -6,8 +6,10 @@ type Row = SetterReportClimbs['climbs'][number];
 const row = (id: string, over: Partial<Row> = {}): Row => ({
   id,
   wallName: 'Wall',
+  colorId: null,
   colorName: null,
   hex: null,
+  hex2: null,
   grade: 3,
   consensus: null,
   stiffness: null,

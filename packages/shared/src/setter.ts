@@ -375,8 +375,10 @@ export const SetterReportClimbsSchema = z.object({
     z.object({
       id: z.string(),
       wallName: z.string(),
+      colorId: z.string().nullable(), // the gym's setter colour, when the climb is linked to one
       colorName: z.string().nullable(),
       hex: z.string().nullable(),
+      hex2: z.string().nullable(), // the second colour of a two-colour hold
       grade: z.number().nullable(),
       consensus: z.number().nullable(),
       stiffness: z.number().nullable(), // consensus minus grade

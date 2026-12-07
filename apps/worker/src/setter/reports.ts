@@ -81,6 +81,7 @@ type LiveRow = {
   wall_name: string;
   grade_numeric: number | null;
   hold_color: string;
+  hold_color2: string | null;
   set_at: number | null;
   started_at: number;
   style_tags_json: string;
@@ -100,7 +101,7 @@ type LiveRow = {
 async function liveClimbs(db: D1Database, gymId: string, now = Date.now()): Promise<LiveRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT c.id, w.id AS wall_id, w.name AS wall_name, c.grade_numeric, c.hold_color, c.set_at, s.started_at, c.style_tags_json, c.consensus_grade,
+      `SELECT c.id, w.id AS wall_id, w.name AS wall_name, c.grade_numeric, c.hold_color, c.hold_color2, c.set_at, s.started_at, c.style_tags_json, c.consensus_grade,
               sc.color_id AS sc_color_id, sc.grade AS sc_grade, sc.setter_ids_json AS sc_setters, sc.id AS linked,
               (SELECT count(DISTINCT a.user_id) FROM ascents a WHERE a.climb_id = c.id AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)) AS sends,
               (SELECT coalesce(sum(t.tries), 0) FROM climb_tries t WHERE t.climb_id = c.id) AS tries
@@ -117,7 +118,7 @@ async function liveClimbs(db: D1Database, gymId: string, now = Date.now()): Prom
 const gradeOf = (r: LiveRow) => (r.linked ? r.sc_grade : r.grade_numeric);
 
 async function colorsOf(db: D1Database, gymId: string) {
-  const { results } = await db.prepare('SELECT id, name, hex FROM setter_colors WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string; hex: string }>();
+  const { results } = await db.prepare('SELECT id, name, hex, hex2 FROM setter_colors WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string; hex: string; hex2: string | null }>();
   return new Map(results.map((r) => [r.id, r]));
 }
 
@@ -172,11 +173,15 @@ reportRoutes.get('/gyms/:slug/reports/climbs', async (c) => {
       const grade = gradeOf(r);
       const consensus = r.consensus_grade;
       // Climbers' consensus was settled against the grade the live climb carried, so stiffness is measured from that.
+      const hex = (known?.hex ?? r.hold_color).toLowerCase();
+      const second = (known ? known.hex2 : r.hold_color2)?.toLowerCase() ?? null; // the live climb stores its one colour twice when it has no second
       return {
         id: r.id,
         wallName: pieceName(gym.slug as GymSlug, r.wall_name),
+        colorId: known?.id ?? null,
         colorName: known?.name ?? null,
-        hex: (known?.hex ?? r.hold_color).toLowerCase(),
+        hex,
+        hex2: second && second !== hex ? second : null,
         grade,
         consensus,
         stiffness: r.grade_numeric != null && consensus != null ? consensus - r.grade_numeric : null,
