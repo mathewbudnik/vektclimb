@@ -51,7 +51,7 @@ Suggested order with three seats: A, R and M first; T in the first seat that fre
 | | |
 |---|---|
 | Base branch | `claude/setter-r2-done` (local) |
-| Your branch and worktree | `claude/setter-r3-admin`; `git worktree add ../setter-r3-admin -b claude/setter-r3-admin claude/setter-r3-base` |
+| Your branch and worktree | `claude/setter-r3-admin`; `git worktree add ../setter-r3-admin -b claude/setter-r3-admin claude/setter-r2-done` |
 | Migration | `apps/worker/migrations/0043_setter_admin.sql` (spare: 0049) |
 | Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-06-setter-round2-design.md` (Words, Who can do what, "Changed during the build"); `docs/superpowers/specs/2026-12-07-setter-audit.md` Part 1 §2 and its Must list; `apps/worker/src/setter/gym.ts`, `wall.ts`, `sets.ts`, `publish.ts`, `strip.ts`; `tools/import-*.ts` and `apps/worker/src/plastic/place.ts` for how wall geometry is built |
 | First deliverable | your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-admin.md` |
@@ -101,7 +101,7 @@ Walls list with reorder, the new-wall tap screen (taps land where tapped; the li
 | | |
 |---|---|
 | Base branch | `claude/setter-r2-done` (local) |
-| Your branch and worktree | `claude/setter-r3-ropes`; `git worktree add ../setter-r3-ropes -b claude/setter-r3-ropes claude/setter-r3-base` |
+| Your branch and worktree | `claude/setter-r3-ropes`; `git worktree add ../setter-r3-ropes -b claude/setter-r3-ropes claude/setter-r2-done` |
 | Migration | `apps/worker/migrations/0044_setter_ropes.sql` (spare: 0050) |
 | Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-06-setter-round2-design.md` whole (this track changes its core: Words, The checks, the board, "Changed during the build"); the Plastic audit and map docs on branch `claude/setter-backend-ae44b1` (`git show origin/claude/setter-backend-ae44b1:docs/superpowers/specs/2026-12-06-plastic-audit.md`, same for `-plastic-map.md`) for every mention of anchors, routes and lead; `packages/shared/src/setterChecks.ts`, `gyms.ts`; `apps/worker/src/plastic/toSnapshot.ts`, `place.ts`; `apps/worker/src/setter/claims.ts`, `day.ts`, `publish.ts` |
 | First deliverable | questions for the owner about a rope setting day (see "Read first"), then your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-ropes.md` |
@@ -151,7 +151,7 @@ A rope wall's plan grid with 5.x columns (scrolling inside the grid, not the pag
 | | |
 |---|---|
 | Base branch | `claude/setter-r2-done` (local) |
-| Your branch and worktree | `claude/setter-r3-media`; `git worktree add ../setter-r3-media -b claude/setter-r3-media claude/setter-r3-base` |
+| Your branch and worktree | `claude/setter-r3-media`; `git worktree add ../setter-r3-media -b claude/setter-r3-media claude/setter-r2-done` |
 | Migration | `apps/worker/migrations/0045_setter_media.sql` (spare: 0051) |
 | Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-06-beta-video-design.md` and `docs/superpowers/plans/2026-12-06-beta-video.md` (how R2 is used, signed URLs, limits, the go-live steps); `apps/worker/src/beta.ts`, `apps/worker/test/beta-route.test.ts` (the in-memory R2), the commented `r2_buckets` block in `apps/worker/wrangler.jsonc`; `apps/web/src/setter/EntrySheet.tsx`, `ClimbScreen.tsx`, `WallScreen.tsx` to see the slots |
 | First deliverable | your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-media.md` |
@@ -201,7 +201,7 @@ The camera button in the entry sheet (file chooser in desktop Chrome stands in f
 | | |
 |---|---|
 | Base branch | `claude/setter-r2-done` (local) |
-| Your branch and worktree | `claude/setter-r3-age`; `git worktree add ../setter-r3-age -b claude/setter-r3-age claude/setter-r3-base` |
+| Your branch and worktree | `claude/setter-r3-age`; `git worktree add ../setter-r3-age -b claude/setter-r3-age claude/setter-r2-done` |
 | Migration | none expected. If Plastic's scheme turns out to need a stored setting (a threshold per climb type), `apps/worker/migrations/0048_setter_age.sql` (spare: 0054) |
 | Read before anything | "What every track must follow" above; the Plastic audit and map docs on branch `claude/setter-backend-ae44b1` (`git show origin/claude/setter-backend-ae44b1:docs/superpowers/specs/2026-12-06-plastic-audit.md`: "How this was gathered", §5 "Staleness", the Gym row of the data model); `apps/web/src/setter/due.ts` (`dueLabel`, today's three tones), `apps/worker/src/setter/due.ts` |
 | First deliverable | the note with Plastic's colours and thresholds and where they came from (see below). **No UI is built before that note exists** |
