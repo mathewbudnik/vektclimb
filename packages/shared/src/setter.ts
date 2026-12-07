@@ -159,6 +159,7 @@ export const SetterWallSchema = z.object({
   current: SetterSetSchema.nullable(),
   pending: SetterSetSchema.nullable(),
   past: z.array(z.object({ id: z.string(), name: z.string(), setDate: z.number() })),
+  rev: z.string(), // a stamp of the current and pending sets (and which set is shown); GET /walls/:id?rev=<this> answers 204 while it holds
 });
 export type SetterWall = z.infer<typeof SetterWallSchema>;
 

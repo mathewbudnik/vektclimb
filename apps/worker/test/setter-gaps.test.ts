@@ -134,3 +134,39 @@ describe('PUT /gyms/:slug/settings', () => {
     expect((await targets()).staleWeeks).toBe(1);
   });
 });
+
+describe('GET /walls/:id rev', () => {
+  const get = (q = '') => f.call('GET', `${API}/walls/w1${q}`, undefined, cookie);
+
+  it('carries a rev, and answers 204 for the same one', async () => {
+    const wall = await (await get()).json();
+    expect(typeof wall.rev).toBe('string');
+    const same = await get(`?rev=${encodeURIComponent(wall.rev)}`);
+    expect(same.status).toBe(204);
+    expect(await same.text()).toBe('');
+    expect((await get('?rev=other')).status).toBe(200);
+  });
+
+  it('changes when a climb of the current or pending set is added, edited or removed, or a set is made, published or renamed', async () => {
+    const seen = new Set<string>([(await (await get()).json()).rev]);
+    const step = async (name: string) => {
+      const rev = (await (await get()).json()).rev as string;
+      expect(seen.has(rev), name).toBe(false);
+      seen.add(rev);
+    };
+    const made = await (await reset(false)).json();
+    await step('a pending set made');
+    await f.call('POST', `${API}/climbs`, { setId: made.id, colorId: purple, grade: 5 }, cookie);
+    await step('a climb added to the pending set');
+    f.db.exec(`update setter_climbs set version = version + 1, updated_at = updated_at + 1 where id = '${made.climbs[0].id}'`);
+    await step('a climb edited');
+    await f.call('PUT', `${API}/sets/${made.id}`, { name: 'Renamed', notes: null }, cookie);
+    await step('the pending set renamed');
+    await f.call('DELETE', `${API}/climbs/${made.climbs[1].id}`, undefined, cookie);
+    await step('a climb deleted');
+    await f.call('POST', `${API}/sets/${made.id}/publish`, {}, cookie);
+    await step('published');
+    f.db.exec(`update setter_climbs set stripped_at = 9, version = version + 1 where id = '${made.climbs[0].id}'`);
+    await step('a climb stripped');
+  });
+});

@@ -5,6 +5,7 @@ import type { Env } from '../index';
 import { validParts } from '../db/snapshot';
 import { fail, requireStaff } from './access';
 import { loadSet, SET_COLS, type SetRow } from './dto';
+import { stampOf } from './targets';
 
 export const wallRoutes = new Hono<{ Bindings: Env }>();
 
@@ -61,6 +62,21 @@ wallRoutes.get('/walls/:id', async (c) => {
   const shown = (viewing && sets.find((s) => s.id === viewing && s.status === 'past')) || sets.find((s) => s.status === 'current');
   const pending = sets.find((s) => s.status === 'pending');
 
+  // rev: the climbs of the sets the screen shows (count, sum of versions, newest write; every write bumps one), and a stamp of
+  // those sets' own facts (which, status, name, notes, date), so an edit to the set or a publish changes it too.
+  const watched = [shown, pending, sets.find((s) => s.status === 'current')].filter((s, i, all): s is SetRow => s != null && all.indexOf(s) === i);
+  const agg = watched.length
+    ? await db
+        .prepare(
+          `SELECT count(*) AS n, coalesce(sum(version), 0) AS v, coalesce(max(updated_at), 0) AS u FROM setter_climbs
+           WHERE deleted_at IS NULL AND set_id IN (${watched.map(() => '?').join(',')})`,
+        )
+        .bind(...watched.map((s) => s.id))
+        .first<{ n: number; v: number; u: number }>()
+    : null;
+  const rev = [agg?.n ?? 0, agg?.v ?? 0, agg?.u ?? 0, stampOf(watched.map((s) => [s.id, s.status, s.name, s.notes, s.set_date, s.live_set_id]))].join('-');
+  if (c.req.query('rev') === rev) return c.body(null, 204);
+
   // The wall's 3D pieces (the Arch's blocks and ribs), as the climber map draws them; most walls have none.
   let parts: SetterWall['parts'] = null;
   try {
@@ -81,6 +97,7 @@ wallRoutes.get('/walls/:id', async (c) => {
     current: shown ? await loadSet(db, shown) : null,
     pending: pending ? await loadSet(db, pending) : null,
     past: sets.filter((s) => s.status === 'past').map((s) => ({ id: s.id, name: s.name, setDate: s.set_date })),
+    rev,
   };
   return c.json(payload);
 });
