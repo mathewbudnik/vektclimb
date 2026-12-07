@@ -23,3 +23,13 @@ describe('AgeChip', () => {
     expect(out).toContain('past its 8-week rotation');
   });
 });
+
+describe('AgeChip on other screens', () => {
+  it('the wall, board and calendar chips show the words as the chip itself', () => {
+    for (const where of ['wall', 'board', 'calendar'] as const) {
+      const out = renderToStaticMarkup(<AgeChip ageDays={40} rotationWeeks={8} where={where} />);
+      expect(out).toContain('data-age="orange"');
+      expect(out).toContain('5 weeks up<span class="sr-only">');
+    }
+  });
+});

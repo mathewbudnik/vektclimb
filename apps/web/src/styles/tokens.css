@@ -49,6 +49,9 @@
   --age-orange-tint: color-mix(in srgb, #FF6C2F 14%, var(--bg));
   --age-red-text: var(--ink-vermilion-text);
   --age-red-tint: color-mix(in srgb, var(--red) 14%, var(--bg));
+  /* The small dot on a phone's What's due row: brighter, so orange and red stay apart at 10 px (both 3:1 or more on white). */
+  --age-orange-dot: #E8590C;
+  --age-red-dot: #D7263D;
 }
 
 :root[data-theme="dark"] {
@@ -75,6 +78,8 @@
   --age-orange-tint: color-mix(in srgb, #FF6C2F 18%, var(--bg));
   --age-red-text: var(--ink-vermilion-text);
   --age-red-tint: color-mix(in srgb, var(--red) 18%, var(--bg));
+  --age-orange-dot: #FF8A57;
+  --age-red-dot: #FF6B7B;
 }
 
 /* Adaptive Direction-A icon surface tokens (Light default, Aubergine dark, Indigo CTA, Coral rival). */
@@ -185,6 +190,8 @@
   --color-age-orange-tint: var(--age-orange-tint);
   --color-age-red-text: var(--age-red-text);
   --color-age-red-tint: var(--age-red-tint);
+  --color-age-orange-dot: var(--age-orange-dot);
+  --color-age-red-dot: var(--age-red-dot);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-hair: var(--hair);

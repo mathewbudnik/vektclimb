@@ -46,6 +46,8 @@ New tokens in `apps/web/src/styles/tokens.css`. These are additions only; no exi
 | `--age-orange-tint` | `#FF6C2F` at 14 % over the page | `#FF6C2F` at 18 % |
 | `--age-red-text` | `--ink-vermilion-text` (`#B0182E`) | `--ink-vermilion-text` (`#FF6B7B`) |
 | `--age-red-tint` | `--red` (`#F15060`) at 14 % | at 18 % |
+| `--age-orange-dot` | `#E8590C` (3.6:1 on white) | `#FF8A57` |
+| `--age-red-dot` | `#D7263D` (5:1 on white) | `#FF6B7B` |
 
 ## Where it shows
 
@@ -53,27 +55,45 @@ The age chip (`apps/web/src/setter/age/AgeChip.tsx`) appears in four places:
 
 - each What's due row
 - the wall screen's current-set header
-- each wall heading on the board
+- each wall heading on the board (the planned and the live heading)
 - each due wall in the calendar's day panel
 
-The chip always carries the age in words ("5 weeks up", or days under two weeks). Screen readers also hear "past its 8-week rotation" or "over half its 8-week rotation".
+The chip carries the age in words ("5 weeks up", or days under two weeks). Screen readers also hear "past its 8-week rotation" or "over half its 8-week rotation".
 
-On What's due, the label beside the chip ("6 days left", "9 days over") now takes its weight from the same steps:
+**What's due on a phone.** The row already holds the wall name, "N days up" in words, the due label and (for head setters) an Edit button. With the full chip as well, wall names were cut to "Humming…" at 390 px. Under 640 px the chip on that row is a 10 px dot in the same colour. The words stay in the row's "N days up", in the dot's title and in its screen-reader text. From 640 px up the row shows the full chip. The dots use brighter tokens than the chip text so orange and red stay apart at that size.
+
+**The label beside the chip.** On What's due, the due label ("6 days left", "9 days over") now takes its weight from the same steps:
 
 - muted while the set is fresh
 - bold at orange
 - red at red
 
-"Nothing up" is now muted, because an empty wall has no age colour.
+"Nothing up" is now muted, because an empty wall has no age colour. The Plan screen uses the same label, so the same change shows there.
+
+**Calendar wrapping.** In the calendar's comma-separated due list, a chip can start a new line rather than sit beside its wall's name. Gluing the chip to the name (a non-breaking space with an inline chip) moved the break into the wall name instead ("Wave Wall / 5"), which read worse, so it was left as is. A proper fix means wrapping each name and its chip in one no-wrap span in `CalendarScreen.tsx`, which this track does not own.
 
 ## Screenshots
 
-These are in `docs/screenshots/setter-r3/age/`, from a local copy with set dates seeded at 2, 20, 27, 28, 40, 50, 55, 56, 65 to 74 and 200 days. The copy also has one wall with no rotation (300 days) and one 26-week wall (60 days).
+These are in `docs/screenshots/setter-r3/age/`, from a local copy of the database with set dates seeded at 2, 20, 27, 28, 40, 50, 55, 56, 65 to 74 and 200 days. The copy also has one wall with no rotation (300 days) and one 26-week wall (60 days). Sam is a head setter there, so the Edit buttons show.
 
-- `due-390-dark-steps.jpg`: every step on one screen. 27 days shows nothing; 28 days shows orange "4 weeks up". The 26-week wall, the no-rotation wall and the empty wall show nothing.
-- `due-390-dark-orange.jpg`, `due-390-light-red.jpg`, `due-390-light-orange.jpg`, `due-desktop-light.jpg`: What's due in both themes and at both widths.
-- `wall-390-dark-red.jpg`: the wall screen header (56 days, red "8 weeks up").
-- `board-390-dark.jpg`, `board-desktop-light.jpg`: board headings (orange on Arch 3, red on Wave Wall 4).
-- `calendar-390-dark.jpg`: the calendar's due list for today, all red.
+- `due-390-dark-steps.jpg`: every step on one screen. 27 days shows nothing; 28 days shows an orange dot. The 26-week wall, the no-rotation wall and the empty wall show nothing.
+- What's due in both themes and at both widths:
+  - `due-390-dark-red.jpg`
+  - `due-390-light-red.jpg`
+  - `due-390-light-orange.jpg` (the step from red to orange)
+  - `due-desktop-dark-admin.jpg` (full chips)
+  - `due-desktop-light.jpg`
+- `plan-390-light.jpg`: the Plan screen's labels.
+- The wall screen header:
+  - `wall-390-dark-red.jpg`
+  - `wall-390-light-orange.jpg`
+  - `wall-desktop-dark.jpg`
+- Board headings:
+  - `board-390-dark.jpg`
+  - `board-desktop-light.jpg` (planned: orange on Arch 3, red on Wave Wall 4)
+  - `board-live-390-light.jpg` (the live heading, 28 days, orange)
+- The calendar's due list:
+  - `calendar-390-dark.jpg`
+  - `calendar-desktop-dark.jpg`
 
 No Plastic screenshot was supplied, so none sits beside these.
