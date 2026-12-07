@@ -144,6 +144,12 @@ describe('hand-repeat', () => {
   it('the same colour twice in a stretch fires', () => {
     expect(only('hand-repeat', [slot({ grade: 3, pos: 0 }), slot({ grade: 5, pos: 2 })])).toHaveLength(1);
   });
+  it('black is an exception: two blacks in one stretch, or side by side, are fine; two black V5s on one structure are still a duplicate', () => {
+    const blacks = [slot({ colorId: 'black', grade: 3, pos: 0 }), slot({ colorId: 'black', grade: 5, pos: 1 })];
+    expect(kinds(blacks)).toEqual([]);
+    expect(only('hand-repeat', [slot({ colorId: 'black', grade: 4, pos: 0 }), slot({ colorId: 'black', grade: 4, pos: 2 })]).map((w) => w.text)).toEqual(['Two V4s in one stretch (Comp Wall 13, stretch 1)']);
+    expect(only('duplicate', [slot({ colorId: 'black', wallId: 'w13' }), slot({ colorId: 'black', wallId: 'w15' })])).toHaveLength(1);
+  });
 });
 
 describe('hand-bunched', () => {

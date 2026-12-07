@@ -97,8 +97,11 @@ export function checkDay(input: CheckInput): Warning[] {
   }
   for (const [a, b] of pairs) {
     const next = (why: string) => `${climbName(a)} is next to ${climbName(b, false)}: ${why}`;
-    // One warning per pair: same colour, then clash, then family.
-    if (a.colorId && a.colorId === b.colorId) { out.push(make('same-colour-neighbour', [a, b], next('same colour'))); continue; }
+    // One warning per pair: same colour, then clash, then family. A neutral colour (black) side by side is fine.
+    if (a.colorId && a.colorId === b.colorId) {
+      if (familyOf(a) !== 'neutral') out.push(make('same-colour-neighbour', [a, b], next('same colour')));
+      continue;
+    }
     if (a.colorId && b.colorId && clashSet.has(`${a.colorId}|${b.colorId}`)) { out.push(make('clash-neighbour', [a, b], next('hard to tell apart'))); continue; }
     const [fa, fb] = [familyOf(a), familyOf(b)];
     if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next(`both ${fa} colours`)));
@@ -111,7 +114,7 @@ export function checkDay(input: CheckInput): Warning[] {
     for (const same of groupBy(hand, (s) => (s.grade === null ? null : `g${s.grade}`))) {
       if (same.length > 1) out.push(make('hand-repeat', same, `${countWord(same.length)} V${same[0]!.grade}s in one stretch (${place})`));
     }
-    for (const same of groupBy(hand, (s) => s.colorId)) {
+    for (const same of groupBy(hand, (s) => (familyOf(s) === 'neutral' ? null : s.colorId))) { // two blacks in one hand are fine
       if (same.length > 1) out.push(make('hand-repeat', same, `${countWord(same.length)} ${colorName(same[0]!)} climbs in one stretch (${place})`));
     }
     const size = stretchSize[hand[0]!.wallId];

@@ -95,11 +95,11 @@ Each warning is `{ kind, slotIds, staffIds, text }`. The thresholds are my calls
 
 | Kind | Fires when | Scope |
 |---|---|---|
-| `duplicate` | Two or more climbs share a colour and a grade | One structure, counting the day's slots plus live climbs on walls of that structure that aren't being reset. Covers "front and back of Geo" because both sides are walls of one structure |
-| `same-colour-neighbour` | Two neighbouring climbs have the same colour | Neighbours, below |
+| `duplicate` | Two or more climbs share a colour and a grade (every colour, black included) | One structure, counting the day's slots plus live climbs on walls of that structure that aren't being reset. Covers "front and back of Geo" because both sides are walls of one structure |
+| `same-colour-neighbour` | Two neighbouring climbs have the same colour. A neutral colour (black) is an exception: two blacks side by side are fine | Neighbours, below |
 | `family-neighbour` | Two neighbours are both warm or both cool | Neighbours. Neutral is exempt |
 | `clash-neighbour` | Two neighbours are a pair in `setter_color_clashes` | Neighbours |
-| `hand-repeat` | A hand has the same grade twice, or the same colour twice | One stretch |
+| `hand-repeat` | A hand has the same grade twice, or the same colour twice (a neutral colour such as black can repeat) | One stretch |
 | `hand-bunched` | A full stretch spans fewer grades than it has places (for 4 places: V0–V3 spans 3, so it fires; V2/V4/V6/V8 spans 6) | One stretch |
 | `bad-remainder` | After a pick, the pool on that wall has n ≥ 2 graded slots left and they span fewer grades than min(n, the wall's stretch size): V0–V3 (4 slots, span 3) fires, V0 and V4 doesn't, eight slots V0–V5 doesn't. Text: "What's left on Comp Wall 13 is only V0–V3" | One wall's pool; shown to the picker before they confirm |
 | `style-cluster` | 3+ climbs of one grade share a holds or movement tag | The setting day. Terrain tags don't count: the wall decides those |
