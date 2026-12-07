@@ -17,3 +17,4 @@ export * from './wallNames';
 export * from './setterChecks';
 export * from './setterTargets';
 export * from './setterColorNames';
+export * from './setterRopes';
