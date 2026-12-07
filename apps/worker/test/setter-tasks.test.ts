@@ -241,7 +241,7 @@ describe('calendar', () => {
       [shift(t, 8), [pieceName('sst', 'The Arch')]], // 20 days up on 4 weeks
     ]);
     expect(days[0]).toMatchObject({ sets: [], off: [], tasks: 0, conflicts: [] });
-    expect(days.map((d: { dueWalls: unknown }) => d.dueWalls)).toEqual([[{ id: 'w2', name: pieceName('sst', 'Cave') }], [{ id: 'w1', name: pieceName('sst', 'The Arch') }]]); // the same walls, with ids
+    expect(days.map((d: { dueWalls: unknown }) => d.dueWalls)).toEqual([[{ id: 'w2', name: pieceName('sst', 'Cave'), ageDays: 70, rotationWeeks: 8 }], [{ id: 'w1', name: pieceName('sst', 'The Arch'), ageDays: 20, rotationWeeks: 4 }]]); // the same walls, with ids, age and rotation
     const later = await (await cal(`?from=${shift(t, 1)}&to=${shift(t, 20)}`)).json();
     expect(later.days.map((d: { day: string; due: string[] }) => [d.day, d.due])).toEqual([[shift(t, 8), [pieceName('sst', 'The Arch')]]]);
   });

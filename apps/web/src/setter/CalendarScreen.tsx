@@ -117,7 +117,7 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed, todayDay }: {
                 <Link to="/setter/$gym/wall/$wall" params={{ gym: g.slug, wall: w.id }} className="underline underline-offset-2">
                   {w.name}
                 </Link>
-                <AgeChip ageDays={null} rotationWeeks={0} where="calendar" />
+                <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} where="calendar" />
               </span>
             ))}
           </p>

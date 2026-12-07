@@ -10,6 +10,14 @@ import { wallOf } from './wall';
 
 export const dueRoutes = new Hono<{ Bindings: Env }>();
 
+/** Whole local days from the day a set went up to `today` (both in the gym's zone); null when nothing is up. */
+export const ageOf = (setDate: number | null, timeZone: string, today: string): number | null => (setDate == null ? null : daysBetween(localDay(setDate, timeZone), today));
+
+/** The gym's rotation for walls with none of their own (8 when the gym has no row yet). */
+export async function gymStaleWeeks(db: D1Database, gymId: string): Promise<number> {
+  return (await db.prepare('SELECT stale_weeks FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ stale_weeks: number }>())?.stale_weeks ?? 8;
+}
+
 /** A wall's stretch size when it has none of its own. */
 export const DEFAULT_STRETCH = 4;
 
@@ -73,7 +81,7 @@ dueRoutes.get('/gyms/:slug/due', async (c) => {
 
   const walls = results.map((w) => {
     const { rotationWeeks } = w;
-    const ageDays = w.set_date == null ? null : daysBetween(localDay(w.set_date, gym.timezone), today);
+    const ageDays = ageOf(w.set_date, gym.timezone, today);
     return {
       id: w.id,
       name: w.name,

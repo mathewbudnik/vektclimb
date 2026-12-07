@@ -5,7 +5,7 @@ import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { localDay } from './assignment';
 import { DAY_MS, dayMs, dayRange, shiftDay } from './days';
-import { wallsWithRotation } from './due';
+import { ageOf, wallsWithRotation } from './due';
 
 export const taskRoutes = new Hono<{ Bindings: Env }>();
 
@@ -225,7 +225,7 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
     if (shown >= from && shown <= to) {
       const name = pieceName(gym.slug as GymSlug, w.name);
       dayOf(shown).due.push(name);
-      dayOf(shown).dueWalls.push({ id: w.id, name });
+      dayOf(shown).dueWalls.push({ id: w.id, name, ageDays: ageOf(w.set_date, gym.timezone, today), rotationWeeks: w.rotationWeeks });
     }
   }
 

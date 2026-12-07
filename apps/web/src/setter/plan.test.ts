@@ -13,6 +13,8 @@ const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
   set: null,
   otherPending: null,
   live: [],
+  ageDays: null,
+  rotationWeeks: 8,
   ...over,
 });
 const colour = (id: string, name: string): SetterColor => ({ id, name, hex: '#000', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'neutral' });

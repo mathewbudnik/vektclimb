@@ -159,6 +159,8 @@ export const SetterWallSchema = z.object({
   current: SetterSetSchema.nullable(),
   pending: SetterSetSchema.nullable(),
   past: z.array(z.object({ id: z.string(), name: z.string(), setDate: z.number() })),
+  ageDays: z.number().nullable(), // whole days since the current set went up, in the gym's zone; null when nothing is up
+  rotationWeeks: z.number(), // the wall's own rotation, else the gym's; 0 means none
   rev: z.string(), // a stamp of the current and pending sets (and which set is shown); GET /walls/:id?rev=<this> answers 204 while it holds
 });
 export type SetterWall = z.infer<typeof SetterWallSchema>;
@@ -265,6 +267,8 @@ export const SetterDaySchema = z.object({
       set: z.object({ id: z.string(), status: z.enum(['pending', 'current']), climbs: z.array(SetterClimbSchema) }).nullable(), // this date's set
       otherPending: z.object({ setDate: z.number(), climbs: z.array(SetterClimbSchema) }).nullable(), // a pending set on another date: saving moves it to this day
       live: z.array(z.object({ id: z.string(), colorId: z.string().nullable(), grade: z.number().nullable() })), // current climbs, not stripped
+      ageDays: z.number().nullable(), // whole days since the wall's current set went up, in the gym's zone; null when nothing is up
+      rotationWeeks: z.number(), // the wall's own rotation, else the gym's; 0 means none
     }),
   ), // every wall of the gym, wall order
   colors: z.array(SetterColorSchema),
@@ -333,7 +337,7 @@ export const SetterCalendarSchema = z.object({
       off: z.array(z.string()), // staff ids
       tasks: z.number(), // open tasks due that day
       due: z.array(z.string()), // shown names of walls whose current set reaches its rotation that day (an overdue wall shows on today)
-      dueWalls: z.array(z.object({ id: z.string(), name: z.string() })), // the same walls as `due`, in the same order, with their ids
+      dueWalls: z.array(z.object({ id: z.string(), name: z.string(), ageDays: z.number().nullable(), rotationWeeks: z.number() })), // the same walls as `due`, in the same order, with their ids, age (today) and rotation
       conflicts: z.array(z.string()), // plain sentences: "Jared is off but holds 4 slots"
     }),
   ), // only days that have something

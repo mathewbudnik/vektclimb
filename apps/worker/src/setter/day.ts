@@ -7,7 +7,7 @@ import { body, fail, gymOf, requireStaff, type GymRef } from './access';
 import { localDay } from './assignment';
 import { listClashes, listColors } from './colors';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
-import { gymWallSettings } from './due';
+import { ageOf, gymStaleWeeks, gymWallSettings } from './due';
 import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
 import { listStaff } from './staff';
 import { gymTargets, stampOf } from './targets';
@@ -56,6 +56,8 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     .all<StretchRow>();
   const [colors, clashes, staff] = await Promise.all([listColors(db, gym.id), listClashes(db, gym.id), listStaff(db, gym.id)]);
   const settings = await gymWallSettings(db, gym.id);
+  const staleWeeks = await gymStaleWeeks(db, gym.id);
+  const today = localDay(Date.now(), gym.timezone);
   const wallSets = walls.map((w) => settings.get(w.id)!);
   const stretchSizes = wallSets.map((s) => s.stretchSize);
   const targets = await gymTargets(db, gym.id);
@@ -84,6 +86,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   const heldBy = new Set<string>();
   const setFacts: (string | null)[][] = []; // which set is on this date and which is elsewhere, per wall, with name, notes and status: a move or rename changes no climb
   const liveSeen: (string | number | null)[][] = []; // live climbs on walls with nothing on this date: the duplicate check reads their colour and grade
+  const ages: (number | null)[][] = []; // age and rotation per wall: they change with the calendar, not a write, so they are in the rev
   const day: SetterDay['walls'] = walls.map((w, i) => {
     const own = sets.filter((s) => s.wall_id === w.id);
     const set = own.find((s) => s.status === 'pending' && onDate(s)) ?? own.find((s) => s.status === 'current' && onDate(s)) ?? null;
@@ -112,6 +115,9 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     const shown = Math.max(Math.ceil(slotCount / stretchSizes[i]!), ...setStretches.map((r) => r.n + 1));
     const liveClimbs = current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [];
     if (!set) liveSeen.push(...liveClimbs.map((c) => [c.id, c.colorId, c.grade]));
+    const ageDays = ageOf(current?.set_date ?? null, gym.timezone, today);
+    const rotationWeeks = wallSets[i]!.rotationWeeks ?? staleWeeks;
+    ages.push([ageDays, rotationWeeks]);
     return {
       id: w.id,
       name: pieceName(slug, w.name),
@@ -123,6 +129,8 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       set: set ? { id: set.id, status: set.status, climbs: setClimbs.map(toClimb) } : null,
       otherPending: other ? { setDate: other.set_date, climbs: climbs.filter((c) => c.set_id === other.id && c.stripped_at == null).map(toClimb) } : null,
       live: liveClimbs,
+      ageDays,
+      rotationWeeks,
     };
   });
 
@@ -135,7 +143,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen, setFacts])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen, setFacts, ages])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
