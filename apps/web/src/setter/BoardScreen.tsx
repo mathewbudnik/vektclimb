@@ -11,23 +11,16 @@ import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { SpreadChart } from './SpreadChart';
 
 const longDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 
-/** Bars for the day's climbs per grade, V0 up to the highest planned. */
-function MiniSpread({ day }: { day: SetterDay }) {
-  const counts = new Map<number, number>();
-  for (const w of day.walls) for (const c of w.set?.climbs ?? []) if (!c.stripped && c.grade !== null) counts.set(c.grade, (counts.get(c.grade) ?? 0) + 1);
-  const top = Math.max(0, ...counts.keys());
-  const max = Math.max(1, ...counts.values());
-  return (
-    <div className="flex h-8 items-end gap-0.5" role="img" aria-label={`Climbs per grade: ${[...counts].sort((a, b) => a[0] - b[0]).map(([g, n]) => `V${g} ${n}`).join(', ') || 'none'}`}>
-      {Array.from({ length: top + 1 }, (_, g) => (
-        <div key={g} className="w-2 rounded-t bg-fg" style={{ height: counts.get(g) ? `${Math.max(3, Math.round(((counts.get(g) ?? 0) / max) * 32))}px` : '2px', opacity: counts.get(g) ? 1 : 0.2 }} />
-      ))}
-    </div>
-  );
-}
+/** The day's planned climbs per grade, for the header chart. */
+const spreadOf = (day: SetterDay): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const w of day.walls) for (const c of w.set?.climbs ?? []) if (!c.stripped) counts[c.grade === null ? 'none' : String(c.grade)] = (counts[c.grade === null ? 'none' : String(c.grade)] ?? 0) + 1;
+  return counts;
+};
 
 function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
   const qc = useQueryClient();
@@ -88,7 +81,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             </span>
           </div>
           <div className="flex items-end justify-between gap-3">
-            <MiniSpread day={day} />
+            <div className="min-w-0 flex-1"><SpreadChart planned={spreadOf(day)} compact /></div>
             <span className="text-[15px] tabular-nums text-fg-muted">pool {poolLeft} left</span>
           </div>
         </header>

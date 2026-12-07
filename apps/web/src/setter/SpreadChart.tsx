@@ -1,0 +1,29 @@
+// The climbs-per-grade chart: one bar per grade V0 to V10 (more when a higher grade is planned), then no grade, with the
+// count on top of each bar and its grade underneath. `expected` draws a tick where a target says the bar should reach.
+
+type Props = {
+  planned: Record<string, number>;
+  expected?: Record<string, number> | null;
+  /** A shorter chart, for a header. */
+  compact?: boolean;
+};
+
+export function SpreadChart({ planned, expected = null, compact = false }: Props) {
+  const top = Math.max(10, ...Object.keys(planned).filter((k) => k !== 'none').map(Number));
+  const keys = [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...(planned.none ? ['none'] : [])];
+  const max = Math.max(1, ...Object.values(planned), ...Object.values(expected ?? {}));
+  const room = compact ? 44 : 72;
+  const px = (n: number) => Math.round((n / max) * room);
+  return (
+    <div className={`flex items-end gap-1 ${compact ? 'h-[88px]' : 'h-32'}`} role="img" aria-label={`Climbs per grade: ${keys.filter((k) => planned[k]).map((k) => `${k === 'none' ? 'no grade' : `V${k}`} ${planned[k]}`).join(', ') || 'none yet'}`}>
+      {keys.map((k) => (
+        <div key={k} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+          <span className="text-[12px] font-semibold tabular-nums">{planned[k] ?? ''}</span>
+          <div className={`w-full rounded-t ${planned[k] ? 'bg-fg' : 'bg-hair'}`} style={{ height: planned[k] ? `${Math.max(6, px(planned[k] ?? 0))}px` : '2px' }} />
+          {expected?.[k] ? <div className="absolute inset-x-0 h-0.5 bg-ink-vermilion-text" style={{ bottom: `${px(expected[k] ?? 0) + 18}px` }} aria-hidden="true" /> : null}
+          <span className="text-[11px] text-fg-muted">{k === 'none' ? 'V?' : `V${k}`}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

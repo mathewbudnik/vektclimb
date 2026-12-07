@@ -10,6 +10,7 @@ import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
+import { SpreadChart } from './SpreadChart';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const input = 'min-h-11 rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
@@ -17,24 +18,6 @@ const shortDay = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { week
 const TONE: Record<DueTone, string> = { over: 'font-semibold text-ink-vermilion-text', soon: 'font-semibold', ok: 'text-fg-muted', none: 'text-fg-muted' };
 
 type DayWall = SetterDay['walls'][number];
-
-/** One bar per grade V0 to V10 (more when a higher grade is planned), then no grade, with the count on each bar. */
-function SpreadChart({ counts }: { counts: Record<string, number> }) {
-  const top = Math.max(10, ...Object.keys(counts).filter((k) => k !== 'none').map(Number));
-  const keys = [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...(counts.none ? ['none'] : [])];
-  const max = Math.max(1, ...Object.values(counts));
-  return (
-    <div className="flex h-32 items-end gap-1" role="img" aria-label={`Climbs per grade: ${keys.filter((k) => counts[k]).map((k) => `${k === 'none' ? 'no grade' : `V${k}`} ${counts[k]}`).join(', ') || 'none yet'}`}>
-      {keys.map((k) => (
-        <div key={k} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-          <span className="text-[12px] font-semibold tabular-nums">{counts[k] ?? ''}</span>
-          <div className={`w-full rounded-t ${counts[k] ? 'bg-fg' : 'bg-hair'}`} style={{ height: counts[k] ? `${Math.max(6, Math.round(((counts[k] ?? 0) / max) * 72))}px` : '2px' }} />
-          <span className="text-[11px] text-fg-muted">{k === 'none' ? 'V?' : k}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: SetterDue; date: string }) {
   const navigate = useNavigate();
@@ -149,7 +132,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
               <span className="font-semibold tabular-nums">{nClimbs(total)}</span>
               <span className="text-fg-muted"> on {pickedIds.length} {pickedIds.length === 1 ? 'wall' : 'walls'}</span>
             </p>
-            <SpreadChart counts={spread(plan)} />
+            <SpreadChart planned={spread(plan)} />
             {warnings.length === 0 ? (
               <p className="text-[15px] text-fg-muted">No warnings.</p>
             ) : (
