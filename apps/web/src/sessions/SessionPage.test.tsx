@@ -55,8 +55,8 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
   piecesTaken: ['w15', 'g20'],
   pieceNames: ['Comp Wall 15', 'Geo 20'],
   climbs: [
-    { ascentId: 'a1', at: START, grade: 'V5', hold: 'Purple', holdHex: '#7F0F7E', wall: 'Comp Wall 15', flash: true, scored: true, reason: null },
-    { ascentId: 'a2', at: START + 60_000, grade: 'V4', hold: 'Red', holdHex: null, wall: 'Geo 20', flash: false, scored: true, reason: null },
+    { ascentId: 'a1', climbId: 'c1', clipId: null, at: START, grade: 'V5', hold: 'Purple', holdHex: '#7F0F7E', wall: 'Comp Wall 15', flash: true, scored: true, reason: null },
+    { ascentId: 'a2', climbId: 'c2', clipId: null, at: START + 60_000, grade: 'V4', hold: 'Red', holdHex: null, wall: 'Geo 20', flash: false, scored: true, reason: null },
   ],
   reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 4 }, mine: ['RESPECT'] },
   comments: [comment(), comment({ id: 'c2', author: person({ userId: 'u-me', name: 'Boodnik' }), body: 'Taking Geo 20 back tomorrow.', own: true })],
@@ -123,7 +123,7 @@ describe('SessionView', () => {
   it('shows your unscored sends with their reason', () => {
     const climbs = [
       ...detail().climbs,
-      { ascentId: 'a3', at: START, grade: 'V3', hold: 'Blue', holdHex: null, wall: 'Arch 2', flash: false, scored: false, reason: 'outside_hours' as const },
+      { ascentId: 'a3', climbId: 'c3', clipId: null, at: START, grade: 'V3', hold: 'Blue', holdHex: null, wall: 'Arch 2', flash: false, scored: false, reason: 'outside_hours' as const },
     ];
     const t = text(render(detail({ own: true, climbs })));
     expect(t).toContain('3 climbs');

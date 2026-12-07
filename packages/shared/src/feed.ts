@@ -241,6 +241,9 @@ export const SessionDetailSchema = z.object({
   climbs: z.array(
     z.object({
       ascentId: z.string(),
+      climbId: z.string(),
+      /** The session climber's beta clip on this climb, if the viewer may watch it. */
+      clipId: z.string().nullable(),
       at: z.number(),
       grade: z.string(),
       hold: z.string(),
