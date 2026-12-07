@@ -172,6 +172,8 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const { results: gymWalls } = await db.prepare('SELECT id, name FROM walls WHERE gym_id = ?').bind(gym.id).all<WallRow>();
   const wallById = new Map(gymWalls.map((w) => [w.id, w]));
   if (plan.walls.some((w) => !wallById.has(w.wallId))) return fail(c, 404, 'wall_not_found');
+  // A plan made from an older read of the day would undo what happened since: refuse it whole.
+  if (plan.rev !== undefined && plan.rev !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
 
   const { results: pending } = await db
     .prepare("SELECT id, wall_id, set_date FROM setter_sets WHERE gym_id = ? AND status = 'pending'")
@@ -195,7 +197,15 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const planned = new Set(plan.walls.map((w) => w.wallId));
   const noon = noonOn(date, gym.timezone);
   // A slot someone takes between the read and this batch is left alone: the guard is the claim itself.
-  const del = (ids: string[]) => ids.map((id) => db.prepare('DELETE FROM setter_climbs WHERE id = ? AND claimed_by IS NULL').bind(id));
+  const del = (setId: string, ids: string[]) =>
+    ids.map((id) => db.prepare(`DELETE FROM setter_climbs WHERE id = ? AND claimed_by IS NULL AND ${stillPending}`).bind(id, setId));
+  // round 1's climbInserts, but each insert lands only while the set is still pending
+  const addTo = (setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[]) => {
+    const insert = db.prepare(
+      `INSERT INTO setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 1, ?, ? WHERE ${stillPending}`,
+    );
+    return rows.map((r, i) => insert.bind(crypto.randomUUID(), setId, wallId, r.colorId, r.grade, at + i, at + i, setId));
+  };
 
   for (const w of plan.walls) {
     const wall = wallById.get(w.wallId)!;
@@ -215,7 +225,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       );
       continue;
     }
-    if (localDay(existing.set_date, gym.timezone) !== date) statements.push(db.prepare('UPDATE setter_sets SET set_date = ? WHERE id = ?').bind(noon, existing.id));
+    if (localDay(existing.set_date, gym.timezone) !== date) statements.push(db.prepare("UPDATE setter_sets SET set_date = ? WHERE id = ? AND status = 'pending'").bind(noon, existing.id));
     const mine = slots.filter((s) => s.set_id === existing.id && s.color_id != null); // newest first; slots with no colour are in no distribution
     const have = new Map<string, Slot[]>();
     for (const s of mine) have.set(keyOf(s.color_id, s.grade), [...(have.get(keyOf(s.color_id, s.grade)) ?? []), s]);
@@ -229,11 +239,11 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       } else if (n < rows.length) {
         const free = rows.filter((s) => !isTaken(s));
         const drop = rows.length - n;
-        if (free.length >= drop) statements.push(...del(free.slice(0, drop).map((s) => s.id)));
+        if (free.length >= drop) statements.push(...del(existing.id, free.slice(0, drop).map((s) => s.id)));
         else holders.push(...holdersOf(rows.filter(isTaken)));
       }
     }
-    if (adds.length) statements.push(...climbInserts(db, existing.id, wall.id, adds, at).statements);
+    if (adds.length) statements.push(...addTo(existing.id, wall.id, adds));
   }
 
   for (const p of pending) {
@@ -246,10 +256,10 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       // count: a stripped or deleted one keeps claimed_by as a record, and those rows go with the set whoever had them.
       const noClaims = 'NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ? AND claimed_by IS NOT NULL AND deleted_at IS NULL AND stripped_at IS NULL)';
       statements.push(
-        db.prepare(`DELETE FROM setter_stretches WHERE set_id = ? AND ${noClaims}`).bind(p.id, p.id),
+        db.prepare(`DELETE FROM setter_stretches WHERE set_id = ? AND ${noClaims} AND ${stillPending}`).bind(p.id, p.id, p.id),
         db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND (deleted_at IS NOT NULL OR stripped_at IS NOT NULL) AND ${stillPending}`).bind(p.id, p.id),
-        db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND ${noClaims}`).bind(p.id, p.id),
-        db.prepare('DELETE FROM setter_sets WHERE id = ? AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)').bind(p.id, p.id),
+        db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND ${noClaims} AND ${stillPending}`).bind(p.id, p.id, p.id),
+        db.prepare("DELETE FROM setter_sets WHERE id = ? AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)").bind(p.id, p.id),
       );
     }
   }

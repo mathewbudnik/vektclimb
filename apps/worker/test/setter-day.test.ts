@@ -298,6 +298,40 @@ describe('a slot taken between the read and the write', () => {
     expect(d.walls[0].set.climbs[1].claimedBy).toBe(pat);
   });
 
+  it('a set published in between is never edited, moved or deleted by the save', async () => {
+    await put([A({ '5': 2 }), B({ '3': 1 })]);
+    const later = Date.UTC(2026, 10, 25, 18);
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('z1', 'sst', 'Slab', '[]', '{}', 2)`);
+    const moved = await (await f.call('POST', '/api/setter/walls/z1/sets', { name: 'Later', setDate: later, distribution: [{ colorId: blue, counts: { '2': 1 } }], setNow: false }, cookie)).json();
+    const setOf = (wall: string) => (f.db.prepare(`select id from setter_sets where wall_id = ? and status = 'pending'`).get(wall) as { id: string }).id;
+    const [s1, s2] = [setOf('w1'), setOf('w2')];
+    const count = (setId: string) => (f.db.prepare('select count(*) as n from setter_climbs where set_id = ?').get(setId) as { n: number }).n;
+    const batch = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (statements: D1PreparedStatement[]) => {
+      f.db.exec(`update setter_sets set status = 'current' where id in ('${s1}', '${s2}', '${moved.id}')`);
+      return batch(statements);
+    }) as typeof f.env.DB.batch;
+    // w1 lowers (a delete), z1 moves here and raises (a move and an insert), w2 is dropped (the set's deletes)
+    expect((await put([A({ '5': 1 }), { wallId: 'z1', distribution: [{ colorId: blue, counts: { '2': 3 } }] }])).status).toBe(200);
+    expect([count(s1), count(s2), count(moved.id)]).toEqual([2, 1, 1]);
+    expect((f.db.prepare('select set_date from setter_sets where id = ?').get(moved.id) as { set_date: number }).set_date).toBe(later);
+    expect(f.db.prepare('select count(*) as n from setter_sets where id = ?').get(s2)).toEqual({ n: 1 });
+  });
+
+  it('a save made from an old rev is refused and writes nothing; the current rev saves', async () => {
+    await put([A({ '5': 1 })]);
+    const { rev } = await get();
+    await put([A({ '5': 2 })]); // someone else's save
+    const before = rowsOf('w1');
+    const res = await f.call('PUT', `/api/setter/gyms/sst/day/${DATE}`, { rev, walls: [A({ '5': 3 })] }, cookie);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'stale' });
+    expect(rowsOf('w1')).toEqual(before);
+    const now = (await get()).rev;
+    expect((await f.call('PUT', `/api/setter/gyms/sst/day/${DATE}`, { rev: now, walls: [A({ '5': 3 })] }, cookie)).status).toBe(200);
+    expect(rowsOf('w1')).toHaveLength(3);
+  });
+
   it('a pending set made for a wall meanwhile answers pending_exists and nothing is written', async () => {
     await put([A({ '5': 1 })]);
     const before = rowsOf('w1');
