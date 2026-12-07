@@ -28,6 +28,7 @@ import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
+import { shortDate } from './territoryCopy';
 import { climberHex, individualInks, readableInk, type MapView, type Viewer } from './print';
 import { joinTake, takeStatus } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
@@ -71,6 +72,8 @@ type Props = {
   /** No connection: the one-line notice that sits above the sheet's content. */
   notice?: React.ReactNode;
   wall: GymWall;
+  /** The gym's IANA zone: the set date reads in it. */
+  timeZone?: string;
   climbs: GymClimb[];
   layer: LayerStateDTO | undefined;
   /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
@@ -214,7 +217,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, timeZone, climbs, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
@@ -268,6 +271,7 @@ export function WallSheet({ notice, wall, climbs, layer, area, sideName, bountie
       <SheetContent
         key={wall.id}
         wall={wall}
+        timeZone={timeZone}
         climbs={climbs}
         layer={layer}
         area={area}
@@ -356,6 +360,7 @@ const nextMark = (state: ChipState, tried: boolean): ChipState => (tried && stat
 
 function SheetContent({
   wall,
+  timeZone,
   climbs,
   layer,
   area,
@@ -670,7 +675,7 @@ function SheetContent({
             const looks = `${c.grade} ${holdName(c.holdColor)}`.trim();
             const name = twin ? `${looks} #${twin}` : looks;
             const scoutLine = scoutRowLabel(c.scout, c.grade);
-            const setLine = wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date';
+            const setLine = wall.setStartedAt ? `Set ${shortDate(wall.setStartedAt, timeZone)}` : 'No set date';
             const bounty = climbBounty(c.id);
             const fa = faOpen(wall, c);
             return (

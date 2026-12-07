@@ -212,6 +212,10 @@ export function contestedLine(
 export const dayOfMonth = (ms: number, timeZone?: string): number =>
   Number(new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: zoneOr(timeZone) }).format(ms));
 
+/** A short date ("6 Dec") in the gym's zone, so a set that goes up on a Houston evening doesn't read as the next day. */
+export const shortDate = (ms: number, timeZone?: string): string =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: zoneOr(timeZone) }).format(ms);
+
 /** Nothing is held: no area and not the gym. */
 export const everythingOpen = (t: Territory): boolean => t.gym.holder === null && t.areas.every((a) => a.holder === null);
 
