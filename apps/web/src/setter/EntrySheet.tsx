@@ -16,6 +16,8 @@ import { Sheet } from './Sheet';
 import { StyleChips } from './StyleChips';
 import { Swatch } from './Swatch';
 import { WallView3D } from './WallView3D';
+import { RouteFields } from './ropes/RouteFields';
+import { CameraButton } from './media/CameraButton';
 
 type Props = { slug: string; climbId: string; onClose: () => void };
 type Problem = 'stale' | 'not_yours' | 'failed' | null;
@@ -124,6 +126,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
       <button type="button" className={pill} onClick={requestClose}>
         {editable ? 'Cancel' : 'Close'}
       </button>
+      <CameraButton slug={slug} climb={c} readOnly={!editable} />
       {editable && (
         <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={() => void done()}>
           Done
@@ -158,6 +161,8 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
       {editable && <p className="text-[13px] text-fg-muted">{pin ? 'Tap the wall or the floor to move the spot.' : 'Tap the wall or the floor where it starts.'}</p>}
 
       <StyleChips value={tags} onChange={setTags} disabled={!editable} />
+
+      <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={!editable} onSaved={() => void refresh()} />
 
       {editable && (
         <>

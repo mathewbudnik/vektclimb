@@ -19,6 +19,12 @@ import { TagSheet } from './TagSheet';
 import { Swatch } from './Swatch';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
+import { WallHeaderActions } from './admin/WallHeaderActions';
+import { WallSelectionActions } from './admin/WallSelectionActions';
+import { WallRopeControls } from './ropes/WallRopeControls';
+import { SetPhotos } from './media/SetPhotos';
+import { RowThumb } from './media/RowThumb';
+import { AgeChip } from './age/AgeChip';
 
 type Sort = 'grade' | 'colour' | 'status';
 
@@ -229,9 +235,13 @@ export function WallScreen() {
                 </button>
               )}
               <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
+              <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
+              {kind === 'current' && <AgeChip ageDays={null} rotationWeeks={g.staleWeeks} where="wall" />}
             </div>
           </div>
           {shown?.notes && <p className="px-4 pb-3 text-[15px] text-fg-muted lg:px-0">{shown.notes}</p>}
+          <WallRopeControls slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
+          <SetPhotos slug={slug} wall={w} set={shown} role={g.role} />
           {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
 
           {g.runByVekt && !selecting && (
@@ -315,6 +325,7 @@ export function WallScreen() {
               <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy || picked.length === 0} onClick={() => remove(picked)}>
                 Delete
               </button>
+              {picked.length > 0 && <WallSelectionActions slug={slug} role={g.role} wall={w} set={shown} selectedIds={picked} clearSelection={() => setPicked([])} refresh={() => void refresh()} />}
               <button type="button" className="min-h-11 px-3 text-[15px] font-semibold text-fg-muted" onClick={() => { setSelecting(false); setPicked([]); }}>
                 Cancel
               </button>
@@ -344,6 +355,7 @@ export function WallScreen() {
             {rows.map((c) => {
               const row = (
                 <>
+                  <RowThumb slug={slug} climb={c} />
                   <Swatch color={colors.get(c.colorId ?? '')} />
                   <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                   <span className="truncate text-[15px] text-fg-muted">

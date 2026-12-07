@@ -7,6 +7,7 @@ import { call, myStaffId, useCalendar, useRefreshSetter, useSetterDue, useSetter
 import { dayLabel, dueText, monthGrid, monthOf, shiftMonth } from './calendar';
 import { nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
+import { AgeChip } from './age/AgeChip';
 
 type CalDay = SetterCalendar['days'][number];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -116,6 +117,7 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed, todayDay }: {
                 <Link to="/setter/$gym/wall/$wall" params={{ gym: g.slug, wall: w.id }} className="underline underline-offset-2">
                   {w.name}
                 </Link>
+                <AgeChip ageDays={null} rotationWeeks={0} where="calendar" />
               </span>
             ))}
           </p>

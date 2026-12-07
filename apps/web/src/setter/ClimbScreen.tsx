@@ -12,6 +12,8 @@ import { Note, SetterShell, primary } from './SetterShell';
 import { StyleChips } from './StyleChips';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
+import { RouteFields } from './ropes/RouteFields';
+import { ClimbMedia } from './media/ClimbMedia';
 
 export function ClimbScreen() {
   const { gym: slug, climb: climbId } = useParams({ strict: false }) as { gym: string; climb: string };
@@ -157,6 +159,7 @@ export function ClimbScreen() {
               <input className={input} type="date" value={toDay(edit.dateSet)} onChange={(e) => set('dateSet', fromDay(e.target.value))} />
             </Field>
           </div>
+          <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={c.stripped} onSaved={() => void refresh()} />
 
           <fieldset className="flex flex-col gap-2">
             <legend className="pb-1 text-[15px] font-semibold">Setters</legend>
@@ -195,6 +198,7 @@ export function ClimbScreen() {
           <Field label="Notes">
             <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={edit.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />
           </Field>
+          <ClimbMedia slug={slug} climb={c} readOnly={c.stripped} />
         </div>
       </div>
     </SetterShell>

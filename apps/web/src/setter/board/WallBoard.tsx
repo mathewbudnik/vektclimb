@@ -12,6 +12,7 @@ import { Sheet } from '../Sheet';
 import { joinNames } from '../wallList';
 import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
+import { AgeChip } from '../age/AgeChip';
 
 export type BoardActions = {
   claim: (wall: DayWall, n: number) => Promise<unknown>;
@@ -130,6 +131,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
             {wall.name}
           </Link>
           <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
+          <AgeChip ageDays={null} rotationWeeks={0} where="board" />
         </h2>
         <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
         <div className="flex flex-wrap gap-2">
@@ -148,6 +150,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="underline underline-offset-4">
             {wall.name}
           </Link>
+          <AgeChip ageDays={null} rotationWeeks={0} where="board" />
         </h2>
         <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-fg-muted underline underline-offset-2">
           Publish…
