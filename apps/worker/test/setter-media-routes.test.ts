@@ -244,6 +244,16 @@ describe('setter media', () => {
     expect(f.r2.size).toBe(1);
   });
 
+  it('a planned climb or set with media can still be hard-deleted (clearing a day plan does that)', async () => {
+    const res = await f.call('POST', '/api/setter/walls/w2/sets', { name: 'Reset', setDate: NOW, distribution: [{ colorId: colorIdOf(), counts: { '3': 1 } }], setNow: false }, cookie);
+    const p = await res.json();
+    await photo(p.climbs[0].id);
+    expect((await put(`/api/setter/sets/${p.id}/media`, cookie, { type: 'image/jpeg' })).status).toBe(201);
+    f.db.prepare('delete from setter_climbs where set_id = ?').run(p.id);
+    f.db.prepare('delete from setter_sets where id = ?').run(p.id);
+    expect(f.db.prepare('select count(*) as n from setter_sets where id = ?').get(p.id)).toEqual({ n: 0 });
+  });
+
   it('the sweep lists strays both ways for an admin and deletes nothing', async () => {
     const [c] = await currentClimbs();
     const item = await photo(c!.id);

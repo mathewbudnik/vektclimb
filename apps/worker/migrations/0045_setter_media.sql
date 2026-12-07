@@ -2,8 +2,8 @@
 CREATE TABLE `setter_media` (
 	`id` text PRIMARY KEY NOT NULL,
 	`gym_id` text NOT NULL REFERENCES `gyms`(`id`),
-	`climb_id` text REFERENCES `setter_climbs`(`id`),
-	`set_id` text REFERENCES `setter_sets`(`id`),
+	`climb_id` text, -- no foreign key: clearing a day plan hard-deletes planned climbs and sets, and a media row must not block that
+	`set_id` text,
 	`kind` text NOT NULL CHECK (`kind` IN ('climb_photo', 'climb_video', 'set_photo')),
 	`key` text NOT NULL,
 	`content_type` text NOT NULL,

@@ -17,13 +17,13 @@
 ## Steps
 
 1. Migration `0045_setter_media.sql`; shared `setterMedia.ts`.
-2. Worker `setter/media.ts`: status, upload (climb, set), lists (climb, set), delete, signed file with Range, sweep; `deleteClimbMedia` called from `strip.ts` and `sets.ts`. Tests in `test/setter-media-*.test.ts` on the in-memory R2.
+2. Worker `setter/media.ts`: status, upload (climb, set), lists (climb, set), delete, signed file with Range, sweep; `dropDeletedClimbMedia` called from `strip.ts` and `sets.ts`. Tests in `test/setter-media-*.test.ts` on the in-memory R2.
 3. Web: `apiMedia.ts`, `media/downscale.ts`, `Thumb.tsx`, `CameraButton.tsx`, `ClimbMedia.tsx`, `SetPhotos.tsx`, `RowThumb.tsx`; seams test updated.
 4. Local stack with `wrangler.local.jsonc` (gitignored) binding `SETTER_MEDIA` to local R2; click through at 390 px, desktop, dark; then without the binding. Screenshots in `docs/screenshots/setter-r3/media/`.
 
 ## Going live (the owner's, when they choose to pay for R2)
 
-Enable R2 in the dashboard; `npx wrangler r2 bucket create vektclimb-assets` if beta video hasn't; uncomment the `SETTER_MEDIA` line in `wrangler.jsonc`; remote migration 0045; `npm run deploy` from the repo root.
+Enable R2 in the dashboard; `npx wrangler r2 bucket create vektclimb-assets` if beta video hasn't; add the commented `SETTER_MEDIA` entry to `r2_buckets` in `wrangler.jsonc`; remote migration 0045; `npm run deploy` from the repo root.
 
 ## Result (2026-12-07)
 
@@ -34,5 +34,5 @@ Built on `claude/setter-r3-media-2d159e` (the app's name for the plan's `claude/
 - **Found and fixed in the check:** the status answer was cached for five minutes (beta's header), so removing the binding left photo buttons that answered 503. Status is now `no-store` on both sides, and a `media_off` answer turns the controls off.
 - **Not checked:** a real phone. The file chooser was driven from a script (desktop Chrome's chooser stands in for the camera). The camera opening straight from the button and a HEIC photo need the owner's iPhone. HEIC decodes only in Safari; elsewhere it uploads as is.
 - **The row thumbnail slot** sits inside the row's three-column grid. The thumbnail goes into an implicit column in front (`grid-column: span 1 / 1`), so `WallScreen.tsx` didn't need editing. Moving the slot out of the grid in a later pass of that file would be cleaner.
-- **Not covered by clean-up:** `day.ts` hard-deletes untouched planned climbs and sets when a day plan is cleared. That file isn't this track's, so media on such climbs stays until the sweep reports it.
+- **Not covered by clean-up:** `day.ts` hard-deletes untouched planned climbs and sets when a day plan is cleared. That file isn't this track's, so their media rows and objects stay until the sweep reports them. `setter_media` has no foreign key to climbs or sets, so that delete is never blocked (tested).
 - **STATUS.md** isn't updated here (shared file; the session that merges round 3 adds the row).
