@@ -27,6 +27,22 @@ export const totalOf = (counts: Counts) => Object.values(counts).reduce((sum, ro
 /** A wall's starting counts: its set on this date, else the pending set that saving moves here, else the climbs up now. */
 export const prefillOf = (w: SetterDay['walls'][number]): Counts => countsOf(w.set?.climbs ?? w.otherPending?.climbs ?? w.live);
 
+/**
+ * What Save sends, and what it takes away. A picked wall with nothing in it is left out, like an unticked one, so a
+ * pending set on this date is removed. A wall whose set on this date is already current is never sent.
+ */
+export function planPayload(day: SetterDay, counts: Record<string, Counts>): { plan: Record<string, Distribution>; removed: string[] } {
+  const plan: Record<string, Distribution> = {};
+  const removed: string[] = [];
+  for (const w of day.walls) {
+    if (w.set?.status === 'current') continue;
+    const mine = counts[w.id];
+    if (mine && totalOf(mine) > 0) plan[w.id] = toDistribution(mine);
+    else if (w.set?.status === 'pending') removed.push(w.id);
+  }
+  return { plan, removed };
+}
+
 /** The day as check slots: a planned wall gives one slot per planned climb, every other wall its climbs as they are. */
 export function planSlots(day: SetterDay, plan: Record<string, Distribution>): CheckSlot[] {
   return day.walls.flatMap((w): CheckSlot[] => {
@@ -52,15 +68,16 @@ const isTaken = (c: { status: number; setterIds: string[] }) => c.status > 1 || 
 
 /**
  * Taken slots the plan would lower, one sentence each, mirroring what the save refuses: a wall's pending set on this
- * date loses more of a colour and grade than it has free slots, or the wall is left out of the plan.
+ * date loses more of a colour and grade than it has free slots, or the wall is left out of the plan. A set on another date counts when its wall is planned.
  */
 export function lowerBlocked(day: SetterDay, plan: Record<string, Distribution>): string[] {
   const colourName = new Map(day.colors.map((c) => [c.id, c.name.toLowerCase()]));
   const staffName = new Map(day.staff.map((s) => [s.id, s.name]));
   const out: string[] = [];
   for (const w of day.walls) {
-    const set = w.set;
-    if (set?.status !== 'pending') continue;
+    // The pending set Save would edit: this date's, or (for a planned wall) the one on another date that Save moves here.
+    const set = w.set?.status === 'pending' ? w.set : plan[w.id] ? w.otherPending : null;
+    if (!set) continue;
     const want: Counts = Object.fromEntries((plan[w.id] ?? []).map((d) => [d.colorId, d.counts]));
     const groups = new Map<string, typeof set.climbs>();
     for (const c of set.climbs.filter((x) => !x.stripped)) groups.set(`${c.colorId}|${c.grade}`, [...(groups.get(`${c.colorId}|${c.grade}`) ?? []), c]);

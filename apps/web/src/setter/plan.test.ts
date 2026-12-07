@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SetterDay } from '@vekt/shared';
-import { countsOf, lowerBlocked, prefillOf, planSlots, spread, toDistribution } from './plan';
+import type { SetterClimb, SetterDay } from '@vekt/shared';
+import { countsOf, lowerBlocked, planPayload, prefillOf, planSlots, spread, toDistribution } from './plan';
 
 type DayWall = SetterDay['walls'][number];
 const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
@@ -12,9 +12,9 @@ const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
   otherPending: null,
   live: [],
   ...over,
-});
+}) as DayWall;
 const colour = (id: string, name: string) => ({ id, name, hex: '#000', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'neutral' as const });
-const day = (walls: DayWall[]): SetterDay => ({
+const day = (walls: DayWall[]) => ({
   date: '2026-12-10',
   rev: 0,
   walls,
@@ -22,11 +22,11 @@ const day = (walls: DayWall[]): SetterDay => ({
   clashes: [],
   staff: [{ id: 'j', email: 'j@x.test', name: 'Jared', role: 'setter', joined: true }],
   warnings: [],
-});
+}) as unknown as SetterDay;
 const climb = (id: string, colorId: string, grade: number | null, over: Record<string, unknown> = {}) => ({
   id, setId: 's', wallId: 'a', colorId, grade, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null,
   gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, ...over,
-});
+}) as unknown as SetterClimb;
 
 describe('planSlots', () => {
   const d = day([
@@ -99,4 +99,33 @@ describe('lowerBlocked', () => {
   it('is quiet when only free slots go', () => {
     expect(lowerBlocked(d, { a: [{ colorId: 'o', counts: { '5': 1 } }] })).toEqual([]);
   });
+});
+
+describe('planPayload', () => {
+  const pending = (id: string) => wall({ id, set: { id: `s${id}`, status: 'pending', climbs: [climb('1', 'o', 5)] } });
+  const d = day([pending('a'), pending('b'), wall({ id: 'c', set: { id: 'sc', status: 'current', climbs: [climb('2', 'o', 4)] } }), wall({ id: 'e' })]);
+  it('sends the walls with climbs in them', () => {
+    expect(planPayload(d, { a: { o: { '5': 2 } }, e: { g: { '3': 1 } } }).plan).toEqual({ a: [{ colorId: 'o', counts: { '5': 2 } }], e: [{ colorId: 'g', counts: { '3': 1 } }] });
+  });
+  it('leaves out a cleared wall and removes its pending set, same as unticking', () => {
+    const cleared = planPayload(d, { a: { o: { '5': 0 } }, b: { o: { '5': 1 } } });
+    expect(cleared.plan).toEqual({ b: [{ colorId: 'o', counts: { '5': 1 } }] });
+    expect(cleared.removed).toEqual(['a']);
+    expect(planPayload(d, {}).removed).toEqual(['a', 'b']);
+  });
+  it('never sends a wall whose set today is already current, and never removes it', () => {
+    const r = planPayload(d, { c: { o: { '4': 1 } } });
+    expect(r.plan).toEqual({});
+    expect(r.removed).not.toContain('c');
+  });
+  it('does not list an empty new wall as removed', () => expect(planPayload(d, { e: {} }).removed).toEqual(['a', 'b']));
+});
+
+describe('lowerBlocked through a pending set on another date', () => {
+  const other = { setDate: 1, climbs: [climb('1', 'o', 5, { setterIds: ['j'] })] };
+  const d = day([wall({ id: 'a', otherPending: other })]);
+  it('names the climb when the planned wall lowers it', () => {
+    expect(lowerBlocked(d, { a: [{ colorId: 'g', counts: { '2': 1 } }] })).toEqual(['Jared already took an orange V5 on Comp Wall a.']);
+  });
+  it('is quiet when the wall is not planned, since Save leaves that set alone', () => expect(lowerBlocked(d, {})).toEqual([]));
 });

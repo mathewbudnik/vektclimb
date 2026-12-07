@@ -8,7 +8,7 @@ import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSet
 import { CountGrid } from './CountGrid';
 import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
-import { lowerBlocked, prefillOf, planSlots, spread, toDistribution, totalOf, type Counts } from './plan';
+import { lowerBlocked, planPayload, planSlots, prefillOf, spread, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
 
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -41,6 +41,8 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
   const refresh = useRefreshSetter();
   // Walls already planned for this date start picked, filled from their pending set.
   const [counts, setCounts] = useState<Record<string, Counts>>(() => Object.fromEntries(day.walls.filter((w) => w.set?.status === 'pending').map((w) => [w.id, prefillOf(w)])));
+  const [initial] = useState(counts);
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +51,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
   const order = [...due.walls.map((w) => w.id), ...day.walls.map((w) => w.id).filter((id) => !dueOf.has(id))];
   const pickedIds = order.filter((id) => counts[id]);
 
-  const plan = useMemo(() => Object.fromEntries(Object.entries(counts).map(([id, c]) => [id, toDistribution(c)])), [counts]);
+  const { plan, removed } = useMemo(() => planPayload(day, counts), [day, counts]);
   const slots = useMemo(() => planSlots(day, plan), [day, plan]);
   const warnings = useMemo(
     () =>
@@ -63,7 +65,9 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
     [slots, day],
   );
   const wallOfSlot = new Map(slots.map((s) => [s.id, s.wallId]));
-  const total = Object.values(counts).reduce((sum, c) => sum + totalOf(c), 0);
+  const total = Object.values(plan).reduce((sum, dist) => sum + dist.reduce((a, d) => a + Object.values(d.counts).reduce((x, y) => x + y, 0), 0), 0);
+  const dirty = JSON.stringify(counts) !== JSON.stringify(initial);
+  const removedNames = removed.map((id) => dayWall.get(id)!.name);
 
   const toggle = (w: DayWall) => {
     const { [w.id]: was, ...rest } = counts;
@@ -74,9 +78,9 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
     document.getElementById(`plan-wall-${wallId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // A picked wall with nothing in it and nothing saved for this date isn't worth an empty pending set.
-  const payload = pickedIds.filter((id) => totalOf(counts[id]!) > 0 || dayWall.get(id)?.set).map((wallId) => ({ wallId, distribution: plan[wallId]! }));
-  const hadPending = day.walls.some((w) => w.set?.status === 'pending');
+  const payload = Object.entries(plan).map(([wallId, distribution]) => ({ wallId, distribution }));
+
+  const goTo = (to: string) => void navigate({ to: '/setter/$gym/plan', params: { gym: g.slug }, search: { date: to }, replace: true });
 
   const save = async () => {
     setBusy(true);
@@ -100,8 +104,18 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
       <div className="flex flex-col gap-6 px-4 py-5 lg:max-w-[980px] lg:px-8">
         <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-60">
           Date
-          <input className={input} type="date" value={date} onChange={(e) => e.target.value && void navigate({ to: '/setter/$gym/plan', params: { gym: g.slug }, search: { date: e.target.value }, replace: true })} />
+          <input className={input} type="date" value={date} onChange={(e) => e.target.value && (dirty ? setLeaveTo(e.target.value) : goTo(e.target.value))} />
         </label>
+
+        {leaveTo && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-hair p-3" role="alert">
+            <p className="text-[15px] font-semibold">Leave this day? Your changes aren’t saved.</p>
+            <div className="ml-auto flex gap-2">
+              <button type="button" className={pill} onClick={() => setLeaveTo(null)}>Stay</button>
+              <button type="button" className={pill} onClick={() => goTo(leaveTo)}>Leave</button>
+            </div>
+          </div>
+        )}
 
         <section aria-label="Walls">
           <p className="mb-2 text-[15px] font-semibold">Walls being reset</p>
@@ -109,15 +123,17 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
             {order.map((id) => {
               const w = dayWall.get(id);
               if (!w) return null;
+              const live = w.set?.status === 'current';
               const d = dueOf.get(id);
-              const label = d ? dueLabel(d) : null;
+              const label = live ? { text: 'Live today', tone: 'none' as DueTone } : d ? dueLabel(d) : null;
               return (
                 <li key={id}>
-                  <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2">
-                    <input type="checkbox" className="size-5 shrink-0 accent-indigo" checked={!!counts[id]} onChange={() => toggle(w)} />
+                  <label className={`flex min-h-12 items-center gap-3 py-2 ${live ? '' : 'cursor-pointer'}`}>
+                    {live ? <span className="size-5 shrink-0" aria-hidden="true" /> : <input type="checkbox" className="size-5 shrink-0 accent-fg" checked={!!counts[id]} onChange={() => toggle(w)} />}
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-semibold">{w.name}</span>
                       {w.otherPending && <span className="text-[13px] text-fg-muted">Planned for {shortDay(w.otherPending.setDate)}: saving moves it to this day</span>}
+                      {removed.includes(id) && <span className="text-[13px] font-semibold text-ink-vermilion-text">Saving removes its plan for this day</span>}
                     </span>
                     {label && <span className={`shrink-0 text-[14px] ${TONE[label.tone]}`}>{label.text}</span>}
                   </label>
@@ -170,9 +186,10 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
       </div>
 
       <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-hair bg-bg px-4 py-3 lg:px-8">
+        {removedNames.length > 0 && <p className="w-full text-[15px]">Removes the plan for {removedNames.join(' and ')}</p>}
         {error && <p className="w-full text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
         <p className="text-[15px] font-semibold tabular-nums">{nClimbs(total)}</p>
-        <button type="button" className={`${primary} ml-auto`} disabled={busy || (payload.length === 0 && !hadPending)} onClick={save}>
+        <button type="button" className={`${primary} ml-auto`} disabled={busy || (payload.length === 0 && removed.length === 0)} onClick={save}>
           Save plan
         </button>
       </div>
