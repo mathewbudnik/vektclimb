@@ -59,7 +59,7 @@ reportRoutes.get('/gyms/:slug/reports/setters', async (c) => {
     .prepare(
       `SELECT sc.id, sc.set_id, sc.grade, sc.setter_ids_json, sc.tags_json, sc.gem, sc.date_set, ss.set_date
        FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
-       WHERE ss.gym_id = ? AND sc.deleted_at IS NULL AND coalesce(sc.date_set, ss.set_date) BETWEEN ? AND ?`,
+       WHERE ss.gym_id = ? AND ss.status IN ('current', 'past') AND sc.deleted_at IS NULL AND coalesce(sc.date_set, ss.set_date) BETWEEN ? AND ?`,
     )
     .bind(gym.id, lo, hi)
     .all<SetterRow>();
@@ -111,19 +111,19 @@ type LiveRow = {
  * The gym's live climbs with whatever VEKT knows about them. A climb with a setter_climbs row takes its colour, grade and
  * setters from it; one without (a gym still on Plastic) keeps its own grade and hold colour.
  */
-async function liveClimbs(db: D1Database, gymId: string): Promise<LiveRow[]> {
+async function liveClimbs(db: D1Database, gymId: string, now = Date.now()): Promise<LiveRow[]> {
   const { results } = await db
     .prepare(
       `SELECT c.id, w.id AS wall_id, w.name AS wall_name, c.grade_numeric, c.hold_color, c.set_at, s.started_at, c.style_tags_json, c.consensus_grade,
               sc.color_id AS sc_color_id, sc.grade AS sc_grade, sc.setter_ids_json AS sc_setters, sc.id AS linked,
-              (SELECT count(DISTINCT a.user_id) FROM ascents a WHERE a.climb_id = c.id) AS sends,
+              (SELECT count(DISTINCT a.user_id) FROM ascents a WHERE a.climb_id = c.id AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)) AS sends,
               (SELECT coalesce(sum(t.tries), 0) FROM climb_tries t WHERE t.climb_id = c.id) AS tries
        FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
-       LEFT JOIN setter_climbs sc ON sc.live_climb_id = c.id AND sc.deleted_at IS NULL
+       LEFT JOIN setter_climbs sc ON sc.id = (SELECT x.id FROM setter_climbs x WHERE x.live_climb_id = c.id AND x.deleted_at IS NULL ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
        WHERE w.gym_id = ? AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL
        ORDER BY w.display_order, w.name, c.spatial_index`,
     )
-    .bind(gymId)
+    .bind(now, gymId)
     .all<LiveRow>();
   return results;
 }
@@ -185,6 +185,7 @@ reportRoutes.get('/gyms/:slug/reports/climbs', async (c) => {
       const known = r.linked && r.sc_color_id ? colors.get(r.sc_color_id) : undefined;
       const grade = gradeOf(r);
       const consensus = r.consensus_grade;
+      // Climbers' consensus was settled against the grade the live climb carried, so stiffness is measured from that.
       return {
         id: r.id,
         wallName: pieceName(gym.slug as GymSlug, r.wall_name),
@@ -192,7 +193,7 @@ reportRoutes.get('/gyms/:slug/reports/climbs', async (c) => {
         hex: (known?.hex ?? r.hold_color).toLowerCase(),
         grade,
         consensus,
-        stiffness: grade != null && consensus != null ? consensus - grade : null,
+        stiffness: r.grade_numeric != null && consensus != null ? consensus - r.grade_numeric : null,
         sends: r.sends,
         tries: r.tries,
         ageDays: Math.max(0, daysBetween(localDay(r.set_at ?? r.started_at, gym.timezone), today)),

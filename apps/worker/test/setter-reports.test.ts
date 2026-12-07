@@ -41,9 +41,9 @@ const liveClimb = (id: string, o: LC) =>
     )
     .run(id, o.set, ++seq, o.grade === undefined ? 3 : o.grade, o.hex ?? '#ff0000', o.setAt === undefined ? Date.now() - 10 * DAY_MS : o.setAt, JSON.stringify(o.tags ?? []), o.removed ? 1 : null, o.consensus ?? null);
 const player = (id: string) => f.db.exec(`insert into players (id, display_name, birth_year) values ('${id}', '${id}', 1990)`);
-const send = (user: string, climb: string, set = 'ls1', wall = 'w1') =>
-  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
-    values ('a${++seq}', 'ca${seq}', '${user}', '${climb}', '${set}', '${wall}', 'sst', 'vekt', 'CORE', 1, 1, 'verified', 1)`);
+const send = (user: string, climb: string, over: { counts?: number; hold?: number | null } = {}, set = 'ls1', wall = 'w1') =>
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until)
+    values ('a${++seq}', 'ca${seq}', '${user}', '${climb}', '${set}', '${wall}', 'sst', 'vekt', 'CORE', 1, 1, 'verified', ${over.counts ?? 1}, ${over.hold ?? 'null'})`);
 const tries = (user: string, climb: string, day: string, n: number) =>
   f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${user}', '${climb}', 'sst', '${day}', ${n}, 1)`);
 const runByVekt = () => f.db.exec("insert into setter_gyms (gym_id, run_by_vekt) values ('sst', 1)");
@@ -137,6 +137,16 @@ describe('setters report', () => {
       expect(await res.json()).toMatchObject({ error: 'invalid' });
     }
     expect((await get(`setters?from=${shift(t, -365)}&to=${t}`)).status).toBe(200);
+  });
+
+  it('counts climbs of current and past sets, not of a pending set', async () => {
+    staff('ana', 'Ana');
+    const d = today();
+    setterSet('s1', d, 'w1', 'pending');
+    setterSet('s2', d, 'w2', 'current');
+    setterClimb({ set: 's1', setters: ['ana'] });
+    setterClimb({ set: 's2', setters: ['ana'], wall: 'w2' });
+    expect((await json('setters')).total).toBe(1);
   });
 
   it('works without setter data (a gym not run in VEKT)', async () => {
@@ -240,6 +250,61 @@ describe('climbs report', () => {
     setterClimb({ set: 's1', grade: 7, color: 'red', live: 'v', setters: ['ana', 'bo'] });
     c = (await json('climbs')).climbs.find((x: { id: string }) => x.id === 'v');
     expect(c).toMatchObject({ colorName: 'Red', hex: '#ff0000', grade: 7, setters: ['Ana', 'Bo'], ageDays: 20 });
+  });
+
+  it('counts only sends that count and are not held', async () => {
+    liveSet('ls1');
+    liveClimb('c', { set: 'ls1' });
+    ['p1', 'p2', 'p3', 'p4'].forEach(player);
+    send('p1', 'c');
+    send('p2', 'c', { counts: 0 });
+    send('p3', 'c', { hold: Date.now() + DAY_MS });
+    send('p4', 'c', { hold: Date.now() - DAY_MS });
+    expect((await json('climbs')).climbs[0].sends).toBe(2);
+  });
+
+  it('measures stiffness from the live grade while showing the setter grade', async () => {
+    runByVekt();
+    liveSet('ls1');
+    setterSet('s1', today(), 'w1', 'current');
+    liveClimb('v', { set: 'ls1', grade: 4, consensus: 6 });
+    setterClimb({ set: 's1', grade: 5, live: 'v' });
+    expect((await json('climbs')).climbs[0]).toMatchObject({ grade: 5, consensus: 6, stiffness: 2 });
+  });
+
+  it('lists a climb once even when two setter rows point at it', async () => {
+    runByVekt();
+    staff('ana', 'Ana');
+    staff('bo', 'Bo');
+    liveSet('ls1');
+    setterSet('s1', today(), 'w1', 'current');
+    liveClimb('v', { set: 'ls1', grade: 4 });
+    setterClimb({ set: 's1', grade: 4, live: 'v', setters: ['ana'] });
+    f.db.exec("update setter_climbs set created_at = 1");
+    setterClimb({ set: 's1', grade: 4, live: 'v', setters: ['bo'] });
+    f.db.exec("update setter_climbs set created_at = 5 where setter_ids_json = '[\"bo\"]'");
+    const r = await json('climbs');
+    expect(r.climbs).toHaveLength(1);
+    expect(r.climbs[0].setters).toEqual(['Bo']);
+    expect((await json('spread')).total).toBe(1);
+  });
+});
+
+describe('another gym', () => {
+  it('never shows up in any report', async () => {
+    f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values ('other', 'other', 'Other', 'America/Chicago', 0, 0, '{}', '{}')`);
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('ow', 'other', 'Far wall', '[]', '{}', 0)`);
+    f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('stranger', 'other', 's@o.test', 'Stranger', 'setter', 0)`);
+    f.db.prepare('insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values (?, ?, ?, ?, ?, ?, 0)').run('os', 'other', 'ow', 'os', Date.now(), 'current');
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ols', 'ow', 'turf', ${Date.now()})`);
+    liveClimb('oc', { set: 'ols' });
+    f.db.prepare("insert into setter_climbs (id, set_id, wall_id, setter_ids_json, grade, live_climb_id, created_at, updated_at) values ('osc', 'os', 'ow', '[\"stranger\"]', 3, 'oc', 0, 0)").run();
+    player('p1');
+    send('p1', 'oc', {}, 'ols', 'ow');
+    tries('p1', 'oc', today(), 5);
+    expect(await json('setters')).toMatchObject({ total: 0, setters: [] });
+    expect(await json('spread')).toMatchObject({ total: 0, walls: [] });
+    expect((await json('climbs')).climbs).toEqual([]);
   });
 });
 
