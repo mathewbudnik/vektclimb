@@ -9,10 +9,9 @@ import { dayLabel, dayOfMs } from './calendar';
 import { CountGrid } from './CountGrid';
 import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
-import { lowerBlocked, newlyPlanned, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
+import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
-import { readable } from './tags';
 import { expectedOf, targetsFor } from './targets';
 
 const input = 'min-h-11 rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
@@ -84,7 +83,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
         const named = lowerBlocked(day, plan);
         setError({ text: `${named.length ? named.join(' ') : `${(e as SetterError).holders.join(' and ') || 'Someone'} already took a climb you lowered.`} Lower it after they release it.` });
       } else if (code === 'stale') setError({ text: 'The plan changed while you were editing. Reload to see it, then make your change again.', reload: true });
-      else if (code === 'pending_exists') setError({ text: `Someone just planned ${newlyPlanned(day, plan)}. Reload to see it.`, reload: true });
+      else if (code === 'pending_exists') setError({ text: `Someone just planned ${(e as SetterError).wall ?? 'one of these walls'}. Reload to see it.`, reload: true });
       else if (code === 'not_run_by_vekt') setError({ text: 'This gym’s climbs still come from Plastic.' });
       else setError({ text: 'That didn’t save. Try again.' });
       setBusy(false);
@@ -155,7 +154,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
                 {warnings.map((w) => (
                   <li key={`${w.kind}|${w.slotIds.join(',')}`}>
                     <button type="button" onClick={() => scrollTo(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text">
-                      {readable(w.text)}
+                      {w.text}
                     </button>
                   </li>
                 ))}

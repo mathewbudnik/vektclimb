@@ -9,7 +9,6 @@ import { firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './b
 import { EntrySheet } from '../EntrySheet';
 import { StyleChips } from '../StyleChips';
 import { Sheet } from '../Sheet';
-import { readable } from '../tags';
 import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 
@@ -206,7 +205,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           }}
         />
       )}
-      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groups.next, ...groups.hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => readable(w.text))} busy={busy} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
+      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groups.next, ...groups.hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
       {finishing && <EntrySheet slug={slug} climbId={finishing} onClose={() => setFinishing(null)} />}
       {assigning !== null && (
         <Sheet label="Assign a stretch" onClose={() => setAssigning(null)}>

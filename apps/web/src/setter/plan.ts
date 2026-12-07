@@ -101,9 +101,3 @@ export function lowerBlocked(day: SetterDay, plan: Record<string, Distribution>)
   }
   return out;
 }
-
-/** The walls a save would give a new pending set (no set on this date and none to move here), for "Someone just planned …". */
-export function newlyPlanned(day: SetterDay, plan: Record<string, Distribution>): string {
-  const names = day.walls.filter((w) => plan[w.id] && !w.set && !w.otherPending).map((w) => w.name);
-  return names.length ? names.join(' or ') : 'one of these walls';
-}

@@ -60,7 +60,6 @@ export const topStyles = (styles: Record<string, number>): [string, number][] =>
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 3);
 
-/** A report row's paint for its swatch: the gym's colour by id (else by name), which carries a two-tone hold's second colour; else the row's own name and hex; undefined for no colour. */
-export const paintOf = (colors: SetterColor[], row: { colorId?: string | null; name: string | null; hex: string | null }): Pick<SetterColor, 'name' | 'hex' | 'hex2'> | undefined =>
-  colors.find((k) => (row.colorId ? k.id === row.colorId : k.name.toLowerCase() === row.name?.toLowerCase())) ??
-  (row.name && row.hex ? { name: row.name, hex: row.hex, hex2: null } : undefined);
+/** A report row's paint for its swatch: the gym's colour by id; else the row's own name, hex and second hex (a retired or unlinked colour); undefined for no colour. */
+export const paintOf = (colors: SetterColor[], row: { colorId: string | null; name: string | null; hex: string | null; hex2?: string | null }): Pick<SetterColor, 'name' | 'hex' | 'hex2'> | undefined =>
+  colors.find((k) => k.id === row.colorId) ?? (row.name && row.hex ? { name: row.name, hex: row.hex, hex2: row.hex2 ?? null } : undefined);

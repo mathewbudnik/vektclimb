@@ -13,7 +13,6 @@ import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
-import { readable } from './tags';
 import { expectedOf, targetsFor } from './targets';
 
 /** The day's planned climbs per grade, for the header chart. */
@@ -45,7 +44,7 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
           {items.map((w) => (
             <li key={`${w.kind}|${w.slotIds.join(',')}`}>
               <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
-                {readable(w.text)}
+                {w.text}
               </button>
             </li>
           ))}
@@ -87,7 +86,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       else if (code === 'climb_not_found') say('That climb was taken off the plan.');
       else if (code === 'not_pending') say('That wall is already live.');
       else if (code === 'not_your_stretch') say('That stretch isn’t yours.');
-      else if (code === 'not_yours') say('That climb isn’t yours.');
+      else if (code === 'not_yours') say(`That climb is ${(e as SetterError).holder ?? 'someone else'}’s.`);
       else if (code !== 'use_move') say('That didn’t go through. Try again.');
       if (e instanceof SetterError) await qc.invalidateQueries({ queryKey: key }); // someone changed it first: show how it stands
       return code;

@@ -17,7 +17,7 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
   const sets = info?.sets.length ?? 0;
   const off = info?.off.length ?? 0;
   const tasks = info?.tasks ?? 0;
-  const due = info?.due.length ?? 0;
+  const due = info?.dueWalls.length ?? 0;
   const said = [
     sets > 0 && `${sets} ${sets === 1 ? 'wall' : 'walls'} being set`,
     due > 0 && `${due} ${due === 1 ? 'wall' : 'walls'} due`,
@@ -106,24 +106,17 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed, todayDay }: {
             ))}
           </ul>
         )}
-        {(info?.due.length ?? 0) > 0 && (
+        {(info?.dueWalls.length ?? 0) > 0 && (
           <p className="text-[15px]">
             <span className="font-semibold">Due: </span>
-            {info!.due.map((name, i) => {
-              const wall = g.walls.find((w) => wallLabel(g.slug, w.name) === name);
-              return (
-                <span key={name}>
-                  {i > 0 && ', '}
-                  {wall ? (
-                    <Link to="/setter/$gym/wall/$wall" params={{ gym: g.slug, wall: wall.id }} className="underline underline-offset-2">
-                      {name}
-                    </Link>
-                  ) : (
-                    name
-                  )}
-                </span>
-              );
-            })}
+            {info!.dueWalls.map((w, i) => (
+              <span key={w.id}>
+                {i > 0 && ', '}
+                <Link to="/setter/$gym/wall/$wall" params={{ gym: g.slug, wall: w.id }} className="underline underline-offset-2">
+                  {w.name}
+                </Link>
+              </span>
+            ))}
           </p>
         )}
         {sets.length > 0 ? (

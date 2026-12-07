@@ -218,7 +218,7 @@ function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimb; colors: S
       </th>
       <td className={cell}>
         <span className="flex items-center gap-2">
-          <Swatch color={paintOf(colors, { name: c.colorName, hex: c.hex })} />
+          <Swatch color={paintOf(colors, { colorId: c.colorId, name: c.colorName, hex: c.hex, hex2: c.hex2 })} />
           <span>{c.colorName ?? 'No colour'}</span>
           <span className="font-semibold">{gradeLabel(c.grade)}</span>
         </span>

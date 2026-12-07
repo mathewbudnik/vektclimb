@@ -40,9 +40,12 @@ export function setEditBody(set: Pick<SetterSet, 'name' | 'notes' | 'status'>, d
 export const setEditMessage = (e: unknown): string =>
   e instanceof SetterError && e.code === 'not_pending' ? 'That set is already up; its date can’t change.' : 'That didn’t save. Try again.';
 
+/** "This one is Zachary's." for a 403 not_yours that names the holder; null for any other error. */
+export const notYoursLine = (e: unknown): string | null =>
+  e instanceof SetterError && e.code === 'not_yours' ? (e.holder ? `This one is ${e.holder}’s.` : 'This one is someone else’s.') : null;
+
 /** The line after a refused status change. `stale` also means the list has been re-read. */
 export const statusMessage = (e: unknown): string => {
   if (e instanceof SetterError && e.code === 'stale') return 'Someone else changed this climb. Here’s the latest.';
-  if (e instanceof SetterError && e.code === 'not_yours') return e.holder ? `This one is ${e.holder}’s.` : 'This one is someone else’s.';
-  return 'That didn’t save. Try again.';
+  return notYoursLine(e) ?? 'That didn’t save. Try again.';
 };

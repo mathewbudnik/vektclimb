@@ -7,7 +7,6 @@ import { gradeLabel } from '../grades';
 import { Sheet } from '../Sheet';
 import { Swatch } from '../Swatch';
 import { StyleChips } from '../StyleChips';
-import { readable } from '../tags';
 import { poolOf, styleWarnings, wouldWarn, type DayWall } from './board';
 
 type Props = {
@@ -82,7 +81,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, onTak
                     w.length > 0 && (
                       <span className="text-[13px] text-ink-vermilion-text">
                         <span className="font-semibold" aria-hidden="true">! </span>
-                        {readable(w[0]!.text)}
+                        {w[0]!.text}
                         {w.length > 1 && ` and ${w.length - 1} more`}
                       </span>
                     )

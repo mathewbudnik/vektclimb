@@ -10,7 +10,7 @@ import { EntrySheet } from './EntrySheet';
 import { tagNotice } from './entry';
 import { dayOfMs } from './calendar';
 import { tagLabel } from './tags';
-import { listed, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
+import { listed, notYoursLine, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
 import { Field, input, toDay } from './fields';
 import { gradeLabel, nClimbs } from './grades';
@@ -104,7 +104,7 @@ export function WallScreen() {
   const finished = pendingClimbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).length;
   const bulkCount = climbs.filter((c) => (c.colorId && bulk.colorIds.includes(c.colorId)) || c.tags.some((t) => bulk.tags.includes(t))).length;
 
-  const act = async (run: () => Promise<unknown>, failure: (e: unknown) => string | null = () => null) => {
+  const act = async (run: () => Promise<unknown>, failure: (e: unknown) => string | null = notYoursLine) => {
     setBusy(true);
     setError(null);
     try {
