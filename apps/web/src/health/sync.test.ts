@@ -116,6 +116,19 @@ describe('Watch and other apps win (no double workouts)', () => {
     expect(bridge.saveWorkout).not.toHaveBeenCalled();
   });
 
+  it('a failed delete is tried again next run and does not stop new sessions being written', async () => {
+    const prev = 'vekt:u1:sst:2026-12-05';
+    const yesterday = { start: NOW - 28 * HOUR, end: NOW - 26 * HOUR };
+    store.ledger = { ...EMPTY_LEDGER, on: true, since: NOW - 30 * HOUR, written: { [prev]: { ...yesterday, version: 1 } } };
+    bridge.overlappingWorkouts.mockImplementation(async (w) => ((w as { start: number }).start === yesterday.start ? [watch] : []));
+    bridge.deleteWorkout.mockRejectedValueOnce(new Error('nope'));
+    expect(await syncHealth(NOW)).toBe(1);
+    expect(store.ledger?.written[prev]?.skipped).toBeUndefined();
+    await syncHealth(NOW);
+    expect(bridge.deleteWorkout).toHaveBeenCalledTimes(2);
+    expect(store.ledger?.written[prev]?.skipped).toBe('watch');
+  });
+
   it('leaves workouts older than 48 hours alone', async () => {
     const old = 'vekt:u1:sst:2026-12-01';
     store.ledger = { ...EMPTY_LEDGER, on: true, since: NOW - HOUR, written: { [old]: { start: NOW - 60 * HOUR, end: NOW - 49 * HOUR, version: 1 } } };

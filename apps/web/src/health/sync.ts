@@ -29,8 +29,9 @@ async function run(now: number): Promise<number> {
   // A Watch (or other app's) workout that arrived after VEKT wrote its own: the other one wins, VEKT's is deleted.
   for (const [syncId, e] of Object.entries(ledger.written)) {
     if (e.skipped || now - e.end > RETRACT_MS || !(await coveredElsewhere(e))) continue;
-    await deleteWorkout(syncId);
-    await record(syncId, { ...e, skipped: 'watch' });
+    // A failed delete is tried again next run; it must not stop new sessions being written.
+    const deleted = await deleteWorkout(syncId).then(() => true, () => false);
+    if (deleted) await record(syncId, { ...e, skipped: 'watch' });
   }
 
   let written = 0;

@@ -97,7 +97,7 @@ Status: ✅ in place, 🔨 built in this branch, 👤 owner to-do, ⚠️ risk.
 | Minimum functionality (4.2) | 🔨 | Bundled shell, native sign-in sheets, push, haptics, status bar, launch screen, safe areas, offline open |
 | Export compliance | 👤 | `ITSAppUsesNonExemptEncryption = NO` (HTTPS only) in Info.plist 🔨 |
 | Email code sending | 👤 | Cloudflare Email Sending isn't set up live: `magicLink:false` |
-| Apple Health (5.1.3, 2.5.1) | 🔨 + 👤 | Opt-in switch in Settings, workouts written and heart rate read on the phone only; spec `2026-12-06-apple-health-design.md`. 👤 HealthKit capability on the App ID, HealthKit mentioned in the review notes, a privacy policy line |
+| Apple Health (5.1.3, 2.5.1) | 🔨 + 👤 | Opt-in switch in Settings, workouts written, heart rate and climbing workouts read, on the phone only; spec `2026-12-06-apple-health-design.md`. 👤 HealthKit capability on the App ID, HealthKit mentioned in the review notes, a privacy policy line |
 
 ## 7. Store assets
 
@@ -131,8 +131,8 @@ Data linked to the user, none used for tracking:
 2. **App Store Connect:**
    - Create the app record and set privacy policy URL `https://vektclimb.com/privacy` and a support URL.
    - Answer the age rating and App Privacy questions (§8).
-   - Write review notes with the demo login. Say that Apple Health is optional, off by default, turned on in Settings, and that it saves gym sessions as climbing workouts and shows heart rate on the session page.
-   - Privacy policy: add a line that VEKT saves sessions to Apple Health and reads heart rate only when the climber turns it on, and that Health data stays on the phone and is never sent to VEKT or used for ads. It's in `legal/copy.ts`, so it needs a new `TERMS_VERSION`.
+   - Write review notes with the demo login. Say that Apple Health is optional, off by default, turned on in Settings, and that it saves gym sessions as climbing workouts, shows heart rate on the session page, and reads climbing workouts only so a session the Apple Watch already recorded isn't saved twice.
+   - Privacy policy: add a line that VEKT saves sessions to Apple Health and reads heart rate and climbing workouts only when the climber turns it on, and that Health data stays on the phone and is never sent to VEKT or used for ads. It's in `legal/copy.ts`, so it needs a new `TERMS_VERSION`.
 3. **Google Cloud:** an iOS OAuth client for the bundle ID. Put its reversed client ID into `Info.plist`; that ID is not a secret.
 4. **Worker secrets (`wrangler secret put`):**
    - Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_APP_BUNDLE_ID`.

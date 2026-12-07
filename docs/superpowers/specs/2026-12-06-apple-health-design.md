@@ -57,7 +57,7 @@ A VEKT session is derived: one climber, one gym, one gym-local day (`/api/me/ses
 - **Sync id:** `vekt:{userId}:{gym}:{day}`, so two accounts on one phone never replace each other's workouts. `userId` comes from `/api/me`.
 - **Gym name:** from the gym list the app already has, else the slug.
 
-- **Another climbing workout wins (agreed with the Watch session, 2026-12-06):** a climbing workout in Health whose sync id doesn't start with `vekt:` (the VEKT Watch app, Apple's Workout app, any other app) has the real heart rate and energy. Before writing a due session, the sync asks Health for climbing workouts overlapping its window; if one of those exists, VEKT writes nothing and marks the ledger entry `skipped: 'watch'`. On each run it also re-checks its own workouts from the last 48 hours and deletes any that such a workout now overlaps (the Watch workout often syncs after the phone already wrote one).
+- **Another climbing workout wins (agreed with the Watch session, 2026-12-06):** a climbing workout in Health whose sync id doesn't start with `vekt:` (the VEKT Watch app, Apple's Workout app, any other app) has the real heart rate and energy. Before writing a due session, the sync asks Health for climbing workouts overlapping its window; if one of those exists, VEKT writes nothing and marks the ledger entry `skipped: 'watch'`. On each run it also re-checks its own workouts from the last 48 hours and deletes any that such a workout now overlaps (the Watch workout often syncs after the phone already wrote one). The contract with the Watch app: its workouts must never carry a sync id starting with `vekt:`, or the phone would treat them as its own.
 
 Turning it off stops writing. Workouts already in Health stay; the climber can delete them in Health. Nothing about Health is sent to the worker: the switch, the ledger and the status live only on the phone.
 
@@ -111,4 +111,4 @@ Apple Health
 6. After the build that reads workouts, the sheet asks for Workouts read with the new string (`7-healthkit-sheet-workouts-read.png`).
 7. Dedup: a Climbing workout added by hand in Health for 6:42–7:42 PM (standing in for a Watch workout) sat next to VEKT's (`8-dedup-before-two-workouts.png`). On the next foreground VEKT deleted its own workout and the ledger entry became `skipped: "watch"`; Health shows only the hand-added one (`9-dedup-after-vekt-retracted.png`).
 
-Not checked: the version-2 rewrite in real HealthKit (unit-tested only), a real Watch's heart rate and workout, and the denied path on a device.
+Not checked: skip-before-write, where the other workout is already in Health when the session comes due (unit-tested only; the Simulator check covered the retract path), the version-2 rewrite in real HealthKit (unit-tested only), a real Watch's heart rate and workout, and the denied path on a device.
