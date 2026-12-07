@@ -6,15 +6,15 @@ const DAY_MS = 86_400_000;
 export type ProgressRow = { id: string; at: number; climbId: string; flash: boolean; repeat: boolean; grade: number | null; slug: GymSlug; tz: string };
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
-const localDay = (tz: string, ms: number) => {
+export const localDay = (tz: string, ms: number) => {
   let fmt = formatters.get(tz);
   if (!fmt) formatters.set(tz, (fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })));
   return fmt.format(ms);
 };
-const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
-const dayString = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+export const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
+export const dayString = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
 /** Monday on or before the given local day. */
-const mondayOf = (day: string) => {
+export const mondayOf = (day: string) => {
   const n = dayNumber(day);
   return dayString(n - ((new Date(n * DAY_MS).getUTCDay() + 6) % 7));
 };
