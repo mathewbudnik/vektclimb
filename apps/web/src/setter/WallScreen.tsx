@@ -157,7 +157,7 @@ export function WallScreen() {
       (e) => {
         if (!(e instanceof SetterError)) return null;
         if (e.code === 'nothing_finished') return 'Nothing is finished yet.';
-        if (e.code === 'not_yours') return `${e.holders.join(' and ') || 'Others'} still hold unfinished climbs on this wall. Ask them, or publish all.`;
+        if (e.code === 'not_yours') return `${e.holders.join(' and ') || 'Others'} still ${e.holders.length === 1 ? 'holds' : 'hold'} unfinished climbs on this wall. Ask them, or publish all.`;
         return null;
       },
     );
