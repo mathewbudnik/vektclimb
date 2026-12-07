@@ -120,7 +120,7 @@ export const BulkTagSchema = z.object({
   remove: z.array(Tag).max(18).default([]),
 });
 export type BulkTag = z.infer<typeof BulkTagSchema>;
-export type BulkTagResult = { changed: string[]; skipped: { id: string; reason: 'not_yours' | 'not_found' }[] };
+export type BulkTagResult = { changed: string[]; skipped: { id: string; reason: 'not_yours' | 'not_found' | 'stale' }[] };
 
 export const SetterSetSchema = z.object({
   id: z.string(),

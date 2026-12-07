@@ -21,18 +21,18 @@ export async function climbWithGym(db: D1Database, id: string): Promise<(ClimbRo
 
 type TagRow = {
   id: string; gym_id: string; set_status: string; claimed_by: string | null; stripped_at: number | null;
-  tags_json: string; version: number; live_climb_id: string | null; color_id: string | null; grade: number | null; pin_x: number | null; pin_y: number | null;
+  tags_json: string; version: number; live_climb_id: string | null;
 };
 
 // Tag many climbs: one read for all ids, one batch for every change. Climbs that can't be tagged are reported, not an error.
 climbRoutes.post('/climbs/tag', async (c) => {
   const db = c.env.DB;
   const b = await body(c, BulkTagSchema);
+  await sessionEmail(c); // signed out is 401 before anything else is said
   const ids = [...new Set(b.ids)];
   const { results } = await db
     .prepare(
-      `SELECT sc.id, ss.gym_id, ss.status AS set_status, sc.claimed_by, sc.stripped_at, sc.tags_json, sc.version, sc.live_climb_id,
-         sc.color_id, sc.grade, sc.pin_x, sc.pin_y
+      `SELECT sc.id, ss.gym_id, ss.status AS set_status, sc.claimed_by, sc.stripped_at, sc.tags_json, sc.version, sc.live_climb_id
        FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
        WHERE sc.id IN (SELECT value FROM json_each(?)) AND sc.deleted_at IS NULL`,
     )
@@ -42,7 +42,6 @@ climbRoutes.post('/climbs/tag', async (c) => {
   if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
   const result: BulkTagResult = { changed: [], skipped: [] };
   if (gyms.length === 0) {
-    await sessionEmail(c);
     result.skipped = ids.map((id) => ({ id, reason: 'not_found' }));
     return c.json(result);
   }
@@ -50,6 +49,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
   const byId = new Map(results.map((r) => [r.id, r]));
   const now = Date.now();
   const statements: D1PreparedStatement[] = [];
+  const updateAt = new Map<string, number>(); // id -> index of its setter_climbs UPDATE in the batch
   for (const id of ids) {
     const r = byId.get(id);
     // Stripped climbs and climbs in past sets are out of reach.
@@ -66,14 +66,29 @@ climbRoutes.post('/climbs/tag', async (c) => {
     const next = [...kept, ...SETTER_TAGS.filter((t) => b.add.includes(t) && !kept.includes(t))];
     if (next.length === had.length && next.every((t, i) => t === had[i])) continue;
     const tags_json = JSON.stringify(next);
+    updateAt.set(id, statements.length);
     statements.push(
-      db.prepare('UPDATE setter_climbs SET tags_json = ?, version = version + 1, updated_at = ? WHERE id = ?').bind(tags_json, now, id),
+      db.prepare('UPDATE setter_climbs SET tags_json = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(tags_json, now, id, r.version),
     );
-    const mirror = await mirrorStatement(db, { ...r, tags_json }, { id, version: r.version + 1 });
-    if (mirror) statements.push(mirror);
-    result.changed.push(id);
+    // A live climb on the map takes the new tags only if our save is the one now on the setter climb (same version
+    // and same tags), so a save that slipped in between never leaves the map and the setter row disagreeing. Only
+    // the tags move, so no colour lookup is needed.
+    if (r.live_climb_id) {
+      statements.push(
+        db
+          .prepare('UPDATE climbs SET style_tags_json = ? WHERE id = ? AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ? AND tags_json = ?)')
+          .bind(tags_json, r.live_climb_id, id, r.version + 1, tags_json),
+      );
+    }
   }
-  if (statements.length) await db.batch(statements);
+  if (statements.length) {
+    const done = await db.batch(statements);
+    // A climb someone else saved since we read it wasn't touched (and its mirror did nothing): report it.
+    for (const [id, i] of updateAt) {
+      if (done[i]!.meta.changes > 0) result.changed.push(id);
+      else result.skipped.push({ id, reason: 'stale' });
+    }
+  }
   return c.json(result);
 });
 

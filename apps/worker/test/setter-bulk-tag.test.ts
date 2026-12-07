@@ -101,6 +101,34 @@ describe('bulk tagging', () => {
     ]);
   });
 
+  it('skips a climb saved by someone else between the read and the batch, and leaves its live climb alone', async () => {
+    const live = f.db.prepare("select id from setter_climbs where live_climb_id = 'c1'").get() as { id: string };
+    const real = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = ((stmts: D1PreparedStatement[]) => {
+      f.db.prepare("update setter_climbs set tags_json = '[\"holds-jug\"]', version = version + 1 where id = ?").run(live.id);
+      return real(stmts);
+    }) as typeof f.env.DB.batch;
+    const res = await (await tag({ ids: [live.id, slots[0]], add: ['holds-crimp'] })).json();
+    f.env.DB.batch = real;
+    expect(res).toEqual({ changed: [slots[0]], skipped: [{ id: live.id, reason: 'stale' }] });
+    expect(row(live.id)).toMatchObject({ tags_json: '["holds-jug"]', version: 2 });
+    expect(f.db.prepare("select style_tags_json from climbs where id = 'c1'").get()).toEqual({ style_tags_json: '[]' });
+    expect(tags(slots[0]!)).toEqual(['holds-crimp']);
+  });
+
+  it('skips a soft-deleted climb as not_found', async () => {
+    f.db.prepare('update setter_climbs set deleted_at = 1 where id = ?').run(slots[0]);
+    const res = await (await tag({ ids: [slots[0], slots[1]], add: ['holds-crimp'] })).json();
+    expect(res).toEqual({ changed: [slots[1]], skipped: [{ id: slots[0], reason: 'not_found' }] });
+  });
+
+  it('answers a signed-out caller 401 even with ids from two gyms', async () => {
+    addMemorial(f.db);
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('m-set', 'memorial', 'memorial-w1', 'M', 0, 'current', 0)`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, created_at, updated_at) values ('m-climb', 'm-set', 'memorial-w1', 0, 0)`);
+    expect((await f.call('POST', `${API}/climbs/tag`, { ids: [slots[0], 'm-climb'], add: ['holds-crimp'] })).status).toBe(401);
+  });
+
   it('refuses ids from two gyms', async () => {
     addMemorial(f.db);
     f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('m-set', 'memorial', 'memorial-w1', 'M', 0, 'current', 0)`);
