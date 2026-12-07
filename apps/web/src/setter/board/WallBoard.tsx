@@ -103,7 +103,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
   return (
     <section aria-label={wall.name} className="flex flex-col gap-2 py-4">
       <h2 className="px-4 text-[17px] font-semibold lg:px-0">{wall.name}</h2>
-      <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:px-0">
+      <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:flex-wrap lg:overflow-visible lg:px-0">
         {wall.stretches.map((s) => {
           const mine = s.staffId === day.me;
           const holder = s.staffId ? (mine ? 'You' : (day.names[s.staffId] ?? 'Someone')) : 'open';

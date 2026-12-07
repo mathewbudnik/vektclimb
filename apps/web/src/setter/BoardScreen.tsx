@@ -89,7 +89,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           </div>
         </header>
         {error && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
-        <div className={`lg:grid lg:gap-6 ${walls.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+        <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
           {walls.map((w) => (
             <WallBoard key={w.id} day={day} wall={w} slug={slug} admin={admin} busy={busy} highlighted={lit} warned={warned} on={on} />
           ))}
