@@ -4,6 +4,7 @@
 // A player whose purge failed goes to the back of the queue, and a gym's rebuild is owed (gyms.rebuild_due_at,
 // set in the same batch) until one succeeds, so both retry on the next tick.
 import { weekOf } from '@vekt/engine';
+import { deleteClipObjects, extFor } from './beta';
 import type { Env } from './index';
 
 /** Days a deleted account can still be restored by signing back in. */
@@ -16,7 +17,7 @@ type Gym = { id: string; slug: string; timezone: string };
 /** Tables whose rows belong to one player, by `user_id`. */
 const OWN_TABLES = [
   'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'kaya_links',
-  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_tries', 'projects', 'session_privacy',
+  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_tries', 'projects', 'session_privacy', 'beta_clips',
 ] as const;
 
 export async function purgeDeleted(env: Env, now: number): Promise<{ purged: number }> {
@@ -84,6 +85,10 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
   // Cards first: if the batch then fails, the rows are still there to find them again next tick.
   for (const { set_id } of cards.results) await env.BLOBS.delete(`recap/${set_id}/${id}.svg`);
 
+  // Their clips' objects too, in the same way: the rows stay until the batch commits.
+  const { results: clips } = await db.prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ?').bind(id).all<{ id: string; content_type: string }>();
+  for (const clip of clips) await deleteClipObjects(env, clip.id, extFor(clip.content_type));
+
   const q = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
   // Order matters: rows that point at their ascents, banners and FAs go before those do, and players goes last.
   await db.batch([
@@ -99,6 +104,10 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       q(`DELETE FROM ${t} WHERE target_type = 'comment' AND target_id IN (SELECT id FROM session_comments WHERE author_id = ?1 OR owner_id = ?1)`, id),
     ),
     q('DELETE FROM session_comments WHERE author_id = ?1 OR owner_id = ?1', id),
+    // Reports and holds on their clips go before the clips do.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'clip' AND target_id IN (SELECT id FROM beta_clips WHERE user_id = ?1)`, id),
+    ),
     q('DELETE FROM climb_scouts WHERE user_id = ?1 OR ascent_id IN (SELECT id FROM ascents WHERE user_id = ?1)', id),
     // Reports and holds on them or their FAs go with them (their FAs lose the namer next).
     ...['reports', 'moderation_holds'].map((t) =>

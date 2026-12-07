@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BetaCountsSchema, BetaListSchema } from '@vekt/shared';
 import { app } from '../src/index';
+import { sweepBeta } from '../src/beta';
 import { DAY, NOW, fixture, type Fixture } from './sets-fixture';
 
 const ORIGIN = 'http://localhost';
@@ -333,5 +334,94 @@ describe('beta routes', () => {
     const res = await call('GET', `/api/beta/counts?climbs=${[...many, 'c1'].join(',')}`, me.cookie);
     expect(res.status).toBe(400);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('sweep deletes clips 30 days after removal, keeps 29-day ones', async () => {
+    const me = await player('Mat');
+    climb('live');
+    const liveId = await upload(me.cookie, 'live');
+    climb('old', NOW - 30 * DAY);
+    climb('recent', NOW - 29 * DAY);
+    // Clips on climbs removed after they were uploaded: write them directly.
+    const oldId = 'k-old';
+    f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at) values
+      ('${oldId}', '${me.id}', 'old', 'sst', 'send', 1, 1, 'video/mp4', 1, ${NOW}), ('k-recent', '${me.id}', 'recent', 'sst', 'send', 1, 1, 'video/mp4', 0, ${NOW})`);
+    for (const key of [`beta/${oldId}.mp4`, `beta/${oldId}.jpg`, 'beta/k-recent.mp4']) f.r2.set(key, { bytes: new Uint8Array(1), contentType: 'x' });
+    expect(await sweepBeta(f.env, NOW)).toEqual({ swept: 1 });
+    expect(rows().map((r) => (r as { climb_id: string }).climb_id).sort()).toEqual(['live', 'recent']);
+    expect([...f.r2.keys()].some((k) => k.includes(oldId))).toBe(false);
+    expect([...f.r2.keys()].sort()).toEqual(['beta/k-recent.mp4', `beta/${liveId}.mp4`].sort());
+    expect(await sweepBeta(f.env, NOW)).toEqual({ swept: 0 });
+    expect(await sweepBeta(fixture({ beta: false }).env, NOW)).toEqual({ swept: 0 });
+  });
+
+  it('sweep takes at most 50 a run', async () => {
+    const me = await player('Mat');
+    for (let n = 0; n < 52; n++) {
+      climb(`g${n}`, NOW - 31 * DAY);
+      f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+        values ('k${n}', '${me.id}', 'g${n}', 'sst', 'send', 1, 1, 'video/mp4', 0, ${NOW})`);
+    }
+    expect(await sweepBeta(f.env, NOW)).toEqual({ swept: 50 });
+    expect(await sweepBeta(f.env, NOW)).toEqual({ swept: 2 });
+  });
+
+  it('poster: a suspended climber is refused, and a poster for a replaced clip is not left behind', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const id = await upload(me.cookie, 'c1');
+    f.db.exec(`update players set suspended_until = ${NOW + DAY} where id = '${me.id}'`);
+    expect((await putRaw(`/api/beta/clips/${id}/poster`, me.cookie, { type: 'image/jpeg' })).status).toBe(403);
+    expect(f.r2.has(`beta/${id}.jpg`)).toBe(false);
+    f.db.exec(`update players set suspended_until = null where id = '${me.id}'`);
+    // The clip goes between the ownership check and the update: the poster just written is removed again.
+    const realPrepare = f.env.DB.prepare.bind(f.env.DB);
+    let raced = false;
+    (f.env.DB as { prepare: unknown }).prepare = (sql: string) => {
+      if (sql.startsWith('UPDATE beta_clips SET has_poster') && !raced) {
+        raced = true;
+        f.db.exec('delete from beta_clips');
+      }
+      return realPrepare(sql);
+    };
+    const res = await putRaw(`/api/beta/clips/${id}/poster`, me.cookie, { type: 'image/jpeg' });
+    expect(res.status).toBe(404);
+    expect(f.r2.has(`beta/${id}.jpg`)).toBe(false);
+  });
+
+  it('an empty body is 400 empty, for upload and poster', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const empty = new Uint8Array(0);
+    const up = await putRaw('/api/beta/climbs/c1?kind=send', me.cookie, { type: 'video/mp4', bytes: empty });
+    expect(up.status).toBe(400);
+    expect(await up.json()).toEqual({ error: 'empty' });
+    expect(rows()).toEqual([]);
+    expect(f.r2.size).toBe(0);
+    const id = await upload(me.cookie, 'c1');
+    const poster = await putRaw(`/api/beta/clips/${id}/poster`, me.cookie, { type: 'image/jpeg', bytes: empty });
+    expect(poster.status).toBe(400);
+    expect(await poster.json()).toEqual({ error: 'empty' });
+    expect(f.r2.has(`beta/${id}.jpg`)).toBe(false);
+  });
+
+  it('delete is 503 disabled without the bucket and keeps the row', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const id = await upload(me.cookie, 'c1');
+    delete (f.env as { BETA?: unknown }).BETA;
+    const res = await call('DELETE', `/api/beta/clips/${id}`, me.cookie);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'disabled' });
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('media responses carry Content-Security-Policy: sandbox', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    await upload(me.cookie, 'c1');
+    const url = (await list(me.cookie, 'c1')).clips[0]!.videoUrl;
+    expect((await app.request(`${ORIGIN}${url}`, {}, f.env)).headers.get('content-security-policy')).toBe('sandbox');
+    expect((await app.request(`${ORIGIN}${url}`, { headers: { range: 'bytes=0-1' } }, f.env)).headers.get('content-security-policy')).toBe('sandbox');
   });
 });

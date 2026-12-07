@@ -3,9 +3,10 @@
 // tells the reported person: a hold reads exactly like name privacy. A review keeps the reports as history and
 // stamps the hold's reviewed_at: after it, only reporters whose one report on the item is newer count, so the
 // same accounts can't hide it again, and the daily limit still counts every report filed.
-import { AdminResolveSchema, ReportSchema, isCharacterId, type AdminReports, type ReportTarget } from '@vekt/shared';
+import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requireOwner, requirePlayer } from '../auth';
+import { deleteClipObjects, extFor } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { crewChanged } from './crew';
@@ -140,8 +141,21 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     crew: 'SELECT name AS label FROM crews WHERE id = ?',
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
-    clip: "SELECT '' AS label WHERE ? IS NOT NULL", // TODO Task 3: a real label for a clip
+    clip: '', // read below: it needs the hold colour's name
   }[type];
+  if (type === 'clip') {
+    const clip = await db
+      .prepare(
+        `SELECT c.grade_label, c.hold_color, w.name AS wall, p.display_name FROM beta_clips b
+         JOIN climbs c ON c.id = b.climb_id JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN players p ON p.id = b.user_id
+         WHERE b.id = ?`,
+      )
+      .bind(id)
+      .first<{ grade_label: string; hold_color: string | null; wall: string; display_name: string }>();
+    if (!clip) return '';
+    const hold = clip.hold_color ? holdName(clip.hold_color) : '';
+    return `${[clip.grade_label, hold].filter(Boolean).join(' ')} · ${clip.wall} clip by ${clip.display_name}`;
+  }
   return (await db.prepare(sql).bind(id).first<{ label: string | null }>())?.label ?? '';
 }
 
@@ -204,6 +218,11 @@ adminReportRoutes.post('/resolve', async (c) => {
   const q = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
 
   const stmts: D1PreparedStatement[] = [];
+  // A removed clip's objects go after the row does; read what they're called first.
+  const clipGone =
+    action !== 'keep' && targetType === 'clip'
+      ? await db.prepare('SELECT content_type FROM beta_clips WHERE id = ?').bind(targetId).first<{ content_type: string }>()
+      : null;
   if (action !== 'keep') {
     stmts.push(
       {
@@ -233,6 +252,13 @@ adminReportRoutes.post('/resolve', async (c) => {
     ),
   );
   await db.batch(stmts);
+  if (clipGone) {
+    try {
+      await deleteClipObjects(c.env, targetId, extFor(clipGone.content_type));
+    } catch (err) {
+      console.error(`removing objects of clip ${targetId} failed`, err); // the row is gone; the objects are orphaned
+    }
+  }
   await refreshNames(c.env, targetType, targetId);
   return c.json({ ok: true });
 });

@@ -5,7 +5,7 @@ import { BETA_CLIP_TYPES, BETA_KINDS, BETA_MAX_BYTES, BETA_MAX_MS, BETA_MAX_POST
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { refuseIfSuspended, requirePlayer } from '../auth';
-import { VISIBLE_CLIPS_SQL, deleteClipObjects, posterKey, signMedia, verifyMedia, videoKey, type MediaKind } from '../beta';
+import { VISIBLE_CLIPS_SQL, deleteClipObjects, extFor, posterKey, signMedia, verifyMedia, videoKey, type MediaKind } from '../beta';
 import type { Env } from '../index';
 import { inChunks, namesSeenBy } from '../names';
 
@@ -22,17 +22,12 @@ const signedIn = (c: C) =>
     throw err;
   });
 
-/** The file extension for a stored clip type; the type always came from the allow-list. */
-const extOf = (contentType: string) => {
-  const type = betaTypeOf(contentType);
-  return type ? BETA_CLIP_TYPES[type] : 'mp4';
-};
-
 /** The declared body length, or a 411/413 response. */
 const bodyLength = (c: C, max: number): number | Response => {
   const header = c.req.header('content-length');
   if (header == null || !/^\d+$/.test(header)) return c.json({ error: 'length_required' }, 411);
   const bytes = Number(header);
+  if (bytes === 0) return c.json({ error: 'empty' }, 400);
   if (bytes > max) return c.json({ error: 'too_large' }, 413);
   return bytes;
 };
@@ -130,7 +125,7 @@ betaRoutes.put('/climbs/:climbId', async (c) => {
     await deleteClipObjects(c.env, id, BETA_CLIP_TYPES[type]); // no row points at it
     throw err;
   }
-  if (previous) await deleteClipObjects(c.env, previous.id, extOf(previous.content_type));
+  if (previous) await deleteClipObjects(c.env, previous.id, extFor(previous.content_type));
   return c.json({ id } satisfies BetaUploaded, 201);
 });
 
@@ -139,6 +134,7 @@ betaRoutes.put('/clips/:id/poster', async (c) => {
   const player = await signedIn(c);
   const bucket = c.env.BETA;
   if (!bucket) return c.json({ error: 'disabled' }, 503);
+  await refuseIfSuspended(c, player.id);
   const db = c.env.DB;
   const id = c.req.param('id');
   const clip = await db.prepare('SELECT id FROM beta_clips WHERE id = ? AND user_id = ?').bind(id, player.id).first();
@@ -147,13 +143,18 @@ betaRoutes.put('/clips/:id/poster', async (c) => {
   const bytes = bodyLength(c, BETA_MAX_POSTER_BYTES);
   if (bytes instanceof Response) return bytes;
   await bucket.put(posterKey(id), c.req.raw.body, { httpMetadata: { contentType: 'image/jpeg' } });
-  await db.prepare('UPDATE beta_clips SET has_poster = 1 WHERE id = ?').bind(id).run();
+  const set = await db.prepare('UPDATE beta_clips SET has_poster = 1 WHERE id = ? AND user_id = ?').bind(id, player.id).run();
+  if (set.meta.changes === 0) {
+    await bucket.delete(posterKey(id)); // the clip was replaced or deleted meanwhile
+    return c.json({ error: 'clip_not_found' }, 404);
+  }
   return c.json({ ok: true });
 });
 
 betaRoutes.delete('/clips/:id', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const player = await signedIn(c);
+  if (!c.env.BETA) return c.json({ error: 'disabled' }, 503); // deleting the row without the bucket would orphan its objects
   const db = c.env.DB;
   const id = c.req.param('id');
   const clip = await db
@@ -161,7 +162,7 @@ betaRoutes.delete('/clips/:id', async (c) => {
     .bind(id, player.id)
     .first<{ content_type: string }>();
   if (!clip) return c.json({ error: 'clip_not_found' }, 404);
-  await deleteClipObjects(c.env, id, extOf(clip.content_type));
+  await deleteClipObjects(c.env, id, extFor(clip.content_type));
   return c.json({ ok: true });
 });
 
@@ -193,13 +194,14 @@ const serveMedia = (kind: MediaKind) => async (c: C) => {
   if (!bucket) return c.json({ error: 'not_found' }, 404);
   const clip = await c.env.DB.prepare('SELECT content_type, has_poster FROM beta_clips WHERE id = ?').bind(id).first<{ content_type: string; has_poster: number }>();
   if (!clip || (kind === 'poster' && !clip.has_poster)) return c.json({ error: 'not_found' }, 404);
-  const key = kind === 'video' ? videoKey(id, extOf(clip.content_type)) : posterKey(id);
+  const key = kind === 'video' ? videoKey(id, extFor(clip.content_type)) : posterKey(id);
   const head = await bucket.head(key);
   if (!head) return c.json({ error: 'not_found' }, 404);
 
   const headers = new Headers({
     'Content-Type': kind === 'video' ? (betaTypeOf(clip.content_type) ?? 'video/mp4') : 'image/jpeg',
     'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': 'sandbox',
     'Cache-Control': 'private, max-age=3600',
     'Accept-Ranges': 'bytes',
   });

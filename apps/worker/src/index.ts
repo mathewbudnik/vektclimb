@@ -25,6 +25,7 @@ import { dnaRoutes } from './routes/dna';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
+import { sweepBeta } from './beta';
 import { purgeDeleted } from './purge';
 import { pushSweep } from './push/sweep';
 import { pushRoutes } from './routes/push';
@@ -177,6 +178,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await purgeDeleted(env, controller.scheduledTime);
   } catch (err) {
     console.error('account purge failed', err); // the next tick retries
+  }
+  try {
+    await sweepBeta(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('beta clip sweep failed', err); // the next tick retries
   }
   try {
     await pushSweep(env, controller.scheduledTime);
