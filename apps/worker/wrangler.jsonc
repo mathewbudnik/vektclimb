@@ -17,8 +17,10 @@
     }
   ],
   // R2 is not enabled on the account yet. Until then, blobs (raw sync snapshots, recap cards) go to the
-  // BLOBS KV namespace and beta videos report `enabled: false`. To go live: enable R2 in the dashboard,
-  // run `npx wrangler r2 bucket create vektclimb-assets`, uncomment the line below, then deploy.
+  // BLOBS KV namespace and beta videos report `enabled: false`. Deploying main before then is safe: without
+  // this binding nothing reads the beta_clips table. To go live: enable R2 in the dashboard, run
+  // `npx wrangler r2 bucket create vektclimb-assets`, `npm run db:migrate:remote` (owner's yes), uncomment
+  // the line below, then `npm run deploy`.
   // "r2_buckets": [{ "binding": "BETA", "bucket_name": "vektclimb-assets" }],
   "kv_namespaces": [{ "binding": "BLOBS", "id": "d6acdfad1fb24b59b62f71960264bac9" }],
   "durable_objects": { "bindings": [{ "name": "GYM_ROOM", "class_name": "GymRoom" }] },
