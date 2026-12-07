@@ -2,7 +2,7 @@
 // A spread is a weight per grade; the plan and the board scale it to the day's size and say where the plan misses it.
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { expected, ROPE_GRADES, type GradeTargets, type WallKind } from '@vekt/shared';
+import { expected, MAX_BOULDER_GRADE, ROPE_GRADES, type GradeTargets, type WallKind } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { call, useRefreshSetter, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
@@ -24,7 +24,8 @@ const same = (a: GradeTargets | null, b: GradeTargets | null) => JSON.stringify(
 function Steppers({ weights, onChange, label, maxGrade, kind = 'boulder' }: { weights: Weights; onChange: (next: Weights) => void; label: string; maxGrade: number; kind?: WallKind }) {
   const top = Math.max(10, maxGrade);
   const high = Object.keys(weights).filter((g) => Number(g) > top && weights[g]).sort((a, b) => Number(a) - Number(b));
-  const grades = kind === 'rope' ? ROPE_GRADES.map((_, g) => String(g)) : [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...high];
+  // A target spread's keys stop at "17" (GradeTargetsSchema, round 2), so a rope wall's spread runs 5.Intro to 5.12c for now.
+  const grades = kind === 'rope' ? ROPE_GRADES.slice(0, MAX_BOULDER_GRADE + 1).map((_, g) => String(g)) : [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...high];
   const gradeLabel = (g: number) => gradeLabelBy(g, kind);
   const set = (g: string, n: number) => onChange({ ...weights, [g]: Math.max(0, Math.min(99, n)) });
   return (

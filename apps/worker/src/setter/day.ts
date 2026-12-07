@@ -1,7 +1,7 @@
 // A setting day: every wall's planned climbs for one date, read and saved whole (setter round 2, Plan the day).
 // Saving creates and edits round 1's pending sets; it is all-or-nothing across walls.
 import { Hono } from 'hono';
-import { checkDay, DayPlanSchema, DayStringSchema, MAX_GRADE, pieceName, structureOf, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
+import { checkDay, DayPlanSchema, DayStringSchema, MAX_BOULDER_GRADE, pieceName, structureOf, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type GymRef } from './access';
 import { localDay } from './assignment';
@@ -74,7 +74,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   // The count grid's last column: V10, or past it when a colour, a planned or a live climb goes higher (never past V17).
   // Boulder walls only: a rope wall's grid always runs the whole route scale (published routes have no grade_numeric).
   const maxGrade = Math.min(
-    MAX_GRADE,
+    MAX_BOULDER_GRADE,
     Math.max(10, live?.g ?? 0, ...colors.map((x) => x.gradeEnd ?? 0), ...climbs.filter((x) => x.stripped_at == null && !isRopeWall(x.wall_id)).map((x) => x.grade ?? 0)),
   );
 

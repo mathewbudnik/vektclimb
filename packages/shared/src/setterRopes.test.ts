@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { gradeLabelOf } from './setter';
+import { gradeLabelOf, MAX_GRADE } from './setter';
 import {
   anchorFraction,
+  MAX_BOULDER_GRADE,
   anchorLayout,
   anchorOfPlace,
   anchorsOfPlaces,
@@ -27,11 +28,15 @@ describe('gradeLabelOf by kind', () => {
     expect(gradeLabelOf(10, 'rope')).toBe('5.10d');
     expect(gradeLabelOf(17, 'rope')).toBe('5.12c');
     expect(gradeLabelOf(null, 'rope')).toBe('5.?');
-    expect(gradeLabelOf(18, 'rope')).toBe('5.?');
+    expect(gradeLabelOf(18, 'rope')).toBe('5.12d');
+    expect(gradeLabelOf(19, 'rope')).toBe('5.13a');
+    expect(gradeLabelOf(26, 'rope')).toBe('5.14d');
+    expect(gradeLabelOf(27, 'rope')).toBe('5.?');
   });
   it('has one label per storable grade', () => {
-    expect(ROPE_GRADES).toHaveLength(18);
-    expect(new Set(ROPE_GRADES).size).toBe(18);
+    expect(ROPE_GRADES).toHaveLength(MAX_GRADE + 1);
+    expect(new Set(ROPE_GRADES).size).toBe(MAX_GRADE + 1);
+    expect(MAX_BOULDER_GRADE).toBe(17);
   });
 });
 

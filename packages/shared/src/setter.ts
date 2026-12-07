@@ -23,7 +23,8 @@ export const STATUS_NAMES: Record<number, string> = {
 export const SETTER_TAGS = [...DNA_SKILLS.terrain, ...DNA_SKILLS.holds, ...DNA_SKILLS.movement] as string[];
 const Tag = z.string().refine((t) => SETTER_TAGS.includes(t), 'unknown tag');
 
-export const MAX_GRADE = 17;
+/** The highest stored grade on either scale: V17 on a boulder wall, 5.14d on a rope wall (setterRopes.ts). */
+export const MAX_GRADE = 26;
 const Grade = z.number().int().min(0).max(MAX_GRADE).nullable();
 const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
@@ -166,9 +167,9 @@ export const SetterWallSchema = z.object({
 });
 export type SetterWall = z.infer<typeof SetterWallSchema>;
 
-/** Climbs per grade for one colour; keys "0".."17", or "none" for no grade. */
+/** Climbs per grade for one colour; keys "0".."26" (V0..V17 on boulders, 5.Intro..5.14d on ropes), or "none" for no grade. */
 export const DistributionSchema = z
-  .array(z.object({ colorId: z.string(), counts: z.record(z.string().regex(/^(none|[0-9]|1[0-7])$/), z.number().int().min(0).max(40)) }))
+  .array(z.object({ colorId: z.string(), counts: z.record(z.string().regex(/^(none|[0-9]|1[0-9]|2[0-6])$/), z.number().int().min(0).max(40)) }))
   .max(20);
 export type Distribution = z.infer<typeof DistributionSchema>;
 
@@ -234,7 +235,7 @@ export const SetterDueSchema = z.object({
 });
 export type SetterDue = z.infer<typeof SetterDueSchema>;
 
-/** A grade as setters and climbers read it: V0–V17 on a boulder wall, 5.Intro–5.12c on a rope wall (setterRopes.ts). */
+/** A grade as setters and climbers read it: V0–V17 on a boulder wall, 5.Intro–5.14d on a rope wall (setterRopes.ts). */
 export const gradeLabelOf = (grade: number | null, kind: WallKind): string =>
   kind === 'rope' ? ropeGradeLabel(grade) : grade == null ? 'V?' : `V${grade}`;
 
@@ -257,7 +258,7 @@ export const SetterDaySchema = z.object({
   rev: z.string(), // changes whenever a claim, take, release, move, style change or delete touches the day
   me: z.string(), // the caller's staff id
   targets: GradeTargetsSchema.nullable(), // the gym's target grade spread; null when none is set
-  maxGrade: z.number(), // the count grid's last grade: max of 10, active colours' gradeEnd, live and planned climbs' grades; at most 17
+  maxGrade: z.number(), // the count grid's last grade: max of 10, active colours' gradeEnd, live and planned climbs' grades on boulder walls; at most 17 (V17)
   walls: z.array(
     z.object({
       id: z.string(),

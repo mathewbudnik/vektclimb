@@ -50,7 +50,7 @@ describe('the anchor board', () => {
 
 describe('rope grids and lists', () => {
   it('a rope wall’s grid runs the whole route scale', () => {
-    expect(gradeColumns(10, {}, 'rope')).toHaveLength(19);
+    expect(gradeColumns(10, {}, 'rope')).toHaveLength(28); // 5.Intro to 5.14d, then no grade
     expect(gradeColumns(10, {})).toHaveLength(12); // boulders as before: V0 to V10, then no grade
   });
   it('lists routes by anchor and filters lead-only and top-rope routes', () => {

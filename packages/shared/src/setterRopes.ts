@@ -6,15 +6,19 @@ export type WallKind = 'boulder' | 'rope';
 
 /**
  * Route grades, easiest first. The index is the stored grade, the same ordinal the multi-gym spec gives `grade_numeric` for
- * ropes (2026-11-27-multi-gym-design.md: 5.Intro = 0, 5.4 = 1 … 5.9 = 6, 5.10a = 7 …). The setter schema caps grades at 17,
- * so the list stops at 5.12c until that cap is widened.
+ * ropes (2026-11-27-multi-gym-design.md: 5.Intro = 0, 5.4 = 1 … 5.9 = 6, 5.10a = 7 …), up to 5.14d = 26 (`MAX_GRADE`).
  */
 export const ROPE_GRADES = [
   '5.Intro', '5.4', '5.5', '5.6', '5.7', '5.8', '5.9',
   '5.10a', '5.10b', '5.10c', '5.10d',
   '5.11a', '5.11b', '5.11c', '5.11d',
-  '5.12a', '5.12b', '5.12c',
+  '5.12a', '5.12b', '5.12c', '5.12d',
+  '5.13a', '5.13b', '5.13c', '5.13d',
+  '5.14a', '5.14b', '5.14c', '5.14d',
 ] as const;
+
+/** The top of the boulder scale, V17: boulder pickers and the count grid stop here though the stored cap is higher. */
+export const MAX_BOULDER_GRADE = 17;
 
 export const ropeGradeLabel = (grade: number | null): string => (grade == null ? '5.?' : (ROPE_GRADES[grade] ?? '5.?'));
 

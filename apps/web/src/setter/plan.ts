@@ -19,7 +19,7 @@ export function countsOf(climbs: { colorId: string | null; grade: number | null;
 
 /**
  * The count grid's columns: V0 up to `maxGrade` (at least V10), any higher grade the counts already hold, then "none".
- * A rope wall's grid runs the whole route scale (5.Intro to 5.12c), then "none".
+ * A rope wall's grid runs the whole route scale (5.Intro to 5.14d), then "none".
  */
 export function gradeColumns(maxGrade: number, counts: Counts, kind: WallKind = 'boulder'): string[] {
   if (kind === 'rope') return [...ROPE_GRADES.map((_, g) => String(g)), 'none'];
