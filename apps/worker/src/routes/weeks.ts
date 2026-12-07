@@ -1,0 +1,65 @@
+// GET /api/me/weeks and PUT /api/me/goal: the weekly goal and streak, derived from the player's ascents and goal rows at read time.
+import { DEFAULT_GYM, GoalBodySchema, isGymSlug, type Weeks } from '@vekt/shared';
+import { Hono } from 'hono';
+import { requirePlayer } from '../auth';
+import type { Env } from '../index';
+import { goalRowWeek, weeksOf, type GoalRow, type WeekRow } from '../weeks';
+
+const FALLBACK_TZ = 'America/Chicago';
+
+type Row = { id: string; at: number; flash: number; grade: number | null; wall: string; slug: string; tz: string };
+
+async function weeksFor(env: Env, userId: string, now: number): Promise<{ weeks: Weeks; hasGoalRow: boolean }> {
+  const db = env.DB;
+  const home = await db.prepare('SELECT timezone FROM gyms WHERE slug = ?').bind(DEFAULT_GYM).first<{ timezone: string }>();
+  const { results } = await db
+    .prepare(
+      `SELECT a.id, a.logged_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
+       FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
+       WHERE a.user_id = ? AND a.logged_at <= ?
+       ORDER BY a.logged_at, a.id`,
+    )
+    .bind(userId, now)
+    .all<Row>();
+  const { results: goalRows } = await db
+    .prepare('SELECT week_start AS weekStart, sessions FROM weekly_goals WHERE user_id = ? ORDER BY week_start')
+    .bind(userId)
+    .all<GoalRow>();
+
+  const rows: WeekRow[] = [];
+  for (const r of results) {
+    if (!isGymSlug(r.slug)) continue;
+    rows.push({ id: r.id, at: r.at, flash: r.flash === 1, grade: r.grade, wall: r.wall, slug: r.slug, tz: r.tz });
+  }
+  return { weeks: weeksOf(rows, goalRows, now, home?.timezone ?? FALLBACK_TZ), hasGoalRow: goalRows.length > 0 };
+}
+
+export const weeksRoutes = new Hono<{ Bindings: Env }>();
+
+weeksRoutes.get('/', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'private, no-store');
+  return c.json((await weeksFor(c.env, player.id, Date.now())).weeks);
+});
+
+export const goalRoutes = new Hono<{ Bindings: Env }>();
+
+goalRoutes.put('/', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'private, no-store');
+  const parsed = GoalBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'sessions' }, 400);
+
+  const now = Date.now();
+  const before = await weeksFor(c.env, player.id, now);
+  const home = await c.env.DB.prepare('SELECT timezone FROM gyms WHERE slug = ?').bind(DEFAULT_GYM).first<{ timezone: string }>();
+  const weekStart = goalRowWeek(before.hasGoalRow, now, home?.timezone ?? FALLBACK_TZ);
+  await c.env.DB
+    .prepare(
+      `INSERT INTO weekly_goals (user_id, week_start, sessions, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id, week_start) DO UPDATE SET sessions = excluded.sessions, updated_at = excluded.updated_at`,
+    )
+    .bind(player.id, weekStart, parsed.data.sessions, now)
+    .run();
+  return c.json((await weeksFor(c.env, player.id, now)).weeks);
+});

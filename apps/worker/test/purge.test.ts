@@ -55,6 +55,7 @@ function seedEverything(id: string) {
   f.db.exec(`insert into climb_tags (user_id, climb_id, terrain, at) values ('${id}', 'c1', 'terrain-slab', ${t})`);
   f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${id}', 'c1', 'sst', '2026-11-24', 3, ${t})`);
   f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${id}', 'c1', ${t})`);
+  f.db.exec(`insert into weekly_goals (user_id, week_start, sessions, updated_at) values ('${id}', '2026-11-23', 3, ${t})`);
   f.db.exec(`insert into kaya_links (user_id, kaya_username, status) values ('${id}', 'k-${id}', 'linked')`);
   f.db.exec(`update climbs set fa_user_id = '${id}', fa_name = 'Their line', fa_at = ${t} where id = 'c1'`);
   f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${THIS_WEEK}, '${id}', 0, 0)`);
@@ -90,6 +91,7 @@ const ROWS_OF: Record<string, string> = {
   climb_tags: 'select count(*) n from climb_tags where user_id = ?',
   climb_tries: 'select count(*) n from climb_tries where user_id = ?',
   projects: 'select count(*) n from projects where user_id = ?',
+  weekly_goals: 'select count(*) n from weekly_goals where user_id = ?',
   follows: 'select count(*) n from follows where follower_id = ?1 or followee_id = ?1',
   session_privacy: 'select count(*) n from session_privacy where user_id = ?',
   kaya_links: 'select count(*) n from kaya_links where user_id = ?',
