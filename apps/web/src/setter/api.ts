@@ -18,12 +18,13 @@ import {
   type SetterWall,
 } from '@vekt/shared';
 
-/** An error the API answered with (`{error}`), e.g. `stale` when someone else saved first; `holders` names who has a slot a save would lower. */
+/** An error the API answered with (`{error}`), e.g. `stale` when someone else saved first; `holders` names who has a slot a save would lower, `holder` who took a slot or stretch first. */
 export class SetterError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     readonly holders: string[] = [],
+    readonly holder?: string,
   ) {
     super(code);
   }
@@ -36,8 +37,8 @@ export async function call<T = unknown>(method: string, path: string, body?: unk
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const json = (await res.json().catch(() => null)) as { error?: string; holders?: string[] } | null;
-  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, json?.holders);
+  const json = (await res.json().catch(() => null)) as { error?: string; holders?: string[]; holder?: string } | null;
+  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, json?.holders, json?.holder);
   return json as T;
 }
 
@@ -74,13 +75,23 @@ export const useSetterGym = (slug: string) =>
 export const useSetterDue = (slug: string) =>
   useQuery({ queryKey: KEYS.due(slug), queryFn: async (): Promise<SetterDue> => SetterDueSchema.parse(await call('GET', `/gyms/${slug}/due`)), retry: false });
 
-export const useSetterDay = (slug: string, date: string) =>
-  useQuery({
+/** The day, re-read every 4 seconds while the tab is visible. The server answers 204 when `rev` hasn't moved, and the cached day stays. */
+export function useSetterDay(slug: string, date: string) {
+  const qc = useQueryClient();
+  return useQuery({
     queryKey: KEYS.day(slug, date),
-    queryFn: async (): Promise<SetterDay> => SetterDaySchema.parse(await call('GET', `/gyms/${slug}/day/${date}`)),
+    queryFn: async (): Promise<SetterDay> => {
+      const prev = qc.getQueryData<SetterDay>(KEYS.day(slug, date));
+      const res = await call('GET', `/gyms/${slug}/day/${date}${prev ? `?rev=${encodeURIComponent(prev.rev)}` : ''}`);
+      if (res === null && prev) return prev;
+      return SetterDaySchema.parse(res);
+    },
     enabled: date !== '',
     retry: false,
+    refetchInterval: 4000,
+    refetchIntervalInBackground: false,
   });
+}
 
 export const useSetterWall = (id: string, set?: string) =>
   useQuery({

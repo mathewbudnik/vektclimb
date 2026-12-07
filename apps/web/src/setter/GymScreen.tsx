@@ -103,7 +103,7 @@ function SettingsSheet({ wall, gymDefault, onClose }: { wall: DueWall; gymDefaul
 
 function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue['day']> }) {
   return (
-    <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
+    <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">Today</p>
       <ul className="mt-2 flex flex-col gap-2">
         {today.walls.map((w) => (

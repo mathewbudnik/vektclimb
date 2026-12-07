@@ -1,0 +1,171 @@
+// One wall on the board: its stretches left to right, who holds each, and what is left in its pool. A wall already
+// live is shown as it is, read only.
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import type { SetterClimb, SetterDay } from '@vekt/shared';
+import { pill } from '../../design/pill';
+import { gradeLabel } from '../grades';
+import { placed, poolOf, type DayWall } from './board';
+import { PoolSheet, Sheet, StyleChips } from './PoolSheet';
+import { SlotChip } from './SlotChip';
+
+export type BoardActions = {
+  claim: (wall: DayWall, n: number) => Promise<void>;
+  releaseStretch: (wall: DayWall, n: number) => Promise<void>;
+  take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<void>;
+  move: (climb: SetterClimb, pos: number) => Promise<void>;
+  setStyle: (climb: SetterClimb, tag: string | null) => Promise<void>;
+  releaseSlot: (climb: SetterClimb) => Promise<void>;
+};
+
+type Props = {
+  day: SetterDay;
+  wall: DayWall;
+  slug: string;
+  admin: boolean;
+  busy: boolean;
+  /** Slots a warning names that the setter tapped: ringed. */
+  highlighted: Set<string>;
+  /** Slots any warning names: marked. */
+  warned: Set<string>;
+  on: BoardActions;
+};
+
+const card = 'flex w-48 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
+
+function SlotActions({ climb, wall, slug, color, busy, on, onClose }: { climb: SetterClimb; wall: DayWall; slug: string; color: string; busy: boolean; on: BoardActions; onClose: () => void }) {
+  const [styling, setStyling] = useState(false);
+  const pos = climb.pos ?? 0;
+  const done = (run: Promise<void>) => void run.finally(onClose);
+  const item = 'min-h-11 w-full justify-start';
+  if (styling) {
+    return (
+      <Sheet label="Change style" onClose={onClose}>
+        <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}: style</h2>
+        <StyleChips current={climb.tags.find((t) => !t.startsWith('terrain-'))} onPick={(t) => done(on.setStyle(climb, t))} />
+        <button type="button" className={pill} disabled={busy} onClick={() => done(on.setStyle(climb, null))}>
+          No style
+        </button>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet label="Slot actions" onClose={onClose}>
+      <h2 className="text-[17px] font-semibold">{color} {gradeLabel(climb.grade)}</h2>
+      <button type="button" className={`${pill} ${item}`} disabled={busy || pos === 0} onClick={() => done(on.move(climb, pos - 1))}>
+        Move left
+      </button>
+      <button type="button" className={`${pill} ${item}`} disabled={busy || pos >= wall.stretchSize - 1} onClick={() => done(on.move(climb, pos + 1))}>
+        Move right
+      </button>
+      <button type="button" className={`${pill} ${item}`} onClick={() => setStyling(true)}>
+        Change style
+      </button>
+      <button type="button" className={`${pill} ${item}`} disabled={busy} onClick={() => done(on.releaseSlot(climb))}>
+        Release
+      </button>
+      <Link to="/setter/$gym/climb/$climb" params={{ gym: slug, climb: climb.id }} className={`${pill} ${item}`}>
+        Finish
+      </Link>
+    </Sheet>
+  );
+}
+
+export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, on }: Props) {
+  const [pool, setPool] = useState<{ stretch: number; pos: number } | null>(null);
+  const [actionsFor, setActionsFor] = useState<string | null>(null);
+  const colors = new Map(day.colors.map((c) => [c.id, c]));
+  const live = wall.set?.status === 'current';
+  const acting = wall.set?.climbs.find((c) => c.id === actionsFor && c.claimedBy === day.me) ?? null;
+  const left = poolOf(wall);
+
+  if (live) {
+    const climbs = (wall.set?.climbs ?? []).filter((c) => !c.stripped).sort((a, b) => (a.grade ?? 99) - (b.grade ?? 99));
+    return (
+      <section aria-label={wall.name} className="flex flex-col gap-2 px-4 py-4 lg:px-0">
+        <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+          {wall.name}
+          <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
+        </h2>
+        <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
+        <div className="flex flex-wrap gap-2">
+          {climbs.map((c) => (
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label={wall.name} className="flex flex-col gap-2 py-4">
+      <h2 className="px-4 text-[17px] font-semibold lg:px-0">{wall.name}</h2>
+      <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:px-0">
+        {wall.stretches.map((s) => {
+          const mine = s.staffId === day.me;
+          const holder = s.staffId ? (mine ? 'You' : (day.names[s.staffId] ?? 'Someone')) : 'open';
+          const row = placed(wall, s.n);
+          const canRelease = s.staffId !== null && (mine || admin);
+          return (
+            <div key={s.n} className={`${card} ${mine ? 'border-fg' : 'border-hair'}`}>
+              <h3 className="px-1 text-[15px] font-semibold">{s.n + 1} · {holder}</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {row.map((c, pos) =>
+                  c ? (
+                    <SlotChip
+                      key={pos}
+                      climb={c}
+                      color={colors.get(c.colorId ?? '')}
+                      warned={warned.has(c.id)}
+                      highlighted={highlighted.has(c.id)}
+                      onClick={mine ? () => setActionsFor(c.id) : undefined}
+                    />
+                  ) : mine ? (
+                    <button key={pos} type="button" aria-label={`Place a slot in place ${pos + 1}`} className="vekt-press min-h-12 rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted" onClick={() => setPool({ stretch: s.n, pos })}>
+                      +
+                    </button>
+                  ) : (
+                    <div key={pos} className="min-h-12 rounded-lg border border-dashed border-hair" />
+                  ),
+                )}
+              </div>
+              {s.staffId === null && (
+                <button type="button" className={pill} disabled={busy} onClick={() => void on.claim(wall, s.n)}>
+                  Claim
+                </button>
+              )}
+              {canRelease && (
+                <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => void on.releaseStretch(wall, s.n)}>
+                  Release stretch
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex flex-col gap-2 px-4 lg:px-0">
+        <p className="text-[13px] font-semibold text-fg-muted">{left.length === 0 ? 'Pool is empty' : `Pool · ${left.length} left`}</p>
+        <div className="flex flex-wrap gap-2">
+          {left.map((c) => (
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} />
+          ))}
+        </div>
+      </div>
+      {pool && (
+        <PoolSheet
+          day={day}
+          wall={wall}
+          stretch={pool.stretch}
+          pos={pool.pos}
+          busy={busy}
+          onClose={() => setPool(null)}
+          onTake={(id, tag) => {
+            const climb = left.find((c) => c.id === id);
+            if (climb) void on.take(wall, climb, pool.stretch, pool.pos, tag).finally(() => setPool(null));
+          }}
+        />
+      )}
+      {acting && <SlotActions climb={acting} wall={wall} slug={slug} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} busy={busy} on={on} onClose={() => setActionsFor(null)} />}
+    </section>
+  );
+}

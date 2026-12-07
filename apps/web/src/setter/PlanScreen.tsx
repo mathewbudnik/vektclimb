@@ -88,7 +88,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
     try {
       await call('PUT', `/gyms/${g.slug}/day/${date}`, { walls: payload });
       await refresh();
-      void navigate({ to: '/setter/$gym/assignment', params: { gym: g.slug }, search: { date } });
+      void navigate({ to: '/setter/$gym/day/$date', params: { gym: g.slug, date } });
     } catch (e) {
       if (e instanceof SetterError && e.code === 'slot_taken') {
         const named = lowerBlocked(day, plan);

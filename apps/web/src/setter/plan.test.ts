@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SetterClimb, SetterDay } from '@vekt/shared';
+import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
 import { countsOf, lowerBlocked, planPayload, prefillOf, planSlots, spread, toDistribution } from './plan';
 
 type DayWall = SetterDay['walls'][number];
@@ -8,25 +8,28 @@ const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
   structure: 'Comp Wall',
   wallOrder: 1,
   stretchSize: 4,
+  stretches: [],
   set: null,
   otherPending: null,
   live: [],
   ...over,
-}) as DayWall;
-const colour = (id: string, name: string) => ({ id, name, hex: '#000', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'neutral' as const });
-const day = (walls: DayWall[]) => ({
+});
+const colour = (id: string, name: string): SetterColor => ({ id, name, hex: '#000', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'neutral' });
+const day = (walls: DayWall[]): SetterDay => ({
   date: '2026-12-10',
   rev: '0',
+  me: 'j',
   walls,
   colors: [colour('o', 'Orange'), colour('g', 'Green')],
   clashes: [],
   staff: [{ id: 'j', email: 'j@x.test', name: 'Jared', role: 'setter', joined: true }],
+  names: { j: 'Jared' },
   warnings: [],
-}) as unknown as SetterDay;
-const climb = (id: string, colorId: string, grade: number | null, over: Record<string, unknown> = {}) => ({
+});
+const climb = (id: string, colorId: string, grade: number | null, over: Partial<SetterClimb> = {}): SetterClimb => ({
   id, setId: 's', wallId: 'a', colorId, grade, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null,
-  gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, ...over,
-}) as unknown as SetterClimb;
+  gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over,
+});
 
 describe('planSlots', () => {
   const d = day([

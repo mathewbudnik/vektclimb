@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
+import { handsOf, placed, poolOf, slotsOf, wouldWarn } from './board';
+
+type DayWall = SetterDay['walls'][number];
+
+const colour = (id: string, name: string, family: SetterColor['family']): SetterColor => ({ id, name, hex: '#000000', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family });
+const climb = (id: string, colorId: string, grade: number | null, over: Partial<SetterClimb> = {}): SetterClimb => ({
+  id, setId: 's', wallId: 'a', colorId, grade, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null,
+  gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over,
+});
+const held = (id: string, colorId: string, grade: number | null, by: string, stretch: number, pos: number, over: Partial<SetterClimb> = {}) =>
+  climb(id, colorId, grade, { claimedBy: by, stretch, pos, setterIds: [by], ...over });
+
+const wall = (over: Partial<DayWall> & Pick<DayWall, 'id'>): DayWall => ({
+  name: `Comp Wall ${over.id}`, structure: 'Comp Wall', wallOrder: 1, stretchSize: 4, stretches: [], set: null, otherPending: null, live: [], ...over,
+});
+const pending = (climbs: SetterClimb[]): DayWall['set'] => ({ id: 's', status: 'pending', climbs });
+const day = (walls: DayWall[], over: Partial<SetterDay> = {}): SetterDay => ({
+  date: '2026-12-10', rev: '0', me: 'me', walls,
+  colors: [colour('r', 'Red', 'warm'), colour('g', 'Green', 'cool'), colour('k', 'Black', 'neutral')],
+  clashes: [['r', 'g']],
+  staff: [
+    { id: 'z', email: 'z@x.test', name: 'Zach', role: 'setter', joined: true },
+    { id: 'me', email: 'm@x.test', name: 'Mat', role: 'setter', joined: true },
+    { id: 'j', email: 'j@x.test', name: 'Jared', role: 'setter', joined: true },
+  ],
+  names: { z: 'Zach', me: 'Mat', j: 'Jared' },
+  warnings: [],
+  ...over,
+});
+
+describe('poolOf', () => {
+  it('lists unclaimed, unstripped slots by grade, no grade last', () => {
+    const w = wall({ id: 'a', set: pending([climb('c', 'r', null), climb('b', 'g', 5), climb('a', 'r', 2), climb('x', 'k', 1, { stripped: true }), held('h', 'r', 4, 'z', 0, 0)]) });
+    expect(poolOf(w).map((c) => c.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('is empty for a wall with no set', () => expect(poolOf(wall({ id: 'a' }))).toEqual([]));
+});
+
+describe('placed', () => {
+  const w = wall({ id: 'a', set: pending([held('p0', 'r', 4, 'z', 0, 0), held('p2', 'g', 6, 'z', 0, 2), held('q1', 'k', 3, 'me', 1, 1), climb('pool', 'r', 1)]) });
+  it('is as long as the stretch, with a climb in each filled place', () => {
+    const row = placed(w, 0);
+    expect(row).toHaveLength(4);
+    expect(row.map((c) => c?.id ?? null)).toEqual(['p0', null, 'p2', null]);
+  });
+  it('leaves another stretch out', () => expect(placed(w, 1).map((c) => c?.id ?? null)).toEqual([null, 'q1', null, null]));
+  it('is all empty for a stretch nobody has placed in', () => expect(placed(w, 5)).toEqual([null, null, null, null]));
+});
+
+describe('slotsOf', () => {
+  it('maps climbs to check slots the way the worker does, and live climbs of a wall with no set', () => {
+    const d = day([
+      wall({ id: 'a', set: pending([held('p', 'r', 4, 'z', 0, 3, { tags: ['holds-crimp'] }), climb('q', 'g', null), climb('s', 'k', 2, { stripped: true })]) }),
+      wall({ id: 'b', live: [{ id: 'l', colorId: 'k', grade: 7 }] }),
+    ]);
+    const slots = slotsOf(d);
+    expect(slots.map((s) => s.id)).toEqual(['p', 'q', 'l']);
+    expect(slots[0]).toMatchObject({ wallId: 'a', wallName: 'Comp Wall a', structure: 'Comp Wall', wallOrder: 1, colorId: 'r', grade: 4, tags: ['holds-crimp'], staffId: 'z', stretch: 0, pos: 3, live: false });
+    expect(slots[1]).toMatchObject({ staffId: null, stretch: null, pos: null, grade: null });
+    expect(slots[2]).toMatchObject({ live: true, staffId: null, stretch: null, tags: [] });
+  });
+});
+
+describe('handsOf', () => {
+  const w = wall({
+    id: 'a',
+    stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }, { n: 2, staffId: null }],
+    set: pending([
+      held('z0', 'r', 2, 'z', 0, 0), held('z1', 'g', 4, 'z', 0, 1), held('z2', 'k', 6, 'z', 0, 2), held('z3', 'r', 8, 'z', 0, 3),
+      held('m0', 'g', 3, 'me', 1, 0), held('m1', 'k', null, 'me', 1, 1),
+      climb('free', 'r', 5),
+    ]),
+  });
+  const hands = handsOf(day([w]));
+  it('lists every setter with their stretches and the grades placed, left to right', () => {
+    expect(hands.map((h) => h.name)).toEqual(['Zach', 'Mat', 'Jared']);
+    expect(hands[0]!.stretches).toEqual([{ wallName: 'Comp Wall a', n: 0, grades: [2, 4, 6, 8], full: true, warned: false }]);
+    expect(hands[1]!.stretches).toEqual([{ wallName: 'Comp Wall a', n: 1, grades: [3, null], full: false, warned: false }]);
+    expect(hands[2]!.stretches).toEqual([]);
+  });
+  it('marks a hand warned when a hand warning names one of its slots', () => {
+    const warned = handsOf(day([w], { warnings: [{ kind: 'hand-repeat', slotIds: ['m0', 'm1'], staffIds: ['me'], text: 'x' }, { kind: 'duplicate', slotIds: ['z0'], staffIds: ['z'], text: 'y' }] }));
+    expect(warned[0]!.stretches[0]!.warned).toBe(false);
+    expect(warned[1]!.stretches[0]!.warned).toBe(true);
+  });
+  it('skips a wall that is already live', () => {
+    const live = wall({ id: 'b', stretches: [{ n: 0, staffId: 'z' }], set: { id: 's2', status: 'current', climbs: [] } });
+    expect(handsOf(day([live]))[0]!.stretches).toEqual([]);
+  });
+});
+
+describe('wouldWarn', () => {
+  it('placing green V3 beside a neighbour’s red V4 with a clash pair gives one clash-neighbour', () => {
+    const d = day([
+      wall({ id: 'a', stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }], set: pending([held('red4', 'r', 4, 'z', 0, 3), climb('green3', 'g', 3)]) }),
+    ]);
+    const got = wouldWarn(d, 'green3', 1, 0);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ kind: 'clash-neighbour', slotIds: ['red4', 'green3'] });
+  });
+  it('placing into an empty board gives none', () => {
+    const d = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([climb('green3', 'g', 3)]) })]);
+    expect(wouldWarn(d, 'green3', 0, 0)).toEqual([]);
+  });
+  it('does not report a warning the board already has', () => {
+    const d = day([
+      wall({ id: 'a', stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }], set: pending([held('red4', 'r', 4, 'z', 0, 3), held('green3', 'g', 3, 'z', 1, 0), climb('black1', 'k', 1)]) }),
+    ]);
+    expect(wouldWarn(d, 'black1', 1, 2)).toEqual([]);
+  });
+  it('is empty for an unknown or already placed climb', () => {
+    const d = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([held('p', 'g', 3, 'me', 0, 0)]) })]);
+    expect(wouldWarn(d, 'nope', 0, 1)).toEqual([]);
+    expect(wouldWarn(d, 'p', 0, 1)).toEqual([]);
+  });
+});

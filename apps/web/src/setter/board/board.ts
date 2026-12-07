@@ -1,0 +1,85 @@
+// The numbers behind the setting-day board: who holds what, what is left in each wall's pool, and what a pick would
+// warn about. Pure; the screens only draw it.
+import { DNA_SKILLS, checkDay, newWarnings, type CheckSlot, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
+
+export type DayWall = SetterDay['walls'][number];
+
+/** The day as check slots, built exactly as the worker's `daySlots`: this date's climbs, plus the live climbs of a wall with no set on it. */
+export function slotsOf(day: SetterDay): CheckSlot[] {
+  return day.walls.flatMap((w): CheckSlot[] => {
+    const base = { wallId: w.id, wallName: w.name, structure: w.structure, wallOrder: w.wallOrder, tags: [] };
+    if (w.set) return w.set.climbs.filter((c) => !c.stripped).map((c) => ({ ...base, id: c.id, colorId: c.colorId, grade: c.grade, tags: c.tags, staffId: c.claimedBy, stretch: c.stretch, pos: c.pos, live: false }));
+    return w.live.map((c) => ({ ...base, id: c.id, colorId: c.colorId, grade: c.grade, staffId: null, stretch: null, pos: null, live: true }));
+  });
+}
+
+const checkInput = (day: SetterDay, slots: CheckSlot[]) => ({
+  slots,
+  colors: day.colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
+  clashes: day.clashes,
+  staffNames: day.names,
+  stretchSize: Object.fromEntries(day.walls.map((w) => [w.id, w.stretchSize])),
+});
+
+const planned = (w: DayWall): SetterClimb[] => (w.set?.climbs ?? []).filter((c) => !c.stripped);
+
+/** A wall's unclaimed slots, easiest first, no grade last. */
+export const poolOf = (w: DayWall): SetterClimb[] =>
+  planned(w)
+    .filter((c) => c.claimedBy === null)
+    .sort((a, b) => (a.grade ?? 99) - (b.grade ?? 99) || (a.id < b.id ? -1 : 1));
+
+/** One stretch's places left to right: the climb in each, or null. */
+export const placed = (w: DayWall, n: number): (SetterClimb | null)[] => {
+  const here = planned(w).filter((c) => c.stretch === n && c.pos !== null);
+  return Array.from({ length: w.stretchSize }, (_, pos) => here.find((c) => c.pos === pos) ?? null);
+};
+
+export type HandStretch = { wallName: string; n: number; grades: (number | null)[]; full: boolean; warned: boolean };
+export type Hand = { staffId: string; name: string; stretches: HandStretch[] };
+
+const HAND_KINDS: Warning['kind'][] = ['hand-repeat', 'hand-bunched'];
+
+/** Everyone's hand: each staff member (and anyone removed who still holds something) with the stretches they hold on walls still being set. */
+export function handsOf(day: SetterDay): Hand[] {
+  const open = day.walls.filter((w) => w.set?.status === 'pending');
+  const holders = open.flatMap((w) => w.stretches.map((s) => s.staffId)).filter((id): id is string => id !== null);
+  const ids = [...new Set([...day.staff.map((p) => p.id), ...holders])];
+  return ids.map((staffId) => ({
+    staffId,
+    name: day.names[staffId] ?? 'Someone',
+    stretches: open.flatMap((w) =>
+      w.stretches
+        .filter((s) => s.staffId === staffId)
+        .map((s): HandStretch => {
+          const mine = placed(w, s.n).filter((c): c is SetterClimb => c !== null);
+          const ids = new Set(mine.map((c) => c.id));
+          return {
+            wallName: w.name,
+            n: s.n,
+            grades: mine.map((c) => c.grade),
+            full: mine.length === w.stretchSize,
+            warned: day.warnings.some((x) => HAND_KINDS.includes(x.kind) && x.slotIds.some((id) => ids.has(id))),
+          };
+        }),
+    ),
+  }));
+}
+
+/** The warnings the caller would add by taking this slot into (stretch, pos): the day checked with it placed, minus what it already has. */
+export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos: number): Warning[] {
+  const slots = slotsOf(day);
+  const slot = slots.find((s) => s.id === climbId);
+  if (!slot || slot.staffId !== null) return [];
+  const after = slots.map((s) => (s.id === climbId ? { ...s, staffId: day.me, stretch, pos } : s));
+  return newWarnings(checkDay(checkInput(day, slots)), checkDay(checkInput(day, after)));
+}
+
+/** The twelve styles a setter tags a slot with (the six terrain tags are a wall's, not a slot's). */
+export const STYLE_GROUPS: { label: string; tags: readonly string[] }[] = [
+  { label: 'Holds', tags: DNA_SKILLS.holds },
+  { label: 'Movement', tags: DNA_SKILLS.movement },
+];
+
+/** "holds-sidepull" is shown "sidepull"; "movement-drop-knee" "drop knee". */
+export const styleLabel = (tag: string): string => tag.split('-').slice(1).join(' ');

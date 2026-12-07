@@ -9,6 +9,7 @@ const UsersScreen = lazyRouteComponent(() => import('./UsersScreen'), 'UsersScre
 const ColorsScreen = lazyRouteComponent(() => import('./ColorsScreen'), 'ColorsScreen');
 const ResetScreen = lazyRouteComponent(() => import('./ResetScreen'), 'ResetScreen');
 const PlanScreen = lazyRouteComponent(() => import('./PlanScreen'), 'PlanScreen');
+const BoardScreen = lazyRouteComponent(() => import('./BoardScreen'), 'BoardScreen');
 const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 'AssignmentScreen');
 
 export const isSetterPath = (pathname: string) => pathname === '/setter' || pathname.startsWith('/setter/');
@@ -40,6 +41,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     validateSearch: (search: Record<string, unknown>): { date?: string } =>
       typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
   }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/day/$date', component: BoardScreen }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/assignment',

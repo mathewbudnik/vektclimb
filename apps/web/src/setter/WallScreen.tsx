@@ -3,7 +3,7 @@
 // set, and strip or delete climbs (picked one by one, or every climb of some colours or tags).
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import { STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
+import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { call, day, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { gradeLabel, nClimbs } from './grades';
@@ -78,6 +78,8 @@ export function WallScreen() {
   const stripped = (shown?.climbs ?? []).filter((c) => c.stripped);
   const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: id } });
   const editable = g.runByVekt && kind !== 'past';
+  const pendingClimbs = (w.pending?.climbs ?? []).filter((c) => !c.stripped);
+  const finished = pendingClimbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).length;
   const bulkCount = climbs.filter((c) => (c.colorId && bulk.colorIds.includes(c.colorId)) || c.tags.some((t) => bulk.tags.includes(t))).length;
 
   const act = async (run: () => Promise<unknown>) => {
@@ -112,12 +114,18 @@ export function WallScreen() {
       if (bulk.tags.length) await call('POST', '/climbs/strip', { setId: shown.id, tags: bulk.tags });
     });
   };
-  const publish = () => {
+  const publish = (finishedOnly = false) => {
     if (!w.pending) return;
     const up = w.current?.climbs.filter((c) => !c.stripped).length ?? 0;
-    if (!window.confirm(up ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.` : `Publish ${w.pending.name}?`)) return;
+    const cut = pendingClimbs.length - finished;
+    const ask = finishedOnly
+      ? `Publish the ${nClimbs(finished)} finished? The other ${cut} are removed from the set.`
+      : up
+        ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.`
+        : `Publish ${w.pending.name}?`;
+    if (!window.confirm(finishedOnly && up ? `${ask} The ${nClimbs(up)} up now come off the climber map.` : ask)) return;
     void act(async () => {
-      await call('POST', `/sets/${w.pending!.id}/publish`, {});
+      await call('POST', `/sets/${w.pending!.id}/publish`, finishedOnly ? { finishedOnly: true } : {});
       void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
     });
   };
@@ -159,9 +167,16 @@ export function WallScreen() {
           {g.runByVekt && !selecting && (
             <div className="flex flex-wrap gap-2 px-4 pb-3 lg:px-0">
               {kind === 'pending' && (
-                <button type="button" className={primary} disabled={busy} onClick={publish}>
-                  Publish
-                </button>
+                <>
+                  <button type="button" className={primary} disabled={busy} onClick={() => publish()}>
+                    {finished < pendingClimbs.length ? `Publish all ${pendingClimbs.length}` : 'Publish'}
+                  </button>
+                  {finished >= 1 && finished < pendingClimbs.length && (
+                    <button type="button" className={pill} disabled={busy} onClick={() => publish(true)}>
+                      Publish the {finished} finished
+                    </button>
+                  )}
+                </>
               )}
               {!w.pending && kind !== 'past' && (
                 <Link to="/setter/$gym/wall/$wall/reset" params={{ gym: slug, wall: wallId }} className={pill}>
