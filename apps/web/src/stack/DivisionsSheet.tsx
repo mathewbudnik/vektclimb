@@ -2,6 +2,7 @@
 // (motion/react, focus on open), with a grab handle and a scrim. Tap a row to view that division.
 import { motion, useReducedMotion } from 'motion/react';
 import { startTransition, useEffect, useRef, useState } from 'react';
+import { RemixIcon } from '../design/remixIcons';
 import { DivisionCrest } from './DivisionCrest';
 
 type Props = {
@@ -83,9 +84,7 @@ export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }:
         <header className="flex items-center justify-between gap-3 pr-1 pl-4">
           <h2 className="truncate text-[17px] font-semibold">All divisions</h2>
           <button ref={close} type="button" aria-label="Close" onClick={onClose} className="vekt-press grid size-11 shrink-0 place-items-center text-fg">
-            <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-              <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
+            <RemixIcon name="closeSmall" className="size-6" />
           </button>
         </header>
         <ul className="overflow-y-auto" style={ready ? undefined : { minHeight: `${floors.length * 3.5}rem` }}>
@@ -107,9 +106,7 @@ export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }:
                     {meta && <span className={`block text-[13px] ${i === mine ? 'text-yours' : 'text-fg-muted'}`}>{meta}</span>}
                   </span>
                   {i === focus && (
-                    <svg viewBox="0 0 24 24" className="size-6 shrink-0" fill="currentColor" aria-hidden="true">
-                      <path d="M10 15.172l9.192-9.193 1.415 1.414L10 18l-6.364-6.364 1.414-1.414z" />
-                    </svg>
+                    <RemixIcon name="check" className="size-6 shrink-0" />
                   )}
                 </button>
               </li>
