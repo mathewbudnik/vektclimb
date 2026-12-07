@@ -116,14 +116,13 @@ As round 1: any staff member of the gym can plan, claim, take, release and finis
 
 - `GET /gyms/:slug/due`: walls with current set date, age in days, rotation weeks, days over or left, pending set date if any; plus how many walls are over. `rotation_weeks = 0` means the wall has no rotation: it sits at the bottom of the list and never counts as over. How the gyms' turnover quota is measured isn't known yet (owner: later), so no quota number is shown.
 - `PUT /walls/:id/settings` (admin): rotation weeks, stretch size, grade targets.
-- `GET /gyms/:slug/day?date=`: the setting day. For each pending set on that date: wall, structure, stretches with holder, slots (pool and placed), and for the gym: staff, hands, warnings, a `rev` number. `?rev=` returns 204 when nothing changed.
+- `GET /gyms/:slug/day/:date`: (the plan screen runs the checks in the browser from this one read, so there is no separate check route) the setting day. For each pending set on that date: wall, structure, stretches with holder, slots (pool and placed), and for the gym: staff, hands, warnings, a `rev` number. `?rev=` returns 204 when nothing changed.
 - `PUT /gyms/:slug/day/:date`: save the plan: `{walls: [{wallId, distribution}]}`. It is the whole day, so the same call creates and edits. Per wall:
   - no pending set: one is created through round 1's set creation;
   - a pending set on this date: counts going up add pool slots; counts going down remove unclaimed pool slots of that colour and grade, and the save is refused, naming the holders, if that would need a taken slot;
   - a pending set on another date (from round 1's Reset screen or an earlier plan): it moves to this date and is then treated as above;
   - a wall left out of the list that has a pending set on this date: the set is deleted if none of its slots is taken, else the save is refused, naming the holders.
   The save is all-or-nothing across walls. Returns the plan's warnings. Fill-ins on a wall that stays up keep round 1's flow and aren't part of a day.
-- `POST /gyms/:slug/day/check`: the warnings for a distribution without saving (the plan screen calls it as numbers change; the checks also run in the browser, this is the authority for live climbs on other walls).
 - `POST /sets/:id/stretches/:n/claim`, `.../release`.
 - `POST /climbs/:id/take` `{stretch, pos, tag?}`: only if the slot is unclaimed, the stretch is the caller's, and the place is empty. `POST /climbs/:id/release`. `POST /climbs/:id/move` `{pos}` inside the caller's stretch.
 - `POST /climbs/tag` `{ids, add: [tags], remove: [tags]}`: bulk tagging. Each climb's version moves on.
