@@ -47,6 +47,8 @@ export type Env = {
   BLOBS: KVNamespace;
   /** Beta video storage; unset until R2 is enabled (the feature then reports `enabled: false`). */
   BETA?: R2Bucket;
+  /** Setter photos and video: the same bucket under its own binding, unset until R2 is enabled (media hidden, routes 503). */
+  SETTER_MEDIA?: R2Bucket;
   GYM_ROOM: DurableObjectNamespace<GymRoom>;
   ENVIRONMENT: string;
   KAYA_IMPORT_ENABLED: string;
