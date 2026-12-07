@@ -31,6 +31,7 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
       const first = stops[0];
       const end = stops[stops.length - 1];
       if (!first || !end) return;
+      if (!sheet.current?.contains(document.activeElement)) return (e.preventDefault(), (e.shiftKey ? end : first).focus());
       if (e.shiftKey && document.activeElement === first) (e.preventDefault(), end.focus());
       else if (!e.shiftKey && document.activeElement === end) (e.preventDefault(), first.focus());
     };
@@ -40,6 +41,11 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
       opener?.focus({ preventScroll: true });
     };
   }, []);
+
+  // Save disables the focused button, which drops focus to the page; bring it back when the save ends.
+  useEffect(() => {
+    if (!busy && !sheet.current?.contains(document.activeElement)) sheet.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
+  }, [busy]);
 
   const save = async (sessions: number | null) => {
     setBusy(true);
