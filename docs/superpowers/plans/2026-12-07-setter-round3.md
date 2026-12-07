@@ -6,7 +6,7 @@ Each track is one session, one worktree, one branch, one PR. Each session starts
 
 ## What every track must follow
 
-- **Base.** Round 2 is local only. Each track makes its own worktree and branches from the local branch `claude/setter-r2-done` (commit `74237a9` today; the same commit as `claude/setter-r2-1-due`). Local branches are visible to every worktree of this repo, so no push is needed. If round 2 gets another commit, rebase onto it.
+- **Base.** Round 2 is local only. Each track makes its own worktree and branches from the local branch `claude/setter-r2-done` (its tip, which is also the tip of `claude/setter-r2-1-due`; it holds this plan). Local branches are visible to every worktree of this repo, so no push is needed. If round 2 gets another commit, rebase onto it.
 - **Merge order when the owner says go:** round 1 (PR #31) → round 2 → `setter-history-import` → tracks A, B, C in any order. Each track's PR targets the branch below it until those merge.
 - **Migrations.** Round 2 ends at 0041. `setter-history-import` takes 0042. Track A takes **0043**, track B **0044**, track C **0045**. One migration file per track; if a track needs a second, it takes 0046 (A), 0047 (B), 0048 (C). Local only: no remote migration without the owner's yes.
 - **Shared files: add, don't rearrange.** Five files are touched by every track. To keep merges trivial:
