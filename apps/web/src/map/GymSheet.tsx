@@ -8,6 +8,7 @@ import type { Box } from './model';
 import { readableInk, type MapView, type Viewer } from './print';
 import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
+import { RemixIcon } from '../design/remixIcons';
 import { useDomTheme } from '../design/useDomTheme';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
@@ -85,9 +86,7 @@ function CloseSheet({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null;
   return (
     <button type="button" aria-label="Close walls" data-close-zones onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">
-      <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-        <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
+      <RemixIcon name="closeSmall" className="size-6" />
     </button>
   );
 }
@@ -165,7 +164,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
       <>
         <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 title={gymName} className="min-w-0 truncate text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
+            <h2 title={gymName} className="min-w-0 truncate text-[22px] leading-[1.2] font-semibold">{gymName}</h2>
             <div className="flex shrink-0 items-start">
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">{monthName(crewMap.gym.endsAt, timeZone)}</p>
               <CloseSheet onClose={onClose} />
@@ -195,8 +194,8 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
                 <Enter as="li" reduced={reduced} key={r.regionId} className="border-t border-hair">
                   <button type="button" data-area-row={r.regionId} onClick={() => onArea(r.regionId)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
                     <span className="flex items-baseline justify-between gap-3">
-                      <span className="text-[16px] font-medium">{r.name}</span>
-                      <span data-holder className={`text-[14px] font-semibold ${r.hex ? '' : 'font-normal text-fg-muted'}`} style={r.hex ? { color: readableInk(r.hex) } : undefined}>
+                      <span className="text-[15px] font-medium">{r.name}</span>
+                      <span data-holder className={`text-[13px] font-semibold ${r.hex ? '' : 'font-normal text-fg-muted'}`} style={r.hex ? { color: readableInk(r.hex) } : undefined}>
                         {r.holder}
                       </span>
                     </span>
@@ -214,7 +213,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
     <>
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
         <div className="flex items-start justify-between gap-3">
-          <h2 title={gymName} className="min-w-0 truncate text-[28px] leading-[1.15] font-semibold tracking-[-0.01em]">{gymName}</h2>
+          <h2 title={gymName} className="min-w-0 truncate text-[22px] leading-[1.2] font-semibold">{gymName}</h2>
           <div className="flex shrink-0 items-start">
             {territory && (
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
@@ -247,8 +246,8 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
             <Enter as="li" reduced={reduced} key={wall.id} className="border-t border-hair">
               <button type="button" data-new-wall={wall.id} onClick={() => onWall(wall.id)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[16px] font-medium">{wall.name}</span>
-                  <span className="text-[14px] text-fg-muted tabular-nums">{n} new this week</span>
+                  <span className="text-[15px] font-medium">{wall.name}</span>
+                  <span className="text-[13px] text-fg-muted tabular-nums">{n} new this week</span>
                 </span>
               </button>
             </Enter>
@@ -265,9 +264,9 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
             <Enter as="li" reduced={reduced} key={a.regionId} className="flex items-start border-t border-hair">
               <button type="button" data-area-row={a.regionId} onClick={() => onArea(a.regionId)} className="vekt-press flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[16px] font-medium">{r.name}</span>
+                  <span className="text-[15px] font-medium">{r.name}</span>
                   {!individual && (
-                    <span data-holder className={`text-[14px] font-semibold ${INK[r.ink]}`}>
+                    <span data-holder className={`text-[13px] font-semibold ${INK[r.ink]}`}>
                       {r.holder}
                     </span>
                   )}
@@ -283,8 +282,8 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
         {bounties.length > 0 && (
           <Enter as="li" reduced={reduced} className="border-t border-hair">
             <button type="button" data-bounties-row aria-expanded={bountiesOpen} onClick={() => setBountiesOpen((o) => !o)} className="vekt-press flex min-h-[52px] w-full items-baseline justify-between gap-3 py-2 text-left">
-              <span className="text-[16px] font-medium">Bounties</span>
-              <span className="text-[14px] text-fg-muted tabular-nums">{bounties.length} this week</span>
+              <span className="text-[15px] font-medium">Bounties</span>
+              <span className="text-[13px] text-fg-muted tabular-nums">{bounties.length} this week</span>
             </button>
             {bountiesOpen && (
               <ul aria-label="Bounties" data-bounties-list className="pb-2">
@@ -296,7 +295,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
                       <button type="button" data-bounty-row={b.id} onClick={() => onWall(b.wallId)} className="vekt-press flex min-h-11 w-full flex-col justify-center py-1 text-left">
                         <span className="flex items-baseline justify-between gap-3">
                           <span className="text-[15px] font-medium">{wall?.name ?? 'Piece'}</span>
-                          {b.kind === 'climb' && <span data-bounty-flag className="text-[14px] font-semibold text-yours">{climbFlag(b)}</span>}
+                          {b.kind === 'climb' && <span data-bounty-flag className="text-[13px] font-semibold text-yours">{climbFlag(b)}</span>}
                         </span>
                         <span className="text-[13px] text-fg-muted tabular-nums">{b.kind === 'hold' ? holdLine(b) : climb ? `${climb.grade} ${holdName(climb.holdColor)}`.trim() : 'Bounty climb'}</span>
                       </button>
@@ -373,7 +372,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           </button>
           <CloseSheet onClose={onClose} />
         </div>
-        <h2 ref={heading} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
+        <h2 ref={heading} tabIndex={-1} className="text-[22px] leading-[1.2] font-semibold outline-none">
           {name ? `${sectionName(name)}, ${members.length} ${members.length === 1 ? 'piece' : 'pieces'}` : 'Wall'}
         </h2>
         {!section && area && (
@@ -391,7 +390,7 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
         {standings.length > 0 && (
           <Enter reduced={reduced} className="mt-3 max-w-[46ch]">
             <ol data-section-standings aria-label="Crew standings" className="text-[15px] leading-[1.4] tabular-nums">
-              <li aria-hidden="true" className="flex justify-between gap-3 text-[12px] text-fg-muted">
+              <li aria-hidden="true" className="flex justify-between gap-3 text-[13px] text-fg-muted">
                 <span>Crew</span>
                 <span>Score</span>
               </li>
@@ -438,8 +437,8 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
             <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
               <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[16px] font-medium">{w.name}</span>
-                  <span data-holder className={`text-[14px] font-semibold ${name ? (mine ? INK.c : INK.v) : status ? 'font-normal text-fg-muted' : ''}`}>
+                  <span className="text-[15px] font-medium">{w.name}</span>
+                  <span data-holder className={`text-[13px] font-semibold ${name ? (mine ? INK.c : INK.v) : status ? 'font-normal text-fg-muted' : ''}`}>
                     {name ?? status ?? 'Open'}
                   </span>
                 </span>
