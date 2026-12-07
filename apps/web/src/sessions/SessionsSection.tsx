@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { setSessionPrivate } from '../feed/api';
 import { SESSION_PRIVACY_KEY, useSessionPrivacy } from '../feed/useFeed';
 import { Switch } from '../push/NotificationSettings';
+import { sentOnTryLine, sessionLine } from './sessionCopy';
 import { useMe } from '../session';
 import { useSessions } from './useSessions';
 
@@ -27,8 +28,6 @@ const dayLabel = (day: string) =>
 
 /** One card per gym-day: the same day at two gyms is two sessions. */
 export const sessionKey = (s: Pick<PlayerSession, 'gym' | 'day'>) => `${s.gym}-${s.day}`;
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Keep one session out of the feed. `on: null` while the list of private sessions loads. Saves at once, puts itself back on failure. */
 function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on: boolean | null }) {
@@ -69,18 +68,17 @@ function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on
 
 function SessionCard({ s, userId, isPrivate }: { s: PlayerSession; userId: string | null; isPrivate: boolean | null }) {
   const unscored = s.sends - s.scored;
+  const tryLine = sentOnTryLine(s.climbs);
   const row = 'vekt-press flex min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left text-fg';
   const summary = (
     <>
       <span className="flex w-full items-baseline gap-3">
         <span className="text-[15px] font-semibold">{dayLabel(s.day)}</span>
         <span className="text-[15px] text-fg-muted">{gymInfo(s.gym).name}</span>
-        <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span>
+        {s.xp > 0 ? <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span> : null}
       </span>
-      <span className="text-[13px] text-fg-muted tabular-nums">
-        {s.walls.join(', ')} · {plural(s.sends, 'send')}
-        {s.flashes > 0 ? ` · ${plural(s.flashes, 'flash', 'flashes')}` : ''}
-      </span>
+      <span className="text-[13px] text-fg-muted tabular-nums">{sessionLine(s)}</span>
+      {tryLine ? <span data-session-tries className="text-[13px] text-fg-muted tabular-nums">{tryLine}</span> : null}
       {unscored > 0 ? <span className={note}>{unscored} not scored</span> : null}
     </>
   );

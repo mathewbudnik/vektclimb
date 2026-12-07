@@ -188,6 +188,42 @@ describe('session detail route', () => {
   });
 });
 
+describe('session detail: tries', () => {
+  const tries = (user: string, n: number, at: number, climbId = climb()) =>
+    f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${user}', '${climbId}', 'sst', '${TODAY}', ${n}, ${at})`);
+
+  it('a day with only tries opens for its owner: no sends, the day\'s tries, started at the first tap', async () => {
+    const a = await player('Ada');
+    tries(a.id, 4, NOW - 2 * HOUR);
+    tries(a.id, 3, NOW - HOUR);
+    const d = await detail(a, a);
+    expect(d).toMatchObject({ own: true, sends: 0, flashes: 0, hardest: null, climbs: [], tries: 7, startAt: NOW - 2 * HOUR });
+  });
+
+  it('a day with only tries is 404 for anyone else, and takes no comments', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    tries(a.id, 4, NOW - HOUR);
+    expect(await status(b, a)).toBe(404);
+    expect((await comment(a, a)).status).toBe(404);
+  });
+
+  it('the owner sees which try each send was and the day\'s tries; others see neither', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const id = send(a.id, NOW - HOUR, { label: 'V5', grade: 5 });
+    f.db.exec(`update ascents set tries_before = 3 where id = '${id}'`);
+    const { climb_id } = f.db.prepare('select climb_id from ascents where id = ?').get(id) as { climb_id: string };
+    tries(a.id, 3, NOW - 2 * HOUR, climb_id);
+    const own = await detail(a, a);
+    expect(own.tries).toBe(3);
+    expect(own.climbs[0]!.sentOnTry).toBe(4);
+    const theirs = await detail(b, a);
+    expect(theirs.tries).toBeUndefined();
+    expect(theirs.climbs[0]!.sentOnTry).toBeUndefined();
+  });
+});
+
 describe('session comments', () => {
   it('a posted comment appears in the page, own: true for its author', async () => {
     const a = await player('Ada');

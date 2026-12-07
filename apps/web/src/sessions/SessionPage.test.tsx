@@ -143,6 +143,26 @@ describe('SessionView', () => {
     expect(t).toContain('Not scored: outside hours');
   });
 
+  it('shows your tries and which try each send was', () => {
+    const climbs = detail().climbs.map((c, i) => ({ ...c, flash: false, sentOnTry: i === 0 ? 4 : null }));
+    const t = text(render(detail({ own: true, tries: 9, climbs })));
+    expect(t).toContain('Tries 9');
+    expect(t).toContain('Comp Wall 15 , purple 4th try');
+  });
+
+  it('a day with only tries: the tries, and no climbs list', () => {
+    const html = render(detail({ own: true, tries: 6, sends: 0, flashes: 0, hardest: null, piecesTaken: [], pieceNames: [], climbs: [] }));
+    const t = text(html);
+    expect(t).toContain('Tries 6');
+    expect(t).toContain('Sends 0');
+    expect(html).not.toContain('data-session-climbs');
+    expect(t).not.toContain('0 climbs');
+  });
+
+  it('no Tries stat on someone else\'s session', () => {
+    expect(text(render(detail()))).not.toContain('Tries');
+  });
+
   it('marks your own private session "Private" with the note, and has no Respect or comment field', () => {
     const html = render(detail({ own: true, private: true, comments: [], reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] } }));
     const t = text(html);

@@ -103,11 +103,52 @@ describe('sessions route', () => {
       f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${me.id}', 'c${++seq}', '${gym}', '${day}', ${n}, ${NOW})`);
     tries('2026-11-26', 3);
     tries('2026-11-26', 4);
-    tries('2026-11-20', 9); // a day with tries but no send makes no session
+    tries('2026-11-20', 9); // a day with tries but no send is a session too
     const { sessions: s } = await sessions(me.cookie);
-    expect(s.map((x) => [x.day, x.tries])).toEqual([['2026-11-26', 7], ['2026-11-25', 0]]);
+    expect(s.map((x) => [x.day, x.tries])).toEqual([['2026-11-26', 7], ['2026-11-25', 0], ['2026-11-20', 9]]);
     expect(s[0]!.climbs.map((c) => c.sentOnTry)).toEqual([6, 1, null, null]);
     expect(s[1]!.climbs[0]!.sentOnTry).toBeNull(); // before 0, not a flash: unknown
+  });
+
+  it('a day with only tries is a session: no sends, its tried walls, timed by the taps', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - HOUR);
+    const tried = (day: string, n: number, wall: 'w1' | 'w2', at: number) => {
+      const id = climb();
+      f.db.exec(`update climbs set set_id = 's${wall}' where id = '${id}'`);
+      f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${me.id}', '${id}', 'sst', '${day}', ${n}, ${at})`);
+      return id;
+    };
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('sw1', 'w1', 'turf', ${NOW - 30 * DAY}), ('sw2', 'w2', 'turf', ${NOW - 30 * DAY})`);
+    tried('2026-11-23', 4, 'w2', NOW - 3 * DAY - 2 * HOUR);
+    tried('2026-11-23', 2, 'w1', NOW - 3 * DAY - HOUR);
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s.map((x) => x.day)).toEqual(['2026-11-26', '2026-11-23']);
+    expect(s[1]).toMatchObject({
+      gym: 'sst', sends: 0, flashes: 0, scored: 0, xp: 0, tries: 6, climbs: [], walls: ['Cave', 'The Arch'],
+      start: NOW - 3 * DAY - 2 * HOUR, end: NOW - 3 * DAY - HOUR,
+    });
+  });
+
+  it('tries on Monday and the send on Wednesday: Monday stays a session', async () => {
+    const me = await player('Mat');
+    const sent = send(me.id, NOW - HOUR, { before: 5 });
+    const { climb_id: id } = f.db.prepare('select climb_id from ascents where id = ?').get(sent) as { climb_id: string };
+    f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${me.id}', '${id}', 'sst', '2026-11-23', 5, ${NOW - 3 * DAY})`);
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s.map((x) => [x.day, x.sends, x.tries])).toEqual([['2026-11-26', 1, 0], ['2026-11-23', 0, 5]]);
+    expect(s[0]!.climbs[0]!.sentOnTry).toBe(6);
+  });
+
+  it('tries undone back to 0, another player\'s tries and tries older than 12 weeks make no session', async () => {
+    const me = await player('Mat');
+    const other = await player('Bo');
+    const t = (user: string, day: string, n: number) =>
+      f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${user}', 'c${++seq}', 'sst', '${day}', ${n}, ${NOW})`);
+    t(me.id, '2026-11-24', 0);
+    t(other.id, '2026-11-24', 3);
+    t(me.id, '2026-08-01', 3);
+    expect((await sessions(me.cookie)).sessions).toEqual([]);
   });
 
   it('adds the check-in window when there was a visit, for Apple Health', async () => {

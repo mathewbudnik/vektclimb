@@ -63,6 +63,36 @@ test('two sessions on the same day at two gyms are two cards, each naming its gy
   expect(errors).toEqual([]);
 });
 
+test('tries show on the card, and a day with only tries is a session that opens', async ({ page }) => {
+  const withTries = {
+    sessions: [
+      { ...SESSIONS.sessions[0]!, tries: 7, climbs: [climb(1, { grade: 'V6', sentOnTry: 5 }), climb(2, { flash: true, sentOnTry: 1 })] },
+      { gym: 'sst', day: '2026-11-23', start: 1, end: 2, sends: 0, flashes: 0, scored: 0, xp: 0, walls: ['Cave'], tries: 6, climbs: [] },
+    ],
+    weeks,
+  };
+  const triesOnly = {
+    id: `${ME.id}:sst:2026-11-23`, person: { userId: ME.id, name: 'Mat', ink: null, grade: null, followable: false, following: false }, own: true, private: false,
+    gym: 'sst', day: '2026-11-23', startAt: 1_795_000_000_000, minutes: null, sends: 0, flashes: 0, hardest: null, piecesTaken: [], pieceNames: [], climbs: [], tries: 6,
+    reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] }, comments: [],
+  };
+  await mockProfile(page, ME);
+  await page.route('**/api/me/sessions', (r) => r.fulfill(json(withTries)));
+  await page.route('**/api/me/session-privacy', (r) => r.fulfill(json({ private: [] })));
+  await page.route('**/api/sessions/me/sst/2026-11-23', (r) => r.fulfill(json(triesOnly)));
+  await page.goto('/profile');
+  const card = page.locator('[data-session="2026-11-26"]');
+  await expect(card).toContainText('4 sends · 1 flash · 7 tries');
+  await expect(card.locator('[data-session-tries]')).toHaveText('V6 on the 5th try');
+  const tried = page.locator('[data-session="2026-11-23"]');
+  await expect(tried).toContainText('Cave · 6 tries');
+  await expect(tried).not.toContainText('XP');
+  await expect(tried).not.toContainText('0 sends');
+  await tried.locator('a[data-session-link]').click();
+  await expect(page.locator('[data-session-page]')).toContainText('Tries6');
+  await expect(page.locator('[data-session-climbs]')).toHaveCount(0);
+});
+
 test('empty state', async ({ page }) => {
   await mockProfile(page, ME);
   await page.route('**/api/me/sessions', (r) => r.fulfill(json({ sessions: [], weeks })));
