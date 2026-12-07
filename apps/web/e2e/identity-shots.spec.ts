@@ -59,8 +59,8 @@ for (const theme of ['light', 'dark'] as const) {
     const errors = errorsOf(page);
     await serve(page, theme);
     await page.goto('/profile');
-    await page.locator('[data-division-card]').waitFor();
-    await page.locator('[data-division-card]').scrollIntoViewIfNeeded();
+    await page.locator('[data-you-division]').waitFor();
+    await page.locator('[data-you-division]').scrollIntoViewIfNeeded();
     await shot(page, `you-${theme}`);
     test.info().annotations.push({ type: 'errors', description: JSON.stringify(errors) });
   });
@@ -76,7 +76,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-// Every division's card, both themes: each material carries its own ink.
+// Every division's row on You, both themes.
 for (const theme of ['light', 'dark'] as const) {
   test(`all nine cards ${theme}`, async ({ page }) => {
     test.skip(page.viewportSize()!.width > 640, 'phone width');
@@ -85,7 +85,7 @@ for (const theme of ['light', 'dark'] as const) {
       await mockProfile(page, ME, { ...PROGRESS, division: { floor, maxFloor: Math.min(8, floor + 1), rank: 6, veksThisWeek: 175, promotions: 3, podiums: 2, floorPlayers: 41, totalPlayers: 250 } });
       await page.route('**/api/gyms/sst/league?*', (r) => r.fulfill(json(board({ floor, up: floor < 8 ? 4 : 0 }))));
       await page.goto('/profile');
-      const card = page.locator('[data-division-card]');
+      const card = page.locator('[data-you-division]');
       await card.waitFor();
       await page.waitForTimeout(300);
       await card.screenshot({ path: `docs/screenshots/identity/${tag}-card-${floor}-${theme}.png` });

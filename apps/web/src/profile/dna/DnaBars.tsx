@@ -113,7 +113,7 @@ export function DnaCard({ dna, selected, hint }: { dna: Dna; selected: StyleId |
     const links = linksOf(dna, selected);
     const s = skill ?? { id: selected, strand: 'terrain' as const, level: null, tip: null, sends: 0, next: null };
     return (
-      <div data-dna-card className="rounded-md border border-hair-strong px-4 py-3" aria-live="polite">
+      <div data-dna-card aria-live="polite">
         <p className="text-[17px] font-semibold">{skillWithGrade(s)}</p>
         <p className="text-[15px] leading-[1.4] text-fg-muted">{skillDetail(s)}</p>
         {links.length > 0 && (
@@ -126,7 +126,7 @@ export function DnaCard({ dna, selected, hint }: { dna: Dna; selected: StyleId |
   }
   const strongest = dna.links[0];
   return (
-    <div data-dna-card className="rounded-md border border-hair-strong px-4 py-3">
+    <div data-dna-card>
       {strongest && (
         <p className="text-[15px] leading-[1.4]">
           Strongest pair: {skillName(strongest.a)} + {skillName(strongest.b)}, V{strongest.grade}

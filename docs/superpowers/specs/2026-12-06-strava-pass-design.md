@@ -137,6 +137,22 @@ Last week: each row shows its outcome (Up / Stayed / Down) in muted text.
 
 On desktop, the stack stays beside the board until the Map step decides its fate. The other eight divisions are one tap away from the header crest, in a sheet listing all nine as rows.
 
+## You with the pass (owner yes, 2026-12-06)
+
+Mockup `strava-pass/you.html` (`#dark`, `#out`), screenshots `strava-pass/you-*.jpg`. Built: `docs/screenshots/you-strava-pass/`.
+
+In order from the top:
+
+1. **Identity:** a round indigo avatar with initials, the name at 22, then "Level 7 in Core · 480 XP to level 8" and the style titles in 13 px muted text. Under it are three stats: Grade (or New) / Hardest / Total XP. The outlined grade badge is gone.
+2. **Division row** (`profile/DivisionRow.tsx`): crest, "Bronze League", and "6th of 8 · Silver Street" under it (plus "Peak Gold" once your peak is higher). The rank comes from the live board when it has loaded, so it matches Divisions. The goal line and bar are Divisions' `goalLine`. The whole row opens Divisions. The wood card, hex route, "#" tag, promotions and podiums are removed; `DivisionCard.tsx` and `divisionMaterial.ts` are deleted.
+3. **This week:** Sends / Flashes / Sessions, then the 8-week line in the bar colour, with muted labels and a hairline base.
+4. **Climber DNA:** the style name in sentence case at 600, with no box around the strongest pair. The helix is unchanged.
+5. **Grade pyramid, personal bests, sessions + projects, trophies, your ink, then Settings / Sign out as plain rows.** Each section has the 8 px band above it and a 15 px header.
+
+Signed out: one line, a full-width "Sign in" pill, then "Climber DNA · An example climber." over the example DNA.
+
+On desktop, identity, division and this week sit in a 4-column left rail beside the DNA; everything else runs full width under them.
+
 ## Build order
 
 One branch and one PR each, cut from the latest `origin/main`. Each is checked at 390 px and on desktop, in both modes, with screenshots.

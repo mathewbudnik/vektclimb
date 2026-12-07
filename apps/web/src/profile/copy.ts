@@ -10,16 +10,16 @@ export function sentenceCase(s: string): string {
 
 const num = (n: number) => (n >= 1000 ? n.toLocaleString('en-US') : String(n));
 
-/** "Level 7 in Core. 480 XP to level 8." in three runs so the XP can carry a test id. */
+/** "Level 7 in Core · 480 XP to level 8" in three runs so the XP can carry a test id. */
 export function levelSentence(tier: string, provisional: boolean, level: number, xpToNext: number) {
-  const lead = `Level ${level} in ${sentenceCase(tier)}${provisional ? ', provisional' : ''}.`;
+  const lead = `Level ${level} in ${sentenceCase(tier)}${provisional ? ', provisional' : ''}`;
   if (xpToNext <= 0) return { lead, next: null, rest: '' };
-  return { lead, next: `${num(xpToNext)} XP`, rest: ` to level ${level + 1}.` };
+  return { lead: `${lead} · `, next: `${num(xpToNext)} XP`, rest: ` to level ${level + 1}` };
 }
 
 /** Earned style titles. "Style" keeps them apart from the card title a climber picks in Crew. */
 export function titlesLine(titles: readonly string[]): string {
-  return titles.length === 0 ? 'No style titles yet. Slab I comes at 10 sends.' : `${titles.map(sentenceCase).join(', ')}.`;
+  return titles.length === 0 ? 'No style titles yet. Slab I comes at 10 sends.' : titles.map(sentenceCase).join(', ');
 }
 
 export const sends = (n: number) => `${n} ${n === 1 ? 'send' : 'sends'}`;

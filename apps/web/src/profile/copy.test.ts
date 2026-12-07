@@ -9,21 +9,21 @@ describe('profile copy', () => {
   });
 
   it('level sentence names the tier and the next level', () => {
-    expect(levelSentence('CORE', false, 7, 480)).toEqual({ lead: 'Level 7 in Core.', next: '480 XP', rest: ' to level 8.' });
+    expect(levelSentence('CORE', false, 7, 480)).toEqual({ lead: 'Level 7 in Core · ', next: '480 XP', rest: ' to level 8' });
   });
   it('adds a thousands separator only from 4 digits', () => {
     expect(levelSentence('CORE', false, 7, 999).next).toBe('999 XP');
     expect(levelSentence('CORE', false, 7, 1200).next).toBe('1,200 XP');
   });
   it('has no next clause at max level', () => {
-    expect(levelSentence('APEX', false, 30, 0)).toEqual({ lead: 'Level 30 in Apex.', next: null, rest: '' });
+    expect(levelSentence('APEX', false, 30, 0)).toEqual({ lead: 'Level 30 in Apex', next: null, rest: '' });
   });
   it('says provisional', () => {
-    expect(levelSentence('BASE', true, 1, 100).lead).toBe('Level 1 in Base, provisional.');
+    expect(levelSentence('BASE', true, 1, 100).lead).toBe('Level 1 in Base, provisional · ');
   });
 
-  it('titles as a plain list with a closing full stop', () => {
-    expect(titlesLine(['SLAB II', 'CRIMP I', 'OVERHANG II'])).toBe('Slab II, Crimp I, Overhang II.');
+  it('titles as a plain list', () => {
+    expect(titlesLine(['SLAB II', 'CRIMP I', 'OVERHANG II'])).toBe('Slab II, Crimp I, Overhang II');
     expect(titlesLine([])).toBe('No style titles yet. Slab I comes at 10 sends.');
   });
 

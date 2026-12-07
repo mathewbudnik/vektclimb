@@ -6,7 +6,8 @@ import './progress.css';
 import { useProgress } from './useProgress';
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
-const header = 'flex flex-col gap-2 border-t border-hair-strong pt-3';
+// The Strava pass's section: the 8 px tile band above it, then a sentence-case header.
+const header = 'flex flex-col gap-2 border-t-8 border-tile px-4 pt-4 pb-4';
 
 const RANGES = [
   { id: 'd30', label: '30 days', empty: 'No sends in the last 30 days.' },
@@ -76,9 +77,9 @@ export function ProgressSection({ enabled }: { enabled: boolean }) {
   const p = data?.pyramid[range];
   const rows = data ? bestRows(data.bests, data.currentRun) : [];
   return (
-    <div data-progress className="grid gap-6 lg:grid-cols-12">
+    <div data-progress className="lg:grid lg:grid-cols-12">
       <section aria-label="Grade pyramid" className={`${header} lg:col-span-7`}>
-        <h2 className="text-[17px] font-semibold">Grade pyramid</h2>
+        <h2 className="text-[15px] font-semibold">Grade pyramid</h2>
         {q.isError ? (
           <div role="alert" data-progress-error className="flex flex-col items-start gap-2">
             <p className="text-[15px] leading-[1.4]">Couldn't load your progress.</p>
@@ -111,7 +112,7 @@ export function ProgressSection({ enabled }: { enabled: boolean }) {
         )}
       </section>
       <section aria-label="Personal bests" className={`${header} lg:col-span-5`}>
-        <h2 className="text-[17px] font-semibold">Personal bests</h2>
+        <h2 className="text-[15px] font-semibold">Personal bests</h2>
         {rows.length > 0 ? (
           <ul data-bests>
             {rows.map((r) => (

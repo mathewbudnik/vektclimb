@@ -41,16 +41,15 @@ function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
   const pts = weeks.map((w, i) => [left + (i * (W - 2 * left)) / Math.max(1, weeks.length - 1), top + (1 - w.sends / max) * (H - top - 22)] as const);
   const label = `Sends per week, last ${weeks.length} weeks: ${weeks.map((w) => w.sends).join(', ')}`;
   return (
-    <svg data-weekly viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[72px] w-full max-w-[420px] text-yours">
-      <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      {pts.map(([x, y], i) => (
-        <circle key={weeks[i]?.weekStart} cx={x} cy={y} r="3" fill="currentColor" />
-      ))}
-      <text x={left} y={H - 4} fontSize="12" fill="currentColor" className="tabular-nums" style={{ fontVariantNumeric: 'tabular-nums' }}>
+    <svg data-weekly viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[72px] w-full max-w-[420px] text-fg-muted">
+      <line x1={0} x2={W} y1={H - 20.5} y2={H - 20.5} stroke="var(--hair)" />
+      <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--bar)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {pts.length > 0 && <circle cx={pts[pts.length - 1]![0]} cy={pts[pts.length - 1]![1]} r="3.5" fill="var(--bar)" />}
+      <text x={left} y={H - 4} fontSize="12" fill="currentColor" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {weeks.length - 1} weeks ago
       </text>
-      <text x={W - left} y={H - 4} fontSize="12" fill="currentColor" textAnchor="end" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {weeks[weeks.length - 1]?.sends ?? 0} sends this week
+      <text x={W - left} y={H - 4} fontSize="12" fill="currentColor" textAnchor="end">
+        This week
       </text>
     </svg>
   );
@@ -103,9 +102,8 @@ function SessionCard({ s, userId, isPrivate }: { s: PlayerSession; userId: strin
         <span className="text-[15px] text-fg-muted">{gymInfo(s.gym).name}</span>
         <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span>
       </span>
-      <span className="text-[15px]">{s.walls.join(', ')}</span>
-      <span className="text-[15px] tabular-nums">
-        {plural(s.sends, 'send')}
+      <span className="text-[13px] text-fg-muted tabular-nums">
+        {s.walls.join(', ')} · {plural(s.sends, 'send')}
         {s.flashes > 0 ? ` · ${plural(s.flashes, 'flash', 'flashes')}` : ''}
       </span>
       {unscored > 0 ? <span className={note}>{unscored} not scored</span> : null}
@@ -177,13 +175,13 @@ export function WeekSummary({ enabled }: { enabled: boolean }) {
     ['Sessions', t.sessions],
   ] as const;
   return (
-    <section data-week-summary aria-label="This week" className="flex flex-col gap-2 border-t border-hair-strong pt-3">
-      <h2 className="text-[17px] font-semibold">This week</h2>
+    <section data-week-summary aria-label="This week" className="flex flex-col gap-2 border-t-8 border-tile px-4 pt-4 pb-3">
+      <h2 className="text-[15px] font-semibold">This week</h2>
       <dl className="grid grid-cols-3 gap-3">
         {stats.map(([label, n]) => (
           <div key={label} className="flex flex-col">
             <dt className="text-[13px] text-fg-muted">{label}</dt>
-            <dd data-week-stat={label.toLowerCase()} className="text-[24px] leading-tight font-semibold tabular-nums">
+            <dd data-week-stat={label.toLowerCase()} className="text-[22px] leading-tight font-semibold tabular-nums">
               {n}
             </dd>
           </div>

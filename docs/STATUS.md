@@ -27,11 +27,12 @@ vektclimb.com runs `main` at `8f263c5` (worker version `b5f92c15`), deployed 202
 
 | Work | Branch | State |
 |---|---|---|
+| You page in the Strava pass: plain identity + stats, division as one row like the Divisions header (wood card and hex route gone), plain This week, DNA heading in sentence case, banded sections | `claude/you-page-pass-6ceeb1` | PR open, not merged or deployed. |
 | iOS app for App Review (Capacitor 9), code merged and live (PR #25): bundled shell, emailed-code sign-in + review login, Sign in with Apple and native Google behind secrets, native push (APNs), one native location prompt, haptics helper (not hooked yet: `log/*` owner), privacy manifest, in-app delete releases push. Spec `docs/superpowers/specs/2026-12-06-ios-app-store-design.md` (§6 checklist, §10 owner to-do) | `claude/app-store-ios-1c3703` (worktree `app-store-ios-1c3703`) | Merged and deployed. Checked in the iOS Simulator (iPhone 18 Pro Max) against a local worker: sign-in, map, log a climb, Divisions, You, Settings, push token + banner + tap, delete account, keyboard, offline. Needs owner: Apple/Google accounts, worker secrets, signing, TestFlight. |
 
 ## Next
 
-- Strava pass, remaining steps: You, then Crew/Settings/log sheet/Map HUD.
+- Strava pass, remaining steps: Crew/Settings/log sheet/Map HUD (You is in review). The shared `Switch` label (17 px semibold, used by each session's private switch on You and in Settings) should come down to the pass's 15 px in the Settings step.
 
 - Check Crown the gym signed in: take and hold a wall with a real account (only checked signed out so far).
 - Check signed-in You on a real phone: the DNA should replace the old helix.

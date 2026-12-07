@@ -221,10 +221,7 @@
   }
 }
 
-/* The identity pass's two entrances: transform and opacity only, under 250 ms. */
-@keyframes vekt-card-in {
-  from { opacity: 0; transform: translateY(6px); }
-}
+/* The identity pass's entrance: transform and opacity only, under 250 ms. */
 @keyframes vekt-tag-in {
   from { opacity: 0; transform: translateY(4px); }
 }
