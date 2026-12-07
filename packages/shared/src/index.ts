@@ -12,3 +12,4 @@ export * from './scout';
 export * from './styles';
 export * from './tags';
 export * from './wallNames';
+export * from './weeks';
