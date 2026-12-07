@@ -8,7 +8,7 @@ const weeks = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-
   sends: i === 7 ? 4 : 0,
 }));
 const climb = (n: number, o: Record<string, unknown> = {}) => ({
-  ascentId: `a${n}`, at: 1_795_000_000_000 + n, grade: 'V4', hold: 'Purple', wall: 'The Arch', flash: false, scored: true, reason: null, ...o,
+  ascentId: `a${n}`, climbId: `c${n}`, clipId: null, at: 1_795_000_000_000 + n, grade: 'V4', hold: 'Purple', wall: 'The Arch', flash: false, scored: true, reason: null, ...o,
 });
 const SESSIONS = {
   sessions: [

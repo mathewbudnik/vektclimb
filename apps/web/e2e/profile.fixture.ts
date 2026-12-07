@@ -80,6 +80,8 @@ export async function mockProfile(page: Page, me: typeof ME | null | number, pro
   );
   // The week's goal (You, and the tick moment's Week goal row): none set, so nothing shows unless a spec routes its own.
   await page.route('**/api/me/weeks', (r) => r.fulfill(json(NO_WEEKS)));
+  // The wall sheet and session page ask whether beta is on; off unless a spec routes its own (beta.spec.ts).
+  await page.route('**/api/beta/status', (r) => r.fulfill(json({ enabled: false })));
   await page.route('**/api/me?gym=*', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/me/profile', (r) => r.fulfill(typeof profile === 'number' ? json({ error: 'boom' }, profile) : json(profile)));
 }

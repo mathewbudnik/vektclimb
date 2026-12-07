@@ -252,3 +252,23 @@ describe('purgeDeleted', () => {
     expect(() => f.db.exec("update layer_events set user_id = null where id = 'le'")).toThrow(/append-only/);
   });
 });
+
+describe('purge of beta clips', () => {
+  it('purge removes clips, their objects, reports and holds', async () => {
+    deleted('gone', 31);
+    addPlayer(f.db, 'rep', 'Rep');
+    addPlayer(f.db, 'bystander', 'Bystander');
+    f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at) values
+      ('k1', 'gone', 'c1', 'sst', 'send', 1, 1, 'video/mp4', 1, ${NOW}), ('k2', 'gone', 'c2', 'sst', 'try', 1, 1, 'video/quicktime', 0, ${NOW}),
+      ('k3', 'bystander', 'c1', 'sst', 'send', 1, 1, 'video/mp4', 0, ${NOW})`);
+    for (const key of ['beta/k1.mp4', 'beta/k1.jpg', 'beta/k2.mov', 'beta/k3.mp4']) f.r2.set(key, { bytes: new Uint8Array(1), contentType: 'x' } as never);
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values
+      ('r1', 'rep', 'clip', 'k1', 'other', ${NOW}), ('r2', 'rep', 'clip', 'k3', 'other', ${NOW})`);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('clip', 'k1', ${NOW}), ('clip', 'k3', ${NOW})`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare('select id from beta_clips').all()).toEqual([{ id: 'k3' }]);
+    expect([...f.r2.keys()]).toEqual(['beta/k3.mp4']);
+    expect(f.db.prepare("select target_id from reports where target_type = 'clip'").all()).toEqual([{ target_id: 'k3' }]);
+    expect(f.db.prepare("select target_id from moderation_holds where target_type = 'clip'").all()).toEqual([{ target_id: 'k3' }]);
+  });
+});

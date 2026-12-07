@@ -306,4 +306,50 @@ describe('session comments', () => {
     await purgeDeleted(f.env, NOW);
     expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
   });
+  it('session climbs carry the climber\'s clip id; hidden when held or reported', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const ascent = send(a.id, NOW - 2 * HOUR);
+    const bare = send(a.id, NOW - HOUR);
+    const climbOf = (id: string) => (f.db.prepare('select climb_id c from ascents where id = ?').get(id) as { c: string }).c;
+    f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+      values ('clip1', '${a.id}', '${climbOf(ascent)}', 'sst', 'send', 5000, 1000, 'video/mp4', 0, ${NOW})`);
+    await follow(b, a);
+    for (const viewer of [a, b]) {
+      const d = await detail(viewer, a);
+      const byAscent = new Map(d.climbs.map((k) => [k.ascentId, k]));
+      expect(byAscent.get(ascent)).toMatchObject({ climbId: climbOf(ascent), clipId: 'clip1' });
+      expect(byAscent.get(bare)).toMatchObject({ climbId: climbOf(bare), clipId: null });
+    }
+    // Held: hidden from Bo, still shown to its climber.
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('clip', 'clip1', ${NOW})`);
+    expect((await detail(b, a)).climbs.every((k) => k.clipId === null)).toBe(true);
+    expect((await detail(a, a)).climbs.some((k) => k.clipId === 'clip1')).toBe(true);
+    f.db.exec(`update moderation_holds set resolved_at = ${NOW} where target_id = 'clip1'`);
+    expect((await detail(b, a)).climbs.some((k) => k.clipId === 'clip1')).toBe(true);
+    // Reported by Bo: hidden from Bo.
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('r1', '${b.id}', 'clip', 'clip1', 'other', ${NOW})`);
+    expect((await detail(b, a)).climbs.every((k) => k.clipId === null)).toBe(true);
+  });
+
+  it('with no bucket, session detail, export and purge never touch beta_clips (migration 0033 not applied)', async () => {
+    f = fixture({ beta: false });
+    const room = { getState: async () => ({ layers: [], asOf: NOW, version: 1 }), crewChanged: vi.fn(async () => {}), forgetNames: async () => {}, rebuild: async () => [] };
+    (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 60 * DAY})`);
+    const a = await player('Ada');
+    const ascent = send(a.id, NOW - HOUR);
+    f.db.exec('drop table beta_clips');
+    const d = await detail(a, a);
+    expect(d.climbs.find((k) => k.ascentId === ascent)?.clipId).toBeNull();
+    const res = await call('GET', '/api/me/export', undefined, a.cookie);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { betaClips: unknown[] }).betaClips).toEqual([]);
+    const b = await player('Bo');
+    const rep = await call('POST', '/api/reports', { targetType: 'clip', targetId: 'clip1', reason: 'other' }, b.cookie);
+    expect(rep.status).toBe(404);
+    f.db.exec(`update players set deleted_at = ${NOW - 31 * DAY} where id = '${a.id}'`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect((f.db.prepare('select count(*) n from players where id = ?').get(a.id) as { n: number }).n).toBe(0);
+  });
 });
