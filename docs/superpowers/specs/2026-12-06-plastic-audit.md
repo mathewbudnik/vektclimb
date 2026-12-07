@@ -185,14 +185,35 @@ All five steps are designed at 390 px first and run inside the Capacitor shell a
 
 None of these block later work on the owner's complaints: the role table, circuits, set states and setter columns are the same pieces planning, targets and reports need.
 
-## Questions for the owner
+## The owner's complaints (2026-12-06, first list)
 
-1. Which Plastic plan does Momentum have, and which Enterprise features does the crew actually use (assignments, future set dates, custom tags, setting reports, data export)?
-2. What can a Setter do in Plastic that a Viewable user can't, and what does only an Admin do? Who at Momentum is Admin?
-3. What are climb statuses 2–4 called, and does the crew use statuses at all?
-4. How do assignments work on setting day: does the head setter hand out climbs, colours or walls?
-5. What does a reset look like in Plastic today, step by step, and where does it hurt?
-6. **Your list of setter complaints about Plastic.** They get worked through after the demo; the demo's design shouldn't block any of them.
+From the owner, a Momentum setter. These are the starting list, not the whole of it ("there are far more"). They get worked through after the demo, and the demo's design must not block any of them.
+
+1. **Tab after tab.** Everything, picking styles included, means going through the UI tab by tab. Clunky, not smooth, not intuitive.
+2. **Breaks when several setters work at once.** With a team on it at the same time, things glitch and disappear. If two setters grab the same V7 at once it can delete someone's boulder.
+3. **Placing dots needs a computer.** Putting a climb's position on the wall map doesn't work well on iOS.
+4. **Zones are split up.** At Silver Street a crew works zones 21 and 22 at the same time, but each zone opens on its own. You flip between them to see who has what. There's no single page for the day.
+5. **The crew can't see each other's picks.** A team of up to 15 setters needs to see at a glance which grades, colours and sections of wall each person has taken.
+6. **The setter flow is inefficient.** Analytics and the grade bell charts matter and must stay, but the everyday setter flow is the main problem.
+
+What the owner told us about how it works today:
+
+- **Accounts are invite-only.** Setters can't sign up. The gym's admin, usually the head setter, adds people by email and onboards them.
+- **Assignments page.** Once a zone or piece of wall is edited, it moves straight onto the assignments page. For the day, the head setter either hands each setter their boulders and colours, or leaves a blank slate so setters pick for themselves.
+- **Plan and statuses: unknown.** The owner doesn't know Momentum's plan or what statuses 2–4 are called. They think Momentum and Movement, two of the biggest chains, are among Plastic's largest customers.
+
+What this asks of VEKT's design, from the first demo on:
+
+- **One live board per setting day.** Show every zone being set, who has which climb, grade and colour, on one phone screen.
+- **Claim, don't overwrite.** Each climb slot belongs to one setter at a time, and the server refuses a second claim. Two setters can never delete each other's work, and every change reaches the others live.
+- **Place a climb with one tap on the phone,** in the same flow as grade, colour and styles. No hopping between tabs.
+- **Invite-only setter accounts** run by a gym admin.
+
+## Questions still open
+
+1. Which Plastic plan does Momentum have? Not known to the owner; it only matters for pricing VEKT against it.
+2. What can a Setter do in Plastic that a Viewable user can't? VEKT will define its own roles anyway: admin (head setter) and setter.
+3. What are statuses 2–4 called? Not known; VEKT will define its own climb states.
 
 ## Sources
 
