@@ -90,7 +90,9 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     const structure = structureOf(slug, w.name);
     const setClimbs = set ? climbs.filter((c) => c.set_id === set.id) : [];
     const setStretches = set ? stretchRows.filter((r) => r.set_id === set.id) : [];
-    for (const c of setClimbs) {
+    // the wall's pending set on another date is read too (a save moves and resizes it), so its climbs count towards the rev
+    const otherClimbs = other ? climbs.filter((c) => c.set_id === other.id) : [];
+    for (const c of [...setClimbs, ...otherClimbs]) {
       climbCount += 1;
       versions += c.version;
       newest = Math.max(newest, c.updated_at);

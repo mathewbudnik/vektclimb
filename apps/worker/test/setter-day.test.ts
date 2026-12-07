@@ -209,6 +209,22 @@ describe('a pending set on another date', () => {
   });
 });
 
+describe('rev and a wall\'s pending set on another date', () => {
+  it('changes when that set is reshaped, so a save from the old rev is stale', async () => {
+    const next = Date.UTC(2026, 10, 25, 18);
+    const made = await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Next week', setDate: next, distribution: [{ colorId: orange, counts: { '5': 1 } }], setNow: false }, cookie)).json();
+    const { rev } = await get();
+    await f.call('POST', '/api/setter/climbs', { setId: made.id, colorId: blue, grade: 3 }, cookie); // reshaped: one more climb
+    expect((await get()).rev).not.toBe(rev);
+    const res = await f.call('PUT', `/api/setter/gyms/sst/day/${DATE}`, { rev, walls: [A({ '5': 1 })] }, cookie);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'stale' });
+    const again = (await get()).rev;
+    f.db.exec(`update setter_climbs set version = version + 1, updated_at = updated_at + 5 where set_id = '${made.id}'`);
+    expect((await get()).rev).not.toBe(again);
+  });
+});
+
 describe('live climbs', () => {
   it('raise no warnings when nothing is planned', async () => {
     f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('c15', 'sst', 'z15', 'Old', ${NOW - 86_400_000 * 30}, 'current', 0)`);
