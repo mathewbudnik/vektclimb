@@ -21,6 +21,10 @@ import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, Title, ordinal, type HeadSt
 import { GAUGE_HELIX_DELAY_MS, SendGauge } from './SendGauge';
 import { TICK_WAIT_MS, noteStatus, showsBountyClimb, showsTakeLine, tickView } from './tickView';
 import type { LogOutcome } from './useLogQueue';
+import { captureView } from './capture';
+import { CaptureMoment } from './CaptureMoment';
+import { clockTime } from '../map/territoryCopy';
+import type { InkId } from '@vekt/shared';
 
 // The helix's height in the gauge, in CSS px: as tall as the screen allows, 180 to 320.
 // On a phone the sheet is as tall as the wall sheet, so the wall the map framed above it stays in view (owner,
@@ -59,6 +63,16 @@ export type TickRun = {
   level?: { level: number; xp: number; xpToNext: number };
   /** Your hardest counting send before this log (a V number), or null with none yet. */
   hardestBefore?: number | null;
+  /** How many walls you held when LOG was pressed, for the capture moment's "Walls you hold". */
+  holding?: number;
+};
+
+/** What the capture moment needs from the map: the gym, its points per send, wall names and a climber's readable ink. */
+export type CaptureContext = {
+  perSend: number;
+  gymName: string;
+  wallNames: (id: string) => string;
+  inkHex: (userId: string, ink: InkId | null) => string;
 };
 
 /** One bounty the server paid, as a row: "Bounty +50" (a sealed reward counts up) or "Bounty share +10". Reduced motion: the plain number. */
@@ -79,12 +93,18 @@ function BountyBeatLine({ beat, reduced }: { beat: BountyBeat; reduced: boolean 
 
 const FAILED = 'This didn’t save. Check the wall sheet and tap them again.';
 
-export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () => void }) {
+export function TickMoment({ run, onContinue, capture }: { run: TickRun; onContinue: () => void; capture?: CaptureContext }) {
   const reduced = useReducedMotion() ?? false;
   const titleId = useId();
   const button = useRef<HTMLButtonElement>(null);
+  // A send that took a wall from a climber: the capture moment covers the sheet until its Continue.
+  const [captureDone, setCaptureDone] = useState(false);
+  const took = capture && !captureDone ? captureView(run, run.outcome, capture.perSend, run.startedAt, capture.wallNames) : null;
+  const tookRef = useRef(took);
+  tookRef.current = took;
   useEffect(() => {
-    button.current?.focus({ preventScroll: true });
+    // The capture moment takes focus when it is up; its Continue hands it back.
+    if (!tookRef.current) button.current?.focus({ preventScroll: true });
     if (!reduced) haptic('commit');
   }, [reduced]);
 
@@ -120,6 +140,8 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
     return answer !== undefined ? answer === 1 : (run.flashIds?.includes(id) ?? false);
   };
   const sends = keptClimbs.map((c) => ({ grade: c.grade, flash: isFlash(c.clientId), hex: c.holdColor, hold: c.holdName }));
+  const first = sends[0];
+  const sendLine = [first && `${first.grade || 'Ungraded'}${first.flash ? ' flash' : ''}`, clockTime(run.startedAt)].filter(Boolean).join(' · ');
   // The try each send went on, the server's count once it has answered.
   const tries = tickTries(
     keptClimbs.map((c) => ({ clientId: c.clientId, grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, tries: c.tries, project: c.project })),
@@ -281,6 +303,18 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         Continue
       </button>
     </motion.div>
+    {took && capture && (
+      <CaptureMoment
+        view={took}
+        sendLine={sendLine}
+        fromHex={capture.inkHex(took.fromId, took.fromInk)}
+        gymName={capture.gymName}
+        onContinue={() => {
+          setCaptureDone(true);
+          button.current?.focus({ preventScroll: true });
+        }}
+      />
+    )}
     </motion.div>
   );
 }
