@@ -1,5 +1,6 @@
 // Stage 6: the crew's task list, days off and the calendar read.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { pieceName } from '@vekt/shared';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 const API = '/api/setter';
@@ -222,6 +223,26 @@ describe('calendar', () => {
     expect(days[1]).toMatchObject({ off: [ben.staffId], sets: [], tasks: 0, conflicts: [] });
     expect(days[2]).toMatchObject({ off: [], sets: [], tasks: 2, conflicts: [] });
     expect(names).toMatchObject({ [ana.staffId]: 'ana', [ben.staffId]: 'ben' });
+  });
+
+  it('shows when walls come due; an overdue wall shows on today, only when today is in range', async () => {
+    const t = today();
+    const noon = (d: string) => Date.parse(`${d}T18:00:00Z`);
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
+      ('z3', 'sst', 'Slab', '[]', '{}', 2), ('z4', 'sst', 'Roof', '[]', '{}', 3)`);
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values
+      ('c1', 'sst', 'w1', 'a', ${noon(shift(t, -20))}, 'current', 1),
+      ('c2', 'sst', 'w2', 'b', ${noon(shift(t, -70))}, 'current', 1),
+      ('c3', 'sst', 'z3', 'c', ${noon(shift(t, -70))}, 'current', 1)`); // z4 has nothing up
+    f.db.exec(`insert into setter_walls (wall_id, rotation_weeks, stretch_size) values ('w1', 4, 4), ('z3', 0, 4)`); // w2 follows the gym's 8 weeks
+    const { days } = await (await cal(`?from=${shift(t, -3)}&to=${shift(t, 20)}`)).json();
+    expect(days.map((d: { day: string; due: string[] }) => [d.day, d.due])).toEqual([
+      [t, [pieceName('sst', 'Cave')]], // 70 days up on an 8-week rotation: 14 days over
+      [shift(t, 8), [pieceName('sst', 'The Arch')]], // 20 days up on 4 weeks
+    ]);
+    expect(days[0]).toMatchObject({ sets: [], off: [], tasks: 0, conflicts: [] });
+    const later = await (await cal(`?from=${shift(t, 1)}&to=${shift(t, 20)}`)).json();
+    expect(later.days.map((d: { day: string; due: string[] }) => [d.day, d.due])).toEqual([[shift(t, 8), [pieceName('sst', 'The Arch')]]]);
   });
 
   it('says "1 slot" for one', async () => {

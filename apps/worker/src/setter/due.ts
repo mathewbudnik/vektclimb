@@ -57,18 +57,23 @@ export async function gymWallSettings(db: D1Database, gymId: string): Promise<Ma
 /** Whole calendar days from one local day ("2026-12-06") to another. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
+/** Every wall in wall order with its current set (the game's before adoption, the setter tables' after) and its rotation resolved: its own, else the gym's. */
+export async function wallsWithRotation(db: D1Database, gymId: string): Promise<(WallRow & { rotationWeeks: number })[]> {
+  const sg = await db.prepare('SELECT run_by_vekt, stale_weeks FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ run_by_vekt: number; stale_weeks: number }>();
+  const { results } = await db.prepare(sg?.run_by_vekt === 1 ? VEKT_WALLS : PLASTIC_WALLS).bind(gymId).all<WallRow>();
+  return results.map((w) => ({ ...w, rotationWeeks: w.own_rotation ?? sg?.stale_weeks ?? 8 }));
+}
+
 dueRoutes.get('/gyms/:slug/due', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const gym = await gymOf(c, c.req.param('slug'));
   await requireStaff(c, gym.id);
   const db = c.env.DB;
-  const sg = await db.prepare('SELECT run_by_vekt, stale_weeks FROM setter_gyms WHERE gym_id = ?').bind(gym.id).first<{ run_by_vekt: number; stale_weeks: number }>();
-  const gymWeeks = sg?.stale_weeks ?? 8;
-  const { results } = await db.prepare(sg?.run_by_vekt === 1 ? VEKT_WALLS : PLASTIC_WALLS).bind(gym.id).all<WallRow>();
+  const results = await wallsWithRotation(db, gym.id);
   const today = localDay(Date.now(), gym.timezone);
 
   const walls = results.map((w) => {
-    const rotationWeeks = w.own_rotation ?? gymWeeks;
+    const { rotationWeeks } = w;
     const ageDays = w.set_date == null ? null : daysBetween(localDay(w.set_date, gym.timezone), today);
     return {
       id: w.id,

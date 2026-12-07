@@ -4,6 +4,7 @@ import { DayOffBodySchema, DayStringSchema, pieceName, TaskBodySchema, type GymS
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { localDay } from './assignment';
+import { wallsWithRotation } from './due';
 
 export const taskRoutes = new Hono<{ Bindings: Env }>();
 
@@ -11,6 +12,7 @@ const DAY_MS = 86_400_000;
 const MAX_RANGE_DAYS = 62;
 const inList = (n: number) => Array.from({ length: n }, () => '?').join(',');
 const dayMs = (d: string) => Date.parse(`${d}T00:00:00Z`);
+const shiftDay = (d: string, n: number) => new Date(dayMs(d) + n * DAY_MS).toISOString().slice(0, 10);
 
 type TaskRow = {
   id: string;
@@ -209,7 +211,7 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
   const days = new Map<string, SetterCalendar['days'][number]>();
   const dayOf = (day: string) => {
     let d = days.get(day);
-    if (!d) days.set(day, (d = { day, sets: [], off: [], tasks: 0, conflicts: [] }));
+    if (!d) days.set(day, (d = { day, sets: [], off: [], tasks: 0, due: [], conflicts: [] }));
     return d;
   };
   const heldOnDay = new Map<string, Map<string, number>>(); // day -> staff id -> slots held
@@ -223,6 +225,14 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
   }
   for (const o of off) dayOf(o.day).off.push(o.staff_id);
   for (const t of due) dayOf(t.day).tasks = t.n;
+  // Walls coming due: their current set's day plus the rotation; one already over shows on today, when today is in range.
+  const today = localDay(Date.now(), gym.timezone);
+  for (const w of await wallsWithRotation(db, gym.id)) {
+    if (w.set_date == null || w.rotationWeeks === 0) continue;
+    const comes = shiftDay(localDay(w.set_date, gym.timezone), w.rotationWeeks * 7);
+    const shown = comes < today ? today : comes;
+    if (shown >= from && shown <= to) dayOf(shown).due.push(pieceName(gym.slug as GymSlug, w.name));
+  }
 
   const names = await namesOf(db, gym.id, [...off.map((o) => o.staff_id), ...[...heldOnDay.values()].flatMap((m) => [...m.keys()])]);
   for (const d of days.values()) {

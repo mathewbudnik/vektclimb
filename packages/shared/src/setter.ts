@@ -320,6 +320,7 @@ export const SetterCalendarSchema = z.object({
       sets: z.array(z.object({ wallId: z.string(), wallName: z.string(), status: z.enum(['pending', 'current']), slots: z.number(), taken: z.number() })),
       off: z.array(z.string()), // staff ids
       tasks: z.number(), // open tasks due that day
+      due: z.array(z.string()), // shown names of walls whose current set reaches its rotation that day (an overdue wall shows on today)
       conflicts: z.array(z.string()), // plain sentences: "Jared is off but holds 4 slots"
     }),
   ), // only days that have something
