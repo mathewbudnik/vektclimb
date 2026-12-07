@@ -158,7 +158,7 @@ export function WallScreen() {
     const up = w.current?.climbs.filter((c) => !c.stripped).length ?? 0;
     const cut = pendingClimbs.length - finished;
     const ask = finishedOnly
-      ? `Publish the ${nClimbs(finished)} finished? The other ${cut} are removed from the set.`
+      ? `Publish the ${finished} finished ${finished === 1 ? 'climb' : 'climbs'}? The other ${cut} are removed from the set.`
       : up
         ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.`
         : `Publish ${w.pending.name}?`;

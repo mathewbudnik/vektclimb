@@ -74,7 +74,7 @@ function DefaultRotation({ slug, saved }: { slug: string; saved: number }) {
       <div className="flex items-end gap-3">
         <label className="flex flex-col gap-1 text-[15px] font-semibold">
           Weeks
-          <input className={`${field} w-28`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} />
+          <input aria-label="Default rotation in weeks" className={`${field} w-28`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <button type="button" className={pill} disabled={busy || weeks == null || weeks === saved} onClick={() => void save()}>
           Save default
