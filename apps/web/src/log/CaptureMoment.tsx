@@ -7,11 +7,11 @@ import { haptic } from '../design/haptics';
 import { nativeHaptic } from '../native/feel';
 import type { CaptureView } from './capture';
 
-function Stat({ label, value, className, color }: { label: string; value: number; className?: string; color?: string }) {
+function Stat({ label, value, className }: { label: string; value: number; className?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-[13px] text-fg-muted">{label}</span>
-      <span className={`text-[22px] leading-tight font-semibold tabular-nums ${className ?? 'text-fg'}`} style={color ? { color } : undefined}>
+      <span className={`text-[22px] leading-tight font-semibold tabular-nums ${className ?? 'text-fg'}`}>
         {Math.round(value)}
       </span>
     </div>

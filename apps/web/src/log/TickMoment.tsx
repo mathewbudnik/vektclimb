@@ -107,6 +107,9 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
     if (!tookRef.current) button.current?.focus({ preventScroll: true });
     if (!reduced) haptic('commit');
   }, [reduced]);
+  useEffect(() => {
+    if (captureDone) button.current?.focus({ preventScroll: true });
+  }, [captureDone]);
 
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -199,7 +202,8 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
       initial={reduced ? { opacity: 0 } : { y: '100%' }}
       animate={reduced ? { opacity: 1 } : { y: 0 }}
       transition={{ duration: reduced ? 0.12 : 0.22, ease: 'easeOut' }}
-      className={`absolute inset-x-0 bottom-0 flex flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:left-auto lg:w-[440px] lg:border-t-0 lg:top-14 lg:border-l lg:px-6 lg:pt-6 ${gaugeSheet ? 'h-(--sheet-h) lg:h-auto' : 'max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] lg:max-h-none'}`}
+      // Under the capture moment the sheet is kept but not painted, so the map shows through its middle.
+      className={`${took ? 'invisible ' : ''}absolute inset-x-0 bottom-0 flex flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:left-auto lg:w-[440px] lg:border-t-0 lg:top-14 lg:border-l lg:px-6 lg:pt-6 ${gaugeSheet ? 'h-(--sheet-h) lg:h-auto' : 'max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] lg:max-h-none'}`}
       style={{ '--sheet-h': `${SHEET_FRAC * 100}dvh` } as CSSProperties}
     >
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto pb-4">
@@ -309,10 +313,7 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
         sendLine={sendLine}
         fromHex={capture.inkHex(took.fromId, took.fromInk)}
         gymName={capture.gymName}
-        onContinue={() => {
-          setCaptureDone(true);
-          button.current?.focus({ preventScroll: true });
-        }}
+        onContinue={() => setCaptureDone(true)}
       />
     )}
     </motion.div>
