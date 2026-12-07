@@ -681,6 +681,34 @@ export type Best = z.infer<typeof BestSchema>;
 export type WeekRun = z.infer<typeof WeekRunSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
 
+// ---------- GET /api/me/weeks, PUT /api/me/goal ----------
+
+/** One climbing day in a week: `day` is YYYY-MM-DD in the gym's timezone, `ascentIds` are the ascents logged that day. */
+export const WeekSessionSchema = z.object({ day: z.string(), gym: z.custom<GymSlug>(isGymSlug), ascentIds: z.array(z.string()) });
+export const WeekSchema = z.object({
+  weekStart: z.string(),
+  goal: z.number().int().min(1).max(7).nullable(),
+  sessions: z.number().int(),
+  met: z.boolean(),
+  sessionDays: z.array(WeekSessionSchema),
+  sends: z.number().int(),
+  flashes: z.number().int(),
+  hardest: z.object({ grade: z.number().int(), wall: z.string(), day: z.string() }).nullable(),
+});
+export const WeeksSchema = z.object({
+  goal: z.number().int().nullable(),
+  nextGoal: z.object({ sessions: z.number().int().min(1).max(7).nullable(), from: z.string() }).nullable(),
+  streak: z.number().int(),
+  bestStreak: z.number().int(),
+  weeks: z.array(WeekSchema),
+});
+/** PUT /api/me/goal: sessions per week, or null to clear the goal. */
+export const GoalBodySchema = z.object({ sessions: z.number().int().min(1).max(7).nullable() });
+export type WeekSession = z.infer<typeof WeekSessionSchema>;
+export type Week = z.infer<typeof WeekSchema>;
+export type Weeks = z.infer<typeof WeeksSchema>;
+export type GoalBody = z.infer<typeof GoalBodySchema>;
+
 // ---------- Projects and tries ----------
 
 /** POST /api/climbs/:id/tries: one tap on the counter. */

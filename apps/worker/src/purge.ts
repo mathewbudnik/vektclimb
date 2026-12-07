@@ -17,7 +17,7 @@ type Gym = { id: string; slug: string; timezone: string };
 /** Tables whose rows belong to one player, by `user_id`. */
 const OWN_TABLES = [
   'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'kaya_links',
-  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_tries', 'projects', 'session_privacy', 'beta_clips',
+  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_tries', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals',
 ] as const;
 
 export async function purgeDeleted(env: Env, now: number): Promise<{ purged: number }> {

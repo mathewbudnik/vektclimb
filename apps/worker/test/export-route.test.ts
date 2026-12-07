@@ -85,6 +85,18 @@ describe('export route', () => {
     expect(body.projects).toEqual([{ climbId: 'c1', createdAt: NOW - HOUR }]);
   });
 
+  it('has your weekly goals, and not anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into weekly_goals (user_id, week_start, sessions, updated_at) values
+      ('${me.id}', '2026-11-23', 3, ${NOW - HOUR}), ('${me.id}', '2026-11-30', null, ${NOW - HOUR}), ('${other.id}', '2026-11-23', 5, ${NOW - HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { weeklyGoals: unknown[] };
+    expect(body.weeklyGoals).toEqual([
+      { weekStart: '2026-11-23', sessions: 3, updatedAt: NOW - HOUR },
+      { weekStart: '2026-11-30', sessions: null, updatedAt: NOW - HOUR },
+    ]);
+  });
+
   it('has when you followed (no ids) and your private sessions, not who follows you', async () => {
     const me = await player('Mat');
     const other = await player('Zed');
