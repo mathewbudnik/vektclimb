@@ -29,4 +29,26 @@ The board, Plan, the board's Hands list and task lines print the wall name the w
 
 ## Report
 
-(filled in when the track is done)
+Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). Commits: 8c8539b (worker routes, migration 0043, shared schemas, 29 worker tests), 535a872 (web screens, slots, nav, routes, 10 web tests), and the browser-check commit after it (copy fixes, screenshots, this report).
+
+**Tests.** Worker, web and shared suites pass. `setter-admin-walls.test.ts` 16 and `setter-admin-sets.test.ts` 13 cover each route, every refusal, the last-admin race guard and the all-or-none bulk edit. `admin.test.tsx` covers both wall-screen slots and the helpers. The web typecheck is clean.
+
+**Checked in the browser** (local worker on a copy of the D1 data with 0043 applied locally, signed in as an admin; screenshots in `docs/screenshots/setter-r3/admin/`):
+- Walls list at 390 px: reorder, rename Comp Wall 15 to Comp Wall East (the climber map still says Zone 15), retire Comp Wall 16 with 11 climbs (the climber map shows it stripped), bring it back.
+- New wall: three taps land where tapped, the wall appears at once, renders in 3D and joins a touching wall's region.
+- On that wall: planned 3 climbs, bulk-edited 2 to Complete, published; the climber map API showed 3 climbs. Deleted the set with the typed word: the wall is stripped, all 3 `climbs` rows kept with `removed_at`.
+- Gym settings: the timezone warning shows on change; the address saves and survives a reload.
+- Users: role select per person; demoting the only admin shows "The gym needs at least one admin".
+- As a setter (signed in by the local emailed code, from curl): every admin route answers 403 `admin_only`; `/wall-labels` answers 200.
+- Desktop width (new-wall screen with the side nav) and dark mode (gym settings, new wall).
+- Console: only 401s before sign-in and the deliberate 409 from the last-admin test.
+
+**Not checked.** The setter's view of the wall screen in the browser (no admin delete, no Walls or Gym settings in the nav); the unit tests cover it. A gym still run in Plastic in the browser (worker tests cover the 409). Remote D1: migration 0043 is not applied there.
+
+**Gap answer.** No reply came from the round 2 session, so track A stayed inside its files. Not met, and waiting on the owner or the round 2 session:
+- Labels show only in the walls admin list, the new-wall drawing and `/wall-labels`. The board, Plan, Hands and task lines still print the usual name.
+- Retired walls still appear in What's due, Plan, Calendar and Targets.
+- Deleted sets still appear in the wall's past list and in reports.
+- The climber map lists every wall, so a new wall shows as stripped before its first publish and a retired wall stays on the map (game code).
+- Gym settings has no link to Targets for per-wall rotation; that needs `TargetsScreen`, track R's file.
+- The older `POST /staff` upsert can still change a role without the last-admin check.

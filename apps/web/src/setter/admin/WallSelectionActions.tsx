@@ -44,7 +44,7 @@ export function WallSelectionActions({ slug, set, selectedIds, clearSelection, r
   return (
     <>
       <button type="button" className={pill} disabled={picked.length === 0} onClick={() => { setError(null); setOpen(true); }}>
-        Edit
+        Edit picked
       </button>
       {open && (
         <BulkEditSheet

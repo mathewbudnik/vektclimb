@@ -55,7 +55,7 @@ export function NewWallScreen() {
       <div className="flex flex-col gap-4 px-4 py-4 lg:max-w-3xl lg:px-8">
         <label className="flex flex-col gap-1 text-[15px] font-semibold">
           Name
-          <input className={input} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Comp Wall 16" />
+          <input className={input} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Training wall" />
         </label>
         <div className="flex flex-col gap-2">
           <p className="text-[15px] font-semibold">Its line on the floor</p>

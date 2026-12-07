@@ -22,9 +22,9 @@ export function deleteWords(set: SetterSet, wallName: string): { title: string; 
   if (set.status === 'current')
     return {
       title: 'Delete this set',
-      body: `Use this for a set that went up by mistake. Its ${nClimbs(up)} come off the climber map now and ${wallName} shows as stripped. The climbs stay in VEKT’s records; the set leaves the past sets list and reports.`,
+      body: `Use this for a set that went up by mistake. Its ${nClimbs(up)} come off the climber map now and ${wallName} shows as stripped. The climbs stay in VEKT’s records.`,
     };
-  return { title: 'Delete this set', body: `The past set “${set.name}” leaves the past sets list and reports. Nothing changes on the climber map.` };
+  return { title: 'Delete this set', body: `The past set “${set.name}” is marked deleted. Nothing changes on the climber map.` };
 }
 
 function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet; wallName: string; onDone: () => void; onClose: () => void }) {

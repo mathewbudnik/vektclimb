@@ -4,7 +4,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { AdminWall } from '@vekt/shared';
 import { SetterError, day, useRefreshSetter, useSetterGym } from '../api';
-import { deleteWall, moved, renameWall, reorderWalls, restoreWall, retireWall, useAdminWalls } from '../apiAdmin';
+import { deleteWall, moved, renameWall, reorderWalls, restoreWall, retireWall, useAdminWalls, wallLabel } from '../apiAdmin';
 import { input } from '../fields';
 import { nClimbs } from '../grades';
 import { Note, SetterShell, primary } from '../SetterShell';
@@ -15,11 +15,11 @@ const UP = 'M13 7.828V20h-2V7.828l-5.364 5.364-1.414-1.414L12 4l7.778 7.778-1.41
 const DOWN = 'M13 16.172l5.364-5.364 1.414 1.414L12 20l-7.778-7.778 1.414-1.414L11 16.172V4h2v12.172z';
 
 /** What the row says under the name: what's up, or that it's retired. */
-export function wallFacts(w: AdminWall): string {
+export function wallFacts(w: AdminWall, slug: string): string {
   if (w.retiredAt != null) return `Retired ${day(w.retiredAt)}`;
   const parts = [w.climbsUp > 0 ? `${nClimbs(w.climbsUp)} up${w.setDate ? ` since ${day(w.setDate)}` : ''}` : 'Nothing up'];
   if (w.pending) parts.push('planned set');
-  if (w.label) parts.push(`stored as ${w.name}`);
+  if (w.label) parts.push(`climbers see ${wallLabel(slug, w.name)}`);
   if (w.madeHere) parts.push('added in VEKT');
   return parts.join(' · ');
 }
@@ -35,7 +35,7 @@ const message = (e: unknown): string => {
   return 'That didn’t go through. Try again.';
 };
 
-function RenameSheet({ wall, onDone, onClose }: { wall: AdminWall; onDone: () => Promise<unknown>; onClose: () => void }) {
+function RenameSheet({ slug, wall, onDone, onClose }: { slug: string; wall: AdminWall; onDone: () => Promise<unknown>; onClose: () => void }) {
   const [name, setName] = useState(wall.shown);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +54,7 @@ function RenameSheet({ wall, onDone, onClose }: { wall: AdminWall; onDone: () =>
   return (
     <Sheet label={`Rename ${wall.shown}`} onClose={onClose}>
       <h2 className="text-[17px] font-semibold">Rename {wall.shown}</h2>
-      <p className="text-[15px] text-fg-muted">The new name shows everywhere in the setter app. The climber map keeps “{wall.name}” for now.</p>
+      <p className="text-[15px] text-fg-muted">The new name shows here and on the new-wall map. Climbers still see “{wallLabel(slug, wall.name)}” on the map for now.</p>
       <label className="flex flex-col gap-1 text-[15px] font-semibold">
         Name
         <input className={input} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -128,7 +128,7 @@ export function WallsAdminScreen() {
       {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
       <ol className="divide-y divide-hair" aria-label="Walls in order">
         {list.map((w, i) => (
-          <li key={w.id} className={`flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:px-8 ${w.retiredAt != null ? 'text-fg-muted' : ''}`}>
+          <li key={w.id} className={`flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:px-8`}>
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <div className="flex shrink-0 flex-col">
                 <button type="button" className="grid size-9 place-items-center rounded-full hover:bg-tile disabled:opacity-30" aria-label={`Move ${w.shown} up`} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
@@ -139,11 +139,11 @@ export function WallsAdminScreen() {
                 </button>
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[15px] font-semibold text-fg">
+                <p className={`truncate text-[15px] font-semibold ${w.retiredAt != null ? 'text-fg-muted' : 'text-fg'}`}>
                   {w.shown}
                   {w.retiredAt != null && <span className="ml-2 rounded-full bg-tile px-2 py-0.5 text-[12px] font-semibold text-fg-muted">Retired</span>}
                 </p>
-                <p className="text-[13px] text-fg-muted">{wallFacts(w)}</p>
+                <p className="text-[13px] text-fg-muted">{wallFacts(w, slug)}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 pl-11 lg:pl-0">
@@ -160,7 +160,7 @@ export function WallsAdminScreen() {
           </li>
         ))}
       </ol>
-      {renaming && <RenameSheet wall={renaming} onDone={refresh} onClose={() => setRenaming(null)} />}
+      {renaming && <RenameSheet slug={slug} wall={renaming} onDone={refresh} onClose={() => setRenaming(null)} />}
     </SetterShell>
   );
 }

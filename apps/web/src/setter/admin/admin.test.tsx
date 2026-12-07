@@ -49,14 +49,14 @@ describe('wall header actions', () => {
   it('says what deleting does', () => {
     expect(deleteWords(set('current'), 'Geo 21').body).toContain('1 climb come off the climber map');
     expect(deleteWords(set('pending'), 'Geo 21').body).toContain('can’t be deleted while someone holds a slot');
-    expect(deleteWords(set('past'), 'Geo 21').body).toContain('Nothing changes on the climber map');
+    expect(deleteWords(set('past'), 'Geo 21').body).toContain('is marked deleted');
   });
 });
 
 describe('wall selection actions', () => {
   it('offers Edit for a set that is up or planned, not a past one', () => {
     const el = (s: SetterSet) => <WallSelectionActions slug="sst" role="setter" wall={wall} set={s} selectedIds={['a']} clearSelection={noop} refresh={noop} />;
-    expect(withGym({}, el(set('current')))).toContain('Edit');
+    expect(withGym({}, el(set('current')))).toContain('Edit picked');
     expect(withGym({}, el(set('past')))).toBe('');
   });
 });
@@ -73,9 +73,9 @@ describe('bulk edit form', () => {
 describe('walls list', () => {
   const w = (o: Partial<AdminWall>): AdminWall => ({ id: 'w', name: 'Zone 21', label: null, shown: 'Geo 21', order: 0, retiredAt: null, everSet: true, climbsUp: 0, setDate: null, pending: false, madeHere: false, ...o });
   it('describes each wall', () => {
-    expect(wallFacts(w({}))).toBe('Nothing up');
-    expect(wallFacts(w({ climbsUp: 1, pending: true, label: 'Big', madeHere: true }))).toBe('1 climb up · planned set · stored as Zone 21 · added in VEKT');
-    expect(wallFacts(w({ retiredAt: Date.UTC(2026, 11, 7, 12) }))).toMatch(/^Retired /);
+    expect(wallFacts(w({}), 'sst')).toBe('Nothing up');
+    expect(wallFacts(w({ climbsUp: 1, pending: true, label: 'Big', madeHere: true }), 'sst')).toBe('1 climb up · planned set · climbers see Geo 21 · added in VEKT');
+    expect(wallFacts(w({ retiredAt: Date.UTC(2026, 11, 7, 12) }), 'sst')).toMatch(/^Retired /);
   });
 
   it('moves one wall a place, and not past the ends', () => {
