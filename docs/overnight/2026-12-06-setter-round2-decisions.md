@@ -75,5 +75,14 @@ Two reviewers read the whole branch and two more audited the app against the Pla
 - Rope walls (anchors, lead and top-rope) for Katy.
 
 ### Not checked
+- In a browser at all (unit tests only): the "planned in the day" refusal line on the full climb editor; the "someone just planned this wall" line on the plan; a climb carrying one of Plastic's unnamed statuses 2 to 4 in the status sheet; the assign sheet's and the board's refusal lines in dark mode and at desktop width.
+- The assign sheet doesn't mark who is off that day (it does mark who already has a stretch).
+- The 28 screenshots in `docs/screenshots/setter-r2/final/` are one walk by wall and day, but five of them (11, 13, 16, 17, 18) were retaken in a later run after fixes.
 - On a real phone: everything was checked in a desktop browser at 390 px, not on a device. The one to try first is scrolling the entry sheet over the 3D wall view.
 - Against live Plastic: nothing was compared with Plastic's own screens; Plastic was not opened.
+
+### How it was built and checked
+- Seven stages plus a short eighth for audit gaps, 115 commits on `claude/setter-r2-1-due`, stacked on `claude/setter-round1` (PR #31). Migrations 0036 to 0041, local only.
+- Each task was built by one agent and reviewed by another; the claim routes and both whole-branch reviews used the strongest model. The reviews found, and the fixes closed: two race bugs in claims, a bulk-tag overwrite, a plan save that could overwrite a teammate's plan, a second planned set on one wall, publish deleting other setters' climbs, and neighbour warnings across an empty wall.
+- Tests at the end: 142 shared, 1,334 worker, 966 web, typecheck clean.
+- Browser: every screen at 390 px and 1280 px; the board with two setters signed in at once.
