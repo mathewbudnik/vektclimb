@@ -2,7 +2,7 @@
 // anchors and routes per anchor (and the gym's rope rotation); on a rope wall everyone sees the set's routes by anchor
 // with the lead / top-rope filter, and can strip by anchor. At a boulder-only gym it renders nothing.
 import { useState } from 'react';
-import { anchorLayout, defaultPlaces, gradeLabelOf, gymInfo, isGymSlug, type SetterRole, type SetterSet, type SetterWall, type WallKind } from '@vekt/shared';
+import { anchorLayout, defaultPlaces, gradeLabelOf, gymInfo, isGymSlug, ROPE_LIMIT_WEEKS, ROPE_TARGET_WEEKS, type SetterRole, type SetterSet, type SetterWall, type WallKind } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { useSetterGym } from '../api';
 import { saveRopeRotation, saveWallRope, useSetterRopes } from '../apiRopes';
@@ -21,7 +21,7 @@ const FILTERS: { id: LeadFilter; label: string }[] = [
   { id: 'toprope', label: 'Top rope' },
 ];
 
-function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, onClose, onSaved }: { slug: string; wall: SetterWall; kind: WallKind; start: number | null; end: number | null; places: number[] | null; staleWeeksRope: number | null; onClose: () => void; onSaved: () => void }) {
+function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, limitWeeksRope, onClose, onSaved }: { slug: string; wall: SetterWall; kind: WallKind; start: number | null; end: number | null; places: number[] | null; staleWeeksRope: number | null; limitWeeksRope: number | null; onClose: () => void; onSaved: () => void }) {
   const [k, setK] = useState<WallKind>(kind);
   const [from, setFrom] = useState(String(start ?? 1));
   const [to, setTo] = useState(String(end ?? 8));
@@ -33,6 +33,11 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, on
   const [counts, setCounts] = useState<number[]>(() => anchorLayout(start ?? 1, end ?? 8, places)?.places ?? defaultPlaces(1, 8));
   const shown = range && counts.length === range.b - range.a + 1 ? counts : range ? defaultPlaces(range.a, range.b) : [];
   const [rotation, setRotation] = useState(staleWeeksRope == null ? '' : String(staleWeeksRope));
+  const [limit, setLimit] = useState(limitWeeksRope == null || limitWeeksRope === ROPE_LIMIT_WEEKS ? '' : String(limitWeeksRope));
+  const weeksOf = (t: string) => (t.trim() === '' ? null : Number(t));
+  const aim = weeksOf(rotation);
+  const cap = weeksOf(limit);
+  const turnoverOk = (aim === null || aim >= 1) && (cap === null || cap >= 1) && (aim ?? ROPE_TARGET_WEEKS) <= (cap ?? ROPE_LIMIT_WEEKS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
@@ -42,8 +47,7 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, on
       const pattern = range ? defaultPlaces(range.a, range.b) : [];
       const custom = shown.some((n, i) => n !== pattern[i]);
       await saveWallRope(wall.id, k === 'rope' && range ? { kind: 'rope', anchorStart: range.a, anchorEnd: range.b, places: custom ? (shown as (1 | 2)[]) : null } : { kind: k, anchorStart: null, anchorEnd: null, places: null });
-      const weeks = rotation.trim() === '' ? null : Number(rotation);
-      if (weeks !== staleWeeksRope && (weeks === null || (Number.isInteger(weeks) && weeks >= 1))) await saveRopeRotation(slug, weeks);
+      if (aim !== staleWeeksRope || (cap ?? ROPE_LIMIT_WEEKS) !== (limitWeeksRope ?? ROPE_LIMIT_WEEKS)) await saveRopeRotation(slug, aim, cap ?? ROPE_LIMIT_WEEKS);
       onSaved();
       onClose();
     } catch {
@@ -97,14 +101,28 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, on
           ) : (
             <p className="text-[15px] text-ink-vermilion-text">The last anchor has to be the first or later.</p>
           )}
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
-            Rope walls’ rotation, in weeks (whole gym)
-            <input className={input} inputMode="numeric" placeholder="Same as boulders" value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} />
-          </label>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="pb-1 text-[15px] font-semibold">Rope walls’ turnover, in weeks (whole gym)</legend>
+            <div className="flex gap-3">
+              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+                Aim
+                <input className={input} inputMode="numeric" placeholder={String(ROPE_TARGET_WEEKS)} value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} />
+              </label>
+              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+                Limit
+                <input className={input} inputMode="numeric" placeholder={String(ROPE_LIMIT_WEEKS)} value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))} />
+              </label>
+            </div>
+            {turnoverOk ? (
+              <p className="text-[13px] text-fg-muted">A rope wall is due at the aim and over at the limit. A wall with its own rotation on Targets keeps it.</p>
+            ) : (
+              <p className="text-[15px] text-ink-vermilion-text">The limit has to be the aim or later.</p>
+            )}
+          </fieldset>
         </>
       )}
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <button type="button" className={primary} disabled={busy || (k === 'rope' && !range)} onClick={() => void save()}>
+      <button type="button" className={primary} disabled={busy || (k === 'rope' && (!range || !turnoverOk))} onClick={() => void save()}>
         Save
       </button>
       <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
@@ -209,6 +227,7 @@ export function WallRopeControls({ slug, role, wall, set, refresh }: Props) {
           end={w.anchorEnd}
           places={w.places}
           staleWeeksRope={ropes.data.staleWeeksRope}
+          limitWeeksRope={ropes.data.limitWeeksRope}
           onClose={() => setEditing(false)}
           onSaved={saved}
         />

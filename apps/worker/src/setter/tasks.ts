@@ -225,7 +225,7 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
     if (shown >= from && shown <= to) {
       const name = pieceName(gym.slug as GymSlug, w.name);
       dayOf(shown).due.push(name);
-      dayOf(shown).dueWalls.push({ id: w.id, name, ageDays: ageOf(w.set_date, gym.timezone, today), rotationWeeks: w.rotationWeeks });
+      dayOf(shown).dueWalls.push({ id: w.id, name, ageDays: ageOf(w.set_date, gym.timezone, today), rotationWeeks: w.rotationWeeks, ...(w.limitWeeks === undefined ? {} : { limitWeeks: w.limitWeeks }) });
     }
   }
 

@@ -28,6 +28,7 @@ const day = (climbs: SetterClimb[]): SetterDay => ({
 });
 const ropes: SetterRopes = {
   staleWeeksRope: null,
+  limitWeeksRope: null,
   walls: [{ id: 'r1', kind: 'rope', anchorStart: 1, anchorEnd: 8, places: null, stretchSize: 2 }],
   blends: [['red', 'orange']],
   climbs: {},

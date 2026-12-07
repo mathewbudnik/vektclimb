@@ -103,3 +103,12 @@ Not checked:
 - **Boulders:** boulder pickers stop at V17 through `MAX_BOULDER_GRADE`, and the boulder count grid stops at the gym's top grade, as before.
 - **Checked:** Silver Street's colour selects still run V0 to V17 and its plan grid stops at V12. On Katy, the rope grid runs to 5.14d, and a 5.13a route saved and shows on the board (`katy-board-5-13a-390`).
 - **Target spreads:** these keep round 2's keys ("0" to "17"), because two round 2 tests pin them. A rope wall's own spread on Targets therefore stops at 5.12c until `GradeTargetsSchema` is widened.
+
+## Rope turnover (2026-12-07, owner's numbers via round 2)
+
+Rope walls aim for 12 weeks and have a 16-week limit. Boulders stay at 8 weeks with no limit, and slow walls stay at 0. A head setter can change both rope numbers. They are "not a hard definition yet", so nothing hard-codes counts.
+- **Data:** `setter_gyms.stale_weeks_rope` stays nullable (null means 12). Migration 0044 also adds `limit_weeks_rope`, default 16. 0044 was edited after its first local run, so a local DB that already applied it needs `ALTER TABLE setter_gyms ADD COLUMN limit_weeks_rope integer DEFAULT 16`.
+- **Rule:** `turnoverOf` in `setterRopes.ts`. A wall with its own rotation on Targets keeps it as both the aim and the limit. A boulder wall gets the gym's rotation and no limit. A rope wall gets aim = the gym's rope weeks or 12, and limit = the larger of the aim and the gym's limit or 16.
+- **Shared-type change (second one):** `limitWeeks: z.number().optional()` sits next to `rotationWeeks` in the wall read, the due list, the day read and the calendar's due walls. When it is missing, the limit equals the aim. `SetterRopes` gains `limitWeeksRope`, and `RopeRotationSchema` becomes `{ staleWeeksRope, limitWeeksRope }`, which rejects an aim above the limit.
+- **Screens:** the Anchors sheet has Aim (12) and Limit (16) fields for the whole gym, with a guard when the aim is above the limit. "Over the limit" wording on What's due belongs to `GymScreen.tsx` (the age track).
+- **Checked:** with the defaults, Katy's due list gives The Bow 12/16 and Boulder 1 8 with no limit. Aim 10 and limit 14 were saved through the sheet, and the due list then read 10/14 (`katy-turnover-sheet-390-dark`). The 500s seen in the console came from before the local column was added; after a reload no request failed.

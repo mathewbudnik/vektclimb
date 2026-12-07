@@ -9,7 +9,7 @@ import { listClashes, listColors } from './colors';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { ageOf, gymStaleWeeks, gymWallSettingsAndRopes } from './due';
 import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
-import { gymRopeStaleWeeks, ropeChecks, rotationOf } from './ropes';
+import { gymRopeTurnover, ropeChecks, rotationOf } from './ropes';
 import { listStaff } from './staff';
 import { gymTargets, stampOf } from './targets';
 
@@ -59,7 +59,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   const { settings, ropes } = await gymWallSettingsAndRopes(db, gym.id);
   const isRopeWall = (wallId: string) => ropes.get(wallId)?.kind === 'rope';
   const staleWeeks = await gymStaleWeeks(db, gym.id);
-  const staleWeeksRope = await gymRopeStaleWeeks(db, gym.id);
+  const ropeTurnover = await gymRopeTurnover(db, gym.id);
   const today = localDay(Date.now(), gym.timezone);
   const wallSets = walls.map((w) => settings.get(w.id)!);
   const stretchSizes = wallSets.map((s) => s.stretchSize);
@@ -120,8 +120,8 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     const liveClimbs = current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [];
     if (!set) liveSeen.push(...liveClimbs.map((c) => [c.id, c.colorId, c.grade]));
     const ageDays = ageOf(current?.set_date ?? null, gym.timezone, today);
-    const rotationWeeks = rotationOf(wallSets[i]!.rotationWeeks, ropes.get(w.id)?.kind, staleWeeks, staleWeeksRope);
-    ages.push([ageDays, rotationWeeks]);
+    const { rotationWeeks, limitWeeks } = rotationOf(wallSets[i]!.rotationWeeks, ropes.get(w.id)?.kind, staleWeeks, ropeTurnover);
+    ages.push([ageDays, rotationWeeks, limitWeeks ?? null]);
     return {
       id: w.id,
       name: pieceName(slug, w.name),
@@ -135,6 +135,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       live: liveClimbs,
       ageDays,
       rotationWeeks,
+      ...(limitWeeks === undefined ? {} : { limitWeeks }),
     };
   });
 

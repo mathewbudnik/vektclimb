@@ -1,6 +1,6 @@
 // What's due: every wall of a gym ordered by how far past its rotation it is, today's setting day, and per-wall settings.
 import { Hono } from 'hono';
-import { WallSettingsSchema, type SetterDue, type WallSettings } from '@vekt/shared';
+import { turnoverOf, WallSettingsSchema, type SetterDue, type WallSettings } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff } from './access';
 import { localDay } from './assignment';
@@ -74,11 +74,17 @@ export async function gymWallSettingsAndRopes(db: D1Database, gymId: string): Pr
 
 
 /** Every wall in wall order with its current set (the game's before adoption, the setter tables' after) and its rotation resolved: its own, else the gym's. */
-export async function wallsWithRotation(db: D1Database, gymId: string): Promise<(WallRow & { rotationWeeks: number })[]> {
-  const sg = await db.prepare('SELECT run_by_vekt, stale_weeks, stale_weeks_rope FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ run_by_vekt: number; stale_weeks: number; stale_weeks_rope: number | null }>();
+export async function wallsWithRotation(db: D1Database, gymId: string): Promise<(WallRow & { rotationWeeks: number; limitWeeks?: number })[]> {
+  const sg = await db
+    .prepare('SELECT run_by_vekt, stale_weeks, stale_weeks_rope, limit_weeks_rope FROM setter_gyms WHERE gym_id = ?')
+    .bind(gymId)
+    .first<{ run_by_vekt: number; stale_weeks: number; stale_weeks_rope: number | null; limit_weeks_rope: number | null }>();
   const { results } = await db.prepare(sg?.run_by_vekt === 1 ? VEKT_WALLS : PLASTIC_WALLS).bind(gymId).all<WallRow>();
-  // A rope wall without its own rotation uses the gym's rope rotation when it has one (round 3, ropes).
-  return results.map((w) => ({ ...w, rotationWeeks: w.own_rotation ?? (w.kind === 'rope' ? sg?.stale_weeks_rope : null) ?? sg?.stale_weeks ?? 8 }));
+  // A rope wall without its own rotation aims for the gym's rope weeks (12) and has a limit (16) (round 3, ropes).
+  return results.map((w) => ({
+    ...w,
+    ...turnoverOf(w.own_rotation, w.kind === 'rope' ? 'rope' : 'boulder', sg?.stale_weeks ?? 8, sg?.stale_weeks_rope ?? null, sg?.limit_weeks_rope ?? null),
+  }));
 }
 
 dueRoutes.get('/gyms/:slug/due', async (c) => {
@@ -90,7 +96,7 @@ dueRoutes.get('/gyms/:slug/due', async (c) => {
   const today = localDay(Date.now(), gym.timezone);
 
   const walls = results.map((w) => {
-    const { rotationWeeks } = w;
+    const { rotationWeeks, limitWeeks } = w;
     const ageDays = ageOf(w.set_date, gym.timezone, today);
     return {
       id: w.id,
@@ -98,6 +104,7 @@ dueRoutes.get('/gyms/:slug/due', async (c) => {
       setDate: w.set_date,
       ageDays,
       rotationWeeks,
+      ...(limitWeeks === undefined ? {} : { limitWeeks }),
       ownRotation: w.own_rotation,
       stretchSize: w.stretch_size ?? DEFAULT_STRETCH,
       daysLeft: ageDays == null || rotationWeeks === 0 ? null : rotationWeeks * 7 - ageDays,

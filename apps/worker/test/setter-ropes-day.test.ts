@@ -225,12 +225,41 @@ describe('publishing and stripping a rope set', () => {
 });
 
 describe('rotation for ropes', () => {
-  it('a rope wall without its own rotation uses the gym’s rope rotation', async () => {
-    expect((await f.call('PUT', `${API}/gyms/sst/rope-rotation`, { staleWeeksRope: 12 }, ownerCookie)).status).toBe(200);
-    const due = await (await f.call('GET', `${API}/gyms/sst/due`, undefined, ownerCookie)).json();
-    expect(due.walls.find((w: { id: string }) => w.id === 'w1').rotationWeeks).toBe(12);
-    expect(due.walls.find((w: { id: string }) => w.id === 'w2').rotationWeeks).toBe(8);
-    expect((await day()).walls.find((w: { id: string }) => w.id === 'w1').rotationWeeks).toBe(12);
-    expect((await f.call('GET', `${API}/walls/w1`, undefined, ownerCookie).then((r) => r.json())).rotationWeeks).toBe(12);
+  const dueWall = async (id: string) => (await (await f.call('GET', `${API}/gyms/sst/due`, undefined, ownerCookie)).json()).walls.find((w: { id: string }) => w.id === id);
+  const wallRead = async (id: string) => f.call('GET', `${API}/walls/${id}`, undefined, ownerCookie).then((r) => r.json());
+
+  it('a rope wall aims for 12 weeks with a 16-week limit when the gym has set nothing; a boulder wall has no limit field', async () => {
+    expect(await dueWall('w1')).toMatchObject({ rotationWeeks: 12, limitWeeks: 16 });
+    expect(await dueWall('w2')).toMatchObject({ rotationWeeks: 8 });
+    expect((await dueWall('w2')).limitWeeks).toBeUndefined();
+    const d = await day();
+    expect(d.walls.find((w: { id: string }) => w.id === 'w1')).toMatchObject({ rotationWeeks: 12, limitWeeks: 16 });
+    expect(await wallRead('w1')).toMatchObject({ rotationWeeks: 12, limitWeeks: 16 });
+    expect((await wallRead('w2')).limitWeeks).toBeUndefined();
+  });
+
+  it('a head setter changes the gym’s rope aim and limit, and the limit can’t be below the aim', async () => {
+    expect((await f.call('PUT', `${API}/gyms/sst/rope-rotation`, { staleWeeksRope: 10, limitWeeksRope: 14 }, ownerCookie)).status).toBe(200);
+    expect(await dueWall('w1')).toMatchObject({ rotationWeeks: 10, limitWeeks: 14 });
+    expect((await day()).walls.find((w: { id: string }) => w.id === 'w1')).toMatchObject({ rotationWeeks: 10, limitWeeks: 14 });
+    expect(await wallRead('w1')).toMatchObject({ rotationWeeks: 10, limitWeeks: 14 });
+    const ropes = await (await f.call('GET', `${API}/gyms/sst/ropes`, undefined, ownerCookie)).json();
+    expect([ropes.staleWeeksRope, ropes.limitWeeksRope]).toEqual([10, 14]);
+    expect((await f.call('PUT', `${API}/gyms/sst/rope-rotation`, { staleWeeksRope: 16, limitWeeksRope: 12 }, ownerCookie)).status).toBe(400);
+    expect((await f.call('PUT', `${API}/gyms/sst/rope-rotation`, { staleWeeksRope: 10, limitWeeksRope: 14 }, ana.cookie)).status).toBe(403);
+  });
+
+  it('the calendar’s due walls carry the limit too', async () => {
+    // the sets went up 30 days ago: the boulder wall comes due in 26 days, the rope wall in 54 (calendar reads span 62 days at most)
+    const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const cal = await f.call('GET', `${API}/gyms/sst/calendar?from=${iso(NOW - 86_400_000)}&to=${iso(NOW + 60 * 86_400_000)}`, undefined, ownerCookie).then((r) => r.json());
+    const due = cal.days.flatMap((d: { dueWalls: { id: string }[] }) => d.dueWalls);
+    expect(due.find((w: { id: string }) => w.id === 'w1')).toMatchObject({ rotationWeeks: 12, limitWeeks: 16 });
+    expect(due.find((w: { id: string }) => w.id === 'w2')?.limitWeeks).toBeUndefined();
+  });
+
+  it('a slow rope wall with its own rotation of 0 is not rotated and has no limit to pass', async () => {
+    expect((await f.call('PUT', `${API}/walls/w1/settings`, { rotationWeeks: 0, stretchSize: 2 }, ownerCookie)).status).toBe(200);
+    expect(await dueWall('w1')).toMatchObject({ rotationWeeks: 0, limitWeeks: 0, daysLeft: null });
   });
 });

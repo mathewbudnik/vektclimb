@@ -13,6 +13,6 @@ export const kindOf = (ropes: SetterRopes | undefined, wallId: string): WallKind
 export const layoutFor = (ropes: SetterRopes | undefined, wallId: string): AnchorLayout | null => layoutOf(ropes?.walls.find((w) => w.id === wallId));
 
 export const saveWallRope = (wallId: string, b: WallRopeBody) => call('PUT', `/walls/${wallId}/rope`, b);
-export const saveRopeRotation = (slug: string, staleWeeksRope: number | null) => call('PUT', `/gyms/${slug}/rope-rotation`, { staleWeeksRope });
+export const saveRopeRotation = (slug: string, staleWeeksRope: number | null, limitWeeksRope: number | null) => call('PUT', `/gyms/${slug}/rope-rotation`, { staleWeeksRope, limitWeeksRope });
 export const saveRoute = (climbId: string, b: RouteFields) => call('PUT', `/climbs/${climbId}/route`, b);
 export const stripAnchors = (setId: string, anchors: number[]) => call<{ stripped: number; wallStripped: boolean }>('POST', `/sets/${setId}/strip-anchors`, { anchors });

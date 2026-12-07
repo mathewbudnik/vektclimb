@@ -13,8 +13,10 @@ ALTER TABLE `setter_climbs` ADD COLUMN `anchor` integer;
 --> statement-breakpoint
 ALTER TABLE `setter_climbs` ADD COLUMN `lead_only` integer DEFAULT 0 NOT NULL;
 --> statement-breakpoint
--- The rotation a rope wall without its own uses; null = the gym's stale_weeks.
+-- Rope walls' turnover (owner 2026-12-07): the aim, null = 12 weeks, and the limit, 16 weeks unless a head setter changes it.
 ALTER TABLE `setter_gyms` ADD COLUMN `stale_weeks_rope` integer;
+--> statement-breakpoint
+ALTER TABLE `setter_gyms` ADD COLUMN `limit_weeks_rope` integer DEFAULT 16;
 --> statement-breakpoint
 -- Named colour groups per gym. 'blend' is the colours that run together on a rope (owner 2026-12-07: red, pink, orange).
 CREATE TABLE `setter_color_groups` (

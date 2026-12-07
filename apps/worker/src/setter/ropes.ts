@@ -12,6 +12,7 @@ import {
   type AnchorLayout,
   type SetterRopes,
   type WallKind,
+  turnoverOf,
 } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff } from './access';
@@ -88,14 +89,17 @@ export const anchorOf = (wall: WallRope | null | undefined, c: { anchor: number 
   return anchorOfPlace(wall.layout, c.stretch * wall.stretchSize + c.pos);
 };
 
-/** The gym's rotation for rope walls without their own; null means they use the gym's boulder rotation. */
-export async function gymRopeStaleWeeks(db: D1Database, gymId: string): Promise<number | null> {
-  return (await db.prepare('SELECT stale_weeks_rope FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ stale_weeks_rope: number | null }>())?.stale_weeks_rope ?? null;
+export type RopeTurnover = { staleWeeksRope: number | null; limitWeeksRope: number | null };
+
+/** The gym's stored rope aim and limit (null = the defaults, 12 and 16 weeks; turnoverOf resolves them). */
+export async function gymRopeTurnover(db: D1Database, gymId: string): Promise<RopeTurnover> {
+  const r = await db.prepare('SELECT stale_weeks_rope, limit_weeks_rope FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ stale_weeks_rope: number | null; limit_weeks_rope: number | null }>();
+  return { staleWeeksRope: r?.stale_weeks_rope ?? null, limitWeeksRope: r?.limit_weeks_rope ?? null };
 }
 
-/** A wall's rotation: its own, else the gym's for its kind. */
-export const rotationOf = (own: number | null, kind: WallKind | undefined, staleWeeks: number, staleWeeksRope: number | null): number =>
-  own ?? (kind === 'rope' ? staleWeeksRope : null) ?? staleWeeks;
+/** A wall's rotation and (rope walls) limit: its own, else the gym's for its kind. */
+export const rotationOf = (own: number | null, kind: WallKind | undefined, staleWeeks: number, rope: RopeTurnover) =>
+  turnoverOf(own, kind, staleWeeks, rope.staleWeeksRope, rope.limitWeeksRope);
 
 ropeRoutes.get('/gyms/:slug/ropes', async (c) => {
   c.header('Cache-Control', 'private, no-store');
@@ -117,7 +121,7 @@ ropeRoutes.get('/gyms/:slug/ropes', async (c) => {
     for (const r of results) climbs[r.id] = { anchor: anchorOf(walls.get(r.wall_id), r), leadOnly: r.lead_only === 1 };
   }
   const out: SetterRopes = {
-    staleWeeksRope: await gymRopeStaleWeeks(db, gym.id),
+    ...(await gymRopeTurnover(db, gym.id)),
     walls: [...walls.values()].map((w) => ({ id: w.id, kind: w.kind, anchorStart: w.anchorStart, anchorEnd: w.anchorEnd, places: w.places, stretchSize: w.stretchSize })),
     blends: await blendGroups(db, gym.id),
     climbs,
@@ -149,12 +153,15 @@ ropeRoutes.put('/walls/:id/rope', async (c) => {
 ropeRoutes.put('/gyms/:slug/rope-rotation', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   await requireStaff(c, gym.id, 'admin');
-  const { staleWeeksRope } = await body(c, RopeRotationSchema);
+  const { staleWeeksRope, limitWeeksRope } = await body(c, RopeRotationSchema);
   await c.env.DB
-    .prepare('INSERT INTO setter_gyms (gym_id, stale_weeks_rope) VALUES (?, ?) ON CONFLICT(gym_id) DO UPDATE SET stale_weeks_rope = excluded.stale_weeks_rope')
-    .bind(gym.id, staleWeeksRope)
+    .prepare(
+      `INSERT INTO setter_gyms (gym_id, stale_weeks_rope, limit_weeks_rope) VALUES (?, ?, ?)
+       ON CONFLICT(gym_id) DO UPDATE SET stale_weeks_rope = excluded.stale_weeks_rope, limit_weeks_rope = excluded.limit_weeks_rope`,
+    )
+    .bind(gym.id, staleWeeksRope, limitWeeksRope)
     .run();
-  return c.json({ staleWeeksRope });
+  return c.json({ staleWeeksRope, limitWeeksRope });
 });
 
 ropeRoutes.put('/climbs/:id/route', async (c) => {

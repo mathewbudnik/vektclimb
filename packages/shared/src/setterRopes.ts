@@ -93,7 +93,8 @@ export const RopeWallSchema = z.object({
 export type RopeWall = z.infer<typeof RopeWallSchema>;
 
 export const SetterRopesSchema = z.object({
-  staleWeeksRope: z.number().nullable(), // null: rope walls use the gym's rotation
+  staleWeeksRope: z.number().nullable(), // rope walls' aim in weeks; null = ROPE_TARGET_WEEKS
+  limitWeeksRope: z.number().nullable(), // rope walls' limit in weeks; null = ROPE_LIMIT_WEEKS
   walls: z.array(RopeWallSchema), // every wall of the gym
   blends: z.array(z.array(z.string())), // colour ids that run together on a rope
   climbs: z.record(z.string(), z.object({ anchor: z.number().nullable(), leadOnly: z.boolean() })), // rope walls' pending and current climbs; anchor from the climb, else its place
@@ -113,7 +114,27 @@ export const WallRopeBodySchema = z
 export type WallRopeBody = z.infer<typeof WallRopeBodySchema>;
 
 /** PUT /gyms/:slug/rope-rotation (admin). */
-export const RopeRotationSchema = z.object({ staleWeeksRope: z.number().int().min(1).max(520).nullable() });
+export const RopeRotationSchema = z
+  .object({ staleWeeksRope: z.number().int().min(1).max(520).nullable(), limitWeeksRope: z.number().int().min(1).max(520).nullable() })
+  .refine((b) => (b.staleWeeksRope ?? ROPE_TARGET_WEEKS) <= (b.limitWeeksRope ?? ROPE_LIMIT_WEEKS), 'the limit is below the aim');
+
+/**
+ * Turnover (owner 2026-12-07, "not a hard definition yet"): boulders aim for and may not pass 8 weeks (the gym's rotation);
+ * ropes aim for 12 weeks and may not pass 16. Both rope numbers are the gym's, editable by a head setter.
+ */
+export const ROPE_TARGET_WEEKS = 12;
+export const ROPE_LIMIT_WEEKS = 16;
+
+/**
+ * A wall's rotation (the aim, `rotationWeeks`) and, for a rope wall, its limit (`limitWeeks`; absent = the aim, as on every
+ * boulder wall). A wall's own rotation sets both, so a slow wall's 0 still means not rotated.
+ */
+export function turnoverOf(own: number | null, kind: WallKind | undefined, staleWeeks: number, staleWeeksRope: number | null, limitWeeksRope: number | null): { rotationWeeks: number; limitWeeks?: number } {
+  if (own != null) return kind === 'rope' ? { rotationWeeks: own, limitWeeks: own } : { rotationWeeks: own };
+  if (kind !== 'rope') return { rotationWeeks: staleWeeks };
+  const target = staleWeeksRope ?? ROPE_TARGET_WEEKS;
+  return { rotationWeeks: target, limitWeeks: Math.max(target, limitWeeksRope ?? ROPE_LIMIT_WEEKS) };
+}
 
 /** PUT /climbs/:id/route: a route's anchor (null = from its place) and lead-only flag. */
 export const RouteFieldsSchema = z.object({ anchor: z.number().int().min(0).max(200).nullable(), leadOnly: z.boolean() });
