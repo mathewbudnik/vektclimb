@@ -211,6 +211,20 @@
       "when": 1796669300000,
       "tag": "0032_native_push",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796669305000,
+      "tag": "0033_beta_clips",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796669310000,
+      "tag": "0034_weekly_goals",
+      "breakpoints": true
     }
   ]
 }

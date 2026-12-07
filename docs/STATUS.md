@@ -5,7 +5,7 @@ Last updated: 2026-12-06.
 
 ## Live now
 
-vektclimb.com runs `main` at `8f263c5` (worker version `b5f92c15`), deployed 2026-12-06. Remote migrations 0028, 0030, 0031 and 0032 applied the same day.
+vektclimb.com runs `main` at `5fd2b96` (worker version `44749aeb`), deployed 2026-12-06. Remote migrations 0028 and 0030 to 0034 are all applied (0033 and 0034 on the same day, before the goal + streak deploy).
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
@@ -22,21 +22,32 @@ vektclimb.com runs `main` at `8f263c5` (worker version `b5f92c15`), deployed 202
 - **Projects and tries (PR #23):** + Try, Project bookmark, "Sent on the Nth try", `/projects`.
 - **Feed + session page (PR #26):** Strava-style feed in Crew's old tab slot, a page per gym session.
 - **iOS app groundwork (PR #25):** emailed-code sign-in with rate limits, native push tables. App Store submission still needs the owner's accounts, secrets and signing (spec §10).
+- **You in the pass (PR #29):** plain identity and stats, the division as one row that opens Divisions, banded sections.
+- **Weekly goal + streak on You (PR #34):** a sessions-per-week goal ring, a Monday-to-Sunday day strip, this week against last, and a 12-week chart. Migration 0034.
+- **Beta video (PR #32):** merged and deployed but switched off. Every beta surface stays hidden until the owner turns on R2: enable R2 in the dashboard, `npx wrangler r2 bucket create vektclimb-assets`, uncomment the `BETA` binding in `apps/worker/wrangler.jsonc`, `npm run deploy`. Migration 0033 is already applied.
+- **Strava pass, step 4 (PRs #39, #40, #42, #43):** wall sheet and log-a-climb flow, Crew roster, Settings switches, and the map's top bar (Crew/Individual is a raised thumb with indigo text). The whole app is now in the pass.
+- **Apple Health (PR #38):** iPhone app only. An opt-in switch saves each gym session as a Climbing workout, and your session page shows heart rate from Health. Health data never reaches the worker. The privacy policy has an Apple Health section (PR #41), so `TERMS_VERSION` is now 2026-12-06 and signed-in players agree once more.
+- **Set dates (PR #37):** the wall sheet's set date uses the gym's time zone, so evening sets no longer show tomorrow's date.
+- **Reload guard (PR #36):** if a deploy removes the page's main script while an old copy of the page is loading, the page reloads once instead of staying blank. Screens loaded later already reload through TanStack Router.
+- **e2e (PR #27):** the signed-in mock answers climbs, projects and progress, and the theme checks use the pass colours. `log-anywhere`, `crew-map` and `multi-gym-fixes` hard-code `localhost:4173`, so run them on the default port.
 
 ## In progress
 
 | Work | Branch | State |
 |---|---|---|
-| You page in the Strava pass: plain identity + stats, division as one row like the Divisions header (wood card and hex route gone), plain This week, DNA heading in sentence case, banded sections | `claude/you-page-pass-6ceeb1` | PR open, not merged or deployed. |
-| iOS app for App Review (Capacitor 9), code merged and live (PR #25): bundled shell, emailed-code sign-in + review login, Sign in with Apple and native Google behind secrets, native push (APNs), one native location prompt, haptics helper (not hooked yet: `log/*` owner), privacy manifest, in-app delete releases push. Spec `docs/superpowers/specs/2026-12-06-ios-app-store-design.md` (§6 checklist, §10 owner to-do) | `claude/app-store-ios-1c3703` (worktree `app-store-ios-1c3703`) | Merged and deployed. Checked in the iOS Simulator (iPhone 18 Pro Max) against a local worker: sign-in, map, log a climb, Divisions, You, Settings, push token + banner + tap, delete account, keyboard, offline. Needs owner: Apple/Google accounts, worker secrets, signing, TestFlight. |
-| Beta video: a climber posts one clip (send or try, ≤60 s, ≤100 MB) per climb; signed-in climbers watch it on the wall sheet and from the session page; report/block/delete, purge, export, 30-day sweep. Spec `docs/superpowers/specs/2026-12-06-beta-video-design.md` | `claude/beta-video-d5513a` | PR open, not merged. Migration 0033 local only. Checked at 390 px and desktop, light and dark, against a local worker with R2. Not checked on a real iPhone (HEVC, picker, poster). Main is safe to deploy before go-live: with no `BETA` binding, session pages, export and purge never read `beta_clips`, so migration 0033 need not be applied yet. To go live (owner's yes): enable R2 in the dashboard, `npx wrangler r2 bucket create vektclimb-assets`, `npm run db:migrate:remote`, uncomment the `BETA` binding in `apps/worker/wrangler.jsonc`, `npm run deploy`. Until then every beta surface stays hidden. |
+| App Store submission for the iOS app (code live since PR #25). Spec `docs/superpowers/specs/2026-12-06-ios-app-store-design.md` §10 | none | Needs the owner: App IDs `com.vektclimb.app` (Sign in with Apple, Push, HealthKit) and `com.vektclimb.app.watchkitapp` (HealthKit); a .p8 key; App Store Connect record, privacy answers and review notes (demo login + Apple Health); Google iOS OAuth client; worker secrets for Apple, APNs, Google, the review login and email sending (none set yet); signing team, then TestFlight. |
+| Apple Watch session mode: start and end a climbing workout on the Watch | `claude/apple-watch-mode-694d28` (PR #35) | PR open, conflicts with main after today's merges. Watch app not yet run in paired simulators (watchOS runtime download approved 2026-12-06). |
+| Setter tool, VEKT's own Plastic replacement: audit (PR #30), round 1 sign-in, walls, climb editor, publish and strip (PR #31), 3D spot placing (PR #33) | `claude/setter-backend-ae44b1`, `claude/setter-round1`, `claude/setter-3d-walls-2d79d8` | PRs open, kept out of today's deploys on the owner's word. Round 2 waits on the owner's answers about how the crew splits climbs; the Plastic history import waits on the refresh token for local runs. |
+| New accent colour: four phone boards (today's violet, Grape, Send green, no accent) | session `plan-a-new-accent-colour` | Waiting on the owner's pick. No app code. |
 
 ## Next
 
-- Strava pass, remaining steps: Crew/Settings/log sheet/Map HUD (You is in review). The shared `Switch` label (17 px semibold, used by each session's private switch on You and in Settings) should come down to the pass's 15 px in the Settings step.
+- Strava pass leftovers: hand-drawn X icons in `safety/PersonMenu.tsx` and `stack/DivisionsSheet.tsx`; `design/LogButton.tsx` looks unused.
 
 - Check Crown the gym signed in: take and hold a wall with a real account (only checked signed out so far).
 - Check signed-in You on a real phone: the DNA should replace the old helix.
-- Feel the new pill buttons on a real phone. The map's Crew/Individual switch is still the old black pill; the Map step restyles it.
+- Feel the new pill buttons and the raised Crew/Individual switch on a real phone.
+- Check signed in on the live site: the goal ring and streak, the Crew roster's highlighted row, the Settings switches.
+- Owner calls from the pass: the tick moment's gauge numbers (kept as is).
 - Projects follow-ups: show `sentOnTry` and `tries` in the Sessions list (Progress session's folder); a tries-only day as a session; queue offline tries.
 - Decide whether ties at the top of the DNA should break by strand instead of naming the climber Compass.

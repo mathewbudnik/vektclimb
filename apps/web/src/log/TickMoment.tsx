@@ -4,11 +4,12 @@
 // bounties. One Continue button. Indigo is the only accent.
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { bestsSetBy, levelOf, levelProgress } from '@vekt/shared';
+import { bestsSetBy, goalMetBy, levelOf, levelProgress } from '@vekt/shared';
 import { haptic } from '../design/haptics';
 import { useMe } from '../session';
 import { useLeague } from '../stack/useLeague';
 import { useProgress } from '../profile/progress/useProgress';
+import { useWeeks } from '../sessions/useWeeks';
 import type { Scoutable } from './scout';
 import type { BountyBeat } from '../map/bountyCopy';
 import { SHEET_FRAC } from '../map/WallSheet';
@@ -143,6 +144,9 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
   // Personal bests these sends set, from progress refetched after the flush: the ascent ids keep stale data from claiming one.
   const progress = useProgress(Boolean(accepted)).data;
   const bests = progress && accepted ? bestsSetBy(progress, accepted.map((a) => a.ascentId)) : [];
+  // The week's goal, when these sends are what met it: the ascent ids keep pre-log data from claiming it.
+  const weeks = useWeeks(Boolean(accepted)).data;
+  const goalRow = weeks && accepted && goalMetBy(weeks, accepted.map((a) => a.ascentId)) ? weeks.weeks.at(-1)! : null;
   const lvl = run.level;
   // XP shows only from the server's answer: 0 when it paid none, no row when it didn't say.
   const xp = synced?.xp ?? null;
@@ -196,7 +200,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         )}
 
         {view.kind === 'saving' && (
-          <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[16px] text-fg-muted">
+          <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[15px] text-fg-muted">
             Saving…
           </p>
         )}
@@ -236,6 +240,14 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
               aside={passAside ? <span data-tick-pass className={ASIDE}>{passAside}</span> : undefined}
             />
           )}
+          {goalRow && (
+            <Row
+              data-tick-goal=""
+              label="Week goal"
+              value={`${goalRow.sessions} of ${goalRow.goal} sessions`}
+              aside={weeks!.streak > 0 ? <span className={ASIDE}>{weeks!.streak}-week streak</span> : undefined}
+            />
+          )}
           {newHardest !== null && <Row data-tick-grade="" label="Grade" value={`V${newHardest}`} aside={<span className={ASIDE}>New hardest</span>} />}
           {bests.map((line) => <Row key={line} data-tick-best="" label="Best" value={line} />)}
           {synced?.firstAscent && <Row data-tick-fa="" label="First ascent" value="Open until now" />}
@@ -244,7 +256,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         </motion.div>
 
         {view.kind === 'queued' && (
-          <p data-tick-status="queued" className="text-[16px] text-fg-muted">
+          <p data-tick-status="queued" className="text-[15px] text-fg-muted">
             Saved, counts once synced.
           </p>
         )}
@@ -264,7 +276,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         ref={button}
         type="button"
         onClick={onContinue}
-        className="vekt-cta h-14 w-full shrink-0 text-[17px]"
+        className="vekt-cta h-12 w-full shrink-0 text-[15px]"
       >
         Continue
       </button>

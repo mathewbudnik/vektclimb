@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { SessionDetail } from '@vekt/shared';
 import { BetaPlayer } from '../beta/BetaPlayer';
 import { useBetaStatus } from '../beta/useBeta';
+import { HeartRateRow } from '../health/HeartRateRow';
 import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
@@ -113,6 +114,7 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
         />
         <h2 className="px-4 pt-2.5 text-[17px] leading-snug font-semibold">{sessionTitle(detail)}</h2>
         <Stats items={statsOf(detail)} />
+        {detail.own && <HeartRateRow detail={detail} />}
         {detail.piecesTaken.length > 0 && <WallDrawing gym={detail.gym} wallIds={detail.piecesTaken} inks={inks} />}
       </div>
       <div className={band} aria-hidden="true" />
