@@ -246,7 +246,7 @@ export type PushPrefs = z.infer<typeof PushPrefsSchema>;
 export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true };
 
 /** The current terms and privacy policy version (its date). A change here asks every player to agree again. */
-export const TERMS_VERSION = '2026-11-28';
+export const TERMS_VERSION = '2026-12-06';
 
 export const MeSchema = z.object({
   id: z.string(),
