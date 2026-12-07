@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { SetterClimb, SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
-import { placed, poolOf, type DayWall } from './board';
+import { groupWarnings, placed, poolOf, type DayWall } from './board';
 import { PoolSheet, Sheet, StyleChips } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 
@@ -168,7 +168,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           }}
         />
       )}
-      {acting && <SlotActions climb={acting} wall={wall} slug={slug} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={day.warnings.filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onClose={() => setActionsFor(null)} />}
+      {acting && <SlotActions climb={acting} wall={wall} slug={slug} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groupWarnings(day.warnings).next, ...groupWarnings(day.warnings).hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onClose={() => setActionsFor(null)} />}
     </section>
   );
 }

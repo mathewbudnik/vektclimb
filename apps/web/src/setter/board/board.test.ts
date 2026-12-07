@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
-import { handsOf, placed, poolOf, slotsOf, wouldWarn } from './board';
+import type { SetterClimb, SetterColor, SetterDay, Warning } from '@vekt/shared';
+import { dottedSlots, groupWarnings, handsOf, placed, poolOf, slotsOf, warningCount, wouldWarn } from './board';
 
 type DayWall = SetterDay['walls'][number];
 
@@ -122,5 +122,25 @@ describe('wouldWarn', () => {
     const d = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([held('p', 'g', 3, 'me', 0, 0)]) })]);
     expect(wouldWarn(d, 'nope', 0, 1)).toEqual([]);
     expect(wouldWarn(d, 'p', 0, 1)).toEqual([]);
+  });
+});
+
+describe('groupWarnings', () => {
+  const w = (kind: Warning['kind'], ...slotIds: string[]): Warning => ({ kind, slotIds, staffIds: [], text: kind });
+  const all = [w('duplicate', 'a', 'b'), w('clash-neighbour', 'c', 'd'), w('style-cluster', 'e'), w('hand-repeat', 'f'), w('same-colour-neighbour', 'g', 'h'), w('family-neighbour', 'i', 'j'), w('hand-bunched', 'k'), w('bad-remainder', 'l')];
+  it('splits the kinds into next to each other, hands and across the set, keeping order', () => {
+    const g = groupWarnings(all);
+    expect(g.next.map((x) => x.kind)).toEqual(['clash-neighbour', 'same-colour-neighbour', 'family-neighbour']);
+    expect(g.hands.map((x) => x.kind)).toEqual(['hand-repeat', 'hand-bunched']);
+    expect(g.across.map((x) => x.kind)).toEqual(['duplicate', 'style-cluster', 'bad-remainder']);
+  });
+  it('counts only the first two groups, then the rest "across the set"', () => {
+    expect(warningCount(groupWarnings(all))).toBe('5 warnings · 3 across the set');
+    expect(warningCount(groupWarnings([w('duplicate', 'a')]))).toBe('0 warnings · 1 across the set');
+    expect(warningCount(groupWarnings([w('hand-repeat', 'a')]))).toBe('1 warning');
+    expect(warningCount(groupWarnings([]))).toBe('0 warnings');
+  });
+  it('dots only slots of neighbour and hand warnings', () => {
+    expect([...dottedSlots(groupWarnings(all))].sort()).toEqual(['c', 'd', 'f', 'g', 'h', 'i', 'j', 'k']);
   });
 });

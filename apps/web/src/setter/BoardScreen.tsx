@@ -4,9 +4,9 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { SetterDaySchema, type SetterClimb, type SetterDay } from '@vekt/shared';
+import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
 import { KEYS, SetterError, call, useSetterDay, useSetterGym } from './api';
-import { handsOf, poolOf, type DayWall } from './board/board';
+import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { gradeLabel } from './grades';
@@ -21,6 +21,38 @@ const spreadOf = (day: SetterDay): Record<string, number> => {
   for (const w of day.walls) for (const c of w.set?.climbs ?? []) if (!c.stripped) counts[c.grade === null ? 'none' : String(c.grade)] = (counts[c.grade === null ? 'none' : String(c.grade)] ?? 0) + 1;
   return counts;
 };
+
+type ListProps = { title: string; items: Warning[]; highlighted: string[]; toggle: (ids: string[]) => void; collapsible?: boolean };
+
+/** One heading's warnings; "Across the set" folds away when it is long. */
+function WarningList({ title, items, highlighted, toggle, collapsible = false }: ListProps) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  const folded = collapsible && items.length > 3 && !open;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[15px] font-semibold">{folded ? `${title} · ${items.length}` : title}</h3>
+        {collapsible && items.length > 3 && (
+          <button type="button" aria-expanded={open} className="min-h-11 px-2 text-[15px] font-semibold text-fg-muted" onClick={() => setOpen(!open)}>
+            {open ? 'Hide' : 'Show'}
+          </button>
+        )}
+      </div>
+      {!folded && (
+        <ul className="flex flex-col gap-2">
+          {items.map((w) => (
+            <li key={`${w.kind}|${w.slotIds.join(',')}`}>
+              <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
+                {w.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
   const qc = useQueryClient();
@@ -69,7 +101,8 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   const walls: DayWall[] = day.walls.filter((w) => w.set);
   const poolLeft = walls.filter((w) => w.set?.status === 'pending').reduce((n, w) => n + poolOf(w).length, 0);
   const structures = [...new Set(walls.map((w) => w.structure))];
-  const warned = new Set(day.warnings.flatMap((w) => w.slotIds));
+  const groups = groupWarnings(day.warnings);
+  const warned = dottedSlots(groups);
   const lit = new Set(highlighted);
   const toggle = (ids: string[]) => setHighlighted(ids.join() === highlighted.join() ? [] : ids);
 
@@ -79,8 +112,8 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
         <header className="flex flex-col gap-2 border-b border-hair px-4 py-3 lg:px-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[17px] font-semibold">{longDay(day.date)} · {structures.join(', ')}</h2>
-            <span className={`shrink-0 text-[15px] ${day.warnings.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>
-              {day.warnings.length === 0 ? 'No warnings' : `${day.warnings.length} ${day.warnings.length === 1 ? 'warning' : 'warnings'}`}
+            <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>
+              {day.warnings.length === 0 ? 'No warnings' : warningCount(groups)}
             </span>
           </div>
           <div className="flex items-end justify-between gap-3">
@@ -99,15 +132,11 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           {day.warnings.length === 0 ? (
             <p className="text-[15px] text-fg-muted">Nothing to warn about.</p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {day.warnings.map((w) => (
-                <li key={`${w.kind}|${w.slotIds.join(',')}`}>
-                  <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
-                    {w.text}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-col gap-4">
+              <WarningList title="Next to each other" items={groups.next} highlighted={highlighted} toggle={toggle} />
+              <WarningList title="Hands" items={groups.hands} highlighted={highlighted} toggle={toggle} />
+              <WarningList title="Across the set" items={groups.across} highlighted={highlighted} toggle={toggle} collapsible />
+            </div>
           )}
         </section>
       </div>

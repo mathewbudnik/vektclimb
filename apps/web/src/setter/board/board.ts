@@ -40,6 +40,27 @@ export type HandStretch = { wallName: string; n: number; grades: (number | null)
 export type Hand = { staffId: string; name: string; stretches: HandStretch[] };
 
 const HAND_KINDS: Warning['kind'][] = ['hand-repeat', 'hand-bunched'];
+const NEXT_KINDS: Warning['kind'][] = ['same-colour-neighbour', 'family-neighbour', 'clash-neighbour'];
+
+export type WarningGroups = { next: Warning[]; hands: Warning[]; across: Warning[] };
+
+/** The day's warnings under the three headings the board shows: next to each other, hands, and across the set (duplicates, style clusters, remainders). */
+export function groupWarnings(warnings: Warning[]): WarningGroups {
+  return {
+    next: warnings.filter((w) => NEXT_KINDS.includes(w.kind)),
+    hands: warnings.filter((w) => HAND_KINDS.includes(w.kind)),
+    across: warnings.filter((w) => !NEXT_KINDS.includes(w.kind) && !HAND_KINDS.includes(w.kind)),
+  };
+}
+
+/** The header's count: neighbour and hand warnings, then " · {m} across the set" when there are any. */
+export function warningCount(g: WarningGroups): string {
+  const n = g.next.length + g.hands.length;
+  return `${n} ${n === 1 ? 'warning' : 'warnings'}${g.across.length ? ` · ${g.across.length} across the set` : ''}`;
+}
+
+/** Slots a chip marks with a dot: only where a slot sits is the problem (neighbours and hands). */
+export const dottedSlots = (g: WarningGroups): Set<string> => new Set([...g.next, ...g.hands].flatMap((w) => w.slotIds));
 
 /** Everyone's hand: each staff member (and anyone removed who still holds something) with the stretches they hold on walls still being set. */
 export function handsOf(day: SetterDay): Hand[] {
