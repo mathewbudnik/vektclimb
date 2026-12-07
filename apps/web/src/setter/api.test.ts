@@ -1,0 +1,31 @@
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SetterDay } from '@vekt/shared';
+import { KEYS, readDay } from './api';
+
+const day = (rev: string) => ({ date: '2026-12-07', rev, me: 'a', walls: [], colors: [], clashes: [], staff: [], names: {}, warnings: [] }) as SetterDay;
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('readDay', () => {
+  it('a 204 that lands after a mutation answers with the newer cache, not the day read when the poll started', async () => {
+    const qc = new QueryClient();
+    const key = KEYS.day('sst', '2026-12-07');
+    qc.setQueryData(key, day('old'));
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    const poll = readDay(qc, 'sst', '2026-12-07');
+    qc.setQueryData(key, day('after-place'));
+    answer(new Response(null, { status: 204 }));
+    expect((await poll).rev).toBe('after-place');
+  });
+
+  it('sends the cached rev and parses a changed day', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(KEYS.day('sst', '2026-12-07'), day('old'));
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify(day('newer')), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    expect((await readDay(qc, 'sst', '2026-12-07')).rev).toBe('newer');
+    expect(fetch.mock.calls[0]?.[0]).toContain('?rev=old');
+  });
+});

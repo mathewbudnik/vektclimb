@@ -1,5 +1,5 @@
 // The setter app's calls to /api/setter and the queries the screens share.
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   AssignmentSchema,
   SetterClimbSchema,
@@ -76,16 +76,25 @@ export const useSetterDue = (slug: string) =>
   useQuery({ queryKey: KEYS.due(slug), queryFn: async (): Promise<SetterDue> => SetterDueSchema.parse(await call('GET', `/gyms/${slug}/due`)), retry: false });
 
 /** The day, re-read every 4 seconds while the tab is visible. The server answers 204 when `rev` hasn't moved, and the cached day stays. */
+/** One poll of the day. A 204 means `rev` hasn't moved, so the answer is the cache as it stands when the reply lands: a
+ *  mutation result written while this request was out must not be overwritten by the older object read at the start. */
+export async function readDay(qc: QueryClient, slug: string, date: string): Promise<SetterDay> {
+  const key = KEYS.day(slug, date);
+  const prev = qc.getQueryData<SetterDay>(key);
+  const res = await call('GET', `/gyms/${slug}/day/${date}${prev ? `?rev=${encodeURIComponent(prev.rev)}` : ''}`);
+  if (res === null) {
+    const now = qc.getQueryData<SetterDay>(key);
+    if (now) return now;
+  }
+  return SetterDaySchema.parse(res);
+}
+
+/** The day, re-read every 4 seconds while the tab is visible. */
 export function useSetterDay(slug: string, date: string) {
   const qc = useQueryClient();
   return useQuery({
     queryKey: KEYS.day(slug, date),
-    queryFn: async (): Promise<SetterDay> => {
-      const prev = qc.getQueryData<SetterDay>(KEYS.day(slug, date));
-      const res = await call('GET', `/gyms/${slug}/day/${date}${prev ? `?rev=${encodeURIComponent(prev.rev)}` : ''}`);
-      if (res === null && prev) return prev;
-      return SetterDaySchema.parse(res);
-    },
+    queryFn: () => readDay(qc, slug, date),
     enabled: date !== '',
     retry: false,
     refetchInterval: 4000,

@@ -34,7 +34,10 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
     setBusy(true);
     setError(null);
     try {
-      qc.setQueryData(key, SetterDaySchema.parse(await request()));
+      await qc.cancelQueries({ queryKey: key }); // a poll already out would land after this and put the old day back
+      const fresh = SetterDaySchema.parse(await request());
+      await qc.cancelQueries({ queryKey: key }); // and so would one that started while the request was out
+      qc.setQueryData(key, fresh);
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       if (code === 'taken') setError(`${(e as SetterError).holder ?? 'Someone'} took ${took} a moment ago.`);
