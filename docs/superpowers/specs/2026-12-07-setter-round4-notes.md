@@ -48,7 +48,21 @@ A running list of what the owner says while picking the app apart. Problems and 
 - **Gap found:** the names table in `apps/worker/src/setter/adopt.ts` only knows Silver Street's exact values. Memorial's ten would all come in as "Colour 1" to "Colour 10" and be treated as neutral, so none of the warm/cool or red/green checks would fire there until a head setter renamed them and set each family by hand. Katy hasn't been checked (no snapshot in the repo).
 - Wanted: each gym's colours named and given a family correctly when the gym is moved over (mint is cool), from that gym's real values, with the head setter able to correct any of them.
 
+## 7. The plan is pairs, and a duplicate depends on distance
+
+- Asked whether the whiteboard is colour-and-grade pairs or two separate tallies: "I think pairs is better."
+- "Generally speaking, we try to avoid same grade, same color in the same zone. If it's far enough apart, it's okay. Like if it's maybe 15 boulders apart or something like that or more, it's probably fine. But ultimately, we should try to avoid same grade, same color. Like if I have an orange V5 and someone else has an orange V5, that's something we should think about."
+- Today the app flags the same colour and grade anywhere on one structure, however far apart. Wanted: a duplicate is flagged when the two are close (fewer than about 15 boulders apart), and is fine beyond that.
+- With pairs as the plan, swapping grades between two of your own colours (orange V5 and purple V2 becoming orange V2 and purple V5) changes two pairs. It stays free: the plan follows the swap and the checks run again on the new pairs.
+
+## 8. Look: colour icons like Plastic's, and what this whole thing is
+
+- "We just have little icons displaying the color of the boulders, just like how plastic has it."
+- "We're ultimately trying to rebuild plastic and then fix all of the faults that it has and cater it specifically to our setting workflow."
+- On Memorial's colours coming in unnamed: "we can fix what's broken."
+
 ## Open questions put to the owner
 
-- Is the whiteboard a list of colour-and-grade pairs, or two separate tallies (so many of each grade, so many of each colour)? This decides whether swapping a grade between two of your own colours is free.
-- Are the 4-boulder areas fixed places on each wall, or divided fresh each reset? (Working assumption until answered: the app divides each wall evenly from the plan, and places dots evenly inside each area.)
+- ~~Pairs or two tallies?~~ Pairs (see 7).
+- Are the 4-boulder areas fixed places on each wall, or divided fresh each reset? (Working assumption: the app divides each wall evenly from the plan, and places dots evenly inside each area.)
+- Front and back of one structure: is an orange V5 on the front of Geo and another on the back a problem even when they are far apart along the wall?
