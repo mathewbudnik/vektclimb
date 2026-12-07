@@ -4,7 +4,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { AdminWall } from '@vekt/shared';
 import { SetterError, day, useRefreshSetter, useSetterGym } from '../api';
-import { deleteWall, moved, renameWall, reorderWalls, restoreWall, retireWall, useAdminWalls, wallLabel } from '../apiAdmin';
+import { deleteWall, moved, renameWall, reorderWalls, restoreWall, retireWall, setSlowWall, useAdminWalls, wallLabel } from '../apiAdmin';
 import { input } from '../fields';
 import { nClimbs } from '../grades';
 import { Note, SetterShell, primary } from '../SetterShell';
@@ -19,6 +19,7 @@ export function wallFacts(w: AdminWall, slug: string): string {
   if (w.retiredAt != null) return `Retired ${day(w.retiredAt)}`;
   const parts = [w.climbsUp > 0 ? `${nClimbs(w.climbsUp)} up${w.setDate ? ` since ${day(w.setDate)}` : ''}` : 'Nothing up'];
   if (w.pending) parts.push('planned set');
+  if (w.rotationWeeks === 0) parts.push('slow wall');
   if (w.label) parts.push(`climbers see ${wallLabel(slug, w.name)}`);
   if (w.madeHere) parts.push('added in VEKT');
   return parts.join(' · ');
@@ -158,6 +159,12 @@ export function WallsAdminScreen() {
                 <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy} onClick={() => remove(w)}>Delete</button>
               )}
             </div>
+            {w.retiredAt == null && (
+              <label className="flex min-h-11 items-center gap-3 pl-11 text-[15px] lg:pl-0">
+                <input type="checkbox" role="switch" className="size-5 accent-fg" checked={w.rotationWeeks === 0} disabled={busy} onChange={(e) => void run(() => setSlowWall(w, e.target.checked))} />
+                Slow wall: leave out of what’s due
+              </label>
+            )}
           </li>
         ))}
       </ol>

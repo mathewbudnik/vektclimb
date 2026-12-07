@@ -71,10 +71,11 @@ describe('bulk edit form', () => {
 });
 
 describe('walls list', () => {
-  const w = (o: Partial<AdminWall>): AdminWall => ({ id: 'w', name: 'Zone 21', label: null, shown: 'Geo 21', order: 0, retiredAt: null, everSet: true, climbsUp: 0, setDate: null, pending: false, madeHere: false, ...o });
+  const w = (o: Partial<AdminWall>): AdminWall => ({ id: 'w', name: 'Zone 21', label: null, shown: 'Geo 21', order: 0, retiredAt: null, everSet: true, climbsUp: 0, setDate: null, pending: false, madeHere: false, rotationWeeks: null, stretchSize: 4, ...o });
   it('describes each wall', () => {
     expect(wallFacts(w({}), 'sst')).toBe('Nothing up');
     expect(wallFacts(w({ climbsUp: 1, pending: true, label: 'Big', madeHere: true }), 'sst')).toBe('1 climb up · planned set · climbers see Geo 21 · added in VEKT');
+    expect(wallFacts(w({ rotationWeeks: 0 }), 'sst')).toBe('Nothing up · slow wall');
     expect(wallFacts(w({ retiredAt: Date.UTC(2026, 11, 7, 12) }), 'sst')).toMatch(/^Retired /);
   });
 

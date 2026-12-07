@@ -77,3 +77,14 @@ describe('a deleted set', () => {
     expect(await get('/gyms/sst/set-dates')).not.toContain(day);
   });
 });
+
+describe('a slow wall', () => {
+  it('shows on the walls list as rotation 0 and leaves the calendar’s due walls', async () => {
+    const admin = async () => (await get('/gyms/sst/admin/walls')).walls.find((w: { id: string }) => w.id === 'w1');
+    expect(await admin()).toMatchObject({ rotationWeeks: null, stretchSize: 4 });
+    expect((await f.call('PUT', `${API}/walls/w1/settings`, { rotationWeeks: 0, stretchSize: 4 }, cookie)).status).toBe(200);
+    expect(await admin()).toMatchObject({ rotationWeeks: 0 });
+    const cal = await get('/gyms/sst/calendar?from=2026-12-01&to=2027-01-31');
+    expect(cal.days.flatMap((d: { dueWalls: { id: string }[] }) => d.dueWalls.map((w) => w.id))).not.toContain('w1');
+  });
+});

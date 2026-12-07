@@ -8,6 +8,7 @@ import {
   SetterClimbSchema,
   pieceName,
   type AdminGymSettings,
+  type AdminWall,
   type AdminWalls,
   type EditMany,
   type GymDrawing,
@@ -51,6 +52,8 @@ export const useGymSettings = (slug: string, enabled = true) =>
     enabled,
   });
 
+/** A slow wall has rotation 0 and is left out of what's due; turning it off goes back to the gym's rotation. */
+export const setSlowWall = (w: AdminWall, slow: boolean) => call('PUT', `/walls/${w.id}/settings`, { rotationWeeks: slow ? 0 : null, stretchSize: w.stretchSize });
 export const renameWall = (wallId: string, label: string | null) => call('PUT', `/walls/${wallId}/label`, { label });
 export const reorderWalls = (slug: string, ids: string[]) => call('PUT', `/gyms/${slug}/admin/walls/order`, { ids });
 export const retireWall = (wallId: string, climbs: number) => call('POST', `/walls/${wallId}/retire`, { climbs });

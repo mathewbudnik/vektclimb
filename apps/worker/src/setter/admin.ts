@@ -25,6 +25,7 @@ import type { Env } from '../index';
 import { validFloorLines } from '../db/snapshot';
 import { endSetAndBank } from '../sets/lifecycle';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
+import { DEFAULT_STRETCH } from './due';
 import { requireVektRun } from './sets';
 import { listStaff, staffName } from './staff';
 import { wallOf } from './wall';
@@ -121,7 +122,7 @@ adminRoutes.get('/gyms/:slug/admin/walls', async (c) => {
   const sg = await db.prepare('SELECT run_by_vekt FROM setter_gyms WHERE gym_id = ?').bind(gym.id).first<{ run_by_vekt: number }>();
   const { results } = await db
     .prepare(
-      `SELECT w.id, w.name, w.display_order, w.source_id, sw.label, sw.retired_at,
+      `SELECT w.id, w.name, w.display_order, w.source_id, sw.label, sw.retired_at, sw.rotation_weeks, sw.stretch_size,
          (EXISTS (SELECT 1 FROM sets WHERE wall_id = w.id) OR EXISTS (SELECT 1 FROM setter_sets WHERE wall_id = w.id)) AS ever,
          (SELECT count(*) FROM climbs c JOIN sets s ON s.id = c.set_id
             WHERE s.wall_id = w.id AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL) AS up,
@@ -130,7 +131,7 @@ adminRoutes.get('/gyms/:slug/admin/walls', async (c) => {
        FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ? ORDER BY w.display_order, w.name`,
     )
     .bind(gym.id)
-    .all<{ id: string; name: string; display_order: number; source_id: string | null; label: string | null; retired_at: number | null; ever: number; up: number; set_date: number | null; pending: number }>();
+    .all<{ id: string; name: string; display_order: number; source_id: string | null; label: string | null; retired_at: number | null; rotation_weeks: number | null; stretch_size: number | null; ever: number; up: number; set_date: number | null; pending: number }>();
   const payload: AdminWalls = {
     runByVekt: sg?.run_by_vekt === 1,
     walls: results.map((w) => ({
@@ -145,6 +146,8 @@ adminRoutes.get('/gyms/:slug/admin/walls', async (c) => {
       setDate: w.set_date,
       pending: w.pending === 1,
       madeHere: w.source_id == null,
+      rotationWeeks: w.rotation_weeks,
+      stretchSize: w.stretch_size ?? DEFAULT_STRETCH,
     })),
   };
   return c.json(payload);

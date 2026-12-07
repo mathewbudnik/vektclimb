@@ -26,6 +26,10 @@ export const AdminWallSchema = z.object({
   pending: z.boolean(),
   /** Made in VEKT rather than brought in from Plastic. */
   madeHere: z.boolean(),
+  /** The wall's own rotation in weeks; null = the gym's, 0 = a slow wall, left out of what's due. */
+  rotationWeeks: z.number().nullable(),
+  /** Sent back unchanged with a rotation change (the wall settings route takes both). */
+  stretchSize: z.number(),
 });
 export type AdminWall = z.infer<typeof AdminWallSchema>;
 
