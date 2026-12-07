@@ -158,7 +158,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
 
           {/* Scrims keep the white type legible over bright footage. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/70 to-transparent" />
-          {clip && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/70 to-transparent" />}
+          {clip && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/85 to-transparent" />}
 
           <div className="absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] flex gap-1">
             {clips.map((c, i) => (
@@ -187,7 +187,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
                 )}
                 <span className="min-w-0">
                   <b className="block truncate text-[15px] font-semibold">{who}</b>
-                  <small className="text-[13px] text-white/75">
+                  <small className="text-[13px] text-white/80">
                     {clip.kind === 'send' ? 'Sent' : 'Try'} · {DAY.format(clip.createdAt)}
                   </small>
                 </span>

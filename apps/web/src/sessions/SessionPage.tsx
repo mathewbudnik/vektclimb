@@ -67,24 +67,25 @@ function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
     <li data-session-climb={c.ascentId} data-scored={c.scored} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
       <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
       <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${c.scored ? '' : 'text-fg-muted'}`}>{c.grade}</span>
-      <span className={`min-w-0 flex-1 truncate text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
+      <span className={`shrink-0 text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
         {c.wall}
         <span className="sr-only">, {c.hold.toLowerCase()}</span>
       </span>
-      {right && <span className={`${quiet} shrink-0 text-right`}>{right}</span>}
-      {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.wall}`} />}
+      {/* The note takes what's left and truncates, so the wall name keeps its width beside the play button. */}
+      <span className={`${quiet} min-w-0 flex-1 truncate text-right`}>{right}</span>
+      {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
     </li>
   );
 }
 
 /** The climber's clip on this climb: opens the player there. Nothing while beta is off. */
-function WatchBeta({ climbId, clipId, name }: { climbId: string; clipId: string; name: string }) {
+function WatchBeta({ climbId, clipId, name, label }: { climbId: string; clipId: string; name: string; label: string }) {
   const beta = useBetaStatus();
   const [open, setOpen] = useState(false);
   if (!beta.enabled) return null;
   return (
     <>
-      <button type="button" data-session-beta={clipId} aria-label={`Watch beta, ${name}`} onClick={() => setOpen(true)} className="vekt-press -mr-2.5 grid size-11 shrink-0 place-items-center">
+      <button type="button" data-session-beta={clipId} aria-label={label} onClick={() => setOpen(true)} className="vekt-press -mr-2.5 grid size-11 shrink-0 place-items-center">
         <RemixIcon name="playCircle" className="size-6" />
       </button>
       {open && <BetaPlayer climbId={climbId} name={name} startClipId={clipId} onClose={() => setOpen(false)} />}
