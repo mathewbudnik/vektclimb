@@ -202,7 +202,7 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
   const days = new Map<string, SetterCalendar['days'][number]>();
   const dayOf = (day: string) => {
     let d = days.get(day);
-    if (!d) days.set(day, (d = { day, sets: [], off: [], tasks: 0, due: [], conflicts: [] }));
+    if (!d) days.set(day, (d = { day, sets: [], off: [], tasks: 0, due: [], dueWalls: [], conflicts: [] }));
     return d;
   };
   const heldOnDay = new Map<string, Map<string, number>>(); // day -> staff id -> slots held
@@ -222,7 +222,11 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
     if (w.set_date == null || w.rotationWeeks === 0) continue;
     const comes = shiftDay(localDay(w.set_date, gym.timezone), w.rotationWeeks * 7);
     const shown = comes < today ? today : comes;
-    if (shown >= from && shown <= to) dayOf(shown).due.push(pieceName(gym.slug as GymSlug, w.name));
+    if (shown >= from && shown <= to) {
+      const name = pieceName(gym.slug as GymSlug, w.name);
+      dayOf(shown).due.push(name);
+      dayOf(shown).dueWalls.push({ id: w.id, name });
+    }
   }
 
   const names = await namesOf(db, gym.id, [...off.map((o) => o.staff_id), ...[...heldOnDay.values()].flatMap((m) => [...m.keys()])]);

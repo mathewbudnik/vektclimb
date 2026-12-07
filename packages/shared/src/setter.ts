@@ -333,6 +333,7 @@ export const SetterCalendarSchema = z.object({
       off: z.array(z.string()), // staff ids
       tasks: z.number(), // open tasks due that day
       due: z.array(z.string()), // shown names of walls whose current set reaches its rotation that day (an overdue wall shows on today)
+      dueWalls: z.array(z.object({ id: z.string(), name: z.string() })), // the same walls as `due`, in the same order, with their ids
       conflicts: z.array(z.string()), // plain sentences: "Jared is off but holds 4 slots"
     }),
   ), // only days that have something
