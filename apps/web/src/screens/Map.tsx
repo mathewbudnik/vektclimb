@@ -499,6 +499,7 @@ export function MapScreen() {
               key="sheet"
               notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
               wall={wall}
+              timeZone={live.territory?.timeZone}
               climbs={derived.byWall.get(wall.id) ?? []}
               layer={wallLayer}
               area={wallArea}
