@@ -70,9 +70,9 @@ export function CaptureMoment({
           <p data-capture-takeback="" className="mt-5 border-t border-hair py-4 text-[15px] text-fg">
             {view.takeBack}
           </p>
-          {view.also.map((line) => (
-            <p key={line} data-capture-also="" className="border-t border-hair py-4 text-[15px] text-fg">
-              {line}
+          {view.also.map((a) => (
+            <p key={a.wallId} data-capture-also="" className="border-t border-hair py-4 text-[15px] text-fg">
+              {a.line}
             </p>
           ))}
         </div>

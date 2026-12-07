@@ -51,7 +51,8 @@ describe('captureView', () => {
   it('two takes: the run’s wall is the headline, the other an also row', () => {
     const v = captureView(run, synced([take({ wallId: 'w2', from: { userId: 'sam', name: 'Sam' } }), take()]), 100, NOW, names);
     expect(v?.title).toEqual({ wall: 'Arch 2', from: 'Lena' });
-    expect(v?.also).toEqual(['Also took Comp Wall 15']);
+    expect(v?.also).toEqual([{ wallId: 'w2', line: 'Also took Comp Wall 15' }]);
+    expect(v?.holding).toBe(5);
   });
 
   it('held: since today, one day, unknown', () => {

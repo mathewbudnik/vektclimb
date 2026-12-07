@@ -15,7 +15,7 @@ export type CaptureView = {
   theirs: number;
   holding: number | null;
   takeBack: string;
-  also: string[];
+  also: { wallId: string; line: string }[];
 };
 
 const heldFor = (from: string, heldSince: number | null, now: number): string | null => {
@@ -40,6 +40,7 @@ export function captureView(
   const head = outcome.takes.find((t) => t.wallId === run.wallId);
   if (!head) return null;
   const from = head.from.name;
+  const also = outcome.takes.filter((t) => t.wallId !== run.wallId).map((t) => ({ wallId: t.wallId, line: `Also took ${withThe(wallNames(t.wallId))}` }));
   const k = Math.max(1, sendsToTake(head.mine, head.theirs, perSend));
   return {
     title: { wall: withThe(run.wallName), from },
@@ -48,8 +49,9 @@ export function captureView(
     held: heldFor(from, head.heldSince, now),
     mine: head.mine,
     theirs: head.theirs,
-    holding: run.holding === undefined ? null : run.holding + 1,
     takeBack: `${from} needs ${k} ${k === 1 ? 'send' : 'sends'} to take it back.`,
-    also: outcome.takes.filter((t) => t.wallId !== run.wallId).map((t) => `Also took ${withThe(wallNames(t.wallId))}`),
+    also,
+    // Every wall this log took counts: the headline and the also rows.
+    holding: run.holding === undefined ? null : run.holding + 1 + also.length,
   };
 }

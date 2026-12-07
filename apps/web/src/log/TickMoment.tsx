@@ -231,7 +231,9 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
           </p>
         )}
 
-        {lvl && xp !== null && (
+        {/* Held back under the capture moment, so the count-up and helix play once the climber can see them. The
+            gauge sheet's height is fixed, so nothing moves when it mounts. */}
+        {lvl && xp !== null && !took && (
           <SendGauge
             before={lvl.xp}
             xp={xp}
