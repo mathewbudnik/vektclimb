@@ -1,4 +1,4 @@
-// /setter/$gym/targets (admins): the gym's target grade spread, and each wall's rotation, stretch size and optional own spread.
+// /setter/$gym/targets (a head setter edits; any setter reads): the gym's target grade spread, and each wall's rotation, stretch size and optional own spread.
 // A spread is a weight per grade; the plan and the board scale it to the day's size and say where the plan misses it.
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -179,19 +179,56 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; 
   );
 }
 
+/** What a setter who isn't a head setter sees: the same numbers, nothing to change. */
+function ReadOnlyTargets({ slug, t }: { slug: string; t: TargetsView }) {
+  const rotation = (weeks: number | null) => (weeks == null ? `the gym’s ${t.staleWeeks} weeks` : weeks === 0 ? 'not rotated' : `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`);
+  return (
+    <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
+      <p className="text-[15px] text-fg-muted">Only a head setter can change these.</p>
+      <section aria-label="Default rotation">
+        <h2 className="text-[17px] font-semibold">Default rotation</h2>
+        <p className="text-[15px]">{t.staleWeeks} {t.staleWeeks === 1 ? 'week' : 'weeks'}</p>
+      </section>
+      <section aria-label="Gym spread" className="flex flex-col gap-2">
+        <h2 className="text-[17px] font-semibold">Gym spread</h2>
+        {t.gym ? (
+          <>
+            <p className="text-[13px] text-fg-muted">A {PREVIEW}-climb gym would have</p>
+            <SpreadChart planned={expected(t.gym, PREVIEW) ?? {}} />
+          </>
+        ) : (
+          <p className="text-[15px] text-fg-muted">No target set.</p>
+        )}
+      </section>
+      <section aria-label="Walls">
+        <h2 className="text-[17px] font-semibold">Walls</h2>
+        <ul className="divide-y divide-hair">
+          {t.walls.map((w) => (
+            <li key={w.id} className="flex flex-col gap-2 py-4">
+              <h3 className="text-[17px] font-semibold">{wallLabel(slug, w.name)}</h3>
+              <p className="text-[15px] text-fg-muted">Rotation: {rotation(w.rotationWeeks)}. Stretch size {w.stretchSize}.</p>
+              {w.targets ? <SpreadChart planned={expected(w.targets, PREVIEW) ?? {}} /> : <p className="text-[15px] text-fg-muted">{t.gym ? 'Follows the gym’s spread.' : 'No target set.'}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 export function TargetsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const gym = useSetterGym(slug);
   const admin = gym.data?.role === 'admin';
-  const targets = useTargets(slug, admin);
+  const targets = useTargets(slug);
   const title = 'Targets';
-  if (gym.isPending || (admin && targets.isPending)) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (gym.isPending || targets.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!admin) return <SetterShell gym={shell} title={title}><Note>Only an admin can set targets.</Note></SetterShell>;
   if (!targets.data) return <SetterShell gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
   const t = targets.data;
+  if (!admin) return <SetterShell gym={shell} title={title}><ReadOnlyTargets slug={slug} t={t} /></SetterShell>;
   const maxGrade = Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0));
   // Each form is keyed on its own saved values: a save resets that form only, and unsaved edits in the others stay.
   return (

@@ -110,7 +110,7 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
   );
 }
 
-function ClashSection({ slug, colors }: { slug: string; colors: SetterColor[] }) {
+function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors: SetterColor[]; readOnly?: boolean }) {
   const refresh = useRefreshSetter();
   const clashes = useQuery({ queryKey: ['setter', 'clashes', slug], queryFn: () => call<Clash[]>('GET', `/gyms/${slug}/clashes`), retry: false });
   const [a, setA] = useState('');
@@ -147,31 +147,35 @@ function ClashSection({ slug, colors }: { slug: string; colors: SetterColor[] })
         {(clashes.data ?? []).map((p) => (
           <li key={`${p.a}:${p.b}`} className="flex items-center justify-between gap-3 py-2 text-[15px]">
             <span>{nameOf(p.a)} and {nameOf(p.b)}</span>
-            <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
-              Remove
-            </button>
+            {!readOnly && (
+              <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
+                Remove
+              </button>
+            )}
           </li>
         ))}
       </ul>
       {clashes.isError && <p className="mb-3 text-[15px] text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
       {clashes.data?.length === 0 && <p className="mb-3 text-[15px] text-fg-muted">No pairs yet.</p>}
-      <div className="grid grid-cols-2 gap-2 lg:max-w-xl lg:grid-cols-[1fr_1fr_auto] lg:items-end">
-        {pick('First colour', a, setA)}
-        {pick('Second colour', b, setB)}
-        <button
-          type="button"
-          className={`${primary} col-span-2 min-h-11 px-4 lg:col-span-1`}
-          disabled={!a || !b || a === b}
-          onClick={async () => {
-            if (await write('POST', { a, b })) {
-              setA('');
-              setB('');
-            }
-          }}
-        >
-          Add pair
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="grid grid-cols-2 gap-2 lg:max-w-xl lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+          {pick('First colour', a, setA)}
+          {pick('Second colour', b, setB)}
+          <button
+            type="button"
+            className={`${primary} col-span-2 min-h-11 px-4 lg:col-span-1`}
+            disabled={!a || !b || a === b}
+            onClick={async () => {
+              if (await write('POST', { a, b })) {
+                setA('');
+                setB('');
+              }
+            }}
+          >
+            Add pair
+          </button>
+        </div>
+      )}
       {failed && <p className="mt-2 text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
     </section>
   );
@@ -231,7 +235,24 @@ export function ColorsScreen() {
   if (gym.isError || !gym.data) return <SetterShell title="Colours"><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (g.role !== 'admin') return <SetterShell gym={shell} title="Colours"><Note>Only admins can change the colours.</Note></SetterShell>;
+  if (g.role !== 'admin') {
+    return (
+      <SetterShell gym={shell} title="Colours">
+        <p className="px-4 py-3 text-[15px] text-fg-muted lg:px-8">Only a head setter can change these.</p>
+        <ul className="divide-y divide-hair">
+          {g.colors.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-[15px] lg:px-8">
+              <Swatch color={c} />
+              <span className="font-semibold">{c.name}</span>
+              <span className="capitalize text-fg-muted">{c.family}</span>
+              {c.gradeStart != null && <span className="text-fg-muted">{gradeLabel(c.gradeStart)}–{gradeLabel(c.gradeEnd)}</span>}
+            </li>
+          ))}
+        </ul>
+        {g.colors.length > 1 && <ClashSection slug={slug} colors={g.colors} readOnly />}
+      </SetterShell>
+    );
+  }
 
   return (
     <SetterShell

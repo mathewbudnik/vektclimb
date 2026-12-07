@@ -68,14 +68,10 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
           <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>
           <NavLink to={`/setter/${gym.slug}/reports`} onClick={onPick}>Reports</NavLink>
           <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
-          {gym.role === 'admin' && (
-            <>
-              <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>
-              <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Users</NavLink>
-              <NavLink to={`/setter/${gym.slug}/colors`} onClick={onPick}>Colours</NavLink>
-              <NavLink to={`/setter/${gym.slug}/targets`} onClick={onPick}>Targets</NavLink>
-            </>
-          )}
+          <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>
+          {gym.role === 'admin' && <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Users</NavLink>}
+          <NavLink to={`/setter/${gym.slug}/colors`} onClick={onPick}>Colours</NavLink>
+          <NavLink to={`/setter/${gym.slug}/targets`} onClick={onPick}>Targets</NavLink>
         </>
       )}
       <div className="mt-auto flex flex-col gap-1 border-t border-hair pt-3">
