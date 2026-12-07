@@ -42,6 +42,8 @@ import { SYNC_CRON, syncTurn } from './sync/scheduled';
 export type Env = {
   DB: D1Database;
   BLOBS: KVNamespace;
+  /** Beta video storage; unset until R2 is enabled (the feature then reports `enabled: false`). */
+  BETA?: R2Bucket;
   GYM_ROOM: DurableObjectNamespace<GymRoom>;
   ENVIRONMENT: string;
   KAYA_IMPORT_ENABLED: string;

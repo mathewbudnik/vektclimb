@@ -29,6 +29,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
     fa: 'SELECT fa_user_id AS owner, fa_name IS NOT NULL AS named FROM climbs WHERE id = ?',
     comment: 'SELECT author_id AS owner, 1 AS named FROM session_comments WHERE id = ?',
+    clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
   return row && { owner: row.owner, named: row.named === 1 };
@@ -39,7 +40,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment') return; // a comment carries no name
+  if (type === 'comment' || type === 'clip') return; // neither carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -139,6 +140,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     crew: 'SELECT name AS label FROM crews WHERE id = ?',
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
+    clip: "SELECT '' AS label", // TODO Task 3: a real label for a clip
   }[type];
   return (await db.prepare(sql).bind(id).first<{ label: string | null }>())?.label ?? '';
 }
@@ -209,6 +211,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         crew: () => q('UPDATE crews SET name = ? WHERE id = ?', `Crew-${fourDigits()}`, targetId),
         fa: () => q('UPDATE climbs SET fa_name = NULL WHERE id = ?', targetId),
         comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
+        clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
       }[targetType](),
     );
   }
