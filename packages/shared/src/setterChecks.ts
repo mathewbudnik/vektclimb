@@ -137,11 +137,12 @@ export function checkDay(input: CheckInput): Warning[] {
   }
 
   // style: three of one grade sharing a holds or movement tag
+  const styleName = (tag: string) => tag.replace(/^(holds|movement)-/, '').replace(/-/g, ' '); // "holds-crimp" is "crimp", "movement-drop-knee" is "drop knee"
   const tagged = slots.filter((s) => !s.live && s.grade !== null).flatMap((s) => distinct(s.tags).filter((t) => !t.startsWith('terrain-')).map((tag) => ({ s, key: `${s.grade}|${tag}`, tag })));
   for (const group of groupBy(tagged, (t) => t.key)) {
     if (group.length < CHECK_LIMITS.clusterSize) continue;
     const members = group.map((t) => t.s);
-    out.push(make('style-cluster', members, `${countWord(members.length)} V${members[0]!.grade}s share ${group[0]!.tag} (${joinAnd(distinct(members.map((s) => s.wallName)))})`));
+    out.push(make('style-cluster', members, `${countWord(members.length)} V${members[0]!.grade}s are all ${styleName(group[0]!.tag)} (${joinAnd(distinct(members.map((s) => s.wallName)))})`));
   }
 
   const rank = (w: Warning) => KIND_ORDER.indexOf(w.kind);

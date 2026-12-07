@@ -234,8 +234,13 @@ describe('ordering and newWarnings', () => {
     const c = v7(['holds-crimp'], 'w15', 'blue');
     const before = checkDay(input([a, b, c]));
     const after = checkDay(input([a, b, { ...c, tags: ['holds-crimp', 'movement-dyno'] }])); // same three slots, a second shared tag
-    expect(before.map((w) => w.text)).toEqual(['Three V7s share holds-crimp (Comp Wall 13, Geo 19 and Comp Wall 15)']);
-    expect(newWarnings(before, after).map((w) => w.text)).toEqual(['Three V7s share movement-dyno (Comp Wall 13, Geo 19 and Comp Wall 15)']);
+    expect(before.map((w) => w.text)).toEqual(['Three V7s are all crimp (Comp Wall 13, Geo 19 and Comp Wall 15)']);
+    expect(newWarnings(before, after).map((w) => w.text)).toEqual(['Three V7s are all dyno (Comp Wall 13, Geo 19 and Comp Wall 15)']);
+  });
+  it('names the style as a person would say it: the strand dropped, hyphens as spaces', () => {
+    const v4 = (wallId: string, colorId: string) => slot({ grade: 4, tags: ['movement-drop-knee'], wallId, colorId, stretch: null, pos: null, staffId: null });
+    const texts = checkDay(input([v4('w13', 'orange'), v4('g19', 'red'), v4('w15', 'blue')])).filter((w) => w.kind === 'style-cluster').map((w) => w.text);
+    expect(texts).toEqual(['Three V4s are all drop knee (Comp Wall 13, Geo 19 and Comp Wall 15)']);
   });
   it('limits are the spec values', () => {
     expect(CHECK_LIMITS).toEqual({ clusterSize: 3, remainderMinSlots: 2 });

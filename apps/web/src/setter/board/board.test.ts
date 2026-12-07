@@ -130,7 +130,7 @@ describe('wouldWarn', () => {
     expect(crimp).toHaveLength(1);
     expect(crimp[0]!.slotIds.sort()).toEqual(['c1', 'c2', 'k5']);
     expect(wouldWarn(d, 'k5', 1, 0).filter((x) => x.kind === 'style-cluster')).toEqual([]);
-    expect(styleWarnings(d, 'k5', 1, 0, ['holds-crimp', 'holds-sloper'])).toEqual({ 'holds-crimp': 'Three V5s share crimp (Comp Wall a)' });
+    expect(styleWarnings(d, 'k5', 1, 0, ['holds-crimp', 'holds-sloper'])).toEqual({ 'holds-crimp': 'Three V5s are all crimp (Comp Wall a)' });
   });
   it('is empty for an unknown or already placed climb', () => {
     const d = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([held('p', 'g', 3, 'me', 0, 0)]) })]);
