@@ -1,6 +1,6 @@
 // Target grade spread: the gym's, and a wall's own override (that one is written through the wall's settings in due.ts).
 import { Hono } from 'hono';
-import { GradeTargetsSchema, type GradeTargets } from '@vekt/shared';
+import { GradeTargetsSchema, GymSettingsSchema, type GradeTargets } from '@vekt/shared';
 import { z } from 'zod';
 import type { Env } from '../index';
 import { body, gymOf, requireStaff } from './access';
@@ -43,8 +43,10 @@ targetRoutes.get('/gyms/:slug/targets', async (c) => {
     )
     .bind(gym.id)
     .all<{ id: string; name: string; grade_targets_json: string | null; rotation_weeks: number | null; stretch_size: number | null }>();
+  const sg = await c.env.DB.prepare('SELECT stale_weeks FROM setter_gyms WHERE gym_id = ?').bind(gym.id).first<{ stale_weeks: number }>();
   return c.json({
     gym: await gymTargets(c.env.DB, gym.id),
+    staleWeeks: sg?.stale_weeks ?? 8,
     walls: results.map((w) => ({ id: w.id, name: w.name, targets: readTargets(w.grade_targets_json), rotationWeeks: w.rotation_weeks, stretchSize: w.stretch_size ?? DEFAULT_STRETCH })),
   });
 });
@@ -58,4 +60,16 @@ targetRoutes.put('/gyms/:slug/targets', async (c) => {
     .bind(gym.id, targets ? JSON.stringify(targets) : null)
     .run();
   return c.json({ targets });
+});
+
+// The rotation a wall without its own uses. Only stale_weeks is written, so a gym already run in VEKT stays so.
+targetRoutes.put('/gyms/:slug/settings', async (c) => {
+  const gym = await gymOf(c, c.req.param('slug'));
+  await requireStaff(c, gym.id, 'admin');
+  const { staleWeeks } = await body(c, GymSettingsSchema);
+  await c.env.DB
+    .prepare('INSERT INTO setter_gyms (gym_id, stale_weeks) VALUES (?, ?) ON CONFLICT (gym_id) DO UPDATE SET stale_weeks = excluded.stale_weeks')
+    .bind(gym.id, staleWeeks)
+    .run();
+  return c.json({ staleWeeks });
 });

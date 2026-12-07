@@ -200,6 +200,10 @@ export const WallSettingsSchema = z.object({
 });
 export type WallSettings = z.infer<typeof WallSettingsSchema>;
 
+/** PUT /gyms/:slug/settings: the rotation a wall without its own one uses. */
+export const GymSettingsSchema = z.object({ staleWeeks: z.number().int().min(1).max(520) });
+export type GymSettings = z.infer<typeof GymSettingsSchema>;
+
 export const SetterDueSchema = z.object({
   today: z.string(), // YYYY-MM-DD in the gym's zone
   over: z.number(), // walls past their rotation

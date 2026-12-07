@@ -103,3 +103,34 @@ describe('DELETE /gyms/:slug/colors/:id', () => {
     expect((await f.call('DELETE', `${API}/gyms/sst/colors/nope`, undefined, cookie)).status).toBe(404);
   });
 });
+
+describe('PUT /gyms/:slug/settings', () => {
+  const put = (b: unknown, ck = cookie) => f.call('PUT', `${API}/gyms/sst/settings`, b, ck);
+  const targets = async () => (await f.call('GET', `${API}/gyms/sst/targets`, undefined, cookie)).json();
+
+  it('sets the gym\'s default rotation, which the targets read and the gym screen uses, and leaves run_by_vekt alone', async () => {
+    expect((await targets()).staleWeeks).toBe(8);
+    const res = await put({ staleWeeks: 12 });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ staleWeeks: 12 });
+    expect((await targets()).staleWeeks).toBe(12);
+    expect(f.db.prepare('select run_by_vekt, stale_weeks from setter_gyms where gym_id = ?').get('sst')).toEqual({ run_by_vekt: 1, stale_weeks: 12 });
+    expect((await (await f.call('GET', `${API}/gyms/sst`, undefined, cookie)).json()).staleWeeks).toBe(12);
+  });
+
+  it('makes the row when the gym has none, still not run by VEKT', async () => {
+    f.db.exec('delete from setter_gyms');
+    expect((await put({ staleWeeks: 6 })).status).toBe(200);
+    expect(f.db.prepare('select run_by_vekt, stale_weeks from setter_gyms where gym_id = ?').get('sst')).toEqual({ run_by_vekt: 0, stale_weeks: 6 });
+  });
+
+  it('takes whole weeks from 1 to 520, from admins only', async () => {
+    for (const bad of [{ staleWeeks: 0 }, { staleWeeks: 521 }, { staleWeeks: 2.5 }, { staleWeeks: '8' }, {}]) expect((await put(bad)).status).toBe(400);
+    expect((await put({ staleWeeks: 520 })).status).toBe(200);
+    expect((await put({ staleWeeks: 1 })).status).toBe(200);
+    const setter = await f.signIn('sam');
+    f.addStaff(setter.email, 'setter');
+    expect((await put({ staleWeeks: 4 }, setter.cookie)).status).toBe(403);
+    expect((await targets()).staleWeeks).toBe(1);
+  });
+});
