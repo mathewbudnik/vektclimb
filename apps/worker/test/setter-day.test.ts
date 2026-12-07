@@ -145,6 +145,33 @@ describe('a taken slot', () => {
   });
 });
 
+describe('dropping a wall with leftovers', () => {
+  it('removes soft-deleted climbs with the set, and stripped ones do not count', async () => {
+    await put([A({ '5': 2 }), B({ '3': 1 })]);
+    const [gone] = rowsOf('w2');
+    f.db.exec(`update setter_climbs set deleted_at = 1 where id = '${gone!.id}'`);
+    const [a1] = rowsOf('w1');
+    f.db.exec(`update setter_climbs set stripped_at = 1 where id = '${a1!.id}'`);
+    expect((await put([A({ '5': 1 })])).status).toBe(200); // the stripped one is not a slot, so the count is already met
+    expect(f.db.prepare(`select count(*) as n from setter_climbs where set_id in (select id from setter_sets where wall_id = 'w1')`).get()).toEqual({ n: 3 });
+    expect(f.db.prepare(`select count(*) as n from setter_sets where wall_id = 'w2'`).get()).toEqual({ n: 0 });
+    expect(f.db.prepare(`select count(*) as n from setter_climbs where wall_id = 'w2'`).get()).toEqual({ n: 0 });
+  });
+});
+
+describe('a refused save', () => {
+  it('leaves another wall on its old date', async () => {
+    const next = Date.UTC(2026, 10, 25, 18);
+    const made = await (await f.call('POST', '/api/setter/walls/w2/sets', { name: 'Later', setDate: next, distribution: [{ colorId: blue, counts: { '3': 1 } }], setNow: false }, cookie)).json();
+    await put([A({ '5': 1 })]);
+    f.addStaff('pat@example.com', 'setter');
+    const pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
+    f.db.exec(`update setter_climbs set setter_ids_json = '["${pat}"]' where id = '${rowsOf('w1')[0]!.id}'`);
+    expect((await put([A({ '5': 0 }), B({ '3': 1 })])).status).toBe(409);
+    expect((f.db.prepare('select set_date from setter_sets where id = ?').get(made.id) as { set_date: number }).set_date).toBe(next);
+  });
+});
+
 describe('a pending set on another date', () => {
   it('moves here', async () => {
     const next = Date.UTC(2026, 10, 25, 18);
@@ -205,5 +232,7 @@ describe('who may save', () => {
     const res = await put([{ wallId: 'w1', distribution: [{ colorId: 'nope', counts: { '5': 1 } }] }]);
     expect(res.status).toBe(400);
     expect((await put([A({ '5': 1 })], 'tomorrow')).status).toBe(400);
+    expect((await put([A({ '5': 1 })], '2026-13-45')).status).toBe(400);
+    expect((await f.call('GET', '/api/setter/gyms/sst/day/2026-13-45', undefined, cookie)).status).toBe(400);
   });
 });

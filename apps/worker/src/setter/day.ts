@@ -14,6 +14,11 @@ import { listStaff } from './staff';
 export const dayRoutes = new Hono<{ Bindings: Env }>();
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar day, not just the right shape (2026-13-45 is not). */
+const isDay = (d: string) => {
+  const ms = Date.parse(`${d}T00:00:00Z`);
+  return DATE.test(d) && !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(d);
+};
 
 /** The moment it is 12:00 on `date` in `timeZone`, found by correcting a UTC guess by the zone's offset there. */
 export function noonOn(date: string, timeZone: string): number {
@@ -101,7 +106,7 @@ dayRoutes.get('/gyms/:slug/day/:date', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   await requireStaff(c, gym.id);
   const date = c.req.param('date');
-  if (!DATE.test(date)) return fail(c, 400, 'invalid');
+  if (!isDay(date)) return fail(c, 400, 'invalid');
   return c.json(await loadDay(c.env.DB, gym, date));
 });
 
@@ -116,7 +121,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const me = await requireStaff(c, gym.id);
   await requireVektRun(c, gym.id);
   const date = c.req.param('date');
-  if (!DATE.test(date)) return fail(c, 400, 'invalid');
+  if (!isDay(date)) return fail(c, 400, 'invalid');
   const plan = await body(c, DayPlanSchema);
   if (new Set(plan.walls.map((w) => w.wallId)).size !== plan.walls.length) return fail(c, 400, 'invalid');
   await checkColors(c, gym.id, plan.walls.flatMap((w) => w.distribution.map((d) => d.colorId)));
@@ -133,7 +138,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const { results: slots } = await db
     .prepare(
       `SELECT id, set_id, color_id, grade, status, setter_ids_json FROM setter_climbs
-       WHERE deleted_at IS NULL AND set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status = 'pending') ORDER BY created_at DESC, id DESC`,
+       WHERE deleted_at IS NULL AND stripped_at IS NULL AND set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status = 'pending') ORDER BY created_at DESC, id DESC`,
     )
     .bind(gym.id)
     .all<Slot>();
@@ -147,7 +152,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const holders: string[] = [];
   const planned = new Set(plan.walls.map((w) => w.wallId));
   const noon = noonOn(date, gym.timezone);
-  const del = (ids: string[]) => ids.map((id) => db.prepare('DELETE FROM setter_climbs WHERE id = ?').bind(id));
+  const del = (ids: string[]) => ids.map((id) => db.prepare("DELETE FROM setter_climbs WHERE id = ? AND status <= 1 AND setter_ids_json = '[]'").bind(id));
 
   for (const w of plan.walls) {
     const wall = wallById.get(w.wallId)!;
@@ -193,7 +198,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     const mine = slots.filter((s) => s.set_id === p.id);
     const taken = mine.filter(isTaken);
     if (taken.length) holders.push(...holdersOf(taken));
-    else statements.push(...del(mine.map((s) => s.id)), db.prepare('DELETE FROM setter_sets WHERE id = ?').bind(p.id));
+    else statements.push(db.prepare('DELETE FROM setter_climbs WHERE set_id = ?').bind(p.id), db.prepare('DELETE FROM setter_sets WHERE id = ?').bind(p.id));
   }
 
   if (holders.length) return c.json({ error: 'slot_taken', holders: [...new Set(holders)] }, 409);
