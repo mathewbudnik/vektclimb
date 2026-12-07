@@ -5,8 +5,12 @@ import { fixture, type Fixture } from './sets-fixture';
 export const ORIGIN = 'http://localhost';
 export const OWNER = 'owner';
 
+// Tests read many response shapes; `json()` is loosely typed here so each test can assert on it directly.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Res = Omit<Response, 'json'> & { json: () => Promise<any> };
+
 export type SetterFixture = Fixture & {
-  call: (method: string, path: string, body?: unknown, cookie?: string) => Promise<Response>;
+  call: (method: string, path: string, body?: unknown, cookie?: string) => Promise<Res>;
   /** Sign in as a fresh account named `name`; its email is whatever the preview login gave it. */
   signIn: (name: string) => Promise<{ cookie: string; email: string; id: string }>;
   addStaff: (email: string, role: 'admin' | 'setter', gym?: string) => void;
@@ -15,7 +19,7 @@ export type SetterFixture = Fixture & {
 export function setterFixture(): SetterFixture {
   const f = fixture();
   let ip = 0;
-  const call = (method: string, path: string, body?: unknown, cookie?: string) =>
+  const call = async (method: string, path: string, body?: unknown, cookie?: string): Promise<Res> =>
     app.request(
       `${ORIGIN}${path}`,
       {
@@ -40,8 +44,8 @@ export function setterFixture(): SetterFixture {
     const u = f.db.prepare('select id, email from user where name = ?').get(name) as { id: string; email: string };
     return { cookie, email: u.email, id: u.id };
   };
-  const addStaff = (email: string, role: 'admin' | 'setter', gym = 'sst') =>
-    f.db
+  const addStaff = (email: string, role: 'admin' | 'setter', gym = 'sst'): void =>
+    void f.db
       .prepare('insert into setter_staff (id, gym_id, email, name, role, added_at) values (?, ?, ?, ?, ?, 0)')
       .run(crypto.randomUUID(), gym, email.toLowerCase(), email.split('@')[0]!, role);
   return Object.assign(f, { call, signIn, addStaff });
