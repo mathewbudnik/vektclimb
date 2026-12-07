@@ -75,13 +75,14 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   const onDate = (s: SetRow) => localDay(s.set_date, gym.timezone) === date;
   // rev is built from separate fields so two different boards can't share one: climb count, sum of versions (every write bumps
   // one), newest climb write, stretch count, sum of stretch claim times, and a stamp of what the warnings and board read
-  // besides the climbs: the gym's and walls' targets, colours (names, families), clash pairs, stretch sizes and names.
+  // besides the climbs: the gym's and walls' targets, colours (names, families), clash pairs, stretch sizes, names and the live climbs of walls with nothing on this date.
   let climbCount = 0;
   let versions = 0;
   let newest = 0;
   let stretchCount = 0;
   let claimTimes = 0;
   const heldBy = new Set<string>();
+  const liveSeen: (string | number | null)[][] = []; // live climbs on walls with nothing on this date: the duplicate check reads their colour and grade
   const day: SetterDay['walls'] = walls.map((w, i) => {
     const own = sets.filter((s) => s.wall_id === w.id);
     const set = own.find((s) => s.status === 'pending' && onDate(s)) ?? own.find((s) => s.status === 'current' && onDate(s)) ?? null;
@@ -107,6 +108,8 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     const holderOf = new Map(setStretches.map((r) => [r.n, r.staff_id]));
     // a plan that shrank can leave held stretches past the end; they stay listed so their holders can see and release them
     const shown = Math.max(Math.ceil(slotCount / stretchSizes[i]!), ...setStretches.map((r) => r.n + 1));
+    const liveClimbs = current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [];
+    if (!set) liveSeen.push(...liveClimbs.map((c) => [c.id, c.colorId, c.grade]));
     return {
       id: w.id,
       name: pieceName(slug, w.name),
@@ -117,7 +120,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       stretches: Array.from({ length: shown }, (_, n) => ({ n, staffId: holderOf.get(n) ?? null })),
       set: set ? { id: set.id, status: set.status, climbs: setClimbs.map(toClimb) } : null,
       otherPending: other ? { setDate: other.set_date, climbs: climbs.filter((c) => c.set_id === other.id && c.stripped_at == null).map(toClimb) } : null,
-      live: current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [],
+      live: liveClimbs,
     };
   });
 
@@ -125,12 +128,12 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   const away = [...heldBy].filter((id) => !(id in names));
   if (away.length) {
     const { results } = await db
-      .prepare(`SELECT id, name FROM setter_staff WHERE gym_id = ? AND id IN (${away.map(() => '?').join(',')})`)
+      .prepare(`SELECT id, name FROM setter_staff WHERE gym_id = ? AND id IN (${away.map(() => '?').join(',')}) ORDER BY id`)
       .bind(gym.id, ...away)
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),

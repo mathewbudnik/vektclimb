@@ -10,7 +10,7 @@ type ColorRow = { id: string; name: string; hex: string; hex2: string | null; gr
 
 export async function listColors(db: D1Database, gymId: string): Promise<SetterColor[]> {
   const { results } = await db
-    .prepare('SELECT id, name, hex, hex2, grade_start, grade_end, sort, family FROM setter_colors WHERE gym_id = ? AND retired_at IS NULL ORDER BY sort, name')
+    .prepare('SELECT id, name, hex, hex2, grade_start, grade_end, sort, family FROM setter_colors WHERE gym_id = ? AND retired_at IS NULL ORDER BY sort, name, id')
     .bind(gymId)
     .all<ColorRow>();
   return results.map((r) => ({ id: r.id, name: r.name, hex: r.hex, hex2: r.hex2, gradeStart: r.grade_start, gradeEnd: r.grade_end, sort: r.sort, family: r.family }));

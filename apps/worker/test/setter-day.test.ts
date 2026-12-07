@@ -298,6 +298,26 @@ describe('rev', () => {
   });
 });
 
+describe('rev stability', () => {
+  it('lists staff and colours with the same name in id order, whatever order they were added in', async () => {
+    f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('zz', 'sst', 'z@x.com', 'Twin', 'setter', 0), ('aa', 'sst', 'a@x.com', 'Twin', 'setter', 0)`);
+    f.db.exec(`insert into setter_colors (id, gym_id, name, hex, sort, family) values ('zc', 'sst', 'Twin', '#111111', 9, 'neutral'), ('ac', 'sst', 'Twin', '#222222', 9, 'neutral')`);
+    const day = await get();
+    expect(day.staff.filter((p: { name: string }) => p.name === 'Twin').map((p: { id: string }) => p.id)).toEqual(['aa', 'zz']);
+    expect(day.colors.filter((c: { name: string }) => c.name === 'Twin').map((c: { id: string }) => c.id)).toEqual(['ac', 'zc']);
+  });
+
+  it('changes when a live climb on a wall with nothing on the date changes colour or grade (the duplicate check reads them)', async () => {
+    f.db.exec(`update setter_sets set set_date = ${NOW - 30 * 86_400_000}`);
+    const before = (await get()).rev;
+    f.db.exec(`update setter_climbs set grade = 7 where set_id in (select id from setter_sets where status = 'current')`); // no version bump
+    const graded = (await get()).rev;
+    expect(graded).not.toBe(before);
+    f.db.exec(`update setter_climbs set color_id = '${blue}' where set_id in (select id from setter_sets where status = 'current')`);
+    expect((await get()).rev).not.toBe(graded);
+  });
+});
+
 describe('maxGrade', () => {
   it('is 10, or the highest active colour end, planned or live grade in the gym, capped at 17', async () => {
     expect((await get()).maxGrade).toBe(10);
