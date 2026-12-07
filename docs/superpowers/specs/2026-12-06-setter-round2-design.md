@@ -235,3 +235,19 @@ Component structure, query keys, exact SQL, the bar chart's drawing, icons, empt
 - A setter can hold more than one stretch, and the hand checks run per stretch.
 - Publishing a wall with unfinished slots asks "all" or "finished only".
 - No turnover-quota number until you say how Momentum measures it; walls can be marked "no rotation".
+
+
+## Changed during the build (2026-12-07)
+
+The sections above are the design as approved. The build, its reviews and the audit changed these points; the code and `docs/overnight/2026-12-06-setter-round2-decisions.md` are the record.
+
+- **rev** is a string built from separate counters and stamps, not a number. `PUT /gyms/:slug/day/:date` takes the `rev` the plan was loaded with and answers 409 `stale` if the day changed since. `GET /walls/:id` carries its own `rev` and 204.
+- **One planned set per wall** is enforced by a unique index (migration 0041); a second answers 409 `pending_exists`.
+- **Publishing:** "Publish the finished" answers 409 `nothing_finished` when nothing is finished and 403 `not_yours` (with the holders' names) when it would delete unfinished climbs another setter holds, unless the caller is an admin.
+- **Checks:** a neighbouring pair gets one warning (same colour, then hard-to-tell-apart, then family); neutral colours are exempt from same-colour neighbour and the colour half of hand-repeat; walls are neighbours only when their order differs by one; a duplicate needs at least one planned climb; the remainder rule is span < min(n, stretch size).
+- **Assigning:** an admin may claim a stretch for a named setter (`{ staffId }` on the claim route).
+- **Board:** warning marks on chips are for neighbour and hand problems only; duplicates, clusters and remainders sit in a folded "Across the set" group. Chips name the colour.
+- **Targets:** the expected spread uses largest remainder so it sums to the plan's size.
+- **Added beyond the stage table (stage 8):** edit a set (`PUT /sets/:id`), retire a colour, gym default rotation (`PUT /gyms/:slug/settings`), wall screen refresh, read-only Colours and Targets for setters, calendar due marks, status change and "Hide finished" on the wall list.
+- **Migrations:** 0036 walls settings, 0037 colour families and clash pairs, 0038 claims, 0039 gym targets, 0040 tasks and days off, 0041 one planned set per wall.
+- **Not built from the design:** nothing in goals 1 to 9 was dropped. The separate `POST /day/check` route was never needed.

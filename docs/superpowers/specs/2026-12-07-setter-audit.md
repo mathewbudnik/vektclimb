@@ -357,3 +357,25 @@ Verdict key: OK = works as the owner described; Friction = works, with the named
 - A wall-type grouping for rotation (top-out, speed, training) and a sort by age.
 - Check warm/cold alternation across a whole hand, and non-neighbour clashes at distance two.
 - Socket-based board (spec approach 2) if 4-second polling proves too slow.
+
+
+---
+
+# Closed since this audit was written
+
+The counts and Must lists above describe the code before the fix pass. These items from them are now built (see `docs/overnight/2026-12-06-setter-round2-decisions.md`):
+
+- A head setter can assign an open stretch to a named setter (board, admin only).
+- The count grid, the plan and Targets go up to the gym's top grade (V12 at Silver Street); nothing folds into V10.
+- A set can be renamed and, while planned, re-dated. A planned set is deleted by dropping its wall from the plan. Deleting a set that is already up is still not built.
+- A colour can be retired when no planned or current climb uses it.
+- The gym's default rotation can be changed (Targets).
+- The wall list has "Hide finished" and a one-tap status change; the wall screen refreshes itself every 10 seconds.
+- Publishing while another setter still holds unfinished climbs is refused for setters and names the holders; "Publish the finished" with nothing finished is refused.
+- The board has the menu on a phone, a link from each wall to its wall screen and publish, and boards for other dates are reachable from What's due, the wall screen and the calendar.
+- The "what's left" warning fires for V0 to V3; a style-cluster warning shows on the style chip before the tap; black is exempt from same-colour neighbour and hand-colour warnings.
+- Chips, reports and wall rows name the colour; the header chart has grade labels.
+- Any setter can read Colours and Targets; editing stays with head setters.
+- The calendar shows when each wall comes due from its rotation.
+
+Still open from the Must lists: a push or other notice to setters when the board isn't open; a turnover quota (needs the owner's definition); wall create, rename, reorder and delete and a gym settings screen for name, timezone and address; live refresh on the full climb editor.
