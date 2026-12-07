@@ -634,6 +634,9 @@ export const SessionSchema = z.object({
   climbs: z.array(SessionClimbSchema),
   /** Tries counted across the day's climbs. */
   tries: z.number().int().min(0).optional(),
+  /** The gym check-in's first and last sighting that day (ms); absent with no check-in. The app's Apple Health workout uses them. */
+  seenFrom: z.number().optional(),
+  seenTo: z.number().optional(),
 });
 /** `weeks`: last 8 gym-local weeks (weekStart = the Monday, YYYY-MM-DD), oldest first, zero weeks included. */
 export const SessionsSchema = z.object({

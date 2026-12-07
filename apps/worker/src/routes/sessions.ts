@@ -71,5 +71,16 @@ sessionsRoutes.get('/', async (c) => {
     .all<{ slug: string; day: string; n: number }>();
   const triesByDay = new Map(tryRows.map((t) => [`${t.slug}|${t.day}`, t.n]));
   for (const s of sessions) s.tries = triesByDay.get(`${s.gym}|${s.day}`) ?? 0;
+
+  // The check-in window per (gym, day), so the app can write an honest Apple Health workout. No coordinates are stored.
+  const { results: visitRows } = await db
+    .prepare('SELECT g.slug AS slug, v.local_day AS day, v.first_seen AS first, v.last_seen AS last FROM visits v JOIN gyms g ON g.id = v.gym_id WHERE v.user_id = ? AND v.local_day >= ?')
+    .bind(player.id, dayString(Math.floor((now - WINDOW_DAYS * DAY_MS) / DAY_MS) - 1))
+    .all<{ slug: string; day: string; first: number; last: number }>();
+  const visitByDay = new Map(visitRows.map((v) => [`${v.slug}|${v.day}`, v]));
+  for (const s of sessions) {
+    const v = visitByDay.get(`${s.gym}|${s.day}`);
+    if (v) Object.assign(s, { seenFrom: v.first, seenTo: v.last });
+  }
   return c.json({ sessions, weeks: weekStarts.map((weekStart) => ({ weekStart, sends: perWeek.get(weekStart) ?? 0 })) } satisfies Sessions);
 });
