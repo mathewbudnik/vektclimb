@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { call, day, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { call, day, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Swatch } from './Swatch';
@@ -125,7 +125,7 @@ export function WallScreen() {
   const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
   return (
-    <SetterShell gym={{ slug: g.slug, name: g.name, role: g.role }} title={w.name} back={back}>
+    <SetterShell gym={{ slug: g.slug, name: g.name, role: g.role }} title={wallLabel(slug, w.name)} back={back}>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:py-6">
         <div>
           <WallView3D

@@ -4,7 +4,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { SetterError, call, day, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { SetterError, call, day, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { CountGrid } from './CountGrid';
 import { nClimbs } from './grades';
 import { totalOf, toDistribution, type Counts } from './plan';
@@ -49,14 +49,14 @@ export function ResetScreen() {
   const target = w.pending ?? w.current;
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the What’s due page.</Note></SetterShell>;
-  if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{w.name} already has a pending set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
-  if (fill && !target) return <SetterShell gym={shell} title={title} back={back}><Note>{w.name} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
+  if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a pending set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
+  if (fill && !target) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
 
   const grand = totalOf(counts);
   const distribution = toDistribution(counts);
 
   const submit = async (setNow: boolean) => {
-    if (setNow && w.current && !window.confirm(`Set ${w.name} now? The ${nClimbs(w.current.climbs.filter((c) => !c.stripped).length)} up now come off the climber map.`)) return;
+    if (setNow && w.current && !window.confirm(`Set ${wallLabel(slug, w.name)} now? The ${nClimbs(w.current.climbs.filter((c) => !c.stripped).length)} up now come off the climber map.`)) return;
     setBusy(true);
     setError(null);
     try {
@@ -82,7 +82,7 @@ export function ResetScreen() {
   };
 
   return (
-    <SetterShell gym={shell} title={`${title}: ${w.name}`} back={back}>
+    <SetterShell gym={shell} title={`${title}: ${wallLabel(slug, w.name)}`} back={back}>
       <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-[980px] lg:px-8">
         {fill ? (
           <p className="text-[15px]">
@@ -93,7 +93,7 @@ export function ResetScreen() {
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
             <label className="flex flex-col gap-1 text-[15px] font-semibold">
               Set name
-              <input className={input} maxLength={60} value={name ?? w.name} onChange={(e) => setName(e.target.value)} />
+              <input className={input} maxLength={60} value={name ?? wallLabel(slug, w.name)} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="flex flex-col gap-1 text-[15px] font-semibold">
               Set date

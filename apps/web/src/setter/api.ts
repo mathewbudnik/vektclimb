@@ -8,7 +8,9 @@ import {
   SetterGymSchema,
   SetterMeSchema,
   SetterWallSchema,
+  pieceName,
   type Assignment,
+  type GymSlug,
   type ClimbEdit,
   type SetterClimb,
   type SetterDay,
@@ -76,6 +78,9 @@ export const useSetterDue = (slug: string) =>
   useQuery({ queryKey: KEYS.due(slug), queryFn: async (): Promise<SetterDue> => SetterDueSchema.parse(await call('GET', `/gyms/${slug}/due`)), retry: false });
 
 /** The day, re-read every 4 seconds while the tab is visible. The server answers 204 when `rev` hasn't moved, and the cached day stays. */
+/** A wall's name as climbers say it ("Zone 21" -> "Geo 21"); stored names stay Plastic's. */
+export const wallLabel = (slug: string, name: string): string => pieceName(slug as GymSlug, name);
+
 /** One poll of the day. A 204 means `rev` hasn't moved, so the answer is the cache as it stands when the reply lands: a
  *  mutation result written while this request was out must not be overwritten by the older object read at the start. */
 export async function readDay(qc: QueryClient, slug: string, date: string): Promise<SetterDay> {

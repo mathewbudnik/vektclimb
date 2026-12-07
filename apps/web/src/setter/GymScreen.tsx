@@ -3,7 +3,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterDue } from '@vekt/shared';
-import { call, day, useRefreshSetter, useSetterDue, useSetterGym } from './api';
+import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym } from './api';
 import { dueLabel, type DueTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
 
@@ -48,7 +48,7 @@ const TONE: Record<DueTone, string> = {
 
 const field = 'min-h-11 w-full rounded-lg border border-hair bg-bg px-3 text-[15px] tabular-nums';
 
-function SettingsSheet({ wall, gymDefault, onClose }: { wall: DueWall; gymDefault: number; onClose: () => void }) {
+function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall: DueWall; gymDefault: number; onClose: () => void }) {
   const refresh = useRefreshSetter();
   const [rotation, setRotation] = useState(wall.ownRotation == null ? '' : String(wall.ownRotation));
   const [stretch, setStretch] = useState(String(wall.stretchSize));
@@ -74,9 +74,9 @@ function SettingsSheet({ wall, gymDefault, onClose }: { wall: DueWall; gymDefaul
     }
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 lg:items-center" role="dialog" aria-modal="true" aria-label={`${wall.name} settings`}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 lg:items-center" role="dialog" aria-modal="true" aria-label={`${wallLabel(slug, wall.name)} settings`}>
       <div className="flex w-full max-w-md flex-col gap-4 rounded-t-2xl bg-bg p-5 lg:rounded-2xl">
-        <h2 className="text-[17px] font-semibold">{wall.name}</h2>
+        <h2 className="text-[17px] font-semibold">{wallLabel(slug, wall.name)}</h2>
         <label className="flex flex-col gap-1 text-[15px] font-semibold">
           Rotation in weeks
           <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
@@ -109,7 +109,7 @@ function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue
         {today.walls.map((w) => (
           <li key={w.id} className="flex flex-col text-[15px]">
             <span className="font-semibold">
-              {w.name} <span className="font-normal text-fg-muted">· {w.done} of {w.slots} set</span>
+              {wallLabel(slug, w.name)} <span className="font-normal text-fg-muted">· {w.done} of {w.slots} set</span>
             </span>
             {w.setters.length > 0 && <span className="text-[13px] text-fg-muted">{w.setters.join(', ')}</span>}
           </li>
@@ -125,7 +125,7 @@ function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: b
     <li className="flex items-center border-b border-hair pr-4 lg:pr-8">
       <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: w.id }} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 lg:pl-8">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-semibold">{w.name}</span>
+          <span className="truncate text-[15px] font-semibold">{wallLabel(slug, w.name)}</span>
           <span className="text-[13px] text-fg-muted">
             {w.setDate != null && `Set ${day(w.setDate)} · ${w.ageDays} ${w.ageDays === 1 ? 'day' : 'days'} up · `}{w.climbs} {w.climbs === 1 ? 'climb' : 'climbs'}
           </span>
@@ -134,7 +134,7 @@ function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: b
         <span className={`shrink-0 text-right text-[15px] ${TONE[label.tone]}`}>{label.text}</span>
       </Link>
       {admin && (
-        <button type="button" className="ml-2 min-h-11 shrink-0 rounded-full px-3 text-[13px] font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${w.name} settings`}>
+        <button type="button" className="ml-2 min-h-11 shrink-0 rounded-full px-3 text-[13px] font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${wallLabel(slug, w.name)} settings`}>
           Edit
         </button>
       )}
@@ -173,7 +173,7 @@ export function GymScreen() {
           ))}
         </ul>
       )}
-      {editing && <SettingsSheet wall={editing} gymDefault={g.staleWeeks} onClose={() => setEditing(null)} />}
+      {editing && <SettingsSheet slug={g.slug} wall={editing} gymDefault={g.staleWeeks} onClose={() => setEditing(null)} />}
     </SetterShell>
   );
 }
