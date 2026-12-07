@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Momentum core board</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+* { box-sizing:border-box; margin:0; }
+body { font:400 14px/1.4 "Chivo",system-ui,sans-serif; background:#E9E8EC; color:#16141C; padding:20px 24px; width:1960px; }
+h1 { font-size:22px; font-weight:600; } .sub { color:#6B6875; margin:2px 0 12px; max-width:1500px; }
+.row { display:flex; gap:14px; align-items:flex-start; margin-top:10px; } .row h2 { writing-mode:vertical-rl; transform:rotate(180deg); font-size:13px; font-weight:600; color:#6B6875; }
+.ph { width:296px; height:640px; overflow:hidden; border-radius:22px; border:6px solid #16141C; background:#fff; flex-shrink:0; }
+.ph iframe { width:390px; height:844px; border:0; transform:scale(.728); transform-origin:0 0; }
+.cap { font-size:12px; color:#6B6875; text-align:center; margin-top:4px; }
+</style></head><body>
+<h1>Momentum · the neutral core: setters publish → members log and rate → setters see</h1>
+<p class="sub">The logging app a gym would put its name on: Silver Street's real walls and climbs (from Plastic), fast logging with hold-colour dots, a logbook and route pages. Momentum orange marks only the main button, the active tab and what you logged; everything else is black, white and grey. The territory game is one switch in the Logbook, off by default. Counts on the route page and logbook are sample numbers, and the mountain mark is a stand-in for the real logo.</p>
+<div id="rows"></div>
+<script>
+const S=[['climbs','1 · Climbs: new, coming down, reset day'],['log','2 · A wall: strip, offline, 2-tap log'],['rate','3 · After saving: blind feel, stars, report'],['route','4 · A route: consensus after you vote, beta'],['logbook','5 · Logbook: every gym, game switch off'],['setter','6 · Setter view: what members felt']];
+document.getElementById('rows').innerHTML=['','-dark'].map((m,i)=>`<div class="row"><h2>${i?'Black':'White'}</h2>${S.map(([k,c])=>`<div><div class="ph"><iframe src="core.html?${k}${m}#${k}${m}"></iframe></div><div class="cap">${c}</div></div>`).join('')}</div>`).join('');
+</script></body></html>

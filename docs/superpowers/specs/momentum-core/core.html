@@ -1,0 +1,164 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Momentum core · mock</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.3.0/fonts/remixicon.css">
+<style>
+/* Momentum-branded core (2026-12-06): the neutral logging app with the territory game switched off.
+   Open as core.html#climbs | #log | #logbook | #route, add "dark" for black (e.g. #log-dark).
+   Climbs and walls are real Silver Street data (sst-walls.js); counts on the route page and logbook are sample numbers. */
+:root { --bg:#FFFFFF; --sec:#F2F2F4; --fg:#16141C; --muted:#6B6875; --line:#E4E3E8;
+  --brand:#F7941D; --on-brand:#1F1F1F; --brand-text:#A85A00; --brand-tint:#FEF1E2; --bar-track:#E4E3E8; }
+.dark { --bg:#121214; --sec:#1C1C1F; --fg:#F2F2F3; --muted:#9A99A1; --line:#2A2A2E;
+  --brand-text:#F7941D; --brand-tint:#2B2117; --bar-track:#2A2A2E; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--fg); font:400 15px/1.35 "Open Sans",system-ui,sans-serif; font-variant-numeric:tabular-nums; max-width:390px; min-height:844px; padding-bottom:84px; }
+.mbar { height:46px; background:#1F1F1F; display:flex; align-items:center; gap:9px; padding:0 14px; color:#fff; }
+.mbar b { font:800 15px/1 "Open Sans"; letter-spacing:.08em; }
+.mbar .gym { margin-left:auto; font:700 11px/1 "Open Sans"; letter-spacing:.1em; color:var(--brand); display:flex; align-items:center; gap:2px; }
+header { height:50px; display:grid; grid-template-columns:44px 1fr 44px; align-items:center; text-align:center; font-size:17px; font-weight:600; border-bottom:1px solid var(--line); }
+header i { font-size:22px; }
+.band { height:8px; background:var(--sec); }
+.pad { padding:14px 16px; }
+.seg { display:flex; gap:8px; padding:12px 16px 4px; overflow:hidden; }
+.chip { height:32px; padding:0 13px; border-radius:999px; border:1px solid var(--line); display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; white-space:nowrap; }
+.chip.on { border-color:var(--fg); background:var(--fg); color:var(--bg); }
+.sec-h { display:flex; justify-content:space-between; align-items:baseline; padding:16px 16px 6px; }
+.sec-h b { font-size:17px; font-weight:700; } .sec-h span { color:var(--muted); font-size:13px; }
+.wall { display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--line); }
+.wall .nm b { display:block; font-weight:600; } .wall .nm small { color:var(--muted); font-size:13px; }
+.dots { display:flex; gap:3px; margin-top:5px; flex-wrap:wrap; max-width:220px; }
+.dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; box-shadow:inset 0 0 0 1px rgb(0 0 0 / .18); }
+.dark .dot { box-shadow:inset 0 0 0 1px rgb(255 255 255 / .22); }
+.wall .go { margin-left:auto; color:var(--muted); font-size:20px; }
+.new { font-size:11px; font-weight:700; letter-spacing:.06em; color:var(--brand-text); text-transform:uppercase; }
+ul { list-style:none; }
+.cl { display:grid; grid-template-columns:18px 1fr auto; gap:12px; align-items:center; padding:11px 16px; border-top:1px solid var(--line); }
+.cl .dot { width:16px; height:16px; }
+.cl b { font-weight:700; font-size:16px; } .cl b span { font-weight:400; color:var(--muted); font-size:14px; margin-left:6px; }
+.cl small { display:block; color:var(--muted); font-size:13px; }
+.lg { height:34px; min-width:64px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:none; font:600 13px "Open Sans"; color:var(--fg); display:flex; align-items:center; justify-content:center; gap:5px; }
+.cl.on { background:var(--brand-tint); }
+.cl.on .lg { background:var(--brand); border-color:var(--brand); color:var(--on-brand); }
+.how { display:flex; gap:6px; margin-top:8px; }
+.how span { height:28px; padding:0 11px; border-radius:999px; border:1px solid var(--line); font-size:12px; font-weight:600; display:flex; align-items:center; }
+.how span.on { border-color:var(--fg); background:var(--fg); color:var(--bg); }
+.foot { position:fixed; left:0; right:0; bottom:76px; max-width:390px; padding:10px 16px; background:var(--bg); border-top:1px solid var(--line); }
+.pill { width:100%; height:48px; border:0; border-radius:999px; background:var(--brand); color:var(--on-brand); font:700 15px "Open Sans"; letter-spacing:.05em; text-transform:uppercase; }
+.pill2 { width:100%; height:46px; border:1px solid var(--line); border-radius:999px; background:none; color:var(--fg); font:600 15px "Open Sans"; }
+nav { position:fixed; left:0; bottom:0; width:100%; max-width:390px; height:76px; padding-bottom:18px; background:var(--bg); border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(4,1fr); text-align:center; font-size:11px; }
+nav div { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; } nav i { font-size:24px; }
+nav .on { color:var(--brand-text); font-weight:700; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:4px 16px 16px; }
+.stats small { display:block; color:var(--muted); font-size:13px; } .stats b { font-size:22px; font-weight:700; }
+.me { display:flex; gap:14px; align-items:center; padding:16px; }
+.av { width:56px; height:56px; border-radius:50%; background:var(--sec); display:grid; place-items:center; font-size:20px; font-weight:700; }
+.me b { font-size:22px; font-weight:700; display:block; } .me small { color:var(--muted); font-size:13px; }
+.pyr li { display:grid; grid-template-columns:34px 1fr 24px; gap:10px; align-items:center; padding:4px 16px; font-size:13px; }
+.pyr .b { height:14px; display:flex; gap:2px; } .pyr .b i { display:block; height:100%; border-radius:2px; }
+.key { display:flex; gap:14px; padding:2px 16px 10px; font-size:12px; color:var(--muted); } .key i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+.ses { padding:12px 16px; border-top:1px solid var(--line); } .ses b { font-weight:600; } .ses small { color:var(--muted); font-size:13px; display:block; }
+.game { margin:14px 16px; padding:14px; border:1px solid var(--line); border-radius:12px; display:flex; gap:12px; align-items:center; }
+.game b { font-weight:600; display:block; } .game small { color:var(--muted); font-size:13px; }
+.tog { margin-left:auto; width:46px; height:28px; border-radius:999px; background:var(--line); position:relative; flex-shrink:0; } .tog::after { content:""; position:absolute; left:3px; top:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgb(0 0 0 / .3); }
+.hero { padding:18px 16px 6px; display:flex; gap:14px; align-items:center; }
+.hero .dot { width:44px; height:44px; }
+.hero b { font-size:28px; font-weight:700; display:block; line-height:1.1; } .hero small { color:var(--muted); }
+.vids { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:0 16px 14px; }
+.vids div { aspect-ratio:9/14; border-radius:8px; background:var(--sec); display:grid; place-items:center; color:var(--muted); font-size:22px; position:relative; }
+.vids div small { position:absolute; left:6px; bottom:5px; font-size:11px; color:var(--muted); }
+.gr { display:flex; gap:6px; padding:4px 16px 14px; } .gr span { flex:1; text-align:center; padding:7px 0; border-radius:8px; background:var(--sec); font-size:13px; font-weight:600; } .gr span.on { background:var(--brand-tint); color:var(--brand-text); }
+.gr span small { display:block; font-weight:400; color:var(--muted); font-size:11px; }
+.row { display:flex; justify-content:space-between; padding:12px 16px; border-top:1px solid var(--line); } .row span { color:var(--muted); }
+
+.notice { margin:10px 16px 0; padding:10px 12px; border-radius:10px; background:var(--sec); font-size:13px; display:flex; gap:8px; align-items:center; }
+.notice i { font-size:17px; }
+.last { font-size:11px; font-weight:700; letter-spacing:.06em; color:var(--fg); text-transform:uppercase; }
+.strip { position:relative; height:30px; margin:4px 16px 2px; border-bottom:3px solid var(--line); }
+.strip .dot { position:absolute; bottom:6px; width:14px; height:14px; transform:translateX(-50%); }
+.strip .dot.on { outline:2px solid var(--fg); outline-offset:2px; }
+.sheet { position:fixed; left:0; right:0; bottom:0; max-width:390px; background:var(--bg); border-radius:18px 18px 0 0; box-shadow:0 -8px 30px rgb(0 0 0 / .25); padding:8px 0 26px; }
+.scrim { position:fixed; inset:0; background:rgb(0 0 0 / .45); }
+.grab { width:36px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 10px; }
+.rate { padding:12px 16px; border-top:1px solid var(--line); }
+.rate .top { display:flex; align-items:center; gap:10px; } .rate .top b { font-weight:700; } .rate .top span { color:var(--muted); font-size:14px; }
+.feel { display:flex; gap:6px; margin-top:9px; } .feel span { flex:1; height:34px; border-radius:999px; border:1px solid var(--line); display:grid; place-items:center; font-size:13px; font-weight:600; }
+.feel span.on { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+.stars { margin-left:auto; color:var(--muted); font-size:17px; letter-spacing:1px; } .stars .f { color:var(--brand-text); }
+.split { display:flex; height:10px; border-radius:5px; overflow:hidden; width:120px; } .split i:nth-child(1){background:#9A99A1} .split i:nth-child(2){background:var(--fg)} .split i:nth-child(3){background:var(--brand-text)}
+.st { display:grid; grid-template-columns:18px 1fr 120px 40px; gap:10px; align-items:center; padding:10px 16px; border-top:1px solid var(--line); font-size:13px; }
+.st b { font-size:15px; font-weight:700; } .st small { color:var(--muted); display:block; }
+.flag { margin:0 16px 10px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; display:flex; gap:10px; align-items:center; font-size:13px; }
+.flag b { font-weight:600; display:block; font-size:14px; } .flag button { margin-left:auto; }
+.spread li { display:grid; grid-template-columns:30px 1fr; gap:10px; align-items:center; padding:3px 16px; font-size:12px; }
+.spread .t { position:relative; height:12px; } .spread .t i { position:absolute; left:0; top:0; height:100%; background:var(--fg); border-radius:2px; } .spread .t u { position:absolute; top:-2px; height:16px; width:2px; background:var(--brand-text); }
+.role { font-size:11px; font-weight:700; letter-spacing:.06em; padding:3px 7px; border-radius:4px; background:var(--brand); color:var(--on-brand); margin-left:6px; vertical-align:2px; }
+</style></head><body>
+<div id="app"></div>
+<script src="sst-walls.js"></script>
+<script>
+const h = location.hash.slice(1) || 'climbs', dark = h.includes('dark'), scr = h.replace('-dark','');
+if (dark) document.documentElement.classList.add('dark');
+const fmt = t => new Date(t).toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+const dot = c => `<span class="dot" style="background:${c}"></span>`;
+const mbar = `<div class="mbar"><svg width="26" height="20" viewBox="0 0 26 20"><path d="M1 19 9 3l4 7 4-7 8 16Z" fill="#F7941D" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><b>MOMENTUM</b><span class="gym">SILVER STREET <i class="ri-arrow-down-s-line"></i></span></div>`;
+const nav = on => `<nav>${[['climbs','ri-landscape','Climbs'],['feed','ri-play-circle','Beta'],['log','ri-add-circle','Log'],['logbook','ri-book-2','Logbook']].map(([k,i,l])=>`<div class="${k===on?'on':''}"><i class="${i}-${k===on?'fill':'line'}"></i>${l}</div>`).join('')}</nav>`;
+const W = window.SST, z3 = W[0], NEW = W.filter(w=>w.set>=W[0].set-7*864e5).length;
+const S = {
+climbs: () => `${mbar}
+  <div class="seg"><span class="chip on">Boulders</span><span class="chip">Ropes</span><span class="chip"><i class="ri-equalizer-line"></i>V3–V6</span><span class="chip"><i class="ri-search-line"></i></span></div>
+  <div class="sec-h"><b>New this week</b><span>${NEW} walls reset · see all</span></div>
+  ${W.slice(0,2).map(w=>`<div class="wall"><div class="nm"><span class="new">Set ${fmt(w.set)}</span><b>${w.name}</b><small>${w.climbs.length} climbs · ${w.climbs[0][0]}–${w.climbs.map(c=>c[0]).sort((a,b)=>(+b.slice(1)||0)-(+a.slice(1)||0))[0]}</small><div class="dots">${w.climbs.map(c=>dot(c[1])).join('')}</div></div><i class="ri-arrow-right-s-line go"></i></div>`).join('')}
+  <div class="band" style="margin-top:6px"></div>
+  <div class="sec-h"><b>Coming down soon</b><span>Reset Tue 9 Dec</span></div>
+  ${W.slice(-2).reverse().map(w=>`<div class="wall"><div class="nm"><span class="last">Last chance</span><b>${w.name}</b><small>${w.climbs.length} climbs · up since ${fmt(w.set)} · you've sent 4</small><div class="dots">${w.climbs.map(c=>dot(c[1])).join('')}</div></div><i class="ri-arrow-right-s-line go"></i></div>`).join('')}
+  <div class="band"></div>
+  <div class="sec-h"><b>All walls</b><span>${W.reduce((n,w)=>n+w.climbs.length,0)} climbs up</span></div>
+  ${W.slice(NEW,NEW+3).map(w=>`<div class="wall"><div class="nm"><b>${w.name}</b><small>${w.climbs.length} climbs · set ${fmt(w.set)}</small><div class="dots">${w.climbs.map(c=>dot(c[1])).join('')}</div></div><i class="ri-arrow-right-s-line go"></i></div>`).join('')}
+  ${nav('climbs')}`,
+log: () => `${mbar}<header><i class="ri-arrow-left-s-line"></i>${z3.name}<i class="ri-more-2-line"></i></header>
+  <div class="pad" style="padding-bottom:0"><small style="color:var(--muted)">Set ${fmt(z3.set)} · ${z3.climbs.length} climbs, left to right on the wall</small></div>
+  <div class="strip">${z3.climbs.map((c,i)=>`<span class="dot ${[1,2,5].includes(i)?'on':''}" style="background:${c[1]};left:${6+i*88/(z3.climbs.length-1)}%"></span>`).join('')}</div>
+  <div class="notice" style="margin-bottom:10px"><i class="ri-wifi-off-line"></i>No signal. Your logs are saved and send when you're back online.</div>
+  <ul>${z3.climbs.slice(0,7).map((c,i)=>{const on=[1,2,5].includes(i);return `<li class="cl ${on?'on':''}">${dot(c[1])}<div><b>${c[0]}<span>${c[2]}</span></b>${on?`<div class="how">${['Flash','Sent','Tries 3'].map((t,j)=>`<span class="${(i===1&&j===0)||(i===2&&j===1)||(i===5&&j===2)?'on':''}">${t}</span>`).join('')}</div>`:`<small>Not logged</small>`}</div><button class="lg">${on?'<i class="ri-check-line"></i>Logged':'Log'}</button></li>`}).join('')}</ul>
+  <div class="foot"><button class="pill">Save 3 climbs</button></div>${nav('climbs')}`,
+logbook: () => `${mbar}<header><i></i>Logbook<i class="ri-settings-3-line"></i></header>
+  <div class="me"><div class="av">M</div><div><b>Mat</b><small>Momentum member · Silver Street, Katy</small></div></div>
+  <div class="stats"><div><small>This month</small><b>23</b></div><div><small>Hardest</small><b>V6</b></div><div><small>Sessions</small><b>9</b></div></div>
+  <div class="band"></div>
+  <div class="seg" style="padding-top:12px"><span class="chip on">All Momentum gyms</span><span class="chip">Silver Street</span><span class="chip">Katy</span></div>
+  <div class="sec-h"><b>Grade pyramid</b><span>90 days, incl. stripped</span></div>
+  <div class="key"><span><i style="background:var(--fg)"></i>Flash</span><span><i style="background:var(--muted);opacity:.45"></i>Sent after tries</span></div>
+  <ul class="pyr">${[['V6',0,1],['V5',1,4],['V4',3,9],['V3',6,10],['V2',5,6]].map(([g,f,s])=>`<li><span>${g}</span><span class="b"><i style="width:${f*5}%;background:var(--fg)"></i><i style="width:${s*5}%;background:var(--muted);opacity:.45"></i></span><span>${f+s}</span></li>`).join('')}</ul>
+  <div class="band" style="margin-top:12px"></div>
+  <div class="sec-h"><b>Sessions</b><span>See all</span></div>
+  <div class="ses"><b>Today · Silver Street</b><small>6 sends · ${W[0].name}, ${W[1].name}</small><div class="dots">${W[0].climbs.slice(0,6).map(c=>dot(c[1])).join('')}</div></div>
+  <div class="game"><i class="ri-map-2-line" style="font-size:22px;color:var(--muted)"></i><div><b>Territory game</b><small>Claim walls with your crew. Off.</small></div><span class="tog"></span></div>
+  ${nav('logbook')}`,
+rate: () => `${S.log()}<div class="scrim"></div><div class="sheet"><div class="grab"></div>
+  <div style="padding:2px 16px 10px"><b style="font-size:18px;font-weight:700">3 climbs saved</b><small style="display:block;color:var(--muted);font-size:13px;margin-top:2px">How did they feel? You'll see everyone else's after you vote. Optional.</small></div>
+  ${[[1,1],[2,0],[5,2]].map(([i,v])=>{const c=z3.climbs[i];return `<div class="rate"><div class="top">${dot(c[1])}<b>${c[0]}</b><span>${c[2]}</span><span class="stars">${[0,1,2].map(k=>`<span class="${k<(v===1?3:2)?'f':''}">★</span>`).join('')}</span></div><div class="feel">${['Soft','Right','Hard'].map((t,j)=>`<span class="${j===v?'on':''}">${t}</span>`).join('')}</div></div>`}).join('')}
+  <div style="padding:12px 16px 0;display:flex;gap:8px"><button class="pill2" style="width:44%"><i class="ri-flag-line"></i> Report a hold</button><button class="pill" style="width:56%">Done</button></div></div>`,
+setter: () => `${mbar}<header><i class="ri-arrow-left-s-line"></i><span>${z3.name}<span class="role">SETTER</span></span><i class="ri-more-2-line"></i></header>
+  <div class="stats" style="padding-top:14px"><div><small>Sends</small><b>214</b></div><div><small>Grade votes</small><b>97</b></div><div><small>Up for</small><b>17 days</b></div></div>
+  <div class="flag"><i class="ri-error-warning-line" style="font-size:20px"></i><div><b>V7 Red · spinning foot</b><small style="color:var(--muted)">2 reports · 4th hold from the start</small></div><button class="lg">Fixed</button></div>
+  <div class="band"></div>
+  <div class="sec-h"><b>How members feel it</b><span>soft · right · hard</span></div>
+  ${z3.climbs.slice(0,6).map((c,i)=>{const sp=[[10,70,20],[55,40,5],[15,75,10],[5,35,60],[10,80,10],[30,60,10]][i];const fl=[31,58,74,4,0,22][i];return `<div class="st">${dot(c[1])}<div><b>${c[0]}</b> <span style="color:var(--muted)">${c[2]}</span><small>${[42,61,88,9,2,35][i]} sends · ${fl}% flash</small></div><span class="split">${sp.map(x=>`<i style="width:${x}%"></i>`).join('')}</span><span style="text-align:right;font-weight:600;${sp[0]>50||sp[2]>50?'color:var(--brand-text)':''}">${sp[0]>50?'soft':sp[2]>50?'hard':'ok'}</span></div>`}).join('')}
+  <div class="band"></div>
+  <div class="sec-h"><b>Gym grade spread</b><span>vs target</span></div>
+  <ul class="spread">${[['V0–1',62,55],['V2–3',78,70],['V4–5',58,65],['V6–7',30,35],['V8+',12,12]].map(([g,a,t])=>`<li><span>${g}</span><span class="t"><i style="width:${a}%"></i><u style="left:${t}%"></u></span></li>`).join('')}</ul>
+  <div style="height:90px"></div>${nav('climbs')}`,
+route: () => { const c = z3.climbs[0]; return `${mbar}<header><i class="ri-arrow-left-s-line"></i>${z3.name}<i class="ri-share-forward-line"></i></header>
+  <div class="hero">${dot(c[1])}<div><b>${c[0]} ${c[2]}</b><small>${z3.name} · set ${fmt(z3.set)} · first from the left</small></div></div>
+  <div class="stats" style="padding-top:12px"><div><small>Sends</small><b>42</b></div><div><small>Flashed</small><b>31%</b></div><div><small>You</small><b style="color:var(--brand-text)">2 tries</b></div></div>
+  <div class="band"></div>
+  <div class="sec-h"><b>How it feels</b><span>58 votes · you said V5</span></div>
+  <div class="gr"><span>V4<small>12</small></span><span class="on">V5<small>38</small></span><span>V6<small>8</small></span></div>
+  <div class="sec-h" style="padding-top:4px"><b>Beta</b><span>5 videos</span></div>
+  <div class="vids"><div><i class="ri-play-fill"></i><small>0:24</small></div><div><i class="ri-play-fill"></i><small>0:41</small></div><div><i class="ri-play-fill"></i><small>0:18</small></div></div>
+  <div class="row"><span>Setter</span><b style="font-weight:600">Silver Street crew</b></div>
+  <div class="row"><span>Comes down</span><b style="font-weight:600">in about 3 weeks</b></div>
+  <div class="row"><span>Something wrong with it?</span><b style="font-weight:600"><i class="ri-flag-line"></i> Report</b></div>
+  <div class="foot" style="display:flex;gap:8px"><button class="pill2" style="width:44%"><i class="ri-video-add-line"></i> Add beta</button><button class="pill" style="width:56%">Log this</button></div>${nav('climbs')}`; },
+};
+document.getElementById('app').innerHTML = S[scr]();
+</script></body></html>
