@@ -74,7 +74,7 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
           Weekly goal
         </h2>
         <p className="mt-1 text-[15px] leading-[1.4] text-fg-muted">Sessions per week. A session is a day you log at a gym.</p>
-        <div className="mt-4 [&>div]:w-full">
+        <div className="mt-4 [&>div]:w-full [&_[role=radio]]:flex-1">
           <Segmented label="Sessions per week" value={String(pick)} options={OPTIONS} onChange={(v) => setPick(Number(v))} />
         </div>
         <p className="mt-4 text-[15px] leading-[1.4]">{sheetHint(weeks.weeks, pick)}</p>
