@@ -1,5 +1,5 @@
 // Plan the day: read and save a whole setting day (several walls' planned climbs for one date).
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOW } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
 
@@ -85,6 +85,28 @@ describe('counts', () => {
     expect(rowsOf('w1').slice(0, 2).map((r) => r.id)).toEqual([first!.id, second!.id]);
     await put([A({ '5': 1 })]);
     expect(rowsOf('w1').map((r) => r.id)).toEqual([first!.id]);
+  });
+});
+
+describe('created_at ties', () => {
+  it('a row added in the same millisecond as the set\'s newest is stamped after it, so lowering removes the added one', async () => {
+    const t = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 10, 18, 15));
+    try {
+      await put([A({ '5': 2 })]);
+      await put([A({ '5': 3 })]);
+      const stamps = (f.db.prepare(`select c.created_at from setter_climbs c join setter_sets s on s.id = c.set_id where s.wall_id = 'w1' and s.status = 'pending' order by c.created_at, c.id`).all() as { created_at: number }[]).map((r) => r.created_at);
+      expect(new Set(stamps).size).toBe(3);
+      const [first, second] = rowsOf('w1');
+      await put([A({ '5': 2 })]);
+      expect(rowsOf('w1').map((r) => r.id)).toEqual([first!.id, second!.id]);
+      // filling a set from the wall screen is stamped the same way
+      const setId = (f.db.prepare(`select id from setter_sets where wall_id = 'w1' and status = 'pending'`).get() as { id: string }).id;
+      await f.call('POST', `/api/setter/sets/${setId}/fill`, { distribution: [{ colorId: orange, counts: { '5': 1 } }] }, cookie);
+      const all = (f.db.prepare('select created_at from setter_climbs where set_id = ? order by created_at').all(setId) as { created_at: number }[]).map((r) => r.created_at);
+      expect(new Set(all).size).toBe(3);
+    } finally {
+      t.mockRestore();
+    }
   });
 });
 

@@ -198,6 +198,12 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     )
     .bind(gym.id)
     .all<Slot>();
+  // The newest created_at in each pending set, deleted rows too: a new row must sort after every row the set already has.
+  const { results: newestRows } = await db
+    .prepare("SELECT set_id, max(created_at) AS newest FROM setter_climbs WHERE set_id IN (SELECT id FROM setter_sets WHERE gym_id = ? AND status = 'pending') GROUP BY set_id")
+    .bind(gym.id)
+    .all<{ set_id: string; newest: number }>();
+  const newestIn = new Map(newestRows.map((r) => [r.set_id, r.newest]));
   // Names of everyone who ever held a slot here, released from the team or not.
   const { results: people } = await db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(gym.id).all<{ id: string; name: string }>();
   const staffName = new Map(people.map((p) => [p.id, p.name]));
@@ -216,7 +222,8 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     const insert = db.prepare(
       `INSERT INTO setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 1, ?, ? WHERE ${stillPending}`,
     );
-    return rows.map((r, i) => insert.bind(crypto.randomUUID(), setId, wallId, r.colorId, r.grade, at + i, at + i, setId));
+    const from = Math.max(at, (newestIn.get(setId) ?? -1) + 1);
+    return rows.map((r, i) => insert.bind(crypto.randomUUID(), setId, wallId, r.colorId, r.grade, from + i, from + i, setId));
   };
 
   for (const w of plan.walls) {

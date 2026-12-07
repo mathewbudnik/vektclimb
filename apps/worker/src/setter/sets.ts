@@ -45,9 +45,10 @@ export function climbInserts(db: D1Database, setId: string, wallId: string, rows
   return { ids, statements: rows.map((r, i) => insert.bind(ids[i], setId, wallId, r.colorId, r.grade, at + i, at + i)) };
 }
 
-/** Insert blank climbs (status "Not set") into a setter set, keeping the grid's order; returns their ids. */
+/** Insert blank climbs (status "Not set") into a setter set, keeping the grid's order; returns their ids. They are stamped after the set's newest row, so a tie in the clock never reorders them. */
 export async function insertClimbs(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
-  const { ids, statements } = climbInserts(db, setId, wallId, rows, at);
+  const last = await db.prepare('SELECT max(created_at) AS newest FROM setter_climbs WHERE set_id = ?').bind(setId).first<{ newest: number | null }>();
+  const { ids, statements } = climbInserts(db, setId, wallId, rows, Math.max(at, (last?.newest ?? -1) + 1));
   if (statements.length > 0) await db.batch(statements);
   return ids;
 }
