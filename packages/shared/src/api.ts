@@ -775,6 +775,8 @@ export const AdminReportsSchema = z.object({
       /** The current real name ('' when the target is gone). */
       label: z.string(),
       held: z.boolean(),
+      /** A signed link to watch a reported clip; only on clip items, and only when the beta bucket is bound. */
+      mediaUrl: z.string().optional(),
       reports: z.array(z.object({ reason: z.enum(REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
     }),
   ),

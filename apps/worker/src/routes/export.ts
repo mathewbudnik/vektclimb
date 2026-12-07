@@ -47,7 +47,8 @@ exportRoutes.get('/', async (c) => {
     // The app's push devices: which platform and since when. Never the device token itself.
     q('SELECT platform, created_at AS createdAt FROM native_push_tokens WHERE player_id = ? ORDER BY created_at, token'),
     // Beta clips: what they are and where, never the video, its url or its id.
-    q(`SELECT b.climb_id AS climbId, c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall, w.gym_id AS gymId,
+    // Without the bucket the table may not exist yet (main deploys before migration 0033), so it is not read.
+    !c.env.BETA ? Promise.resolve({ results: [] as unknown[] }) : q(`SELECT b.climb_id AS climbId, c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall, w.gym_id AS gymId,
               b.kind, b.duration_ms AS durationMs, b.bytes, b.created_at AS createdAt
        FROM beta_clips b JOIN climbs c ON c.id = b.climb_id JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
        WHERE b.user_id = ? ORDER BY b.created_at, b.id`),

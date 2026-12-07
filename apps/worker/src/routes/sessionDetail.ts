@@ -97,8 +97,9 @@ async function commentsOn(db: D1Database, viewerId: string, target: Target, ctx:
 }
 
 /** The session climber's beta clips the viewer may watch, by climb id (the visibility rules live in VISIBLE_CLIPS_SQL). */
-async function visibleClips(db: D1Database, viewerId: string, ownerId: string, now: number): Promise<Map<string, string>> {
-  const { results } = await db
+async function visibleClips(env: Env, viewerId: string, ownerId: string, now: number): Promise<Map<string, string>> {
+  if (!env.BETA) return new Map(); // no bucket, no playable clips (and the table may not exist yet)
+  const { results } = await env.DB
     .prepare(`SELECT b.id, b.climb_id FROM beta_clips b WHERE b.user_id = ?3 AND ${VISIBLE_CLIPS_SQL}`)
     .bind(viewerId, now, ownerId)
     .all<{ id: string; climb_id: string }>();
@@ -138,7 +139,7 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
     // A reaction on a private session is kept but shown to nobody, its owner included.
     isPrivate ? Promise.resolve(new Map<string, ReturnType<typeof emptyTally>>()) : reactionTallies(db, player.id, 'session', [id], ctx.blocked),
     commentsOn(db, player.id, target, ctx, now),
-    visibleClips(db, player.id, target.userId, now),
+    visibleClips(c.env, player.id, target.userId, now),
   ]);
   await fillGrades(db, player.id, [person], ctx.hidden, now);
 

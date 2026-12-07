@@ -25,9 +25,14 @@ const fromBase64url = (s: string): Uint8Array | null => {
   }
 };
 
-/** The query string `exp=…&sig=…` for one clip's video or poster, good for MEDIA_TTL_S from `now` (ms). */
+const EXP_BUCKET_S = 600;
+
+/**
+ * The query string `exp=…&sig=…` for one clip's video or poster, good for MEDIA_TTL_S to MEDIA_TTL_S + 10 min from `now` (ms).
+ * `exp` is rounded up to a 10-minute bucket so the url stays the same across list refetches (playback and the browser cache keep working).
+ */
 export async function signMedia(env: Env, clipId: string, kind: MediaKind, now: number): Promise<string> {
-  const exp = String(Math.floor(now / 1000) + MEDIA_TTL_S);
+  const exp = String(Math.ceil((Math.floor(now / 1000) + MEDIA_TTL_S) / EXP_BUCKET_S) * EXP_BUCKET_S);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(env), signed(clipId, kind, exp)));
   return `exp=${exp}&sig=${toBase64url(sig)}`;
 }
@@ -82,9 +87,15 @@ export async function sweepBeta(env: Env, now: number): Promise<{ swept: number 
     )
     .bind(now - SWEEP_DAYS * DAY_MS, SWEEP_PER_RUN)
     .all<{ id: string; content_type: string }>();
+  let swept = 0;
   for (const { id, content_type } of results) {
-    await deleteClipObjects(env, id, extFor(content_type)); // a failure leaves the row, so the next run retries
-    await env.DB.prepare('DELETE FROM beta_clips WHERE id = ?').bind(id).run();
+    try {
+      await deleteClipObjects(env, id, extFor(content_type)); // a failure leaves the row, so the next run retries
+      await env.DB.prepare('DELETE FROM beta_clips WHERE id = ?').bind(id).run();
+      swept++;
+    } catch (err) {
+      console.error(`beta sweep failed for clip ${id}`, err); // the other clips still go
+    }
   }
-  return { swept: results.length };
+  return { swept };
 }

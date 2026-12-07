@@ -331,4 +331,22 @@ describe('session comments', () => {
     f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('r1', '${b.id}', 'clip', 'clip1', 'other', ${NOW})`);
     expect((await detail(b, a)).climbs.every((k) => k.clipId === null)).toBe(true);
   });
+
+  it('with no bucket, session detail, export and purge never touch beta_clips (migration 0033 not applied)', async () => {
+    f = fixture({ beta: false });
+    const room = { getState: async () => ({ layers: [], asOf: NOW, version: 1 }), crewChanged: vi.fn(async () => {}), forgetNames: async () => {}, rebuild: async () => [] };
+    (f.env as unknown as { GYM_ROOM: unknown }).GYM_ROOM = { idFromName: (n: string) => n, get: () => room };
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 60 * DAY})`);
+    const a = await player('Ada');
+    const ascent = send(a.id, NOW - HOUR);
+    f.db.exec('drop table beta_clips');
+    const d = await detail(a, a);
+    expect(d.climbs.find((k) => k.ascentId === ascent)?.clipId).toBeNull();
+    const res = await call('GET', '/api/me/export', undefined, a.cookie);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { betaClips: unknown[] }).betaClips).toEqual([]);
+    f.db.exec(`update players set deleted_at = ${NOW - 31 * DAY} where id = '${a.id}'`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect((f.db.prepare('select count(*) n from players where id = ?').get(a.id) as { n: number }).n).toBe(0);
+  });
 });

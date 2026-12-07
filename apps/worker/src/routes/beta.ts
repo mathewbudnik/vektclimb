@@ -131,7 +131,10 @@ betaRoutes.put('/climbs/:climbId', async (c) => {
     await deleteClipObjects(c.env, id, BETA_CLIP_TYPES[type]); // no row points at it
     throw err;
   }
-  if (previous) await deleteClipObjects(c.env, previous.id, extFor(previous.content_type));
+  if (previous) {
+    await dropClipReports(db, previous.id); // the old clip is gone, so are the reports and the hold on it
+    await deleteClipObjects(c.env, previous.id, extFor(previous.content_type));
+  }
   return c.json({ id } satisfies BetaUploaded, 201);
 });
 
@@ -157,6 +160,10 @@ betaRoutes.put('/clips/:id/poster', async (c) => {
   return c.json({ ok: true });
 });
 
+/** Reports and moderation holds on a clip that no longer exists. */
+const dropClipReports = (db: D1Database, clipId: string) =>
+  db.batch(['reports', 'moderation_holds'].map((t) => db.prepare(`DELETE FROM ${t} WHERE target_type = 'clip' AND target_id = ?`).bind(clipId)));
+
 betaRoutes.delete('/clips/:id', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const player = await signedIn(c);
@@ -168,6 +175,7 @@ betaRoutes.delete('/clips/:id', async (c) => {
     .bind(id, player.id)
     .first<{ content_type: string }>();
   if (!clip) return c.json({ error: 'clip_not_found' }, 404);
+  await dropClipReports(db, id);
   await deleteClipObjects(c.env, id, extFor(clip.content_type));
   return c.json({ ok: true });
 });

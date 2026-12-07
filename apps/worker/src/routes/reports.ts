@@ -6,7 +6,7 @@
 import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requireOwner, requirePlayer } from '../auth';
-import { deleteClipObjects, extFor } from '../beta';
+import { deleteClipObjects, extFor, signMedia } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { crewChanged } from './crew';
@@ -199,7 +199,13 @@ adminReportRoutes.get('/', async (c) => {
   const sorted = [...items.values()].sort((a, b) => b.latest - a.latest);
   const out: AdminReports = {
     items: await Promise.all(
-      sorted.map(async ({ latest: _latest, ...item }) => ({ ...item, label: await realLabel(db, item.targetType, item.targetId) })),
+      sorted.map(async ({ latest: _latest, ...item }) => {
+        const label = await realLabel(db, item.targetType, item.targetId);
+        // A clip is judged by watching it: the owner gets a signed link, also while it is held.
+        const watch = item.targetType === 'clip' && label !== '' && c.env.BETA;
+        const mediaUrl = watch ? `/api/beta/media/${item.targetId}/video?${await signMedia(c.env, item.targetId, 'video', Date.now())}` : undefined;
+        return { ...item, label, ...(mediaUrl ? { mediaUrl } : {}) };
+      }),
     ),
   };
   return c.json(out);

@@ -512,6 +512,22 @@ describe('reporting a beta clip', () => {
     expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'clip', targetId: 'k1', label: 'V4 Yellow · The Arch clip by Lena', held: true });
   });
 
+  it('admin item for a clip carries a signed video link, only while the bucket is bound', async () => {
+    const lena = await player('Lena');
+    const own = await owner(await player('Boss'));
+    clipBy(lena);
+    await threeReports('clip', 'k1');
+    const item = (await adminList(own)).items[0] as { mediaUrl?: string };
+    expect(item.mediaUrl).toMatch(/^\/api\/beta\/media\/k1\/video\?exp=\d+&sig=/);
+    expect((await app.request(`${ORIGIN}${item.mediaUrl}`, {}, f.env)).status).toBe(200); // held, and still watchable by the owner
+    // Not for other kinds of item.
+    await threeReports('player', lena.id);
+    const items = (await adminList(own)).items as { targetType: string; mediaUrl?: string }[];
+    expect(items.find((i) => i.targetType === 'player')?.mediaUrl).toBeUndefined();
+    delete (f.env as { BETA?: unknown }).BETA;
+    expect(((await adminList(own)).items as { mediaUrl?: string }[]).every((i) => i.mediaUrl === undefined)).toBe(true);
+  });
+
   it('admin remove deletes row and objects; keep leaves them and unhides', async () => {
     const lena = await player('Lena');
     const other = await player('Other');

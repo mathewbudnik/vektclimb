@@ -86,8 +86,12 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
   for (const { set_id } of cards.results) await env.BLOBS.delete(`recap/${set_id}/${id}.svg`);
 
   // Their clips' objects too, in the same way: the rows stay until the batch commits.
-  const { results: clips } = await db.prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ?').bind(id).all<{ id: string; content_type: string }>();
-  for (const clip of clips) await deleteClipObjects(env, clip.id, extFor(clip.content_type));
+  // Without the bucket (R2 off), main may run before migration 0033, so beta_clips is not touched at all.
+  const beta = Boolean(env.BETA);
+  if (beta) {
+    const { results: clips } = await db.prepare('SELECT id, content_type FROM beta_clips WHERE user_id = ?').bind(id).all<{ id: string; content_type: string }>();
+    for (const clip of clips) await deleteClipObjects(env, clip.id, extFor(clip.content_type));
+  }
 
   const q = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
   // Order matters: rows that point at their ascents, banners and FAs go before those do, and players goes last.
@@ -105,9 +109,11 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     ),
     q('DELETE FROM session_comments WHERE author_id = ?1 OR owner_id = ?1', id),
     // Reports and holds on their clips go before the clips do.
-    ...['reports', 'moderation_holds'].map((t) =>
-      q(`DELETE FROM ${t} WHERE target_type = 'clip' AND target_id IN (SELECT id FROM beta_clips WHERE user_id = ?1)`, id),
-    ),
+    ...(beta
+      ? ['reports', 'moderation_holds'].map((t) =>
+          q(`DELETE FROM ${t} WHERE target_type = 'clip' AND target_id IN (SELECT id FROM beta_clips WHERE user_id = ?1)`, id),
+        )
+      : []),
     q('DELETE FROM climb_scouts WHERE user_id = ?1 OR ascent_id IN (SELECT id FROM ascents WHERE user_id = ?1)', id),
     // Reports and holds on them or their FAs go with them (their FAs lose the namer next).
     ...['reports', 'moderation_holds'].map((t) =>
@@ -118,7 +124,7 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       ),
     ),
     q('UPDATE climbs SET fa_user_id = NULL, fa_name = NULL WHERE fa_user_id = ?', id),
-    ...OWN_TABLES.map((t) => q(`DELETE FROM ${t} WHERE user_id = ?`, id)),
+    ...OWN_TABLES.filter((t) => beta || t !== 'beta_clips').map((t) => q(`DELETE FROM ${t} WHERE user_id = ?`, id)),
     // Only the week still running: finished weeks keep their row.
     ...gyms.map((g) => q('DELETE FROM league_members WHERE user_id = ? AND gym_id = ? AND week_start >= ?', id, g.id, weekOf(now, g.timezone).start)),
     q('DELETE FROM follows WHERE follower_id = ?1 OR followee_id = ?1', id),

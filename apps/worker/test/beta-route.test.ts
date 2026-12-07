@@ -250,10 +250,47 @@ describe('beta routes', () => {
     expect((await app.request(`${ORIGIN}/api/beta/media/${id}/video`, {}, f.env)).status).toBe(403);
     expect((await app.request(`${ORIGIN}/api/beta/media/${id}/video?exp=${sigOf(url).get('exp')}&sig=garbage!!`, {}, f.env)).status).toBe(403);
 
-    vi.setSystemTime(NOW + 3601_000);
+    vi.setSystemTime(NOW + 4201_000); // past the longest bucketed expiry
     const expired = await app.request(`${ORIGIN}${url}`, {}, f.env);
     expect(expired.status).toBe(403);
     expect(expired.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('media urls are stable for a 10 minute bucket and valid for at least an hour', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    const t0 = Math.floor(NOW / 600_000) * 600_000 + 1000; // just after a bucket edge, so the next 9 minutes share one expiry
+    vi.setSystemTime(t0);
+    await upload(me.cookie, 'c1');
+    const first = (await list(me.cookie, 'c1')).clips[0]!.videoUrl;
+    const exp = Number(new URL(`${ORIGIN}${first}`).searchParams.get('exp'));
+    expect(exp % 600).toBe(0);
+    expect(exp * 1000).toBeGreaterThanOrEqual(t0 + 3600_000);
+    expect(exp * 1000).toBeLessThan(t0 + 4200_000);
+    vi.setSystemTime(t0 + 500_000);
+    expect((await list(me.cookie, 'c1')).clips[0]!.videoUrl).toBe(first);
+    vi.setSystemTime(t0 + 3599_000);
+    expect((await app.request(`${ORIGIN}${first}`, {}, f.env)).status).toBe(200);
+  });
+
+  it('replacing or deleting a clip drops the reports and holds on the old one', async () => {
+    const me = await player('Mat');
+    const other = await player('Lena');
+    climb('c1');
+    const reported = (id: string) => {
+      f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('r-${id}', '${other.id}', 'clip', '${id}', 'other', ${NOW})`);
+      f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('clip', '${id}', ${NOW})`);
+    };
+    const left = () => f.db.prepare("select (select count(*) from reports) + (select count(*) from moderation_holds) n").get();
+    const first = await upload(me.cookie, 'c1');
+    reported(first);
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('r-keep', '${other.id}', 'player', '${me.id}', 'other', ${NOW})`);
+    expect(left()).toEqual({ n: 3 });
+    const second = await upload(me.cookie, 'c1', 'try');
+    expect(left()).toEqual({ n: 1 }); // only the report on the player is left
+    reported(second);
+    expect((await call('DELETE', `/api/beta/clips/${second}`, me.cookie)).status).toBe(200);
+    expect(left()).toEqual({ n: 1 });
   });
 
   it('media: a missing row or object is 404', async () => {
@@ -365,6 +402,25 @@ describe('beta routes', () => {
     expect([...f.r2.keys()].sort()).toEqual(['beta/k-recent.mp4', `beta/${liveId}.mp4`].sort());
     expect(await sweepBeta(f.env, NOW)).toEqual({ swept: 0 });
     expect(await sweepBeta(fixture({ beta: false }).env, NOW)).toEqual({ swept: 0 });
+  });
+
+  it('sweep goes on past a clip whose objects will not delete', async () => {
+    const me = await player('Mat');
+    for (const n of [0, 1]) {
+      climb(`g${n}`, NOW - 31 * DAY);
+      f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at)
+        values ('k${n}', '${me.id}', 'g${n}', 'sst', 'send', 1, 1, 'video/mp4', 0, ${NOW})`);
+    }
+    const bucket = f.env.BETA!;
+    const del = bucket.delete.bind(bucket);
+    vi.spyOn(bucket, 'delete').mockImplementation(async (keys) => {
+      if ([keys].flat().some((k) => k.includes('k0'))) throw new Error('r2 down');
+      return del(keys);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await sweepBeta(f.env, NOW)).toEqual({ swept: 1 });
+    expect(rows().map((r) => (r as { id: string }).id)).toEqual(['k0']);
+    vi.restoreAllMocks();
   });
 
   it('sweep takes at most 50 a run', async () => {
