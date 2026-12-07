@@ -1,51 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { ME, mockProfile } from './profile.fixture';
+import { weekOfLabel } from '../src/sessions/weekCopy';
+import { ME, MONDAYS, mockProfile, weeksFixture } from './profile.fixture';
 
-// You > This week: set a weekly goal from the goal sheet. The weeks API is mocked here (not in mockProfile yet).
+// You > This week: set a weekly goal from the goal sheet. The weeks API is mocked per test with weeksFixture.
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-/** The Monday of this week, then 11 before it, as YYYY-MM-DD. */
-const mondays = (() => {
-  const d = new Date();
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return Array.from({ length: 12 }, (_, i) => {
-    const m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7 * (11 - i));
-    return `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}-${String(m.getDate()).padStart(2, '0')}`;
-  });
-})();
-
-const week = (weekStart: string, i: number, goal: number | null) => {
-  const sessions = i === 11 ? 2 : i % 4;
-  return {
-    weekStart,
-    goal,
-    sessions,
-    met: goal === null ? sessions > 0 : sessions >= goal,
-    sessionDays: Array.from({ length: sessions }, (_, k) => {
-      const [y, m, d] = weekStart.split('-').map(Number) as [number, number, number];
-      return { day: new Date(Date.UTC(y, m - 1, d + k)).toISOString().slice(0, 10), gym: 'sst', ascentIds: [`a${i}-${k}`] };
-    }),
-    sends: sessions * 3,
-    flashes: sessions,
-    hardest: null,
-  };
-};
-const weeksBody = (goal: number | null) => ({
-  goal,
-  nextGoal: null,
-  streak: 0,
-  bestStreak: 3,
-  weeks: mondays.map((m, i) => week(m, i, goal)),
-});
-
 test('set a goal from This week', async ({ page }) => {
   await mockProfile(page, ME);
-  await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksBody(null))));
+  await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksFixture(null))));
   let body: unknown = null;
   await page.route('**/api/me/goal', (r) => {
     body = r.request().postDataJSON();
-    return r.fulfill(json(weeksBody(3)));
+    return r.fulfill(json(weeksFixture(3)));
   });
   await page.goto('/profile');
   await page.locator('[data-goal-open]').click();
@@ -62,7 +29,7 @@ test('set a goal from This week', async ({ page }) => {
 
 test('a failed save keeps the sheet open and focus inside it', async ({ page }) => {
   await mockProfile(page, ME);
-  await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksBody(null))));
+  await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksFixture(null))));
   await page.route('**/api/me/goal', (r) => r.fulfill(json({ error: 'boom' }, 500)));
   await page.goto('/profile');
   await page.locator('[data-goal-open]').click();
@@ -75,3 +42,34 @@ test('a failed save keeps the sheet open and focus inside it', async ({ page }) 
     expect(await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]'))).toBe(true);
   }
 });
+
+test('picking a past week shows that week and Back returns', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksFixture(3))));
+  await page.goto('/profile');
+  const module = page.locator('[data-week-module]');
+  await expect(module.locator('h2').first()).toHaveText('This week');
+  await module.getByRole('button', { name: /^Week of /i }).nth(5).click();
+  await expect(module.locator('h2').first()).toHaveText(weekOfLabel(MONDAYS[5]!));
+  await expect(page.locator('[data-week-back]')).toBeVisible();
+  await page.locator('[data-week-back]').click();
+  await expect(module.locator('h2').first()).toHaveText('This week');
+  await expect(page.locator('[data-week-back]')).toHaveCount(0);
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`goal module at 390 px ${scheme} fits and has no console errors`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text())); // unmocked requests 502 under preview
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: scheme });
+    await mockProfile(page, ME);
+    await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksFixture(3))));
+    await page.goto('/profile');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+    const box = await page.locator('[data-week-chart]').boundingBox();
+    expect(box!.width).toBeGreaterThan(300);
+    expect(box!.width).toBeLessThanOrEqual(390 - 32);
+    expect(errors).toEqual([]);
+  });
+}

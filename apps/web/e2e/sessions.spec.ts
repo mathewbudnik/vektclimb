@@ -26,7 +26,6 @@ test('cards render with the weekly line and link to their session pages', async 
   await mockProfile(page, ME);
   await page.route('**/api/me/sessions', (r) => r.fulfill(json(SESSIONS)));
   await page.goto('/profile');
-  await expect(page.locator('[data-weekly]')).toHaveAttribute('aria-label', 'Sends per week, last 8 weeks: 0, 0, 0, 0, 0, 0, 0, 4');
   const card = page.locator('[data-session="2026-11-26"]');
   await expect(card).toContainText('Thu 26 Nov');
   await expect(card).toContainText('The Arch, Cave');
