@@ -29,6 +29,7 @@ export const CHECK_LIMITS = { clusterSize: 3, remainderMinSlots: 2, remainderMin
 export type CheckInput = {
   slots: CheckSlot[]; colors: CheckColor[]; clashes: [string, string][];
   staffNames: Record<string, string>; stretchSize: Record<string, number>; // by wallId
+  me?: string; // the reader's staff id: their own climbs read "Your" instead of "{Name}'s"
 };
 
 const KIND_ORDER: WarningKind[] = ['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'style-cluster'];
@@ -54,7 +55,7 @@ const gradeSpan = (grades: number[]): number => Math.max(...grades) - Math.min(.
 const countWord = (n: number): string => COUNT_WORDS[n] ?? String(n);
 
 export function checkDay(input: CheckInput): Warning[] {
-  const { slots, colors, clashes, staffNames, stretchSize } = input;
+  const { slots, colors, clashes, staffNames, stretchSize, me } = input;
   const colorById = new Map(colors.map((c) => [c.id, c]));
   const colorName = (s: CheckSlot) => (s.colorId ? (colorById.get(s.colorId)?.name ?? s.colorId).toLowerCase() : 'unpainted');
   const familyOf = (s: CheckSlot): ColorFamily | null => (s.colorId ? (colorById.get(s.colorId)?.family ?? null) : null);
@@ -64,7 +65,7 @@ export function checkDay(input: CheckInput): Warning[] {
     const ids = group.map((s) => s.id);
     return { kind, slotIds: kind.endsWith('-neighbour') ? ids : ids.sort(), staffIds: staffIdsOf(group), text };
   };
-  const climbName = (s: CheckSlot) => `${s.staffId ? `${staffNames[s.staffId] ?? 'Someone'}'s` : 'an unclaimed'} ${colorName(s)}${s.grade === null ? ' climb' : ` V${s.grade}`}`;
+  const climbName = (s: CheckSlot, first = true) => `${s.staffId ? (s.staffId === me ? (first ? 'Your' : 'your') : `${staffNames[s.staffId] ?? 'Someone'}'s`) : 'an unclaimed'} ${colorName(s)}${s.grade === null ? ' climb' : ` V${s.grade}`}`;
   const clashSet = new Set(clashes.flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
   const out: Warning[] = [];
 
@@ -95,12 +96,12 @@ export function checkDay(input: CheckInput): Warning[] {
     }
   }
   for (const [a, b] of pairs) {
-    const next = `${climbName(a)} is next to ${climbName(b)}`;
+    const next = (why: string) => `${climbName(a)} is next to ${climbName(b, false)}: ${why}`;
     // One warning per pair: same colour, then clash, then family.
-    if (a.colorId && a.colorId === b.colorId) { out.push(make('same-colour-neighbour', [a, b], next)); continue; }
-    if (a.colorId && b.colorId && clashSet.has(`${a.colorId}|${b.colorId}`)) { out.push(make('clash-neighbour', [a, b], next)); continue; }
+    if (a.colorId && a.colorId === b.colorId) { out.push(make('same-colour-neighbour', [a, b], next('same colour'))); continue; }
+    if (a.colorId && b.colorId && clashSet.has(`${a.colorId}|${b.colorId}`)) { out.push(make('clash-neighbour', [a, b], next('hard to tell apart'))); continue; }
     const [fa, fb] = [familyOf(a), familyOf(b)];
-    if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next));
+    if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next(`both ${fa} colours`)));
   }
 
   // hands: one stretch on one wall

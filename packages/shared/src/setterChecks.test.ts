@@ -117,8 +117,17 @@ describe('neighbours', () => {
     const a = slot({ colorId: 'red', grade: 3, pos: 0, staffId: 'a' }), b = slot({ colorId: 'green', grade: 4, pos: 1, staffId: 'b' });
     const w = checkDay(input([a, b], { clashes: [['green', 'red']] }));
     expect(w).toHaveLength(1);
-    expect(w[0]).toMatchObject({ kind: 'clash-neighbour', staffIds: ['a', 'b'], text: "Ana's red V3 is next to Jared's green V4" });
+    expect(w[0]).toMatchObject({ kind: 'clash-neighbour', staffIds: ['a', 'b'], text: "Ana's red V3 is next to Jared's green V4: hard to tell apart" });
     expect(kinds([a, b])).toEqual([]);
+  });
+  it('speaks to the reader: my own climb reads "Your", and each neighbour text says why', () => {
+    const a = slot({ colorId: 'red', grade: 3, pos: 0, staffId: 'a' });
+    const text = (b: Partial<CheckSlot>, extra: Partial<CheckInput> = {}) => checkDay(input([a, slot({ grade: 4, pos: 1, staffId: 'b', ...b })], { me: 'a', ...extra }))[0]?.text;
+    expect(text({ colorId: 'red' })).toBe("Your red V3 is next to Jared's red V4: same colour");
+    expect(text({ colorId: 'orange' })).toBe("Your red V3 is next to Jared's orange V4: both warm colours");
+    expect(text({ colorId: 'green' }, { clashes: [['green', 'red']] })).toBe("Your red V3 is next to Jared's green V4: hard to tell apart");
+    const cool = checkDay(input([slot({ colorId: 'green', grade: 3, pos: 0, staffId: 'a' }), slot({ colorId: 'blue', grade: 4, pos: 1, staffId: 'b' })], { me: 'b' }));
+    expect(cool[0]?.text).toBe("Ana's green V3 is next to your blue V4: both cool colours");
   });
   it('pool slots never fire', () => {
     expect(kinds([slot({ grade: 3, stretch: null, pos: null }), slot({ grade: 4, stretch: null, pos: null })])).toEqual([]);

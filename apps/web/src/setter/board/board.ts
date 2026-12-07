@@ -18,6 +18,7 @@ const checkInput = (day: SetterDay, slots: CheckSlot[]) => ({
   colors: day.colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
   clashes: day.clashes,
   staffNames: day.names,
+  me: day.me,
   stretchSize: Object.fromEntries(day.walls.map((w) => [w.id, w.stretchSize])),
 });
 

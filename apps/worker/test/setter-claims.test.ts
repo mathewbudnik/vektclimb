@@ -298,6 +298,17 @@ describe('warnings', () => {
     expect([...w.slotIds].sort()).toEqual([greens[0]!, reds[0]!].sort());
     expect([...w.staffIds].sort()).toEqual([ana.staffId, ben.staffId].sort());
   });
+
+  it('speak to the reader: Your for the caller, the name for everyone else', async () => {
+    await f.call('POST', `${API}/gyms/sst/clashes`, { a: red, b: green }, ownerCookie);
+    await claim(0, ana);
+    await claim(1, ben);
+    await take(slots.filter((id) => row(id).color_id === green)[0]!, 0, 3, ana);
+    await take(slots.filter((id) => row(id).color_id === red)[0]!, 1, 0, ben);
+    const text = async (who: Who) => (await day(who.cookie)).warnings.find((x: { kind: string }) => x.kind === 'clash-neighbour').text as string;
+    expect(await text(ana)).toBe('Your green V3 is next to ben\'s red V4: hard to tell apart');
+    expect(await text(ben)).toBe('ana\'s green V3 is next to your red V4: hard to tell apart');
+  });
 });
 
 describe('races and edges', () => {

@@ -121,6 +121,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     clashes,
     staffNames: names,
     stretchSize: Object.fromEntries(day.map((w) => [w.id, w.stretchSize])),
+    me,
   });
   return out;
 }
