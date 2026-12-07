@@ -1,0 +1,96 @@
+# Apple Health — design
+
+2026-12-06. Branch `claude/apple-health-315d21`. Follows the iOS app spec (`2026-12-06-ios-app-store-design.md`).
+
+Sources checked today: the HealthKit headers in the iOS 27.2 SDK (Xcode): `HKMetadataKeySyncIdentifier` / `HKMetadataKeySyncVersion` (iOS 11+), `HKWorkoutBuilder` (iOS 12+), `HKWorkoutActivityTypeClimbing = 9`, `authorizationStatusForType:`, `NSHealthUpdateUsageDescription` for writing. Capacitor plugins: `capacitor-health` (mley) is read-only per its docs; no maintained plugin was found that saves a climbing workout with a sync identifier.
+
+## 1. What it does
+
+A climber who turns on **Apple Health** in Settings gets each VEKT gym session saved to Health as a **Climbing** workout (indoor), with its start, end and duration. Nothing else.
+
+- **Why:** climbers who use Health or Fitness want their gym time to show up next to their runs and rides, the way Strava's sessions do.
+- **Active energy is left out.** An honest number needs heart rate or at least body mass. VEKT has neither without reading Health, and a bouldering session is mostly rest, so a flat MET guess would be wrong by a lot.
+- **Heart rate (owner: build now, 2026-12-06):** on your own session page, in the app, the average and max heart rate Health holds for that session's window. Read on the phone, shown on the phone, never sent anywhere. Only climbers whose Watch (or strap) recorded heart rate see it.
+- **Non-goals now:** an Apple Watch app (owner: build now, but on its own branch after this PR, §7), Android Health Connect, deleting a workout when its session's climbs are all deleted, writing calories.
+- **Anti-goals:** a Health prompt at launch, any Health data reaching the worker, ads or analytics on Health data.
+
+## 2. Approaches
+
+| Approach | Trade-off |
+|---|---|
+| **Local Capacitor plugin in the app target (picked)** | About 120 lines of Swift we own: `HKWorkoutBuilder` with `.climbing`, the sync identifier for replace-on-rewrite, write-only permission. No third-party code touches Health data. |
+| A published plugin (`capacitor-health`, Capgo's) | Less Swift, but the one with docs is read-only and asks for wide read sets; an unknown package would handle health data and would need a full read. |
+| Write from the worker | Impossible: HealthKit is on-device only. |
+
+## 3. Native bridge (`apps/web/ios/App/App/VektHealthPlugin.swift`)
+
+Registered in `VektBridgeViewController.capacitorDidLoad` with `bridge?.registerPluginInstance(VektHealthPlugin())`. JS name `VektHealth`.
+
+| Method | Does |
+|---|---|
+| `status()` | `{ status: 'unavailable' \| 'notDetermined' \| 'authorized' \| 'denied' }`, from `HKHealthStore.isHealthDataAvailable()` and `authorizationStatus(for: HKObjectType.workoutType())` (share status is readable, unlike read status) |
+| `requestAuthorization()` | `requestAuthorization(toShare: [workoutType], read: [heartRate])`, then answers `status()` |
+| `heartRate({ start, end })` | `HKStatisticsQuery` on `.heartRate` with `.discreteAverage` and `.discreteMax` in the window: `{ avg, max }` in bpm (rounded), or `{}` when Health has none. HealthKit hides whether read access was denied, so "none" and "denied" look the same |
+| `saveWorkout({ syncId, version, start, end, brand })` | `HKWorkoutBuilder` (activity `.climbing`, location `.indoor`), metadata `HKMetadataKeyIndoorWorkout: true`, `HKMetadataKeyWorkoutBrandName: brand` (the gym name), `HKMetadataKeySyncIdentifier: syncId`, `HKMetadataKeySyncVersion: version`; `beginCollection(start)`, `endCollection(end)`, `finishWorkout`. Times are ms since epoch |
+
+Saving again with the same `syncId` and a higher `version` replaces the earlier workout (HealthKit header). That is how a session that grows after it was written gets corrected.
+
+Project files:
+
+- `App.entitlements`: `com.apple.developer.healthkit` true, `com.apple.developer.healthkit.access` empty array (no clinical records).
+- `Info.plist`: `NSHealthUpdateUsageDescription` = "VEKT saves each gym session to Apple Health as a climbing workout. It only does this after you turn it on in Settings." `NSHealthShareUsageDescription` = "VEKT reads your heart rate during a gym session to show it on that session's page. It stays on your phone." 
+- `PrivacyInfo.xcprivacy`: unchanged. Health data never leaves the phone, so it isn't "collected" in Apple's sense. HealthKit isn't a required-reason API.
+- `project.pbxproj`: the new Swift file in the App group and Sources phase, and `HealthKit.framework` linked.
+
+## 4. When a session is written (`apps/web/src/health/`)
+
+A VEKT session is derived: one climber, one gym, one gym-local day (`/api/me/sessions`). It has no end event, so the phone decides.
+
+- **Time window:** start = earlier of the first send and the gym check-in's first sighting; end = later of the last send and the check-in's last sighting. `/api/me/sessions` gains two optional fields per session, `seenFrom` and `seenTo`, read from `visits` (worker change; the session page already reads the same row).
+- **Too short:** under 10 minutes (the session page's `MIN_VISIT_MINUTES`) is skipped. A one-send day with no check-in writes nothing.
+- **Over:** a session is written once its end is at least 60 minutes ago. If the climber comes back the same day, the window grows and the workout is rewritten with a higher version.
+- **From when:** only sessions that end within 24 hours before the climber turned it on, and after. No 12-week backfill.
+- **Runs:** at app start, each time the app comes to the foreground, and right after the switch is turned on. Native only, signed-in only (a 401 ends the run quietly).
+- **Ledger:** on the phone (`@capacitor/preferences`), key `vekt.health`: `{ on, since, written: { [syncId]: { start, end, version } } }`. A session is rewritten only when its window changed; the version goes up by one each time.
+- **Sync id:** `vekt:{userId}:{gym}:{day}`, so two accounts on one phone never replace each other's workouts. `userId` comes from `/api/me`.
+- **Gym name:** from the gym list the app already has, else the slug.
+
+Turning it off stops writing. Workouts already in Health stay; the climber can delete them in Health. Nothing about Health is sent to the worker: the switch, the ledger and the status live only on the phone.
+
+## 5. The switch (`HealthSettings.tsx`)
+
+Rendered only in the app, and only when `status !== 'unavailable'`. Uses the shared `Switch` from `push/NotificationSettings.tsx` unchanged.
+
+```
+Apple Health
+  Save sessions to Apple Health          (o )
+  Each gym session goes into Health as a climbing workout with its start and end.
+  Your heart rate from Health shows on your session pages. It stays on this phone.
+```
+
+- Turning it on asks HealthKit (the system sheet) the first time. Never at launch.
+- Denied: the switch stays off with "Health access is off for VEKT. Turn it on in the Health app: Sharing → Apps → VEKT."
+- Settings is restyled by the Strava-pass session, so the switch is its own component and the Settings insert is one Section after Notifications, in its own last commit.
+
+## 6. App Store
+
+| Item | Status |
+|---|---|
+| HealthKit entitlement + update usage string | 🔨 this branch |
+| Clear opt-in, no prompt at launch | 🔨 Settings switch |
+| Health data not sent off the device, not used for ads (5.1.3) | 🔨 by design; nothing in §4 posts it |
+| HealthKit capability on the App ID | 👤 owner |
+| App Store Connect: HealthKit is mentioned in the description or review notes | 👤 owner (review checks for it) |
+| Privacy policy line about Health | 👤 owner: `legal/copy.ts` changes need a new `TERMS_VERSION` |
+
+## 7. Heart rate on the session page, and the Watch
+
+- **Heart rate (this branch):** `SessionPage` shows one row, "Heart rate: avg 132, max 171 bpm", on your own session, in the app, with the switch on, when Health has samples in the window. The window is the one written to Health (ledger), else computed from the page's own start, minutes and climb times. No row otherwise. Calories stay out: Watch energy is already in Health under the Watch, and copying it into VEKT's workout would count it twice.
+- **Apple Watch session mode (owner: now; own branch after this PR):** a watchOS app that starts and ends a live `HKWorkoutSession` (heart rate and energy recorded by the Watch, the climber's real start and end) and maybe logs sends from the wrist. A separate Xcode target, its own UI and its own review; days of work.
+
+## 8. Testing
+
+- Unit (vitest): the due-session rule, window, short skip, version bump, `since` cut-off, the switch's states (mocked bridge).
+- Worker unit: `seenFrom`/`seenTo` present with a visit, absent without.
+- Browser: the web build shows no Health row and loads no Health code.
+- iOS Simulator: turn on, allow in the HealthKit sheet, log a session against a local worker, see the Climbing workout in the Health app. Screenshots.
