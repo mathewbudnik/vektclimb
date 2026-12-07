@@ -96,10 +96,11 @@ export function checkDay(input: CheckInput): Warning[] {
   }
   for (const [a, b] of pairs) {
     const next = `${climbName(a)} is next to ${climbName(b)}`;
-    if (a.colorId && a.colorId === b.colorId) out.push(make('same-colour-neighbour', [a, b], next));
+    // One warning per pair: same colour, then clash, then family.
+    if (a.colorId && a.colorId === b.colorId) { out.push(make('same-colour-neighbour', [a, b], next)); continue; }
+    if (a.colorId && b.colorId && clashSet.has(`${a.colorId}|${b.colorId}`)) { out.push(make('clash-neighbour', [a, b], next)); continue; }
     const [fa, fb] = [familyOf(a), familyOf(b)];
     if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next));
-    if (a.colorId && b.colorId && clashSet.has(`${a.colorId}|${b.colorId}`)) out.push(make('clash-neighbour', [a, b], next));
   }
 
   // hands: one stretch on one wall

@@ -102,6 +102,12 @@ describe('neighbours', () => {
     const neutral = [slot({ colorId: 'orange', grade: 3, pos: 0 }), slot({ colorId: 'black', grade: 4, pos: 1 })];
     expect(kinds(neutral)).not.toContain('family-neighbour');
   });
+  it('one warning per pair: same colour is not also a family warning; a clash pair is not also a family warning', () => {
+    expect(kinds([slot({ colorId: 'orange', grade: 3, pos: 0 }), slot({ colorId: 'orange', grade: 4, pos: 1 })])).toContain('same-colour-neighbour');
+    expect(kinds([slot({ colorId: 'orange', grade: 3, pos: 0 }), slot({ colorId: 'orange', grade: 4, pos: 1 })])).not.toContain('family-neighbour');
+    const a = slot({ colorId: 'orange', grade: 3, pos: 0 }), b = slot({ colorId: 'red', grade: 4, pos: 1 });
+    expect(kinds([a, b], { clashes: [['orange', 'red']] }).filter((k) => k.endsWith('-neighbour'))).toEqual(['clash-neighbour']);
+  });
   it('clash: red next to green names both setters', () => {
     const a = slot({ colorId: 'red', grade: 3, pos: 0, staffId: 'a' }), b = slot({ colorId: 'green', grade: 4, pos: 1, staffId: 'b' });
     const w = checkDay(input([a, b], { clashes: [['green', 'red']] }));
@@ -174,7 +180,7 @@ describe('ordering and newWarnings', () => {
   it('groups by kind in union order', () => {
     const two = [slot({ grade: 4, pos: 0 }), slot({ grade: 4, pos: 1 })];
     const w = checkDay(input(two));
-    expect(w.map((x) => x.kind)).toEqual(['duplicate', 'same-colour-neighbour', 'family-neighbour', 'hand-repeat', 'hand-repeat']);
+    expect(w.map((x) => x.kind)).toEqual(['duplicate', 'same-colour-neighbour', 'hand-repeat', 'hand-repeat']);
     expect(checkDay(input([...two].reverse()))).toEqual(w);
   });
   it('staffIds are the distinct holders', () => {
