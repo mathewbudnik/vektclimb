@@ -68,7 +68,7 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
       spatialIndex: i,
       pinX: c.pin[0],
       pinY: c.pin[1],
-      gradeLabel: gradeLabelOf(c.grade),
+      gradeLabel: gradeLabelOf(c.grade, 'boulder'),
       gradeNumeric: c.grade,
       gradeSource: 'setter',
       holdColor: hex,
@@ -126,7 +126,7 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
            hold_color, hold_color2, set_at, style_tags_json, is_feature)
          VALUES (?, ?, ?, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), ?, ?, ?, ?, 'setter', ?, ?, ?, ?, 0)`,
       )
-      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], gradeLabelOf(c.grade), c.grade, hex, hex2 ?? hex, c.date_set ?? at, c.tags_json),
+      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], gradeLabelOf(c.grade, 'boulder'), c.grade, hex, hex2 ?? hex, c.date_set ?? at, c.tags_json),
     db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?) WHERE id = ?').bind(id, pin[0], pin[1], at, c.id),
   ]);
   return true;
