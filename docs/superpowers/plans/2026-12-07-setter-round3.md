@@ -2,45 +2,60 @@
 
 2026-12-07, revised the same day after the owner's answer on the blocked list ("Round 3 for ropes, match the colours Plastic has for time elapsed since set, turn on R2 for now"). A plan only: nothing here is built yet. Sources: the gap lists in `docs/superpowers/specs/2026-12-07-setter-audit.md` (including its "Closed since" section, so nothing already built is repeated), "Still open" in `docs/overnight/2026-12-06-setter-round2-decisions.md`, and the Plastic audit and map docs on `claude/setter-backend-ae44b1`.
 
-## Five tracks, three at a time
+## Six tracks, one session each
 
-The owner allows three sessions at once. The work is five tracks, so it runs in two waves. The split is by which files a track has to change, so that tracks running together don't meet.
+The owner's rule (2026-12-07): every track is its own session ("All on separate agents"), at most three running at once. Each track section below is written to be handed to a fresh session on its own: it opens with a **Start here** card (base branch, worktree, migration, what to read), then scope, the files it owns, what done looks like and its browser check. A session needs that section plus "What every track must follow" and nothing else from this file.
 
-| Wave | Track | Branch | Migration | Starts |
+| Track | Section heading | Branch | Migration | Can start |
 |---|---|---|---|---|
-| 1 | **A. Gym admin and age colours** | `claude/setter-r3-admin` | 0043 (spare 0048) | now |
-| 1 | **R. Ropes** | `claude/setter-r3-ropes` | 0044 (spare 0049) | now |
-| 1 | **M. Photos and video** | `claude/setter-r3-media` | 0045 (spare 0050) | now |
-| 2 | **B. Live and phone** | `claude/setter-r3-live` | 0046 (spare 0051) | when R lands (both rework the board and the entry sheet) |
-| 2 | **C. Climber-facing and data** | `claude/setter-r3-data` | 0047 (spare 0052) | when A or M lands, whichever is first (cards show photos; exports and reports show rope grades once R is in) |
+| **A** | Track A: gym admin | `claude/setter-r3-admin` | 0043 (spare 0049) | after Step 0 |
+| **R** | Track R: ropes | `claude/setter-r3-ropes` | 0044 (spare 0050) | after Step 0 |
+| **M** | Track M: photos and video | `claude/setter-r3-media` | 0045 (spare 0051) | after Step 0 |
+| **T** | Track T: age colours | `claude/setter-r3-age` | 0048 only if needed (spare 0054) | after Step 0; small (a few hours), can run in any free seat |
+| **B** | Track B: live and phone | `claude/setter-r3-live` | 0046 (spare 0052) | when R has landed (both rework the board and the entry sheet) |
+| **C** | Track C: climber-facing and data | `claude/setter-r3-data` | 0047 (spare 0053) | when A or M has landed, whichever is first |
 
-Why this order: the owner asked for ropes, age colours and media by name, so they go first. Ropes changes how the plan, the board and the climb editor treat a climb, which are the same files track B has to touch, so B waits for it. Track C is mostly new screens and can start as soon as a seat is free.
-
-Each track is one session, one worktree, one branch, one PR. Each session starts by writing its own task-by-task plan (`docs/superpowers/plans/2026-12-0X-setter-r3-<track>.md`) from its section below, then builds it with the loop round 2 used: one agent builds a task, another reviews it, a browser check at the end of every screen.
+Suggested order with three seats: A, R and M first; T in the first seat that frees up (or first of all, since it is short and the owner asked for it by name); then B after R, and C after A or M. "Landed" means built, reviewed and committed on its local branch; nothing is pushed or merged without the owner's yes.
 
 ## What every track must follow
 
-- **Base.** Round 2 is local only. Each track makes its own worktree and branches from the local branch `claude/setter-r2-done` (its tip, which is also the tip of `claude/setter-r2-1-due`; it holds this plan). Local branches are visible to every worktree of this repo, so no push is needed. A wave 2 track branches from the wave 1 track it waited for, so it starts with that work in place.
-- **Step 0, once, before any track branches: seams.** Three screens are touched by several tracks: `WallScreen.tsx`, `EntrySheet.tsx` and `ClimbScreen.tsx`. Before wave 1 starts, this session makes one small commit on `claude/setter-r2-done` that changes no behaviour and adds named places for each track to fill: in `WallScreen.tsx` a header-actions slot, a selection-bar slot and a row-extras slot; in `EntrySheet.tsx` and `ClimbScreen.tsx` a media slot and a route-fields slot. Each slot renders a component from a track's own folder (`admin/`, `ropes/`, `media/`, `live/`) that starts as an empty stub. After that, a track fills its own stub and does not edit the three screens' bodies, except where its section says so. The seams commit needs the owner's go-ahead like any other build step; it is about an hour.
-- **Merge order when the owner says go:** round 1 (PR #31) → round 2 → `setter-history-import` → wave 1 tracks in any order → wave 2. Each PR targets the branch below it until those merge.
-- **Migrations.** Round 2 ends at 0041. `setter-history-import` takes 0042. Then one file per track, numbers in the table above; a track that needs a second file takes its spare. Local only: no remote migration without the owner's yes.
+- **Base.** Round 2 is local only. Each track makes its own worktree and branches from the local branch named on its Start here card. Local branches are visible to every worktree of this repo, so no push is needed. Tracks A, R, M and T branch from `claude/setter-r2-done`, which is round 2 plus the Step 0 seams commit (the same commit as the tip of `claude/setter-r2-1-due`). B branches from R's branch and C from A's or M's, so each starts with the work it waited for in place. Make the worktree with `git worktree add ../<name> -b <branch> <base>` from any checkout of this repo, then `npm install` in it.
+- **Step 0, once, before any track starts: seams.** Several screens are needed by more than one track. One small commit, made by the round 2 session on `claude/setter-r2-1-due` (with `claude/setter-r2-done` moved to it), changes no behaviour and adds named places for each track to fill. Each slot renders a component from a track's own folder that starts as a stub rendering nothing:
+  - `WallScreen.tsx`: `admin/WallHeaderActions`, `admin/WallSelectionActions`, `ropes/WallRopeControls`, `media/SetPhotos`, `media/RowThumb`, `age/AgeChip` in the set header.
+  - `EntrySheet.tsx` and `ClimbScreen.tsx`: `ropes/RouteFields`, `media/CameraButton` (entry sheet) and `media/ClimbMedia` (climb editor).
+  - `GymScreen.tsx` (What's due rows), `board/WallBoard.tsx` (wall heading), `CalendarScreen.tsx` (due marks): `age/AgeChip`.
+  After that a track fills its own stubs and does not edit those screens, except where its section says so. A track that finds it needs a slot Step 0 didn't make asks the round 2 session to add it there and rebases; it does not edit the shared screen itself. Step 0 was given the go-ahead on 2026-12-07 and is done when this line carries its commit: see "Step 0 commit" at the end of this section.
+- **Merge order when the owner says go:** round 1 (PR #31) → round 2 with Step 0 → `setter-history-import` → A, R, M, T in any order → B and C. Each PR targets the branch below it until those merge.
+- **Migrations.** Round 2 ends at 0041. `setter-history-import` takes 0042. Then one file per track, numbers in the table above and on each Start here card; a track that needs a second file takes its spare and nothing else. Local only: no remote migration without the owner's yes.
 - **Shared files: add, don't rearrange.**
   - `apps/worker/src/setter/routes.ts`: each track adds exactly one import line and one `route('/', …)` line, at the end.
   - `apps/web/src/setter/routes.tsx`: each track adds its routes at the end of the list.
   - `apps/web/src/setter/SetterShell.tsx`: only the menu array changes (track B also adds the bell); the entries each track adds are named in its section.
   - `packages/shared/src/setter.ts` and `apps/web/src/setter/api.ts`: **not edited**, with one exception given to track R below. Each track puts its schemas in its own shared file and its queries in its own api file (named in its section) and exports the shared file from `packages/shared/src/index.ts` with one line at the end.
 - **Never** edit climber screens (`apps/web/src/` outside `setter/`) or game code (`apps/worker/src/` outside `setter/` and the files a track is given by name). Tracks R and C have named exceptions.
+- **Nothing paid (owner, 2026-12-07: "I don't want to pay for anything yet").** No track may need a paid service, a new paid Cloudflare product, or anything that asks for billing. R2 stays off on the account. Push uses only the web push and APNs code already in the repo. If a task turns out to need something paid, stop that task, mark it blocked in the track's report, and build the rest.
 - **Hard rules from CLAUDE.md:** Plastic is read-only; no deploy, push, merge or remote migration without the owner's yes; commit locally; no secrets in the repo; UI copy plain and specific; VEKT look (plain pages, one indigo primary per screen, pill buttons, sentence-case headings).
 - **Done means checked.** Every screen clicked through in a real browser at 390 px and at desktop width, light and dark, console clean, screenshots in `docs/screenshots/setter-r3/<track>/`. The local stack recipe is in `docs/overnight/2026-12-06-setter-round2-decisions.md` ("Trying it yourself"). Two setters need two browser contexts; opening the climber map in a setter context ends its session.
 - **Tests.** Worker route tests on the in-memory D1 with `apps/worker/test/setter-fixture.ts`; pure helpers unit-tested; the three typechecks clean; existing suites stay green (142 shared, 1,334 worker, 966 web at the start of round 3).
 
+**Step 0 commit:** (filled in when made)
+
 ---
 
-## Track A: gym admin and age colours (wave 1)
+## Track A: gym admin
 
 **What it is for.** A head setter can run the gym's structure without a developer: add and retire walls, name and order them, change the gym's details, fix a set that went up by mistake, and manage people.
 
-**Branch:** `claude/setter-r3-admin`. **Migration:** `0043_setter_admin.sql`.
+### Start here
+
+| | |
+|---|---|
+| Base branch | `claude/setter-r2-done` (local) |
+| Your branch and worktree | `claude/setter-r3-admin`; `git worktree add ../setter-r3-admin -b claude/setter-r3-admin claude/setter-r3-base` |
+| Migration | `apps/worker/migrations/0043_setter_admin.sql` (spare: 0049) |
+| Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-06-setter-round2-design.md` (Words, Who can do what, "Changed during the build"); `docs/superpowers/specs/2026-12-07-setter-audit.md` Part 1 §2 and its Must list; `apps/worker/src/setter/gym.ts`, `wall.ts`, `sets.ts`, `publish.ts`, `strip.ts`; `tools/import-*.ts` and `apps/worker/src/plastic/place.ts` for how wall geometry is built |
+| First deliverable | your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-admin.md` |
+| Runs alongside | R, M, T. Waits for nothing but Step 0 |
 
 ### Scope
 
@@ -53,20 +68,14 @@ Each track is one session, one worktree, one branch, one PR. Each session starts
 2. **Gym settings screen** (`/setter/$gym/settings`, admin): name, timezone (IANA list), address (new `setter_gyms.address`), default rotation (moves here from Targets; Targets keeps a link). Timezone and name write to `gyms`; the screen warns that a timezone change moves which day existing sets fall on.
 3. **Delete a set that is already up.** Admin only, with a typed confirm. Current set: its climbs are stripped (`climbs.removed_at`, never row deletes), the live set is ended and banked, the setter set becomes past and is marked `deleted_at` (new column on `setter_sets`). Past set: marked `deleted_at` and hidden from the wall's past list and from Reports. A planned set is already deleted by dropping its wall from the plan; add a direct "Delete this plan" on the wall screen that does the same with the same taken-slot refusal.
 4. **Users.** Change a person's role (setter ↔ admin) from the Users screen; the last admin can't demote themself.
-5. **Age colours: how long a set has been up, in Plastic's colours.**
-   - **The colours and thresholds are not recorded.** The Plastic audit and map docs only say that each climb type has a "staleness threshold in weeks" and that walls past it "show a warning" (audit §5 "Staleness", the Gym row of the data model, map doc Settings → Gym). No colour values, no number of steps and no thresholds are written down anywhere in the repo. They must not be guessed.
-   - **First task of this track: get them.** Read them from the same source the audit used (the public web-app code at `set.plastick.rocks`: colour values and the comparisons around the staleness threshold; reading it sends nothing to Plastic and writes nothing), or from a screenshot of Plastic's wall list that the owner supplies. Record what was found, with its source, in a short note `docs/superpowers/specs/2026-12-0X-plastic-age-colours.md`: each step's colour (hex), what it is measured against (the climb type's threshold or fixed weeks), and where Plastic shows it. If neither source gives exact values, stop this item and ask the owner; build the rest of the track meanwhile.
-   - **Then build one helper**, `ageTone(ageDays, rotationWeeks)` in the track's shared file, returning Plastic's step and colour, with the colours as named tokens that work in light and dark. One open point for the owner once the values are known: Plastic measures against one threshold per climb type; VEKT has a rotation per wall. The plan is to measure each wall against its own rotation, so a slow wall (top-out) isn't permanently red.
-   - **Where it shows:** the What's due list (an age chip on each row, replacing today's three-tone label colour), the wall screen's set header, each wall heading on the board, the calendar's due marks, and the Walls admin list from item 1. The setter tool has no gym-wide map yet (it is on the "later" list); when it gets one, walls are tinted with the same helper. The climber map is not changed in this round: whether climbers see set age is the owner's call.
-   - Colour is never the only signal: every chip carries the age in words ("5 weeks up").
-6. **Small ones from the audit's Should list that live in the same files:** an "Add one climb" button on the wall screen (round 1's `POST /climbs` exists); bulk edit of status, colour, grade, setters and date for a selection as one atomic route (`POST /climbs/edit-many`, version-guarded like bulk tag, refusing colour and grade changes in a planned set).
+5. **Small ones from the audit's Should list that live in the same files:** an "Add one climb" button on the wall screen (round 1's `POST /climbs` exists); bulk edit of status, colour, grade, setters and date for a selection as one atomic route (`POST /climbs/edit-many`, version-guarded like bulk tag, refusing colour and grade changes in a planned set).
 
 ### Files it owns
 
 - New: `apps/worker/src/setter/admin.ts` (walls, gym settings, set delete, roles), `apps/worker/test/setter-admin-*.test.ts`, `packages/shared/src/setterAdmin.ts`, `apps/web/src/setter/apiAdmin.ts`, `apps/web/src/setter/admin/` (`WallsAdminScreen.tsx`, `NewWallScreen.tsx`, `GymSettingsScreen.tsx`, helpers and tests).
-- Edits in existing files: `apps/web/src/setter/UsersScreen.tsx` (role control); `apps/web/src/setter/GymScreen.tsx` (age chips on What's due rows; the default-rotation hint), `apps/web/src/setter/CalendarScreen.tsx` and `board/WallBoard.tsx` (one age chip each, in the heading); the wall screen's controls (Add one climb, Delete this plan, Delete this set, bulk edit entry, the age chip) go in `admin/WallHeaderActions.tsx` and `admin/WallSelectionActions.tsx`, the stubs Step 0 made, so `WallScreen.tsx` itself is not edited; `apps/web/src/setter/TagSheet.tsx`'s sibling for bulk edit goes in `admin/BulkEditSheet.tsx`, `apps/worker/src/setter/climbs.ts` (the bulk edit route, appended), `apps/web/src/setter/api.ts` is not edited (the wall-name helper moves to `apiAdmin.ts` and `api.ts`'s `wallLabel` re-exports it: the one allowed line).
+- Edits in existing files: `apps/web/src/setter/UsersScreen.tsx` (role control); the wall screen's controls (Add one climb, Delete this plan, Delete this set, bulk edit entry) go in `admin/WallHeaderActions.tsx` and `admin/WallSelectionActions.tsx`, the stubs Step 0 made, so `WallScreen.tsx` itself is not edited; `apps/web/src/setter/TagSheet.tsx`'s sibling for bulk edit goes in `admin/BulkEditSheet.tsx`, `apps/worker/src/setter/climbs.ts` (the bulk edit route, appended), `apps/web/src/setter/api.ts` is not edited (the wall-name helper moves to `apiAdmin.ts` and `api.ts`'s `wallLabel` re-exports it: the one allowed line).
 - Menu entries: under the admin group, "Walls" and "Gym settings".
-- Must not touch: `board/` beyond the one heading chip, `PlanScreen.tsx`, `ReportsScreen.tsx`, `TasksScreen.tsx`, `EntrySheet.tsx`, `ClimbScreen.tsx`, anything under `ropes/`, `media/`, `apps/web/src/push/` or `apps/worker/src/push/`.
+- Must not touch: `board/`, `GymScreen.tsx`, `CalendarScreen.tsx`, `PlanScreen.tsx`, `ReportsScreen.tsx`, `TasksScreen.tsx`, `WallScreen.tsx`, `EntrySheet.tsx`, `ClimbScreen.tsx`, anything under `ropes/`, `media/`, `age/`, `live/`, `data/`, `apps/web/src/push/` or `apps/worker/src/push/`.
 
 ### Done looks like
 
@@ -74,27 +83,36 @@ Each track is one session, one worktree, one branch, one PR. Each session starts
 - Renaming "Comp Wall 15" shows the new name on What's due, Plan, board, calendar, tasks and reports; the climber map is unchanged.
 - Retiring a wall with climbs strips and banks it after the confirm; it leaves What's due and can be restored.
 - Deleting a set that is up empties the wall on the climber map and keeps every `climbs` row.
-- Age chips show Plastic's recorded colours at the recorded thresholds on What's due, the wall screen, the board and the calendar, in light and dark, each with the age in words. The note with the values and their source is committed.
 - A setter (not admin) gets 403 on every route in `admin.ts` and sees none of its controls.
 - Worker tests cover each route, the role checks, cross-gym ids, and "never deletes a `climbs` row".
 
 ### Browser check at 390 px
 
-Walls list with reorder, the new-wall tap screen (taps land where tapped; the line is readable on a phone), the gym settings form, the typed confirm for deleting a set, the role control, and What's due with age chips across the range from just set to long overdue (seed set dates locally to show every step). Then desktop, then dark.
+Walls list with reorder, the new-wall tap screen (taps land where tapped; the line is readable on a phone), the gym settings form, the typed confirm for deleting a set, the role control. Then desktop, then dark.
 
 ---
 
-## Track R: ropes (wave 1)
+## Track R: ropes
 
 **What it is for.** Momentum Katy has rope walls. Round 2 is built around boulders: a stretch of four, V grades, a spot on the floor plan. This track makes the setter tool work on a rope wall, anchor by anchor, without changing how boulder walls behave.
 
-**Branch:** `claude/setter-r3-ropes`. **Migration:** `0044_setter_ropes.sql`.
+### Start here
+
+| | |
+|---|---|
+| Base branch | `claude/setter-r2-done` (local) |
+| Your branch and worktree | `claude/setter-r3-ropes`; `git worktree add ../setter-r3-ropes -b claude/setter-r3-ropes claude/setter-r3-base` |
+| Migration | `apps/worker/migrations/0044_setter_ropes.sql` (spare: 0050) |
+| Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-06-setter-round2-design.md` whole (this track changes its core: Words, The checks, the board, "Changed during the build"); the Plastic audit and map docs on branch `claude/setter-backend-ae44b1` (`git show origin/claude/setter-backend-ae44b1:docs/superpowers/specs/2026-12-06-plastic-audit.md`, same for `-plastic-map.md`) for every mention of anchors, routes and lead; `packages/shared/src/setterChecks.ts`, `gyms.ts`; `apps/worker/src/plastic/toSnapshot.ts`, `place.ts`; `apps/worker/src/setter/claims.ts`, `day.ts`, `publish.ts` |
+| First deliverable | questions for the owner about a rope setting day (see "Read first"), then your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-ropes.md` |
+| First commit | `gradeLabelOf` by kind (item 2), on its own, so the other tracks can rebase onto it early |
+| Runs alongside | A, M, T. **B must not start until this track has landed** |
 
 **Read first.** What the Plastic audit lists for ropes (and nothing more is known): climb types bouldering (1) and routes (2), each with its own staleness threshold; a wall has an **anchor range** (start..end) and a climb type; a climb has an **anchor** number and a **lead-only** flag; the wall list has an anchor column and a "Lead / TR only" filter; strip **by anchors** (`stripByAnchors`: "every climb on anchors 4 to 6"); grading systems (US, French, UIAA) for routes. Also read how the Plastic sync already stores Katy's routes in the game tables (`apps/worker/src/plastic/toSnapshot.ts`, `place.ts`: the grade label and `grade_numeric` for a 5.x grade, where a route's pin goes) and how the climber app treats `Discipline = 'boulder' | 'rope'` (`packages/shared/src/gyms.ts`), so what the setter tool publishes for a route matches what the sync writes today. The owner is a setter at Momentum: ask them how a rope reset is actually run (who takes which anchors, how many routes per anchor, how lead and top-rope are decided) before fixing the design; the points below are the plan's starting assumptions and are marked as such.
 
 ### Scope
 
-1. **A rope wall.** `setter_walls.kind` (`boulder` | `rope`, default from `walls.kind`), `anchor_start` and `anchor_end`. Set on the Walls admin screen if track A has landed, otherwise on a small settings sheet this track adds to the wall screen's header slot.
+1. **A rope wall.** `setter_walls.kind` (`boulder` | `rope`, default from `walls.kind`), `anchor_start` and `anchor_end`. Set on a small settings sheet in this track's own `ropes/WallRopeControls` slot on the wall screen (admin only); it moves into track A's Walls screen in a follow-up once both exist.
 2. **Rope grades.** A grade scale per kind: boulders keep V0 to V17; routes use the US scale the sync already produces for Katy (5.5 … 5.14 with letters; take the exact list and its numeric order from the sync's own parsing, not from memory). Stored as the same integer column with the wall's kind deciding the label. **The one allowed edit to `packages/shared/src/setter.ts`:** `gradeLabelOf` gains a kind argument and every existing caller passes `'boulder'` (a mechanical change, done first, reviewed on its own, so other tracks can rebase early). Colours' grade ranges, the count grid's columns, targets and reports all label by kind.
 3. **Anchors on climbs.** `setter_climbs.anchor` (integer, null for boulders) and `lead_only` (0/1). The climb editor and entry sheet show both for a rope wall (through the route-fields slot from Step 0). Spot on the wall: a route's place is its anchor; its pin is derived from the anchor's position along the wall's line (anchors spread evenly from `anchor_start` to `anchor_end` unless the sync's data gives real positions), so tapping the 3D view is not needed for routes.
 4. **Planning a rope wall.** Assumption to confirm with the owner: a rope reset is planned per anchor, a few routes on each (different colours, a spread of grades), and a setter takes whole anchors. So on the plan screen a rope wall's grid is the same colour × grade counts, and on the board a rope wall shows **anchors** left to right where a boulder wall shows stretches: a setter claims an anchor, then takes routes from the pool onto it. In the data this reuses round 2's stretch rows and claim rules unchanged (`stretch` = the anchor's index, `pos` = the route's place on that anchor, `stretch_size` = routes per anchor for that wall), so the server's one-holder guarantees carry over as they are.
@@ -105,10 +123,10 @@ Walls list with reorder, the new-wall tap screen (taps land where tapped; the li
 
 ### Files it owns
 
-- New: `apps/worker/src/setter/ropes.ts` (wall kind and anchors, strip by anchor, kind-aware helpers), `apps/worker/test/setter-ropes-*.test.ts`, `packages/shared/src/setterRopes.ts` (grade scales, anchor helpers), `apps/web/src/setter/apiRopes.ts`, `apps/web/src/setter/ropes/` (`RouteFields.tsx` for the Step 0 slots, `AnchorBoard.tsx`, `AnchorPicker.tsx`, `StripByAnchor.tsx`, tests).
+- New: `apps/worker/src/setter/ropes.ts` (wall kind and anchors, strip by anchor, kind-aware helpers), `apps/worker/test/setter-ropes-*.test.ts`, `packages/shared/src/setterRopes.ts` (grade scales, anchor helpers), `apps/web/src/setter/apiRopes.ts`, `apps/web/src/setter/ropes/` (`RouteFields.tsx` and `WallRopeControls.tsx` for the Step 0 slots, `AnchorBoard.tsx`, `AnchorPicker.tsx`, `StripByAnchor.tsx`, tests).
 - Edits in existing files (this track is the one allowed to change the core flow, which is why track B waits for it): `packages/shared/src/setterChecks.ts` and its tests (kind per wall, the per-anchor rules); `packages/shared/src/setter.ts` (`gradeLabelOf` only); `apps/worker/src/setter/day.ts`, `claims.ts`, `publish.ts`, `strip.ts`, `due.ts`, `reports.ts` (kind-aware labels and the anchor fields; no change to claim logic); `apps/web/src/setter/board/*` (a rope wall renders `AnchorBoard`), `CountGrid.tsx`, `plan.ts`, `grades.ts`, `SpreadChart.tsx`, `TargetsScreen.tsx` (grade labels and columns by kind); `wallList.ts` (anchor column, lead filter).
 - Menu entries: none.
-- Must not touch: `admin/`, `media/`, `live/`, `data/`, `TasksScreen.tsx`, `CalendarScreen.tsx`, anything under `push/`, any climber screen.
+- Must not touch: `admin/`, `media/`, `age/`, `live/`, `data/`, `WallScreen.tsx`, `EntrySheet.tsx`, `ClimbScreen.tsx`, `GymScreen.tsx`, `TasksScreen.tsx`, `CalendarScreen.tsx`, anything under `push/`, any climber screen.
 
 ### Done looks like
 
@@ -124,13 +142,22 @@ A rope wall's plan grid with 5.x columns (scrolling inside the grid, not the pag
 
 ---
 
-## Track M: photos and video (wave 1)
+## Track M: photos and video
 
 **What it is for.** A setter can photograph a climb and a finished wall from the phone in their hand, and record a short video of a climb, the way Plastic's climb editor and set screen allow.
 
-**Branch:** `claude/setter-r3-media`. **Migration:** `0045_setter_media.sql`.
+### Start here
 
-**Where R2 stands.** R2 is not enabled on the Cloudflare account. The owner turns it on in the dashboard; the bucket, the binding and the deploy come after that, each on their yes. **This track finishes without the live bucket.** It follows the pattern the beta-video work already uses (`apps/worker/src/beta.ts`, `apps/worker/test/beta-route.test.ts`, the commented `r2_buckets` block in `apps/worker/wrangler.jsonc`): the binding is optional in `Env`; with no binding every media surface is hidden and the routes answer 503 `media_off`; tests run against the in-memory R2 the beta tests use; the browser check runs against `wrangler dev`'s local R2 (a local `--persist-to` folder, no account needed).
+| | |
+|---|---|
+| Base branch | `claude/setter-r2-done` (local) |
+| Your branch and worktree | `claude/setter-r3-media`; `git worktree add ../setter-r3-media -b claude/setter-r3-media claude/setter-r3-base` |
+| Migration | `apps/worker/migrations/0045_setter_media.sql` (spare: 0051) |
+| Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-06-beta-video-design.md` and `docs/superpowers/plans/2026-12-06-beta-video.md` (how R2 is used, signed URLs, limits, the go-live steps); `apps/worker/src/beta.ts`, `apps/worker/test/beta-route.test.ts` (the in-memory R2), the commented `r2_buckets` block in `apps/worker/wrangler.jsonc`; `apps/web/src/setter/EntrySheet.tsx`, `ClimbScreen.tsx`, `WallScreen.tsx` to see the slots |
+| First deliverable | your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-media.md` |
+| Runs alongside | A, R, T. Waits for nothing but Step 0. **Does not need R2 enabled on the account** |
+
+**Where R2 stands.** R2 is not enabled on the Cloudflare account and stays off: the owner doesn't want to pay for anything yet. So photos and video are built and tested against local R2 only (`wrangler dev`, which needs no account and costs nothing) and then stay hidden behind the missing binding, exactly as beta video does today, until the owner decides to turn R2 on. **This track finishes without the live bucket and must not enable, create or bind anything on the account.** It follows the pattern the beta-video work already uses (`apps/worker/src/beta.ts`, `apps/worker/test/beta-route.test.ts`, the commented `r2_buckets` block in `apps/worker/wrangler.jsonc`): the binding is optional in `Env`; with no binding every media surface is hidden and the routes answer 503 `media_off`; tests run against the in-memory R2 the beta tests use; the browser check runs against `wrangler dev`'s local R2 (a local `--persist-to` folder, no account needed).
 
 ### Scope
 
@@ -143,14 +170,14 @@ A rope wall's plan grid with 5.x columns (scrolling inside the grid, not the pag
    - **Wall screen:** "Photo of the set" in the set header: one or more photos of the finished wall, shown on the wall screen and in the past-sets list.
    - **Wall list rows:** a small thumbnail when a climb has a photo.
 5. **Clean-up.** Deleting media marks the row and deletes the object. When a climb or set is deleted its media goes too. A sweep route an admin can run lists objects with no row and rows with no object (report only; no automatic deletes in this round).
-6. **What the owner does to go live** (written into the PR and STATUS, not done by the session): enable R2 in the dashboard; create the bucket if beta video hasn't; uncomment or add the binding in `wrangler.jsonc`; remote migration 0045; deploy. Until then the app runs exactly as before with the media controls hidden.
+6. **What the owner would do to go live, when they choose to pay for R2** (written into the PR and STATUS, not done by the session and not scheduled): enable R2 in the dashboard; create the bucket if beta video hasn't; uncomment or add the binding in `wrangler.jsonc`; remote migration 0045; deploy. Until then the app runs exactly as before with the media controls hidden.
 
 ### Files it owns
 
 - New: `apps/worker/src/setter/media.ts`, `apps/worker/test/setter-media-*.test.ts`, `packages/shared/src/setterMedia.ts`, `apps/web/src/setter/apiMedia.ts`, `apps/web/src/setter/media/` (`CameraButton.tsx`, `ClimbMedia.tsx`, `SetPhotos.tsx`, `Thumb.tsx`, `downscale.ts`, tests).
 - Edits in existing files: `apps/worker/src/index.ts` (the optional binding in `Env`, one line, if a second binding is used), `apps/worker/wrangler.jsonc` (a commented block beside the existing one; nothing uncommented), `apps/worker/src/setter/strip.ts` and `sets.ts` (one call each so deleted climbs and sets take their media with them). The slots in `EntrySheet.tsx`, `ClimbScreen.tsx` and `WallScreen.tsx` are filled by this track's components; those three files are not edited.
 - Menu entries: none.
-- Must not touch: `apps/worker/src/beta.ts` and the beta routes (read, don't change), `board/`, `admin/`, `ropes/`, `live/`, `data/`, `PlanScreen.tsx`, anything under `push/`.
+- Must not touch: `apps/worker/src/beta.ts` and the beta routes (read, don't change), `WallScreen.tsx`, `EntrySheet.tsx`, `ClimbScreen.tsx`, `board/`, `admin/`, `ropes/`, `age/`, `live/`, `data/`, `PlanScreen.tsx`, anything under `push/`.
 
 ### Done looks like
 
@@ -165,11 +192,64 @@ The camera button in the entry sheet (file chooser in desktop Chrome stands in f
 
 ---
 
-## Track B: live and phone (wave 2, starts when R lands)
+## Track T: age colours
+
+**What it is for.** The owner wants VEKT to show how long a set has been up in the same colours Plastic uses, so a crew that knows Plastic reads VEKT's lists at a glance.
+
+### Start here
+
+| | |
+|---|---|
+| Base branch | `claude/setter-r2-done` (local) |
+| Your branch and worktree | `claude/setter-r3-age`; `git worktree add ../setter-r3-age -b claude/setter-r3-age claude/setter-r3-base` |
+| Migration | none expected. If Plastic's scheme turns out to need a stored setting (a threshold per climb type), `apps/worker/migrations/0048_setter_age.sql` (spare: 0054) |
+| Read before anything | "What every track must follow" above; the Plastic audit and map docs on branch `claude/setter-backend-ae44b1` (`git show origin/claude/setter-backend-ae44b1:docs/superpowers/specs/2026-12-06-plastic-audit.md`: "How this was gathered", §5 "Staleness", the Gym row of the data model); `apps/web/src/setter/due.ts` (`dueLabel`, today's three tones), `apps/worker/src/setter/due.ts` |
+| First deliverable | the note with Plastic's colours and thresholds and where they came from (see below). **No UI is built before that note exists** |
+| Runs alongside | A, R, M. Small: a few hours once the values are known |
+
+### Scope
+
+- **The colours and thresholds are not recorded.** The Plastic audit and map docs only say that each climb type has a "staleness threshold in weeks" and that walls past it "show a warning" (audit §5 "Staleness", the Gym row of the data model, map doc Settings → Gym). No colour values, no number of steps and no thresholds are written down anywhere in the repo. They must not be guessed.
+- **First task of this track: get them.** Read them from the same source the audit used (the public web-app code at `set.plastick.rocks`: colour values and the comparisons around the staleness threshold; reading it sends nothing to Plastic and writes nothing), or from a screenshot of Plastic's wall list that the owner supplies. Record what was found, with its source, in a short note `docs/superpowers/specs/2026-12-0X-plastic-age-colours.md`: each step's colour (hex), what it is measured against (the climb type's threshold or fixed weeks), and where Plastic shows it. If neither source gives exact values, stop and ask the owner.
+- **Then build one helper**, `ageTone(ageDays, rotationWeeks)` in `packages/shared/src/setterAge.ts`, returning Plastic's step and colour, with the colours as named tokens that work in light and dark. One open point for the owner once the values are known: Plastic measures against one threshold per climb type; VEKT has a rotation per wall. The plan is to measure each wall against its own rotation, so a slow wall (top-out) isn't permanently red.
+- **Where it shows:** the What's due list (an age chip on each row, replacing today's three-tone label colour), the wall screen's set header, each wall heading on the board, the calendar's due marks. (Track A's Walls admin list renders the same `AgeChip` once both have landed.) The setter tool has no gym-wide map yet (it is on the "later" list); when it gets one, walls are tinted with the same helper. The climber map is not changed in this round: whether climbers see set age is the owner's call.
+- Colour is never the only signal: every chip carries the age in words ("5 weeks up").
+
+### Files it owns
+
+- New: `docs/superpowers/specs/2026-12-0X-plastic-age-colours.md` (the values and their source), `packages/shared/src/setterAge.ts` (`ageTone` and its tokens) with tests, `apps/web/src/setter/age/` (`AgeChip.tsx`, the stub Step 0 made, and its test). If a setting is needed: `apps/worker/src/setter/age.ts` and one test file.
+- Edits in existing files: `apps/web/src/setter/due.ts` (`dueLabel` keeps its wording; its tone comes from `ageTone`), the app's colour tokens file if new tokens are needed (add, don't change existing ones). The What's due rows, the wall screen's set header, the board's wall headings and the calendar's due marks already render `AgeChip` through Step 0's slots, so those screens are not edited.
+- Menu entries: none.
+- Must not touch: `GymScreen.tsx`, `WallScreen.tsx`, `CalendarScreen.tsx`, `board/`, `admin/`, `ropes/`, `media/`, `live/`, `data/`, any climber screen (the climber map is not tinted in this round).
+
+### Done looks like
+
+- The note records each step's colour (hex), what it is measured against and where Plastic shows it, with the source (the line of web-app code or the owner's screenshot). Nothing in it is a guess; anything that couldn't be found is listed as not found.
+- `ageTone` returns exactly those steps at exactly those thresholds (unit tests at each boundary).
+- What's due, the wall screen's set header, the board's wall headings and the calendar's due marks show the chip in Plastic's colours, in light and dark, each with the age in words ("5 weeks up"), readable without relying on colour.
+- A wall with no rotation (0 weeks) and a wall with nothing up show no age colour.
+- If the values could not be found from either source, the track stops after the note and says so; no placeholder colours ship.
+
+### Browser check at 390 px
+
+What's due with set dates seeded locally so every step from just set to long overdue appears, the wall screen header, the board heading, the calendar. Then desktop, then dark. Put the screenshot of What's due beside the owner's Plastic screenshot (if one was supplied) in the note.
+
+---
+
+## Track B: live and phone
 
 **What it is for.** The crew's real problem is people not telling each other things. Round 2 only tells you if the board is open. This track tells the setter who needs to know, keeps every screen current, and lets a setter keep working at the wall when the signal drops.
 
-**Branch:** `claude/setter-r3-live`, cut from `claude/setter-r3-ropes` once that track is reviewed. **Migration:** `0046_setter_notify.sql`.
+### Start here
+
+| | |
+|---|---|
+| Base branch | `claude/setter-r3-ropes` (local), **once track R has landed**. Don't start before that: both rework the board and the entry sheet |
+| Your branch and worktree | `claude/setter-r3-live`; `git worktree add ../setter-r3-live -b claude/setter-r3-live claude/setter-r3-ropes` |
+| Migration | `apps/worker/migrations/0046_setter_notify.sql` (spare: 0052) |
+| Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-06-setter-round2-design.md` (What must not happen, the board, "Changed during the build"); `docs/superpowers/specs/2026-12-07-setter-audit.md` Part 2 (the crew's day; its first Must is this track); track R's own plan and report for what changed in the board; `apps/worker/src/push/`, `apps/web/src/push/`; `apps/worker/src/setter/claims.ts`, `day.ts`, `tasks.ts`; `apps/web/src/setter/BoardScreen.tsx`, `board/`, `EntrySheet.tsx`, `ClimbScreen.tsx`, `api.ts` (polling and `rev`) |
+| First deliverable | your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-live.md` |
+| Runs alongside | C, and whichever of A, M, T are still going |
 
 ### Scope
 
@@ -190,7 +270,7 @@ The camera button in the entry sheet (file chooser in desktop Chrome stands in f
 ### Files it owns
 
 - New: `apps/worker/src/setter/notify.ts` (writing notices, deciding who is told, sending pushes), `apps/worker/src/setter/notices.ts` (routes: list, mark read, subscribe, settings), `apps/worker/test/setter-notify-*.test.ts`, `packages/shared/src/setterLive.ts`, `apps/web/src/setter/apiLive.ts`, `apps/web/src/setter/live/` (`Bell.tsx`, `NoticesSheet.tsx`, `PushSettings.tsx`, `offlineQueue.ts`, `OfflineBar.tsx`, tests).
-- Edits in existing files: `apps/worker/src/setter/claims.ts`, `tasks.ts`, `sets.ts`, `publish.ts`, `day.ts` (one call to `notify` beside each event, and `unread` on the payloads); `apps/worker/src/push/webpush.ts` and `apns.ts` (export what the setter sender needs; no behaviour change, and say so in the PR); `apps/web/src/setter/SetterShell.tsx` (the bell and the offline bar); `apps/web/src/setter/board/*` and `BoardScreen.tsx` (chip tap, filters, off-day prompt); `apps/web/src/setter/EntrySheet.tsx`, `ClimbScreen.tsx` (refresh and queue: this track does edit these two files' save paths; by wave 2 the other tracks' slot components are in place and untouched); `apps/web/src/setter/WallScreen.tsx` (wrapping the status save for the queue only). A photo upload is never queued offline in this round: the camera button says "No connection. Take it again when you're back online."
+- Edits in existing files: `apps/worker/src/setter/claims.ts`, `tasks.ts`, `sets.ts`, `publish.ts`, `day.ts` (one call to `notify` beside each event, and `unread` on the payloads); `apps/worker/src/push/webpush.ts` and `apns.ts` (export what the setter sender needs; no behaviour change, and say so in the PR); `apps/web/src/setter/SetterShell.tsx` (the bell and the offline bar); `apps/web/src/setter/board/*` and `BoardScreen.tsx` (chip tap, filters, off-day prompt); `apps/web/src/setter/EntrySheet.tsx`, `ClimbScreen.tsx` (refresh and queue: this track does edit these two files' save paths; by the time this track starts the other tracks' slot components are in place and untouched); `apps/web/src/setter/WallScreen.tsx` (wrapping the status save for the queue only). A photo upload is never queued offline in this round: the camera button says "No connection. Take it again when you're back online."
 - No menu entries; the bell sits in the shell's top bar.
 - Must not touch: `admin/`, `ropes/`, `media/`, `data/`, `PlanScreen.tsx` beyond reading, `ReportsScreen.tsx`, the count grid, Targets, Colours.
 
@@ -208,11 +288,20 @@ The bell and notices sheet, the push settings sheet with the iPhone steps, the o
 
 ---
 
-## Track C: climber-facing and data (wave 2, starts when A or M lands)
+## Track C: climber-facing and data
 
 **What it is for.** What Plastic gives a gym beyond the setting day: cards on the wall, feedback read by the setters who set the climb, files a manager can take away, and control over what climbers see.
 
-**Branch:** `claude/setter-r3-data`, cut from whichever of A or M landed first (rebase onto the others as they land). **Migration:** `0047_setter_climber_view.sql`.
+### Start here
+
+| | |
+|---|---|
+| Base branch | `claude/setter-r3-admin` or `claude/setter-r3-media` (local), whichever has landed first; rebase onto the other, and onto R's first commit (`gradeLabelOf` by kind), as they land |
+| Your branch and worktree | `claude/setter-r3-data`; `git worktree add ../setter-r3-data -b claude/setter-r3-data <base>` |
+| Migration | `apps/worker/migrations/0047_setter_climber_view.sql` (spare: 0053) |
+| Read before anything | "What every track must follow" above; `docs/superpowers/specs/2026-12-07-setter-audit.md` Part 1 §8 to §11 and both gap lists; the shared notes file `setter-history-import.md` in the side-session notes folder (what that session plans for analytics) and "Reports and the history import" below; `apps/worker/src/setter/reports.ts`, `apps/web/src/setter/ReportsScreen.tsx`; `apps/web/src/router.tsx` for the climber deep link a QR should open; the game tables' migrations for `ascents`, `climb_tries`, `climb_scouts`, `reactions`, visits and sessions |
+| First deliverable | one message to the `setter-history-import` session agreeing who adds which Reports tab, then your own task plan, `docs/superpowers/plans/2026-12-0X-setter-r3-data.md` |
+| Runs alongside | B, and whichever of A, M, T, R are still going |
 
 ### Scope
 
@@ -237,7 +326,7 @@ The bell and notices sheet, the push settings sheet with the iPhone steps, the o
 - New: `apps/worker/src/setter/exports.ts`, `apps/worker/src/setter/feedback.ts`, `apps/worker/src/setter/climberView.ts`, `apps/worker/test/setter-data-*.test.ts`, `packages/shared/src/setterData.ts`, `apps/web/src/setter/apiData.ts`, `apps/web/src/setter/data/` (`CardsScreen.tsx`, `cards.css` or print classes, `ExportScreen.tsx`, `FeedbackTab.tsx`, `EngagementTab.tsx`, `ClimberViewSettings.tsx`, tests).
 - Edits in existing files: `apps/worker/src/setter/reports.ts` and `apps/web/src/setter/ReportsScreen.tsx`, `reports.ts` (new tabs and columns); the one climber-side read named in item 5.
 - Menu entries: "Cards" and "Export" for everyone; "What climbers see" under the admin group.
-- Must not touch: `board/`, `admin/`, `ropes/`, `media/`, `live/`, `WallScreen.tsx` (the Cards screen links from the menu and takes a wall as a parameter, so no button is added to the wall screen in this round), anything under `push/`. Exports and reports label grades by wall kind through track R's helper once it is in.
+- Must not touch: `board/`, `admin/`, `ropes/`, `media/`, `age/`, `live/`, `WallScreen.tsx` (the Cards screen links from the menu and takes a wall as a parameter, so no button is added to the wall screen in this round), anything under `push/`. Exports and reports label grades by wall kind through track R's helper once it is in.
 
 ### Done looks like
 
@@ -255,20 +344,22 @@ The cards chooser and its print preview (screenshot the preview at A4), the expo
 
 ## Where tracks meet
 
-- **`WallScreen.tsx`, `EntrySheet.tsx`, `ClimbScreen.tsx`**: Step 0 gives A, R and M their own slot components, so in wave 1 none of them edits these three files. In wave 2, B edits the save paths of the entry sheet and the climb editor and wraps the wall screen's status save; nothing else is running in those files by then.
-- **The board, the checks and the day read** belong to R in wave 1 (A adds one age chip to a wall heading and nothing else). B takes them over in wave 2 from R's branch.
+- **`WallScreen.tsx`, `EntrySheet.tsx`, `ClimbScreen.tsx`, `GymScreen.tsx`, `CalendarScreen.tsx`, the board's wall heading**: Step 0 gives A, R, M and T their own slot components, so none of them edits these files. B, which starts after R, edits the save paths of the entry sheet and the climb editor and wraps the wall screen's status save; R is finished with those files by then and the others never touch them.
+- **The board, the checks and the day read** belong to R (T's age chip sits in a slot Step 0 made). B takes them over from R's branch.
 - **`SetterShell.tsx`**: A and C add menu entries, B adds the bell and the offline bar. Different parts of the file.
 - **Wall settings**: A builds the Walls admin screen; R needs a wall's kind and anchors set. Whichever lands second moves R's small settings sheet into A's screen (a short follow-up).
 - **Gym settings**: A builds the settings screen; R's rope default rotation and C's "What climbers see" each add a section to it once both exist; until then each has its own small screen.
 - **Wall names**: once A lands, the others show wall names through A's helper. Until then they use `wallLabel` from `api.ts` as today; A keeps that export working.
 - **Grade labels**: once R's first commit lands (`gradeLabelOf` by kind), every track rebases onto it; it is deliberately R's first task and is tiny.
-- **Notices for new events**: an event from A, R, M or C worth telling people about (a wall retired, a photo added to your climb) is a follow-up after B lands, not part of those tracks.
+- **Age chips elsewhere**: track A's Walls admin list and track C's cards and exports show set age through T's `AgeChip` / `ageTone` once T has landed (one line each, as a follow-up).
+- **Notices for new events**: an event from A, R, M, T or C worth telling people about (a wall retired, a photo added to your climb) is a follow-up after B lands, not part of those tracks.
 
 ## Blocked on the owner (not in any track)
 
 - **The turnover quota.** The app shows how many walls are over their rotation. A quota number needs Momentum's definition: walls or climbs, per week or per month, per gym or per wall type, and whether slow walls (top-out, speed, training) count.
-- **Plastic's age colours, if they can't be read.** Track A's first task is to find the exact colours and thresholds; they are not in the audit or map docs. If the public web-app code doesn't give them, a screenshot of Plastic's wall list from the owner does.
-- **Turning R2 on.** Track M builds and tests against local R2 and finishes without the live bucket. Enabling R2 in the dashboard, the binding, the remote migration and the deploy are the owner's, in that order.
+- **Plastic's age colours, if they can't be read.** Track T's first task is to find the exact colours and thresholds; they are not in the audit or map docs. If the public web-app code doesn't give them, a screenshot of Plastic's wall list from the owner does.
+- **Turning R2 on (costs money, so not now).** Track M builds and tests against local R2 and finishes with every media control hidden. Enabling R2 in the dashboard, the binding, the remote migration and the deploy are the owner's, in that order, when they decide to pay for it.
+- **Anything else that needs billing.** None is known. Track B's push uses the existing free web push and APNs code; APNs on a real iPhone needs the Apple developer account the iOS work already lists as the owner's. If any track meets a paid requirement it stops that task and lists it here.
 - **How a rope reset is run at Katy.** Track R starts from stated assumptions (plan per anchor, a setter takes whole anchors). Ten minutes of the owner describing a rope setting day, as they did for boulders, will change details before much is built.
 - **A comment card and rating from climbers.** Track C shows what climbers already give. Letting a climber leave a comment or stars on a climb is a climber-app feature, owned by the climber side.
 - **A wall drawing tool and editing the gym map.** Track A adds a wall by tapping its line. Tracing shapes, pads and 3D parts in the app stays a developer job for now.
