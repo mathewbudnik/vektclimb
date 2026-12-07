@@ -8,6 +8,9 @@ import {
   SetterDueSchema,
   SetterGymSchema,
   SetterMeSchema,
+  SetterReportClimbsSchema,
+  SetterReportSettersSchema,
+  SetterReportSpreadSchema,
   SetterTasksSchema,
   SetterWallSchema,
   pieceName,
@@ -23,6 +26,9 @@ import {
   type SetterDue,
   type SetterGym,
   type SetterMe,
+  type SetterReportClimbs,
+  type SetterReportSetters,
+  type SetterReportSpread,
   type SetterTasks,
   type TaskKind,
   type SetterWall,
@@ -64,6 +70,7 @@ export const KEYS = {
   assignment: (slug: string, date: string) => ['setter', 'assignment', slug, date] as const,
   tasks: (slug: string, open: boolean) => ['setter', 'tasks', slug, open ? 'open' : 'all'] as const,
   calendar: (slug: string, from: string, to: string) => ['setter', 'calendar', slug, from, to] as const,
+  report: (slug: string, name: string, range = '') => ['setter', 'report', slug, name, range] as const,
 };
 
 /** null when signed out. */
@@ -160,6 +167,23 @@ export const useCalendar = (slug: string, from: string, to: string) =>
     queryFn: async (): Promise<SetterCalendar> => SetterCalendarSchema.parse(await call('GET', `/gyms/${slug}/calendar?from=${from}&to=${to}`)),
     retry: false,
   });
+
+/** What each setter set from `from` to `to` (YYYY-MM-DD, at most 366 days). */
+export const useSettersReport = (slug: string, from: string, to: string, enabled = true) =>
+  useQuery({
+    queryKey: KEYS.report(slug, 'setters', `${from}:${to}`),
+    queryFn: async (): Promise<SetterReportSetters> => SetterReportSettersSchema.parse(await call('GET', `/gyms/${slug}/reports/setters?from=${from}&to=${to}`)),
+    enabled,
+    retry: false,
+  });
+
+/** The gym's live climbs by grade, colour and style, and by wall. */
+export const useSpreadReport = (slug: string) =>
+  useQuery({ queryKey: KEYS.report(slug, 'spread'), queryFn: async (): Promise<SetterReportSpread> => SetterReportSpreadSchema.parse(await call('GET', `/gyms/${slug}/reports/spread`)), retry: false });
+
+/** Each live climb's sends, tries and the climbers' grade against the setter's. */
+export const useClimbsReport = (slug: string) =>
+  useQuery({ queryKey: KEYS.report(slug, 'climbs'), queryFn: async (): Promise<SetterReportClimbs> => SetterReportClimbsSchema.parse(await call('GET', `/gyms/${slug}/reports/climbs`)), retry: false });
 
 export const TASK_KINDS: { kind: TaskKind; label: string }[] = [
   { kind: 'strip', label: 'Strip' },

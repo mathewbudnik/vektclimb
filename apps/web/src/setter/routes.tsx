@@ -13,6 +13,7 @@ const PlanScreen = lazyRouteComponent(() => import('./PlanScreen'), 'PlanScreen'
 const BoardScreen = lazyRouteComponent(() => import('./BoardScreen'), 'BoardScreen');
 const TasksScreen = lazyRouteComponent(() => import('./TasksScreen'), 'TasksScreen');
 const CalendarScreen = lazyRouteComponent(() => import('./CalendarScreen'), 'CalendarScreen');
+const ReportsScreen = lazyRouteComponent(() => import('./ReportsScreen'), 'ReportsScreen');
 const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 'AssignmentScreen');
 
 export const isSetterPath = (pathname: string) => pathname === '/setter' || pathname.startsWith('/setter/');
@@ -60,5 +61,12 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     component: CalendarScreen,
     validateSearch: (search: Record<string, unknown>): { month?: string } =>
       typeof search.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? { month: search.month } : {},
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/reports',
+    component: ReportsScreen,
+    validateSearch: (search: Record<string, unknown>): { tab?: 'setters' | 'spread' | 'climbs' } =>
+      search.tab === 'setters' || search.tab === 'spread' || search.tab === 'climbs' ? { tab: search.tab } : {},
   }),
 ];
