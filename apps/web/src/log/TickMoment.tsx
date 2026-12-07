@@ -200,7 +200,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         )}
 
         {view.kind === 'saving' && (
-          <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[16px] text-fg-muted">
+          <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[15px] text-fg-muted">
             Saving…
           </p>
         )}
@@ -256,7 +256,7 @@ export function TickMoment({ run, onContinue }: { run: TickRun; onContinue: () =
         </motion.div>
 
         {view.kind === 'queued' && (
-          <p data-tick-status="queued" className="text-[16px] text-fg-muted">
+          <p data-tick-status="queued" className="text-[15px] text-fg-muted">
             Saved, counts once synced.
           </p>
         )}

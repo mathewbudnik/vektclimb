@@ -127,7 +127,7 @@ function InkDuel({ layer, viewer }: { layer: LayerStateDTO; viewer: Viewer }) {
   );
   return (
     <div data-segment-duel className="mt-2.5 space-y-1">
-      <div className="flex justify-between gap-3 text-[11px] font-semibold tabular-nums">
+      <div className="flex justify-between gap-3 text-[13px] font-medium tabular-nums">
         {label(a, blend.a)}
         {b && blend.b && label(b, blend.b)}
       </div>
@@ -159,7 +159,7 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
   const yoursPct = Math.round((yours / total) * 100);
   return (
     <div data-segment-duel className="mt-2.5 space-y-1">
-      <div className="flex justify-between text-[11px] font-semibold tabular-nums text-fg-muted">
+      <div className="flex justify-between text-[13px] font-medium tabular-nums text-fg-muted">
         <span className={yours > 0 ? 'text-yours' : undefined}>{viewer.sideId ? `Yours · ${yours}` : `Leader · ${layer.standings[0]!.live}`}</span>
         {rivals > 0 && <span data-rivals style={viewer.sideId ? { color: readableInk(rivalHex) } : undefined}>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
       </div>

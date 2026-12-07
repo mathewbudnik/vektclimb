@@ -275,7 +275,7 @@ function ChipRow({ tagKey, label, suggested, all, picked, onPick }: ChipRowProps
       <p className="text-[13px] leading-4 text-fg-muted">{label}</p>
       <div ref={line} className={`flex gap-1 ${open ? 'flex-wrap' : ''}`}>
         {ids.map((id) => (
-          <button key={id} type="button" aria-pressed={picked === id} onClick={() => onPick(id)} className={`${CHIP}`}>
+          <button key={id} type="button" aria-pressed={picked === id} onClick={() => onPick(id)} className={CHIP}>
             <span data-chip-name className="truncate">
               {skillLabel(id)}
             </span>
