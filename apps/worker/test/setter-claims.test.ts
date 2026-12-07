@@ -360,6 +360,28 @@ describe('races and edges', () => {
     expect((await f.call('POST', `${API}/sets/${setId}/stretches/abc/release`, {}, ownerCookie)).status).toBe(400);
   });
 
+  it('a take that fails because the slot was stripped, or the set published, meanwhile says so', async () => {
+    await claim(0, ana);
+    const meanwhile = (sql: string) => {
+      const prepare = f.env.DB.prepare.bind(f.env.DB);
+      f.env.DB.prepare = ((q: string) => {
+        if (q.startsWith('UPDATE setter_climbs SET claimed_by = ?, claimed_at = ?')) f.db.exec(sql);
+        return prepare(q);
+      }) as typeof f.env.DB.prepare;
+      return () => void (f.env.DB.prepare = prepare);
+    };
+    let undo = meanwhile(`update setter_climbs set stripped_at = 1 where id = '${slots[0]}'`);
+    let res = await take(slots[0]!, 0, 0, ana);
+    undo();
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'climb_not_found' });
+    undo = meanwhile(`update setter_sets set status = 'current' where id = '${setId}'`);
+    res = await take(slots[1]!, 0, 0, ana);
+    undo();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'not_pending' });
+  });
+
   it('taking a slot the caller already holds elsewhere says use_move', async () => {
     await claim(0, ana);
     await take(slots[0]!, 0, 0, ana);

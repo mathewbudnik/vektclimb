@@ -138,10 +138,18 @@ claimRoutes.post('/climbs/:id/take', async (c) => {
     .run()
     .catch(placeRefused); // the unique index refused a place another take just filled
   if (res.meta.changes === 0) {
-    const now = await db.prepare('SELECT claimed_by, stretch, pos FROM setter_climbs WHERE id = ? AND deleted_at IS NULL').bind(row.id).first<{ claimed_by: string | null; stretch: number | null; pos: number | null }>();
-    if (!now) return fail(c, 404, 'climb_not_found');
+    const now = await db
+      .prepare(
+        `SELECT sc.claimed_by, sc.stretch, sc.pos, sc.stripped_at, ss.status AS set_status FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+         WHERE sc.id = ? AND sc.deleted_at IS NULL`,
+      )
+      .bind(row.id)
+      .first<{ claimed_by: string | null; stretch: number | null; pos: number | null; stripped_at: number | null; set_status: string }>();
+    // A stripped slot keeps claimed_by as a record, so it is checked before anything keyed on the holder.
+    if (!now || now.stripped_at != null) return fail(c, 404, 'climb_not_found');
     const again = now.claimed_by === me.staffId && now.stretch === t.stretch && now.pos === t.pos; // a retry of a take that went through
     if (!again) {
+      if (now.set_status !== 'pending') return fail(c, 409, 'not_pending'); // published since the read
       if (now.claimed_by === me.staffId) return fail(c, 409, 'use_move'); // already hers, at another place
       if (now.claimed_by) return c.json({ error: 'taken', holder: await nameOf(db, now.claimed_by) }, 409);
       const stretchNow = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, t.stretch).first<{ staff_id: string }>();
