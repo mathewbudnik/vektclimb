@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { armSplashFallback, hideSplash } from './native/feel';
 import { installNativePushTaps } from './native/push';
+import { isNative } from './native/platform';
 import { installNativeShim } from './native/shim';
 import { router } from './router';
 
@@ -14,6 +15,8 @@ armSplashFallback();
 await installNativeShim();
 // A tapped notification opens its page (no-op on the web).
 void installNativePushTaps((url) => router.history.push(url)).catch(() => {});
+// Apple Health: writes finished sessions when the climber turned it on in Settings. The web never loads it.
+if (isNative()) void import('./health/sync').then((m) => m.installHealthSync()).catch(() => {});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
