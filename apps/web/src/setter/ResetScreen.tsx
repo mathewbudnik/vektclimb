@@ -2,16 +2,13 @@
 // kept pending or put up straight away; a fill-in adds climbs from the same grid to the pending or current set.
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import type { Distribution, SetterSet } from '@vekt/shared';
+import type { SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, day, useRefreshSetter, useSetterGym, useSetterWall } from './api';
-import { gradeLabel, nClimbs } from './grades';
+import { CountGrid } from './CountGrid';
+import { nClimbs } from './grades';
+import { totalOf, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
-import { Swatch } from './WallScreen';
-
-/** The grid's columns: V0–V10, then no grade. */
-const COLS = [...Array.from({ length: 11 }, (_, g) => String(g)), 'none'] as const;
-type Counts = Record<string, Record<string, number>>;
 
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
 // The setter's own calendar day (toISOString would give tomorrow's date on a Houston evening).
@@ -27,8 +24,6 @@ function countsOf(set: SetterSet | null): Counts {
   }
   return out;
 }
-
-const total = (row: Record<string, number> | undefined) => Object.values(row ?? {}).reduce((a, b) => a + b, 0);
 
 export function ResetScreen() {
   const { gym: slug, wall: wallId } = useParams({ strict: false }) as { gym: string; wall: string };
@@ -53,16 +48,12 @@ export function ResetScreen() {
   const w = wall.data;
   const target = w.pending ?? w.current;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Walls page.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the What’s due page.</Note></SetterShell>;
   if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{w.name} already has a pending set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
   if (fill && !target) return <SetterShell gym={shell} title={title} back={back}><Note>{w.name} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
 
-  const set = (colorId: string, col: string, n: number) =>
-    setCounts({ ...counts, [colorId]: { ...counts[colorId], [col]: Math.max(0, Math.min(40, n)) } });
-  const grand = Object.values(counts).reduce((a, r) => a + total(r), 0);
-  const distribution: Distribution = Object.entries(counts)
-    .map(([colorId, row]) => ({ colorId, counts: Object.fromEntries(Object.entries(row).filter(([, n]) => n > 0)) }))
-    .filter((d) => Object.keys(d.counts).length > 0);
+  const grand = totalOf(counts);
+  const distribution = toDistribution(counts);
 
   const submit = async (setNow: boolean) => {
     if (setNow && w.current && !window.confirm(`Set ${w.name} now? The ${nClimbs(w.current.climbs.filter((c) => !c.stripped).length)} up now come off the climber map.`)) return;
@@ -124,32 +115,7 @@ export function ResetScreen() {
           )}
         </div>
 
-        <ul className="flex flex-col divide-y divide-hair border-y border-hair">
-          {g.colors.map((k) => (
-            <li key={k.id} className="py-3">
-              <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
-                <Swatch color={k} />
-                {k.name}
-                <span className="ml-auto text-[13px] font-normal text-fg-muted tabular-nums">{nClimbs(total(counts[k.id]))}</span>
-              </p>
-              <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
-                {COLS.map((col) => (
-                  <label key={col} className="flex flex-col items-center gap-0.5 text-[12px] text-fg-muted">
-                    {col === 'none' ? 'V?' : gradeLabel(Number(col))}
-                    <input
-                      aria-label={`${k.name} ${col === 'none' ? 'no grade' : gradeLabel(Number(col))}`}
-                      className="h-10 w-full rounded-lg border border-hair-strong bg-bg text-center text-[16px] tabular-nums text-fg outline-none focus:border-fg"
-                      inputMode="numeric"
-                      value={counts[k.id]?.[col] || ''}
-                      placeholder="0"
-                      onChange={(e) => set(k.id, col, Number(e.target.value.replace(/\D/g, '')) || 0)}
-                    />
-                  </label>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <CountGrid colors={g.colors} counts={counts} onChange={setCounts} />
 
         <div className="flex flex-wrap items-center gap-3">
           <p className="w-full text-[15px]">

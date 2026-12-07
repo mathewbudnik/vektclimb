@@ -50,7 +50,8 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
       </div>
       {gym && (
         <>
-          <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>Walls</NavLink>
+          <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>What’s due</NavLink>
+          <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Plan a day</NavLink>
           <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
           {gym.role === 'admin' && (
             <>

@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import type { SetterDay } from '@vekt/shared';
+import { countsOf, lowerBlocked, planSlots, spread, toDistribution } from './plan';
+
+type DayWall = SetterDay['walls'][number];
+const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
+  name: `Comp Wall ${over.id}`,
+  structure: 'Comp Wall',
+  wallOrder: 1,
+  stretchSize: 4,
+  set: null,
+  otherPending: null,
+  live: [],
+  ...over,
+});
+const colour = (id: string, name: string) => ({ id, name, hex: '#000', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'neutral' as const });
+const day = (walls: DayWall[]): SetterDay => ({
+  date: '2026-12-10',
+  rev: 0,
+  walls,
+  colors: [colour('o', 'Orange'), colour('g', 'Green')],
+  clashes: [],
+  staff: [{ id: 'j', email: 'j@x.test', name: 'Jared', role: 'setter', joined: true }],
+  warnings: [],
+});
+const climb = (id: string, colorId: string, grade: number | null, over: Record<string, unknown> = {}) => ({
+  id, setId: 's', wallId: 'a', colorId, grade, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null,
+  gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, ...over,
+});
+
+describe('planSlots', () => {
+  const d = day([
+    wall({ id: 'a', live: [{ id: 'la', colorId: 'o', grade: 5 }] }),
+    wall({ id: 'b', name: 'Comp Wall 15', live: [{ id: 'lb', colorId: 'g', grade: 3 }] }),
+  ]);
+
+  it('gives one pseudo-slot per planned count, carrying the wall facts', () => {
+    const slots = planSlots(d, { a: [{ colorId: 'o', counts: { '5': 2, none: 1 } }] }).filter((s) => !s.live);
+    expect(slots.map((s) => s.id).sort()).toEqual(['plan:a:o:5:0', 'plan:a:o:5:1', 'plan:a:o:none:0']);
+    expect(slots[0]).toMatchObject({ wallId: 'a', wallName: 'Comp Wall a', structure: 'Comp Wall', wallOrder: 1, colorId: 'o', stretch: null, pos: null, staffId: null, live: false });
+    expect(slots.find((s) => s.id === 'plan:a:o:none:0')!.grade).toBeNull();
+  });
+
+  it('keeps the live climbs of a wall that is not in the plan, and drops those of a planned wall', () => {
+    const slots = planSlots(d, { a: [{ colorId: 'o', counts: { '5': 1 } }] });
+    expect(slots.filter((s) => s.live).map((s) => s.id)).toEqual(['lb']);
+    expect(slots.find((s) => s.id === 'lb')).toMatchObject({ wallId: 'b', wallName: 'Comp Wall 15', structure: 'Comp Wall', live: true, grade: 3 });
+    expect(slots.some((s) => s.id === 'la')).toBe(false);
+  });
+
+  it('an empty plan is every wall as it is now', () => {
+    expect(planSlots(d, {}).map((s) => s.id).sort()).toEqual(['la', 'lb']);
+  });
+});
+
+describe('spread', () => {
+  it('adds the counts per grade across walls and colours', () => {
+    expect(
+      spread({
+        a: [{ colorId: 'o', counts: { '5': 2, '3': 1 } }, { colorId: 'g', counts: { '5': 1, none: 1 } }],
+        b: [{ colorId: 'o', counts: { '5': 1 } }],
+      }),
+    ).toEqual({ '5': 4, '3': 1, none: 1 });
+  });
+  it('is empty with no plan', () => expect(spread({})).toEqual({}));
+});
+
+describe('countsOf and toDistribution', () => {
+  it('counts a wall’s climbs by colour and grade, skipping stripped and unpainted ones', () => {
+    const counts = countsOf([climb('1', 'o', 5), climb('2', 'o', 5), climb('3', 'o', null), climb('4', 'g', 12), climb('5', 'g', 1, { stripped: true }), { ...climb('6', 'o', 2), colorId: null }]);
+    expect(counts).toEqual({ o: { '5': 2, none: 1 }, g: { '12': 1 } });
+  });
+  it('turns counts into a distribution without empty cells', () => {
+    expect(toDistribution({ o: { '5': 2, '3': 0 }, g: { '1': 0 } })).toEqual([{ colorId: 'o', counts: { '5': 2 } }]);
+  });
+});
+
+describe('lowerBlocked', () => {
+  const d = day([
+    wall({
+      id: 'a',
+      set: { id: 's', status: 'pending', climbs: [climb('1', 'o', 5, { setterIds: ['j'] }), climb('2', 'g', 4)] },
+    }),
+  ]);
+  it('names who took what when a plan lowers a taken slot', () => {
+    expect(lowerBlocked(d, { a: [{ colorId: 'g', counts: { '4': 1 } }] })).toEqual(['Jared already took an orange V5 on Comp Wall a.']);
+  });
+  it('treats a dropped wall as lowering every slot on it', () => {
+    expect(lowerBlocked(d, {})).toEqual(['Jared already took an orange V5 on Comp Wall a.']);
+  });
+  it('is quiet when only free slots go', () => {
+    expect(lowerBlocked(d, { a: [{ colorId: 'o', counts: { '5': 1 } }] })).toEqual([]);
+  });
+});

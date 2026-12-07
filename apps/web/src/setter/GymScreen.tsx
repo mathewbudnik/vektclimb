@@ -103,7 +103,7 @@ function SettingsSheet({ wall, gymDefault, onClose }: { wall: DueWall; gymDefaul
 
 function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue['day']> }) {
   return (
-    <Link to="/setter/$gym/assignment" params={{ gym: slug }} search={{ date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
+    <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">Today</p>
       <ul className="mt-2 flex flex-col gap-2">
         {today.walls.map((w) => (
@@ -158,6 +158,13 @@ export function GymScreen() {
       {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
       {due.isPending && <Note>Loading…</Note>}
       {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
+      {g.runByVekt && (
+        <div className="px-4 pt-4 lg:px-8">
+          <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={primary}>
+            Plan a day
+          </Link>
+        </div>
+      )}
       {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
       {due.data && (
         <ul className="mt-2">

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AssignmentSchema,
   SetterClimbSchema,
+  SetterDaySchema,
   SetterDueSchema,
   SetterGymSchema,
   SetterMeSchema,
@@ -10,17 +11,19 @@ import {
   type Assignment,
   type ClimbEdit,
   type SetterClimb,
+  type SetterDay,
   type SetterDue,
   type SetterGym,
   type SetterMe,
   type SetterWall,
 } from '@vekt/shared';
 
-/** An error the API answered with (`{error}`), e.g. `stale` when someone else saved first. */
+/** An error the API answered with (`{error}`), e.g. `stale` when someone else saved first; `holders` names who has a slot a save would lower. */
 export class SetterError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly holders: string[] = [],
   ) {
     super(code);
   }
@@ -33,14 +36,15 @@ export async function call<T = unknown>(method: string, path: string, body?: unk
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const json = (await res.json().catch(() => null)) as { error?: string } | null;
-  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`);
+  const json = (await res.json().catch(() => null)) as { error?: string; holders?: string[] } | null;
+  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, json?.holders);
   return json as T;
 }
 
 export const KEYS = {
   me: ['setter', 'me'] as const,
   gym: (slug: string) => ['setter', 'gym', slug] as const,
+  day: (slug: string, date: string) => ['setter', 'day', slug, date] as const,
   due: (slug: string) => ['setter', 'due', slug] as const,
   wall: (id: string, set?: string) => ['setter', 'wall', id, set ?? 'current'] as const,
   climb: (id: string) => ['setter', 'climb', id] as const,
@@ -69,6 +73,14 @@ export const useSetterGym = (slug: string) =>
 
 export const useSetterDue = (slug: string) =>
   useQuery({ queryKey: KEYS.due(slug), queryFn: async (): Promise<SetterDue> => SetterDueSchema.parse(await call('GET', `/gyms/${slug}/due`)), retry: false });
+
+export const useSetterDay = (slug: string, date: string) =>
+  useQuery({
+    queryKey: KEYS.day(slug, date),
+    queryFn: async (): Promise<SetterDay> => SetterDaySchema.parse(await call('GET', `/gyms/${slug}/day/${date}`)),
+    enabled: date !== '',
+    retry: false,
+  });
 
 export const useSetterWall = (id: string, set?: string) =>
   useQuery({
