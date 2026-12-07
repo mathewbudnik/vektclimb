@@ -100,6 +100,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
 
   const on: BoardActions = {
     claim: (w, n) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`), 'that stretch'),
+    assign: (w, n, staffId) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`, { staffId }), 'that stretch'),
     releaseStretch: (w, n) => {
       const held = w.set!.climbs.some((c) => !c.stripped && c.stretch === n && c.claimedBy !== null);
       if (held && !window.confirm('Release this stretch? Its slots go back to the pool.')) return Promise.resolve();

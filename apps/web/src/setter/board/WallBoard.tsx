@@ -14,6 +14,8 @@ import { SlotChip } from './SlotChip';
 
 export type BoardActions = {
   claim: (wall: DayWall, n: number) => Promise<unknown>;
+  /** A head setter gives an open stretch to a setter. */
+  assign: (wall: DayWall, n: number, staffId: string) => Promise<unknown>;
   releaseStretch: (wall: DayWall, n: number) => Promise<unknown>;
   /** Resolves to null when the slot was taken, else the refusal's code. */
   take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<string | null>;
@@ -82,6 +84,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
   const [pool, setPool] = useState<{ stretch: number; pos: number } | null>(null);
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState<number | null>(null);
   const colors = new Map(day.colors.map((c) => [c.id, c]));
   const live = wall.set?.status === 'current';
   const acting = wall.set?.climbs.find((c) => c.id === actionsFor && c.claimedBy === day.me) ?? null;
@@ -149,9 +152,16 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
                 )}
               </div>
               {s.staffId === null && (
-                <button type="button" className={pill} disabled={busy} onClick={() => void on.claim(wall, s.n)}>
-                  Claim
-                </button>
+                <div className="flex gap-2">
+                  <button type="button" className={`${pill} flex-1`} disabled={busy} onClick={() => void on.claim(wall, s.n)}>
+                    Claim
+                  </button>
+                  {admin && (
+                    <button type="button" className={pill} disabled={busy} onClick={() => setAssigning(s.n)}>
+                      Assign…
+                    </button>
+                  )}
+                </div>
               )}
               {canRelease && (
                 <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => void on.releaseStretch(wall, s.n)}>
@@ -187,6 +197,31 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
       )}
       {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groupWarnings(day.warnings).next, ...groupWarnings(day.warnings).hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
       {finishing && <EntrySheet slug={slug} climbId={finishing} onClose={() => setFinishing(null)} />}
+      {assigning !== null && (
+        <Sheet label="Assign a stretch" onClose={() => setAssigning(null)}>
+          <h2 className="text-[17px] font-semibold">
+            {wall.name}: stretch {assigning + 1}
+          </h2>
+          <p className="text-[15px] text-fg-muted">Who sets it?</p>
+          <ul className="flex flex-col divide-y divide-hair border-y border-hair">
+            {day.staff.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className="vekt-press flex min-h-12 w-full items-center text-left text-[15px] font-semibold disabled:opacity-40"
+                  disabled={busy}
+                  onClick={() => void on.assign(wall, assigning, p.id).finally(() => setAssigning(null))}
+                >
+                  {p.id === day.me ? `${p.name} (you)` : p.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={() => setAssigning(null)}>
+            Cancel
+          </button>
+        </Sheet>
+      )}
     </section>
   );
 }
