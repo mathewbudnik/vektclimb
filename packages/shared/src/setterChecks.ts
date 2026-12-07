@@ -147,9 +147,10 @@ export function checkDay(input: CheckInput): Warning[] {
     .map(({ w }) => w);
 }
 
-const warningKey = (w: Warning) => `${w.kind}|${[...w.slotIds].sort().join(',')}`;
+// The text is part of the key: one set of slots can carry two warnings of a kind (two shared tags, a repeated grade and colour).
+const warningKey = (w: Warning) => `${w.kind}|${[...w.slotIds].sort().join(',')}|${w.text}`;
 
-/** The warnings `after` has that `before` doesn't (same kind and same slot ids): what a pick would add. */
+/** The warnings `after` has that `before` doesn't (same kind, slot ids and text): what a pick would add. */
 export function newWarnings(before: Warning[], after: Warning[]): Warning[] {
   const seen = new Set(before.map(warningKey));
   return after.filter((w) => !seen.has(warningKey(w)));

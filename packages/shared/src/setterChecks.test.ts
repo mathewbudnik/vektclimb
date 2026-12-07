@@ -210,6 +210,16 @@ describe('ordering and newWarnings', () => {
     expect(newWarnings(before, after).map((x) => x.kind)).toEqual(['hand-repeat']);
     expect(newWarnings(before, before)).toEqual([]);
   });
+  it('sees a second style cluster on the same slots as new', () => {
+    const v7 = (tags: string[], wallId: string, colorId: string) => slot({ grade: 7, tags, wallId, colorId, stretch: null, pos: null, staffId: null });
+    const a = v7(['holds-crimp', 'movement-dyno'], 'w13', 'orange');
+    const b = v7(['holds-crimp', 'movement-dyno'], 'g19', 'red');
+    const c = v7(['holds-crimp'], 'w15', 'blue');
+    const before = checkDay(input([a, b, c]));
+    const after = checkDay(input([a, b, { ...c, tags: ['holds-crimp', 'movement-dyno'] }])); // same three slots, a second shared tag
+    expect(before.map((w) => w.text)).toEqual(['Three V7s share holds-crimp (Comp Wall 13, Geo 19 and Comp Wall 15)']);
+    expect(newWarnings(before, after).map((w) => w.text)).toEqual(['Three V7s share movement-dyno (Comp Wall 13, Geo 19 and Comp Wall 15)']);
+  });
   it('limits are the spec values', () => {
     expect(CHECK_LIMITS).toEqual({ clusterSize: 3, remainderMinSlots: 2, remainderMinSpan: 3 });
   });
