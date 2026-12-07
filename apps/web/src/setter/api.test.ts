@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SetterDay } from '@vekt/shared';
 import { KEYS, readDay } from './api';
 
-const day = (rev: string) => ({ date: '2026-12-07', rev, me: 'a', walls: [], colors: [], clashes: [], staff: [], names: {}, warnings: [] }) as SetterDay;
+const day = (rev: string) => ({ date: '2026-12-07', rev, me: 'a', targets: null, walls: [], colors: [], clashes: [], staff: [], names: {}, warnings: [] }) as SetterDay;
 
 afterEach(() => vi.unstubAllGlobals());
 

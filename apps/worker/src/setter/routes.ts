@@ -11,6 +11,7 @@ import { gymRoutes } from './gym';
 import { setRoutes } from './sets';
 import { staffRoutes } from './staff';
 import { stripRoutes } from './strip';
+import { targetRoutes } from './targets';
 import { wallRoutes } from './wall';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
@@ -26,3 +27,4 @@ setterRoutes.route('/', assignmentRoutes);
 setterRoutes.route('/', dueRoutes);
 setterRoutes.route('/', dayRoutes);
 setterRoutes.route('/', claimRoutes);
+setterRoutes.route('/', targetRoutes);

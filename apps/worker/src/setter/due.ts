@@ -4,6 +4,7 @@ import { WallSettingsSchema, type SetterDue, type WallSettings } from '@vekt/sha
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff } from './access';
 import { localDay } from './assignment';
+import { readTargets } from './targets';
 import { wallOf } from './wall';
 
 export const dueRoutes = new Hono<{ Bindings: Env }>();
@@ -31,10 +32,10 @@ const VEKT_WALLS = `
   LEFT JOIN setter_walls sw ON sw.wall_id = w.id
   WHERE w.gym_id = ? ORDER BY w.display_order`;
 
-/** A wall's own settings; rotation null means "use the gym's". */
+/** A wall's own settings; rotation null means "use the gym's", gradeTargets null means no spread of its own. */
 export async function wallSettings(db: D1Database, wallId: string): Promise<WallSettings> {
-  const r = await db.prepare('SELECT rotation_weeks, stretch_size FROM setter_walls WHERE wall_id = ?').bind(wallId).first<{ rotation_weeks: number | null; stretch_size: number }>();
-  return { rotationWeeks: r?.rotation_weeks ?? null, stretchSize: r?.stretch_size ?? DEFAULT_STRETCH };
+  const r = await db.prepare('SELECT rotation_weeks, stretch_size, grade_targets_json FROM setter_walls WHERE wall_id = ?').bind(wallId).first<{ rotation_weeks: number | null; stretch_size: number; grade_targets_json: string | null }>();
+  return { rotationWeeks: r?.rotation_weeks ?? null, stretchSize: r?.stretch_size ?? DEFAULT_STRETCH, gradeTargets: readTargets(r?.grade_targets_json) };
 }
 
 /** Whole calendar days from one local day ("2026-12-06") to another. */
@@ -115,10 +116,11 @@ dueRoutes.put('/walls/:id/settings', async (c) => {
   const s = await body(c, WallSettingsSchema);
   await c.env.DB
     .prepare(
-      `INSERT INTO setter_walls (wall_id, rotation_weeks, stretch_size) VALUES (?, ?, ?)
-       ON CONFLICT(wall_id) DO UPDATE SET rotation_weeks = excluded.rotation_weeks, stretch_size = excluded.stretch_size`,
+      `INSERT INTO setter_walls (wall_id, rotation_weeks, stretch_size, grade_targets_json) VALUES (?, ?, ?, ?)
+       ON CONFLICT(wall_id) DO UPDATE SET rotation_weeks = excluded.rotation_weeks, stretch_size = excluded.stretch_size,
+         grade_targets_json = CASE WHEN ? = 1 THEN excluded.grade_targets_json ELSE setter_walls.grade_targets_json END`,
     )
-    .bind(wall.id, s.rotationWeeks, s.stretchSize)
+    .bind(wall.id, s.rotationWeeks, s.stretchSize, s.gradeTargets ? JSON.stringify(s.gradeTargets) : null, s.gradeTargets === undefined ? 0 : 1)
     .run();
   return c.json(s);
 });

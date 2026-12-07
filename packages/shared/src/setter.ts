@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { PartSchema } from './api';
 import { DNA_SKILLS } from './dna';
+import { GradeTargetsSchema } from './setterTargets';
 
 const Pt = z.tuple([z.number(), z.number()]);
 
@@ -195,6 +196,7 @@ export type Assignment = z.infer<typeof AssignmentSchema>;
 export const WallSettingsSchema = z.object({
   rotationWeeks: z.number().int().min(0).max(520).nullable(),
   stretchSize: z.number().int().min(1).max(12),
+  gradeTargets: GradeTargetsSchema.nullable().optional(), // absent leaves the wall's targets as they are; null clears them
 });
 export type WallSettings = z.infer<typeof WallSettingsSchema>;
 
@@ -241,6 +243,7 @@ export const SetterDaySchema = z.object({
   date: z.string(), // YYYY-MM-DD in the gym's zone
   rev: z.string(), // changes whenever a claim, take, release, move, style change or delete touches the day
   me: z.string(), // the caller's staff id
+  targets: GradeTargetsSchema.nullable(), // the gym's target grade spread; null when none is set
   walls: z.array(
     z.object({
       id: z.string(),
@@ -248,6 +251,7 @@ export const SetterDaySchema = z.object({
       structure: z.string(),
       wallOrder: z.number(),
       stretchSize: z.number(),
+      targets: GradeTargetsSchema.nullable(), // this wall's own target spread; null when it follows the gym's
       stretches: z.array(z.object({ n: z.number(), staffId: z.string().nullable() })), // ceil(slots / stretchSize) of them; staffId null when open
       set: z.object({ id: z.string(), status: z.enum(['pending', 'current']), climbs: z.array(SetterClimbSchema) }).nullable(), // this date's set
       otherPending: z.object({ setDate: z.number(), climbs: z.array(SetterClimbSchema) }).nullable(), // a pending set on another date: saving moves it to this day

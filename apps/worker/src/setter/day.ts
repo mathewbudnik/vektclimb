@@ -10,6 +10,7 @@ import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { wallSettings } from './due';
 import { checkColors, climbInserts, climbsOf, requireVektRun } from './sets';
 import { listStaff } from './staff';
+import { gymTargets, targetsStamp } from './targets';
 
 export const dayRoutes = new Hono<{ Bindings: Env }>();
 
@@ -58,11 +59,13 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     .bind(gym.id)
     .all<StretchRow>();
   const [colors, clashes, staff] = await Promise.all([listColors(db, gym.id), listClashes(db, gym.id), listStaff(db, gym.id)]);
-  const stretchSizes = await Promise.all(walls.map(async (w) => (await wallSettings(db, w.id)).stretchSize));
+  const wallSets = await Promise.all(walls.map((w) => wallSettings(db, w.id)));
+  const stretchSizes = wallSets.map((s) => s.stretchSize);
+  const targets = await gymTargets(db, gym.id);
 
   const onDate = (s: SetRow) => localDay(s.set_date, gym.timezone) === date;
   // rev is built from separate fields so two different boards can't share one: climb count, sum of versions (every write bumps
-  // one), newest climb write, stretch count, sum of stretch claim times.
+  // one), newest climb write, stretch count, sum of stretch claim times, a stamp of the gym's and walls' targets.
   let climbCount = 0;
   let versions = 0;
   let newest = 0;
@@ -98,6 +101,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       structure: structure.name,
       wallOrder: structure.order,
       stretchSize: stretchSizes[i]!,
+      targets: wallSets[i]!.gradeTargets ?? null,
       stretches: Array.from({ length: shown }, (_, n) => ({ n, staffId: holderOf.get(n) ?? null })),
       set: set ? { id: set.id, status: set.status, climbs: setClimbs.map(toClimb) } : null,
       otherPending: other ? { setDate: other.set_date, climbs: climbs.filter((c) => c.set_id === other.id && c.stripped_at == null).map(toClimb) } : null,
@@ -114,7 +118,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes].join('-'), me, walls: day, colors, clashes, staff, names, warnings: [] };
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, targetsStamp([targets, ...wallSets.map((s) => s.gradeTargets ?? null)])].join('-'), me, targets, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),

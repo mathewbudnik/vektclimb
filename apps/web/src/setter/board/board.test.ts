@@ -13,11 +13,11 @@ const held = (id: string, colorId: string, grade: number | null, by: string, str
   climb(id, colorId, grade, { claimedBy: by, stretch, pos, setterIds: [by], ...over });
 
 const wall = (over: Partial<DayWall> & Pick<DayWall, 'id'>): DayWall => ({
-  name: `Comp Wall ${over.id}`, structure: 'Comp Wall', wallOrder: 1, stretchSize: 4, stretches: [], set: null, otherPending: null, live: [], ...over,
+  name: `Comp Wall ${over.id}`, structure: 'Comp Wall', wallOrder: 1, stretchSize: 4, targets: null, stretches: [], set: null, otherPending: null, live: [], ...over,
 });
 const pending = (climbs: SetterClimb[]): DayWall['set'] => ({ id: 's', status: 'pending', climbs });
 const day = (walls: DayWall[], over: Partial<SetterDay> = {}): SetterDay => ({
-  date: '2026-12-10', rev: '0', me: 'me', walls,
+  date: '2026-12-10', rev: '0', me: 'me', targets: null, walls,
   colors: [colour('r', 'Red', 'warm'), colour('g', 'Green', 'cool'), colour('k', 'Black', 'neutral')],
   clashes: [['r', 'g']],
   staff: [

@@ -1,0 +1,60 @@
+// Target grade spread: the gym's, and a wall's own override (that one is written through the wall's settings in due.ts).
+import { Hono } from 'hono';
+import { GradeTargetsSchema, type GradeTargets } from '@vekt/shared';
+import { z } from 'zod';
+import type { Env } from '../index';
+import { body, gymOf, requireStaff } from './access';
+
+export const targetRoutes = new Hono<{ Bindings: Env }>();
+
+/** Stored targets back as an object; a value that is missing, not JSON or not a valid spread reads as none. */
+export function readTargets(json: string | null | undefined): GradeTargets | null {
+  if (!json) return null;
+  try {
+    const r = GradeTargetsSchema.safeParse(JSON.parse(json));
+    return r.success ? r.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function gymTargets(db: D1Database, gymId: string): Promise<GradeTargets | null> {
+  const r = await db.prepare('SELECT grade_targets_json FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ grade_targets_json: string | null }>();
+  return readTargets(r?.grade_targets_json);
+}
+
+/** A short number that changes when the targets do, for the day's rev. */
+export function targetsStamp(targets: (GradeTargets | null)[]): string {
+  const text = JSON.stringify(targets);
+  let sum = 0;
+  for (let i = 0; i < text.length; i++) sum = (sum + text.charCodeAt(i) * (i + 1)) % 1_000_000_007;
+  return `${text.length}.${sum}`;
+}
+
+targetRoutes.get('/gyms/:slug/targets', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const gym = await gymOf(c, c.req.param('slug'));
+  await requireStaff(c, gym.id);
+  const { results } = await c.env.DB
+    .prepare(
+      `SELECT w.id, w.name, sw.grade_targets_json, sw.rotation_weeks, sw.stretch_size
+       FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ? ORDER BY w.display_order, w.name`,
+    )
+    .bind(gym.id)
+    .all<{ id: string; name: string; grade_targets_json: string | null; rotation_weeks: number | null; stretch_size: number | null }>();
+  return c.json({
+    gym: await gymTargets(c.env.DB, gym.id),
+    walls: results.map((w) => ({ id: w.id, name: w.name, targets: readTargets(w.grade_targets_json), rotationWeeks: w.rotation_weeks, stretchSize: w.stretch_size ?? 4 })),
+  });
+});
+
+targetRoutes.put('/gyms/:slug/targets', async (c) => {
+  const gym = await gymOf(c, c.req.param('slug'));
+  await requireStaff(c, gym.id, 'admin');
+  const { targets } = await body(c, z.object({ targets: GradeTargetsSchema.nullable() }));
+  await c.env.DB
+    .prepare(`INSERT INTO setter_gyms (gym_id, grade_targets_json) VALUES (?, ?) ON CONFLICT (gym_id) DO UPDATE SET grade_targets_json = excluded.grade_targets_json`)
+    .bind(gym.id, targets ? JSON.stringify(targets) : null)
+    .run();
+  return c.json({ targets });
+});

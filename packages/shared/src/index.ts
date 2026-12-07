@@ -15,3 +15,4 @@ export * from './styles';
 export * from './tags';
 export * from './wallNames';
 export * from './setterChecks';
+export * from './setterTargets';
