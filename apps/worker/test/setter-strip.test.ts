@@ -1,0 +1,84 @@
+// Strip, delete and the Assignment page.
+import { beforeEach, describe, expect, it } from 'vitest';
+import { NOW } from './sets-fixture';
+import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+
+let f: SetterFixture;
+let cookie: string;
+
+beforeEach(async () => {
+  f = setterFixture();
+  cookie = (await owner(f)).cookie;
+  f.db.exec(`update walls set polyline_json = '[[0,0],[100,0]]', label_at_json = '[50,0]' where id = 'w1'`);
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW})`);
+  f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, style_tags_json, is_feature) values
+    ('c1', 's1', 'p1', 0, 10, 0, 'V4', 4, '#7f0f7e', '#7f0f7e', '["holds-crimp"]', 0),
+    ('c2', 's1', 'p2', 1, 30, 0, 'V2', 2, '#389867', '#389867', '[]', 0),
+    ('c3', 's1', 'p3', 2, 50, 0, 'V6', 6, '#7f0f7e', '#7f0f7e', '[]', 0)`);
+  await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+});
+
+const wall = async () => (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json();
+const mapGrades = async () =>
+  ((await (await f.call('GET', '/api/gyms/sst')).json()).climbs as { wallId: string; grade: string }[]).filter((c) => c.wallId === 'w1').map((c) => c.grade);
+const colorId = (hex: string) => (f.db.prepare('select id from setter_colors where hex = ?').get(hex) as { id: string }).id;
+
+describe('strip', () => {
+  it('strips one colour and leaves the rest on the map', async () => {
+    const w = await wall();
+    const res = await f.call('POST', '/api/setter/climbs/strip', { setId: w.current.id, colorIds: [colorId('#7f0f7e')] }, cookie);
+    expect(await res.json()).toEqual({ stripped: 2, wallStripped: false });
+    expect(await mapGrades()).toEqual(['V2']);
+    const after = await wall();
+    expect(after.current.climbs.filter((c: { stripped: boolean }) => c.stripped)).toHaveLength(2);
+  });
+
+  it('strips by tag', async () => {
+    const w = await wall();
+    await f.call('POST', '/api/setter/climbs/strip', { setId: w.current.id, tags: ['holds-crimp'] }, cookie);
+    expect(await mapGrades()).toEqual(['V2', 'V6']);
+  });
+
+  it('stripping the last climbs ends the set and the wall shows bare', async () => {
+    const w = await wall();
+    const ids = w.current.climbs.map((c: { id: string }) => c.id);
+    const res = await f.call('POST', '/api/setter/climbs/strip', { ids }, cookie);
+    expect(await res.json()).toEqual({ stripped: 3, wallStripped: true });
+    expect(await mapGrades()).toEqual([]);
+    expect(f.db.prepare("select status from sets where id = 's1'").get()).toEqual({ status: 'archived' });
+    const after = await wall();
+    expect(after.current).toBeNull();
+    expect(after.past).toHaveLength(1);
+  });
+
+  it('refuses another gym’s setter', async () => {
+    f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values ('m', 'memorial', 'Memorial', 'America/Chicago', 0, 0, '{}', '{}')`);
+    const s = await f.signIn('other');
+    f.addStaff(s.email, 'admin', 'm');
+    const w = await wall();
+    expect((await f.call('POST', '/api/setter/climbs/strip', { ids: [w.current.climbs[0].id] }, s.cookie)).status).toBe(403);
+  });
+});
+
+describe('delete', () => {
+  it('removes the climb from the set and the map', async () => {
+    const w = await wall();
+    const res = await f.call('DELETE', `/api/setter/climbs/${w.current.climbs[0].id}`, undefined, cookie);
+    expect(res.status).toBe(200);
+    expect(await mapGrades()).toEqual(['V2', 'V6']);
+    expect((await wall()).current.climbs).toHaveLength(2);
+  });
+});
+
+describe('assignment', () => {
+  it('lists the sets on a day with their climbs', async () => {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(NOW));
+    const dates = await (await f.call('GET', '/api/setter/gyms/sst/set-dates', undefined, cookie)).json();
+    expect(dates).toEqual([day]);
+    const a = await (await f.call('GET', `/api/setter/gyms/sst/assignment?date=${day}`, undefined, cookie)).json();
+    expect(a.date).toBe(day);
+    expect(a.sets).toHaveLength(1);
+    expect(a.sets[0].wall).toEqual({ id: 'w1', name: 'The Arch' });
+    expect(a.sets[0].set.climbs).toHaveLength(3);
+  });
+});

@@ -79,7 +79,8 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
         .bind(id, gymId, s.wall_id, s.name, s.started_at, s.id, by, at, s.started_at),
     );
   }
-  for (const climb of climbs) {
+  // created_at steps by one per climb so the setter lists keep the wall's order (they sort by created_at).
+  for (const [i, climb] of climbs.entries()) {
     stmts.push(
       db
         .prepare(
@@ -88,7 +89,7 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
         )
         .bind(
           crypto.randomUUID(), setterSetOf.get(climb.set_id)!, climb.wall_id, colorIds.get(pairKey(climb.hold_color, climb.hold_color2))!,
-          climb.grade_numeric, climb.style_tags_json, climb.pin_x, climb.pin_y, climb.set_at, climb.id, at, at,
+          climb.grade_numeric, climb.style_tags_json, climb.pin_x, climb.pin_y, climb.set_at, climb.id, at + i, at,
         ),
     );
   }
