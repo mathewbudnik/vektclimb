@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, Warning } from '@vekt/shared';
-import { dottedSlots, groupWarnings, handsOf, placed, poolOf, slotsOf, warningCount, wouldWarn } from './board';
+import { dottedSlots, groupWarnings, handsOf, placed, poolOf, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
 
 type DayWall = SetterDay['walls'][number];
 
@@ -118,6 +118,20 @@ describe('wouldWarn', () => {
     expect(got).toHaveLength(1);
     expect(got[0]).toMatchObject({ kind: 'clash-neighbour', staffIds: ['me'], text: 'Your red V4 is next to your green V3: hard to tell apart' });
   });
+  it('placed with a style, says when it makes a third V5 sharing that style; the same pick without a style or with another style does not', () => {
+    const d = day([
+      wall({
+        id: 'a',
+        stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }],
+        set: pending([held('c1', 'r', 5, 'z', 0, 0, { tags: ['holds-crimp'] }), held('c2', 'g', 5, 'z', 0, 2, { tags: ['holds-crimp'] }), climb('k5', 'k', 5)]),
+      }),
+    ]);
+    const crimp = wouldWarn(d, 'k5', 1, 0, 'holds-crimp').filter((x) => x.kind === 'style-cluster');
+    expect(crimp).toHaveLength(1);
+    expect(crimp[0]!.slotIds.sort()).toEqual(['c1', 'c2', 'k5']);
+    expect(wouldWarn(d, 'k5', 1, 0).filter((x) => x.kind === 'style-cluster')).toEqual([]);
+    expect(styleWarnings(d, 'k5', 1, 0, ['holds-crimp', 'holds-sloper'])).toEqual({ 'holds-crimp': crimp[0]!.text });
+  });
   it('is empty for an unknown or already placed climb', () => {
     const d = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([held('p', 'g', 3, 'me', 0, 0)]) })]);
     expect(wouldWarn(d, 'nope', 0, 1)).toEqual([]);
@@ -136,9 +150,9 @@ describe('groupWarnings', () => {
   });
   it('counts only the first two groups, then the rest "across the set"', () => {
     expect(warningCount(groupWarnings(all))).toBe('5 warnings · 3 across the set');
-    expect(warningCount(groupWarnings([w('duplicate', 'a')]))).toBe('0 warnings · 1 across the set');
+    expect(warningCount(groupWarnings([w('duplicate', 'a')]))).toBe('1 across the set');
     expect(warningCount(groupWarnings([w('hand-repeat', 'a')]))).toBe('1 warning');
-    expect(warningCount(groupWarnings([]))).toBe('0 warnings');
+    expect(warningCount(groupWarnings([]))).toBe('');
   });
   it('dots only slots of neighbour and hand warnings', () => {
     expect([...dottedSlots(groupWarnings(all))].sort()).toEqual(['c', 'd', 'f', 'g', 'h', 'i', 'j', 'k']);

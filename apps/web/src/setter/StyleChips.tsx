@@ -14,9 +14,11 @@ type Props = {
   groups?: TagGroup[];
   single?: boolean;
   disabled?: boolean;
+  /** A warning per tag that choosing it would add (the pool sheet): the chip gets a "!" and the warning a line under its group. */
+  warnings?: Record<string, string>;
 };
 
-export function StyleChips({ value, onChange, groups = ALL, single = false, disabled = false }: Props) {
+export function StyleChips({ value, onChange, groups = ALL, single = false, disabled = false, warnings = {} }: Props) {
   const tap = (tag: string) => onChange(single ? [tag] : value.includes(tag) ? value.filter((t) => t !== tag) : [...value, tag]);
   return (
     <div className="flex flex-col gap-3">
@@ -29,14 +31,22 @@ export function StyleChips({ value, onChange, groups = ALL, single = false, disa
                 key={t}
                 type="button"
                 aria-pressed={value.includes(t)}
+                aria-describedby={warnings[t] ? `style-warning-${t}` : undefined}
                 disabled={disabled}
                 onClick={() => tap(t)}
-                className="vekt-press min-h-11 rounded-full border border-hair-strong px-4 text-[15px] font-semibold capitalize disabled:opacity-50 aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg"
+                className="vekt-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hair-strong px-4 text-[15px] font-semibold capitalize disabled:opacity-50 aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg"
               >
+                {warnings[t] && <span className="text-ink-vermilion-text" aria-hidden="true">!</span>}
                 {tagLabel(t)}
               </button>
             ))}
           </div>
+          {DNA_SKILLS[g].filter((t) => warnings[t]).map((t) => (
+            <p key={t} id={`style-warning-${t}`} className="truncate text-[13px] text-ink-vermilion-text">
+              <span aria-hidden="true">! </span>
+              <span className="capitalize">{tagLabel(t)}</span>: {warnings[t]}
+            </p>
+          ))}
         </fieldset>
       ))}
     </div>

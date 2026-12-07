@@ -53,10 +53,10 @@ export function groupWarnings(warnings: Warning[]): WarningGroups {
   };
 }
 
-/** The header's count: neighbour and hand warnings, then " · {m} across the set" when there are any. */
+/** The header's count: "{n} warnings" for neighbour and hand warnings, then "{m} across the set"; either part only when it has any, nothing when neither does. */
 export function warningCount(g: WarningGroups): string {
   const n = g.next.length + g.hands.length;
-  return `${n} ${n === 1 ? 'warning' : 'warnings'}${g.across.length ? ` · ${g.across.length} across the set` : ''}`;
+  return [n > 0 && `${n} ${n === 1 ? 'warning' : 'warnings'}`, g.across.length > 0 && `${g.across.length} across the set`].filter(Boolean).join(' · ');
 }
 
 /** Slots a chip marks with a dot: only where a slot sits is the problem (neighbours and hands). */
@@ -88,11 +88,21 @@ export function handsOf(day: SetterDay): Hand[] {
   }));
 }
 
-/** The warnings the caller would add by taking this slot into (stretch, pos): the day checked with it placed, minus what it already has. */
-export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos: number): Warning[] {
+/** The warnings the caller would add by taking this slot into (stretch, pos), with `tag` as its style if given: the day checked with it placed, minus what it already has. */
+export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos: number, tag: string | null = null): Warning[] {
   const slots = slotsOf(day);
   const slot = slots.find((s) => s.id === climbId);
   if (!slot || slot.staffId !== null) return [];
-  const after = slots.map((s) => (s.id === climbId ? { ...s, staffId: day.me, stretch, pos } : s));
+  const after = slots.map((s) => (s.id === climbId ? { ...s, staffId: day.me, stretch, pos, tags: tag ? [tag] : s.tags } : s));
   return newWarnings(checkDay(checkInput(day, slots)), checkDay(checkInput(day, after)));
+}
+
+/** For each of `tags`, the style-cluster warning taking the slot with that style would add; tags that add none are left out. */
+export function styleWarnings(day: SetterDay, climbId: string, stretch: number, pos: number, tags: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const tag of tags) {
+    const cluster = wouldWarn(day, climbId, stretch, pos, tag).find((w) => w.kind === 'style-cluster');
+    if (cluster) out[tag] = cluster.text;
+  }
+  return out;
 }

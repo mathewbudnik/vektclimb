@@ -1,13 +1,13 @@
 // The pool as a sheet: the wall's unclaimed slots by grade, each marked with what taking it would warn about. Tap a slot,
 // then one style chip (or "Place without a style") and it is placed.
 import { useMemo, useState } from 'react';
-import type { SetterDay } from '@vekt/shared';
+import { DNA_SKILLS, type SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
 import { Sheet } from '../Sheet';
 import { Swatch } from '../Swatch';
 import { StyleChips } from '../StyleChips';
-import { poolOf, wouldWarn, type DayWall } from './board';
+import { poolOf, styleWarnings, wouldWarn, type DayWall } from './board';
 
 type Props = {
   day: SetterDay;
@@ -32,6 +32,10 @@ export function PoolSheet({ day, wall, stretch, pos, busy, onTake, onClose }: Pr
   };
   const warnings = useMemo(() => new Map(openedWith.map((id) => [id, wouldWarn(day, id, stretch, pos)])), [day, openedWith, stretch, pos]);
   const picked = pickedId ? (every.get(pickedId) ?? null) : null;
+  const styleNotes = useMemo(
+    () => (pickedId ? styleWarnings(day, pickedId, stretch, pos, [...DNA_SKILLS.holds, ...DNA_SKILLS.movement]) : {}),
+    [day, pickedId, stretch, pos],
+  );
 
   if (picked) {
     const gone = !free(picked.id);
@@ -42,7 +46,7 @@ export function PoolSheet({ day, wall, stretch, pos, busy, onTake, onClose }: Pr
           {colors.get(picked.colorId ?? '')?.name} {gradeLabel(picked.grade)}
         </h2>
         {gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
-        <StyleChips groups={['holds', 'movement']} single value={[]} disabled={busy || gone} onChange={([t]) => onTake(picked.id, t ?? null)} />
+        <StyleChips groups={['holds', 'movement']} single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
         <button type="button" className={pill} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
           Place without a style
         </button>

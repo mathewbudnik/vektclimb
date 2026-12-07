@@ -13,12 +13,13 @@ import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 
 export type BoardActions = {
-  claim: (wall: DayWall, n: number) => Promise<void>;
-  releaseStretch: (wall: DayWall, n: number) => Promise<void>;
-  take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<void>;
-  move: (climb: SetterClimb, pos: number) => Promise<void>;
-  setStyle: (climb: SetterClimb, tag: string | null) => Promise<void>;
-  releaseSlot: (climb: SetterClimb) => Promise<void>;
+  claim: (wall: DayWall, n: number) => Promise<unknown>;
+  releaseStretch: (wall: DayWall, n: number) => Promise<unknown>;
+  /** Resolves to null when the slot was taken, else the refusal's code. */
+  take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<string | null>;
+  move: (climb: SetterClimb, pos: number) => Promise<unknown>;
+  setStyle: (climb: SetterClimb, tag: string | null) => Promise<unknown>;
+  releaseSlot: (climb: SetterClimb) => Promise<unknown>;
 };
 
 type Props = {
@@ -39,7 +40,7 @@ const card = 'flex w-48 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2
 function SlotActions({ climb, wall, color, warnings, busy, on, onFinish, onClose }: { climb: SetterClimb; wall: DayWall; color: string; warnings: string[]; busy: boolean; on: BoardActions; onFinish: () => void; onClose: () => void }) {
   const [styling, setStyling] = useState(false);
   const pos = climb.pos ?? 0;
-  const done = (run: Promise<void>) => void run.finally(onClose);
+  const done = (run: Promise<unknown>) => void run.finally(onClose);
   const item = 'min-h-11 w-full justify-start';
   if (styling) {
     return (
@@ -179,7 +180,8 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           onClose={() => setPool(null)}
           onTake={(id, tag) => {
             const climb = left.find((c) => c.id === id);
-            if (climb) void on.take(wall, climb, pool.stretch, pool.pos, tag).finally(() => setPool(null));
+            // Lost to someone else: the sheet stays open and says who took it.
+            if (climb) void on.take(wall, climb, pool.stretch, pool.pos, tag).then((code) => code !== 'taken' && setPool(null));
           }}
         />
       )}

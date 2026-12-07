@@ -3,7 +3,7 @@
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
 import { KEYS, SetterError, call, useSetterDay, useSetterGym } from './api';
 import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
@@ -58,27 +58,39 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
 function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The last refusal, shown in a bar at the bottom edge until the next action goes through or 6 s pass.
+  const [error, setError] = useState<{ text: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(t);
+  }, [error]);
   const [highlighted, setHighlighted] = useState<string[]>([]);
   const colorName = new Map(day.colors.map((c) => [c.id, c.name.toLowerCase()]));
   const key = KEYS.day(slug, day.date);
 
-  const run = async (request: () => Promise<unknown>, took: string) => {
+  /** Sends one board action; null when it went through, else the refusal's code ('' when the request itself failed). */
+  const run = async (request: () => Promise<unknown>, took: string): Promise<string | null> => {
     setBusy(true);
-    setError(null);
     try {
       await qc.cancelQueries({ queryKey: key }); // a poll already out would land after this and put the old day back
       const fresh = SetterDaySchema.parse(await request());
       await qc.cancelQueries({ queryKey: key }); // and so would one that started while the request was out
       qc.setQueryData(key, fresh);
+      setError(null);
+      return null;
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
-      if (code === 'taken') setError(`${(e as SetterError).holder ?? 'Someone'} took ${took} a moment ago.`);
-      else if (code === 'not_your_stretch') setError('That stretch isn’t yours.');
-      else if (code === 'not_yours') setError('That climb isn’t yours.');
-      else if (code === 'not_pending') setError('That wall is already live.');
-      else if (code !== 'place_full' && code !== 'use_move') setError('That didn’t go through. Try again.');
+      const say = (text: string) => setError({ text, at: Date.now() });
+      if (code === 'taken') say(`${(e as SetterError).holder ?? 'Someone'} took ${took} a moment ago.`);
+      else if (code === 'place_full') say('That place just filled. Pick another.');
+      else if (code === 'climb_not_found') say('That climb was taken off the plan.');
+      else if (code === 'not_pending') say('That wall is already live.');
+      else if (code === 'not_your_stretch') say('That stretch isn’t yours.');
+      else if (code === 'not_yours') say('That climb isn’t yours.');
+      else if (code !== 'use_move') say('That didn’t go through. Try again.');
       if (e instanceof SetterError) await qc.invalidateQueries({ queryKey: key }); // someone changed it first: show how it stands
+      return code;
     } finally {
       setBusy(false);
     }
@@ -114,9 +126,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
         <header className="flex flex-col gap-2 border-b border-hair px-4 py-3 lg:px-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[17px] font-semibold">{longDay(day.date)} · {structures.join(', ')}</h2>
-            <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>
-              {day.warnings.length === 0 ? 'No warnings' : warningCount(groups)}
-            </span>
+            <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
           </div>
           <div className="flex items-end justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -126,7 +136,6 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             <span className="text-[15px] tabular-nums text-fg-muted">pool {poolLeft} left</span>
           </div>
         </header>
-        {error && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
         <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
           {walls.map((w) => (
             <WallBoard key={w.id} day={day} wall={w} slug={slug} admin={admin} busy={busy} highlighted={lit} warned={warned} on={on} />
@@ -148,6 +157,13 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       <aside className="border-t border-hair lg:sticky lg:top-0 lg:self-start lg:border-t-0 lg:pt-3">
         <Hands hands={handsOf(day)} me={day.me} />
       </aside>
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:left-[240px] lg:px-8" aria-live="assertive">
+        {error && (
+          <p key={error.at} className="pointer-events-auto mx-auto max-w-md rounded-xl bg-fg px-4 py-3 text-[15px] font-semibold text-bg shadow-lg" role="alert">
+            {error.text}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
