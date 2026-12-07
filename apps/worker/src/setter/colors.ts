@@ -38,8 +38,9 @@ colorRoutes.put('/gyms/:slug/colors/:id', async (c) => {
   await requireStaff(c, gym.id, 'admin');
   const b = await body(c, ColorBodySchema);
   const res = await c.env.DB
-    .prepare('UPDATE setter_colors SET name = ?, hex = ?, hex2 = ?, grade_start = ?, grade_end = ?, sort = ?, family = ? WHERE id = ? AND gym_id = ?')
-    .bind(b.name, b.hex.toLowerCase(), b.hex2?.toLowerCase() ?? null, b.gradeStart, b.gradeEnd, b.sort, b.family ?? familyOfName(b.name), c.req.param('id'), gym.id)
+    // family left out keeps the stored one (a rename doesn't move a colour the head setter placed by hand)
+    .prepare('UPDATE setter_colors SET name = ?, hex = ?, hex2 = ?, grade_start = ?, grade_end = ?, sort = ?, family = coalesce(?, family) WHERE id = ? AND gym_id = ?')
+    .bind(b.name, b.hex.toLowerCase(), b.hex2?.toLowerCase() ?? null, b.gradeStart, b.gradeEnd, b.sort, b.family ?? null, c.req.param('id'), gym.id)
     .run();
   if (res.meta.changes === 0) return fail(c, 404, 'color_not_found');
   return c.json(await listColors(c.env.DB, gym.id));

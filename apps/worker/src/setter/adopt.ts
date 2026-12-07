@@ -74,7 +74,7 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
         `INSERT OR IGNORE INTO setter_color_clashes (gym_id, color_a, color_b, reason)
          SELECT r.gym_id, CASE WHEN r.id < g.id THEN r.id ELSE g.id END, CASE WHEN r.id < g.id THEN g.id ELSE r.id END, 'red-green'
          FROM setter_colors r JOIN setter_colors g ON g.gym_id = r.gym_id
-         WHERE r.gym_id = ? AND lower(r.name) LIKE '%red%' AND lower(g.name) LIKE '%green%' AND r.retired_at IS NULL AND g.retired_at IS NULL`,
+         WHERE r.gym_id = ? AND r.id <> g.id AND lower(r.name) LIKE '%red%' AND lower(g.name) LIKE '%green%' AND r.retired_at IS NULL AND g.retired_at IS NULL`,
       )
       .bind(gymId),
   );

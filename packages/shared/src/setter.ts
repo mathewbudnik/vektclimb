@@ -58,7 +58,7 @@ export const ColorBodySchema = z.object({
   gradeStart: Grade.default(null),
   gradeEnd: Grade.default(null),
   sort: z.number().int().default(0),
-  /** Left out, the route picks it from the name. */
+  /** Left out: a new colour takes it from the name, an edit keeps the stored one. */
   family: ColorFamilySchema.optional(),
 });
 

@@ -1,4 +1,7 @@
 // Colour families and the hard-to-tell-apart pairs.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DAY, NOW, addMemorial } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
@@ -34,6 +37,20 @@ describe('adopting a gym', () => {
   });
 });
 
+describe('the red/green seed', () => {
+  it('never pairs a colour named both red and green with itself, on adoption or in migration 0037', async () => {
+    const both = await add('Red Green', '#884400');
+    expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie)).status).toBe(200);
+    expect(await clashes()).toEqual([]);
+    const seed = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../migrations/0037_setter_colour_families.sql'), 'utf8').split('--> statement-breakpoint').at(-1)!;
+    f.db.exec(seed);
+    expect(await clashes()).toEqual([]);
+    const green = await add('Green', '#389867');
+    f.db.exec(seed);
+    expect(await clashes()).toEqual([{ a: [both, green].sort()[0], b: [both, green].sort()[1], reason: 'red-green' }]);
+  });
+});
+
 describe('colour family', () => {
   it('defaults from the name and can be set', async () => {
     const blue = await add('Blue', '#376bfb');
@@ -41,6 +58,13 @@ describe('colour family', () => {
     expect((await colors()).map((c) => [c.name, c.family])).toEqual([['Blue', 'cool'], ['Ivory', 'neutral']]);
     await f.call('PUT', `/api/setter/gyms/sst/colors/${blue}`, { name: 'Blue', hex: '#376bfb', family: 'warm' }, cookie);
     expect((await colors()).find((c) => c.id === blue)!.family).toBe('warm');
+  });
+
+  it('an edit that leaves family out keeps the stored one', async () => {
+    const blue = await add('Blue', '#376bfb');
+    await f.call('PUT', `/api/setter/gyms/sst/colors/${blue}`, { name: 'Blue', hex: '#376bfb', family: 'warm' }, cookie);
+    expect((await f.call('PUT', `/api/setter/gyms/sst/colors/${blue}`, { name: 'Navy', hex: '#000080' }, cookie)).status).toBe(200);
+    expect((await colors()).find((c) => c.id === blue)).toMatchObject({ name: 'Navy', family: 'warm' });
   });
 });
 
