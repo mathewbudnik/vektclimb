@@ -1,5 +1,6 @@
 // The setter app's API shapes (spec 2026-12-06-setter-round1-design.md). Statuses keep Plastic's numbers.
 import { z } from 'zod';
+import { PartSchema } from './api';
 import { DNA_SKILLS } from './dna';
 
 const Pt = z.tuple([z.number(), z.number()]);
@@ -133,6 +134,7 @@ export const SetterWallSchema = z.object({
   zone: z.array(Pt).nullable(),
   labelAt: Pt,
   pads: z.array(z.array(Pt)),
+  parts: z.array(PartSchema).nullable().optional(),
   current: SetterSetSchema.nullable(),
   pending: SetterSetSchema.nullable(),
   past: z.array(z.object({ id: z.string(), name: z.string(), setDate: z.number() })),
