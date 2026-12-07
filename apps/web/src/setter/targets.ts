@@ -18,3 +18,6 @@ export function expectedOf(targets: GradeTargets | null, planned: Record<string,
   const total = Object.entries(planned).reduce((sum, [k, n]) => (k === 'none' ? sum : sum + n), 0);
   return total > 0 ? expected(targets, total) : null;
 }
+
+/** How far (px) a bar's count label must rise so a target tick standing above the bar never runs through it: to 2 px over the tick. */
+export const labelLift = (barPx: number, tickPx: number | null): number => (tickPx !== null && tickPx > barPx ? tickPx - barPx + 2 : 0);

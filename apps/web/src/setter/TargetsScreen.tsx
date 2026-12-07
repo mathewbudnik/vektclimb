@@ -3,6 +3,7 @@
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { expected, type GradeTargets } from '@vekt/shared';
+import { pill } from '../design/pill';
 import { call, useRefreshSetter, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -128,7 +129,11 @@ function WallTargets({ slug, wall, gymDefault, gym }: { slug: string; wall: Targ
       </label>
       {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} />}
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <div><button type="button" className={primary} disabled={busy || !valid || !dirty} onClick={save}>Save {name}</button></div>
+      <div>
+        <button type="button" className={pill} disabled={busy || !valid || !dirty} onClick={save}>
+          Save {name}
+        </button>
+      </div>
     </li>
   );
 }
@@ -146,17 +151,16 @@ export function TargetsScreen() {
   if (!admin) return <SetterShell gym={shell} title={title}><Note>Only an admin can set targets.</Note></SetterShell>;
   if (!targets.data) return <SetterShell gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
   const t = targets.data;
-  // Re-keyed on what the server holds, so a save elsewhere resets the forms.
-  const stamp = JSON.stringify(t);
+  // Each form is keyed on its own saved values: a save resets that form only, and unsaved edits in the others stay.
   return (
     <SetterShell gym={shell} title={title}>
-      <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8" key={stamp}>
-        <GymTargets slug={slug} saved={t.gym} />
+      <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
+        <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} />
         <section aria-label="Walls">
           <h2 className="text-[17px] font-semibold">Walls</h2>
           <ul className="divide-y divide-hair">
             {t.walls.map((w) => (
-              <WallTargets key={w.id} slug={slug} wall={w} gymDefault={g.staleWeeks} gym={t.gym} />
+              <WallTargets key={JSON.stringify(w)} slug={slug} wall={w} gymDefault={g.staleWeeks} gym={t.gym} />
             ))}
           </ul>
         </section>
