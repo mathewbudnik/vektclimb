@@ -9,14 +9,16 @@ import { mirrorStatement } from './mirror';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
-export async function climbWithGym(db: D1Database, id: string): Promise<(ClimbRow & { gym_id: string; set_status: string }) | null> {
+export type ClimbWithGym = ClimbRow & { gym_id: string; set_status: string };
+
+export async function climbWithGym(db: D1Database, id: string): Promise<ClimbWithGym | null> {
   return db
     .prepare(
       `SELECT ${CLIMB_COLS.split(',').map((col) => `sc.${col.trim()}`).join(', ')}, ss.gym_id, ss.status AS set_status
        FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id = ? AND sc.deleted_at IS NULL`,
     )
     .bind(id)
-    .first<ClimbRow & { gym_id: string; set_status: string }>();
+    .first<ClimbWithGym>();
 }
 
 type TagRow = {

@@ -1,21 +1,18 @@
 // Reports for a head setter (round 2, stage 7): what each setter set, the gym's live spread, how climbers took each live climb.
 // Read-only. Spread and Climbs read the game's live climbs, so they work whether or not the gym is run in VEKT.
 import { Hono } from 'hono';
-import { DayStringSchema, pieceName, type GymSlug, type SetterReportClimbs, type SetterReportSetters, type SetterReportSpread } from '@vekt/shared';
+import { pieceName, type GymSlug, type SetterReportClimbs, type SetterReportSetters, type SetterReportSpread } from '@vekt/shared';
 import type { Env } from '../index';
-import { fail, gymOf, requireStaff, type C } from './access';
+import { gymOf, requireStaff, type C } from './access';
 import { localDay } from './assignment';
 import { noonOn } from './day';
+import { dayRange, daysBetween } from './days';
 import { gymTargets } from './targets';
 
 export const reportRoutes = new Hono<{ Bindings: Env }>();
 
-const DAY_MS = 86_400_000;
 const DEFAULT_DAYS = 56;
 const MAX_DAYS = 366;
-
-const shiftDay = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
 const bump = (counts: Record<string, number>, key: string, by = 1) => void (counts[key] = (counts[key] ?? 0) + by);
 const gradeKey = (grade: number | null) => (grade == null ? 'none' : String(grade));
 
@@ -29,20 +26,8 @@ function strings(json: string | null): string[] {
   }
 }
 
-/** `from` and `to` as inclusive days in the gym's zone; the last 56 days ending today when missing. */
-function rangeOf(c: C, timeZone: string): { from: string; to: string } {
-  const q = (name: string) => {
-    const v = c.req.query(name);
-    if (v === undefined) return undefined;
-    return DayStringSchema.safeParse(v).success ? v : fail(c, 400, 'invalid');
-  };
-  const givenFrom = q('from');
-  const to = q('to') ?? localDay(Date.now(), timeZone);
-  const from = givenFrom ?? shiftDay(to, 1 - DEFAULT_DAYS);
-  const span = daysBetween(from, to);
-  if (span < 0 || span + 1 > MAX_DAYS) return fail(c, 400, 'invalid');
-  return { from, to };
-}
+/** `from` and `to` as inclusive days in the gym's zone, at most 366 of them; the last 56 days ending today when missing. */
+const rangeOf = (c: C, timeZone: string) => dayRange(c, MAX_DAYS - 1, { days: DEFAULT_DAYS, timeZone });
 
 type SetterRow = { id: string; set_id: string; grade: number | null; setter_ids_json: string; tags_json: string; gem: number; date_set: number | null; set_date: number };
 

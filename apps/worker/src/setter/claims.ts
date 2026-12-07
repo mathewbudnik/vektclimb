@@ -7,7 +7,7 @@ import type { Env } from '../index';
 import { body, fail, requireStaff, type C, type GymRef, type Staff } from './access';
 import { localDay } from './assignment';
 import { loadDay } from './day';
-import { CLIMB_COLS, type ClimbRow } from './dto';
+import { climbWithGym, type ClimbWithGym } from './climbs';
 import { wallSettings } from './due';
 import { parseJson, requireVektRun } from './sets';
 
@@ -42,14 +42,9 @@ async function pendingSet(c: C, setId: string): Promise<{ set: SetCtx; me: Staff
 
 const dayOf = async (c: C, set: SetCtx, me: Staff) => c.json(await loadDay(c.env.DB, set.gym, localDay(set.set_date, set.gym.timezone), me.staffId));
 
-type ClimbCtx = ClimbRow & { gym_id: string; set_status: string; stripped_at: number | null };
-
 /** The climb with its set's gym, wall and status, as a pending-set claim route needs them. */
-async function pendingClimb(c: C, id: string): Promise<{ row: ClimbCtx; set: SetCtx; me: Staff }> {
-  const row = await c.env.DB
-    .prepare(`SELECT ${CLIMB_COLS.split(',').map((x) => `sc.${x.trim()}`).join(', ')}, ss.gym_id, ss.status AS set_status FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id = ? AND sc.deleted_at IS NULL`)
-    .bind(id)
-    .first<ClimbCtx>();
+async function pendingClimb(c: C, id: string): Promise<{ row: ClimbWithGym; set: SetCtx; me: Staff }> {
+  const row = await climbWithGym(c.env.DB, id);
   if (!row) return fail(c, 404, 'climb_not_found');
   const { set, me } = await pendingSet(c, row.set_id);
   return { row, set, me };

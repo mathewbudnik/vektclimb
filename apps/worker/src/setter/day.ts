@@ -1,7 +1,7 @@
 // A setting day: every wall's planned climbs for one date, read and saved whole (setter round 2, Plan the day).
 // Saving creates and edits round 1's pending sets; it is all-or-nothing across walls.
 import { Hono } from 'hono';
-import { checkDay, DayPlanSchema, MAX_GRADE, pieceName, structureOf, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
+import { checkDay, DayPlanSchema, DayStringSchema, MAX_GRADE, pieceName, structureOf, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type GymRef } from './access';
 import { localDay } from './assignment';
@@ -14,12 +14,8 @@ import { gymTargets, stampOf } from './targets';
 
 export const dayRoutes = new Hono<{ Bindings: Env }>();
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** A real calendar day, not just the right shape (2026-13-45 is not). */
-const isDay = (d: string) => {
-  const ms = Date.parse(`${d}T00:00:00Z`);
-  return DATE.test(d) && !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(d);
-};
+const isDay = (d: string) => DayStringSchema.safeParse(d).success;
 
 /** The moment it is 12:00 on `date` in `timeZone`, found by correcting a UTC guess by the zone's offset there. */
 export function noonOn(date: string, timeZone: string): number {

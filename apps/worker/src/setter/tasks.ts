@@ -1,18 +1,16 @@
 // The crew's task list, setters' days off, and the calendar that joins them with set dates (setter round 2, stage 6).
 import { Hono } from 'hono';
-import { DayOffBodySchema, DayStringSchema, pieceName, TaskBodySchema, type GymSlug, type SetterCalendar, type SetterTask, type TaskBody } from '@vekt/shared';
+import { DayOffBodySchema, pieceName, TaskBodySchema, type GymSlug, type SetterCalendar, type SetterTask, type TaskBody } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { localDay } from './assignment';
+import { DAY_MS, dayMs, dayRange, shiftDay } from './days';
 import { wallsWithRotation } from './due';
 
 export const taskRoutes = new Hono<{ Bindings: Env }>();
 
-const DAY_MS = 86_400_000;
 const MAX_RANGE_DAYS = 62;
 const inList = (n: number) => Array.from({ length: n }, () => '?').join(',');
-const dayMs = (d: string) => Date.parse(`${d}T00:00:00Z`);
-const shiftDay = (d: string, n: number) => new Date(dayMs(d) + n * DAY_MS).toISOString().slice(0, 10);
 
 type TaskRow = {
   id: string;
@@ -133,14 +131,7 @@ taskRoutes.delete('/tasks/:id', async (c) => {
 });
 
 /** `from` and `to` query params: two real days, from <= to, at most 62 days apart. */
-function rangeOf(c: C): { from: string; to: string } {
-  const from = DayStringSchema.safeParse(c.req.query('from'));
-  const to = DayStringSchema.safeParse(c.req.query('to'));
-  if (!from.success || !to.success) return fail(c, 400, 'invalid');
-  const span = (dayMs(to.data) - dayMs(from.data)) / DAY_MS;
-  if (span < 0 || span > MAX_RANGE_DAYS) return fail(c, 400, 'invalid');
-  return { from: from.data, to: to.data };
-}
+const rangeOf = (c: C) => dayRange(c, MAX_RANGE_DAYS);
 
 taskRoutes.get('/gyms/:slug/days-off', async (c) => {
   c.header('Cache-Control', 'private, no-store');

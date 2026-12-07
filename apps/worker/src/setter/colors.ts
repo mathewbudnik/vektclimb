@@ -55,14 +55,19 @@ export async function listClashes(db: D1Database, gymId: string): Promise<[strin
   return results.map((r) => [r.color_a, r.color_b]);
 }
 
+/** The pairs as the clashes routes answer them (the colours screen reads this shape); the day carries plain [a, b] pairs. */
+async function clashRows(db: D1Database, gymId: string): Promise<Clash[]> {
+  const { results } = await db
+    .prepare('SELECT color_a, color_b, reason FROM setter_color_clashes WHERE gym_id = ? ORDER BY color_a, color_b')
+    .bind(gymId)
+    .all<{ color_a: string; color_b: string; reason: string }>();
+  return results.map((r) => ({ a: r.color_a, b: r.color_b, reason: r.reason }));
+}
+
 colorRoutes.get('/gyms/:slug/clashes', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   await requireStaff(c, gym.id);
-  const { results } = await c.env.DB
-    .prepare('SELECT color_a, color_b, reason FROM setter_color_clashes WHERE gym_id = ? ORDER BY color_a, color_b')
-    .bind(gym.id)
-    .all<{ color_a: string; color_b: string; reason: string }>();
-  return c.json(results.map((r): Clash => ({ a: r.color_a, b: r.color_b, reason: r.reason })));
+  return c.json(await clashRows(c.env.DB, gym.id));
 });
 
 /** Both ids must be different live colours of this gym; returns them in stored order. */
@@ -83,7 +88,7 @@ colorRoutes.post('/gyms/:slug/clashes', async (c) => {
   const pair = await clashPair(c, gym.id);
   if (!pair) return fail(c, 400, 'color_not_found');
   await c.env.DB.prepare('INSERT OR IGNORE INTO setter_color_clashes (gym_id, color_a, color_b) VALUES (?, ?, ?)').bind(gym.id, ...pair).run();
-  return c.json(await listClashes(c.env.DB, gym.id));
+  return c.json(await clashRows(c.env.DB, gym.id));
 });
 
 colorRoutes.delete('/gyms/:slug/clashes', async (c) => {
@@ -92,5 +97,5 @@ colorRoutes.delete('/gyms/:slug/clashes', async (c) => {
   const pair = await clashPair(c, gym.id);
   if (!pair) return fail(c, 400, 'color_not_found');
   await c.env.DB.prepare('DELETE FROM setter_color_clashes WHERE gym_id = ? AND color_a = ? AND color_b = ?').bind(gym.id, ...pair).run();
-  return c.json(await listClashes(c.env.DB, gym.id));
+  return c.json(await clashRows(c.env.DB, gym.id));
 });

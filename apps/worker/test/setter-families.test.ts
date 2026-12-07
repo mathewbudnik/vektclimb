@@ -76,12 +76,16 @@ describe('clashes', () => {
     f.addStaff(s.email, 'setter');
     expect((await f.call('POST', '/api/setter/gyms/sst/clashes', { a, b }, s.cookie)).status).toBe(403);
     expect((await f.call('GET', '/api/setter/gyms/sst/clashes', undefined, s.cookie)).status).toBe(200);
-    expect((await f.call('POST', '/api/setter/gyms/sst/clashes', { a, b }, cookie)).status).toBe(200);
+    const added = await f.call('POST', '/api/setter/gyms/sst/clashes', { a, b }, cookie);
+    expect(added.status).toBe(200);
+    expect(await added.json()).toEqual(await clashes()); // POST, DELETE and GET answer the same shape
     expect((await f.call('POST', '/api/setter/gyms/sst/clashes', { a, b }, cookie)).status).toBe(200);
     expect((await f.call('POST', '/api/setter/gyms/sst/clashes', { a: b, b: a }, cookie)).status).toBe(200);
     const [lo, hi] = [a, b].sort();
     expect(await clashes()).toEqual([{ a: lo, b: hi, reason: 'red-green' }]);
-    expect((await f.call('DELETE', '/api/setter/gyms/sst/clashes', { a: hi, b: lo }, cookie)).status).toBe(200);
+    const removed = await f.call('DELETE', '/api/setter/gyms/sst/clashes', { a: hi, b: lo }, cookie);
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toEqual([]);
     expect(await clashes()).toEqual([]);
   });
 

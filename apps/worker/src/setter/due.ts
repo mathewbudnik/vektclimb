@@ -4,6 +4,7 @@ import { WallSettingsSchema, type SetterDue, type WallSettings } from '@vekt/sha
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff } from './access';
 import { localDay } from './assignment';
+import { daysBetween } from './days';
 import { readTargets } from './targets';
 import { wallOf } from './wall';
 
@@ -54,8 +55,6 @@ export async function gymWallSettings(db: D1Database, gymId: string): Promise<Ma
   return new Map(results.map((r) => [r.id, settingsOf(r)]));
 }
 
-/** Whole calendar days from one local day ("2026-12-06") to another. */
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 /** Every wall in wall order with its current set (the game's before adoption, the setter tables' after) and its rotation resolved: its own, else the gym's. */
 export async function wallsWithRotation(db: D1Database, gymId: string): Promise<(WallRow & { rotationWeeks: number })[]> {
