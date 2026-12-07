@@ -110,6 +110,14 @@ describe('wouldWarn', () => {
     ]);
     expect(wouldWarn(d, 'black1', 1, 2)).toEqual([]);
   });
+  it('when I hold two stretches, a pick in the second is checked against my own first stretch, and the text says "Your"', () => {
+    const d = day([
+      wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }, { n: 1, staffId: 'me' }], set: pending([held('red4', 'r', 4, 'me', 0, 3), climb('green3', 'g', 3)]) }),
+    ]);
+    const got = wouldWarn(d, 'green3', 1, 0);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ kind: 'clash-neighbour', staffIds: ['me'], text: 'Your red V4 is next to your green V3: hard to tell apart' });
+  });
   it('is empty for an unknown or already placed climb', () => {
     const d = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([held('p', 'g', 3, 'me', 0, 0)]) })]);
     expect(wouldWarn(d, 'nope', 0, 1)).toEqual([]);
