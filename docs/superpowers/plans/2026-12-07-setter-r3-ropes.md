@@ -96,3 +96,10 @@ Each needs a `kind` pass by whichever track owns it.
 Not checked:
 - A real second browser login for Jo. Jo's pair was assigned by the head setter instead.
 - The local sign-in dropped twice while on `localhost`. The likely cause is another session's app on the same host replacing the cookie. Moving to `ropes.localhost` stopped it.
+
+## Grade cap widened (2026-12-07, e726256)
+
+`MAX_GRADE` went from 17 to 26 (5.14d), and the `Grade` schema and `Distribution`'s keys follow. This is a shared-type change: tracks A, M and T read `Distribution` and must rebase onto it before merging.
+- **Boulders:** boulder pickers stop at V17 through `MAX_BOULDER_GRADE`, and the boulder count grid stops at the gym's top grade, as before.
+- **Checked:** Silver Street's colour selects still run V0 to V17 and its plan grid stops at V12. On Katy, the rope grid runs to 5.14d, and a 5.13a route saved and shows on the board (`katy-board-5-13a-390`).
+- **Target spreads:** these keep round 2's keys ("0" to "17"), because two round 2 tests pin them. A rope wall's own spread on Targets therefore stops at 5.12c until `GradeTargetsSchema` is widened.
