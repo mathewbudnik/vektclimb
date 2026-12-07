@@ -7,8 +7,9 @@ import { body, fail, gymOf, requireStaff, type GymRef } from './access';
 import { localDay } from './assignment';
 import { listClashes, listColors } from './colors';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
-import { ageOf, gymStaleWeeks, gymWallSettings } from './due';
+import { ageOf, gymStaleWeeks, gymWallSettingsAndRopes } from './due';
 import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
+import { gymRopeStaleWeeks, ropeChecks, rotationOf } from './ropes';
 import { listStaff } from './staff';
 import { gymTargets, stampOf } from './targets';
 
@@ -55,8 +56,10 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     .bind(gym.id)
     .all<StretchRow>();
   const [colors, clashes, staff] = await Promise.all([listColors(db, gym.id), listClashes(db, gym.id), listStaff(db, gym.id)]);
-  const settings = await gymWallSettings(db, gym.id);
+  const { settings, ropes } = await gymWallSettingsAndRopes(db, gym.id);
+  const isRopeWall = (wallId: string) => ropes.get(wallId)?.kind === 'rope';
   const staleWeeks = await gymStaleWeeks(db, gym.id);
+  const staleWeeksRope = await gymRopeStaleWeeks(db, gym.id);
   const today = localDay(Date.now(), gym.timezone);
   const wallSets = walls.map((w) => settings.get(w.id)!);
   const stretchSizes = wallSets.map((s) => s.stretchSize);
@@ -69,9 +72,10 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     .bind(gym.id)
     .first<{ g: number | null }>();
   // The count grid's last column: V10, or past it when a colour, a planned or a live climb goes higher (never past V17).
+  // Boulder walls only: a rope wall's grid always runs the whole route scale (published routes have no grade_numeric).
   const maxGrade = Math.min(
     MAX_GRADE,
-    Math.max(10, live?.g ?? 0, ...colors.map((x) => x.gradeEnd ?? 0), ...climbs.filter((x) => x.stripped_at == null).map((x) => x.grade ?? 0)),
+    Math.max(10, live?.g ?? 0, ...colors.map((x) => x.gradeEnd ?? 0), ...climbs.filter((x) => x.stripped_at == null && !isRopeWall(x.wall_id)).map((x) => x.grade ?? 0)),
   );
 
   const onDate = (s: SetRow) => localDay(s.set_date, gym.timezone) === date;
@@ -116,7 +120,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     const liveClimbs = current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [];
     if (!set) liveSeen.push(...liveClimbs.map((c) => [c.id, c.colorId, c.grade]));
     const ageDays = ageOf(current?.set_date ?? null, gym.timezone, today);
-    const rotationWeeks = wallSets[i]!.rotationWeeks ?? staleWeeks;
+    const rotationWeeks = rotationOf(wallSets[i]!.rotationWeeks, ropes.get(w.id)?.kind, staleWeeks, staleWeeksRope);
     ages.push([ageDays, rotationWeeks]);
     return {
       id: w.id,
@@ -143,7 +147,8 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen, setFacts, ages])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
+  const rope = await ropeChecks(db, gym.id, ropes); // kinds, anchors and blend groups change the warnings without a climb write
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen, setFacts, ages, rope])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
@@ -151,6 +156,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     staffNames: names,
     stretchSize: Object.fromEntries(day.map((w) => [w.id, w.stretchSize])),
     me,
+    ...rope,
   });
   return out;
 }

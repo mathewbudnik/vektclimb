@@ -7,6 +7,7 @@ import { localDay } from './assignment';
 import { daysBetween } from './days';
 import { readTargets } from './targets';
 import { wallOf } from './wall';
+import { toWallRope, type WallRope, type WallRopeRow } from './ropes';
 
 export const dueRoutes = new Hono<{ Bindings: Env }>();
 
@@ -21,13 +22,13 @@ export async function gymStaleWeeks(db: D1Database, gymId: string): Promise<numb
 /** A wall's stretch size when it has none of its own. */
 export const DEFAULT_STRETCH = 4;
 
-type WallRow = { id: string; name: string; set_date: number | null; climbs: number; pending_date: number | null; own_rotation: number | null; stretch_size: number | null };
+type WallRow = { id: string; name: string; set_date: number | null; climbs: number; pending_date: number | null; own_rotation: number | null; stretch_size: number | null; kind: string };
 
 // Same split as gym.ts: before adoption a wall's state is the game's live set, after it is the setter tables'.
 const PLASTIC_WALLS = `
   SELECT w.id, w.name, s.started_at AS set_date,
          (SELECT count(*) FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL) AS climbs, NULL AS pending_date,
-         sw.rotation_weeks AS own_rotation, sw.stretch_size
+         sw.rotation_weeks AS own_rotation, sw.stretch_size, coalesce(sw.kind, w.kind) AS kind
   FROM walls w
   LEFT JOIN sets s ON s.id = (SELECT id FROM sets WHERE wall_id = w.id AND status != 'archived' AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1)
   LEFT JOIN setter_walls sw ON sw.wall_id = w.id
@@ -36,7 +37,7 @@ const VEKT_WALLS = `
   SELECT w.id, w.name, ss.set_date,
          (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = ss.id AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL) AS climbs,
          (SELECT min(p.set_date) FROM setter_sets p WHERE p.wall_id = w.id AND p.status = 'pending') AS pending_date,
-         sw.rotation_weeks AS own_rotation, sw.stretch_size
+         sw.rotation_weeks AS own_rotation, sw.stretch_size, coalesce(sw.kind, w.kind) AS kind
   FROM walls w
   LEFT JOIN setter_sets ss ON ss.wall_id = w.id AND ss.status = 'current'
   LEFT JOIN setter_walls sw ON sw.wall_id = w.id
@@ -56,19 +57,28 @@ export async function wallSettings(db: D1Database, wallId: string): Promise<Wall
 
 /** Every wall's own settings at a gym, in one read; a wall with no row of its own has the defaults. */
 export async function gymWallSettings(db: D1Database, gymId: string): Promise<Map<string, WallSettings>> {
+  return (await gymWallSettingsAndRopes(db, gymId)).settings;
+}
+
+/** The same one read, with each wall's kind and anchors too (round 3, ropes). */
+export async function gymWallSettingsAndRopes(db: D1Database, gymId: string): Promise<{ settings: Map<string, WallSettings>; ropes: Map<string, WallRope> }> {
   const { results } = await db
-    .prepare('SELECT w.id, sw.rotation_weeks, sw.stretch_size, sw.grade_targets_json FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ?')
+    .prepare(
+      `SELECT w.id, sw.rotation_weeks, sw.stretch_size, sw.grade_targets_json, coalesce(sw.kind, w.kind) AS kind, sw.anchor_start, sw.anchor_end, sw.anchor_places_json
+       FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ?`,
+    )
     .bind(gymId)
-    .all<SettingsRow & { id: string }>();
-  return new Map(results.map((r) => [r.id, settingsOf(r)]));
+    .all<SettingsRow & WallRopeRow>();
+  return { settings: new Map(results.map((r) => [r.id, settingsOf(r)])), ropes: new Map(results.map((r) => [r.id, toWallRope(r)])) };
 }
 
 
 /** Every wall in wall order with its current set (the game's before adoption, the setter tables' after) and its rotation resolved: its own, else the gym's. */
 export async function wallsWithRotation(db: D1Database, gymId: string): Promise<(WallRow & { rotationWeeks: number })[]> {
-  const sg = await db.prepare('SELECT run_by_vekt, stale_weeks FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ run_by_vekt: number; stale_weeks: number }>();
+  const sg = await db.prepare('SELECT run_by_vekt, stale_weeks, stale_weeks_rope FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ run_by_vekt: number; stale_weeks: number; stale_weeks_rope: number | null }>();
   const { results } = await db.prepare(sg?.run_by_vekt === 1 ? VEKT_WALLS : PLASTIC_WALLS).bind(gymId).all<WallRow>();
-  return results.map((w) => ({ ...w, rotationWeeks: w.own_rotation ?? sg?.stale_weeks ?? 8 }));
+  // A rope wall without its own rotation uses the gym's rope rotation when it has one (round 3, ropes).
+  return results.map((w) => ({ ...w, rotationWeeks: w.own_rotation ?? (w.kind === 'rope' ? sg?.stale_weeks_rope : null) ?? sg?.stale_weeks ?? 8 }));
 }
 
 dueRoutes.get('/gyms/:slug/due', async (c) => {

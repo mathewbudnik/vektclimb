@@ -1,11 +1,12 @@
 // Setter sets reaching the climber map: publishing a set through the same lifecycle the Plastic sync uses
 // (endSetAndBank, then startNewSet), and putting one climb live on a set that is already up.
-import { gradeLabelOf } from '@vekt/shared';
+import { anchorFraction, gradeLabelOf, pointAlong } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank, startNewSet, type NewClimb } from '../sets/lifecycle';
 import { CLIMB_COLS, type ClimbRow } from './dto';
 import { colorHex } from './mirror';
 import { labelPoint, wallOf } from './wall';
+import { anchorOf, wallRope, type WallRope } from './ropes';
 
 type Pt = [number, number];
 
@@ -36,6 +37,23 @@ export function spread(line: Pt[], n: number): Pt[] {
   });
 }
 
+/** A line that closes on itself is the wall's outline: only its first half is the face (as `spread` reads it). */
+const isLoop = (line: Pt[]) => line.length > 3 && Math.hypot(line[0]![0] - line[line.length - 1]![0], line[0]![1] - line[line.length - 1]![1]) < 1;
+
+/** Where a route on `anchor` goes on the map: anchors spread evenly along the wall's line. Null without anchors. */
+export function anchorPin(wall: WallRope | null, line: Pt[], anchor: number | null): Pt | null {
+  if (!wall?.layout || anchor == null || line.length === 0) return null;
+  const t = anchorFraction(wall.layout, anchor);
+  return pointAlong(line, isLoop(line) ? t / 2 : t);
+}
+
+/**
+ * What a setter climb writes to the game's climbs row for its grade. A route keeps its 5.x label and no numeric grade:
+ * the game reads grade_numeric as a V grade (ladders, tiers, placement), and has no rope scale yet (round 3, track R).
+ */
+export const gameGrade = (grade: number | null, wall: WallRope | null): { label: string; numeric: number | null } =>
+  wall?.kind === 'rope' ? { label: gradeLabelOf(grade, 'rope'), numeric: null } : { label: gradeLabelOf(grade, 'boulder'), numeric: grade };
+
 /**
  * Put a pending (or fresh) setter set up on its wall: the wall's live set, if any, is banked; a new live set opens
  * with this set's climbs; the setter set that was current becomes past. Climbs without a spot are spread along the
@@ -56,9 +74,13 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
     .bind(setId)
     .all<ClimbRow>();
   const line = JSON.parse(wall.polyline_json) as Pt[];
-  const fill = spread(line.length ? line : [labelPoint(wall)], climbs.filter((c) => c.pin_x == null || c.pin_y == null).length);
+  // On a rope wall a route's spot is its anchor's place along the line; only a route with no anchor is spread.
+  const rope = await wallRope(db, set.wall_id);
+  const withAnchor = climbs.map((c) => ({ ...c, anchor: anchorOf(rope, c) }));
+  const spotOf = (c: (typeof withAnchor)[number]): Pt | null => (c.pin_x != null && c.pin_y != null ? [c.pin_x, c.pin_y] : anchorPin(rope, line, c.anchor));
+  const fill = spread(line.length ? line : [labelPoint(wall)], withAnchor.filter((c) => !spotOf(c)).length);
   let next = 0;
-  const placed = climbs.map((c) => ({ ...c, pin: (c.pin_x != null && c.pin_y != null ? [c.pin_x, c.pin_y] : fill[next++]!) as Pt }));
+  const placed = withAnchor.map((c) => ({ ...c, pin: spotOf(c) ?? fill[next++]! }));
 
   const news: NewClimb[] = [];
   for (const [i, c] of placed.entries()) {
@@ -68,8 +90,8 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
       spatialIndex: i,
       pinX: c.pin[0],
       pinY: c.pin[1],
-      gradeLabel: gradeLabelOf(c.grade, 'boulder'),
-      gradeNumeric: c.grade,
+      gradeLabel: gameGrade(c.grade, rope).label,
+      gradeNumeric: gameGrade(c.grade, rope).numeric,
       gradeSource: 'setter',
       holdColor: hex,
       holdColor2: hex2 ?? hex,
@@ -94,10 +116,10 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
     ...placed.map((c) =>
       db
         .prepare(
-          `UPDATE setter_climbs SET pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?),
+          `UPDATE setter_climbs SET pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ?,
              live_climb_id = (SELECT id FROM climbs WHERE set_id = ? AND source_id = ?) WHERE id = ?`,
         )
-        .bind(c.pin[0], c.pin[1], set.set_date, liveSetId, c.id, c.id),
+        .bind(c.pin[0], c.pin[1], set.set_date, c.anchor, liveSetId, c.id, c.id),
     ),
   ]);
 }
@@ -116,7 +138,10 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
   const live = await db.prepare("SELECT id FROM sets WHERE id = ? AND status != 'archived' AND ended_at IS NULL").bind(c.live_set_id).first();
   if (!live) return false;
   const wall = (await wallOf(db, c.wall_id))!;
-  const pin: Pt = c.pin_x != null && c.pin_y != null ? [c.pin_x, c.pin_y] : labelPoint(wall);
+  const rope = await wallRope(db, c.wall_id);
+  const anchor = anchorOf(rope, c);
+  const pin: Pt = c.pin_x != null && c.pin_y != null ? [c.pin_x, c.pin_y] : (anchorPin(rope, JSON.parse(wall.polyline_json) as Pt[], anchor) ?? labelPoint(wall));
+  const grade = gameGrade(c.grade, rope);
   const { hex, hex2 } = await colorHex(db, c.color_id);
   const id = crypto.randomUUID();
   await db.batch([
@@ -126,8 +151,8 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
            hold_color, hold_color2, set_at, style_tags_json, is_feature)
          VALUES (?, ?, ?, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), ?, ?, ?, ?, 'setter', ?, ?, ?, ?, 0)`,
       )
-      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], gradeLabelOf(c.grade, 'boulder'), c.grade, hex, hex2 ?? hex, c.date_set ?? at, c.tags_json),
-    db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?) WHERE id = ?').bind(id, pin[0], pin[1], at, c.id),
+      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], grade.label, grade.numeric, hex, hex2 ?? hex, c.date_set ?? at, c.tags_json),
+    db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ? WHERE id = ?').bind(id, pin[0], pin[1], at, anchor, c.id),
   ]);
   return true;
 }

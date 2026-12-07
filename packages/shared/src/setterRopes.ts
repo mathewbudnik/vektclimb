@@ -1,5 +1,6 @@
 // Rope walls in the setter app (round 3, track R): the route grade scale and how a wall's route places sit on its anchors.
 // Pure, so the worker and the browser agree.
+import { z } from 'zod';
 
 export type WallKind = 'boulder' | 'rope';
 
@@ -70,4 +71,63 @@ export const pointAlong = (line: [number, number][], t: number): [number, number
     left -= l;
   }
   return line[line.length - 1]!;
+};
+
+// The rope read and writes (GET /gyms/:slug/ropes and the routes beside it). Round 2's schemas stay as they are; rope facts
+// travel here.
+export const WallKindSchema = z.enum(['boulder', 'rope']);
+const Places = z.array(z.union([z.literal(1), z.literal(2)])).min(1).max(60);
+
+export const RopeWallSchema = z.object({
+  id: z.string(),
+  kind: WallKindSchema,
+  anchorStart: z.number().nullable(),
+  anchorEnd: z.number().nullable(),
+  places: z.array(z.number()).nullable(), // per anchor as stored; null = 1, 2, 1, 2
+  stretchSize: z.number(),
+});
+export type RopeWall = z.infer<typeof RopeWallSchema>;
+
+export const SetterRopesSchema = z.object({
+  staleWeeksRope: z.number().nullable(), // null: rope walls use the gym's rotation
+  walls: z.array(RopeWallSchema), // every wall of the gym
+  blends: z.array(z.array(z.string())), // colour ids that run together on a rope
+  climbs: z.record(z.string(), z.object({ anchor: z.number().nullable(), leadOnly: z.boolean() })), // rope walls' pending and current climbs; anchor from the climb, else its place
+});
+export type SetterRopes = z.infer<typeof SetterRopesSchema>;
+
+/** PUT /walls/:id/rope (admin). Making a wall a rope wall sets its stretch size to 2: a setter's hand is two routes. */
+export const WallRopeBodySchema = z
+  .object({
+    kind: WallKindSchema,
+    anchorStart: z.number().int().min(0).max(200).nullable(),
+    anchorEnd: z.number().int().min(0).max(200).nullable(),
+    places: Places.nullable(),
+  })
+  .refine((b) => (b.anchorStart == null) === (b.anchorEnd == null) && (b.anchorStart == null || b.anchorEnd! >= b.anchorStart), 'anchor range')
+  .refine((b) => b.places == null || (b.anchorStart != null && b.places.length === b.anchorEnd! - b.anchorStart + 1), 'places per anchor');
+export type WallRopeBody = z.infer<typeof WallRopeBodySchema>;
+
+/** PUT /gyms/:slug/rope-rotation (admin). */
+export const RopeRotationSchema = z.object({ staleWeeksRope: z.number().int().min(1).max(520).nullable() });
+
+/** PUT /climbs/:id/route: a route's anchor (null = from its place) and lead-only flag. */
+export const RouteFieldsSchema = z.object({ anchor: z.number().int().min(0).max(200).nullable(), leadOnly: z.boolean() });
+export type RouteFields = z.infer<typeof RouteFieldsSchema>;
+
+/** POST /sets/:id/strip-anchors: strip every route on these anchors. */
+export const StripAnchorsSchema = z.object({ anchors: z.array(z.number().int().min(0).max(200)).min(1).max(200) });
+
+/** The layout of a wall from the rope read, or null for a boulder wall or a rope wall without anchors. */
+export const layoutOf = (w: RopeWall | undefined): AnchorLayout | null => (w && w.kind === 'rope' ? anchorLayout(w.anchorStart, w.anchorEnd, w.places) : null);
+
+/** The check inputs a day needs for its rope walls. */
+export const ropeCheckInput = (ropes: SetterRopes | undefined): { kinds: Record<string, WallKind>; layouts: Record<string, AnchorLayout>; blends: string[][] } => {
+  const walls = ropes?.walls ?? [];
+  const layouts: Record<string, AnchorLayout> = {};
+  for (const w of walls) {
+    const l = layoutOf(w);
+    if (l) layouts[w.id] = l;
+  }
+  return { kinds: Object.fromEntries(walls.map((w) => [w.id, w.kind])), layouts, blends: ropes?.blends ?? [] };
 };
