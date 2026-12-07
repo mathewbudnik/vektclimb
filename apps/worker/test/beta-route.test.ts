@@ -238,7 +238,9 @@ describe('beta routes', () => {
     expect((await app.request(`${ORIGIN}/api/beta/media/${id}/video?exp=${sigOf(url).get('exp')}&sig=garbage!!`, {}, f.env)).status).toBe(403);
 
     vi.setSystemTime(NOW + 3601_000);
-    expect((await app.request(`${ORIGIN}${url}`, {}, f.env)).status).toBe(403);
+    const expired = await app.request(`${ORIGIN}${url}`, {}, f.env);
+    expect(expired.status).toBe(403);
+    expect(expired.headers.get('cache-control')).toBe('private, no-store');
   });
 
   it('media: a missing row or object is 404', async () => {
@@ -247,7 +249,9 @@ describe('beta routes', () => {
     const id = await upload(me.cookie, 'c1');
     const url = (await list(me.cookie, 'c1')).clips[0]!.videoUrl;
     f.r2.delete(`beta/${id}.mp4`);
-    expect((await app.request(`${ORIGIN}${url}`, {}, f.env)).status).toBe(404);
+    const missing = await app.request(`${ORIGIN}${url}`, {}, f.env);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control')).toBe('private, no-store');
     f.db.exec('delete from beta_clips');
     expect((await app.request(`${ORIGIN}${url}`, {}, f.env)).status).toBe(404);
   });
@@ -295,6 +299,9 @@ describe('beta routes', () => {
     f.db.exec(`update players set suspended_until = ${NOW - 1} where id = '${back.id}'`);
     expect((await list(me.cookie, 'c1')).clips.map((c) => c.userId)).toEqual([back.id]);
     expect(await counts(me.cookie, ['c1'])).toEqual({ enabled: true, counts: { c1: 1 } });
+    // A suspended climber still sees their own clip; only others lose it.
+    expect((await list(sus.cookie, 'c1')).clips.map((c) => [c.userId, c.own])).toEqual([[sus.id, true], [back.id, false]]);
+    expect(await counts(sus.cookie, ['c1'])).toEqual({ enabled: true, counts: { c1: 2 } });
   });
 
   it('delete: owner only, removes row and objects', async () => {

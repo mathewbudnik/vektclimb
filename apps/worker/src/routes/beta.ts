@@ -183,6 +183,7 @@ function parseRange(header: string | undefined, size: number): ByteRange | 'unsa
 }
 
 const serveMedia = (kind: MediaKind) => async (c: C) => {
+  c.header('Cache-Control', 'private, no-store'); // for the JSON errors; the media response sets its own
   const id = c.req.param('id') ?? '';
   const now = Date.now();
   if (!(await verifyMedia(c.env, id, kind, c.req.query('exp') ?? null, c.req.query('sig') ?? null, now))) {
