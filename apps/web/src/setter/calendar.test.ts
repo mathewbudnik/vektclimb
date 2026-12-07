@@ -83,3 +83,34 @@ describe('dueText', () => {
   });
   it('writes a day with its weekday', () => expect(dayLabel('2026-12-07', true)).toBe('Mon 7 Dec 2026'));
 });
+
+describe('taskOrder against the server rule', () => {
+  const today = '2026-12-07';
+  // The worker's order: open first; earliest due day first with no date last, ties by creation; done after, newest first.
+  const serverOrder = (list: (SetterTask & { createdAt: number })[]) =>
+    [...list].sort((a, b) => {
+      if ((a.doneAt == null) !== (b.doneAt == null)) return a.doneAt == null ? -1 : 1;
+      if (a.doneAt != null) return b.doneAt! - a.doneAt;
+      if ((a.dueDay == null) !== (b.dueDay == null)) return a.dueDay == null ? 1 : -1;
+      return (a.dueDay ?? '').localeCompare(b.dueDay ?? '') || a.createdAt - b.createdAt;
+    });
+  const list = [
+    task('d1', { doneAt: 10, dueDay: '2026-12-01' }),
+    task('u1'),
+    task('f1', { dueDay: '2026-12-20' }),
+    task('o1', { dueDay: '2026-12-06' }),
+    task('o2', { dueDay: '2026-12-06' }),
+    task('o5', { dueDay: '2026-12-02' }),
+    task('t1', { dueDay: today }),
+    task('d2', { doneAt: 30 }),
+    task('u2'),
+    task('d3', { doneAt: 20, dueDay: '2026-12-30' }),
+  ].map((t, i) => ({ ...t, createdAt: i }));
+  it('gives the server order, ties included, from the server order or a shuffled list', () => {
+    const expected = serverOrder(list).map((t) => t.id);
+    expect(taskOrder(serverOrder(list), today).map((t) => t.id)).toEqual(expected);
+    expect(expected).toEqual(['o5', 'o1', 'o2', 't1', 'f1', 'u1', 'u2', 'd2', 'd3', 'd1']);
+    const noTies = list.filter((t) => t.id !== 'o2' && t.id !== 'u2');
+    expect(taskOrder([...noTies].reverse(), today).map((t) => t.id)).toEqual(serverOrder(noTies).map((t) => t.id));
+  });
+});

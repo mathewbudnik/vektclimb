@@ -61,6 +61,7 @@ function TaskFields({ g, draft, set }: { g: SetterGym; draft: Draft; set: (d: Dr
 
 function AddTask({ g }: { g: SetterGym }) {
   const refresh = useRefreshSetter();
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -71,6 +72,7 @@ function AddTask({ g }: { g: SetterGym }) {
     try {
       await call('POST', `/gyms/${g.slug}/tasks`, bodyOf(draft));
       setDraft(emptyDraft);
+      setOpen(false);
       await refresh();
     } catch {
       setFailed(true);
@@ -78,6 +80,15 @@ function AddTask({ g }: { g: SetterGym }) {
       setBusy(false);
     }
   };
+  if (!open) {
+    return (
+      <div className="mx-4 mt-4 lg:mx-8">
+        <button type="button" className={primary} aria-expanded={false} onClick={() => setOpen(true)}>
+          Add a task
+        </button>
+      </div>
+    );
+  }
   return (
     <form onSubmit={add} aria-label="Add a task" className="mx-4 mt-4 flex flex-col gap-3 rounded-xl border border-hair p-4 lg:mx-8 lg:max-w-[720px]">
       <p className="text-[15px] font-semibold">Add a task</p>
@@ -85,9 +96,14 @@ function AddTask({ g }: { g: SetterGym }) {
         <TaskFields g={g} draft={draft} set={setDraft} />
       </div>
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <button type="submit" className={`${primary} self-start`} disabled={busy || draft.title.trim() === ''}>
-        Add task
-      </button>
+      <div className="flex gap-2">
+        <button type="submit" className={`${primary} disabled:bg-tile disabled:text-fg-muted disabled:opacity-100`} disabled={busy || draft.title.trim() === ''}>
+          Add task
+        </button>
+        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }
@@ -137,16 +153,16 @@ function EditSheet({ g, task, mine, onClose }: { g: SetterGym; task: SetterTask;
   );
 }
 
-type RowProps = { task: SetterTask; today: string; nameOf: (id: string | null) => string | null; onTick: () => void; onEdit: () => void };
+type RowProps = { task: SetterTask; today: string; pending: boolean; nameOf: (id: string | null) => string | null; onTick: () => void; onEdit: () => void };
 
-function TaskRow({ task, today, nameOf, onTick, onEdit }: RowProps) {
+function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
   const done = task.doneAt != null;
   const due = dueText(task.dueDay, today);
   const who = nameOf(task.assignee);
   const meta = [kindName(task.kind), task.wallName, who].filter(Boolean).join(' · ');
   return (
-    <li className="flex items-center border-b border-hair pr-2 lg:pr-6">
-      <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Untick' : 'Tick off'} ${task.title}`} onClick={onTick} className="grid size-12 shrink-0 place-items-center">
+    <li className="flex items-center border-b border-hair pr-4 lg:pr-8">
+      <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Untick' : 'Tick off'} ${task.title}`} onClick={onTick} disabled={pending} className="grid size-12 shrink-0 place-items-center disabled:opacity-40">
         <span className={`grid size-6 place-items-center rounded-md border-2 ${done ? 'border-fg bg-fg text-bg' : 'border-hair-strong'}`} aria-hidden="true">
           {done && (
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3">
@@ -159,19 +175,19 @@ function TaskRow({ task, today, nameOf, onTick, onEdit }: RowProps) {
         <span className={`truncate text-[15px] font-semibold ${done ? 'text-fg-muted line-through' : ''}`}>{task.title}</span>
         <span className="truncate text-[13px] text-fg-muted">{done ? `${meta} · ticked by ${nameOf(task.doneBy) ?? 'someone'}` : meta}</span>
       </button>
-      {!done && <span className={`shrink-0 pl-2 text-[13px] ${due.over ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{due.text}</span>}
+      {!done && <span className={`shrink-0 pl-3 text-[13px] ${due.over ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{due.text}</span>}
     </li>
   );
 }
 
-function Group({ title, tasks, ...row }: { title: string; tasks: SetterTask[] } & Omit<RowProps, 'task' | 'onTick' | 'onEdit'> & { tick: (t: SetterTask) => void; edit: (t: SetterTask) => void }) {
+function Group({ title, tasks, ...row }: { title: string; tasks: SetterTask[] } & Omit<RowProps, 'task' | 'pending' | 'onTick' | 'onEdit'> & { pendingIds: Set<string>; tick: (t: SetterTask) => void; edit: (t: SetterTask) => void }) {
   if (tasks.length === 0) return null;
   return (
     <section aria-label={title}>
       <h2 className="px-4 pb-1 pt-4 text-[13px] font-semibold uppercase tracking-wide text-fg-muted lg:px-8">{title}</h2>
       <ul className="border-t border-hair">
         {tasks.map((t) => (
-          <TaskRow key={t.id} task={t} today={row.today} nameOf={row.nameOf} onTick={() => row.tick(t)} onEdit={() => row.edit(t)} />
+          <TaskRow key={t.id} task={t} today={row.today} pending={row.pendingIds.has(t.id)} nameOf={row.nameOf} onTick={() => row.tick(t)} onEdit={() => row.edit(t)} />
         ))}
       </ul>
     </section>
@@ -187,25 +203,35 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState<SetterTask | null>(null);
   const [failed, setFailed] = useState(false);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const key = KEYS.tasks(g.slug, false);
   const staffName = new Map(g.staff.map((s) => [s.id, s.name]));
   const nameOf = (id: string | null) => (id ? (staffName.get(id) ?? data.names[id] ?? null) : null);
 
-  // Ticks show at once; the answer (or a failure) replaces them.
+  // A tick shows at once; a failure puts back only that task's fields, so overlapping ticks don't undo each other.
   const tick = async (t: SetterTask) => {
+    if (pendingIds.has(t.id)) return;
     const done = t.doneAt == null;
-    const before = qc.getQueryData<SetterTasks>(key);
-    qc.setQueryData<SetterTasks>(key, (old) =>
-      old && { ...old, tasks: taskOrder(old.tasks.map((x) => (x.id === t.id ? { ...x, doneAt: done ? Date.now() : null, doneBy: done ? (myId ?? null) : null } : x)), today) },
-    );
+    const patch = (fields: Pick<SetterTask, 'doneAt' | 'doneBy'>) =>
+      qc.setQueryData<SetterTasks>(key, (old) => old && { ...old, tasks: taskOrder(old.tasks.map((x) => (x.id === t.id ? { ...x, ...fields } : x)), today) });
+    await qc.cancelQueries({ queryKey: key });
+    setPendingIds((s) => new Set(s).add(t.id));
     setFailed(false);
+    patch({ doneAt: done ? Date.now() : null, doneBy: done ? (myId ?? null) : null });
+    let landed = true;
     try {
       await call('POST', `/tasks/${t.id}/${done ? 'done' : 'undone'}`, {});
     } catch {
-      qc.setQueryData(key, before);
+      landed = false;
+      patch({ doneAt: t.doneAt, doneBy: t.doneBy });
       setFailed(true);
     }
-    await refresh();
+    setPendingIds((s) => {
+      const next = new Set(s);
+      next.delete(t.id);
+      return next;
+    });
+    if (landed) await refresh();
   };
 
   const shown = data.tasks.filter((t) => (filter === 'all' ? true : filter === 'mine' ? t.assignee === myId : t.kind === filter));
@@ -214,8 +240,8 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
   const overdue = open.filter((t) => t.dueDay != null && t.dueDay < today);
   const dated = open.filter((t) => t.dueDay != null && t.dueDay >= today);
   const undated = open.filter((t) => t.dueDay == null);
-  const row = { today, nameOf, tick: (t: SetterTask) => void tick(t), edit: setEditing };
-  const chips: { id: Filter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'mine', label: 'Mine' }, ...TASK_KINDS.map((k) => ({ id: k.kind as Filter, label: k.label }))];
+  const row = { today, nameOf, pendingIds, tick: (t: SetterTask) => void tick(t), edit: setEditing };
+  const chips: { id: Filter; label: string }[] = [{ id: 'all', label: 'All' }, ...(myId ? [{ id: 'mine' as Filter, label: 'Mine' }] : []), ...TASK_KINDS.map((k) => ({ id: k.kind as Filter, label: k.label }))];
 
   return (
     <>
@@ -242,7 +268,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
             {showDone && (
               <ul className="border-t border-hair">
                 {done.map((t) => (
-                  <TaskRow key={t.id} task={t} today={today} nameOf={nameOf} onTick={() => void tick(t)} onEdit={() => setEditing(t)} />
+                  <TaskRow key={t.id} task={t} today={today} pending={pendingIds.has(t.id)} nameOf={nameOf} onTick={() => void tick(t)} onEdit={() => setEditing(t)} />
                 ))}
               </ul>
             )}
@@ -261,7 +287,7 @@ export function TasksScreen() {
   const me = useSetterMe();
   const tasks = useTasks(slug);
   const title = 'Tasks';
-  if (gym.isPending || tasks.isPending || due.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (gym.isPending || tasks.isPending || due.isPending || me.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
