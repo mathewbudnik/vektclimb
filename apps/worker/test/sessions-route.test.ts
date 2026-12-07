@@ -110,6 +110,15 @@ describe('sessions route', () => {
     expect(s[1]!.climbs[0]!.sentOnTry).toBeNull(); // before 0, not a flash: unknown
   });
 
+  it('adds the check-in window when there was a visit, for Apple Health', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - HOUR);
+    send(me.id, NOW - DAY);
+    f.db.exec(`insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values ('${me.id}', 'sst', '2026-11-26', ${NOW - 2 * HOUR}, ${NOW - HOUR / 2})`);
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s.map((x) => [x.day, x.seenFrom, x.seenTo])).toEqual([['2026-11-26', NOW - 2 * HOUR, NOW - HOUR / 2], ['2026-11-25', undefined, undefined]]);
+  });
+
   it('splits at gym-local midnight: 23:30 and 00:30 Chicago are different days', async () => {
     const me = await player('Mat');
     // 2026-11-24 23:30 CST = 2026-11-25 05:30 UTC; 2026-11-25 00:30 CST = 06:30 UTC (same UTC day).

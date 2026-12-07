@@ -11,6 +11,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { CONTACT } from '../legal/copy';
 import { openInBrowser } from '../native/feel';
+import { HealthSettings } from '../health/HealthSettings';
 import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
 import { CrewSettings } from '../settings/CrewSettings';
@@ -348,6 +349,11 @@ export function SettingsScreen() {
         <Section title="Notifications">
           <NotificationSettings prefs={me.data.push} />
         </Section>
+        {isNative() && (
+          <Section title="Apple Health">
+            <HealthSettings />
+          </Section>
+        )}
         <Section title="Your data">
           <Download />
           <div className="flex flex-col">

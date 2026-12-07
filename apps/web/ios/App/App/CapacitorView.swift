@@ -14,5 +14,7 @@ class VektBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         webView?.allowsBackForwardNavigationGestures = true
+        // The app's own plugins (not npm packages), registered by hand.
+        bridge?.registerPluginInstance(VektHealthPlugin())
     }
 }
