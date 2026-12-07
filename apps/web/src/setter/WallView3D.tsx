@@ -1,13 +1,16 @@
-// One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb's spot on
-// the floor where the map puts its mark. A tap on a face sets the spot at the foot of that face, on the side that was
-// tapped; a tap on the floor sets it there. Turn buttons bring the far side of the wall round.
+// One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb as the map's
+// grade chip (its grade on its hold colour) on the floor at its spot, where the map puts it. A tap on a face sets the
+// spot at the foot of that face, on the side that was tapped; a tap on the floor sets it there. Turn buttons bring the
+// far side of the wall round.
 import { useState, type MouseEvent } from 'react';
 import { buildFaces, depthAt, projector, tapOnParts, wallParts, type Face, type Part } from '@vekt/geometry';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
-import type { DrawnClimb } from './WallDrawing';
 
 type Pt = [number, number];
+
+/** A climb as the wall draws it: its spot (none yet, before it's placed), hold colours and grade label. */
+export type DrawnClimb = { id: string; pin: Pt | null; hex: string; hex2: string | null; label: string };
 
 type Props = {
   polyline: Pt[];
@@ -68,7 +71,9 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
 
   const box = boxOf([...faces.flatMap((f) => f.pts), ...(zone ?? []).map(floor), ...placed.map((c) => floor(c.pin))]);
   const size = Math.max(box[2], box[3]);
-  const r = size * 0.028;
+  // The map's chip is 21 × 13 with a 4 corner; here it scales with the drawing.
+  const h = size * 0.05;
+  const w = h * (21 / 13);
   const selected = placed.find((c) => c.id === selectedId);
 
   const pick = (e: MouseEvent<SVGSVGElement>) => {
@@ -87,8 +92,8 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
       onClick={onPick || !onSelect ? undefined : () => onSelect(c.id)}
       className={onSelect && !onPick ? 'cursor-pointer' : undefined}
     >
-      <circle cx={at[0]} cy={at[1]} r={r} fill={c.hex} stroke={c.hex2 ?? 'var(--color-fg)'} strokeWidth={r * (c.hex2 ? 0.35 : 0.08)} />
-      <text x={at[0]} y={at[1]} dy="0.35em" textAnchor="middle" fontSize={r * 0.95} fontWeight={600} fill={textOn(c.hex)} pointerEvents="none">
+      <rect x={at[0] - w / 2} y={at[1] - h / 2} width={w} height={h} rx={h * 0.3} fill={c.hex} stroke={c.hex2 ?? 'var(--color-fg)'} strokeWidth={c.hex2 ? h * 0.16 : 1} vectorEffect={c.hex2 ? undefined : 'non-scaling-stroke'} />
+      <text x={at[0]} y={at[1]} dy="0.35em" textAnchor="middle" fontSize={h * 0.73} fontWeight={600} fill={textOn(c.hex)} pointerEvents="none">
         {c.label}
       </text>
     </g>
@@ -133,7 +138,8 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
         {/* The selected climb's ring stays on top, so its spot can be found even behind the wall. */}
         {selected && (() => {
           const at = floor(selected.pin);
-          return <circle data-selected cx={at[0]} cy={at[1]} r={r * 1.45} fill="none" stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
+          const pad = h * 0.3;
+          return <rect data-selected x={at[0] - w / 2 - pad} y={at[1] - h / 2 - pad} width={w + pad * 2} height={h + pad * 2} rx={h * 0.45} fill="none" stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
         })()}
       </svg>
       <div className="flex justify-end gap-2 px-4 pt-2 lg:px-0">

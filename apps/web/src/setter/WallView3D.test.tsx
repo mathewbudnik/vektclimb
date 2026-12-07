@@ -11,16 +11,17 @@ const climbs = [
 const square: [number, number][] = [[450, 250], [550, 250], [550, 350], [450, 350]];
 
 describe('WallView3D', () => {
-  it('draws one dot per placed climb, where the climber map draws its mark (on the floor)', () => {
+  it('draws one grade chip per placed climb, where the climber map draws its mark (on the floor)', () => {
     const angle = Math.PI / 2;
     const html = renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} angle={angle} selectedId="a" />);
     expect(html.match(/data-climb=/g)).toHaveLength(2);
     expect(html).toContain('>V4<');
     for (const c of climbs.slice(0, 2)) {
       const [x, y] = projector({ angle })(c.pin![0], c.pin![1], 0);
-      const dot = new RegExp(`data-climb="${c.id}"[^>]*><circle cx="([-\\d.e]+)" cy="([-\\d.e]+)"`).exec(html);
-      expect(Number(dot![1])).toBeCloseTo(x, 6);
-      expect(Number(dot![2])).toBeCloseTo(y, 6);
+      // The chip is centred on the spot: its text sits at the spot.
+      const chip = new RegExp(`data-climb="${c.id}"[^>]*><rect[^>]*>(?:</rect>)?<text x="([-\\d.e]+)" y="([-\\d.e]+)"`).exec(html);
+      expect(Number(chip![1])).toBeCloseTo(x, 6);
+      expect(Number(chip![2])).toBeCloseTo(y, 6);
     }
     expect(html).toContain('data-selected');
   });

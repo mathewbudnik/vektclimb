@@ -8,7 +8,8 @@ import { pill } from '../design/pill';
 import { call, day, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
-import { WallDrawing } from './WallDrawing';
+import { openingAngle } from '../map/camera';
+import { WallView3D } from './WallView3D';
 
 type Sort = 'grade' | 'colour' | 'status';
 
@@ -129,10 +130,12 @@ export function WallScreen() {
     <SetterShell gym={{ slug: g.slug, name: g.name, role: g.role }} title={w.name} back={back}>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:py-6">
         <div>
-          <WallDrawing
+          <WallView3D
             polyline={w.polyline}
             zone={w.zone}
             pads={w.pads}
+            parts={w.parts}
+            angle={openingAngle(slug)}
             climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade) }))}
             onSelect={selecting ? (id) => setPicked(toggle(picked, id)) : open}
           />
