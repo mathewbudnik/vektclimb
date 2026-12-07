@@ -81,7 +81,11 @@ describe('dueText', () => {
     expect(dueText('2026-12-12', '2026-12-07')).toEqual({ text: 'Due 12 Dec', over: false });
     expect(dueText(null, '2026-12-07')).toEqual({ text: 'No date', over: false });
   });
-  it('writes a day with its weekday', () => expect(dayLabel('2026-12-07', true)).toBe('Mon 7 Dec 2026'));
+  it('writes a day short, with its weekday, or in full', () => {
+    expect(dayLabel('2026-12-07')).toBe('7 Dec');
+    expect(dayLabel('2026-12-07', 'weekday')).toBe('Mon 7 Dec');
+    expect(dayLabel('2026-12-07', 'long')).toBe('Mon 7 Dec 2026');
+  });
 });
 
 describe('dayOfMs', () => {

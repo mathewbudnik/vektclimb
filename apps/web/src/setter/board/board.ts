@@ -36,13 +36,23 @@ export const placed = (w: DayWall, n: number): (SetterClimb | null)[] => {
   return Array.from({ length: w.stretchSize }, (_, pos) => here.find((c) => c.pos === pos) ?? null);
 };
 
-export type HandStretch = { wallName: string; n: number; grades: (number | null)[]; full: boolean; warned: boolean };
+/** Where a pool chip tapped on the board goes: the first empty place in the lowest stretch `me` holds on the wall; null when none is open. */
+export function firstOpenPlace(w: DayWall, me: string): { stretch: number; pos: number } | null {
+  for (const s of [...w.stretches].sort((a, b) => a.n - b.n)) {
+    if (s.staffId !== me) continue;
+    const pos = placed(w, s.n).indexOf(null);
+    if (pos >= 0) return { stretch: s.n, pos };
+  }
+  return null;
+}
+
+type HandStretch = { wallName: string; n: number; grades: (number | null)[]; full: boolean; warned: boolean };
 export type Hand = { staffId: string; name: string; stretches: HandStretch[] };
 
 const HAND_KINDS: Warning['kind'][] = ['hand-repeat', 'hand-bunched'];
 const NEXT_KINDS: Warning['kind'][] = ['same-colour-neighbour', 'family-neighbour', 'clash-neighbour'];
 
-export type WarningGroups = { next: Warning[]; hands: Warning[]; across: Warning[] };
+type WarningGroups = { next: Warning[]; hands: Warning[]; across: Warning[] };
 
 /** The day's warnings under the three headings the board shows: next to each other, hands, and across the set (duplicates, style clusters, remainders). */
 export function groupWarnings(warnings: Warning[]): WarningGroups {

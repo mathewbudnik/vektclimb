@@ -39,9 +39,11 @@ export function taskOrder(tasks: SetterTask[], today: string): SetterTask[] {
   });
 }
 
-/** "7 Dec" for a `YYYY-MM-DD` day; `long` adds the weekday and year ("Mon 7 Dec 2026"). */
-export const dayLabel = (d: string, long = false): string =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(long ? { weekday: 'short', year: 'numeric' } : {}) }).replace(',', '');
+/** How every setter screen writes a `YYYY-MM-DD` day: "7 Dec"; `weekday` "Mon 7 Dec"; `long` "Mon 7 Dec 2026". */
+export const dayLabel = (d: string, form: 'short' | 'weekday' | 'long' = 'short'): string =>
+  new Date(`${d}T12:00:00Z`)
+    .toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(form !== 'short' ? { weekday: 'short' } : {}), ...(form === 'long' ? { year: 'numeric' } : {}) })
+    .replace(',', '');
 
 /** How a task's due day reads on its row. */
 export function dueText(dueDay: string | null, today: string): { text: string; over: boolean } {

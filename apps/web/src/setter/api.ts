@@ -95,7 +95,6 @@ export const useSetterGym = (slug: string) =>
 export const useSetterDue = (slug: string) =>
   useQuery({ queryKey: KEYS.due(slug), queryFn: async (): Promise<SetterDue> => SetterDueSchema.parse(await call('GET', `/gyms/${slug}/due`)), retry: false });
 
-/** The day, re-read every 4 seconds while the tab is visible. The server answers 204 when `rev` hasn't moved, and the cached day stays. */
 /** A wall's name as climbers say it ("Zone 21" -> "Geo 21"); stored names stay Plastic's. */
 export const wallLabel = (slug: string, name: string): string => pieceName(slug as GymSlug, name);
 

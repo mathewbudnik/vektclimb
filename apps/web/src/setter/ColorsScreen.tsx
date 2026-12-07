@@ -94,11 +94,11 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
         </label>
       </div>
       <div className="col-start-2 flex items-center gap-3 lg:col-start-auto">
-        <button type="button" className={`${primary} min-h-10 px-4`} disabled={busy || !d.name.trim()} onClick={save}>
+        <button type="button" className={`${primary} min-h-11 px-4`} disabled={busy || !d.name.trim()} onClick={save}>
           {label}
         </button>
         {onCancel && (
-          <button type="button" className="min-h-10 rounded-full px-3 text-[15px] font-semibold text-fg-muted" onClick={onCancel}>
+          <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" onClick={onCancel}>
             Cancel
           </button>
         )}
@@ -145,19 +145,20 @@ function ClashSection({ slug, colors }: { slug: string; colors: SetterColor[] })
         {(clashes.data ?? []).map((p) => (
           <li key={`${p.a}:${p.b}`} className="flex items-center justify-between gap-3 py-2 text-[15px]">
             <span>{nameOf(p.a)} and {nameOf(p.b)}</span>
-            <button type="button" className="min-h-10 rounded-full px-3 text-[15px] font-semibold text-fg-muted" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
+            <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
               Remove
             </button>
           </li>
         ))}
       </ul>
+      {clashes.isError && <p className="mb-3 text-[15px] text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
       {clashes.data?.length === 0 && <p className="mb-3 text-[15px] text-fg-muted">No pairs yet.</p>}
       <div className="grid grid-cols-2 gap-2 lg:max-w-xl lg:grid-cols-[1fr_1fr_auto] lg:items-end">
         {pick('First colour', a, setA)}
         {pick('Second colour', b, setB)}
         <button
           type="button"
-          className={`${primary} col-span-2 min-h-10 px-4 lg:col-span-1`}
+          className={`${primary} col-span-2 min-h-11 px-4 lg:col-span-1`}
           disabled={!a || !b || a === b}
           onClick={async () => {
             if (await write('POST', { a, b })) {
@@ -192,7 +193,7 @@ export function ColorsScreen() {
       title="Colours"
       action={
         !adding && (
-          <button type="button" className={`${primary} min-h-9 px-4`} onClick={() => setAdding(true)}>
+          <button type="button" className={`${primary} px-4`} onClick={() => setAdding(true)}>
             Add
           </button>
         )

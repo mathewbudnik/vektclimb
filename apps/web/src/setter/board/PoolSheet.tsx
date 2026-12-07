@@ -14,13 +14,15 @@ type Props = {
   wall: DayWall;
   stretch: number;
   pos: number;
+  /** A slot already chosen (a pool chip tapped on the board): the sheet opens on its styles. */
+  picked?: string;
   busy: boolean;
   onTake: (climbId: string, tag: string | null) => void;
   onClose: () => void;
 };
 
-export function PoolSheet({ day, wall, stretch, pos, busy, onTake, onClose }: Props) {
-  const [pickedId, setPickedId] = useState<string | null>(null);
+export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, onTake, onClose }: Props) {
+  const [pickedId, setPickedId] = useState<string | null>(chosen ?? null);
   const colors = new Map(day.colors.map((c) => [c.id, c]));
   // The rows are the pool as it was when the sheet opened, so nothing moves under a finger while others take slots.
   const [openedWith] = useState(() => poolOf(wall).map((c) => c.id));
@@ -78,7 +80,7 @@ export function PoolSheet({ day, wall, stretch, pos, busy, onTake, onClose }: Pr
                   ) : (
                     w.length > 0 && (
                       <span className="text-[13px] text-ink-vermilion-text">
-                        <span className="font-bold" aria-hidden="true">! </span>
+                        <span className="font-semibold" aria-hidden="true">! </span>
                         {w[0]!.text}
                         {w.length > 1 && ` and ${w.length - 1} more`}
                       </span>

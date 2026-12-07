@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { signOut } from '../session';
-import { useSetterMe } from './api';
+import { useSetterDue, useSetterMe } from './api';
 
 const MENU = 'M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z';
 
@@ -33,6 +33,17 @@ function NavLink({ to, children, onClick }: { to: string; children: ReactNode; o
   );
 }
 
+/** Today's board, today being the gym's day (the viewer's own day until the gym's is known). */
+function TodayLink({ slug, onPick }: { slug: string; onPick?: () => void }) {
+  const due = useSetterDue(slug);
+  const today = due.data?.today ?? new Date().toLocaleDateString('en-CA');
+  return (
+    <NavLink to={`/setter/${slug}/day/${today}`} onClick={onPick}>
+      Today’s board
+    </NavLink>
+  );
+}
+
 function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   const me = useSetterMe();
   const qc = useQueryClient();
@@ -51,7 +62,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
       {gym && (
         <>
           <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>What’s due</NavLink>
-          <NavLink to={`/setter/${gym.slug}/day/${new Date().toLocaleDateString('en-CA')}`} onClick={onPick}>Today’s board</NavLink>
+          <TodayLink slug={gym.slug} onPick={onPick} />
           <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Plan a day</NavLink>
           <NavLink to={`/setter/${gym.slug}/tasks`} onClick={onPick}>Tasks</NavLink>
           <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>

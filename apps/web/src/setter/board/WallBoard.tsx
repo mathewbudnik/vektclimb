@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { SetterClimb, SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
-import { groupWarnings, placed, poolOf, type DayWall } from './board';
+import { firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
 import { StyleChips } from '../StyleChips';
 import { Sheet } from '../Sheet';
@@ -14,6 +14,8 @@ import { SlotChip } from './SlotChip';
 
 export type BoardActions = {
   claim: (wall: DayWall, n: number) => Promise<unknown>;
+  /** Shows a line in the board's bar. */
+  say: (text: string) => void;
   /** A head setter gives an open stretch to a setter. */
   assign: (wall: DayWall, n: number, staffId: string) => Promise<unknown>;
   releaseStretch: (wall: DayWall, n: number) => Promise<unknown>;
@@ -81,7 +83,7 @@ function SlotActions({ climb, wall, color, warnings, busy, on, onFinish, onClose
 }
 
 export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, on }: Props) {
-  const [pool, setPool] = useState<{ stretch: number; pos: number } | null>(null);
+  const [pool, setPool] = useState<{ stretch: number; pos: number; picked?: string } | null>(null);
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<number | null>(null);
@@ -89,6 +91,13 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
   const live = wall.set?.status === 'current';
   const acting = wall.set?.climbs.find((c) => c.id === actionsFor && c.claimedBy === day.me) ?? null;
   const left = poolOf(wall);
+  const groups = groupWarnings(day.warnings);
+  // A pool chip on the board: into my first empty place with that slot already picked.
+  const pickFromPool = (id: string) => {
+    const place = firstOpenPlace(wall, day.me);
+    if (place) setPool({ ...place, picked: id });
+    else on.say('Claim a stretch first.');
+  };
 
   if (live) {
     const climbs = (wall.set?.climbs ?? []).filter((c) => !c.stripped).sort((a, b) => (a.grade ?? 99) - (b.grade ?? 99));
@@ -173,10 +182,10 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
         })}
       </div>
       <div className="flex flex-col gap-2 px-4 lg:px-0">
-        <p className="text-[13px] font-semibold text-fg-muted">{left.length === 0 ? 'Pool is empty' : `Pool · ${left.length} left`}</p>
+        <p className="text-[13px] font-semibold text-fg-muted">Pool · {left.length} left</p>
         <div className="flex flex-wrap gap-2">
           {left.map((c) => (
-            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} />
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} onClick={busy ? undefined : () => pickFromPool(c.id)} />
           ))}
         </div>
       </div>
@@ -186,6 +195,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           wall={wall}
           stretch={pool.stretch}
           pos={pool.pos}
+          picked={pool.picked}
           busy={busy}
           onClose={() => setPool(null)}
           onTake={(id, tag) => {
@@ -195,7 +205,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
           }}
         />
       )}
-      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groupWarnings(day.warnings).next, ...groupWarnings(day.warnings).hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
+      {acting && <SlotActions climb={acting} wall={wall} color={colors.get(acting.colorId ?? '')?.name ?? 'No colour'} warnings={[...groups.next, ...groups.hands].filter((w) => w.slotIds.includes(acting.id)).map((w) => w.text)} busy={busy} on={on} onFinish={() => { setFinishing(acting.id); setActionsFor(null); }} onClose={() => setActionsFor(null)} />}
       {finishing && <EntrySheet slug={slug} climbId={finishing} onClose={() => setFinishing(null)} />}
       {assigning !== null && (
         <Sheet label="Assign a stretch" onClose={() => setAssigning(null)}>

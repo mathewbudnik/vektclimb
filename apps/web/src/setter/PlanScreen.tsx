@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { checkDay, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym } from './api';
+import { dayLabel, dayOfMs } from './calendar';
 import { CountGrid } from './CountGrid';
 import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
@@ -13,9 +14,7 @@ import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
 
-const today = () => new Date().toLocaleDateString('en-CA');
 const input = 'min-h-11 rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-const shortDay = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 const TONE: Record<DueTone, string> = { over: 'font-semibold text-ink-vermilion-text', soon: 'font-semibold', ok: 'text-fg-muted', none: 'text-fg-muted' };
 
 type DayWall = SetterDay['walls'][number];
@@ -129,7 +128,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
                     {live ? <span className="size-5 shrink-0" aria-hidden="true" /> : <input type="checkbox" className="size-5 shrink-0 accent-fg" checked={!!counts[id]} onChange={() => toggle(w)} />}
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-semibold">{w.name}</span>
-                      {w.otherPending && <span className="text-[13px] text-fg-muted">Planned for {shortDay(w.otherPending.setDate)}: saving moves it to this day</span>}
+                      {w.otherPending && <span className="text-[13px] text-fg-muted">Planned for {dayLabel(dayOfMs(w.otherPending.setDate), 'weekday')}: saving moves it to this day</span>}
                       {removed.includes(id) && <span className="text-[13px] font-semibold text-ink-vermilion-text">Saving removes its plan for this day</span>}
                     </span>
                     {label && <span className={`shrink-0 text-[14px] ${TONE[label.tone]}`}>{label.text}</span>}
@@ -213,9 +212,9 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
 export function PlanScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const { date: picked } = useSearch({ strict: false }) as { date?: string };
-  const date = picked ?? today();
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
+  const date = picked ?? due.data?.today ?? '';
   const day = useSetterDay(slug, date, { poll: false });
   // Bumped by Reload: the grid starts again from the day as the server now has it.
   const [gen, setGen] = useState(0);
@@ -224,11 +223,12 @@ export function PlanScreen() {
     setGen((n) => n + 1);
   };
   const title = 'Plan a day';
-  if (gym.isPending || due.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (gym.isPending || due.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the What’s due page.</Note></SetterShell>;
+  if (due.data && day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   if (!due.data || !day.data) return <SetterShell gym={shell} title={title}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
   return (
     <SetterShell gym={shell} title={title}>

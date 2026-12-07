@@ -10,7 +10,7 @@ import { DEFAULT_ANGLE, SNAP } from '../map/camera';
 type Pt = [number, number];
 
 /** A climb as the wall draws it: its spot (none yet, before it's placed), hold colours and grade label. */
-export type DrawnClimb = { id: string; pin: Pt | null; hex: string; hex2: string | null; label: string };
+type DrawnClimb = { id: string; pin: Pt | null; hex: string; hex2: string | null; label: string };
 
 type Props = {
   polyline: Pt[];
@@ -31,7 +31,7 @@ type Props = {
 };
 
 /** Wall height in plan units: the height the climber map stands every wall at (the worker's WALL_HEIGHT). */
-export const WALL_HEIGHT = 40;
+const WALL_HEIGHT = 40;
 const MARGIN = 14;
 
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
@@ -46,7 +46,7 @@ const textOn = (hex: string) => {
 const round1 = (n: number) => Math.round(n * 10) / 10 + 0;
 
 /** The screen box around the wall's faces, its zone and its climbs' spots, as an SVG viewBox. */
-export function boxOf(points: Pt[]): [number, number, number, number] {
+function boxOf(points: Pt[]): [number, number, number, number] {
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
   const x0 = Math.min(...xs) - MARGIN;

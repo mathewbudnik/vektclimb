@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { SetterGym, SetterTask, SetterTasks, TaskBody, TaskKind } from '@vekt/shared';
 import { KEYS, SetterError, TASK_KINDS, call, myStaffId, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
 import { dueText, taskOrder } from './calendar';
-import { chip, Field, input, select } from './fields';
+import { chipTall, Field, input, select } from './fields';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
 
@@ -184,7 +184,7 @@ function Group({ title, tasks, ...row }: { title: string; tasks: SetterTask[] } 
   if (tasks.length === 0) return null;
   return (
     <section aria-label={title}>
-      <h2 className="px-4 pb-1 pt-4 text-[13px] font-semibold uppercase tracking-wide text-fg-muted lg:px-8">{title}</h2>
+      <h2 className="px-4 pb-1 pt-4 text-[15px] font-semibold lg:px-8">{title}</h2>
       <ul className="border-t border-hair">
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} today={row.today} pending={row.pendingIds.has(t.id)} nameOf={row.nameOf} onTick={() => row.tick(t)} onEdit={() => row.edit(t)} />
@@ -248,7 +248,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
       <AddTask g={g} />
       <div className="flex gap-2 overflow-x-auto px-4 pt-4 lg:px-8" role="group" aria-label="Filter tasks">
         {chips.map((c) => (
-          <button key={c.id} type="button" className={`${chip} shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
+          <button key={c.id} type="button" className={`${chipTall} shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
             {c.label}
           </button>
         ))}
@@ -262,8 +262,8 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
         <Group title="No date" tasks={undated} {...row} />
         {done.length > 0 && (
           <section aria-label="Done" className="pb-8">
-            <button type="button" className="flex min-h-11 w-full items-center px-4 pt-4 text-left text-[13px] font-semibold uppercase tracking-wide text-fg-muted lg:px-8" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-              Done ({done.length}) <span className="ml-2 normal-case">{showDone ? 'Hide' : 'Show'}</span>
+            <button type="button" className="flex min-h-11 w-full items-center px-4 pt-4 text-left text-[15px] font-semibold lg:px-8" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+              Done ({done.length}) <span className="ml-2 text-fg-muted">{showDone ? 'Hide' : 'Show'}</span>
             </button>
             {showDone && (
               <ul className="border-t border-hair">

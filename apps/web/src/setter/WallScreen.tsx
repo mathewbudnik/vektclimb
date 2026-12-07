@@ -28,7 +28,7 @@ const sorters: Record<Sort, (colors: Map<string, SetterColor>) => (a: SetterClim
 function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null; pending: SetterSet | null; past: { id: string; name: string; setDate: number }[] }; shown: string | undefined; onPick: (id: string | undefined) => void }) {
   const options = [
     ...(wall.current ? [{ id: '', label: `Current · ${day(wall.current.setDate)}` }] : []),
-    ...(wall.pending ? [{ id: wall.pending.id, label: `Pending · ${day(wall.pending.setDate)}` }] : []),
+    ...(wall.pending ? [{ id: wall.pending.id, label: `Planned · ${day(wall.pending.setDate)}` }] : []),
     ...wall.past.map((p) => ({ id: p.id, label: `Past · ${day(p.setDate)}` })),
   ];
   if (options.length < 2) return null;
@@ -192,7 +192,7 @@ export function WallScreen() {
               <span className="font-semibold">{shown?.name ?? 'No set up'}</span>
               {shown && (
                 <span className="text-fg-muted">
-                  {' · '}{kind === 'pending' ? 'Pending' : kind === 'past' ? 'Past' : 'Up now'} ·{' '}
+                  {' · '}{kind === 'pending' ? 'Planned' : kind === 'past' ? 'Past' : 'Up now'} ·{' '}
                   {kind === 'pending' ? (
                     <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(shown.setDate) }} className="font-semibold text-fg underline underline-offset-2">
                       {day(shown.setDate)}
@@ -230,7 +230,7 @@ export function WallScreen() {
               )}
               {w.pending && kind === 'current' && (
                 <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wallId }} search={{ set: w.pending.id }} className={pill}>
-                  Pending: {w.pending.name}
+                  Planned: {w.pending.name}
                 </Link>
               )}
               {editable && shown && (

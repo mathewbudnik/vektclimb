@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
-import { SetterError, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall } from './api';
+import { SetterError, myStaffId, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { doneEdit, heldBy, isDirty } from './entry';
 import { chipTall, fromDay, input, toDay, Field, Scale } from './fields';
 import { gradeLabel } from './grades';
@@ -62,7 +62,7 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
   const g = gym.data;
   const c: SetterClimb = { ...climb.data, ...more };
   const color = g.colors.find((k) => k.id === c.colorId);
-  const myId = g.staff.find((s) => s.email.toLowerCase() === me.data!.email.toLowerCase())?.id;
+  const myId = myStaffId(me.data.email, g.staff);
   const pending = wall.data.pending?.id === c.setId;
   const holder = heldBy({ claimedBy: c.claimedBy, pending, myId, admin: g.role === 'admin' });
   const holderName = holder ? (g.staff.find((s) => s.id === holder)?.name ?? 'someone else') : null;

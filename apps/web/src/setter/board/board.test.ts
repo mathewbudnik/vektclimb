@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, Warning } from '@vekt/shared';
-import { dottedSlots, groupWarnings, handsOf, placed, poolOf, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
+import { dottedSlots, firstOpenPlace, groupWarnings, handsOf, placed, poolOf, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
 
 type DayWall = SetterDay['walls'][number];
 
@@ -156,5 +156,26 @@ describe('groupWarnings', () => {
   });
   it('dots only slots of neighbour and hand warnings', () => {
     expect([...dottedSlots(groupWarnings(all))].sort()).toEqual(['c', 'd', 'f', 'g', 'h', 'i', 'j', 'k']);
+  });
+});
+
+describe('firstOpenPlace', () => {
+  it('is the first empty place in the lowest stretch I hold on the wall', () => {
+    const w = wall({
+      id: 'a',
+      stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }, { n: 2, staffId: 'me' }],
+      set: pending([held('a0', 'r', 3, 'me', 1, 0), held('a1', 'g', 4, 'me', 1, 1), climb('pool', 'k', 2)]),
+    });
+    expect(firstOpenPlace(w, 'me')).toEqual({ stretch: 1, pos: 2 });
+  });
+  it('skips my full stretch for the next one', () => {
+    const full = [0, 1, 2, 3].map((p) => held(`f${p}`, 'r', p, 'me', 0, p));
+    const w = wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }, { n: 1, staffId: 'me' }], set: pending(full) });
+    expect(firstOpenPlace(w, 'me')).toEqual({ stretch: 1, pos: 0 });
+  });
+  it('is null when I hold no stretch here, or only full ones', () => {
+    expect(firstOpenPlace(wall({ id: 'a', stretches: [{ n: 0, staffId: 'z' }], set: pending([]) }), 'me')).toBeNull();
+    const full = [0, 1, 2, 3].map((p) => held(`f${p}`, 'r', p, 'me', 0, p));
+    expect(firstOpenPlace(wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending(full) }), 'me')).toBeNull();
   });
 });

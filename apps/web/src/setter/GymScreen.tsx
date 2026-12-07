@@ -104,12 +104,12 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
 function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue['day']> }) {
   return (
     <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
-      <p className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">Today</p>
+      <h2 className="text-[15px] font-semibold">Today</h2>
       <ul className="mt-2 flex flex-col gap-2">
         {today.walls.map((w) => (
           <li key={w.id} className="flex flex-col text-[15px]">
             <span className="font-semibold">
-              {wallLabel(slug, w.name)} <span className="font-normal text-fg-muted">· {w.done} of {w.slots} set</span>
+              {wallLabel(slug, w.name)} <span className="font-normal text-fg-muted">· {w.done} of {w.slots} finished</span>
             </span>
             {w.setters.length > 0 && <span className="text-[13px] text-fg-muted">{w.setters.join(', ')}</span>}
           </li>
@@ -148,7 +148,7 @@ function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: b
         </Link>
         {w.pendingDate != null && (
           <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(w.pendingDate) }} className="inline-flex min-h-11 items-center self-start" aria-label={`Board for ${day(w.pendingDate)}`}>
-            <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Pending {day(w.pendingDate)}</span>
+            <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Planned {day(w.pendingDate)}</span>
           </Link>
         )}
       </div>

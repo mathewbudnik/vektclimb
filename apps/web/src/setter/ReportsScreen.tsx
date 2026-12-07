@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react';
 import type { SetterColor, SetterReportSetters, SetterReportSpread } from '@vekt/shared';
 import { useClimbsReport, useSetterDue, useSetterGym, useSettersReport, useSpreadReport, wallLabel } from './api';
+import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { input } from './fields';
 import { Note, SetterShell } from './SetterShell';
@@ -29,7 +30,6 @@ const MAX_DAYS = 366;
 const pill = 'min-h-11 rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 
 
 const stat = (n: number, label: string) => (
@@ -106,12 +106,12 @@ function SettersTab({ slug, range, setRange }: { slug: string; range: { from: st
       {valid && report.isPending && <p className="text-[15px] text-fg-muted">Loading…</p>}
       {valid && report.isError && <p className="text-[15px] text-ink-vermilion-text" role="alert">The report didn’t load. Reload and try again.</p>}
       {report.data && report.data.setters.length === 0 && (
-        <p className="text-[15px] text-fg-muted">{notRun ? 'Setter names start once this gym is run in VEKT.' : `Nothing was set from ${shortDay(report.data.from)} to ${shortDay(report.data.to)}.`}</p>
+        <p className="text-[15px] text-fg-muted">{notRun ? 'Setter names start once this gym is run in VEKT.' : `Nothing was set from ${dayLabel(report.data.from, 'long')} to ${dayLabel(report.data.to, 'long')}.`}</p>
       )}
       {report.data && report.data.setters.length > 0 && (
         <>
           <p className="text-[14px] text-fg-muted">
-            {plural(report.data.total, 'climb')} set from {shortDay(report.data.from)} to {shortDay(report.data.to)}. A climb set by two setters counts for each of them.
+            {plural(report.data.total, 'climb')} set from {dayLabel(report.data.from, 'long')} to {dayLabel(report.data.to, 'long')}. A climb set by two setters counts for each of them.
           </p>
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {report.data.setters.map((s) => (

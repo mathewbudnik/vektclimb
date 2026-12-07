@@ -9,12 +9,11 @@ import { KEYS, SetterError, call, useSetterDay, useSetterGym } from './api';
 import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
+import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
-
-const longDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 
 /** The day's planned climbs per grade, for the header chart. */
 const spreadOf = (day: SetterDay): Record<string, number> => {
@@ -99,6 +98,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   const that = (c: SetterClimb) => `that ${colorName.get(c.colorId ?? '') ?? 'unpainted'} ${gradeLabel(c.grade)}`;
 
   const on: BoardActions = {
+    say: (text) => setError({ text, at: Date.now() }),
     claim: (w, n) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`), 'that stretch'),
     assign: (w, n, staffId) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`, { staffId }), 'that stretch'),
     releaseStretch: (w, n) => {
@@ -126,7 +126,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       <div>
         <header className="flex flex-col gap-2 border-b border-hair px-4 py-3 lg:px-0">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[17px] font-semibold">{longDay(day.date)} · {structures.join(', ')}</h2>
+            <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
             <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
           </div>
           <div className="flex items-end justify-between gap-3">
@@ -134,7 +134,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
               <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} compact />
               <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
             </div>
-            <span className="text-[15px] tabular-nums text-fg-muted">pool {poolLeft} left</span>
+            <span className="text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
           </div>
         </header>
         <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
@@ -143,7 +143,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           ))}
         </div>
         <section aria-label="Warnings" className="border-t border-hair px-4 py-4 lg:px-0">
-          <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">Warnings</h2>
+          <h2 className="mb-2 text-[17px] font-semibold">Warnings</h2>
           {day.warnings.length === 0 ? (
             <p className="text-[15px] text-fg-muted">Nothing to warn about.</p>
           ) : (
@@ -184,7 +184,7 @@ export function BoardScreen() {
     return (
       <SetterShell gym={shell} title={title}>
         <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
-          <p className="text-[15px]">Nothing is planned for {longDay(date)}.</p>
+          <p className="text-[15px]">Nothing is planned for {dayLabel(date, 'weekday')}.</p>
           <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
             Plan this day
           </Link>

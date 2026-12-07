@@ -3,12 +3,12 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { STATUS_NAMES } from '@vekt/shared';
 import { useAssignment, wallLabel, useSetDates, useSetterGym } from './api';
+import { dayLabel } from './calendar';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
 import { Swatch } from './Swatch';
 
-const label = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const STATE = { pending: 'Pending', current: 'Up now', past: 'Past' } as const;
+const STATE = { pending: 'Planned', current: 'Up now', past: 'Past' } as const;
 
 export function AssignmentScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
@@ -36,7 +36,7 @@ export function AssignmentScreen() {
             onChange={(e) => void navigate({ to: '/setter/$gym/assignment', params: { gym: slug }, search: { date: e.target.value } })}
           >
             {(dates.data ?? []).map((d) => (
-              <option key={d} value={d}>{label(d)}</option>
+              <option key={d} value={d}>{dayLabel(d, 'long')}</option>
             ))}
           </select>
         </label>

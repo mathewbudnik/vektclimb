@@ -4,15 +4,13 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { SetterError, call, day, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { SetterError, call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym, useSetterWall } from './api';
 import { CountGrid } from './CountGrid';
 import { nClimbs } from './grades';
 import { countsOf, totalOf, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
 
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-// The setter's own calendar day (toISOString would give tomorrow's date on a Houston evening).
-const today = () => new Date().toLocaleDateString('en-CA');
 
 
 export function ResetScreen() {
@@ -24,7 +22,10 @@ export function ResetScreen() {
   const wall = useSetterWall(wallId);
   const fill = mode === 'fill';
   const [name, setName] = useState<string | null>(null);
-  const [date, setDate] = useState(today());
+  const due = useSetterDue(slug);
+  // The set date starts on the gym's today (the viewer's own day until that is known).
+  const [picked, setDate] = useState<string | null>(null);
+  const date = picked ?? due.data?.today ?? new Date().toLocaleDateString('en-CA');
   const [notes, setNotes] = useState('');
   const [counts, setCounts] = useState<Counts>({});
   const [busy, setBusy] = useState(false);
@@ -39,7 +40,7 @@ export function ResetScreen() {
   const target = w.pending ?? w.current;
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the What’s due page.</Note></SetterShell>;
-  if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a pending set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
+  if (!fill && w.pending) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} already has a planned set ({w.pending.name}). Publish or fill in that one first.</Note></SetterShell>;
   if (fill && !target) return <SetterShell gym={shell} title={title} back={back}><Note>{wallLabel(slug, w.name)} has no set to fill in. Plan a reset instead.</Note></SetterShell>;
 
   const grand = totalOf(counts);
@@ -65,7 +66,7 @@ export function ResetScreen() {
       await refresh();
       void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: shown ? { set: shown } : {} });
     } catch (e) {
-      setError(e instanceof SetterError && e.code === 'pending_exists' ? 'Someone already planned a pending set on this wall.' : 'That didn’t save. Try again.');
+      setError(e instanceof SetterError && e.code === 'pending_exists' ? 'Someone already planned a set on this wall.' : 'That didn’t save. Try again.');
     } finally {
       setBusy(false);
     }
@@ -76,7 +77,7 @@ export function ResetScreen() {
       <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-[980px] lg:px-8">
         {fill ? (
           <p className="text-[15px]">
-            Adds climbs to {target === w.pending ? 'the pending set' : 'the set that’s up now'}: <span className="font-semibold">{target!.name}</span>, {day(target!.setDate)}.
+            Adds climbs to {target === w.pending ? 'the planned set' : 'the set that’s up now'}: <span className="font-semibold">{target!.name}</span>, {day(target!.setDate)}.
             {target === w.current && ' They go on the climber map straight away.'}
           </p>
         ) : (
@@ -120,7 +121,7 @@ export function ResetScreen() {
           ) : (
             <>
               <button type="button" className={pill} disabled={busy || grand === 0} onClick={() => submit(false)}>
-                Create pending set
+                Save as planned
               </button>
               <button type="button" className={primary} disabled={busy || grand === 0} onClick={() => submit(true)}>
                 Set wall now

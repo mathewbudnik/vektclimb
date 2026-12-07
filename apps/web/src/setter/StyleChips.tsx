@@ -4,7 +4,7 @@
 import { DNA_SKILLS } from '@vekt/shared';
 import { tagLabel } from './tags';
 
-export type TagGroup = 'terrain' | 'holds' | 'movement';
+type TagGroup = 'terrain' | 'holds' | 'movement';
 const ALL: TagGroup[] = ['terrain', 'holds', 'movement'];
 const TITLES: Record<TagGroup, string> = { terrain: 'Terrain', holds: 'Holds', movement: 'Movement' };
 
