@@ -13,7 +13,8 @@ import { MADE_UP_DNA } from '../profile/dna/fixtures';
 import { ProgressSection } from '../profile/progress/ProgressSection';
 import { useProfile } from '../profile/useProfile';
 import { ProjectsEntry } from '../projects/ProjectsEntry';
-import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
+import { SessionsSection } from '../sessions/SessionsSection';
+import { WeekModule } from '../sessions/WeekModule';
 import { signOut, useMe, useRefreshMe } from '../session';
 
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
@@ -197,7 +198,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
             <DivisionRow div={division} meId={meId} />
           </div>
         )}
-        <WeekSummary enabled />
+        <WeekModule enabled />
       </div>
 
       <Section title="Climber DNA" className="min-w-0 lg:col-span-8 lg:border-t-0">
