@@ -2,9 +2,10 @@
 // middle; the panel states what happened, the numbers and what it takes to lose it again. One Continue button,
 // which hides only this layer: the tick sheet under it stays as it is. From lg it is the 440 px side panel.
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { haptic } from '../design/haptics';
 import { nativeHaptic } from '../native/feel';
+import { SHEET_FRAC } from '../map/WallSheet';
 import type { CaptureView } from './capture';
 
 function Stat({ label, value, className }: { label: string; value: number; className?: string }) {
@@ -54,7 +55,9 @@ export function CaptureMoment({
         initial={reduced ? { opacity: 0 } : { y: '100%' }}
         animate={reduced ? { opacity: 1 } : { y: 0 }}
         transition={{ duration: reduced ? 0.12 : 0.22, ease: 'easeOut' }}
-        className="flex shrink-0 flex-col border-t border-hair bg-bg px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:absolute lg:top-14 lg:right-0 lg:bottom-0 lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
+        // On a phone as tall as the tick sheet, so the map above it is framed the same and nothing under it peeks out.
+        className="flex h-(--sheet-h) shrink-0 flex-col border-t border-hair bg-bg px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:absolute lg:top-14 lg:right-0 lg:bottom-0 lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
+        style={{ '--sheet-h': `${SHEET_FRAC * 100}dvh` } as CSSProperties}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
           <p className="text-[13px] text-fg-muted">{sendLine}</p>

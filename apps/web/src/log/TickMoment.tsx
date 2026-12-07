@@ -144,7 +144,8 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
   };
   const sends = keptClimbs.map((c) => ({ grade: c.grade, flash: isFlash(c.clientId), hex: c.holdColor, hold: c.holdName }));
   const first = sends[0];
-  const sendLine = [first && `${first.grade || 'Ungraded'}${first.flash ? ' flash' : ''}`, clockTime(run.startedAt)].filter(Boolean).join(' · ');
+  const what = sends.length > 1 ? `${sends.length} sends` : first && `${first.grade || 'Ungraded'}${first.flash ? ' flash' : ''}`;
+  const sendLine = [what, clockTime(run.startedAt)].filter(Boolean).join(' · ');
   // The try each send went on, the server's count once it has answered.
   const tries = tickTries(
     keptClimbs.map((c) => ({ clientId: c.clientId, grade: c.grade, flash: run.flashIds?.includes(c.clientId) ?? false, tries: c.tries, project: c.project })),

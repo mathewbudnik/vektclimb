@@ -308,11 +308,12 @@ export function MapScreen() {
     const names = new Map(payload.walls.map((w) => [w.id, w.name]));
     return {
       perSend: payload.gym.config.atTierPoints,
-      gymName: payload.gym.name,
+      // The short name the map header uses ("Silver Street"), not the payload's full one.
+      gymName: info.name,
       wallNames: (id) => names.get(id) ?? id,
       inkHex: (userId: string, ink: InkId | null) => readableInk(climberHex(userId, ink, viewer)),
     };
-  }, [payload, viewer]);
+  }, [payload, viewer, info.name]);
   const crewMap = live.territory?.crewMap;
   const derived = useMemo(() => {
     if (!payload) return null;
