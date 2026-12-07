@@ -169,4 +169,36 @@ export const AssignmentSchema = z.object({
 });
 export type Assignment = z.infer<typeof AssignmentSchema>;
 
+export const WallSettingsSchema = z.object({
+  rotationWeeks: z.number().int().min(0).max(520).nullable(),
+  stretchSize: z.number().int().min(1).max(12),
+});
+export type WallSettings = z.infer<typeof WallSettingsSchema>;
+
+export const SetterDueSchema = z.object({
+  today: z.string(), // YYYY-MM-DD in the gym's zone
+  over: z.number(), // walls past their rotation
+  day: z
+    .object({
+      date: z.string(),
+      walls: z.array(z.object({ id: z.string(), name: z.string(), slots: z.number(), done: z.number(), setters: z.array(z.string()) })),
+    })
+    .nullable(), // pending or current sets whose set_date is today; null when none
+  walls: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      setDate: z.number().nullable(), // current set's date, ms
+      ageDays: z.number().nullable(),
+      rotationWeeks: z.number(), // resolved: wall's, else gym's
+      ownRotation: z.number().nullable(), // setter_walls.rotation_weeks as stored
+      stretchSize: z.number(),
+      daysLeft: z.number().nullable(), // negative = over; null when nothing is up or rotation is 0
+      climbs: z.number(),
+      pendingDate: z.number().nullable(),
+    }),
+  ),
+});
+export type SetterDue = z.infer<typeof SetterDueSchema>;
+
 export const gradeLabelOf = (grade: number | null): string => (grade == null ? 'V?' : `V${grade}`);

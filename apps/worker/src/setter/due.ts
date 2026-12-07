@@ -1,0 +1,124 @@
+// What's due: every wall of a gym ordered by how far past its rotation it is, today's setting day, and per-wall settings.
+import { Hono } from 'hono';
+import { WallSettingsSchema, type SetterDue, type WallSettings } from '@vekt/shared';
+import type { Env } from '../index';
+import { body, fail, gymOf, requireStaff } from './access';
+import { localDay } from './assignment';
+import { wallOf } from './wall';
+
+export const dueRoutes = new Hono<{ Bindings: Env }>();
+
+const DEFAULT_STRETCH = 4;
+
+type WallRow = { id: string; name: string; set_date: number | null; climbs: number; pending_date: number | null; own_rotation: number | null; stretch_size: number | null };
+
+// Same split as gym.ts: before adoption a wall's state is the game's live set, after it is the setter tables'.
+const PLASTIC_WALLS = `
+  SELECT w.id, w.name, s.started_at AS set_date,
+         (SELECT count(*) FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL) AS climbs, NULL AS pending_date,
+         sw.rotation_weeks AS own_rotation, sw.stretch_size
+  FROM walls w
+  LEFT JOIN sets s ON s.id = (SELECT id FROM sets WHERE wall_id = w.id AND status != 'archived' AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1)
+  LEFT JOIN setter_walls sw ON sw.wall_id = w.id
+  WHERE w.gym_id = ? ORDER BY w.display_order`;
+const VEKT_WALLS = `
+  SELECT w.id, w.name, ss.set_date,
+         (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = ss.id AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL) AS climbs,
+         (SELECT min(p.set_date) FROM setter_sets p WHERE p.wall_id = w.id AND p.status = 'pending') AS pending_date,
+         sw.rotation_weeks AS own_rotation, sw.stretch_size
+  FROM walls w
+  LEFT JOIN setter_sets ss ON ss.wall_id = w.id AND ss.status = 'current'
+  LEFT JOIN setter_walls sw ON sw.wall_id = w.id
+  WHERE w.gym_id = ? ORDER BY w.display_order`;
+
+/** A wall's own settings; rotation null means "use the gym's". */
+export async function wallSettings(db: D1Database, wallId: string): Promise<WallSettings> {
+  const r = await db.prepare('SELECT rotation_weeks, stretch_size FROM setter_walls WHERE wall_id = ?').bind(wallId).first<{ rotation_weeks: number | null; stretch_size: number }>();
+  return { rotationWeeks: r?.rotation_weeks ?? null, stretchSize: r?.stretch_size ?? DEFAULT_STRETCH };
+}
+
+/** Whole calendar days from one local day ("2026-12-06") to another. */
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+dueRoutes.get('/gyms/:slug/due', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const gym = await gymOf(c, c.req.param('slug'));
+  await requireStaff(c, gym.id);
+  const db = c.env.DB;
+  const sg = await db.prepare('SELECT run_by_vekt, stale_weeks FROM setter_gyms WHERE gym_id = ?').bind(gym.id).first<{ run_by_vekt: number; stale_weeks: number }>();
+  const gymWeeks = sg?.stale_weeks ?? 8;
+  const { results } = await db.prepare(sg?.run_by_vekt === 1 ? VEKT_WALLS : PLASTIC_WALLS).bind(gym.id).all<WallRow>();
+  const today = localDay(Date.now(), gym.timezone);
+
+  const walls = results.map((w) => {
+    const rotationWeeks = w.own_rotation ?? gymWeeks;
+    const ageDays = w.set_date == null ? null : daysBetween(localDay(w.set_date, gym.timezone), today);
+    return {
+      id: w.id,
+      name: w.name,
+      setDate: w.set_date,
+      ageDays,
+      rotationWeeks,
+      ownRotation: w.own_rotation,
+      stretchSize: w.stretch_size ?? DEFAULT_STRETCH,
+      daysLeft: ageDays == null || rotationWeeks === 0 ? null : rotationWeeks * 7 - ageDays,
+      climbs: w.climbs,
+      pendingDate: w.pending_date,
+    };
+  });
+  // Nothing up first (wall order), then least days left, then walls with no rotation (wall order).
+  const rank = (w: (typeof walls)[number]) => (w.setDate == null ? 0 : w.daysLeft == null ? 2 : 1);
+  const ordered = walls
+    .map((w, i) => ({ w, i }))
+    .sort((a, b) => rank(a.w) - rank(b.w) || (rank(a.w) === 1 ? a.w.daysLeft! - b.w.daysLeft! : 0) || a.i - b.i)
+    .map(({ w }) => w);
+
+  const payload: SetterDue = {
+    today,
+    over: walls.filter((w) => w.daysLeft != null && w.daysLeft < 0).length,
+    day: await settingDay(db, gym.id, gym.timezone, today),
+    walls: ordered,
+  };
+  return c.json(payload);
+});
+
+async function settingDay(db: D1Database, gymId: string, timeZone: string, today: string): Promise<SetterDue['day']> {
+  const { results: sets } = await db
+    .prepare(
+      `SELECT s.id, s.set_date, w.id AS wall_id, w.name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
+       WHERE s.gym_id = ? AND s.status IN ('pending', 'current') ORDER BY w.display_order`,
+    )
+    .bind(gymId)
+    .all<{ id: string; set_date: number; wall_id: string; name: string }>();
+  const todays = sets.filter((s) => localDay(s.set_date, timeZone) === today);
+  if (todays.length === 0) return null;
+  const { results: staff } = await db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string }>();
+  const nameOf = new Map(staff.map((p) => [p.id, p.name]));
+  const walls = await Promise.all(
+    todays.map(async (s) => {
+      const { results: climbs } = await db
+        .prepare('SELECT status, setter_ids_json FROM setter_climbs WHERE set_id = ? AND stripped_at IS NULL AND deleted_at IS NULL')
+        .bind(s.id)
+        .all<{ status: number; setter_ids_json: string }>();
+      const names = new Set<string>();
+      for (const cl of climbs) for (const id of JSON.parse(cl.setter_ids_json) as string[]) if (nameOf.has(id)) names.add(nameOf.get(id)!);
+      return { id: s.wall_id, name: s.name, slots: climbs.length, done: climbs.filter((cl) => cl.status >= 5).length, setters: [...names] };
+    }),
+  );
+  return { date: today, walls };
+}
+
+dueRoutes.put('/walls/:id/settings', async (c) => {
+  const wall = await wallOf(c.env.DB, c.req.param('id'));
+  if (!wall) return fail(c, 404, 'wall_not_found');
+  await requireStaff(c, wall.gym_id, 'admin');
+  const s = await body(c, WallSettingsSchema);
+  await c.env.DB
+    .prepare(
+      `INSERT INTO setter_walls (wall_id, rotation_weeks, stretch_size) VALUES (?, ?, ?)
+       ON CONFLICT(wall_id) DO UPDATE SET rotation_weeks = excluded.rotation_weeks, stretch_size = excluded.stretch_size`,
+    )
+    .bind(wall.id, s.rotationWeeks, s.stretchSize)
+    .run();
+  return c.json(s);
+});
