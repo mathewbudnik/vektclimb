@@ -103,6 +103,8 @@ export function mediaErrorLine(e: unknown): string {
       return 'That video is over 60 seconds. Trim it and try again.';
     case 'unsupported_type':
       return 'That file type can’t be added. Use a JPEG, PNG, WebP or HEIC photo, or an MP4, MOV or WebM video.';
+    case 'unreadable':
+      return 'This phone couldn’t read that video’s length. Try an .mp4 or .mov.';
     case 'too_many':
       return 'This already has as many photos as it can hold. Delete one first.';
     case 'not_yours':

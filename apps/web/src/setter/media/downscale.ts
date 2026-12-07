@@ -33,18 +33,3 @@ export async function downscalePhoto(file: File): Promise<Prepared> {
   return blob ? { blob, width, height } : { blob: file };
 }
 
-/** A video file's length in seconds, read by the browser; null when it can't tell. */
-export function videoSeconds(file: File): Promise<number | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const v = document.createElement('video');
-    v.preload = 'metadata';
-    const done = (s: number | null) => {
-      URL.revokeObjectURL(url);
-      resolve(s);
-    };
-    v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? v.duration : null);
-    v.onerror = () => done(null);
-    v.src = url;
-  });
-}

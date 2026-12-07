@@ -53,5 +53,6 @@ export type SetterMediaStatus = z.infer<typeof SetterMediaStatusSchema>;
 export const SetterMediaSweepSchema = z.object({
   objectsWithoutRow: z.array(z.string()),
   rowsWithoutObject: z.array(z.string()),
+  rowsWithoutParent: z.array(z.string()), // live media whose climb or set was deleted or no longer exists (clearing a day plan)
 });
 export type SetterMediaSweep = z.infer<typeof SetterMediaSweepSchema>;

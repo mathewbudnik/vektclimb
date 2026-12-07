@@ -349,7 +349,7 @@ mediaRoutes.get('/media/:id/file', async (c) => {
 
 // ---- sweep (report only) ----
 
-/** An admin's check of one gym: objects under its prefix with no live row, and live rows whose object is missing. Deletes nothing. */
+/** An admin's check of one gym: objects with no live row, live rows whose object is missing, and live rows whose climb or set is gone. Deletes nothing. */
 mediaRoutes.get('/gyms/:slug/media/sweep', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const bucket = bucketOf(c);
@@ -364,8 +364,20 @@ mediaRoutes.get('/gyms/:slug/media/sweep', async (c) => {
   } while (cursor);
   const { results } = await c.env.DB.prepare('SELECT id, key FROM setter_media WHERE gym_id = ? AND deleted_at IS NULL').bind(gym.id).all<{ id: string; key: string }>();
   const rowKeys = new Set(results.map((r) => r.key));
+  const { results: orphans } = await c.env.DB
+    .prepare(
+      `SELECT m.id FROM setter_media m
+       LEFT JOIN setter_climbs sc ON sc.id = m.climb_id
+       LEFT JOIN setter_sets ss ON ss.id = m.set_id
+       WHERE m.gym_id = ? AND m.deleted_at IS NULL
+         AND ((m.climb_id IS NOT NULL AND (sc.id IS NULL OR sc.deleted_at IS NOT NULL)) OR (m.set_id IS NOT NULL AND ss.id IS NULL))
+       ORDER BY m.id`,
+    )
+    .bind(gym.id)
+    .all<{ id: string }>();
   return c.json({
     objectsWithoutRow: [...keys].filter((k) => !rowKeys.has(k)).sort(),
     rowsWithoutObject: results.filter((r) => !keys.has(r.key)).map((r) => r.id).sort(),
+    rowsWithoutParent: orphans.map((r) => r.id),
   } satisfies SetterMediaSweep);
 });

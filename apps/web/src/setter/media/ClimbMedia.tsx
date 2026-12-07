@@ -6,7 +6,8 @@ import { pill } from '../../design/pill';
 import { SetterError } from '../api';
 import { deleteMedia, mediaErrorLine, uploadMedia, useClimbMedia, useMediaEnabled, useRefreshMedia } from '../apiMedia';
 import { Thumb } from './Thumb';
-import { downscalePhoto, videoSeconds } from './downscale';
+import { clipContentType, readClip } from '../../beta/media';
+import { downscalePhoto } from './downscale';
 
 type Props = { slug: string; climb: SetterClimb; readOnly: boolean };
 
@@ -46,10 +47,13 @@ export function ClimbMedia({ climb, readOnly }: Props) {
   const addVideo = (file: File | undefined) =>
     file &&
     void run('video', async () => {
-      const seconds = await videoSeconds(file);
-      if (seconds == null) throw new SetterError(415, 'unsupported_type');
-      if (seconds > SETTER_VIDEO_MAX_S + 0.5) throw new SetterError(413, 'too_long');
-      await uploadMedia({ ...ids, kind: 'video' }, file, { durationS: seconds });
+      // beta video's reader: a length (0 when the phone can't tell within 8 s) and the type, by name when the phone gives none
+      const type = clipContentType(file);
+      if (!type) throw new SetterError(415, 'unsupported_type');
+      const { durationMs } = await readClip(file);
+      if (durationMs === 0) throw new SetterError(415, 'unreadable');
+      if (durationMs > (SETTER_VIDEO_MAX_S + 0.5) * 1000) throw new SetterError(413, 'too_long');
+      await uploadMedia({ ...ids, kind: 'video' }, new Blob([file], { type }), { durationS: durationMs / 1000 });
     });
 
   const remove = (item: SetterMediaItem) => {

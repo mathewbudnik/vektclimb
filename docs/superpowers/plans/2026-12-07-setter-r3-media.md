@@ -11,7 +11,7 @@
 - **Signed URLs.** The same HMAC approach as `signMedia`, with its own key prefix (`setter-media:`), so a beta URL can never open setter media or the reverse. Valid one hour, bucketed to 10 minutes.
 - **Photos downscaled in the browser** to a 2,000 px longest side, JPEG. A file the browser can't decode (HEIC outside Safari) goes up as it is, within the 12 MB limit.
 - **Hidden without the binding.** `GET /api/setter/media/status` answers `{enabled:false}`; every component renders nothing; every other media route answers 503 `media_off`.
-- **Clean-up.** Delete marks the row and removes the object. Deleting a climb (`strip.ts`) and publishing only the finished climbs (`sets.ts`, which deletes the rest) remove those climbs' media. An admin's sweep lists objects with no row and rows with no object; it deletes nothing.
+- **Clean-up.** Delete marks the row and removes the object. Deleting a climb (`strip.ts`) and publishing only the finished climbs (`sets.ts`, which deletes the rest) remove those climbs' media. An admin's sweep lists objects with no row, rows with no object, and rows whose climb or set is gone; it deletes nothing.
 - **Row thumbnails** read one list per set (`GET /sets/:id/media`), shared with the set photos through React Query, so a wall of 40 climbs makes one request.
 
 ## Steps
@@ -29,10 +29,12 @@ Enable R2 in the dashboard; `npx wrangler r2 bucket create vektclimb-assets` if 
 
 Built on `claude/setter-r3-media-2d159e` (the app's name for the plan's `claude/setter-r3-media`), from `claude/setter-r2-done` (a7485cb). Local commits only: nothing pushed, no PR, no remote migration.
 
-- **Tests.** 21 worker route tests (`test/setter-media-routes.test.ts`, in-memory R2) and 10 web tests (`media/media.test.tsx`). Suites: shared 142, worker 1,359, web 977; three typechecks clean. One web run had a single failure that didn't repeat in four reruns; it couldn't be pinned to a test.
+- **Tests.** 22 worker route tests (`test/setter-media-routes.test.ts`, in-memory R2) and 10 web tests (`media/media.test.tsx`). Suites: shared 142, worker 1,360, web 977; three typechecks clean. One web run had a single failure that didn't repeat in four reruns; it couldn't be pinned to a test.
 - **Browser check** (built-in browser, `wrangler dev` with local R2 via `wrangler.local.jsonc`, screenshots in `docs/screenshots/setter-r3/media/`): set photo with its uploading state; climb editor photo and a 20-second MP4 playing (0:06 of 0:20); entry sheet camera button, thumbnail with spinner, Done closing the sheet while the upload finished afterwards; the photo on the reopened climb; the 61-second refusal line; delete with confirm; row thumbnails at 390 px and desktop; dark at 390 px and desktop; binding removed: no camera button, no media sections, no media requests.
 - **Found and fixed in the check:** the status answer was cached for five minutes (beta's header), so removing the binding left photo buttons that answered 503. Status is now `no-store` on both sides, and a `media_off` answer turns the controls off.
 - **Not checked:** a real phone. The file chooser was driven from a script (desktop Chrome's chooser stands in for the camera). The camera opening straight from the button and a HEIC photo need the owner's iPhone. HEIC decodes only in Safari; elsewhere it uploads as is.
 - **The row thumbnail slot** sits inside the row's three-column grid. The thumbnail goes into an implicit column in front (`grid-column: span 1 / 1`), so `WallScreen.tsx` didn't need editing. Moving the slot out of the grid in a later pass of that file would be cleaner.
-- **Not covered by clean-up:** `day.ts` hard-deletes untouched planned climbs and sets when a day plan is cleared. That file isn't this track's, so their media rows and objects stay until the sweep reports them. `setter_media` has no foreign key to climbs or sets, so that delete is never blocked (tested).
+- **Not covered by clean-up:** `day.ts` hard-deletes untouched planned climbs and sets when a day plan is cleared. That file isn't this track's, so their media rows and objects stay; the sweep lists them under `rowsWithoutParent` but deletes nothing. A one-line `dropDeletedClimbMedia`-style call in `day.ts` (its owner's file) would close this. `setter_media` has no foreign key to climbs or sets, so that delete is never blocked (tested).
+- **Deletes are soft for rows:** deleting media, a climb or a set marks `setter_media.deleted_at` and removes the object; the plan's "no row" is read as "no live row".
+- **No feedback for a late failure:** if the entry sheet's upload fails after the sheet has closed, nothing says so; the photo just isn't on the climb.
 - **STATUS.md** isn't updated here (shared file; the session that merges round 3 adds the row).

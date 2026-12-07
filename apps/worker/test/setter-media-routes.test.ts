@@ -252,6 +252,8 @@ describe('setter media', () => {
     f.db.prepare('delete from setter_climbs where set_id = ?').run(p.id);
     f.db.prepare('delete from setter_sets where id = ?').run(p.id);
     expect(f.db.prepare('select count(*) as n from setter_sets where id = ?').get(p.id)).toEqual({ n: 0 });
+    const sweep = await (await f.call('GET', '/api/setter/gyms/sst/media/sweep', undefined, cookie)).json();
+    expect(sweep.rowsWithoutParent).toHaveLength(2); // the sweep names them for an admin to clear
   });
 
   it('the sweep lists strays both ways for an admin and deletes nothing', async () => {
@@ -262,7 +264,7 @@ describe('setter media', () => {
     f.r2.set('setter/sst/set_photo/stray.jpg', { bytes: bytesOf(1), contentType: 'image/jpeg' });
     f.r2.set('beta/clip.mp4', { bytes: bytesOf(1), contentType: 'video/mp4' });
     const res = await f.call('GET', '/api/setter/gyms/sst/media/sweep', undefined, cookie);
-    expect(await res.json()).toEqual({ objectsWithoutRow: ['setter/sst/set_photo/stray.jpg'], rowsWithoutObject: [gone.id] });
+    expect(await res.json()).toEqual({ objectsWithoutRow: ['setter/sst/set_photo/stray.jpg'], rowsWithoutObject: [gone.id], rowsWithoutParent: [] });
     expect(f.r2.size).toBe(3);
     expect(liveRows().map((r) => r.id).sort()).toEqual([item.id, gone.id].sort());
     const sam = await f.signIn('sam');
