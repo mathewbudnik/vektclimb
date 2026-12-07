@@ -29,7 +29,7 @@ The board, Plan, the board's Hands list and task lines print the wall name the w
 
 ## Report
 
-Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). Commits: 8c8539b (worker routes, migration 0043, shared schemas, 29 worker tests), 535a872 (web screens, slots, nav, routes, 10 web tests), and 36d56d7 (copy fixes, screenshots, this report) and the commit after it (setter pass, retaken delete sheet, typecheck fix).
+Branch `claude/setter-r3-admin-3a2db5`, from `claude/setter-r2-done` (a7485cb). Commits: 8c8539b (worker routes, migration 0043, shared schemas, 29 worker tests), 535a872 (web screens, slots, nav, routes, 10 web tests), 36d56d7 (copy fixes, screenshots, this report) and 99961ed (setter pass, retaken delete sheet, typecheck fix).
 
 **Tests.** Run on 2026-12-07 after the last change: `npm test` passes in every workspace (worker 1367, web 977, and the other three 222, 45 and 142). `npm run typecheck` is clean in every workspace once a cast in `setter-admin-walls.test.ts` was fixed. Track A adds `setter-admin-walls.test.ts` (16) and `setter-admin-sets.test.ts` (13), covering each route, every refusal, the last-admin race guard and the all-or-none bulk edit, plus `admin.test.tsx` (10), covering both wall-screen slots and the helpers.
 
