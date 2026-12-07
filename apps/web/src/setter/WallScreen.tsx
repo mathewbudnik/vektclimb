@@ -5,9 +5,9 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { SetterError, call, day, editOf, saveClimb, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { SetterError, call, day, myStaffId, saveClimb, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { EntrySheet } from './EntrySheet';
-import { tagNotice } from './entry';
+import { statusEdit, tagNotice } from './entry';
 import { dayOfMs } from './calendar';
 import { tagLabel } from './tags';
 import { listed, notYoursLine, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
@@ -53,6 +53,7 @@ export function WallScreen() {
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
+  const me = useSetterMe();
   const [sort, setSort] = useState<Sort>('grade');
   const [selecting, setSelecting] = useState(false);
   const [picked, setPickedRaw] = useState<string[]>([]);
@@ -388,16 +389,17 @@ export function WallScreen() {
         <StatusSheet
           climb={climbs.find((c) => c.id === statusFor)!}
           onClose={() => setStatusFor(null)}
+          // Resolves to the refusal's line, or null once saved (the sheet then closes). The list is re-read either way.
           onPick={async (status) => {
             const c = climbs.find((x) => x.id === statusFor)!;
-            setStatusFor(null);
-            setError(null);
+            let line: string | null = null;
             try {
-              await saveClimb(c.id, { ...editOf(c), status });
+              await saveClimb(c.id, statusEdit(c, status, myStaffId(me.data?.email, g.staff)));
             } catch (e) {
-              setError(statusMessage(e));
+              line = statusMessage(e);
             }
             await refresh().catch(() => undefined);
+            return line;
           }}
         />
       )}
@@ -415,14 +417,27 @@ function Chips({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (status: number) => void; onClose: () => void }) {
+function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (status: number) => Promise<string | null>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const pick = async (status: number) => {
+    setBusy(true);
+    setProblem(null);
+    const line = await onPick(status);
+    if (line === null) onClose();
+    else {
+      setProblem(line);
+      setBusy(false);
+    }
+  };
   return (
     <Sheet label="Change status" onClose={onClose}>
       <h2 className="text-[17px] font-semibold">Status</h2>
+      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
       <ul className="flex flex-col gap-2">
         {statusChoices(climb.status).map((o) => (
           <li key={o.status}>
-            <button type="button" className={`${pill} w-full justify-start`} aria-pressed={o.status === climb.status} onClick={() => (o.status === climb.status ? onClose() : onPick(o.status))}>
+            <button type="button" className={`${pill} w-full justify-start`} disabled={busy} aria-pressed={o.status === climb.status} onClick={() => (o.status === climb.status ? onClose() : void pick(o.status))}>
               {o.name}
               {o.status === climb.status && <span className="ml-2 font-normal text-fg-muted">now</span>}
             </button>

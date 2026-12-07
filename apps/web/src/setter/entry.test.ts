@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { editOf } from './api';
-import { doneEdit, heldBy, isDirty, tagNotice } from './entry';
+import { doneEdit, heldBy, isDirty, statusEdit, tagNotice } from './entry';
 import { tagLabel } from './tags';
 
 const climb: SetterClimb = {
@@ -72,4 +72,16 @@ describe('tagNotice', () => {
   it('leaves out the tagged part when nothing was tagged', () => expect(tagNotice({ changed: [], skipped: [{ reason: 'not_yours' }] })).toBe('1 skipped: they’re someone else’s.'));
   it('calls an unknown reason a skip', () => expect(tagNotice({ changed: [], skipped: [{ reason: 'odd' }] })).toBe('1 skipped.'));
   it('says so when nothing changed and nothing was skipped', () => expect(tagNotice({ changed: [], skipped: [] })).toBe('Those already had it.'));
+});
+
+describe('statusEdit', () => {
+  const nobody = { ...climb, setterIds: [] };
+  it('names the finisher on Complete when nobody is on the climb, as Done does', () => {
+    expect(statusEdit(nobody, 5, 'me')).toMatchObject({ status: 5, setterIds: ['me'], version: 7 });
+  });
+  it('leaves the setters alone when there are some, or for any other status', () => {
+    expect(statusEdit(climb, 5, 'me').setterIds).toEqual(['a', 'b']);
+    expect(statusEdit(nobody, 6, 'me').setterIds).toEqual([]);
+    expect(statusEdit(nobody, 5).setterIds).toEqual([]);
+  });
 });

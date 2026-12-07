@@ -3,13 +3,23 @@
 import { SETTER_STATUS, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { editOf } from './api';
 
+/** The finisher is named when nobody is on the climb yet. */
+const withFinisher = (climb: SetterClimb, finisherId?: string): string[] => (climb.setterIds.length === 0 && finisherId ? [finisherId] : climb.setterIds);
+
 /** What Done saves: the spot and tags the setter chose, the climb's status raised to Complete (never lowered), the finisher named when nobody is yet, everything else as it is. */
 export const doneEdit = (climb: SetterClimb, patch: { pin: [number, number] | null; tags: string[] }, finisherId?: string): ClimbEdit => ({
   ...editOf(climb),
   pin: patch.pin,
   tags: patch.tags,
   status: Math.max(climb.status, SETTER_STATUS.COMPLETE),
-  setterIds: climb.setterIds.length === 0 && finisherId ? [finisherId] : climb.setterIds,
+  setterIds: withFinisher(climb, finisherId),
+});
+
+/** What a row's status menu saves: the new status, and for Complete the finisher named when nobody is yet, as Done does. */
+export const statusEdit = (climb: SetterClimb, status: number, finisherId?: string): ClimbEdit => ({
+  ...editOf(climb),
+  status,
+  setterIds: status === SETTER_STATUS.COMPLETE ? withFinisher(climb, finisherId) : climb.setterIds,
 });
 
 /** The staff id of the setter holding a slot the caller may not change, or null when the caller may edit it. In a pending set a held slot is its holder's; an admin may step in. */
