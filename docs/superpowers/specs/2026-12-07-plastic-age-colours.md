@@ -16,9 +16,35 @@ That account is what VEKT builds:
 
 ## Scaled to each wall's rotation (the plan's call; the owner can change it)
 
-Silver Street's rotation is 8 weeks, so the owner's 4 and 8 are half the rotation and the full rotation. VEKT uses those shares on every wall: orange from half of the wall's own rotation, red from all of it. A slow wall (26 weeks) stays uncoloured for 13 weeks. A wall with no rotation (0) or with nothing up shows no colour.
+Silver Street's rotation is 8 weeks, so the owner's 4 and 8 are half the rotation and the full rotation. VEKT uses those shares on every wall: orange from half of the wall's own rotation, red from all of it. A wall with its own 26-week rotation stays uncoloured for 13 weeks. A wall with nothing up shows no colour.
 
-Code: `ageTone(ageDays, rotationWeeks)` in `packages/shared/src/setterAge.ts`. The orange share is one constant, `AGE_ORANGE_SHARE` (0.5).
+## Turnover: boulders, ropes and slow walls (owner, 2026-12-07, after this track started)
+
+The owner said, "not a hard definition yet":
+
+> "for all of the boulders across the board, I think it's a 8 week turnaround. So none of the boulders on any of the walls can exceed 8 weeks. And for ropes, ideally it's less than 12, but I think 16 weeks is like the upper limit... there's specific walls that have a much slower turnover. For those specific walls, we don't necessarily need to worry about them nearly as much."
+
+So a wall has a **target** and a **limit**:
+
+- **Boulders:** both are 8 weeks, so the steps above are unchanged.
+- **Ropes:** the target is 12 weeks and the limit 16 weeks.
+  - No colour under half the target (0 to 41 days).
+  - Orange from 6 weeks up to the limit (42 to 111 days).
+  - Red at 16 weeks and over (112 days on).
+  - Between 12 and 16 weeks the chip's own words say so: "13 weeks up, past the 12-week aim".
+- **Slow walls** are marked "no rotation" (0). They are never coloured.
+  - The wall screen, board and calendar show their age in grey words ("42 weeks up").
+  - On What's due, the row already says "No rotation" and "N days up".
+
+Track R stores the two rope numbers. Until it lands, the reads carry only `rotationWeeks`, so every wall uses limit = target. `AgeChip` already takes an optional `limitWeeks` for R's hosts to pass, and the two-number case is unit-tested.
+
+Code, in `packages/shared/src/setterAge.ts`:
+
+- `ageTone(ageDays, targetWeeks, limitWeeks = targetWeeks)` gives the colour step.
+- `ageStanding(...)` gives the words: "over half its 8-week rotation", "past the 12-week aim", "past the 16-week limit".
+- `pastAim(...)` says when the standing belongs in the chip's visible words.
+
+The orange share is one constant, `AGE_ORANGE_SHARE` (0.5).
 
 ## What Plastic's own code does (checked 2026-12-07, read only)
 
@@ -88,6 +114,7 @@ These are in `docs/screenshots/setter-r3/age/`, from a local copy of the databas
   - `wall-390-dark-red.jpg`
   - `wall-390-light-orange.jpg`
   - `wall-desktop-dark.jpg`
+  - `wall-390-light-slow.jpg` (a slow wall: grey "42 weeks up", no colour)
 - Board headings:
   - `board-390-dark.jpg`
   - `board-desktop-light.jpg` (planned: orange on Arch 3, red on Wave Wall 4)
@@ -97,3 +124,5 @@ These are in `docs/screenshots/setter-r3/age/`, from a local copy of the databas
   - `calendar-desktop-dark.jpg`
 
 No Plastic screenshot was supplied, so none sits beside these.
+
+No rope wall could be shown in the browser yet: the reads carry no limit until track R lands. The rope steps are covered by unit tests only.
