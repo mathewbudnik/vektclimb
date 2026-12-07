@@ -41,6 +41,8 @@ describe('tasks', () => {
     expect((await add({ kind: 'wash', title: 'x', dueDay: '2026-13-45' })).status).toBe(400);
     expect((await add({ kind: 'wash', title: 'x', wallId: 'nope' })).status).toBe(404);
     expect((await add({ kind: 'wash', title: 'x', assignee: 'ghost' })).status).toBe(400);
+    expect((await add({ kind: 'wash', title: 'x', wallId: '' })).status).toBe(400); // not a 500 from the wall's foreign key
+    expect((await add({ kind: 'wash', title: 'x', assignee: '' })).status).toBe(400);
     f.db.exec(`insert into gyms (id, slug, name, timezone, lat, lng, open_hours_json, config_json) values ('other', 'other', 'Other', 'America/Chicago', 0, 0, '{}', '{}')`);
     f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('ow', 'other', 'Far wall', '[]', '{}', 0)`);
     expect((await add({ kind: 'wash', title: 'x', wallId: 'ow' })).status).toBe(404);

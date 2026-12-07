@@ -304,9 +304,9 @@ export type SetterTask = z.infer<typeof SetterTaskSchema>;
 export const TaskBodySchema = z.object({
   kind: TaskKindSchema,
   title: z.string().trim().min(1).max(80),
-  wallId: z.string().nullable().optional(),
+  wallId: z.string().min(1).nullable().optional(),
   dueDay: DayStringSchema.nullable().optional(),
-  assignee: z.string().nullable().optional(),
+  assignee: z.string().min(1).nullable().optional(),
 });
 export type TaskBody = z.infer<typeof TaskBodySchema>;
 export const SetterTasksSchema = z.object({ tasks: z.array(SetterTaskSchema), names: z.record(z.string(), z.string()) });
