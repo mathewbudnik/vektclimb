@@ -50,7 +50,6 @@ export function WallScreen() {
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
-  const wall = useSetterWall(wallId, set);
   const [sort, setSort] = useState<Sort>('grade');
   const [selecting, setSelecting] = useState(false);
   const [picked, setPickedRaw] = useState<string[]>([]);
@@ -64,6 +63,8 @@ export function WallScreen() {
   const [error, setError] = useState<string | null>(null);
   const [entry, setEntry] = useState<string | null>(null);
   const [tagging, setTagging] = useState(false);
+  // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
+  const wall = useSetterWall(wallId, set, { poll: entry === null && !tagging && !selecting && !bulk.open });
 
   const back = { to: `/setter/${slug}`, label: 'What’s due' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;

@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SetterDay } from '@vekt/shared';
-import { KEYS, readDay } from './api';
+import { KEYS, readDay, readWall } from './api';
 
 const day = (rev: string) => ({ date: '2026-12-07', rev, me: 'a', targets: null, maxGrade: 10, walls: [], colors: [], clashes: [], staff: [], names: {}, warnings: [] }) as SetterDay;
 
@@ -27,5 +27,23 @@ describe('readDay', () => {
     vi.stubGlobal('fetch', fetch);
     expect((await readDay(qc, 'sst', '2026-12-07')).rev).toBe('newer');
     expect(fetch.mock.calls[0]?.[0]).toContain('?rev=old');
+  });
+});
+
+describe('readWall', () => {
+  const wall = (rev: string) => ({ rev, id: 'w1' }) as unknown as import('@vekt/shared').SetterWall;
+  it('sends the set and the cached rev, and keeps the cache on a 204', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(KEYS.wall('w1', 'abc'), wall('r1'));
+    const fetch = vi.fn(async (_url: string) => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetch);
+    expect((await readWall(qc, 'w1', 'abc')).rev).toBe('r1');
+    expect(fetch.mock.calls[0]?.[0]).toBe('/api/setter/walls/w1?set=abc&rev=r1');
+  });
+  it('asks without a rev when nothing is cached', async () => {
+    const fetch = vi.fn(async (_url: string) => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetch);
+    await expect(readWall(new QueryClient(), 'w1')).rejects.toBeDefined();
+    expect(fetch.mock.calls[0]?.[0]).toBe('/api/setter/walls/w1');
   });
 });

@@ -34,13 +34,15 @@ import {
   type SetterWall,
 } from '@vekt/shared';
 
-/** An error the API answered with (`{error}`), e.g. `stale` when someone else saved first; `holders` names who has a slot a save would lower, `holder` who took a slot or stretch first. */
+/** An error the API answered with (`{error}`), e.g. `stale` when someone else saved first; `holders` names who has a slot a save would lower, `holder` who took a slot or stretch first (or whose climb it is), `count` how many climbs use a colour, `wall` the wall that already has a pending set. */
 export class SetterError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     readonly holders: string[] = [],
     readonly holder?: string,
+    readonly count?: number,
+    readonly wall?: string,
   ) {
     super(code);
   }
@@ -53,8 +55,8 @@ export async function call<T = unknown>(method: string, path: string, body?: unk
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const json = (await res.json().catch(() => null)) as { error?: string; holders?: string[]; holder?: string } | null;
-  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, json?.holders, json?.holder);
+  const json = (await res.json().catch(() => null)) as { error?: string; holders?: string[]; holder?: string; count?: number; wall?: string } | null;
+  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, json?.holders, json?.holder, json?.count, json?.wall);
   return json as T;
 }
 
@@ -124,13 +126,31 @@ export function useSetterDay(slug: string, date: string, { poll = true }: { poll
   });
 }
 
-export const useSetterWall = (id: string, set?: string) =>
-  useQuery({
+/** One read of a wall. The cached wall's `rev` rides along, and a 204 (nothing changed) answers with the cache as it stands when the reply lands. */
+export async function readWall(qc: QueryClient, id: string, set?: string): Promise<SetterWall> {
+  const key = KEYS.wall(id, set);
+  const prev = qc.getQueryData<SetterWall>(key);
+  const query = [set ? `set=${set}` : '', prev ? `rev=${encodeURIComponent(prev.rev)}` : ''].filter(Boolean).join('&');
+  const res = await call('GET', `/walls/${id}${query ? `?${query}` : ''}`);
+  if (res === null) {
+    const now = qc.getQueryData<SetterWall>(key);
+    if (now) return now;
+  }
+  return SetterWallSchema.parse(res);
+}
+
+/** The wall; with `poll` it is re-read every 10 seconds while the tab is visible (the wall screen, which switches it off while a sheet is open or a selection is under way). */
+export function useSetterWall(id: string, set?: string, { poll = false }: { poll?: boolean } = {}) {
+  const qc = useQueryClient();
+  return useQuery({
     queryKey: KEYS.wall(id, set),
-    queryFn: async (): Promise<SetterWall> => SetterWallSchema.parse(await call('GET', `/walls/${id}${set ? `?set=${set}` : ''}`)),
+    queryFn: () => readWall(qc, id, set),
     enabled: id !== '',
     retry: false,
+    refetchInterval: poll ? 10_000 : false,
+    refetchIntervalInBackground: false,
   });
+}
 
 export const useSetterClimb = (id: string) =>
   useQuery({ queryKey: KEYS.climb(id), queryFn: async (): Promise<SetterClimb> => SetterClimbSchema.parse(await call('GET', `/climbs/${id}`)), retry: false });
@@ -146,7 +166,7 @@ export const useAssignment = (slug: string, date: string) =>
     retry: false,
   });
 
-export type TargetsView = { gym: GradeTargets | null; walls: { id: string; name: string; targets: GradeTargets | null; rotationWeeks: number | null; stretchSize: number }[] };
+export type TargetsView = { gym: GradeTargets | null; staleWeeks: number; walls: { id: string; name: string; targets: GradeTargets | null; rotationWeeks: number | null; stretchSize: number }[] };
 
 export const useTargets = (slug: string, enabled = true) =>
   useQuery({ queryKey: KEYS.targets(slug), queryFn: () => call<TargetsView>('GET', `/gyms/${slug}/targets`), enabled, retry: false });
