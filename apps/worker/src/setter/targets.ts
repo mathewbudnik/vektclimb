@@ -23,9 +23,9 @@ export async function gymTargets(db: D1Database, gymId: string): Promise<GradeTa
   return readTargets(r?.grade_targets_json);
 }
 
-/** A short number that changes when the targets do, for the day's rev. */
-export function targetsStamp(targets: (GradeTargets | null)[]): string {
-  const text = JSON.stringify(targets);
+/** A short number that changes when the value does (targets, colours, names...), for the day's rev. */
+export function stampOf(value: unknown): string {
+  const text = JSON.stringify(value);
   let sum = 0;
   for (let i = 0; i < text.length; i++) sum = (sum + text.charCodeAt(i) * (i + 1)) % 1_000_000_007;
   return `${text.length}.${sum}`;

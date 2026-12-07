@@ -241,6 +241,25 @@ describe('live climbs', () => {
   });
 });
 
+describe('rev', () => {
+  it('changes when a colour, a clash pair, a wall\'s stretch size or a staff name changes', async () => {
+    await put([A({ '5': 1 }), B({ '3': 1 })]);
+    const revs = [(await get()).rev];
+    const step = async () => revs.push((await get()).rev);
+    await f.call('PUT', `/api/setter/gyms/sst/colors/${orange}`, { name: 'Tangerine', hex: '#fd8c25' }, cookie);
+    await step();
+    await f.call('PUT', `/api/setter/gyms/sst/colors/${orange}`, { name: 'Tangerine', hex: '#fd8c25', family: 'cool' }, cookie);
+    await step();
+    await f.call('POST', '/api/setter/gyms/sst/clashes', { a: orange, b: blue }, cookie);
+    await step();
+    await f.call('PUT', '/api/setter/walls/w2/settings', { rotationWeeks: null, stretchSize: 5 }, cookie);
+    await step();
+    f.db.exec(`update setter_staff set name = 'Boss' where email = (select email from user where name = 'owner')`);
+    await step();
+    for (let i = 1; i < revs.length; i++) expect(revs[i], `step ${i}`).not.toBe(revs[i - 1]);
+  });
+});
+
 describe('reading the day', () => {
   it('reads every wall\'s settings in one query', async () => {
     f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('z1', 'sst', 'Slab', '[]', '{}', 2), ('z2', 'sst', 'Roof', '[]', '{}', 3)`);

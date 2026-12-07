@@ -10,7 +10,7 @@ import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { gymWallSettings } from './due';
 import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
 import { listStaff } from './staff';
-import { gymTargets, targetsStamp } from './targets';
+import { gymTargets, stampOf } from './targets';
 
 export const dayRoutes = new Hono<{ Bindings: Env }>();
 
@@ -66,7 +66,8 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
 
   const onDate = (s: SetRow) => localDay(s.set_date, gym.timezone) === date;
   // rev is built from separate fields so two different boards can't share one: climb count, sum of versions (every write bumps
-  // one), newest climb write, stretch count, sum of stretch claim times, a stamp of the gym's and walls' targets.
+  // one), newest climb write, stretch count, sum of stretch claim times, and a stamp of what the warnings and board read
+  // besides the climbs: the gym's and walls' targets, colours (names, families), clash pairs, stretch sizes and names.
   let climbCount = 0;
   let versions = 0;
   let newest = 0;
@@ -119,7 +120,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, targetsStamp([targets, ...wallSets.map((s) => s.gradeTargets ?? null)])].join('-'), me, targets, walls: day, colors, clashes, staff, names, warnings: [] };
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names])].join('-'), me, targets, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
