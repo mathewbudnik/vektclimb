@@ -16,7 +16,7 @@ const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
 const colour = (id: string, name: string) => ({ id, name, hex: '#000', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'neutral' as const });
 const day = (walls: DayWall[]) => ({
   date: '2026-12-10',
-  rev: 0,
+  rev: '0',
   walls,
   colors: [colour('o', 'Orange'), colour('g', 'Green')],
   clashes: [],

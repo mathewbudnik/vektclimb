@@ -230,7 +230,7 @@ export type DayPlan = z.infer<typeof DayPlanSchema>;
 /** One setting day: every wall of the gym with its set on this date (if any), the colours, clashes and the day's warnings. */
 export const SetterDaySchema = z.object({
   date: z.string(), // YYYY-MM-DD in the gym's zone
-  rev: z.number(), // changes whenever a claim, take, release, move, style change or delete touches the day
+  rev: z.string(), // changes whenever a claim, take, release, move, style change or delete touches the day
   me: z.string(), // the caller's staff id
   walls: z.array(
     z.object({

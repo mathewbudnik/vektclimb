@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NOW } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
-import { takeStatement } from '../src/setter/claims';
+import { stretchSlotsRelease, takeStatement } from '../src/setter/claims';
 
 const DATE = '2026-11-18';
 const API = '/api/setter';
@@ -251,12 +251,12 @@ describe('names and the owner', () => {
 
 describe('rev', () => {
   it('moves on every change and answers 204 when unchanged', async () => {
-    const get = (rev?: number) => f.call('GET', `${API}/gyms/sst/day/${DATE}${rev === undefined ? '' : `?rev=${rev}`}`, undefined, ownerCookie);
-    const revs: number[] = [(await day()).rev];
+    const get = (rev?: string) => f.call('GET', `${API}/gyms/sst/day/${DATE}${rev === undefined ? '' : `?rev=${rev}`}`, undefined, ownerCookie);
+    const revs: string[] = [(await day()).rev];
     const same = await get(revs[0]);
     expect(same.status).toBe(204);
     expect(await same.text()).toBe('');
-    expect((await get(revs[0]! - 1)).status).toBe(200);
+    expect((await get(`${revs[0]}x`)).status).toBe(200);
     const step = async () => revs.push((await day()).rev);
     await claim(0, ana);
     await step();
@@ -272,8 +272,14 @@ describe('rev', () => {
     await step();
     await releaseStretch(0, ana.cookie);
     await step();
+    // a stretch holding exactly one slot
+    await claim(1, ben);
+    await take(slots[4]!, 1, 0, ben);
+    await step();
+    await releaseStretch(1, ben.cookie);
+    await step();
     for (let i = 1; i < revs.length; i++) expect(revs[i], `step ${i}`).not.toBe(revs[i - 1]);
-    expect(revs[2]).toBeGreaterThan(revs[1]!);
+    expect(new Set(revs).size).toBe(revs.length);
   });
 });
 
@@ -291,5 +297,82 @@ describe('warnings', () => {
     expect(w).toBeTruthy();
     expect([...w.slotIds].sort()).toEqual([greens[0]!, reds[0]!].sort());
     expect([...w.staffIds].sort()).toEqual([ana.staffId, ben.staffId].sort());
+  });
+});
+
+describe('races and edges', () => {
+  it('a take refuses a stretch the taker no longer holds', async () => {
+    await claim(0, ana);
+    f.db.exec(`delete from setter_stretches where set_id = '${setId}' and n = 0`);
+    const r = await takeStatement(f.env.DB, slots[0]!, setId, ana.staffId, 0, 0, null, Date.now()).run();
+    expect(r.meta.changes).toBe(0);
+    await claim(0, ben); // ben holds it now; ana's stale take still changes nothing
+    expect((await takeStatement(f.env.DB, slots[0]!, setId, ana.staffId, 0, 0, null, Date.now()).run()).meta.changes).toBe(0);
+    expect(row(slots[0]!).claimed_by).toBeNull();
+  });
+
+  it('a take refuses a set that is no longer pending', async () => {
+    await claim(0, ana);
+    f.db.exec(`update setter_sets set status = 'current' where id = '${setId}'`);
+    expect((await takeStatement(f.env.DB, slots[0]!, setId, ana.staffId, 0, 0, null, Date.now()).run()).meta.changes).toBe(0);
+  });
+
+  it('answers not_your_stretch when the stretch changed hands between read and write', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana);
+    await releaseStretch(0, ana.cookie);
+    await claim(0, ben);
+    expect((await take(slots[1]!, 0, 1, ana)).status).toBe(403);
+  });
+
+  it('a stale stretch release leaves the new holder\'s slots alone', async () => {
+    await claim(0, ana);
+    await releaseStretch(0, ownerCookie);
+    await claim(0, ben);
+    await take(slots[0]!, 0, 0, ben);
+    const r = await stretchSlotsRelease(f.env.DB, setId, 0, ana.staffId, Date.now()).run();
+    expect(r.meta.changes).toBe(0);
+    expect(row(slots[0]!).claimed_by).toBe(ben.staffId);
+  });
+
+  it('a move names only the holder\'s own stretch rows', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana);
+    await take(slots[1]!, 0, 1, ana);
+    expect((await f.call('POST', `${API}/climbs/${slots[0]}/move`, { pos: 1 }, ana.cookie)).status).toBe(200);
+    expect(row(slots[0]!)).toMatchObject({ pos: 1 });
+    expect(row(slots[1]!)).toMatchObject({ pos: 0 });
+  });
+
+  it('stretch release checks n like claim does', async () => {
+    expect((await releaseStretch(-1, ownerCookie)).status).toBe(400);
+    expect((await f.call('POST', `${API}/sets/${setId}/stretches/abc/release`, {}, ownerCookie)).status).toBe(400);
+  });
+
+  it('taking a slot the caller already holds elsewhere says use_move', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana);
+    const res = await take(slots[0]!, 0, 2, ana);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: 'use_move' });
+  });
+
+  it('a shrunk plan keeps held stretches past the end visible', async () => {
+    await claim(1, ana);
+    f.db.exec(`update setter_climbs set deleted_at = 1 where id in ('${slots[3]}', '${slots[4]}')`);
+    const w = (await day()).walls[0];
+    expect(w.stretches).toEqual([{ n: 0, staffId: null }, { n: 1, staffId: ana.staffId }]);
+    f.db.exec(`update setter_climbs set deleted_at = 1 where id in ('${slots[2]}')`);
+    expect((await day()).walls[0].stretches).toEqual([{ n: 0, staffId: null }, { n: 1, staffId: ana.staffId }]);
+    expect((await releaseStretch(1, ana.cookie)).status).toBe(200);
+    expect((await day()).walls[0].stretches).toEqual([{ n: 0, staffId: null }]);
+  });
+
+  it('stripping a pending slot frees its place and keeps the record of who had it', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana);
+    expect((await f.call('POST', `${API}/climbs/strip`, { ids: [slots[0]] }, ana.cookie)).status).toBe(200);
+    expect(row(slots[0]!)).toMatchObject({ stretch: null, pos: null, claimed_by: ana.staffId, setter_ids_json: JSON.stringify([ana.staffId]) });
+    expect((await take(slots[1]!, 0, 0, ana)).status).toBe(200);
   });
 });

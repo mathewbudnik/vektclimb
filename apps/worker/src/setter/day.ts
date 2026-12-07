@@ -61,9 +61,13 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   const stretchSizes = await Promise.all(walls.map(async (w) => (await wallSettings(db, w.id)).stretchSize));
 
   const onDate = (s: SetRow) => localDay(s.set_date, gym.timezone) === date;
-  // rev moves on every write to the day: the newest timestamp, plus counts (a delete) and versions (two writes in one millisecond).
-  let rev = 0;
-  let count = 0;
+  // rev is built from separate fields so two different boards can't share one: climb count, sum of versions (every write bumps
+  // one), newest climb write, stretch count, sum of stretch claim times.
+  let climbCount = 0;
+  let versions = 0;
+  let newest = 0;
+  let stretchCount = 0;
+  let claimTimes = 0;
   const heldBy = new Set<string>();
   const day: SetterDay['walls'] = walls.map((w, i) => {
     const own = sets.filter((s) => s.wall_id === w.id);
@@ -74,24 +78,27 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
     const setClimbs = set ? climbs.filter((c) => c.set_id === set.id) : [];
     const setStretches = set ? stretchRows.filter((r) => r.set_id === set.id) : [];
     for (const c of setClimbs) {
-      rev = Math.max(rev, c.updated_at);
-      count += 1 + c.version;
+      climbCount += 1;
+      versions += c.version;
+      newest = Math.max(newest, c.updated_at);
       if (c.claimed_by) heldBy.add(c.claimed_by);
     }
     for (const r of setStretches) {
-      rev = Math.max(rev, r.claimed_at);
-      count += 1;
+      stretchCount += 1;
+      claimTimes += r.claimed_at;
       heldBy.add(r.staff_id);
     }
     const slotCount = setClimbs.filter((c) => c.stripped_at == null).length;
     const holderOf = new Map(setStretches.map((r) => [r.n, r.staff_id]));
+    // a plan that shrank can leave held stretches past the end; they stay listed so their holders can see and release them
+    const shown = Math.max(Math.ceil(slotCount / stretchSizes[i]!), ...setStretches.map((r) => r.n + 1));
     return {
       id: w.id,
       name: pieceName(slug, w.name),
       structure: structure.name,
       wallOrder: structure.order,
       stretchSize: stretchSizes[i]!,
-      stretches: Array.from({ length: Math.ceil(slotCount / stretchSizes[i]!) }, (_, n) => ({ n, staffId: holderOf.get(n) ?? null })),
+      stretches: Array.from({ length: shown }, (_, n) => ({ n, staffId: holderOf.get(n) ?? null })),
       set: set ? { id: set.id, status: set.status, climbs: setClimbs.map(toClimb) } : null,
       otherPending: other ? { setDate: other.set_date, climbs: climbs.filter((c) => c.set_id === other.id && c.stripped_at == null).map(toClimb) } : null,
       live: current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [],
@@ -107,7 +114,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
       .all<{ id: string; name: string }>();
     for (const r of results) names[r.id] = r.name;
   }
-  const out: SetterDay = { date, rev: rev + count, me, walls: day, colors, clashes, staff, names, warnings: [] };
+  const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes].join('-'), me, walls: day, colors, clashes, staff, names, warnings: [] };
   out.warnings = checkDay({
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
@@ -134,7 +141,7 @@ dayRoutes.get('/gyms/:slug/day/:date', async (c) => {
   const date = c.req.param('date');
   if (!isDay(date)) return fail(c, 400, 'invalid');
   const day = await loadDay(c.env.DB, gym, date, me.staffId);
-  if (c.req.query('rev') === String(day.rev)) return c.body(null, 204);
+  if (c.req.query('rev') === day.rev) return c.body(null, 204);
   return c.json(day);
 });
 

@@ -25,7 +25,12 @@ async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'de
   const db = env.DB;
   const live = targets.filter((t) => t.live_climb_id);
   await db.batch([
-    ...targets.map((t) => db.prepare(`UPDATE setter_climbs SET ${column} = ?, updated_at = ? WHERE id = ?`).bind(at, at, t.id)),
+    // a slot stripped from a pending set frees its place; claimed_by and setter_ids_json stay as the record of who had it
+    ...targets.map((t) =>
+      db
+        .prepare(`UPDATE setter_climbs SET ${column} = ?, updated_at = ?${column === 'stripped_at' && t.set_status === 'pending' ? ', stretch = NULL, pos = NULL' : ''} WHERE id = ?`)
+        .bind(at, at, t.id),
+    ),
     ...live.map((t) => db.prepare('UPDATE climbs SET removed_at = ? WHERE id = ? AND removed_at IS NULL').bind(at, t.live_climb_id)),
   ]);
   const bare: string[] = [];

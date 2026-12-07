@@ -15,6 +15,12 @@ export const claimRoutes = new Hono<{ Bindings: Env }>();
 
 type SetCtx = { id: string; wall_id: string; set_date: number; status: string; gym: GymRef };
 
+/** Swallows only the unique index's refusal of a filled place (as a take that changed nothing); anything else is a real error. */
+const placeRefused = (e: unknown): { meta: { changes: number } } => {
+  if (e instanceof Error && /UNIQUE constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return { meta: { changes: 0 } };
+  throw e;
+};
+
 const nameOf = async (db: D1Database, staffId: string | null): Promise<string> =>
   (staffId && (await db.prepare('SELECT name FROM setter_staff WHERE id = ?').bind(staffId).first<{ name: string }>())?.name) || 'Someone';
 
@@ -67,9 +73,15 @@ export const takeStatement = (db: D1Database, climbId: string, setId: string, st
     .prepare(
       `UPDATE setter_climbs SET claimed_by = ?, claimed_at = ?, stretch = ?, pos = ?, setter_ids_json = ?, tags_json = ?, version = version + 1, updated_at = ?
        WHERE id = ? AND claimed_by IS NULL AND deleted_at IS NULL AND stripped_at IS NULL
+         AND EXISTS (SELECT 1 FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ?)
+         AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')
          AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ? AND stretch = ? AND pos = ? AND deleted_at IS NULL)`,
     )
-    .bind(staffId, at, stretch, pos, JSON.stringify([staffId]), JSON.stringify(tag ? [tag] : []), at, climbId, setId, stretch, pos);
+    .bind(staffId, at, stretch, pos, JSON.stringify([staffId]), JSON.stringify(tag ? [tag] : []), at, climbId, setId, stretch, staffId, setId, setId, stretch, pos);
+
+/** The statement that empties a stretch's slots, but only those still held by the holder it was read for. */
+export const stretchSlotsRelease = (db: D1Database, setId: string, n: number, holder: string, at: number) =>
+  releaseWhere(db, 'set_id = ? AND stretch = ? AND claimed_by = ?', at, setId, n, holder);
 
 /** Back in the pool as it was planned. */
 const releaseWhere = (db: D1Database, where: string, at: number, ...args: (string | number)[]) =>
@@ -87,13 +99,13 @@ claimRoutes.post('/sets/:id/stretches/:n/claim', async (c) => {
   const n = Number(c.req.param('n'));
   const { count } = await stretchCount(db, set);
   if (!Number.isInteger(n) || n < 0 || n >= count) return fail(c, 400, 'no_such_stretch');
-  const res = await db
-    .prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
-    .bind(set.id, n, me.staffId, Date.now())
-    .run();
-  if (res.meta.changes === 0) {
-    const held = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
-    if (held && held.staff_id !== me.staffId) return c.json({ error: 'taken', holder: await nameOf(db, held.staff_id) }, 409);
+  const insert = () =>
+    db.prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(set.id, n, me.staffId, Date.now()).run();
+  const holderNow = () => db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
+  if ((await insert()).meta.changes === 0) {
+    let held = await holderNow();
+    if (!held && (await insert()).meta.changes === 0) held = await holderNow(); // released in between: try once more
+    if (!held || held.staff_id !== me.staffId) return c.json({ error: 'taken', holder: await nameOf(db, held?.staff_id ?? null) }, 409);
   }
   return dayOf(c, set, me);
 });
@@ -102,11 +114,12 @@ claimRoutes.post('/sets/:id/stretches/:n/release', async (c) => {
   const db = c.env.DB;
   const { set, me } = await pendingSet(c, c.req.param('id'));
   const n = Number(c.req.param('n'));
+  if (!Number.isInteger(n) || n < 0) return fail(c, 400, 'no_such_stretch');
   const held = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
   if (held) {
     if (held.staff_id !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
     await db.batch([
-      releaseWhere(db, 'set_id = ? AND stretch = ?', Date.now(), set.id, n),
+      stretchSlotsRelease(db, set.id, n, held.staff_id, Date.now()),
       db.prepare('DELETE FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ?').bind(set.id, n, held.staff_id),
     ]);
   }
@@ -123,13 +136,16 @@ claimRoutes.post('/climbs/:id/take', async (c) => {
   if (t.pos >= size) return fail(c, 400, 'invalid');
   const res = await takeStatement(db, row.id, set.id, me.staffId, t.stretch, t.pos, t.tag, Date.now())
     .run()
-    .catch(() => ({ meta: { changes: 0 } })); // the unique index refused a place another take just filled
+    .catch(placeRefused); // the unique index refused a place another take just filled
   if (res.meta.changes === 0) {
     const now = await db.prepare('SELECT claimed_by, stretch, pos FROM setter_climbs WHERE id = ? AND deleted_at IS NULL').bind(row.id).first<{ claimed_by: string | null; stretch: number | null; pos: number | null }>();
     if (!now) return fail(c, 404, 'climb_not_found');
     const again = now.claimed_by === me.staffId && now.stretch === t.stretch && now.pos === t.pos; // a retry of a take that went through
     if (!again) {
+      if (now.claimed_by === me.staffId) return fail(c, 409, 'use_move'); // already hers, at another place
       if (now.claimed_by) return c.json({ error: 'taken', holder: await nameOf(db, now.claimed_by) }, 409);
+      const stretchNow = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, t.stretch).first<{ staff_id: string }>();
+      if (stretchNow?.staff_id !== me.staffId) return fail(c, 403, 'not_your_stretch');
       return fail(c, 409, 'place_full');
     }
   }
@@ -154,15 +170,14 @@ claimRoutes.post('/climbs/:id/move', async (c) => {
     const other = await db.prepare('SELECT id FROM setter_climbs WHERE set_id = ? AND stretch = ? AND pos = ? AND deleted_at IS NULL').bind(set.id, row.stretch, pos).first<{ id: string }>();
     const at = Date.now();
     const set_ = (id: string, to: number, from: number) =>
-      db.prepare('UPDATE setter_climbs SET pos = ?, version = version + 1, updated_at = ? WHERE id = ? AND pos = ?').bind(to, at, id, from);
+      db
+        .prepare('UPDATE setter_climbs SET pos = ?, version = version + 1, updated_at = ? WHERE id = ? AND pos = ? AND claimed_by = ? AND stretch = ?')
+        .bind(to, at, id, from, me.staffId, row.stretch);
     try {
       // A swap parks this climb on place -1 first so the unique index never sees two on one place.
-      await db.batch(
-        other
-          ? [set_(row.id, -1, row.pos), set_(other.id, row.pos, pos), set_(row.id, pos, -1)]
-          : [db.prepare('UPDATE setter_climbs SET pos = ?, version = version + 1, updated_at = ? WHERE id = ? AND claimed_by = ? AND pos = ?').bind(pos, at, row.id, me.staffId, row.pos)],
-      );
-    } catch {
+      await db.batch(other ? [set_(row.id, -1, row.pos), set_(other.id, row.pos, pos), set_(row.id, pos, -1)] : [set_(row.id, pos, row.pos)]);
+    } catch (e) {
+      placeRefused(e);
       return fail(c, 409, 'place_full');
     }
   }
