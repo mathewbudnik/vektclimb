@@ -745,7 +745,7 @@ export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
 
 /** In the order the report sheet lists them. */
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
-export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip'] as const;
 export const REPORT_NOTE_MAX = 200;
 
 export const ReportSchema = z.object({
@@ -775,6 +775,8 @@ export const AdminReportsSchema = z.object({
       /** The current real name ('' when the target is gone). */
       label: z.string(),
       held: z.boolean(),
+      /** A signed link to watch a reported clip; only on clip items, and only when the beta bucket is bound. */
+      mediaUrl: z.string().optional(),
       reports: z.array(z.object({ reason: z.enum(REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
     }),
   ),

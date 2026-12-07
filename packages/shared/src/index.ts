@@ -1,4 +1,5 @@
 export * from './api';
+export * from './beta';
 export * from './characters';
 export * from './divisions';
 export * from './dna';

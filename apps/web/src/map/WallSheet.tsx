@@ -5,6 +5,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useDomTheme } from '../design/useDomTheme';
+import { RemixIcon } from '../design/remixIcons';
+import { BetaStrip } from '../beta/BetaStrip';
+import { useBetaCounts, useBetaStatus } from '../beta/useBeta';
 import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
 import { VektGlyph } from '../design/icons';
@@ -400,6 +403,10 @@ function SheetContent({
   const triesOf = (id: string) => climbState[id]?.tries ?? 0;
   const hasProjects = Object.values(climbState).some((c) => c.project);
   const sentIds = useSent(slug, canLog).data;
+  const beta = useBetaStatus();
+  const betaCounts = useBetaCounts(climbs.map((c) => c.id), canLog && beta.enabled).data;
+  // Like climbState: a disabled query still hands back its cache, so signed out or beta off, no counts show.
+  const betaOf = (id: string) => (canLog && beta.enabled && betaCounts?.enabled ? (betaCounts.counts[id] ?? 0) : 0);
   const addTry = useTry(slug);
   const toggleProject = useProjectToggle(slug);
   // Signed out, the marks are kept as they change, so signing in brings them back to this wall.
@@ -658,6 +665,7 @@ function SheetContent({
             const saved = done.get(c.id);
             const meta = rowMeta(climbState[c.id]);
             const showStrip = picked === c.id && canLog && !saved && !sentIds?.has(c.id);
+            const clips = betaOf(c.id);
             const twin = twins.get(c.id);
             const looks = `${c.grade} ${holdName(c.holdColor)}`.trim();
             const name = twin ? `${looks} #${twin}` : looks;
@@ -707,6 +715,15 @@ function SheetContent({
                             meta
                           )}
                         </span>
+                      )}
+                      {clips > 0 && (
+                        <>
+                          {' · '}
+                          <span data-climb-beta={clips} className="inline-flex items-center gap-0.5 align-bottom">
+                            <RemixIcon name="playCircle" className="size-[14px]" />
+                            {`${clips} beta`}
+                          </span>
+                        </>
                       )}
                     </span>
                   </span>
@@ -769,6 +786,10 @@ function SheetContent({
                     onUndo={() => addTry.mutate({ climbId: c.id, delta: -1 })}
                     onProject={(on) => toggleProject.mutate({ climbId: c.id, on })}
                   />
+                )}
+                {/* A sibling of the row button, so a tap on a clip never un-picks the row (and unmounts the player). */}
+                {picked === c.id && (
+                  <BetaStrip climbId={c.id} name={name} signedIn={canLog} sentHere={Boolean(saved || sentIds?.has(c.id) || state !== 'idle')} />
                 )}
               </li>
             );

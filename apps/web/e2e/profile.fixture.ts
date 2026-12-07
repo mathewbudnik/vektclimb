@@ -41,6 +41,8 @@ export async function mockProfile(page: Page, me: typeof ME | null | number, pro
   await page.route('**/api/me/progress', (r) =>
     r.fulfill(json({ pyramid: { d30: pyramid, d90: pyramid, all: pyramid }, bests: { hardestSend: null, hardestFlash: null, sessionSends: null, weekRun: null }, currentRun: 0 })),
   );
+  // The wall sheet and session page ask whether beta is on; off unless a spec routes its own (beta.spec.ts).
+  await page.route('**/api/beta/status', (r) => r.fulfill(json({ enabled: false })));
   await page.route('**/api/me?gym=*', (r) => r.fulfill(typeof me === 'number' ? json({ error: 'boom' }, me) : me ? json(me) : json({ error: 'unauthorized' }, 401)));
   await page.route('**/api/me/profile', (r) => r.fulfill(typeof profile === 'number' ? json({ error: 'boom' }, profile) : json(profile)));
 }

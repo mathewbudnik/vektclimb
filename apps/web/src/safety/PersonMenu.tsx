@@ -15,7 +15,7 @@ import { BLOCKS_KEY, blockPlayer } from './api';
 import { ReportSheet, SHEET_ACTION, SHEET_ROW } from './ReportSheet';
 import { HIDDEN_CREW, HIDDEN_NAME, useMyReports } from './useNameFor';
 
-type Target = { type: 'player' | 'crew' | 'fa'; id: string };
+type Target = { type: 'player' | 'crew' | 'fa' | 'clip'; id: string };
 
 /** The "…" for a player. `name` is the name as you see it (after useNameFor). `onChanged` runs after a report or a block. */
 /** Row labels for screens that need more specific words (the session page says "Report climber"). */
@@ -31,17 +31,20 @@ export function PersonMenu({ userId, name, className, onChanged, labels }: { use
   return <Menu offered={offered} target={{ type: 'player', id: userId }} name={name} reported={reported} className={className} onChanged={onChanged} labels={labels} />;
 }
 
-/** The "…" for a crew name or an FA name: Report only, and gone once you've reported it. */
-export function ReportMenu({ target, name, className }: { target: { type: 'crew' | 'fa'; id: string }; name: string; className?: string }) {
+/** The "…" for a crew name, an FA name or someone else's beta clip: Report only, and gone once you've reported it. */
+export function ReportMenu({ target, name, className }: { target: { type: 'crew' | 'fa' | 'clip'; id: string }; name: string; className?: string }) {
   const me = useMe().data ?? null;
   const complete = me?.profileComplete === true;
   const profile = useProfile(target.type === 'fa' && complete);
   const reported = useMyReports(me !== null)[target.type].has(target.id);
   // An FA you named: unknown while your profile loads. Without a finished profile you can't have named one.
+  // A clip: the caller offers this only on someone else's.
   const yours =
-    target.type === 'crew'
-      ? me?.crewId === target.id
-      : complete && !profile.isError && (profile.data === undefined || profile.data.faNames.some((f) => f.climbId === target.id));
+    target.type === 'clip'
+      ? false
+      : target.type === 'crew'
+        ? me?.crewId === target.id
+        : complete && !profile.isError && (profile.data === undefined || profile.data.faNames.some((f) => f.climbId === target.id));
   // A held crew reads "A crew": nothing nameable there to report.
   const hidden = target.type === 'crew' && name === HIDDEN_CREW;
   return <Menu offered={me !== null && !yours && !hidden && !reported} target={target} name={name} reported={false} className={className} />;

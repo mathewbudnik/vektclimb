@@ -19,3 +19,4 @@ apps/web/ios/App/App/public/
 apps/web/ios/App/App/capacitor.config.json
 apps/web/ios/App/App/config.xml
 apps/web/ios/capacitor-cordova-ios-plugins/
+apps/worker/wrangler.local.jsonc
