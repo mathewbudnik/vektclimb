@@ -44,6 +44,11 @@
   --gold-text: #7A5800;
   /* Red as text: the same coral-crimson hue, darkened to read on the white page and the tile. */
   --ink-vermilion-text: #B0182E;
+  /* Setter set age (setter/age/AgeChip): VEKT's orange ink (#FF6C2F) and red, darkened as text on white, as a light tint behind. */
+  --age-orange-text: #A33A00;
+  --age-orange-tint: color-mix(in srgb, #FF6C2F 14%, var(--bg));
+  --age-red-text: var(--ink-vermilion-text);
+  --age-red-tint: color-mix(in srgb, var(--red) 14%, var(--bg));
 }
 
 :root[data-theme="dark"] {
@@ -66,6 +71,10 @@
   --ink-yours-text: #B38BFF;
   --gold-text: #E0A800;
   --ink-vermilion-text: #FF6B7B;
+  --age-orange-text: #FF8A57;
+  --age-orange-tint: color-mix(in srgb, #FF6C2F 18%, var(--bg));
+  --age-red-text: var(--ink-vermilion-text);
+  --age-red-tint: color-mix(in srgb, var(--red) 18%, var(--bg));
 }
 
 /* Adaptive Direction-A icon surface tokens (Light default, Aubergine dark, Indigo CTA, Coral rival). */
@@ -172,6 +181,10 @@
   --color-yours-tint: var(--yours-tint);
   --color-bar: var(--bar);
   --color-ink-vermilion-text: var(--ink-vermilion-text);
+  --color-age-orange-text: var(--age-orange-text);
+  --color-age-orange-tint: var(--age-orange-tint);
+  --color-age-red-text: var(--age-red-text);
+  --color-age-red-tint: var(--age-red-tint);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-hair: var(--hair);

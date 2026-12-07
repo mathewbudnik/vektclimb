@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { dueLabel } from './due';
 
-const wall = (over: Partial<{ daysLeft: number | null; rotationWeeks: number; setDate: number | null }>) => ({
+const wall = (over: Partial<{ daysLeft: number | null; ageDays: number | null; rotationWeeks: number; setDate: number | null }>) => ({
   id: 'w',
   name: 'W',
   setDate: 1 as number | null,
-  ageDays: 3,
+  ageDays: 3 as number | null,
   rotationWeeks: 8,
   ownRotation: null,
   stretchSize: 1,
@@ -15,14 +15,23 @@ const wall = (over: Partial<{ daysLeft: number | null; rotationWeeks: number; se
   ...over,
 });
 
+// On an 8-week wall a set `age` days old has 56 - age days left.
+const aged = (age: number) => wall({ ageDays: age, daysLeft: 56 - age });
+
 describe('dueLabel', () => {
-  it('nothing up', () => expect(dueLabel(wall({ setDate: null, daysLeft: null }))).toEqual({ text: 'Nothing up', tone: 'over' }));
+  it('nothing up: no colour', () => expect(dueLabel(wall({ setDate: null, ageDays: null, daysLeft: null }))).toEqual({ text: 'Nothing up', tone: 'none' }));
   it('no rotation', () => expect(dueLabel(wall({ rotationWeeks: 0, daysLeft: null }))).toEqual({ text: 'No rotation', tone: 'none' }));
-  it('over', () => expect(dueLabel(wall({ daysLeft: -9 }))).toEqual({ text: '9 days over', tone: 'over' }));
-  it('one day over', () => expect(dueLabel(wall({ daysLeft: -1 }))).toEqual({ text: '1 day over', tone: 'over' }));
-  it('due today and soon', () => {
-    expect(dueLabel(wall({ daysLeft: 0 }))).toEqual({ text: 'Due today', tone: 'soon' });
-    expect(dueLabel(wall({ daysLeft: 7 }))).toEqual({ text: '7 days left', tone: 'soon' });
+  it('muted while under half the rotation', () => {
+    expect(dueLabel(aged(3))).toEqual({ text: '53 days left', tone: 'ok' });
+    expect(dueLabel(aged(27))).toEqual({ text: '29 days left', tone: 'ok' });
   });
-  it('ok', () => expect(dueLabel(wall({ daysLeft: 12 }))).toEqual({ text: '12 days left', tone: 'ok' }));
+  it('bold from half the rotation (the chip is orange)', () => {
+    expect(dueLabel(aged(28))).toEqual({ text: '28 days left', tone: 'soon' });
+    expect(dueLabel(aged(55))).toEqual({ text: '1 day left', tone: 'soon' });
+  });
+  it('red from the rotation', () => {
+    expect(dueLabel(aged(56))).toEqual({ text: 'Due today', tone: 'over' });
+    expect(dueLabel(aged(57))).toEqual({ text: '1 day over', tone: 'over' });
+    expect(dueLabel(aged(65))).toEqual({ text: '9 days over', tone: 'over' });
+  });
 });
