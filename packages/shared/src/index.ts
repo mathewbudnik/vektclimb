@@ -9,6 +9,7 @@ export * from './inks';
 export * from './level';
 export * from './progress';
 export * from './scout';
+export * from './setter';
 export * from './styles';
 export * from './tags';
 export * from './wallNames';

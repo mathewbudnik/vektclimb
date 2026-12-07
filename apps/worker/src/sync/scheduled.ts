@@ -34,7 +34,7 @@ export type GymSyncState = {
 export const syncStateKey = (slug: string) => `sync/${slug}/state`;
 export const sourceName = (slug: string) => `plastic:${slug}`;
 
-export type TurnOutcome = 'off' | 'not-seeded' | 'unchanged' | 'synced' | 'frozen' | 'failed';
+export type TurnOutcome = 'off' | 'vekt' | 'not-seeded' | 'unchanged' | 'synced' | 'frozen' | 'failed';
 export type Notify = (env: Env, body: string, at: number) => Promise<void>;
 export type TurnOptions = { fetch?: Fetch; gapMs?: number; notify?: Notify };
 
@@ -71,6 +71,12 @@ export async function syncTurn(env: Env, at: number, opts: TurnOptions = {}): Pr
   const gym = gymOnTurn(at);
   const slug = gym.slug;
   if (!env.PLASTIC_REFRESH_TOKEN) return { slug, outcome: 'off' };
+  // A gym its setters run in VEKT (the setter app) is never read from Plastic again.
+  const vekt = await env.DB
+    .prepare('SELECT 1 AS x FROM setter_gyms sg JOIN gyms g ON g.id = sg.gym_id WHERE g.slug = ? AND sg.run_by_vekt = 1')
+    .bind(slug)
+    .first();
+  if (vekt) return { slug, outcome: 'vekt' };
   const seeded = await env.DB
     .prepare('SELECT 1 AS x FROM walls w JOIN gyms g ON g.id = w.gym_id WHERE g.slug = ? AND w.source_id IS NOT NULL LIMIT 1')
     .bind(slug)
