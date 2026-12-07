@@ -2,13 +2,14 @@
 import { Hono } from 'hono';
 import { PadsSchema, type SetterWall } from '@vekt/shared';
 import type { Env } from '../index';
+import { validParts } from '../db/snapshot';
 import { fail, requireStaff } from './access';
 import { loadSet, SET_COLS, type SetRow } from './dto';
 
 export const wallRoutes = new Hono<{ Bindings: Env }>();
 
 type Pt = [number, number];
-type WallRow = { id: string; gym_id: string; name: string; slug: string; polyline_json: string; zone_json: string | null; label_at_json: string | null; pads_json: string | null };
+type WallRow = { id: string; gym_id: string; name: string; slug: string; polyline_json: string; zone_json: string | null; label_at_json: string | null; parts_json: string | null; pads_json: string | null };
 
 const NEAR = 60;
 const box = (pts: Pt[]) => {
@@ -22,7 +23,7 @@ const near = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) =>
 export async function wallOf(db: D1Database, wallId: string): Promise<WallRow | null> {
   return db
     .prepare(
-      `SELECT w.id, w.gym_id, w.name, g.slug, w.polyline_json, w.zone_json, w.label_at_json, g.pads_json
+      `SELECT w.id, w.gym_id, w.name, g.slug, w.polyline_json, w.zone_json, w.label_at_json, w.parts_json, g.pads_json
        FROM walls w JOIN gyms g ON g.id = w.gym_id WHERE w.id = ?`,
     )
     .bind(wallId)
@@ -60,6 +61,14 @@ wallRoutes.get('/walls/:id', async (c) => {
   const shown = (viewing && sets.find((s) => s.id === viewing && s.status === 'past')) || sets.find((s) => s.status === 'current');
   const pending = sets.find((s) => s.status === 'pending');
 
+  // The wall's 3D pieces (the Arch's blocks and ribs), as the climber map draws them; most walls have none.
+  let parts: SetterWall['parts'] = null;
+  try {
+    parts = w.parts_json ? validParts(JSON.parse(w.parts_json)) : null;
+  } catch {
+    parts = null;
+  }
+
   const payload: SetterWall = {
     id: w.id,
     name: w.name,
@@ -68,6 +77,7 @@ wallRoutes.get('/walls/:id', async (c) => {
     zone,
     labelAt: labelPoint(w),
     pads,
+    parts,
     current: shown ? await loadSet(db, shown) : null,
     pending: pending ? await loadSet(db, pending) : null,
     past: sets.filter((s) => s.status === 'past').map((s) => ({ id: s.id, name: s.name, setDate: s.set_date })),

@@ -31,6 +31,15 @@ describe('wall', () => {
     expect(w).toMatchObject({ id: 'w1', name: 'The Arch', gymSlug: 'sst', polyline: [[0, 0], [100, 0]], labelAt: [50, 0], pending: null, past: [] });
     expect(w.current.status).toBe('current');
     expect(w.current.climbs).toEqual([expect.objectContaining({ grade: 4, pin: [10, 20], live: true, version: 1 })]);
+    expect(w.parts).toBeNull();
+  });
+
+  it('sends the wall’s 3D parts when it has them, as the climber map reads them', async () => {
+    const parts = [{ kind: 'block', poly: [[0, 0], [10, 0], [10, 4]] }, { kind: 'rib', line: [[10, 2], [100, 2]] }];
+    f.db.exec(`update walls set parts_json = '${JSON.stringify(parts)}' where id = 'w1'`);
+    expect((await wall()).parts).toEqual(parts);
+    f.db.exec(`update walls set parts_json = '[{"kind":"blob"}]' where id = 'w1'`);
+    expect((await wall()).parts).toBeNull();
   });
 });
 
