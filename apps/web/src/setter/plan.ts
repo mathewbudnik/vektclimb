@@ -24,6 +24,9 @@ export const toDistribution = (counts: Counts): Distribution =>
 
 export const totalOf = (counts: Counts) => Object.values(counts).reduce((sum, row) => sum + Object.values(row).reduce((a, b) => a + b, 0), 0);
 
+/** A wall's starting counts: its set on this date, else the pending set that saving moves here, else the climbs up now. */
+export const prefillOf = (w: SetterDay['walls'][number]): Counts => countsOf(w.set?.climbs ?? w.otherPending?.climbs ?? w.live);
+
 /** The day as check slots: a planned wall gives one slot per planned climb, every other wall its climbs as they are. */
 export function planSlots(day: SetterDay, plan: Record<string, Distribution>): CheckSlot[] {
   return day.walls.flatMap((w): CheckSlot[] => {

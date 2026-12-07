@@ -76,7 +76,7 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string): Promis
       wallOrder: structure.order,
       stretchSize: stretchSizes[i]!,
       set: set ? { id: set.id, status: set.status, climbs: setClimbs.map(toClimb) } : null,
-      otherPending: other?.set_date ?? null,
+      otherPending: other ? { setDate: other.set_date, climbs: climbs.filter((c) => c.set_id === other.id && c.stripped_at == null).map(toClimb) } : null,
       live: current ? climbs.filter((c) => c.set_id === current.id && c.stripped_at == null).map((c) => ({ id: c.id, colorId: c.color_id, grade: c.grade })) : [],
     };
   });

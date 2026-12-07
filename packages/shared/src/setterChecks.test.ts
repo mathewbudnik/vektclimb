@@ -66,6 +66,11 @@ describe('duplicate', () => {
   it('counts a live climb', () => {
     expect(only('duplicate', [slot({ wallId: 'w13' }), slot({ wallId: 'w15', live: true, stretch: null, pos: null, staffId: null })])).toHaveLength(1);
   });
+  it('does not report a group made only of live climbs', () => {
+    const live = (wallId: string) => slot({ wallId, live: true, stretch: null, pos: null, staffId: null });
+    expect(only('duplicate', [live('w13'), live('w15')])).toEqual([]);
+    expect(only('duplicate', [live('w13'), live('w15'), slot({ wallId: 'w14' })])[0]?.slotIds).toHaveLength(3);
+  });
   it('ignores a missing grade or colour (Review Focus 5)', () => {
     expect(only('duplicate', [slot({ grade: null, pos: 0 }), slot({ grade: null, pos: 2 })])).toEqual([]);
     expect(only('duplicate', [slot({ colorId: null, pos: 0 }), slot({ colorId: null, pos: 2 })])).toEqual([]);

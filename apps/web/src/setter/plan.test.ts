@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterDay } from '@vekt/shared';
-import { countsOf, lowerBlocked, planSlots, spread, toDistribution } from './plan';
+import { countsOf, lowerBlocked, prefillOf, planSlots, spread, toDistribution } from './plan';
 
 type DayWall = SetterDay['walls'][number];
 const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
@@ -51,6 +51,14 @@ describe('planSlots', () => {
   it('an empty plan is every wall as it is now', () => {
     expect(planSlots(d, {}).map((s) => s.id).sort()).toEqual(['la', 'lb']);
   });
+});
+
+describe('prefillOf', () => {
+  const other = { setDate: 1, climbs: [climb('p1', 'g', 6)] };
+  const live = [{ id: 'l', colorId: 'o', grade: 5 }];
+  it('uses the pending set on another date over the live climbs', () => expect(prefillOf(wall({ id: 'a', otherPending: other, live }))).toEqual({ g: { '6': 1 } }));
+  it('uses this date\u2019s set first', () => expect(prefillOf(wall({ id: 'a', set: { id: 's', status: 'pending', climbs: [climb('1', 'o', 2)] }, otherPending: other, live }))).toEqual({ o: { '2': 1 } }));
+  it('falls back to the live climbs', () => expect(prefillOf(wall({ id: 'a', live }))).toEqual({ o: { '5': 1 } }));
 });
 
 describe('spread', () => {

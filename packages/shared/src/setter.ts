@@ -233,7 +233,7 @@ export const SetterDaySchema = z.object({
       wallOrder: z.number(),
       stretchSize: z.number(),
       set: z.object({ id: z.string(), status: z.enum(['pending', 'current']), climbs: z.array(SetterClimbSchema) }).nullable(), // this date's set
-      otherPending: z.number().nullable(), // set_date of a pending set on another date
+      otherPending: z.object({ setDate: z.number(), climbs: z.array(SetterClimbSchema) }).nullable(), // a pending set on another date: saving moves it to this day
       live: z.array(z.object({ id: z.string(), colorId: z.string().nullable(), grade: z.number().nullable() })), // current climbs, not stripped
     }),
   ), // every wall of the gym, wall order

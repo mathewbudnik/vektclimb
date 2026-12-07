@@ -70,7 +70,7 @@ export function checkDay(input: CheckInput): Warning[] {
 
   // duplicate: one structure, same colour and grade; live climbs count
   for (const group of groupBy(slots, (s) => (s.colorId && s.grade !== null ? `${s.structure}|${s.colorId}|${s.grade}` : null))) {
-    if (group.length < 2) continue;
+    if (group.length < 2 || group.every((s) => s.live)) continue; // live climbs are already up; only a planned one makes a duplicate
     const first = group[0]!;
     const walls = distinct(group.map((s) => s.wallName));
     const where = walls.length === 1 ? walls[0]! : `${first.structure} (${joinAnd(walls)})`;

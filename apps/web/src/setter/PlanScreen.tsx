@@ -8,7 +8,7 @@ import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSet
 import { CountGrid } from './CountGrid';
 import { dueLabel, type DueTone } from './due';
 import { nClimbs } from './grades';
-import { countsOf, lowerBlocked, planSlots, spread, toDistribution, totalOf, type Counts } from './plan';
+import { lowerBlocked, prefillOf, planSlots, spread, toDistribution, totalOf, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
 
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -17,7 +17,6 @@ const shortDay = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { week
 const TONE: Record<DueTone, string> = { over: 'font-semibold text-ink-vermilion-text', soon: 'font-semibold', ok: 'text-fg-muted', none: 'text-fg-muted' };
 
 type DayWall = SetterDay['walls'][number];
-const planned = (w: DayWall): Counts => countsOf(w.set ? w.set.climbs : w.live);
 
 /** One bar per grade V0 to V10 (more when a higher grade is planned), then no grade, with the count on each bar. */
 function SpreadChart({ counts }: { counts: Record<string, number> }) {
@@ -41,7 +40,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   // Walls already planned for this date start picked, filled from their pending set.
-  const [counts, setCounts] = useState<Record<string, Counts>>(() => Object.fromEntries(day.walls.filter((w) => w.set?.status === 'pending').map((w) => [w.id, planned(w)])));
+  const [counts, setCounts] = useState<Record<string, Counts>>(() => Object.fromEntries(day.walls.filter((w) => w.set?.status === 'pending').map((w) => [w.id, prefillOf(w)])));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +51,6 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
 
   const plan = useMemo(() => Object.fromEntries(Object.entries(counts).map(([id, c]) => [id, toDistribution(c)])), [counts]);
   const slots = useMemo(() => planSlots(day, plan), [day, plan]);
-  // Only warnings that involve a climb being planned: duplicates among climbs nobody is touching aren't this day's to fix.
   const warnings = useMemo(
     () =>
       checkDay({
@@ -61,7 +59,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
         clashes: day.clashes,
         staffNames: Object.fromEntries(day.staff.map((p) => [p.id, p.name])),
         stretchSize: Object.fromEntries(day.walls.map((w) => [w.id, w.stretchSize])),
-      }).filter((w) => w.slotIds.some((id) => id.startsWith('plan:'))),
+      }),
     [slots, day],
   );
   const wallOfSlot = new Map(slots.map((s) => [s.id, s.wallId]));
@@ -69,7 +67,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
 
   const toggle = (w: DayWall) => {
     const { [w.id]: was, ...rest } = counts;
-    setCounts(was ? rest : { ...counts, [w.id]: planned(w) });
+    setCounts(was ? rest : { ...counts, [w.id]: prefillOf(w) });
   };
   const scrollTo = (slotIds: string[]) => {
     const wallId = slotIds.map((id) => wallOfSlot.get(id)).find((id) => id && counts[id]);
@@ -119,7 +117,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
                     <input type="checkbox" className="size-5 shrink-0 accent-indigo" checked={!!counts[id]} onChange={() => toggle(w)} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[15px] font-semibold">{w.name}</span>
-                      {w.otherPending != null && <span className="text-[13px] text-fg-muted">Planned for {shortDay(w.otherPending)}: saving moves it to this day</span>}
+                      {w.otherPending && <span className="text-[13px] text-fg-muted">Planned for {shortDay(w.otherPending.setDate)}: saving moves it to this day</span>}
                     </span>
                     {label && <span className={`shrink-0 text-[14px] ${TONE[label.tone]}`}>{label.text}</span>}
                   </label>
@@ -163,7 +161,7 @@ function PlanBody({ g, day, due, date }: { g: SetterGym; day: SetterDay; due: Se
                 </button>
               </div>
               <p className="mb-2 text-[13px] text-fg-muted">
-                {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new pending set.' : 'Filled from the climbs up now.'}
+                {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new pending set.' : w.otherPending ? 'Filled from its pending set; saving moves that set here.' : 'Filled from the climbs up now.'}
               </p>
               <CountGrid colors={day.colors} counts={counts[id]!} onChange={(next) => setCounts({ ...counts, [id]: next })} />
             </section>

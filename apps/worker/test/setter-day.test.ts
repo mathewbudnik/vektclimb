@@ -178,7 +178,8 @@ describe('a pending set on another date', () => {
     const made = await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Next week', setDate: next, distribution: [{ colorId: orange, counts: { '5': 1 } }], setNow: false }, cookie)).json();
     const other = await get();
     expect(other.walls[0].set).toBeNull();
-    expect(other.walls[0].otherPending).toBe(next);
+    expect(other.walls[0].otherPending.setDate).toBe(next);
+    expect(other.walls[0].otherPending.climbs).toHaveLength(1);
     const day = await (await put([A({ '5': 2 })])).json();
     expect(day.walls[0].set.id).toBe(made.id);
     expect(day.walls[0].set.climbs).toHaveLength(2);
@@ -189,6 +190,12 @@ describe('a pending set on another date', () => {
 });
 
 describe('live climbs', () => {
+  it('raise no warnings when nothing is planned', async () => {
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('c15', 'sst', 'z15', 'Old', ${NOW - 86_400_000 * 30}, 'current', 0)`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) values ('d2', 'c15', 'z15', '${orange}', 5, 5, 1, 1)`);
+    expect((await get()).warnings).toEqual([]);
+  });
+
   beforeEach(() => {
     f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
       ('z13', 'sst', 'Zone 13', '[]', '{}', 2), ('z15', 'sst', 'Zone 15', '[]', '{}', 3)`);
