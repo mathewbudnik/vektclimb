@@ -3,7 +3,7 @@ import type { BetaClip, BetaList } from '@vekt/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BetaStrip } from './BetaStrip';
-import { betaListKey } from './useBeta';
+import { BETA_STATUS_KEY, betaListKey } from './useBeta';
 
 const CLIMB = 'c-yellow';
 
@@ -23,8 +23,9 @@ const clip = (over: Partial<BetaClip> = {}): BetaClip => ({
   ...over,
 });
 
-function render(list: BetaList | undefined, signedIn = true) {
+function render(list: BetaList | undefined, signedIn = true, enabled = true) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc.setQueryData(BETA_STATUS_KEY, enabled);
   if (list) qc.setQueryData(betaListKey(CLIMB), list);
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
@@ -38,6 +39,11 @@ const tiles = (html: string) => [...html.matchAll(/data-beta-clip="([^"]+)"/g)].
 describe('BetaStrip', () => {
   it('renders nothing when beta is off', () => {
     expect(render({ enabled: false, clips: [clip()] })).toBe('');
+  });
+
+  it('renders nothing while the status says beta is off, signed in or out', () => {
+    expect(render({ enabled: true, clips: [clip()] }, true, false)).toBe('');
+    expect(render(undefined, false, false)).toBe('');
   });
 
   it('signed out: one muted line', () => {

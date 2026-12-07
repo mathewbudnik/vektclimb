@@ -4,6 +4,8 @@
 import { Link, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SessionDetail } from '@vekt/shared';
+import { BetaPlayer } from '../beta/BetaPlayer';
+import { useBetaStatus } from '../beta/useBeta';
 import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
@@ -70,7 +72,23 @@ function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
         <span className="sr-only">, {c.hold.toLowerCase()}</span>
       </span>
       {right && <span className={`${quiet} shrink-0 text-right`}>{right}</span>}
+      {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.wall}`} />}
     </li>
+  );
+}
+
+/** The climber's clip on this climb: opens the player there. Nothing while beta is off. */
+function WatchBeta({ climbId, clipId, name }: { climbId: string; clipId: string; name: string }) {
+  const beta = useBetaStatus();
+  const [open, setOpen] = useState(false);
+  if (!beta.enabled) return null;
+  return (
+    <>
+      <button type="button" data-session-beta={clipId} aria-label={`Watch beta, ${name}`} onClick={() => setOpen(true)} className="vekt-press -mr-2.5 grid size-11 shrink-0 place-items-center">
+        <RemixIcon name="playCircle" className="size-6" />
+      </button>
+      {open && <BetaPlayer climbId={climbId} name={name} startClipId={clipId} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 

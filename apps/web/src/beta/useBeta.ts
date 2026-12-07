@@ -8,6 +8,7 @@ import { clipContentType } from './media';
 
 export const BETA_KEY = 'beta';
 export const BETA_COUNTS_KEY = 'beta-counts';
+export const BETA_STATUS_KEY = ['beta-status'] as const;
 export const betaListKey = (climbId: string | null) => [BETA_KEY, climbId] as const;
 
 const MAX_COUNT_IDS = 100;
@@ -17,6 +18,19 @@ const MAX_COUNT_IDS = 100;
  * capacitor://localhost, so those need the API's full address there; the web keeps the relative path.
  */
 export const apiUrl = (path: string): string => (isNative() ? API_BASE + path : path);
+
+async function fetchBetaStatus(): Promise<boolean> {
+  const res = await fetch('/api/beta/status', { credentials: 'same-origin' });
+  if (!res.ok) throw new ApiError(res.status, `beta status ${res.status}`);
+  const api = await import('@vekt/shared');
+  return api.BetaStatusSchema.parse(await res.json()).enabled;
+}
+
+/** Whether beta is on here, for everyone. Loading or failed reads as off: no beta UI shows until it says on. */
+export function useBetaStatus(): { enabled: boolean } {
+  const status = useQuery({ queryKey: BETA_STATUS_KEY, queryFn: fetchBetaStatus, retry: false, staleTime: 5 * 60_000 });
+  return { enabled: status.data === true };
+}
 
 async function fetchBetaList(climbId: string): Promise<BetaList> {
   const res = await fetch(`/api/beta/climbs/${encodeURIComponent(climbId)}`, { credentials: 'same-origin' });

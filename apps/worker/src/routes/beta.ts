@@ -1,7 +1,7 @@
-// Beta clips. PUT /climbs/:id uploads (or replaces) your clip on a climb, GET /climbs/:id lists a climb's clips,
+// Beta clips. GET /status says whether beta is on, PUT /climbs/:id uploads (or replaces) your clip on a climb, GET /climbs/:id lists a climb's clips,
 // GET /counts counts them for a list of climbs, PUT /clips/:id/poster adds a poster, DELETE /clips/:id removes a clip,
 // and GET /media/:id/video|poster serves the bytes behind a signed URL, with Range support.
-import { BETA_CLIP_TYPES, BETA_KINDS, BETA_MAX_BYTES, BETA_MAX_MS, BETA_MAX_POSTER_BYTES, betaTypeOf, type BetaClip, type BetaCounts, type BetaKind, type BetaList, type BetaUploaded } from '@vekt/shared';
+import { BETA_CLIP_TYPES, BETA_KINDS, BETA_MAX_BYTES, BETA_MAX_MS, BETA_MAX_POSTER_BYTES, betaTypeOf, type BetaClip, type BetaCounts, type BetaKind, type BetaList, type BetaStatus, type BetaUploaded } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { refuseIfSuspended, requirePlayer } from '../auth';
@@ -31,6 +31,12 @@ const bodyLength = (c: C, max: number): number | Response => {
   if (bytes > max) return c.json({ error: 'too_large' }, 413);
   return bytes;
 };
+
+/** Public: whether beta is on here at all (the bucket is bound). */
+betaRoutes.get('/status', (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json({ enabled: Boolean(c.env.BETA) } satisfies BetaStatus);
+});
 
 betaRoutes.get('/climbs/:climbId', async (c) => {
   c.header('Cache-Control', 'private, no-store');

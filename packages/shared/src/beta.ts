@@ -36,5 +36,9 @@ export type BetaList = z.infer<typeof BetaListSchema>;
 export const BetaCountsSchema = z.object({ enabled: z.boolean(), counts: z.record(z.string(), z.number()) });
 export type BetaCounts = z.infer<typeof BetaCountsSchema>;
 
+/** GET /api/beta/status: public, so signed-out climbers see no beta UI while it's off. */
+export const BetaStatusSchema = z.object({ enabled: z.boolean() });
+export type BetaStatus = z.infer<typeof BetaStatusSchema>;
+
 export const BetaUploadedSchema = z.object({ id: z.string() });
 export type BetaUploaded = z.infer<typeof BetaUploadedSchema>;

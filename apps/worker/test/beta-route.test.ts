@@ -123,6 +123,18 @@ describe('beta routes', () => {
     expect(f.r2.size).toBe(0);
   });
 
+  it('status is public and says whether the bucket is bound', async () => {
+    const on = await call('GET', '/api/beta/status');
+    expect(on.status).toBe(200);
+    expect(on.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(await on.json()).toEqual({ enabled: true });
+    f = fixture({ beta: false });
+    const off = await call('GET', '/api/beta/status');
+    expect(off.status).toBe(200);
+    expect(off.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(await off.json()).toEqual({ enabled: false });
+  });
+
   it('disabled without binding', async () => {
     f = fixture({ beta: false });
     seed();

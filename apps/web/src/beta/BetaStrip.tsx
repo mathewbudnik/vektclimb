@@ -6,7 +6,7 @@ import { useNameFor } from '../safety/useNameFor';
 import { AddBetaSheet } from './AddBetaSheet';
 import { BetaPlayer } from './BetaPlayer';
 import { NO_POSTER, clipLength } from './media';
-import { apiUrl, useBetaList } from './useBeta';
+import { apiUrl, useBetaList, useBetaStatus } from './useBeta';
 
 type Props = {
   climbId: string;
@@ -20,10 +20,12 @@ type Props = {
 const TILE = 'relative grid h-[104px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-[10px]';
 
 export function BetaStrip({ climbId, name, signedIn, sentHere }: Props) {
-  const list = useBetaList(climbId, signedIn);
+  const status = useBetaStatus();
+  const list = useBetaList(climbId, signedIn && status.enabled);
   const [playing, setPlaying] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
+  if (!status.enabled) return null;
   if (!signedIn)
     return (
       <p data-beta-strip className="col-span-2 pb-3 pl-6 text-[13px] text-fg-muted">

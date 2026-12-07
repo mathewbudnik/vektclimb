@@ -9,6 +9,7 @@ import { addComment, commentActions, commentError, removeComment } from './Comme
 import { SessionView, commentFromSearch, duration, startLabel } from './SessionPage';
 import { fetchSessionDetail, idFromParam, sessionDetailKey } from './useSessionDetail';
 import { ApiError, ME_KEY } from '../session';
+import { BETA_STATUS_KEY } from '../beta/useBeta';
 
 const ID = 'u-lena:sst:2026-12-01';
 // Tue 1 Dec 2026, 6:12 PM in Houston (UTC-6).
@@ -105,6 +106,18 @@ describe('SessionView', () => {
     expect(html).toContain('data-respect=');
     expect(t).toContain('4 gave respect');
     expect(html).toContain('aria-label="Share this session"');
+  });
+
+  it('a climb with a clip gets a Watch beta button, only while beta is on', () => {
+    const withClip = detail({ climbs: detail().climbs.map((c, i) => (i === 0 ? { ...c, clipId: 'b1' } : c)) });
+    const on = client();
+    on.setQueryData(BETA_STATUS_KEY, true);
+    const html = render(withClip, on);
+    expect(html).toContain('aria-label="Watch beta, V5 Comp Wall 15"');
+    expect(html.match(/data-session-beta=/g)?.length).toBe(1);
+    const off = client();
+    off.setQueryData(BETA_STATUS_KEY, false);
+    expect(render(withClip, off)).not.toContain('data-session-beta');
   });
 
   it('leaves Time at the gym out with no check-in', () => {
