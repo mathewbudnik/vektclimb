@@ -6,11 +6,25 @@ export type GradeTargets = z.infer<typeof GradeTargetsSchema>;
 
 const GRADES = Array.from({ length: 18 }, (_, g) => g);
 
-/** The climbs each targeted grade should get out of `total`, each grade rounded on its own; null when no weight is set. */
+/**
+ * The climbs each targeted grade should get out of `total`, adding up to `total`: each grade gets the whole part of its
+ * share, and the climbs left over go one each to the largest remainders (a tie goes to the lower grade). Null when no
+ * weight is set.
+ */
 export function expected(targets: GradeTargets | null, total: number): Record<string, number> | null {
   const sum = targets ? Object.values(targets).reduce((a, w) => a + w, 0) : 0;
   if (!targets || sum === 0) return null;
-  return Object.fromEntries(Object.entries(targets).filter(([, w]) => w > 0).map(([g, w]) => [g, Math.round((total * w) / sum)]));
+  const shares = Object.entries(targets)
+    .filter(([, w]) => w > 0)
+    .map(([g, w]) => ({ g, exact: (total * w) / sum }))
+    .sort((a, b) => Number(a.g) - Number(b.g));
+  const out = Object.fromEntries(shares.map((s) => [s.g, Math.floor(s.exact)]));
+  let left = total - Object.values(out).reduce((a, n) => a + n, 0);
+  for (const s of [...shares].sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || Number(a.g) - Number(b.g))) {
+    if (left-- <= 0) break;
+    out[s.g]! += 1;
+  }
+  return out;
 }
 
 /**

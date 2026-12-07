@@ -12,9 +12,14 @@ describe('GradeTargetsSchema', () => {
 });
 
 describe('expected', () => {
-  it('scales the weights to the total, each grade rounded on its own', () => {
+  it('scales the weights to the total so the values add up to it (largest remainder, ties to the lower grade)', () => {
     expect(expected({ '2': 1, '4': 2, '6': 1 }, 8)).toEqual({ '2': 2, '4': 4, '6': 2 });
-    expect(expected({ '1': 1, '2': 1, '3': 1 }, 10)).toEqual({ '1': 3, '2': 3, '3': 3 });
+    expect(expected({ '1': 1, '2': 1, '3': 1 }, 10)).toEqual({ '1': 4, '2': 3, '3': 3 });
+    const eight = Object.fromEntries(Array.from({ length: 8 }, (_, g) => [String(g), 1]));
+    const twelve = expected(eight, 12)!;
+    expect(Object.values(twelve).reduce((a, n) => a + n, 0)).toBe(12);
+    expect(twelve).toEqual({ '0': 2, '1': 2, '2': 2, '3': 2, '4': 1, '5': 1, '6': 1, '7': 1 });
+    expect(expected({ '3': 1, '9': 2 }, 4)).toEqual({ '3': 1, '9': 3 }); // 1.33 and 2.67: the bigger remainder takes the spare one
   });
   it('is null with no targets or all-zero weights', () => {
     expect(expected(null, 8)).toBeNull();
