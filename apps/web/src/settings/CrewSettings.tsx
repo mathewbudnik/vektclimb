@@ -7,12 +7,12 @@ import { useState, type ReactNode } from 'react';
 import { openSeatsLine, wallCount, wallsHeldBy } from '../crew/copy';
 import { pill } from '../design/pill';
 import { CREW_KEY, GymNotFoundError, useCrew } from '../crew/useCrew';
-import { Avatar } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { postCrewInk } from '../profile/api';
 import { InkPicker } from '../profile/InkPicker';
 import { PersonMenu } from '../safety/PersonMenu';
 import { leaveCrew, useMe, useRefreshMe } from '../session';
+import { DivisionCrest } from '../stack/DivisionCrest';
 
 const quiet = 'text-[13px] text-fg-muted';
 const heading = 'text-[15px] font-semibold';
@@ -96,13 +96,14 @@ function Roster({ crew }: { crew: CrewMine }) {
       <ul data-roster>
         {crew.members.map((m) => {
           const walls = wallsHeldBy(crew.heldWalls, m.userId);
+          const crestFloor = m.maxFloor ?? m.floor;
           return (
           <li
             key={m.userId}
             className={`flex min-h-14 items-center justify-between gap-3 border-t border-hair py-1.5 ${m.you ? '-mx-4 bg-[var(--yours-tint)] px-4 lg:-mx-8 lg:px-8' : ''}`}
           >
             <span className="flex min-w-0 items-center gap-3 text-[15px] font-semibold">
-              <Avatar name={m.displayName} you={m.you} size={36} />
+              {crestFloor != null && <DivisionCrest floor={crestFloor} size={28} animated={false} />}
               <span className={`truncate ${m.you ? 'text-yours' : 'text-fg'}`}>{m.displayName}</span>
               {m.you ? <span className="text-[13px] font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
             </span>
