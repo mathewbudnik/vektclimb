@@ -320,3 +320,50 @@ export const SetterCalendarSchema = z.object({
   names: z.record(z.string(), z.string()),
 });
 export type SetterCalendar = z.infer<typeof SetterCalendarSchema>;
+
+// Stage 7: reports. Counts only; no climber ids or names.
+const CountsByKey = z.record(z.string(), z.number());
+export const SetterReportSettersSchema = z.object({
+  from: DayStringSchema,
+  to: DayStringSchema,
+  total: z.number(), // climbs in the range, each counted once
+  setters: z.array(
+    z.object({
+      staffId: z.string(),
+      name: z.string(),
+      climbs: z.number(),
+      sets: z.number(),
+      gems: z.number(),
+      grades: CountsByKey, // "0".."17" or "none"
+      styles: CountsByKey,
+    }),
+  ),
+});
+export type SetterReportSetters = z.infer<typeof SetterReportSettersSchema>;
+export const SetterReportSpreadSchema = z.object({
+  total: z.number(),
+  grades: CountsByKey,
+  colors: z.array(z.object({ colorId: z.string().nullable(), name: z.string(), hex: z.string(), count: z.number() })),
+  styles: CountsByKey,
+  targets: GradeTargetsSchema.nullable(),
+  walls: z.array(z.object({ id: z.string(), name: z.string(), total: z.number(), grades: CountsByKey })),
+});
+export type SetterReportSpread = z.infer<typeof SetterReportSpreadSchema>;
+export const SetterReportClimbsSchema = z.object({
+  climbs: z.array(
+    z.object({
+      id: z.string(),
+      wallName: z.string(),
+      colorName: z.string().nullable(),
+      hex: z.string().nullable(),
+      grade: z.number().nullable(),
+      consensus: z.number().nullable(),
+      stiffness: z.number().nullable(), // consensus minus grade
+      sends: z.number(),
+      tries: z.number(),
+      ageDays: z.number(),
+      setters: z.array(z.string()),
+    }),
+  ),
+});
+export type SetterReportClimbs = z.infer<typeof SetterReportClimbsSchema>;
