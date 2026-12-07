@@ -160,6 +160,12 @@ describe('a rope wall', () => {
     expect(res.status).toBe(403);
     expect((await f.call('PUT', `${API}/walls/w2/rope`, { kind: 'rope', anchorStart: 1, anchorEnd: 4, places: [2, 2] }, ownerCookie)).status).toBe(400);
   });
+
+  it('a wall that was already a rope wall gets a hand of two routes when its anchors are set', async () => {
+    f.db.exec(`insert into setter_walls (wall_id, stretch_size, kind) values ('w2', 4, 'rope') on conflict(wall_id) do update set stretch_size = 4, kind = 'rope'`);
+    const res = await f.call('PUT', `${API}/walls/w2/rope`, { kind: 'rope', anchorStart: 1, anchorEnd: 4, places: null }, ownerCookie);
+    expect((await res.json()).stretchSize).toBe(2);
+  });
 });
 
 describe('publishing and stripping a rope set', () => {

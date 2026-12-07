@@ -132,9 +132,9 @@ ropeRoutes.put('/walls/:id/rope', async (c) => {
   await requireStaff(c, wall.gym_id, 'admin');
   const b = await body(c, WallRopeBodySchema);
   const was = await wallRope(db, wall.id);
-  // Becoming a rope wall makes the hand two routes; going back to boulders gives round 2's four. A wall already of that
-  // kind keeps the stretch size it has.
-  const stretch = was?.kind === b.kind ? (was?.stretchSize ?? DEFAULT_STRETCH) : b.kind === 'rope' ? ROPE_STRETCH : DEFAULT_STRETCH;
+  // A rope wall's hand is always two routes, even when the wall was a rope wall before its anchors were set. Going back
+  // to boulders gives round 2's four; a boulder wall keeps the stretch size it has.
+  const stretch = b.kind === 'rope' ? ROPE_STRETCH : was?.kind === 'boulder' ? was.stretchSize : DEFAULT_STRETCH;
   await db
     .prepare(
       `INSERT INTO setter_walls (wall_id, stretch_size, kind, anchor_start, anchor_end, anchor_places_json) VALUES (?, ?, ?, ?, ?, ?)

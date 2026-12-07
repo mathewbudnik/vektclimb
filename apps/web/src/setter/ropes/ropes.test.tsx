@@ -39,7 +39,7 @@ describe('the anchor board', () => {
     const html = renderToStaticMarkup(
       <AnchorBoard day={d} wall={d.walls[0]!} layout={layout} colors={new Map(colors.map((c) => [c.id, c]))} admin={false} busy={false} warned={new Set()} highlighted={new Set()} onPlace={() => {}} onSlot={() => {}} onClaim={() => {}} onAssign={() => {}} onRelease={() => {}} />,
     );
-    expect(html.match(/> ?anchor</g)?.length ?? html.split('<span>anchor</span>').length - 1).toBe(8);
+    expect(html.split('<span>Anchor</span>').length - 1).toBe(8);
     expect(html).toContain('grid-column:5 / span 2'); // anchor 4 holds places 5 and 6
     expect(html).toContain('1 · Ben<span class="font-normal text-fg-muted"> · two anchors</span>');
     expect(html).toContain('3 · You<span class="font-normal text-fg-muted"> · one anchor</span>');

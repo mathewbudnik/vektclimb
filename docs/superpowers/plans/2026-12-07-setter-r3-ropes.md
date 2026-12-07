@@ -39,3 +39,39 @@ No change to `claims.ts`. Places are numbered left to right across the wall, two
 ## Done means
 
 Worker tests for the rope day: two setters, a pair on one anchor and a pair across two, neither can take the other's place; the blend, warm-warm, red–green-across-anchors and black cases; strip anchors 4 to 6; publish writes 5.x labels and NULL numerics. Silver Street screens are compared before and after at 390 px. Screenshots go in `docs/screenshots/setter-r3/ropes/`.
+
+## Browser check (2026-12-07, local stack)
+
+Checked at 390 px and 1280 px, dark and light, signed in as a head setter, on a local stand-in for Katy (three rope walls and a boulder wall seeded by hand, not read from Plastic). Screenshots are in `docs/screenshots/setter-r3/ropes/`.
+
+- **Anchors:** "Anchors…" on The Bow set anchors 1 to 8 in the 1, 2, 1, 2 pattern (`katy-anchors-sheet-390`).
+- **Plan a day:** the 5.x chart and a grid that scrolls sideways inside each colour row; the page itself doesn't scroll sideways (`katy-plan-*`).
+- **Board:**
+  - Eight anchors. Pair 3 is on anchor 4 (one anchor) and pair 1 spans anchors 1 and 2 (two anchors, assigned to Jo).
+  - The pool's what-if shows the blend, warm-warm and clash lines.
+  - Once every route was placed, the board warned about:
+    - blend on one anchor
+    - cool-cool on one anchor across two setters
+    - same colour on neighbouring anchors
+    - cool-cool and warm-warm on neighbouring anchors
+    - red next to green
+    - orange next to red ("blend together on a rope")
+
+  Black raised nothing (`katy-board-*`, `katy-pool-*`).
+- **Climb editor:** the anchor select and Lead only save at once (`katy-climb-editor-route-fields-390`).
+- **Wall screen:**
+  - Routes by anchor, with the All / Lead only / Top rope filter.
+  - Publish wrote 5.x labels with a null numeric grade, and each route's anchor.
+  - Strip by anchor 4 to 6 took 5 routes off after the in-page confirm (`katy-wall-*`, `katy-strip-*`).
+- **Silver Street:** What's due, the plan chart, the plan grid and the board match their before shots (`before-sst-*`, `after-sst-*`). The only difference is the "Planned 8 Dec" chip on Geo 20, which is the local plan made for the shots.
+- **Console:** clean apart from one 401 and one 403, both from the local sign-in being lost (below).
+
+Fixed during the check:
+- A wall that was already a rope wall before its anchors were set kept a hand of 4; saving its anchors now always makes it 2 (worker test added).
+- The board's grade chart and Hands showed V grades for rope routes. A rope-only day now charts 5.x and Hands reads "11a·9". A mixed day keeps the chart to boulders, as Plan a day does.
+- The anchor headers read "Anchor 4" instead of "4 anchor".
+
+Not checked:
+- The entry sheet has no route-fields slot. Only the climb editor mounts `RouteFields`.
+- A real second browser login for Jo. Jo's pair was assigned by the head setter instead.
+- The local sign-in dropped twice while on `localhost`. The likely cause is another session's app on the same host replacing the cookie. Moving to `ropes.localhost` stopped it.

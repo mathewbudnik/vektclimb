@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
 import { KEYS, SetterError, call, useSetterDay, useSetterGym } from './api';
+import { kindOf, useSetterRopes } from './apiRopes';
 import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
@@ -17,9 +18,9 @@ import { expectedOf, targetsFor } from './targets';
 import { notYoursLine } from './wallList';
 
 /** The day's planned climbs per grade, for the header chart. */
-const spreadOf = (day: SetterDay): Record<string, number> => {
+const spreadOf = (day: SetterDay, keep: (wallId: string) => boolean = () => true): Record<string, number> => {
   const counts: Record<string, number> = {};
-  for (const w of day.walls) for (const c of w.set?.climbs ?? []) if (!c.stripped) counts[c.grade === null ? 'none' : String(c.grade)] = (counts[c.grade === null ? 'none' : String(c.grade)] ?? 0) + 1;
+  for (const w of day.walls.filter((x) => keep(x.id))) for (const c of w.set?.climbs ?? []) if (!c.stripped) counts[c.grade === null ? 'none' : String(c.grade)] = (counts[c.grade === null ? 'none' : String(c.grade)] ?? 0) + 1;
   return counts;
 };
 
@@ -57,6 +58,7 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
 
 function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
   const qc = useQueryClient();
+  const ropes = useSetterRopes(slug);
   const [busy, setBusy] = useState(false);
   // The last refusal: a bar under the header (tap to dismiss), or, when a sheet was open, a line inside that sheet. It goes
   // when the next action goes through, when a sheet opens, or after 6 s.
@@ -124,7 +126,9 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   const walls: DayWall[] = day.walls.filter((w) => w.set);
   const poolLeft = walls.filter((w) => w.set?.status === 'pending').reduce((n, w) => n + poolOf(w).length, 0);
   const structures = [...new Set(walls.map((w) => w.structure))];
-  const planned = spreadOf(day);
+  // A day of only rope walls charts 5.x grades; on a mixed day the chart keeps to the boulders, as Plan a day does.
+  const ropeDay = walls.length > 0 && walls.every((w) => kindOf(ropes.data, w.id) === 'rope');
+  const planned = spreadOf(day, (id) => (kindOf(ropes.data, id) === 'rope') === ropeDay);
   const groups = groupWarnings(day.warnings);
   const warned = dottedSlots(groups);
   const lit = new Set(highlighted);
@@ -138,9 +142,9 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
             <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
           </div>
-          <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} compact />
+          <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
           <div className="flex items-start justify-between gap-3">
-            <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
+            {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
             <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
           </div>
         </header>
@@ -163,7 +167,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
         </section>
       </div>
       <aside className="border-t border-hair lg:sticky lg:top-0 lg:self-start lg:border-t-0 lg:pt-3">
-        <Hands hands={handsOf(day)} me={day.me} />
+        <Hands hands={handsOf(day)} me={day.me} ropeWalls={new Set(day.walls.filter((w) => kindOf(ropes.data, w.id) === 'rope').map((w) => w.name))} />
       </aside>
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-[calc(env(safe-area-inset-top)+4rem)] lg:left-[240px] lg:px-8">
         {error && !error.inSheet && (

@@ -41,8 +41,8 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
             className="flex items-end gap-1 border-l-2 border-hair-strong px-1.5 pb-1 text-[13px] font-semibold text-fg-muted"
             style={{ gridRow: 1, gridColumn: `${a.from + 1} / span ${a.n}` }}
           >
+            <span>Anchor</span>
             <span className="tabular-nums text-fg">{a.anchor}</span>
-            <span>anchor</span>
           </div>
         ))}
         {wall.stretches.map((s) => {
