@@ -262,8 +262,12 @@ test.describe('the tick moment is honest about the outcome', () => {
     net.weeks = () => weeksBody(['not-this-log']);
     await page.goto('/');
     const sheet = await tapTwo(page);
+    // The weeks query starts once the log is answered: wait for its answer, and a frame to render it, before asserting nothing shows.
+    const weeksAnswered = page.waitForResponse('**/api/me/weeks');
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await weeksAnswered;
     await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20', { timeout: 6000 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect(moment(page).locator('[data-tick-goal]')).toHaveCount(0);
   });
 
