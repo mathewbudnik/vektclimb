@@ -210,3 +210,36 @@ export const SetterDueSchema = z.object({
 export type SetterDue = z.infer<typeof SetterDueSchema>;
 
 export const gradeLabelOf = (grade: number | null): string => (grade == null ? 'V?' : `V${grade}`);
+
+export const WarningSchema = z.object({
+  kind: z.enum(['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'style-cluster']),
+  slotIds: z.array(z.string()),
+  staffIds: z.array(z.string()),
+  text: z.string(),
+});
+
+export const DayPlanSchema = z.object({ walls: z.array(z.object({ wallId: z.string(), distribution: DistributionSchema })).max(40) });
+export type DayPlan = z.infer<typeof DayPlanSchema>;
+
+/** One setting day: every wall of the gym with its set on this date (if any), the colours, clashes and the day's warnings. */
+export const SetterDaySchema = z.object({
+  date: z.string(), // YYYY-MM-DD in the gym's zone
+  rev: z.number(), // newest updated_at among the day's climbs, 0 when none
+  walls: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      structure: z.string(),
+      wallOrder: z.number(),
+      stretchSize: z.number(),
+      set: z.object({ id: z.string(), status: z.enum(['pending', 'current']), climbs: z.array(SetterClimbSchema) }).nullable(), // this date's set
+      otherPending: z.number().nullable(), // set_date of a pending set on another date
+      live: z.array(z.object({ id: z.string(), colorId: z.string().nullable(), grade: z.number().nullable() })), // current climbs, not stripped
+    }),
+  ), // every wall of the gym, wall order
+  colors: z.array(SetterColorSchema),
+  clashes: z.array(z.tuple([z.string(), z.string()])),
+  staff: z.array(SetterStaffSchema),
+  warnings: z.array(WarningSchema),
+});
+export type SetterDay = z.infer<typeof SetterDaySchema>;

@@ -26,7 +26,7 @@ export function climbsOf(distribution: Distribution): { colorId: string; grade: 
   );
 }
 
-async function checkColors(c: C, gymId: string, ids: string[]): Promise<void> {
+export async function checkColors(c: C, gymId: string, ids: string[]): Promise<void> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return;
   const { results } = await c.env.DB
@@ -36,14 +36,19 @@ async function checkColors(c: C, gymId: string, ids: string[]): Promise<void> {
   if (results.length !== unique.length) fail(c, 400, 'color_not_found');
 }
 
-/** Insert blank climbs (status "Not set") into a setter set, keeping the grid's order; returns their ids. */
-async function insertClimbs(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
+/** The statements that insert blank climbs (status "Not set") into a setter set, keeping the grid's order, and their ids. */
+export function climbInserts(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
   const ids = rows.map(() => crypto.randomUUID());
-  if (rows.length === 0) return ids;
   const insert = db.prepare(
     'INSERT INTO setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
   );
-  await db.batch(rows.map((r, i) => insert.bind(ids[i], setId, wallId, r.colorId, r.grade, at + i, at + i)));
+  return { ids, statements: rows.map((r, i) => insert.bind(ids[i], setId, wallId, r.colorId, r.grade, at + i, at + i)) };
+}
+
+/** Insert blank climbs (status "Not set") into a setter set, keeping the grid's order; returns their ids. */
+export async function insertClimbs(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
+  const { ids, statements } = climbInserts(db, setId, wallId, rows, at);
+  if (statements.length > 0) await db.batch(statements);
   return ids;
 }
 

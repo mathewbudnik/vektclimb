@@ -1,0 +1,209 @@
+// Plan the day: read and save a whole setting day (several walls' planned climbs for one date).
+import { beforeEach, describe, expect, it } from 'vitest';
+import { NOW } from './sets-fixture';
+import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+
+let f: SetterFixture;
+let cookie: string;
+let orange: string;
+let blue: string;
+
+const DATE = '2026-11-18'; // NOW in Chicago
+
+beforeEach(async () => {
+  f = setterFixture();
+  cookie = (await owner(f)).cookie;
+  f.db.exec(`update walls set polyline_json = '[[0,0],[100,0]]', label_at_json = '[50,0]' where id = 'w1'`);
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW})`);
+  f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, style_tags_json, is_feature)
+    values ('c1', 's1', 'p1', 0, 10, 20, 'V4', 4, '#7f0f7e', '#7f0f7e', '[]', 0)`);
+  await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+  const add = async (name: string, hex: string) => {
+    const list = await (await f.call('POST', '/api/setter/gyms/sst/colors', { name, hex }, cookie)).json();
+    return list.find((c: { name: string }) => c.name === name).id as string;
+  };
+  f.db.exec(`update setter_sets set set_date = ${NOW - 30 * 86_400_000}`); // the adopted set went up a month ago
+  orange = await add('Orange', '#fd8c25');
+  blue = await add('Blue', '#376bfb');
+});
+
+const put = (walls: { wallId: string; distribution: { colorId: string; counts: Record<string, number> }[] }[], date = DATE, ck = cookie) =>
+  f.call('PUT', `/api/setter/gyms/sst/day/${date}`, { walls }, ck);
+const get = async (date = DATE) => (await f.call('GET', `/api/setter/gyms/sst/day/${date}`, undefined, cookie)).json();
+const A = (counts: Record<string, number>, extra: Record<string, number> = {}) => ({ wallId: 'w1', distribution: [{ colorId: orange, counts }, ...(Object.keys(extra).length ? [{ colorId: blue, counts: extra }] : [])] });
+const B = (counts: Record<string, number>) => ({ wallId: 'w2', distribution: [{ colorId: blue, counts }] });
+const rowsOf = (wallId: string) =>
+  f.db.prepare(`select c.id, c.color_id, c.grade from setter_climbs c join setter_sets s on s.id = c.set_id where s.wall_id = ? and s.status = 'pending' order by c.created_at, c.id`).all(wallId) as { id: string; color_id: string; grade: number }[];
+
+describe('plans two walls', () => {
+  it('makes a pending set per wall on the date and warns about the duplicate', async () => {
+    const res = await put([A({ '5': 2 }), B({ '3': 1 })]);
+    expect(res.status).toBe(200);
+    const day = await res.json();
+    expect(day.date).toBe(DATE);
+    expect(day.walls.map((w: { id: string }) => w.id)).toEqual(['w1', 'w2']);
+    expect(day.walls[0].set.status).toBe('pending');
+    expect(day.walls[0].set.climbs).toHaveLength(2);
+    expect(day.walls[1].set.climbs).toHaveLength(1);
+    const dups = day.warnings.filter((w: { kind: string }) => w.kind === 'duplicate');
+    expect(dups).toHaveLength(1);
+    expect(dups[0].slotIds.sort()).toEqual(day.walls[0].set.climbs.map((c: { id: string }) => c.id).sort());
+    expect(dups[0].text).toContain('orange V5');
+    // the set is named and dated in the gym's zone: 12:00 Chicago on the day
+    const s = f.db.prepare(`select name, set_date from setter_sets where wall_id = 'w1' and status = 'pending'`).get() as { name: string; set_date: number };
+    expect(s.name).toBe(`The Arch ${DATE}`);
+    expect(new Date(s.set_date).toISOString()).toBe('2026-11-18T18:00:00.000Z');
+    expect(await get()).toEqual(day);
+  });
+
+  it('sets 12:00 local across daylight saving', async () => {
+    const res = await put([A({ '5': 1 })], '2026-07-04');
+    expect(res.status).toBe(200);
+    const s = f.db.prepare(`select set_date from setter_sets where wall_id = 'w1' and status = 'pending'`).get() as { set_date: number };
+    expect(new Date(s.set_date).toISOString()).toBe('2026-07-04T17:00:00.000Z');
+  });
+});
+
+describe('saving twice', () => {
+  it('changes nothing', async () => {
+    await put([A({ '5': 2 }), B({ '3': 1 })]);
+    const before = [...rowsOf('w1'), ...rowsOf('w2')];
+    const day1 = await get();
+    const res = await put([A({ '5': 2 }), B({ '3': 1 })]);
+    expect(res.status).toBe(200);
+    expect([...rowsOf('w1'), ...rowsOf('w2')]).toEqual(before);
+    expect(await res.json()).toEqual(day1);
+  });
+});
+
+describe('counts', () => {
+  it('raising adds one, lowering removes the most recently created', async () => {
+    await put([A({ '5': 2 })]);
+    const [first, second] = rowsOf('w1');
+    await put([A({ '5': 3 })]);
+    expect(rowsOf('w1')).toHaveLength(3);
+    expect(rowsOf('w1').slice(0, 2).map((r) => r.id)).toEqual([first!.id, second!.id]);
+    await put([A({ '5': 1 })]);
+    expect(rowsOf('w1').map((r) => r.id)).toEqual([first!.id]);
+  });
+});
+
+describe('a taken slot', () => {
+  const take = (id: string, staffId: string) => f.db.exec(`update setter_climbs set setter_ids_json = '["${staffId}"]' where id = '${id}'`);
+  let pat: string;
+  beforeEach(() => {
+    f.addStaff('pat@example.com', 'setter');
+    pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
+  });
+
+  it('blocks the save and nothing is written', async () => {
+    await put([A({ '5': 2 }), B({ '3': 1 })]);
+    take(rowsOf('w1')[0]!.id, pat);
+    const res = await put([A({ '5': 0 }), B({ '3': 2 })]);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'slot_taken', holders: ['pat'] });
+    expect(rowsOf('w2')).toHaveLength(1);
+    expect(rowsOf('w1')).toHaveLength(2);
+  });
+
+  it('lowering by one succeeds and keeps the taken one', async () => {
+    await put([A({ '5': 2 })]);
+    const [first, second] = rowsOf('w1');
+    take(first!.id, pat);
+    expect((await put([A({ '5': 1 })])).status).toBe(200);
+    expect(rowsOf('w1').map((r) => r.id)).toEqual([first!.id]);
+    // and when the taken one is the newest, the free one goes instead
+    await put([A({ '5': 2 })]);
+    const [, newest] = rowsOf('w1');
+    take(newest!.id, pat);
+    f.db.exec(`update setter_climbs set setter_ids_json = '[]' where id = '${first!.id}'`);
+    expect((await put([A({ '5': 1 })])).status).toBe(200);
+    expect(rowsOf('w1').map((r) => r.id)).toEqual([newest!.id]);
+    expect(second!.id).not.toBe(newest!.id);
+  });
+
+  it('counts a climb past "Not set" as taken', async () => {
+    await put([A({ '5': 1 })]);
+    f.db.exec(`update setter_climbs set status = 5 where id = '${rowsOf('w1')[0]!.id}'`);
+    expect((await put([A({ '5': 0 })])).status).toBe(409);
+  });
+
+  it('dropping a wall deletes its set, unless a slot is taken', async () => {
+    await put([A({ '5': 2 }), B({ '3': 1 })]);
+    const res = await put([A({ '5': 2 })]);
+    expect(res.status).toBe(200);
+    expect(rowsOf('w2')).toHaveLength(0);
+    expect(f.db.prepare(`select count(*) as n from setter_sets where wall_id = 'w2'`).get()).toEqual({ n: 0 });
+    expect((await res.json()).walls[1].set).toBeNull();
+
+    await put([A({ '5': 2 }), B({ '3': 1 })]);
+    take(rowsOf('w2')[0]!.id, pat);
+    const blocked = await put([A({ '5': 2 })]);
+    expect(blocked.status).toBe(409);
+    expect(await blocked.json()).toEqual({ error: 'slot_taken', holders: ['pat'] });
+    expect(rowsOf('w2')).toHaveLength(1);
+  });
+});
+
+describe('a pending set on another date', () => {
+  it('moves here', async () => {
+    const next = Date.UTC(2026, 10, 25, 18);
+    const made = await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Next week', setDate: next, distribution: [{ colorId: orange, counts: { '5': 1 } }], setNow: false }, cookie)).json();
+    const other = await get();
+    expect(other.walls[0].set).toBeNull();
+    expect(other.walls[0].otherPending).toBe(next);
+    const day = await (await put([A({ '5': 2 })])).json();
+    expect(day.walls[0].set.id).toBe(made.id);
+    expect(day.walls[0].set.climbs).toHaveLength(2);
+    expect(day.walls[0].otherPending).toBeNull();
+    const s = f.db.prepare('select set_date from setter_sets where id = ?').get(made.id) as { set_date: number };
+    expect(new Date(s.set_date).toISOString()).toBe('2026-11-18T18:00:00.000Z');
+  });
+});
+
+describe('live climbs', () => {
+  beforeEach(() => {
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values
+      ('z13', 'sst', 'Zone 13', '[]', '{}', 2), ('z15', 'sst', 'Zone 15', '[]', '{}', 3)`);
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('cur13', 'sst', 'z13', 'Old', ${NOW - 86_400_000 * 30}, 'current', 0)`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) values ('l1', 'cur13', 'z13', '${orange}', 5, 5, 1, 1)`);
+  });
+
+  it('count as duplicates on walls not in the day', async () => {
+    const day = await (await put([{ wallId: 'z15', distribution: [{ colorId: orange, counts: { '5': 1 } }] }])).json();
+    expect(day.walls.find((w: { id: string }) => w.id === 'z13').live).toEqual([{ id: 'l1', colorId: orange, grade: 5 }]);
+    const dups = day.warnings.filter((w: { kind: string }) => w.kind === 'duplicate');
+    expect(dups).toHaveLength(1);
+    expect(dups[0].slotIds).toContain('l1');
+    expect(dups[0].text).toContain('Comp Wall 13');
+    expect(dups[0].text).toContain('Comp Wall 15');
+  });
+
+  it('are ignored on a wall that is being reset', async () => {
+    const day = await (
+      await put([{ wallId: 'z15', distribution: [{ colorId: orange, counts: { '5': 1 } }] }, { wallId: 'z13', distribution: [{ colorId: blue, counts: { '2': 1 } }] }])
+    ).json();
+    expect(day.warnings.filter((w: { kind: string }) => w.kind === 'duplicate')).toEqual([]);
+  });
+});
+
+describe('who may save', () => {
+  it('needs a gym run by VEKT', async () => {
+    f.db.exec('update setter_gyms set run_by_vekt = 0');
+    const res = await put([A({ '5': 1 })]);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'not_run_by_vekt' });
+  });
+
+  it('refuses someone who is not staff, for read and save', async () => {
+    const s = await f.signIn('nobody');
+    expect((await put([A({ '5': 1 })], DATE, s.cookie)).status).toBe(403);
+    expect((await f.call('GET', `/api/setter/gyms/sst/day/${DATE}`, undefined, s.cookie)).status).toBe(403);
+  });
+
+  it('refuses a colour from another gym and a bad date', async () => {
+    const res = await put([{ wallId: 'w1', distribution: [{ colorId: 'nope', counts: { '5': 1 } }] }]);
+    expect(res.status).toBe(400);
+    expect((await put([A({ '5': 1 })], 'tomorrow')).status).toBe(400);
+  });
+});
