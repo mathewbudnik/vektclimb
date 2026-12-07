@@ -6,6 +6,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
 import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
@@ -458,12 +459,10 @@ export function MapScreen() {
         </div>
         {logging && !wall && (
           <div data-log-ask role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-16">
-            <div className="pointer-events-auto flex items-center border border-hair-strong bg-tile pl-4 text-[15px] font-semibold">
+            <div className="pointer-events-auto flex items-center rounded-full bg-bg pl-5 text-[15px] font-medium shadow-[0_0_0_1px_var(--hair),0_1px_3px_rgb(0_0_0/0.12)]">
               <span>Tap where you climbed</span>
               <button type="button" aria-label="Stop logging" onClick={endLogging} className="vekt-press grid size-11 place-items-center text-fg">
-                <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true">
-                  <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
+                <RemixIcon name="closeSmall" className="size-5" />
               </button>
             </div>
           </div>
@@ -524,7 +523,7 @@ export function MapScreen() {
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
             {toast.lines.map((l) => (
-              <p key={l} className="rounded-full border border-hair-strong bg-tile px-4 py-2 text-[16px] font-bold text-yours tabular-nums">
+              <p key={l} className="rounded-full border border-hair-strong bg-tile px-4 py-2 text-[15px] font-semibold text-yours tabular-nums">
                 {l}
               </p>
             ))}
