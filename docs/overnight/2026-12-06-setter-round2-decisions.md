@@ -51,3 +51,29 @@ The owner went to bed and said to build on sensible assumptions. **Check** marks
 - **Check.** "Sends" counts climbers the same way the game does (held and non-counting sends left out). "Stiffness" is the climbers' grade minus the grade the climb went up with.
 - The Setters report counts climbs once they are up, not while planned.
 - **Check.** Setter names only exist for climbs set in VEKT. Silver Street's current climbs came from Plastic, so the Setters tab is empty until a set is published from VEKT.
+
+### After the whole-branch review and the audit (2026-12-07)
+Two reviewers read the whole branch and two more audited the app against the Plastic inventory, the other apps and the crew's day (`docs/superpowers/specs/2026-12-07-setter-audit.md`). Nothing critical. What changed because of them:
+
+- **Check.** Black (any neutral colour) never triggers a same-colour neighbour or a "two of one colour in a hand" warning. Two black V7s on one structure still count as a duplicate.
+- **Check.** "What's left is bad" now fires for your own example: the last four being V0, V1, V2, V3.
+- **Check.** A head setter can assign an open stretch to a named setter. Setters can still claim for themselves.
+- **Check.** "Publish the finished" is refused for a setter when it would delete climbs another setter still holds; a head setter can still do it. With nothing finished it is refused for everyone.
+- **Check.** The target spread now adds up to the plan's size (12 climbs over 8 equal grades expects 12, not 16).
+- A wall can't have two planned sets; saving a plan that someone else changed meanwhile is refused with "the plan changed" instead of overwriting it.
+- Neighbour warnings only pair walls that stand side by side (Comp Wall 13 and 15 aren't neighbours when 14 is empty).
+- Chips show the colour's name, not only a dot; the warning mark is a "!".
+- Sets can be renamed and re-dated, a colour can be retired, the gym's default rotation can be changed, and the wall screen refreshes itself.
+- The count grid and Targets go up to the gym's top grade (Silver Street: V12).
+
+### Still open after this round (from the audit)
+- Nobody is told about a warning unless the board is open: no push to setters yet.
+- No turnover-quota number: needs your definition of how Momentum measures it.
+- No wall create, rename or delete, and no gym name/timezone settings screen.
+- No climb or set photos or video (waits on the R2 call), no printable cards or QR.
+- No comments and ratings view, no exports, no engagement reports, no hide-grades settings, no news.
+- Rope walls (anchors, lead and top-rope) for Katy.
+
+### Not checked
+- On a real phone: everything was checked in a desktop browser at 390 px, not on a device. The one to try first is scrolling the entry sheet over the 3D wall view.
+- Against live Plastic: nothing was compared with Plastic's own screens; Plastic was not opened.
