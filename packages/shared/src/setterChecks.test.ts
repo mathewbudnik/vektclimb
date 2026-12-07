@@ -166,6 +166,17 @@ describe('bad-remainder', () => {
   it('a pool of V0,V1,V2 with one placed fires', () => {
     expect(kinds([placed(), pool(0), pool(1, 'red'), pool(2, 'green')])).toEqual(['bad-remainder']);
   });
+  it('the last setter left with V0, V1, V2, V3 fires: a span of 3 is less than four slots', () => {
+    const w = only('bad-remainder', [placed(), pool(0), pool(1, 'red'), pool(2, 'green'), pool(3, 'orange')]);
+    expect(w.map((x) => x.text)).toEqual(["What's left on Comp Wall 13 is only V0–V3"]);
+  });
+  it('eight slots V0 to V5 do not: the span is past the stretch size', () => {
+    const grades = [0, 1, 2, 3, 4, 5, 0, 5];
+    expect(kinds([placed(), ...grades.map((g, i) => pool(g, ['blue', 'red', 'green', 'orange'][i % 4]))])).not.toContain('bad-remainder');
+  });
+  it('two of one grade read as that grade alone', () => {
+    expect(only('bad-remainder', [placed(), pool(3), pool(3, 'red')])[0]?.text).toBe("What's left on Comp Wall 13 is only V3");
+  });
   it('V0,V4 does not; a single slot does not; nothing placed does not', () => {
     expect(kinds([placed(), pool(0), pool(4, 'red')])).toEqual([]);
     expect(kinds([placed(), pool(0)])).toEqual([]);
@@ -221,6 +232,6 @@ describe('ordering and newWarnings', () => {
     expect(newWarnings(before, after).map((w) => w.text)).toEqual(['Three V7s share movement-dyno (Comp Wall 13, Geo 19 and Comp Wall 15)']);
   });
   it('limits are the spec values', () => {
-    expect(CHECK_LIMITS).toEqual({ clusterSize: 3, remainderMinSlots: 2, remainderMinSpan: 3 });
+    expect(CHECK_LIMITS).toEqual({ clusterSize: 3, remainderMinSlots: 2 });
   });
 });

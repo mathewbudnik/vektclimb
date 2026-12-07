@@ -25,7 +25,7 @@ export type CheckSlot = {
 };
 export type WarningKind = 'duplicate' | 'same-colour-neighbour' | 'family-neighbour' | 'clash-neighbour' | 'hand-repeat' | 'hand-bunched' | 'bad-remainder' | 'style-cluster';
 export type Warning = { kind: WarningKind; slotIds: string[]; staffIds: string[]; text: string };
-export const CHECK_LIMITS = { clusterSize: 3, remainderMinSlots: 2, remainderMinSpan: 3 } as const;
+export const CHECK_LIMITS = { clusterSize: 3, remainderMinSlots: 2 } as const;
 export type CheckInput = {
   slots: CheckSlot[]; colors: CheckColor[]; clashes: [string, string][];
   staffNames: Record<string, string>; stretchSize: Record<string, number>; // by wallId
@@ -121,14 +121,15 @@ export function checkDay(input: CheckInput): Warning[] {
     }
   }
 
-  // remainder: the pool left on a wall that has something placed
+  // remainder: the pool left on a wall that has something placed spans fewer grades than it has slots (up to a stretch's worth)
   for (const wall of groupBy(slots.filter((s) => !s.live), (s) => s.wallId)) {
     if (!wall.some(isPlaced)) continue;
     const pool = wall.filter((s) => s.stretch === null && s.grade !== null);
     if (pool.length < CHECK_LIMITS.remainderMinSlots) continue;
     const grades = pool.map((s) => s.grade as number);
-    if (gradeSpan(grades) < CHECK_LIMITS.remainderMinSpan) {
-      out.push(make('bad-remainder', pool, `Left on ${wall[0]!.wallName}: ${joinAnd(pool.map((s) => `V${s.grade}`))}, a span of only ${gradeSpan(grades)}`));
+    const [lo, hi] = [Math.min(...grades), Math.max(...grades)];
+    if (gradeSpan(grades) < Math.min(pool.length, stretchSize[wall[0]!.wallId] ?? pool.length)) {
+      out.push(make('bad-remainder', pool, `What's left on ${wall[0]!.wallName} is only ${lo === hi ? `V${lo}` : `V${lo}–V${hi}`}`));
     }
   }
 
