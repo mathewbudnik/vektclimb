@@ -35,7 +35,7 @@ type Props = {
   on: BoardActions;
 };
 
-const card = 'flex w-48 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
+const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
 
 function SlotActions({ climb, wall, color, warnings, busy, on, onFinish, onClose }: { climb: SetterClimb; wall: DayWall; color: string; warnings: string[]; busy: boolean; on: BoardActions; onFinish: () => void; onClose: () => void }) {
   const [styling, setStyling] = useState(false);

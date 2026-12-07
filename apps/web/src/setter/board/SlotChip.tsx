@@ -1,5 +1,6 @@
-// One slot on the board: colour swatch, grade, a tick once it is complete, a dot when a warning names it, and its style once tagged.
-import type { SetterClimb, SetterColor } from '@vekt/shared';
+// One slot on the board: grade on top with a small swatch, a tick once it is complete, a "!" when a warning names it;
+// under it the colour's name and its style once tagged ("orange · crimp"), so colour is never the only signal.
+import { SETTER_STATUS, type SetterClimb, type SetterColor } from '@vekt/shared';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
 import { tagLabel } from '../tags';
@@ -15,19 +16,21 @@ type Props = {
 
 export function SlotChip({ climb, color, warned, highlighted, onClick }: Props) {
   const style = climb.tags.find((t) => !t.startsWith('terrain-'));
+  const finished = climb.status === SETTER_STATUS.COMPLETE || climb.status === SETTER_STATUS.CHECKED_OFF;
   const ring = highlighted ? 'ring-2 ring-fg' : '';
   const body = (
     <>
-      <span className="flex items-center gap-1.5">
-        <Swatch color={color} />
+      <span className="flex items-center gap-1">
+        <Swatch color={color} small />
         <span className="text-[15px] font-semibold tabular-nums">{gradeLabel(climb.grade)}</span>
-        {climb.status >= 5 && <span className="text-[13px] font-semibold" aria-label="Complete">✓</span>}
-        {warned && <span role="img" aria-label="Has a warning" className="size-2.5 rounded-full bg-ink-vermilion-text" />}
+        {finished && <span className="text-[13px] font-semibold" role="img" aria-label="Complete">✓</span>}
+        {warned && <span className="text-[15px] font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
       </span>
-      {style && <span className="truncate text-[11px] text-fg-muted">{tagLabel(style)}</span>}
+      <span className="w-full truncate text-[12px] text-fg-muted">{[color?.name.toLowerCase() ?? 'no colour', style && tagLabel(style)].filter(Boolean).join(' · ')}</span>
+      {climb.status === SETTER_STATUS.CUT_SHORT && <span className="text-[12px] font-semibold">cut short</span>}
     </>
   );
-  const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-lg bg-tile px-2 text-left ${ring}`;
+  const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-lg bg-tile px-2 py-1 text-left ${ring}`;
   return onClick ? (
     <button type="button" className={`${base} vekt-press`} onClick={onClick}>
       {body}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SetterReportClimbs } from '@vekt/shared';
-import { filterClimbs, rangeOf, sortClimbs, stiffnessLabel, topStyles } from './reports';
+import type { SetterColor, SetterReportClimbs } from '@vekt/shared';
+import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles } from './reports';
 
 type Row = SetterReportClimbs['climbs'][number];
 const row = (id: string, over: Partial<Row> = {}): Row => ({
@@ -83,5 +83,17 @@ describe('topStyles', () => {
       ['holds-crimp', 4],
       ['movement-dyno', 4],
     ]);
+  });
+});
+
+describe('paintOf', () => {
+  const tiger: SetterColor = { id: 't', name: 'Tiger', hex: '#ff8800', hex2: '#000000', gradeStart: null, gradeEnd: null, sort: 0, family: 'warm' };
+  it('uses the gym colour by id, then by name, so a two-tone hold keeps its second colour', () => {
+    expect(paintOf([tiger], { colorId: 't', name: 'Tiger', hex: '#ff8800' })).toBe(tiger);
+    expect(paintOf([tiger], { name: 'tiger', hex: '#ff8800' })).toBe(tiger);
+  });
+  it('falls back to the row’s own name and hex, or nothing for no colour', () => {
+    expect(paintOf([tiger], { colorId: 'gone', name: 'Retired', hex: '#123456' })).toEqual({ name: 'Retired', hex: '#123456', hex2: null });
+    expect(paintOf([tiger], { name: null, hex: null })).toBeUndefined();
   });
 });

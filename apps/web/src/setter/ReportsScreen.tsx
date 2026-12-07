@@ -2,15 +2,16 @@
 // target, and how climbers sent, tried and graded each live climb. Counts only; no climber names.
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import type { SetterReportSetters, SetterReportSpread } from '@vekt/shared';
+import type { SetterColor, SetterReportSetters, SetterReportSpread } from '@vekt/shared';
 import { useClimbsReport, useSetterDue, useSetterGym, useSettersReport, useSpreadReport, wallLabel } from './api';
 import { gradeLabel } from './grades';
 import { input } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
+import { Swatch } from './Swatch';
 import { tagLabel } from './tags';
 import { expectedOf } from './targets';
-import { filterClimbs, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type ReportClimb, type SortKey } from './reports';
+import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type ReportClimb, type SortKey } from './reports';
 
 type Tab = 'setters' | 'spread' | 'climbs';
 const TABS: { tab: Tab; label: string }[] = [
@@ -30,9 +31,6 @@ const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 
-function Dot({ hex }: { hex: string | null }) {
-  return <span className="inline-block size-5 shrink-0 rounded-full border border-hair-strong" style={{ background: hex ?? 'transparent' }} aria-hidden="true" />;
-}
 
 const stat = (n: number, label: string) => (
   <div>
@@ -137,7 +135,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function SpreadTab({ slug }: { slug: string }) {
+function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterColor[] }) {
   const report = useSpreadReport(slug);
   if (report.isPending) return <Note>Loading…</Note>;
   if (!report.data) return <p className="text-[15px] text-ink-vermilion-text" role="alert">The report didn’t load. Reload and try again.</p>;
@@ -156,7 +154,7 @@ function SpreadTab({ slug }: { slug: string }) {
         <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
           {colors.map((c) => (
             <li key={c.colorId ?? 'none'} className="flex min-h-11 items-center gap-2 border-b border-hair text-[15px]">
-              <Dot hex={c.hex} />
+              <Swatch color={paintOf(gymColors, c)} />
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
               <span className="font-semibold tabular-nums">{c.count}</span>
             </li>
@@ -214,7 +212,7 @@ const cell = 'whitespace-nowrap border-b border-hair px-3 py-2 text-[14px]';
 const sticky = 'sticky left-0 z-10 bg-bg';
 const stickyHead = 'sticky left-0 z-10';
 
-function ClimbRow({ slug, c }: { slug: string; c: ReportClimb }) {
+function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimb; colors: SetterColor[] }) {
   return (
     <tr>
       <th scope="row" className={`${cell} ${sticky} max-w-[9rem] truncate text-left font-semibold`}>
@@ -222,7 +220,8 @@ function ClimbRow({ slug, c }: { slug: string; c: ReportClimb }) {
       </th>
       <td className={cell}>
         <span className="flex items-center gap-2">
-          <Dot hex={c.hex} />
+          <Swatch color={paintOf(colors, { name: c.colorName, hex: c.hex })} />
+          <span>{c.colorName ?? 'No colour'}</span>
           <span className="font-semibold">{gradeLabel(c.grade)}</span>
         </span>
       </td>
@@ -236,7 +235,7 @@ function ClimbRow({ slug, c }: { slug: string; c: ReportClimb }) {
   );
 }
 
-function ClimbsTab({ slug }: { slug: string }) {
+function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
   const report = useClimbsReport(slug);
   const [filter, setFilter] = useState<QuickFilter | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'sends', dir: 'asc' });
@@ -278,7 +277,7 @@ function ClimbsTab({ slug }: { slug: string }) {
             </thead>
             <tbody>
               {rows.map((c) => (
-                <ClimbRow key={c.id} slug={slug} c={c} />
+                <ClimbRow key={c.id} slug={slug} c={c} colors={colors} />
               ))}
             </tbody>
           </table>
@@ -307,8 +306,8 @@ export function ReportsScreen() {
           ))}
         </nav>
         {tab === 'setters' && <SettersTab slug={slug} />}
-        {tab === 'spread' && <SpreadTab slug={slug} />}
-        {tab === 'climbs' && <ClimbsTab slug={slug} />}
+        {tab === 'spread' && <SpreadTab slug={slug} colors={gym.data.colors} />}
+        {tab === 'climbs' && <ClimbsTab slug={slug} colors={gym.data.colors} />}
       </div>
     </SetterShell>
   );

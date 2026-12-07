@@ -1,5 +1,5 @@
 // Wording, sorting and date ranges for the reports screen.
-import type { SetterReportClimbs } from '@vekt/shared';
+import type { SetterColor, SetterReportClimbs } from '@vekt/shared';
 
 export type ReportClimb = SetterReportClimbs['climbs'][number];
 export type SortKey = 'sends' | 'tries' | 'stiffness' | 'age' | 'grade';
@@ -59,3 +59,8 @@ export const topStyles = (styles: Record<string, number>): [string, number][] =>
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 3);
+
+/** A report row's paint for its swatch: the gym's colour by id (else by name), which carries a two-tone hold's second colour; else the row's own name and hex; undefined for no colour. */
+export const paintOf = (colors: SetterColor[], row: { colorId?: string | null; name: string | null; hex: string | null }): Pick<SetterColor, 'name' | 'hex' | 'hex2'> | undefined =>
+  colors.find((k) => (row.colorId ? k.id === row.colorId : k.name.toLowerCase() === row.name?.toLowerCase())) ??
+  (row.name && row.hex ? { name: row.name, hex: row.hex, hex2: null } : undefined);

@@ -307,7 +307,7 @@ export function WallScreen() {
                   <Swatch color={colors.get(c.colorId ?? '')} />
                   <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                   <span className="truncate text-[15px] text-fg-muted">
-                    {[c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ') || colors.get(c.colorId ?? '')?.name || ''}
+                    {[colors.get(c.colorId ?? '')?.name ?? 'No colour', c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ')}
                   </span>
                   <span className="text-[13px] text-fg-muted">{STATUS_NAMES[c.status]}</span>
                 </>
