@@ -119,7 +119,7 @@ export function BoardScreen() {
   const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
   const gym = useSetterGym(slug);
   const day = useSetterDay(slug, date);
-  const title = 'Today’s board';
+  const title = 'Board';
   const back = { to: `/setter/${slug}`, label: 'What’s due' };
   if (gym.isPending || day.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title} back={back}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
