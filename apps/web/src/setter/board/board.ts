@@ -1,6 +1,7 @@
 // The numbers behind the setting-day board: who holds what, what is left in each wall's pool, and what a pick would
 // warn about. Pure; the screens only draw it.
 import { checkDay, newWarnings, type CheckSlot, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
+import { readable } from '../tags';
 
 export type DayWall = SetterDay['walls'][number];
 
@@ -112,7 +113,7 @@ export function styleWarnings(day: SetterDay, climbId: string, stretch: number, 
   const out: Record<string, string> = {};
   for (const tag of tags) {
     const cluster = wouldWarn(day, climbId, stretch, pos, tag).find((w) => w.kind === 'style-cluster');
-    if (cluster) out[tag] = cluster.text;
+    if (cluster) out[tag] = readable(cluster.text);
   }
   return out;
 }

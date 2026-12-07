@@ -23,7 +23,7 @@ export function StyleChips({ value, onChange, groups = ALL, single = false, disa
   return (
     <div className="flex flex-col gap-3">
       {groups.map((g) => (
-        <fieldset key={g} className="flex flex-col gap-2">
+        <fieldset key={g} className="flex min-w-0 flex-col gap-2">
           <legend className="pb-1 text-[13px] font-semibold text-fg-muted">{TITLES[g]}</legend>
           <div className="flex flex-wrap gap-2">
             {DNA_SKILLS[g].map((t) => (
@@ -42,7 +42,7 @@ export function StyleChips({ value, onChange, groups = ALL, single = false, disa
             ))}
           </div>
           {DNA_SKILLS[g].filter((t) => warnings[t]).map((t) => (
-            <p key={t} id={`style-warning-${t}`} className="truncate text-[13px] text-ink-vermilion-text">
+            <p key={t} id={`style-warning-${t}`} className="text-[13px] text-ink-vermilion-text">
               <span aria-hidden="true">! </span>
               <span className="capitalize">{tagLabel(t)}</span>: {warnings[t]}
             </p>

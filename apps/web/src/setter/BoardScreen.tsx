@@ -13,6 +13,7 @@ import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
+import { readable } from './tags';
 import { expectedOf, targetsFor } from './targets';
 
 /** The day's planned climbs per grade, for the header chart. */
@@ -44,7 +45,7 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
           {items.map((w) => (
             <li key={`${w.kind}|${w.slotIds.join(',')}`}>
               <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
-                {w.text}
+                {readable(w.text)}
               </button>
             </li>
           ))}
@@ -57,7 +58,7 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
 function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  // The last refusal, shown in a bar at the bottom edge until the next action goes through or 6 s pass.
+  // The last refusal, shown in a bar under the header, above any open sheet, until the next action goes through or 6 s pass.
   const [error, setError] = useState<{ text: string; at: number } | null>(null);
   useEffect(() => {
     if (!error) return;
@@ -129,12 +130,10 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
             <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
           </div>
-          <div className="flex items-end justify-between gap-3">
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} compact />
-              <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
-            </div>
-            <span className="text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
+          <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} compact />
+          <div className="flex items-start justify-between gap-3">
+            <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
+            <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
           </div>
         </header>
         <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
@@ -158,7 +157,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       <aside className="border-t border-hair lg:sticky lg:top-0 lg:self-start lg:border-t-0 lg:pt-3">
         <Hands hands={handsOf(day)} me={day.me} />
       </aside>
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:left-[240px] lg:px-8" aria-live="assertive">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] px-4 pt-[calc(env(safe-area-inset-top)+4rem)] lg:left-[240px] lg:px-8" aria-live="assertive">
         {error && (
           <p key={error.at} className="pointer-events-auto mx-auto max-w-md rounded-xl bg-fg px-4 py-3 text-[15px] font-semibold text-bg shadow-lg" role="alert">
             {error.text}

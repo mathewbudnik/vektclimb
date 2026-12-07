@@ -12,6 +12,7 @@ import { nClimbs } from './grades';
 import { lowerBlocked, newlyPlanned, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
+import { readable } from './tags';
 import { expectedOf, targetsFor } from './targets';
 
 const input = 'min-h-11 rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
@@ -154,7 +155,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
                 {warnings.map((w) => (
                   <li key={`${w.kind}|${w.slotIds.join(',')}`}>
                     <button type="button" onClick={() => scrollTo(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text">
-                      {w.text}
+                      {readable(w.text)}
                     </button>
                   </li>
                 ))}
