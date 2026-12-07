@@ -4,6 +4,7 @@ import { GradeTargetsSchema, type GradeTargets } from '@vekt/shared';
 import { z } from 'zod';
 import type { Env } from '../index';
 import { body, gymOf, requireStaff } from './access';
+import { DEFAULT_STRETCH } from './due'; // due.ts imports readTargets from here: both are used only inside functions, so the cycle is safe
 
 export const targetRoutes = new Hono<{ Bindings: Env }>();
 
@@ -44,7 +45,7 @@ targetRoutes.get('/gyms/:slug/targets', async (c) => {
     .all<{ id: string; name: string; grade_targets_json: string | null; rotation_weeks: number | null; stretch_size: number | null }>();
   return c.json({
     gym: await gymTargets(c.env.DB, gym.id),
-    walls: results.map((w) => ({ id: w.id, name: w.name, targets: readTargets(w.grade_targets_json), rotationWeeks: w.rotation_weeks, stretchSize: w.stretch_size ?? 4 })),
+    walls: results.map((w) => ({ id: w.id, name: w.name, targets: readTargets(w.grade_targets_json), rotationWeeks: w.rotation_weeks, stretchSize: w.stretch_size ?? DEFAULT_STRETCH })),
   });
 });
 

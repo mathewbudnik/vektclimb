@@ -9,7 +9,8 @@ import { wallOf } from './wall';
 
 export const dueRoutes = new Hono<{ Bindings: Env }>();
 
-const DEFAULT_STRETCH = 4;
+/** A wall's stretch size when it has none of its own. */
+export const DEFAULT_STRETCH = 4;
 
 type WallRow = { id: string; name: string; set_date: number | null; climbs: number; pending_date: number | null; own_rotation: number | null; stretch_size: number | null };
 
