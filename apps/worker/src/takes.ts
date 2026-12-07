@@ -10,7 +10,8 @@ export function takesFrom(diffs: LayerDiff[], userId: string): Omit<LogTake, 'he
     const live = (id: string) => d.after.standings.find((s) => s.userId === id)?.live ?? 0;
     takes.push({
       wallId: d.after.unit,
-      from: { userId: prev.userId, name: prev.displayName.trim() || 'Someone', ink: prev.ink ?? null },
+      // Ink passes through as the layer has it: null is a hidden climber (grey), absent is their default ink, as on the map.
+      from: { userId: prev.userId, name: prev.displayName.trim() || 'Someone', ...(prev.ink !== undefined ? { ink: prev.ink } : {}) },
       mine: live(userId),
       theirs: live(prev.userId),
     });

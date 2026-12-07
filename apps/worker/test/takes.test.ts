@@ -15,7 +15,7 @@ const diff = (over: Partial<LayerDiff> = {}): LayerDiff => ({ key: 'w1', before:
 
 describe('takesFrom', () => {
   it('reports a flip from another climber to me', () => {
-    expect(takesFrom([diff()], 'me')).toEqual([{ wallId: 'w1', from: { userId: 'lena', name: 'Lena', ink: null }, mine: 330, theirs: 300 }]);
+    expect(takesFrom([diff()], 'me')).toEqual([{ wallId: 'w1', from: { userId: 'lena', name: 'Lena' }, mine: 330, theirs: 300 }]);
   });
   it('reads a blank name as Someone', () => {
     expect(takesFrom([diff({ before: layer({ ...lena, displayName: '  ' }) })], 'me')[0]!.from.name).toBe('Someone');

@@ -921,7 +921,7 @@ describe('takes in the answer', () => {
     }];
     const res = await post('/api/log', { gym: 'sst', sends: [send('v1')] }, me.cookie);
     const body = LogResponseSchema.parse(await res.json());
-    expect(body.takes).toEqual([{ wallId: 'w1', from: { userId: 'lena', name: 'Lena', ink: null }, mine: 330, theirs: 300, heldSince: NOW - 9 * 24 * HOUR }]);
+    expect(body.takes).toEqual([{ wallId: 'w1', from: { userId: 'lena', name: 'Lena' }, mine: 330, theirs: 300, heldSince: NOW - 9 * 24 * HOUR }]);
   });
 
   it('leaves out the takes key when nothing was taken', async () => {
