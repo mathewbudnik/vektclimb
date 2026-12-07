@@ -91,7 +91,7 @@ export function checkDay(input: CheckInput): Warning[] {
   for (const walls of groupBy(placedByWall, (w) => w[0]!.structure)) {
     const ordered = [...walls].sort((a, b) => a[0]!.wallOrder - b[0]!.wallOrder);
     for (let i = 0; i + 1 < ordered.length; i++) {
-      if (ordered[i]![0]!.wallOrder === ordered[i + 1]![0]!.wallOrder) continue;
+      if (ordered[i + 1]![0]!.wallOrder - ordered[i]![0]!.wallOrder !== 1) continue; // only walls side by side; a gap is not a neighbour
       pairs.push([ordered[i]![ordered[i]!.length - 1]!, ordered[i + 1]![0]!]);
     }
   }

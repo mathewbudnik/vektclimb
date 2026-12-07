@@ -94,10 +94,12 @@ describe('neighbours', () => {
     const w = checkDay(input([a, b, c, d])).filter((x) => x.kind === 'same-colour-neighbour');
     expect(w.map((x) => x.slotIds)).toEqual([[b.id, c.id]]);
   });
-  it('skips a wall with nothing placed to reach the next one, but not across structures', () => {
+  it('pairs walls only when they stand side by side: 13 and 15 with nothing on 14 are not neighbours; 13 and 14 are', () => {
     const a = slot({ wallId: 'w13', grade: 3, pos: 0 });
     const c = slot({ wallId: 'w15', grade: 6, pos: 0 });
-    expect(kinds([a, c])).toContain('same-colour-neighbour');
+    expect(kinds([a, c])).not.toContain('same-colour-neighbour');
+    const b = slot({ wallId: 'w14', grade: 6, pos: 0 });
+    expect(kinds([a, b])).toContain('same-colour-neighbour');
     const g = slot({ wallId: 'g19', grade: 6, pos: 0 });
     expect(kinds([a, g])).not.toContain('same-colour-neighbour');
   });
