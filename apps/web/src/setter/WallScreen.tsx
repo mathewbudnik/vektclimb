@@ -8,6 +8,7 @@ import { pill } from '../design/pill';
 import { call, day, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { EntrySheet } from './EntrySheet';
 import { tagNotice } from './entry';
+import { dayOfMs } from './calendar';
 import { tagLabel } from './tags';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -64,7 +65,7 @@ export function WallScreen() {
   const [entry, setEntry] = useState<string | null>(null);
   const [tagging, setTagging] = useState(false);
 
-  const back = { to: `/setter/${slug}`, label: 'Walls' };
+  const back = { to: `/setter/${slug}`, label: 'What’s due' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
   if (gym.isError || wall.isError || !gym.data || !wall.data) return <SetterShell title="Wall" back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
 
@@ -181,7 +182,19 @@ export function WallScreen() {
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-0 lg:pt-0">
             <p className="text-[15px]">
               <span className="font-semibold">{shown?.name ?? 'No set up'}</span>
-              {shown && <span className="text-fg-muted"> · {kind === 'pending' ? 'Pending' : kind === 'past' ? 'Past' : 'Up now'} · {day(shown.setDate)} · {nClimbs(climbs.length)}</span>}
+              {shown && (
+                <span className="text-fg-muted">
+                  {' · '}{kind === 'pending' ? 'Pending' : kind === 'past' ? 'Past' : 'Up now'} ·{' '}
+                  {kind === 'pending' ? (
+                    <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(shown.setDate) }} className="font-semibold text-fg underline underline-offset-2">
+                      {day(shown.setDate)}
+                    </Link>
+                  ) : (
+                    day(shown.setDate)
+                  )}
+                  {' · '}{nClimbs(climbs.length)}
+                </span>
+              )}
             </p>
             <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
           </div>

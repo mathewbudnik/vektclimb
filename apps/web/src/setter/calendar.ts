@@ -18,6 +18,9 @@ export function monthGrid(month: string): string[][] {
 
 export const monthOf = (day: string): string => day.slice(0, 7);
 
+/** The `YYYY-MM-DD` a set date (ms) falls on. VEKT stamps set dates at noon UTC, so the UTC day is the gym's day in any zone within 11 hours of UTC. */
+export const dayOfMs = (ms: number): string => iso(ms);
+
 export function shiftMonth(month: string, by: number): string {
   const [y, m] = ym(month);
   return iso(Date.UTC(y, m - 1 + by, 1)).slice(0, 7);

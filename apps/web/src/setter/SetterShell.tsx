@@ -53,10 +53,10 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
           <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>What’s due</NavLink>
           <NavLink to={`/setter/${gym.slug}/day/${new Date().toLocaleDateString('en-CA')}`} onClick={onPick}>Today’s board</NavLink>
           <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Plan a day</NavLink>
-          <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
           <NavLink to={`/setter/${gym.slug}/tasks`} onClick={onPick}>Tasks</NavLink>
           <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>
           <NavLink to={`/setter/${gym.slug}/reports`} onClick={onPick}>Reports</NavLink>
+          <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
           {gym.role === 'admin' && (
             <>
               <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>

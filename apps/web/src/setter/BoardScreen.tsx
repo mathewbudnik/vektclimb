@@ -157,16 +157,15 @@ export function BoardScreen() {
   const gym = useSetterGym(slug);
   const day = useSetterDay(slug, date);
   const title = 'Board';
-  const back = { to: `/setter/${slug}`, label: 'What’s due' };
-  if (gym.isPending || day.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title} back={back}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  if (gym.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic.</Note></SetterShell>;
-  if (!day.data) return <SetterShell gym={shell} title={title} back={back}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic.</Note></SetterShell>;
+  if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
   if (!day.data.walls.some((w) => w.set)) {
     return (
-      <SetterShell gym={shell} title={title} back={back}>
+      <SetterShell gym={shell} title={title}>
         <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
           <p className="text-[15px]">Nothing is planned for {longDay(date)}.</p>
           <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
@@ -177,7 +176,7 @@ export function BoardScreen() {
     );
   }
   return (
-    <SetterShell gym={shell} title={title} back={back}>
+    <SetterShell gym={shell} title={title}>
       <Board slug={slug} day={day.data} admin={g.role === 'admin'} />
     </SetterShell>
   );

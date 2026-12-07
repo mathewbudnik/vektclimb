@@ -1,5 +1,6 @@
 // One wall on the board: its stretches left to right, who holds each, and what is left in its pool. A wall already
 // live is shown as it is, read only.
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterClimb, SetterDay } from '@vekt/shared';
 import { pill } from '../../design/pill';
@@ -90,7 +91,9 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
     return (
       <section aria-label={wall.name} className="flex flex-col gap-2 px-4 py-4 lg:px-0">
         <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-          {wall.name}
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="underline-offset-4 hover:underline">
+            {wall.name}
+          </Link>
           <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
         </h2>
         <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
@@ -105,7 +108,16 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, o
 
   return (
     <section aria-label={wall.name} className="flex flex-col gap-2 py-4">
-      <h2 className="px-4 text-[17px] font-semibold lg:px-0">{wall.name}</h2>
+      <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
+        <h2 className="text-[17px] font-semibold">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="underline-offset-4 hover:underline">
+            {wall.name}
+          </Link>
+        </h2>
+        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-fg-muted underline underline-offset-2">
+          Publish…
+        </Link>
+      </div>
       <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:flex-wrap lg:overflow-visible lg:px-0">
         {wall.stretches.map((s) => {
           const mine = s.staffId === day.me;

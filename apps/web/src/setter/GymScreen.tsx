@@ -4,7 +4,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterDue } from '@vekt/shared';
 import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym, useTasks } from './api';
-import { daysLate } from './calendar';
+import { dayOfMs, daysLate } from './calendar';
 import { dueLabel, type DueTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
@@ -136,16 +136,22 @@ function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: b
   const label = dueLabel(w);
   return (
     <li className="flex items-center border-b border-hair pr-4 lg:pr-8">
-      <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: w.id }} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 lg:pl-8">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-semibold">{wallLabel(slug, w.name)}</span>
-          <span className="text-[13px] text-fg-muted">
-            {w.setDate != null && `Set ${day(w.setDate)} · ${w.ageDays} ${w.ageDays === 1 ? 'day' : 'days'} up · `}{w.climbs} {w.climbs === 1 ? 'climb' : 'climbs'}
+      <div className="flex min-w-0 flex-1 flex-col py-2 pl-4 lg:pl-8">
+        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: w.id }} className="flex min-h-11 min-w-0 items-center gap-3">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[15px] font-semibold">{wallLabel(slug, w.name)}</span>
+            <span className="text-[13px] text-fg-muted">
+              {w.setDate != null && `Set ${day(w.setDate)} · ${w.ageDays} ${w.ageDays === 1 ? 'day' : 'days'} up · `}{w.climbs} {w.climbs === 1 ? 'climb' : 'climbs'}
+            </span>
           </span>
-          {w.pendingDate != null && <span className="mt-1 self-start rounded-full bg-tile px-2 text-[12px] font-semibold">Pending {day(w.pendingDate)}</span>}
-        </span>
-        <span className={`shrink-0 text-right text-[15px] ${TONE[label.tone]}`}>{label.text}</span>
-      </Link>
+          <span className={`shrink-0 text-right text-[15px] ${TONE[label.tone]}`}>{label.text}</span>
+        </Link>
+        {w.pendingDate != null && (
+          <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(w.pendingDate) }} className="inline-flex min-h-11 items-center self-start" aria-label={`Board for ${day(w.pendingDate)}`}>
+            <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Pending {day(w.pendingDate)}</span>
+          </Link>
+        )}
+      </div>
       {admin && (
         <button type="button" className="ml-2 min-h-11 shrink-0 rounded-full px-3 text-[13px] font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${wallLabel(slug, w.name)} settings`}>
           Edit
