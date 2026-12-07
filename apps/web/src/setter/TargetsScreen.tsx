@@ -19,10 +19,11 @@ type Weights = Record<string, number>;
 const weightsOf = (t: GradeTargets | null): Weights => ({ ...(t ?? {}) });
 const same = (a: GradeTargets | null, b: GradeTargets | null) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
 
-/** V0 to V10, then any higher grade that already has a weight. */
-function Steppers({ weights, onChange, label }: { weights: Weights; onChange: (next: Weights) => void; label: string }) {
-  const high = Object.keys(weights).filter((g) => Number(g) > 10 && weights[g]).sort((a, b) => Number(a) - Number(b));
-  const grades = [...Array.from({ length: 11 }, (_, g) => String(g)), ...high];
+/** V0 to V10 or the gym's top grade if higher, then any higher grade that already has a weight. */
+function Steppers({ weights, onChange, label, maxGrade }: { weights: Weights; onChange: (next: Weights) => void; label: string; maxGrade: number }) {
+  const top = Math.max(10, maxGrade);
+  const high = Object.keys(weights).filter((g) => Number(g) > top && weights[g]).sort((a, b) => Number(a) - Number(b));
+  const grades = [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...high];
   const set = (g: string, n: number) => onChange({ ...weights, [g]: Math.max(0, Math.min(99, n)) });
   return (
     <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2" aria-label={label}>
@@ -45,7 +46,7 @@ function Steppers({ weights, onChange, label }: { weights: Weights; onChange: (n
   );
 }
 
-function GymTargets({ slug, saved }: { slug: string; saved: GradeTargets | null }) {
+function GymTargets({ slug, saved, maxGrade }: { slug: string; saved: GradeTargets | null; maxGrade: number }) {
   const refresh = useRefreshSetter();
   const [weights, setWeights] = useState(() => weightsOf(saved));
   const [busy, setBusy] = useState(false);
@@ -68,7 +69,7 @@ function GymTargets({ slug, saved }: { slug: string; saved: GradeTargets | null 
         <h2 className="text-[17px] font-semibold">Gym spread</h2>
         <p className="text-[13px] text-fg-muted">How many climbs each grade should get, relative to the others. 2 at V3 and 1 at V4 means twice as many V3s. Leave everything at 0 for no target.</p>
       </div>
-      <Steppers weights={weights} onChange={setWeights} label="Gym spread" />
+      <Steppers weights={weights} onChange={setWeights} label="Gym spread" maxGrade={maxGrade} />
       <div>
         <p className="mb-1 text-[13px] text-fg-muted">A {PREVIEW}-climb gym would have</p>
         <SpreadChart planned={expected(next, PREVIEW) ?? {}} />
@@ -79,7 +80,7 @@ function GymTargets({ slug, saved }: { slug: string; saved: GradeTargets | null 
   );
 }
 
-function WallTargets({ slug, wall, gymDefault, gym }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null }) {
+function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null; maxGrade: number }) {
   const refresh = useRefreshSetter();
   const [rotation, setRotation] = useState(wall.rotationWeeks == null ? '' : String(wall.rotationWeeks));
   const [stretch, setStretch] = useState(String(wall.stretchSize));
@@ -127,7 +128,7 @@ function WallTargets({ slug, wall, gymDefault, gym }: { slug: string; wall: Targ
         Own spread
         {!own && <span className="text-[13px] font-normal text-fg-muted">{gym ? 'follows the gym’s' : 'no target set'}</span>}
       </label>
-      {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} />}
+      {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} maxGrade={maxGrade} />}
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
       <div>
         <button type="button" className={pill} disabled={busy || !valid || !dirty} onClick={save}>
@@ -151,16 +152,17 @@ export function TargetsScreen() {
   if (!admin) return <SetterShell gym={shell} title={title}><Note>Only an admin can set targets.</Note></SetterShell>;
   if (!targets.data) return <SetterShell gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
   const t = targets.data;
+  const maxGrade = Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0));
   // Each form is keyed on its own saved values: a save resets that form only, and unsaved edits in the others stay.
   return (
     <SetterShell gym={shell} title={title}>
       <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
-        <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} />
+        <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} />
         <section aria-label="Walls">
           <h2 className="text-[17px] font-semibold">Walls</h2>
           <ul className="divide-y divide-hair">
             {t.walls.map((w) => (
-              <WallTargets key={JSON.stringify(w)} slug={slug} wall={w} gymDefault={g.staleWeeks} gym={t.gym} />
+              <WallTargets key={JSON.stringify(w)} slug={slug} wall={w} gymDefault={g.staleWeeks} gym={t.gym} maxGrade={maxGrade} />
             ))}
           </ul>
         </section>
