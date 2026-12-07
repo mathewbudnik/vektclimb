@@ -97,14 +97,14 @@ Not checked:
 - A real second browser login for Jo. Jo's pair was assigned by the head setter instead.
 - The local sign-in dropped twice while on `localhost`. The likely cause is another session's app on the same host replacing the cookie. Moving to `ropes.localhost` stopped it.
 
-## Grade cap widened (2026-12-07, e726256)
+## Grade cap widened (2026-12-07, feb44d1)
 
 `MAX_GRADE` went from 17 to 26 (5.14d), and the `Grade` schema and `Distribution`'s keys follow. This is a shared-type change: tracks A, M and T read `Distribution` and must rebase onto it before merging.
 - **Boulders:** boulder pickers stop at V17 through `MAX_BOULDER_GRADE`, and the boulder count grid stops at the gym's top grade, as before.
 - **Checked:** Silver Street's colour selects still run V0 to V17 and its plan grid stops at V12. On Katy, the rope grid runs to 5.14d, and a 5.13a route saved and shows on the board (`katy-board-5-13a-390`).
 - **Target spreads:** these keep round 2's keys ("0" to "17"), because two round 2 tests pin them. A rope wall's own spread on Targets therefore stops at 5.12c until `GradeTargetsSchema` is widened.
 
-## Rope turnover (2026-12-07, owner's numbers via round 2)
+## Rope turnover (2026-12-07, 10b5542; owner's numbers via round 2)
 
 Rope walls aim for 12 weeks and have a 16-week limit. Boulders stay at 8 weeks with no limit, and slow walls stay at 0. A head setter can change both rope numbers. They are "not a hard definition yet", so nothing hard-codes counts.
 - **Data:** `setter_gyms.stale_weeks_rope` stays nullable (null means 12). Migration 0044 also adds `limit_weeks_rope`, default 16. 0044 was edited after its first local run, so a local DB that already applied it needs `ALTER TABLE setter_gyms ADD COLUMN limit_weeks_rope integer DEFAULT 16`.
