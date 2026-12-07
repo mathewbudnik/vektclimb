@@ -1,6 +1,6 @@
 # Setter tool, round 2: the setting day
 
-2026-12-06. Not yet approved. Starts from the owner's notes (`2026-12-06-setter-round2-notes.md`), the owner's account of how the Momentum crew sets (this conversation), and what other setting apps do (`2026-12-06-setter-apps-research.md`). Builds on round 1 (`2026-12-06-setter-round1-design.md`, PR #31).
+2026-12-06. The owner approved the scope and approach in conversation, then said to build overnight on sensible assumptions; the calls made without them are listed under "For the owner to correct". Starts from the owner's notes (`2026-12-06-setter-round2-notes.md`), the owner's account of how the Momentum crew sets (this conversation), and what other setting apps do (`2026-12-06-setter-apps-research.md`). Builds on round 1 (`2026-12-06-setter-round1-design.md`, PR #31).
 
 ## Why
 
