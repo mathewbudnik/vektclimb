@@ -236,14 +236,14 @@ test.describe('division crests on their backgrounds', () => {
       await page.waitForTimeout(500);
       all.push(...(await readCrests(page, 'divisions sheet')));
       await page.keyboard.press('Escape');
-      // You: the division card in every material.
+      // You: the division row on every floor.
       let mine = 0;
       await page.route('**/api/me/profile', (r) =>
         r.fulfill(json({ ...PROGRESS, division: { floor: mine, maxFloor: mine, rank: 2, veksThisWeek: 120, promotions: 1, podiums: 0, floorPlayers: 9, totalPlayers: 40 } })),
       );
       for (mine = 0; mine < 9; mine += 1) {
         await page.goto('/profile');
-        await page.locator('[data-division-card] svg[data-crest]').scrollIntoViewIfNeeded();
+        await page.locator('[data-you-division] svg[data-crest]').scrollIntoViewIfNeeded();
         await page.waitForTimeout(500);
         all.push(...(await readCrests(page, `you floor ${mine}`)));
         if (mine === 2) await page.screenshot({ path: `${OUT}/crests-you-${scheme}.png` });

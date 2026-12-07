@@ -47,7 +47,7 @@ function Heading({ dna }: { dna: Dna }) {
   const top = dna.top.map((id) => dna.skills.find((s) => s.id === id)).filter((s) => s != null);
   return (
     <div className="flex flex-col gap-1">
-      <p data-dna-style className="text-[22px] leading-[1.15] font-extrabold tracking-wide uppercase">
+      <p data-dna-style className="text-[22px] leading-[1.15] font-semibold">
         {title}
       </p>
       {note && (
@@ -56,7 +56,7 @@ function Heading({ dna }: { dna: Dna }) {
         </p>
       )}
       {top.length > 0 && (
-        <p data-dna-top className="flex flex-wrap gap-x-4 text-[15px] font-semibold tabular-nums">
+        <p data-dna-top className="flex flex-wrap gap-x-4 text-[15px] font-medium tabular-nums">
           {top.map((s) => (
             <span key={s.id}>{skillWithGrade(s)}</span>
           ))}

@@ -6,9 +6,9 @@ import { ME, NO_DNA, PROGRESS, WITH_RIGHTS, ZERO_PROFILE, mockProfile } from './
 test('signed in: level, XP, titles, Climber DNA, history with recap links', async ({ page }) => {
   await mockProfile(page, ME);
   await page.goto('/profile');
-  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
+  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core · 480 XP to level 8');
   await expect(page.locator('[data-xp]')).toHaveText('480 XP');
-  await expect(page.locator('[data-titles]')).toHaveText('Slab II, Crimp I, Overhang II.');
+  await expect(page.locator('[data-titles]')).toHaveText('Slab II, Crimp I, Overhang II');
   await expect(page.locator('[data-dna-style]')).toHaveText('Undertow');
   await expect(page.locator('[data-dna-top]')).toHaveText('Overhang V5Crimp V4Heel hook V4');
   await expect(page.locator('[data-mastery-helix]')).toHaveCount(0);
@@ -33,7 +33,7 @@ test('zero style points: no DNA yet, level 1, and a title sentence', async ({ pa
   await page.goto('/profile');
   await expect(page.locator('[data-dna-style]')).toHaveText('No DNA yet');
   await expect(page.locator('[data-dna-note]')).toHaveText('Check in and send one climb to start your DNA.');
-  await expect(page.locator('[data-level]')).toHaveText('Level 1 in Core. 100 XP to level 2.');
+  await expect(page.locator('[data-level]')).toHaveText('Level 1 in Core · 100 XP to level 2');
   await expect(page.locator('[data-titles]')).toHaveText('No style titles yet. Slab I comes at 10 sends.');
 });
 
@@ -42,17 +42,17 @@ test('signed out: sign in, with an example climber\'s DNA and never the old heli
   await page.goto('/profile');
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   await expect(page.locator('[data-climber-dna]')).toBeVisible();
-  await expect(page.locator('[data-dna-example]')).toHaveText('The DNA here is an example climber.');
+  await expect(page.locator('[data-dna-example]')).toHaveText('An example climber.');
   await expect(page.locator('[data-mastery-helix]')).toHaveCount(0);
 });
 
-test('signed out on desktop: the intro sits at the top, level with the helix', async ({ page }) => {
+test('signed out on desktop: the intro sits at the top, level with the DNA heading', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockProfile(page, null);
   await page.goto('/profile');
   const intro = await page.getByText('Your Climber DNA grows').boundingBox();
-  const helix = await page.locator('[data-climber-dna]').boundingBox();
-  expect(intro && helix && Math.abs(intro.y - helix.y)).toBeLessThanOrEqual(16);
+  const heading = await page.getByRole('heading', { name: 'Climber DNA' }).boundingBox();
+  expect(intro && heading && Math.abs(intro.y - heading.y)).toBeLessThanOrEqual(16);
 });
 
 test('a server error shows retry, never Sign in, and retry recovers', async ({ page }) => {
@@ -66,7 +66,7 @@ test('a server error shows retry, never Sign in, and retry recovers', async ({ p
   await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
   fail = false;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
+  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core · 480 XP to level 8');
 });
 
 test('profile 500 while signed in: retry, not Sign in', async ({ page }) => {
@@ -103,14 +103,14 @@ test('You tab shows the grade badge and hardest send', async ({ page }) => {
   await mockProfile(page, { ...ME, grade: { consistent: 6, hardest: 7 } });
   await page.goto('/profile');
   await expect(page.locator('[data-grade-badge]')).toHaveText('V6');
-  await expect(page.locator('[data-grade-hardest]')).toHaveText('Hardest V7');
+  await expect(page.locator('[data-grade-hardest]')).toHaveText('V7');
 });
 
 test('You tab shows New before four sends', async ({ page }) => {
   await mockProfile(page, { ...ME, grade: { consistent: null, hardest: 4 } });
   await page.goto('/profile');
   await expect(page.locator('[data-grade-badge]')).toHaveText('New');
-  await expect(page.locator('[data-grade-hardest]')).toHaveText('Hardest V4');
+  await expect(page.locator('[data-grade-hardest]')).toHaveText('V4');
 });
 
 test('ink picker saves', async ({ page }) => {

@@ -1,16 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import {
-  DIVISION_META,
-  defaultInk,
-  divisionMeta,
-  type DivisionProfile,
-  type GradeBadge,
-  type InkId,
-  type Profile,
-} from '@vekt/shared';
+import { defaultInk, type GradeBadge, type InkId, type Profile } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
+import { Icon } from '../design/icons';
 import { InboxBell } from '../inbox/InboxBell';
+import { DivisionRow } from '../profile/DivisionRow';
 import { InkPicker } from '../profile/InkPicker';
 import { NameIt } from '../profile/NameIt';
 import { levelSentence, titlesLine } from '../profile/copy';
@@ -21,11 +15,6 @@ import { useProfile } from '../profile/useProfile';
 import { ProjectsEntry } from '../projects/ProjectsEntry';
 import { SessionsSection, WeekSummary } from '../sessions/SessionsSection';
 import { signOut, useMe, useRefreshMe } from '../session';
-import { DivisionCrest } from '../stack/DivisionCrest';
-import { DivisionRoute, MaterialCard } from '../stack/DivisionCard';
-import { materialOf, tagClip } from '../stack/divisionMaterial';
-import { reachLine, reachToNext } from '../stack/model';
-import { useLeague } from '../stack/useLeague';
 
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -34,10 +23,13 @@ const note = 'text-[15px] leading-[1.4] text-fg-muted';
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const date = (ms: number) => DATE.format(ms);
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** The Strava pass's section: the 8 px tile band above it, then a sentence-case header. */
+const SECTION = 'border-t-8 border-tile px-4 pt-4 pb-4';
+
+function Section({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className="flex flex-col gap-2 border-t border-hair-strong pt-3">
-      <h2 className="text-[17px] font-semibold">{title}</h2>
+    <section className={`${SECTION} ${className}`}>
+      <h2 className="pb-2 text-[15px] font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -47,7 +39,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Trophies({ title, data, children }: { title: string; data?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col">
-      <h3 className="text-[15px] font-semibold text-fg-muted">{title}</h3>
+      <h3 className="pb-1 text-[13px] text-fg-muted">{title}</h3>
       <ul data-history={data === 'history' || undefined}>{children}</ul>
     </div>
   );
@@ -61,51 +53,53 @@ function Banner({ champion }: { champion: boolean }) {
   );
 }
 
+const ROW = 'vekt-press flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px] text-fg';
+
 function Account() {
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
   return (
-    <div className="flex items-center gap-2">
-      <Link to="/settings" className={`${TEXT_ACTION} -ml-2`}>
-        Settings
+    <div className="border-t-8 border-tile">
+      <Link to="/settings" className={ROW}>
+        <span className="flex-1">Settings</span>
+        <Icon name="caretDown" className="size-5 shrink-0 -rotate-90 text-fg-muted" />
       </Link>
-    <button
-      type="button"
-      disabled={busy}
-      className={`${TEXT_ACTION} disabled:no-underline disabled:opacity-50`}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await signOut();
-        } finally {
-          await refresh();
-          setBusy(false);
-        }
-      }}
-    >
-      Sign out
-    </button>
+      <button
+        type="button"
+        disabled={busy}
+        className={`${ROW} border-t border-hair disabled:opacity-50`}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await signOut();
+          } finally {
+            await refresh();
+            setBusy(false);
+          }
+        }}
+      >
+        Sign out
+      </button>
     </div>
   );
 }
 
 function SignedOut() {
   return (
-    <div className="grid min-w-0 gap-6 px-4 py-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-10">
-      <div className="flex flex-col items-start gap-3 lg:col-span-4">
-        <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">
-          Your Climber DNA grows from the climbs you log. Banked sets, set banners and FA names collect here.
-        </p>
-        <p data-dna-example className="text-[15px] text-fg-muted">
-          The DNA here is an example climber.
-        </p>
-        <Link to="/onboarding" className={`${TEXT_ACTION} -ml-2`}>
+    <div className="min-w-0 lg:grid lg:grid-cols-12">
+      <div className="px-4 py-4 lg:col-span-4 lg:px-8 lg:py-8">
+        <p className="max-w-[40ch] text-[15px] leading-[1.4]">Your Climber DNA grows from the climbs you log. Banked sets, set banners and FA names collect here.</p>
+        <Link to="/onboarding" className="vekt-cta mt-3.5 w-full">
           Sign in
         </Link>
       </div>
-      <div className="min-w-0 lg:col-span-8">
+      <section className={`${SECTION} min-w-0 lg:col-span-8 lg:border-t-0 lg:pt-8`}>
+        <h2 className="text-[15px] font-semibold">Climber DNA</h2>
+        <p data-dna-example className="pb-2.5 text-[13px] text-fg-muted">
+          An example climber.
+        </p>
         <DnaView dna={MADE_UP_DNA} />
-      </div>
+      </section>
     </div>
   );
 }
@@ -121,49 +115,65 @@ function Retry({ what, onRetry }: { what: string; onRetry: () => void }) {
   );
 }
 
-function DivisionIdentity({ div, meId }: { div: DivisionProfile; meId: string | null }) {
-  const cur = divisionMeta(div.floor);
-  const peak = divisionMeta(div.maxFloor);
-  const { data: board } = useLeague(null, 'this');
-  const reach = reachLine(reachToNext(board, meId, div.floor, DIVISION_META.map((d) => d.name)));
-  const ink = materialOf(cur).ink;
-  const onInk = cur.dark ? '#171326' : '#F4F3EE';
+function initials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.charAt(0))
+    .join('')
+    .toUpperCase();
+}
 
+function Stat({ label, value, ...rest }: { label: string; value: string } & Record<`data-${string}`, boolean>) {
   return (
-    <MaterialCard data-division-card meta={cur} className="motion-safe:animate-[vekt-card-in_220ms_ease-out]">
-      <div className="flex items-center gap-3.5">
-        <DivisionCrest floor={div.floor} size={58} animated canvasFx />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[19px] leading-tight font-extrabold">{cur.name} division</span>
-            {div.rank != null && (
-              <span className="px-2 py-0.5 text-[12px] font-bold tabular-nums" style={{ clipPath: tagClip(5), background: ink, color: onInk }}>
-                #{div.rank}
-              </span>
+    <div>
+      <span className="block text-[13px] text-fg-muted">{label}</span>
+      <span className="text-[22px] font-semibold tabular-nums" {...rest}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+/** Who you are: avatar, name, level and titles, then grade / hardest / XP as plain stats. */
+function Identity({ name, tier, provisional, profile, grade }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge }) {
+  const lvl = levelSentence(tier, provisional, profile.level, profile.xpToNext);
+  return (
+    <div data-identity>
+      <div className="flex items-center gap-3 px-4 pt-4 pb-1">
+        <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-indigo text-[20px] font-semibold text-white">
+          {initials(name)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-[22px] leading-tight font-semibold">{name}</p>
+          <p data-level className="mt-0.5 text-[13px] text-fg-muted tabular-nums">
+            {lvl.lead}
+            {lvl.next && (
+              <>
+                <span data-xp>{lvl.next}</span>
+                {lvl.rest}
+              </>
             )}
-          </div>
-          <p className="mt-0.5 text-[12px] font-medium tabular-nums">
-            Peak {peak.name}
-            {div.promotions > 0 ? ` · ${div.promotions} up` : ''}
-            {div.podiums > 0 ? ` · ${div.podiums} podiums` : ''}
-            {div.totalPlayers > 0 ? ` · ${div.floorPlayers}/${div.totalPlayers} climbers` : ''}
+          </p>
+          <p data-titles className="text-[13px] text-fg-muted">
+            {titlesLine(profile.titles)}
           </p>
         </div>
       </div>
-
-      <p data-reach-line className="mt-2 text-[17px] font-extrabold tabular-nums">
-        {reach}
-      </p>
-      <div className="mt-1">
-        <DivisionRoute floor={div.floor} maxFloor={div.maxFloor} reach={reach} onInk={onInk} />
+      {/* Kaya's Climbing Level: the grade you send consistently, then your hardest. */}
+      <div className="grid grid-cols-3 px-4 pt-3.5 pb-4">
+        <Stat label="Grade" value={grade.consistent == null ? 'New' : `V${grade.consistent}`} data-grade-badge />
+        <Stat label="Hardest" value={grade.hardest == null ? '–' : `V${grade.hardest}`} data-grade-hardest />
+        <Stat label="Total XP" value={profile.xp.toLocaleString('en-US')} />
       </div>
-    </MaterialCard>
+    </div>
   );
 }
 
 function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge; ink: InkId; meId: string }) {
-  const { level, xpToNext, titles, banners, faNames, faRights, history, division } = profile;
-  const lvl = levelSentence(tier, provisional, level, xpToNext);
+  const { banners, faNames, faRights, history, division } = profile;
   // The tab mounts over three frames: the name and level, then the helix block, then everything under it
   // (off screen on a phone). Building and laying out the whole page on the tap was one long task.
   const [step, setStep] = useState(0);
@@ -179,142 +189,112 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
     };
   }, []);
   return (
-    <div className="grid min-w-0 gap-6 px-4 py-5 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-6 lg:px-8 lg:py-8">
-      <div className="flex min-w-0 flex-col gap-3 lg:col-span-4">
-        <p className="text-[28px] leading-[1.1] font-semibold">{name}</p>
-        {/* Grade badge, as Kaya's Climbing Level: the grade you send consistently, then your hardest. */}
-        <p className="flex items-baseline gap-3 text-[17px]">
-          <span data-grade-badge className="rounded-sm border border-hair-strong px-2 font-semibold tabular-nums">
-            {grade.consistent == null ? 'New' : `V${grade.consistent}`}
-          </span>
-          {grade.hardest != null && (
-            <span data-grade-hardest className="text-fg-muted">
-              Hardest V{grade.hardest}
-            </span>
-          )}
-        </p>
-        <p data-level className="text-[17px] leading-[1.4] tabular-nums">
-          {lvl.lead}
-          {lvl.next && (
-            <>
-              {' '}
-              <span data-xp>{lvl.next}</span>
-              {lvl.rest}
-            </>
-          )}
-        </p>
-        <p data-titles className="text-[17px] leading-[1.4]">
-          {titlesLine(titles)}
-        </p>
+    <div className="min-w-0 pb-6 lg:grid lg:grid-cols-12 lg:items-start">
+      <div className="min-w-0 lg:col-span-4 lg:border-r lg:border-hair">
+        <Identity name={name} tier={tier} provisional={provisional} profile={profile} grade={grade} />
+        {division && (
+          <div className="border-t-8 border-tile">
+            <DivisionRow div={division} meId={meId} />
+          </div>
+        )}
         <WeekSummary enabled />
-        {division && <DivisionIdentity div={division} meId={meId} />}
-        <div className="hidden pt-2 lg:block">
-          <Account />
-        </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">{step >= 1 && <ClimberDna />}</div>
+      <Section title="Climber DNA" className="min-w-0 lg:col-span-8 lg:border-t-0">
+        {step >= 1 && <ClimberDna />}
+      </Section>
 
       {step >= 2 && (
-        <>
-      <div className="lg:col-span-12"><ProgressSection enabled /></div>
-      <div className="flex flex-col gap-3 lg:col-span-12">
-        <Section title="Your ink">
-          <InkPicker current={ink} />
-        </Section>
-      </div>
+        <div className="min-w-0 lg:col-span-12">
+          <ProgressSection enabled />
 
-      {faRights.length > 0 && (
-        <div className="flex flex-col gap-3 lg:col-span-12">
-          <Section title="Name your features">
-            <ul className="grid gap-4 lg:grid-cols-2">
-              {faRights.map((r) => (
-                <li key={r.climbId} data-fa-right className="flex flex-col gap-2">
-                  <p className="text-[15px]">
-                    {r.wall}, {r.grade}. The first ascent is yours.
-                  </p>
-                  <NameIt climbId={r.climbId} label={`${r.wall} ${r.grade}`} />
-                </li>
-              ))}
-            </ul>
-          </Section>
-        </div>
-      )}
+          {faRights.length > 0 && (
+            <Section title="Name your features">
+              <ul className="grid gap-4 lg:grid-cols-2">
+                {faRights.map((r) => (
+                  <li key={r.climbId} data-fa-right className="flex flex-col gap-2">
+                    <p className="text-[15px]">
+                      {r.wall}, {r.grade}. The first ascent is yours.
+                    </p>
+                    <NameIt climbId={r.climbId} label={`${r.wall} ${r.grade}`} />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
 
-      {/* Strava's activity list, then the trophy case; empty trophy kinds stay out of the way. */}
-      <div className="grid gap-6 lg:col-span-12 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <Section title="Sessions">
-            <SessionsSection enabled />
-          </Section>
-          <ProjectsEntry />
-        </div>
-        <div className="lg:col-span-5">
-          <Section title="Trophies">
-            {faNames.length === 0 && banners.length === 0 && history.length === 0 ? (
-              <p data-trophies-empty className="text-[15px] leading-[1.4]">
-                No trophies yet. First ascents you name, set banners and banked sets show up here.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-4">
-                {faNames.length > 0 && (
-                  <Trophies title="FA names">
-                    {faNames.map((f) => (
-                      <li key={f.climbId} className="flex items-baseline justify-between gap-3 border-t border-hair py-2">
-                        <span className="text-[17px] font-semibold">{f.name}</span>
-                        <span className={note}>{f.wall}</span>
-                      </li>
-                    ))}
-                  </Trophies>
-                )}
-                {banners.length > 0 && (
-                  <Trophies title="Set banners">
-                    {banners.map((b) => (
-                      <li key={`${b.setId}:${b.tier}`} className="flex items-center gap-3 border-t border-hair py-2">
-                        <Banner champion={b.champion} />
-                        <span className="text-[15px]">{b.wall}</span>
-                        <span className={`${note} ml-auto`}>
-                          {b.champion ? 'Champion, ' : ''}
-                          {date(b.at)}
-                        </span>
-                      </li>
-                    ))}
-                  </Trophies>
-                )}
-                {history.length > 0 && (
-                  <Trophies title="Banked sets" data="history">
-                    {history.map((h) => (
-                      <li key={`${h.setId}:${h.tier}`} className="flex min-h-11 items-center gap-3 border-t border-hair py-1">
-                        <span className="text-[15px]">{h.wall}</span>
-                        <span className="ml-auto text-[15px] tabular-nums">{h.xp} XP</span>
-                        {h.recap ? (
-                          <a
-                            href={`/api/recap/${encodeURIComponent(h.setId)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            data-recap-link
-                            aria-label={`Recap card, ${h.wall}`}
-                            className={`${TEXT_ACTION} self-auto`}
-                          >
-                            Recap
-                          </a>
-                        ) : (
-                          <span className={`${note} whitespace-nowrap`}>{date(h.at)}</span>
-                        )}
-                      </li>
-                    ))}
-                  </Trophies>
-                )}
-              </div>
-            )}
-          </Section>
-        </div>
-      </div>
+          {/* Strava's activity list, then the trophy case; empty trophy kinds stay out of the way. */}
+          <div className="lg:grid lg:grid-cols-12">
+            <Section title="Sessions" className="lg:col-span-7">
+              <SessionsSection enabled />
+              <ProjectsEntry />
+            </Section>
+            <Section title="Trophies" className="lg:col-span-5">
+              {faNames.length === 0 && banners.length === 0 && history.length === 0 ? (
+                <p data-trophies-empty className={note}>
+                  No trophies yet. First ascents you name, set banners and banked sets show up here.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {faNames.length > 0 && (
+                    <Trophies title="FA names">
+                      {faNames.map((f) => (
+                        <li key={f.climbId} className="flex min-h-12 items-center justify-between gap-3 border-t border-hair">
+                          <span className="text-[15px] font-semibold">{f.name}</span>
+                          <span className={note}>{f.wall}</span>
+                        </li>
+                      ))}
+                    </Trophies>
+                  )}
+                  {banners.length > 0 && (
+                    <Trophies title="Set banners">
+                      {banners.map((b) => (
+                        <li key={`${b.setId}:${b.tier}`} className="flex min-h-12 items-center gap-3 border-t border-hair">
+                          <Banner champion={b.champion} />
+                          <span className="text-[15px]">{b.wall}</span>
+                          <span className={`${note} ml-auto`}>
+                            {b.champion ? 'Champion, ' : ''}
+                            {date(b.at)}
+                          </span>
+                        </li>
+                      ))}
+                    </Trophies>
+                  )}
+                  {history.length > 0 && (
+                    <Trophies title="Banked sets" data="history">
+                      {history.map((h) => (
+                        <li key={`${h.setId}:${h.tier}`} className="flex min-h-12 items-center gap-3 border-t border-hair">
+                          <span className="text-[15px]">{h.wall}</span>
+                          <span className="ml-auto text-[15px] tabular-nums">{h.xp} XP</span>
+                          {h.recap ? (
+                            <a
+                              href={`/api/recap/${encodeURIComponent(h.setId)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              data-recap-link
+                              aria-label={`Recap card, ${h.wall}`}
+                              className="vekt-press inline-flex min-h-11 items-center px-2 -mr-2 text-[15px] font-medium text-yours"
+                            >
+                              Recap
+                            </a>
+                          ) : (
+                            <span className={`${note} whitespace-nowrap`}>{date(h.at)}</span>
+                          )}
+                        </li>
+                      ))}
+                    </Trophies>
+                  )}
+                </div>
+              )}
+            </Section>
+          </div>
 
-      <div className="lg:hidden">
-        <Account />
-      </div>
-        </>
+          <Section title="Your ink">
+            <InkPicker current={ink} />
+          </Section>
+
+          <Account />
+        </div>
       )}
     </div>
   );

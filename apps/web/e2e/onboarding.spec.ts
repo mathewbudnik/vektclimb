@@ -179,7 +179,7 @@ test('PROFILE: sign-in CTA when signed out; name, tier and sign-out when signed 
   Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: true });
   await page.goto('/profile');
   await expect(page.getByText('Moss Back')).toBeVisible();
-  await expect(page.getByText('Level 1 in Base, provisional.')).toBeVisible();
+  await expect(page.getByText(/^Level 1 in Base, provisional · /)).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 });

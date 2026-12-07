@@ -77,7 +77,7 @@ test('a DNA server error offers a retry and the rest of You still shows', async 
   await mockProfile(page, ME, PROGRESS, 500);
   await page.goto('/profile');
   await expect(page.getByText("Your DNA didn't load.")).toBeVisible();
-  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
+  await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core · 480 XP to level 8');
 });
 
 test('signed out on a wide screen without WebGL, the example DNA shows as bars instead of breaking', async ({ page }) => {

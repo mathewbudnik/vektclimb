@@ -119,11 +119,12 @@ test.describe('Division ranks', () => {
       },
     });
     await page.goto('/profile');
-    await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core. 480 XP to level 8.');
-    await expect(page.locator('[data-division-card]')).toContainText('Jade division');
-    await expect(page.locator('[data-division-card]')).toContainText('Peak Alphane');
-    await expect(page.locator('[data-division-card]')).not.toContainText('restige');
-    await expect(page.locator('[data-division-ladder] [data-step]')).toHaveCount(9);
+    await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core · 480 XP to level 8');
+    await expect(page.locator('[data-you-division]')).toContainText('Jade League');
+    await expect(page.locator('[data-you-division]')).toContainText('3rd of 12');
+    await expect(page.locator('[data-you-division]')).toContainText('Peak Alphane');
+    await expect(page.locator('[data-you-division]')).not.toContainText('restige');
+    await expect(page.locator('[data-you-division]')).toHaveAttribute('href', '/stack');
     await expect(page.locator('[data-climber-dna]')).toBeVisible();
     await page.waitForTimeout(850);
     await page.screenshot({ path: testInfo.outputPath(`${tag}-profile-alphane.png`) });
