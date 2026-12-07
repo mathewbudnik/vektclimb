@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
 import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { useProfile } from '../profile/useProfile';
 import { useMe } from '../session';
@@ -199,9 +200,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
             {title}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">
-            <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-              <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
+            <RemixIcon name="closeSmall" className="size-6" />
           </button>
         </header>
         {children}
