@@ -5,7 +5,7 @@ import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
-import { KEYS, SetterError, call, useCalendar, useSetterDay, useSetterGym } from './api';
+import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
 import { select } from './fields';
 import { isNoConnection } from './live/offlineQueue';
@@ -59,6 +59,9 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
   );
 }
 
+/** How long your own climbs and their walls stay on the phone for an offline Done. */
+const KEEP = 12 * 3_600_000;
+
 function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
   const qc = useQueryClient();
   const calendar = useCalendar(slug, day.date, day.date);
@@ -69,6 +72,14 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   useEffect(() => {
     if (hash.startsWith('wall-')) document.getElementById(hash)?.scrollIntoView({ block: 'start' });
   }, [hash]);
+  // Your own climbs (from the board's reads) and their walls, kept on hand so their sheets still open, and Done is kept
+  // on the phone, when the connection drops at the wall.
+  useEffect(() => {
+    const mine = day.walls.flatMap((w) => w.set?.climbs.filter((c) => c.claimedBy === day.me && !c.stripped) ?? []);
+    qc.setQueryDefaults(['setter', 'climb'], { gcTime: KEEP });
+    for (const c of mine) qc.setQueryData(KEYS.climb(c.id), c);
+    for (const id of new Set(mine.map((c) => c.wallId))) void qc.prefetchQuery({ queryKey: KEYS.wall(id), queryFn: () => readWall(qc, id), staleTime: 60_000, gcTime: KEEP });
+  }, [day, qc]);
   const ropes = useSetterRopes(slug);
   const [busy, setBusy] = useState(false);
   // The last refusal: a bar under the header (tap to dismiss), or, when a sheet was open, a line inside that sheet. It goes

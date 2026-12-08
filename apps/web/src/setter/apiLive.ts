@@ -16,7 +16,8 @@ const isOwn = (key: readonly unknown[]) => key[0] === 'setter' && key[1] === 'li
 /**
  * The unread count. It rides on the reads the app already makes: it is read again when the window gets focus, and
  * when any other setter read (the board's 4-second poll, the tasks list, the wall) comes back with something new.
- * A read that comes back unchanged keeps its old data object, so it costs nothing.
+ * A read that comes back unchanged keeps its old data object, so it costs nothing. Screens that read nothing on their
+ * own (Tasks, Calendar) would never see a new notice, so the count is also re-read every 30 s while the tab is visible.
  */
 export function useUnread(slug: string) {
   const qc = useQueryClient();
@@ -25,6 +26,8 @@ export function useUnread(slug: string) {
     queryFn: async () => UnreadSchema.parse(await call('GET', `/gyms/${slug}/notices/unread`)).unread,
     enabled: slug !== '',
     retry: false,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
   useEffect(() => {
     if (!slug) return;

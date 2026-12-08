@@ -49,8 +49,9 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const [confirming, setConfirming] = useState(false);
 
   // The sheet fills once, from a copy fetched when it opened (never an older cached one); a background refetch
-  // doesn't replace what the setter has tapped. A stale save refills it from the latest.
-  const fresh = climb.isFetchedAfterMount && !climb.isFetching;
+  // doesn't replace what the setter has tapped. A stale save refills it from the latest. With no connection the read
+  // waits ("paused"), so the copy the board kept is used: Done is then kept on the phone.
+  const fresh = (climb.isFetchedAfterMount || climb.fetchStatus === 'paused') && !climb.isFetching;
   useEffect(() => {
     if (climb.data && !loaded && fresh) {
       setPin(climb.data.pin);

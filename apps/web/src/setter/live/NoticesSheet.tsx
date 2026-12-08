@@ -28,7 +28,8 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
   const open = async (id: string, link: string, read: boolean) => {
     if (!read) settle(await markRead(slug, [id]).catch(() => qc.getQueryData<number>(LIVE_KEYS.unread(slug)) ?? 0));
     onClose();
-    void navigate({ href: link });
+    await navigate({ href: link });
+    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'setter' && q.queryKey[1] !== 'live' }); // the same screen may already be open
     // the board scrolls itself to a #wall- hash once it has drawn
   };
   if (settings) return <PushSettings onClose={() => setSettings(false)} />;

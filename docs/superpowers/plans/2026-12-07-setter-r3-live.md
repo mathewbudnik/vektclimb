@@ -20,8 +20,34 @@
 3. `live/offlineQueue.ts` (IndexedDB, in-memory in tests): `sendOrQueue` for Done in the entry sheet, a status change on a wall row, a style change on the board. Replays in order on `online`; 409/403 on replay becomes "Couldn't send: {what} on {climb}. Someone changed it." with Open. `OfflineBar.tsx` in the shell. Claims, takes, releases, publish and plan saves never queue: offline they say "No connection. Claims need the server."
 4. Climb editor: polls its climb every 10 s while visible and nothing is dirty; when the version moved and something is dirty, "Someone else changed this climb" with Load theirs / Keep editing.
 5. Board: tapping your own chip opens the entry sheet directly, with Move left / Move right / Release inside it (style is already the chips there): tap chip, tap the wall, Done. Filters by setter and by colour (a context read by `SlotChip`, so the rope anchor board gets it without editing `ropes/`). Claiming on a day you're marked off asks first.
-6. Assignment, tasks and calendar already refetch on focus (React Query's default, no `refetchOnWindowFocus: false` anywhere); a test pins that.
+6. Assignment, tasks and calendar already refetch on focus (React Query's default, no `refetchOnWindowFocus: false` anywhere). No test pins it.
+7. The bell's count is its own small read: on focus, when any other setter read comes back changed, and every 30 s while the tab is visible (Tasks and Calendar read nothing on their own, so without it the bell never moved there). When the count rises, the screen's setter reads are read again.
+8. The board keeps your own climbs (from its day read) and their walls for 12 h, and the entry sheet uses that copy when the read is paused for lack of a connection, so Done can be kept on the phone for a climb you never opened while online.
 
 ## Checks
 
 Worker tests per event (who is and isn't told, one batch, push failure never fails the request), web unit tests for the queue and the bell, three typechecks, then the 390 px browser pass listed in the round 3 plan, screenshots in `docs/screenshots/setter-r3/live/`.
+
+## Browser check (2026-12-07, local worker + Vite, two setters: Sam in the pane, Jo by curl)
+
+All at 390 x 844 dark unless named. Screenshots in `docs/screenshots/setter-r3/live/`.
+
+- 01: Jo gives Sam a task; the bell on Sam's idle Tasks screen goes 1 to 2 within 30 s.
+- 02: the inbox, newest first, unread dots, Push settings and Mark all read.
+- 03: tapping the warning opens the board at Geo 20 (`#wall-sst-w4508`); unread drops by one.
+- 04: setter filter (Jo): "1 of 6 climbs shown · Clear", the rest dimmed.
+- 05, 06: own chip opens the entry sheet with Move left / Move right (greyed at the stretch end) / Release; Move left clears the neighbour warning; pin + Done marks it complete (three taps).
+- 07: no connection: placing a pool climb says "No connection. Claims need the server."
+- 08: no connection: Done on your own climb shows "Saved on this phone, not sent yet (1)"; back online it replays (PUT 200) and the bar goes.
+- 09: a kept save whose climb someone else changed first comes back as "Couldn't send: Done on red V4 on Geo 20. Someone changed it." with Open and ✕; it is not forced.
+- 10: climb editor, dirty form, someone else saves: "Someone else changed this climb." with Load theirs / Keep editing; Load theirs takes their status.
+- 11: push settings: this browser blocks notifications, so the blocked line plus the iPhone steps; switching a kind off saves (PUT 200).
+- 12: Mark all read clears the badge and the dots.
+- Off-day: claiming while marked off asks "You're marked off this day. Claim anyway?"; No leaves the stretch open (the page's confirm was stubbed to record the text).
+- 13: head setter releases Jo's stretch, then assigns it to Jo: Jo's inbox has "Sam released your stretch 2 on Geo 20 (Mon 7 Dec). Its climbs are back in the pool." and "Sam gave you stretch 2 on Geo 20 (Mon 7 Dec)"; Sam gets nothing.
+- 14: notices at desktop width, light. 15: colour filter at 390, light.
+- Console: no errors on fresh loads; the only errors were the deliberate 502 (worker stopped) and 409 (refused replay), 401s from before sign-in, and one hot-reload error mid-edit.
+
+How "no connection" was made: the pane has no network switch, and with the worker stopped Vite's proxy answers 502 (a server error, not a lost connection). So `navigator.onLine` was overridden and the `offline`/`online` events fired, and `fetch` to `/api/` rejected with `TypeError` while "offline", which is what a phone with no signal gets.
+
+Not checked: a real push arriving (the pane blocks notifications; the worker side is covered by tests), push on an iPhone and the native APNs token (needs a device), IndexedDB surviving a reload while offline.
