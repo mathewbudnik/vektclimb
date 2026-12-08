@@ -213,6 +213,7 @@ export type GymSettings = z.infer<typeof GymSettingsSchema>;
 export const SetterDueSchema = z.object({
   today: z.string(), // YYYY-MM-DD in the gym's zone
   over: z.number(), // walls past their rotation
+  unread: z.number().int().optional(), // the caller's unread setter notices (track B's bell)
   day: z
     .object({
       date: z.string(),
@@ -259,6 +260,7 @@ export const SetterDaySchema = z.object({
   date: z.string(), // YYYY-MM-DD in the gym's zone
   rev: z.string(), // changes whenever a claim, take, release, move, style change or delete touches the day
   me: z.string(), // the caller's staff id
+  unread: z.number().int().optional(), // the caller's unread setter notices (track B's bell)
   targets: GradeTargetsSchema.nullable(), // the gym's target grade spread; null when none is set
   maxGrade: z.number(), // the count grid's last grade: max of 10, active colours' gradeEnd, live and planned climbs' grades on boulder walls; at most 17 (V17)
   walls: z.array(
