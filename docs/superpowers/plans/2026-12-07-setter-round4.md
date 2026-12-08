@@ -94,13 +94,13 @@ Owner's notes 9, 11, 12. "It should say not set, complete, and then a button to 
 
 ### Tasks (the track's own plan breaks these down)
 
-- [ ] **P1 Statuses:** test `offered statuses are Not set and Complete`; migration test `pending set statuses 2–4 become 1 and 6 becomes 5; past sets untouched`; pickers switched. Commit.
-- [ ] **P2 publishCheck:** tests for each problem, `a retired colour is still a colour`, `style is not required`. Commit.
-- [ ] **P3 Per-wall publish uses the check:** test `per-wall publish refuses a climb without a grade and names it`. Commit.
-- [ ] **P4 Keep unready climbs:** tests in `setter-publish.test.ts`: `keepUnready publishes the ready climbs and leaves the others in the set with no live climb`, `a set with nothing ready stays planned`, `finished-only mode still deletes, as before`. Commit.
-- [ ] **P5 Publish day:** tests `publish day publishes every wall set that day in one call`, `publish day ignores climbs that are not Complete and bumps the versions it publishes`, `a forgotten climb's holder and each admin get an unpublished notice naming it and why; the publisher is not told about their own`, `publish check names a climb whose colour is retired`, `setter gets 403 on publish day`, `a second publish of the same day publishes nothing and says so`. Commit.
-- [ ] **P6 Publish one climb later:** tests `the holder publishes a forgotten climb once it is Complete and graded, and it joins the live set`, `refused while it still fails the check, naming why`, `someone who doesn't hold it gets 403`. Commit.
-- [ ] **P7 Screens:** Publish day (one confirm naming the walls and the climb count; afterwards what went live and any climb that didn't, with why), the fix list with **Publish this climb** on a fixed row, "N not published" on the Today card. Browser check at 390 px and desktop, light and dark, with one climb missing a grade and one not Complete; follow the notice from the bell to the climb, fix it and publish it. Commit with screenshots.
+- [x] **P1 Statuses:** test `offered statuses are Not set and Complete`; migration test `pending set statuses 2–4 become 1 and 6 becomes 5; past sets untouched`; pickers switched. Commit.
+- [x] **P2 publishCheck:** tests for each problem, `a retired colour is still a colour`, `style is not required`. Commit.
+- [x] **P3 Per-wall publish uses the check:** test `per-wall publish refuses a climb without a grade and names it`. Commit.
+- [x] **P4 Keep unready climbs:** tests in `setter-publish.test.ts`: `keepUnready publishes the ready climbs and leaves the others in the set with no live climb`, `a set with nothing ready stays planned`, `finished-only mode still deletes, as before`. Commit.
+- [x] **P5 Publish day:** tests `publish day publishes every wall set that day in one call`, `publish day ignores climbs that are not Complete and bumps the versions it publishes`, `a forgotten climb's holder and each admin get an unpublished notice naming it and why; the publisher is not told about their own`, `publish check names a climb whose colour is retired`, `setter gets 403 on publish day`, `a second publish of the same day publishes nothing and says so`. Commit.
+- [x] **P6 Publish one climb later:** tests `the holder publishes a forgotten climb once it is Complete and graded, and it joins the live set`, `refused while it still fails the check, naming why`, `someone who doesn't hold it gets 403`. Commit.
+- [x] **P7 Screens:** Publish day (one confirm naming the walls and the climb count; afterwards what went live and any climb that didn't, with why), the fix list with **Publish this climb** on a fixed row, "N not published" on the Today card. Browser check at 390 px and desktop, light and dark, with one climb missing a grade and one not Complete; follow the notice from the bell to the climb, fix it and publish it. Commit with screenshots.
 
 ---
 
