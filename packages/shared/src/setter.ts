@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { PartSchema } from './api';
 import { DNA_SKILLS } from './dna';
 import { GradeTargetsSchema } from './setterTargets';
+import { ropeGradeLabel, type WallKind } from './setterRopes';
 
 const Pt = z.tuple([z.number(), z.number()]);
 
@@ -233,7 +234,9 @@ export const SetterDueSchema = z.object({
 });
 export type SetterDue = z.infer<typeof SetterDueSchema>;
 
-export const gradeLabelOf = (grade: number | null): string => (grade == null ? 'V?' : `V${grade}`);
+/** A grade as setters and climbers read it: V0–V17 on a boulder wall, 5.Intro–5.12c on a rope wall (setterRopes.ts). */
+export const gradeLabelOf = (grade: number | null, kind: WallKind): string =>
+  kind === 'rope' ? ropeGradeLabel(grade) : grade == null ? 'V?' : `V${grade}`;
 
 export const WarningSchema = z.object({
   kind: z.enum(['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'style-cluster']),

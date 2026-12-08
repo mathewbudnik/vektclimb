@@ -18,3 +18,8 @@ export * from './setterChecks';
 export * from './setterTargets';
 export * from './setterColorNames';
 export * from './weeks';
+export * from './setterMedia';
+export * from './setterAdmin';
+export * from './setterRopes';
+export * from './setterData';
+export * from './setterAge';

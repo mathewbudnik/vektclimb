@@ -27,5 +27,5 @@ export async function mirrorStatement(
          pin_x = coalesce(?, pin_x), pin_y = coalesce(?, pin_y), style_tags_json = ?
        WHERE id = ?${onlyAt ? ' AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)' : ''}`,
     )
-    .bind(gradeLabelOf(c.grade), c.grade, hex, hex2 ?? hex, c.pin_x, c.pin_y, c.tags_json, c.live_climb_id, ...(onlyAt ? [onlyAt.id, onlyAt.version] : []));
+    .bind(gradeLabelOf(c.grade, 'boulder'), c.grade, hex, hex2 ?? hex, c.pin_x, c.pin_y, c.tags_json, c.live_climb_id, ...(onlyAt ? [onlyAt.id, onlyAt.version] : []));
 }

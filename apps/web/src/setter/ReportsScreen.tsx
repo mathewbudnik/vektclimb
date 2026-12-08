@@ -1,9 +1,13 @@
-// /setter/$gym/reports?tab=setters|spread|climbs: what each setter set, how the gym's live climbs spread against its
-// target, and how climbers sent, tried and graded each live climb. Counts only; no climber names.
+// /setter/$gym/reports?tab=setters|spread|climbs|engagement|feedback: what each setter set, how the gym's live climbs
+// spread against its target, how climbers sent, tried and graded each live climb, the gym's last 12 months, and climbers'
+// feedback per climb. Counts only; no climber names. Each tab is one entry in TABS; the history import adds its own there.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import type { SetterColor, SetterReportSetters, SetterReportSpread } from '@vekt/shared';
-import { useClimbsReport, useSetterDue, useSetterGym, useSettersReport, useSpreadReport, wallLabel } from './api';
+import { rollUp, type SetterColor, type SetterReportSettersPlus, type SetterReportSpread } from '@vekt/shared';
+import { useSetterDue, useSetterGym, useSpreadReport, wallLabel } from './api';
+import { csvHref, useClimbsReportPlus, useSettersReportPlus } from './apiData';
+import { EngagementTab } from './data/EngagementTab';
+import { FeedbackTab } from './data/FeedbackTab';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { input } from './fields';
@@ -12,13 +16,17 @@ import { GapLines, SpreadChart } from './SpreadChart';
 import { Swatch } from './Swatch';
 import { tagLabel } from './tags';
 import { expectedOf } from './targets';
-import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type ReportClimb, type SortKey } from './reports';
+import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type SortKey } from './reports';
+import type { ReportClimbRow } from '@vekt/shared';
 
-type Tab = 'setters' | 'spread' | 'climbs';
-const TABS: { tab: Tab; label: string }[] = [
-  { tab: 'setters', label: 'Setters' },
-  { tab: 'spread', label: 'Spread' },
-  { tab: 'climbs', label: 'Climbs' },
+type TabProps = { slug: string; colors: SetterColor[]; range: { from: string; to: string } | null; setRange: (r: { from: string; to: string }) => void };
+/** The report tabs in order. A tab is one entry: its `tab` id (the `?tab=` value), its label and what it renders. */
+const TABS: { tab: string; label: string; render: (p: TabProps) => ReactNode }[] = [
+  { tab: 'setters', label: 'Setters', render: (p) => <SettersTab slug={p.slug} range={p.range} setRange={p.setRange} /> },
+  { tab: 'spread', label: 'Spread', render: (p) => <SpreadTab slug={p.slug} colors={p.colors} /> },
+  { tab: 'climbs', label: 'Climbs', render: (p) => <ClimbsTab slug={p.slug} colors={p.colors} /> },
+  { tab: 'engagement', label: 'Engagement', render: (p) => <EngagementTab slug={p.slug} /> },
+  { tab: 'feedback', label: 'Feedback', render: (p) => <FeedbackTab slug={p.slug} colors={p.colors} /> },
 ];
 const PRESETS: { id: RangePreset; label: string }[] = [
   { id: '8w', label: '8 weeks' },
@@ -76,7 +84,7 @@ function RangePicker({ today, from, to, onChange }: { today: string; from: strin
   );
 }
 
-function SetterCard({ s }: { s: SetterReportSetters['setters'][number] }) {
+function SetterCard({ s }: { s: SetterReportSettersPlus['setters'][number] }) {
   const styles = topStyles(s.styles);
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-hair p-4" aria-label={s.name}>
@@ -85,6 +93,22 @@ function SetterCard({ s }: { s: SetterReportSetters['setters'][number] }) {
         {stat(s.climbs, s.climbs === 1 ? 'climb' : 'climbs')}
         {stat(s.sets, s.sets === 1 ? 'set' : 'sets')}
         {stat(s.gems, s.gems === 1 ? 'gem' : 'gems')}
+        {stat(s.walls, s.walls === 1 ? 'wall' : 'walls')}
+        <div>
+          <p className="text-[20px] font-semibold tabular-nums">{s.perSet}</p>
+          <p className="text-[13px] text-fg-muted">climbs per set</p>
+        </div>
+        <div className="min-w-0">
+          {s.topColor ? (
+            <p className="flex items-center gap-1.5 text-[17px] font-semibold">
+              <Swatch color={{ name: s.topColor.name, hex: s.topColor.hex, hex2: null }} small />
+              <span className="truncate">{s.topColor.name.toLowerCase()}</span>
+            </p>
+          ) : (
+            <p className="text-[17px] text-fg-muted">none</p>
+          )}
+          <p className="text-[13px] text-fg-muted">most-set colour</p>
+        </div>
       </div>
       <SpreadChart planned={s.grades} compact />
       <p className="text-[14px] text-fg-muted">{styles.length ? styles.map(([tag, n]) => `${tagLabel(tag)} ${n}`).join(' · ') : 'No styles tagged'}</p>
@@ -97,7 +121,7 @@ function SettersTab({ slug, range, setRange }: { slug: string; range: { from: st
   const today = due.data?.today;
   const shown = range ?? (today ? rangeOf('8w', today) : null);
   const valid = !!shown && shown.from <= shown.to && dayCount(shown.from, shown.to) <= MAX_DAYS;
-  const report = useSettersReport(slug, shown?.from ?? '', shown?.to ?? '', valid);
+  const report = useSettersReportPlus(slug, shown?.from ?? '', shown?.to ?? '', valid);
   if (!today || !shown) return <Note>Loading…</Note>;
   const notRun = report.data ? !report.data.runByVekt : false;
   return (
@@ -110,9 +134,12 @@ function SettersTab({ slug, range, setRange }: { slug: string; range: { from: st
       )}
       {report.data && report.data.setters.length > 0 && (
         <>
-          <p className="text-[14px] text-fg-muted">
-            {plural(report.data.total, 'climb')} set from {dayLabel(report.data.from, 'long')} to {dayLabel(report.data.to, 'long')}. A climb set by two setters counts for each of them.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[14px] text-fg-muted">
+              {plural(report.data.total, 'climb')} set in VEKT from {dayLabel(report.data.from, 'long')} to {dayLabel(report.data.to, 'long')}. A climb set by two setters counts for each of them.
+            </p>
+            <a className="min-h-11 content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'setters.csv', { from: report.data.from, to: report.data.to })} download>Download CSV</a>
+          </div>
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {report.data.setters.map((s) => (
               <SetterCard key={s.staffId} s={s} />
@@ -143,6 +170,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
   const styles = Object.entries(r.styles).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return (
     <div className="flex flex-col gap-8">
+      <a className="-mb-4 min-h-11 self-end content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'spread.csv')} download>Download CSV</a>
       <Section title="By grade">
         <p className="text-[14px] text-fg-muted">{plural(r.total, 'climb')} up{r.targets ? ', against the gym’s target' : '. No target set, so no ticks.'}</p>
         <SpreadChart planned={r.grades} expected={expectedOf(r.targets, r.grades)} />
@@ -210,11 +238,16 @@ const cell = 'whitespace-nowrap border-b border-hair px-3 py-2 text-[14px]';
 const sticky = 'sticky left-0 z-10 bg-bg';
 const stickyHead = 'sticky left-0 z-10';
 
-function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimb; colors: SetterColor[] }) {
+function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimbRow; colors: SetterColor[] }) {
   return (
     <tr>
       <th scope="row" className={`${cell} ${sticky} max-w-[9rem] truncate text-left font-semibold`}>
-        <Link to={`/setter/${slug}/climb/${c.id}`} className="underline-offset-2 hover:underline">{wallLabel(slug, c.wallName)}</Link>
+        {/* The editor opens a setter climb; a climb that came from Plastic has none, so it has no link. */}
+        {c.setterClimbId ? (
+          <Link to={`/setter/${slug}/climb/${c.setterClimbId}`} className="underline underline-offset-2">{wallLabel(slug, c.wallName)}</Link>
+        ) : (
+          wallLabel(slug, c.wallName)
+        )}
       </th>
       <td className={cell}>
         <span className="flex items-center gap-2">
@@ -233,8 +266,44 @@ function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimb; colors: S
   );
 }
 
+function RollUpTable({ slug, rows, by }: { slug: string; rows: ReportClimbRow[]; by: 'wall' | 'setter' }) {
+  const lines = rollUp(rows, by);
+  return (
+    <div className="max-w-full overflow-x-auto rounded-lg border border-hair" tabIndex={0} aria-label={by === 'wall' ? 'By wall' : 'By setter'}>
+      <table className="w-full border-separate border-spacing-0">
+        <thead>
+          <tr>
+            {[by === 'wall' ? 'Wall' : 'Setter', 'Climbs', 'Sends', 'Tries', 'Untried'].map((h, i) => (
+              <th key={h} scope="col" className={`whitespace-nowrap border-b border-hair bg-tile px-3 py-3 text-[13px] font-semibold text-fg-muted ${i === 0 ? `${stickyHead} text-left` : 'text-right'}`}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.key}>
+              <th scope="row" className={`${cell} ${sticky} max-w-[12rem] truncate text-left font-semibold`}>{by === 'wall' ? wallLabel(slug, l.key) : l.key}</th>
+              <td className={`${cell} text-right tabular-nums`}>{l.climbs}</td>
+              <td className={`${cell} text-right tabular-nums`}>{l.sends}</td>
+              <td className={`${cell} text-right tabular-nums`}>{l.tries}</td>
+              <td className={`${cell} text-right tabular-nums`}>{l.untried}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+type ClimbsView = 'climbs' | 'wall' | 'setter';
+const VIEWS: { id: ClimbsView; label: string }[] = [
+  { id: 'climbs', label: 'Each climb' },
+  { id: 'wall', label: 'By wall' },
+  { id: 'setter', label: 'By setter' },
+];
+
 function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
-  const report = useClimbsReport(slug);
+  const report = useClimbsReportPlus(slug);
+  const [view, setView] = useState<ClimbsView>('climbs');
   const [filter, setFilter] = useState<QuickFilter | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'sends', dir: 'asc' });
   if (report.isPending) return <Note>Loading…</Note>;
@@ -251,8 +320,22 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
           </button>
         ))}
       </div>
-      <p className="text-[14px] text-fg-muted">{plural(rows.length, 'climb')}{filter ? ` of ${report.data.climbs.length}` : ''}. Sorted by {COLUMNS.find((c) => c.key === sort.key)?.label.toLowerCase()}, {sort.dir === 'asc' ? 'lowest' : 'highest'} first.</p>
-      {rows.length === 0 ? (
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+        {VIEWS.map((v) => (
+          <button key={v.id} type="button" className={pill} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[14px] text-fg-muted">
+          {plural(rows.length, 'climb')}{filter ? ` of ${report.data.climbs.length}` : ''}.{view === 'climbs' ? ` Sorted by ${COLUMNS.find((c) => c.key === sort.key)?.label.toLowerCase()}, ${sort.dir === 'asc' ? 'lowest' : 'highest'} first.` : ''}
+        </p>
+        <a className="min-h-11 content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'climbs.csv', { filter: filter ?? undefined, sort: sort.key, dir: sort.dir })} download>Download CSV</a>
+      </div>
+      {rows.length > 0 && view !== 'climbs' ? (
+        <RollUpTable slug={slug} rows={rows} by={view} />
+      ) : rows.length === 0 ? (
         <p className="text-[15px] text-fg-muted">No climbs match.</p>
       ) : (
         <div className="max-w-full overflow-x-auto rounded-lg border border-hair" tabIndex={0} aria-label="Climbs table">
@@ -287,8 +370,8 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
 
 export function ReportsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
-  const search = useSearch({ strict: false }) as { tab?: Tab; from?: string; to?: string };
-  const { tab = 'setters' } = search;
+  const search = useSearch({ strict: false }) as { tab?: string; from?: string; to?: string };
+  const tab = TABS.some((t) => t.tab === search.tab) ? search.tab! : 'setters';
   const range = search.from && search.to ? { from: search.from, to: search.to } : null;
   const navigate = useNavigate();
   const setRange = (r: { from: string; to: string }) => void navigate({ to: '/setter/$gym/reports', params: { gym: slug }, search: { ...search, ...r }, replace: true });
@@ -300,7 +383,7 @@ export function ReportsScreen() {
   return (
     <SetterShell gym={shell} title={title}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
-        <nav className="flex gap-2" aria-label="Reports">
+        <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Reports">
           {TABS.map((t) => (
             <Link
               key={t.tab}
@@ -310,15 +393,13 @@ export function ReportsScreen() {
               replace
               activeOptions={{ exact: true, includeSearch: true }}
               aria-current={tab === t.tab ? 'page' : undefined}
-              className="flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-[current=page]:border-fg aria-[current=page]:bg-fg aria-[current=page]:text-bg"
+              className="flex min-h-11 shrink-0 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-[current=page]:border-fg aria-[current=page]:bg-fg aria-[current=page]:text-bg"
             >
               {t.label}
             </Link>
           ))}
         </nav>
-        {tab === 'setters' && <SettersTab slug={slug} range={range} setRange={setRange} />}
-        {tab === 'spread' && <SpreadTab slug={slug} colors={gym.data.colors} />}
-        {tab === 'climbs' && <ClimbsTab slug={slug} colors={gym.data.colors} />}
+        {TABS.find((t) => t.tab === tab)!.render({ slug, colors: gym.data.colors, range, setRange })}
       </div>
     </SetterShell>
   );
