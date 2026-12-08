@@ -199,7 +199,10 @@ describe('publishing', () => {
     expect(liveOrder().map((c) => c.source_id)).toEqual([slots[4], slots[3], slots[1], slots[0], slots[2]]);
     expect(liveOrder().map((c) => c.spatial_index)).toEqual([0, 1, 2, 3, 4]);
     const xs = liveOrder().map((c) => c.pin_x);
-    expect([...xs].sort((a, b) => a - b)).toEqual(xs); // default spots run left to right in that order
+    // climbs held in a stretch sit in their section, left to right in that order (round 4, track S); the two never taken
+    // keep the even spread over the whole wall, each on a spot of its own
+    expect(xs.slice(0, 3)).toEqual([6.3, 18.8, 56.3]);
+    expect(new Set(xs).size).toBe(5);
   });
 
   it('finishedOnly publishes status 5 and up, and the rest are gone from the set', async () => {

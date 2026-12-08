@@ -2,7 +2,7 @@
 // never lets two setters hold the same stretch or slot: each claim and take is one conditional statement, read from
 // `meta.changes`, backed by a primary key (stretches) and a unique index (places).
 import { Hono } from 'hono';
-import { ClaimStretchSchema, MoveSchema, ClimbStyleSchema, TakeSchema, gradeLabelOf, pieceName, type CheckSlot, type GymSlug } from '@vekt/shared';
+import { ClaimStretchSchema, MoveSchema, ClimbStyleSchema, TakeSchema, gradeLabelOf, isSectionSpot, pieceName, placeInSections, type CheckSlot, type GymSlug } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C, type GymRef, type Staff } from './access';
 import { localDay } from './assignment';
@@ -12,6 +12,7 @@ import { wallSettings } from './due';
 import { parseJson, requireVektRun } from './sets';
 import { afterResponse, boardLink, checkBefore, noticeInserts, pushNotices, stretchName, warningDrafts, type Guard, type NoticeDraft } from './notify';
 import { wallRope } from './ropes';
+import { wallOf } from './wall';
 
 export const claimRoutes = new Hono<{ Bindings: Env }>();
 
@@ -82,6 +83,55 @@ async function stretchCount(db: D1Database, set: SetCtx): Promise<{ count: numbe
   return { count: Math.ceil((n?.n ?? 0) / stretchSize), size: stretchSize };
 }
 
+type Pt = [number, number];
+
+/**
+ * A boulder wall's sections as the day shows them (round 4, track S): its line, its stretch size and how many stretches it
+ * has, which is its slots over the stretch size or one past the last stretch still held, whichever is more. Null on a rope
+ * wall, where a route's spot comes from its anchor, and on a wall with no line.
+ */
+async function sectionsFor(db: D1Database, setId: string, wallId: string): Promise<{ line: Pt[]; size: number; count: number; spot: (stretch: number, pos: number) => Pt } | null> {
+  const [rope, wall, { stretchSize: size }, slots, last] = await Promise.all([
+    wallRope(db, wallId),
+    wallOf(db, wallId),
+    wallSettings(db, wallId),
+    db.prepare('SELECT count(*) AS n FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL').bind(setId).first<{ n: number }>(),
+    db.prepare('SELECT max(n) AS n FROM setter_stretches WHERE set_id = ?').bind(setId).first<{ n: number | null }>(),
+  ]);
+  const line = wall ? (JSON.parse(wall.polyline_json) as Pt[]) : [];
+  if (rope?.kind === 'rope' || line.length === 0) return null;
+  const count = Math.max(Math.ceil((slots?.n ?? 0) / size), (last?.n ?? -1) + 1, 1);
+  return { line, size, count, spot: (stretch, pos) => placeInSections(line, count, size, stretch, pos) };
+}
+
+/**
+ * Gives every climb held in a stretch of this set its spot: the middle of its place in its section. A climb with no spot
+ * gets one; a spot the app worked out under another stretch count (the plan changed since) is worked out again; a spot a
+ * setter tapped is left where it is. Run after each claim, take, move and release, and safe to run at any time: track P
+ * or a plan save may call it before reading spots. Versions don't move, so nobody's open sheet is refused over it.
+ */
+export async function placeHeld(db: D1Database, setId: string, wallId: string): Promise<void> {
+  const s = await sectionsFor(db, setId, wallId);
+  if (!s) return;
+  const { results } = await db
+    .prepare('SELECT id, stretch, pos, pin_x, pin_y FROM setter_climbs WHERE set_id = ? AND stretch IS NOT NULL AND pos >= 0 AND deleted_at IS NULL AND stripped_at IS NULL')
+    .bind(setId)
+    .all<{ id: string; stretch: number; pos: number; pin_x: number | null; pin_y: number | null }>();
+  const writes = results.flatMap((c) => {
+    const want = s.spot(c.stretch, c.pos);
+    const has = c.pin_x != null && c.pin_y != null;
+    if (has && c.pin_x === want[0] && c.pin_y === want[1]) return [];
+    if (has && !isSectionSpot(s.line, s.size, c.stretch, c.pos, [c.pin_x!, c.pin_y!])) return [];
+    // only while the climb is still at this place with the spot that was read
+    return [
+      db
+        .prepare(`UPDATE setter_climbs SET pin_x = ?, pin_y = ? WHERE id = ? AND stretch = ? AND pos = ? AND pin_x IS ? AND pin_y IS ? AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')`)
+        .bind(want[0], want[1], c.id, c.stretch, c.pos, c.pin_x, c.pin_y, setId),
+    ];
+  });
+  if (writes.length) await db.batch(writes);
+}
+
 /**
  * The one statement a take is: it moves the slot into (stretch, pos) only if nobody holds the slot and nobody holds that place.
  * `meta.changes` is 1 for the one setter who got it, 0 for everyone else.
@@ -147,6 +197,7 @@ claimRoutes.post('/sets/:id/stretches/:n/claim', async (c) => {
     if (!held && (await insert()).meta.changes === 0) held = await holderNow(); // released in between: try once more
     if (!held || held.staff_id !== holder) return c.json({ error: 'taken', holder: await nameOf(db, held?.staff_id ?? null) }, 409);
   }
+  await placeHeld(db, set.id, set.wall_id);
   return dayOf(c, set, me);
 });
 
@@ -168,6 +219,8 @@ claimRoutes.post('/sets/:id/stretches/:n/release', async (c) => {
       const text = `${await nameOf(db, me.staffId)} released your ${stretchName(await wallRope(db, set.wall_id), n)} on ${await wallNameOf(db, set)} (${shortDay(date)}). Its climbs are back in the pool.`;
       await withNotices(c, set, me.staffId, event, [{ staffId: held.staff_id, kind: 'released', text, link: boardLink(set.gym.slug, date, set.wall_id) }], null);
     }
+    // letting go of a stretch past the end of a shrunk plan changes how many sections the wall has
+    await placeHeld(db, set.id, set.wall_id);
   }
   return dayOf(c, set, me);
 });
@@ -208,6 +261,8 @@ claimRoutes.post('/climbs/:id/take', async (c) => {
       return fail(c, 409, 'place_full');
     }
   }
+  // the climb's spot on the wall: nobody places a dot by hand
+  await placeHeld(db, set.id, set.wall_id);
   return dayOf(c, set, me);
 });
 
@@ -235,12 +290,23 @@ claimRoutes.post('/climbs/:id/move', async (c) => {
   const { size } = await stretchCount(db, set);
   if (pos >= size) return fail(c, 400, 'invalid');
   if (pos !== row.pos) {
-    const other = await db.prepare('SELECT id FROM setter_climbs WHERE set_id = ? AND stretch = ? AND pos = ? AND deleted_at IS NULL').bind(set.id, row.stretch, pos).first<{ id: string }>();
+    const other = await db
+      .prepare('SELECT id, stretch, pos, pin_x, pin_y FROM setter_climbs WHERE set_id = ? AND stretch = ? AND pos = ? AND deleted_at IS NULL')
+      .bind(set.id, row.stretch, pos)
+      .first<{ id: string; stretch: number; pos: number; pin_x: number | null; pin_y: number | null }>();
     const at = Date.now();
-    const set_ = (id: string, to: number, from: number) =>
+    // A spot the app worked out follows the climb to its new place; one the setter tapped stays where they put it.
+    const sections = await sectionsFor(db, set.id, set.wall_id);
+    const follows = (c: { stretch: number | null; pos: number | null; pin_x: number | null; pin_y: number | null }) =>
+      sections != null && (c.pin_x == null || c.pin_y == null || isSectionSpot(sections.line, sections.size, c.stretch!, c.pos!, [c.pin_x, c.pin_y]));
+    const spotAt = (c: Parameters<typeof follows>[0], to: number): Pt | null => (follows(c) ? sections!.spot(row.stretch!, to) : null);
+    const set_ = (id: string, to: number, from: number, spot: Pt | null = null) =>
       db
-        .prepare('UPDATE setter_climbs SET pos = ?, version = version + 1, updated_at = ? WHERE id = ? AND pos = ? AND claimed_by = ? AND stretch = ?')
-        .bind(to, at, id, from, me.staffId, row.stretch);
+        .prepare(
+          `UPDATE setter_climbs SET pos = ?, pin_x = coalesce(?, pin_x), pin_y = coalesce(?, pin_y), version = version + 1, updated_at = ?
+           WHERE id = ? AND pos = ? AND claimed_by = ? AND stretch = ?`,
+        )
+        .bind(to, spot?.[0] ?? null, spot?.[1] ?? null, at, id, from, me.staffId, row.stretch);
     const date = dateOf(set);
     const check = await checkBefore(db, set.gym, date, me.staffId);
     const from = row.pos;
@@ -249,11 +315,12 @@ claimRoutes.post('/climbs/:id/move', async (c) => {
     const guard = { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND pos = ? AND claimed_by = ?)', args: [row.id, pos, me.staffId] };
     try {
       // A swap parks this climb on place -1 first so the unique index never sees two on one place.
-      await withNotices(c, set, me.staffId, other ? [set_(row.id, -1, row.pos), set_(other.id, row.pos, pos), set_(row.id, pos, -1)] : [set_(row.id, pos, row.pos)], drafts, guard);
+      await withNotices(c, set, me.staffId, other ? [set_(row.id, -1, row.pos), set_(other.id, row.pos, pos, spotAt(other, row.pos)), set_(row.id, pos, -1, spotAt(row, pos))] : [set_(row.id, pos, row.pos, spotAt(row, pos))], drafts, guard);
     } catch (e) {
       placeRefused(e);
       return fail(c, 409, 'place_full');
     }
+    await placeHeld(db, set.id, set.wall_id);
   }
   return dayOf(c, set, me);
 });
