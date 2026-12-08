@@ -98,13 +98,16 @@ function Roster({ crew }: { crew: CrewMine }) {
           const walls = wallsHeldBy(crew.heldWalls, m.userId);
           const crestFloor = m.maxFloor ?? m.floor;
           return (
-          <li key={m.userId} className="flex min-h-14 items-center justify-between gap-3 border-t border-hair py-1.5">
+          <li
+            key={m.userId}
+            className={`flex min-h-14 items-center justify-between gap-3 border-t border-hair py-1.5 ${m.you ? '-mx-4 bg-[var(--yours-tint)] px-4 lg:-mx-8 lg:px-8' : ''}`}
+          >
             <span className="flex min-w-0 items-center gap-3 text-[15px] font-semibold">
               {crestFloor != null && <DivisionCrest floor={crestFloor} size={28} animated={false} />}
-              <span className="truncate">{m.displayName}</span>
+              <span className={`truncate ${m.you ? 'text-yours' : 'text-fg'}`}>{m.displayName}</span>
               {m.you ? <span className="text-[13px] font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
             </span>
-            <span className={`${num} shrink-0 text-[15px] ${walls > 0 ? 'text-yours' : 'text-fg-muted'}`}>{wallCount(walls)}</span>
+            <span className={`${num} shrink-0 text-[15px] ${walls === 0 ? 'text-fg-muted' : m.you ? 'text-yours' : 'text-fg'}`}>{wallCount(walls)}</span>
           </li>
           );
         })}
@@ -121,7 +124,7 @@ function Joined({ crew }: { crew: CrewMine }) {
     <div className="flex flex-col">
       <header data-crew-header className="flex min-h-16 items-center gap-3 pb-2">
         <div className="min-w-0 flex-1">
-          <p data-crew-name className="text-[17px] leading-snug font-semibold break-words">
+          <p data-crew-name className="text-[15px] leading-snug font-semibold break-words">
             {crew.name}
           </p>
           <p data-crew-seats className={`${quiet} ${num}`}>
@@ -148,7 +151,7 @@ function Joined({ crew }: { crew: CrewMine }) {
 function NoCrew() {
   return (
     <p className="text-[15px] leading-[1.4]">
-      <Link to="/feed" search={{ view: 'crew' }} className="vekt-press inline-flex min-h-11 items-center text-fg underline underline-offset-4">
+      <Link to="/feed" search={{ view: 'crew' }} className="vekt-press inline-flex min-h-11 items-center text-yours">
         Join or start a crew in Feed, Crew.
       </Link>
     </p>

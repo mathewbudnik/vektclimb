@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>VEKT accent candidates</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Accent exploration board (2026-12-06). Open as board.html?c=violet|grape|green|mono. Recolours the real
+   Strava-pass mocks in place through their --acc tokens; the map shots are the live app recoloured the same way. */
+* { box-sizing:border-box; margin:0; }
+body { font:400 14px/1.4 "Chivo",system-ui,sans-serif; background:#E9E8EC; color:#16141C; padding:20px 24px; width:1300px; }
+h1 { font-size:22px; font-weight:600; } .sub { color:#6B6875; margin:2px 0 12px; }
+.top { display:grid; grid-template-columns:260px 1fr; gap:20px; align-items:start; margin-bottom:14px; }
+.ref img { width:260px; border-radius:6px; display:block; } .ref small { color:#6B6875; display:block; margin-top:4px; }
+table { border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; } td, th { padding:3px 10px 3px 0; text-align:left; } th { font-weight:600; }
+.sw { display:inline-block; width:14px; height:14px; border-radius:50%; vertical-align:-2px; margin-right:6px; border:1px solid #0002; }
+.ok { color:#0C7202; } .no { color:#B0182E; font-weight:600; }
+.row { display:flex; gap:14px; align-items:flex-start; margin-top:8px; } .row h2 { writing-mode:vertical-rl; transform:rotate(180deg); font-size:13px; font-weight:600; color:#6B6875; }
+.ph { width:296px; height:640px; overflow:hidden; border-radius:22px; border:6px solid #16141C; background:#fff; position:relative; flex-shrink:0; }
+.ph iframe { width:390px; height:844px; border:0; transform:scale(.728); transform-origin:0 0; }
+.ph img { width:100%; display:block; }
+.cap { font-size:12px; color:#6B6875; text-align:center; margin-top:4px; }
+</style></head><body>
+<div id="app"></div>
+<script>
+const C = {
+  violet: { name:'Current violet (control)', lf:'#6F00FF', lt:'#5A00D1', lb:'#6F00FF', df:'#7C1FFF', dt:'#B38BFF', db:'#B38BFF', don:'#fff', lti:7, dti:16,
+    ref:'', refNote:'Today’s accent. Shown for comparison only.',
+    note:'Sits in the one open gap between the blue holds and the purple holds. The owner worries it reads as the default “AI app” colour.' },
+  grape: { name:'A · Grape', lf:'#9E0EFB', lt:'#8311D1', lb:'#9E0EFB', df:'#9E0EFB', dt:'#BE84FF', db:'#BE84FF', don:'#fff', lti:7, dti:16,
+    ref:'', refNote:'No outside brand. Same gap as today, pushed from indigo towards the gym’s purple tape so it reads less like the AI default.',
+    note:'Clears every ink and hold by more than the violet does (18 vs 14), but it is still a purple. If the problem is “purple = AI”, this does not fix it.' },
+  green: { name:'B · Send green', lf:'#0C7202', lt:'#0C7202', lb:'#0C7202', df:'#0C7202', dt:'#66E04A', db:'#66E04A', don:'#fff', lti:7, dti:14,
+    ref:'ref-plastick-kaya-lime.png', ref2:'ref-duolingo.jpg', refNote:'Plastick/KAYA’s lime (#A8F000, sampled from their banner) and Duolingo’s green. Deep forest on white, bright lime-green on black.',
+    note:'The only other open gap on the colour wheel. Pure lime (KAYA’s) would sit too close to the yellow holds (12), so it is pulled greener. Green also means “sent”, which suits a climbing log.' },
+  mono: { name:'C · No accent (ink)', lf:'#16141C', lt:'#16141C', lb:'#16141C', df:'#F2F2F3', dt:'#F2F2F3', db:'#F2F2F3', don:'#121214', lti:5, dti:8,
+    ref:'ref-kaya-site.jpg', refNote:'KAYA’s own site: black, white and grey, no brand colour. Same move as Black Diamond and Nike.',
+    note:'Never clashes with any ink or hold. On the map “yours” turns black or white, which reads as unclaimed, and the dark-mode button needs dark text (a rule change).' },
+};
+const key = new URLSearchParams(location.search).get('c') || 'green', c = C[key];
+const lum = h => { const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4); return .2126*v[0]+.7152*v[1]+.0722*v[2]; };
+const cr = (a,b) => { const [x,y]=[lum(a),lum(b)].sort(); return ((y+.05)/(x+.05)); };
+const mix = (a,b,t) => '#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*t+parseInt(b.slice(i,i+2),16)*(1-t)).toString(16).padStart(2,'0')).join('');
+const exp = h => h.length===4 ? '#'+[...h.slice(1)].map(x=>x+x).join('') : h;
+const chk = (v,min) => `<span class="${v>=min?'ok':'no'}">${v.toFixed(1)}</span>`;
+const tl = mix(c.lf,'#ffffff',c.lti/100), td = mix(c.df,'#121214',c.dti/100);
+const rows = [
+  ['Accent as text on page', cr(c.lt,'#ffffff'), cr(c.dt,'#121214'), 4.5],
+  ['Accent text on grey tile', cr(c.lt,'#F2F2F4'), cr(c.dt,'#1C1C1F'), 4.5],
+  ['Accent text on your row tint', cr(c.lt,tl), cr(c.dt,td), 4.5],
+  ['Button text on fill', cr('#ffffff',c.lf), cr(exp(c.don),c.df), 4.5],
+  ['Progress bar on its track', cr(c.lb,'#E4E3E8'), cr(c.db,'#2A2A2E'), 3],
+  ['Fill against page (pill visible)', cr(c.lf,'#ffffff'), cr(c.df,'#121214'), 3],
+];
+const phone = (src, mode) => `<div><div class="ph"><iframe data-mode="${mode}" src="${src}"></iframe></div></div>`;
+const img = (src, cap) => `<div><div class="ph"><img src="${src}"></div><div class="cap">${cap}</div></div>`;
+const line = (mode, label) => `<div class="row"><h2>${label}</h2>
+  ${phone('../strava-pass/divisions.html'+(mode==='dark'?'#dark':''), mode)}
+  ${phone('../strava-pass/you.html'+(mode==='dark'?'#dark':''), mode)}
+  ${phone('../strava-pass/divisions-signed-out.html'+(mode==='dark'?'#dark':''), mode)}
+  ${img(`map-${key}-${mode==='dark'?'black':'white'}.jpg`, 'Live app, Comp Wall 13 · the Sunflower climber painted as “you”')}</div>`;
+document.getElementById('app').innerHTML = `
+  <h1>${c.name}</h1><p class="sub">${c.note}</p>
+  <div class="top"><div class="ref">${c.ref?`<img src="${c.ref}">`:''}${c.ref2?`<img src="${c.ref2}" style="margin-top:6px">`:''}<small>${c.refNote}</small></div>
+  <div><table><tr><th></th><th>White</th><th>Black</th><th>Needs</th></tr>
+    <tr><td>Fill · text · bar</td><td><span class="sw" style="background:${c.lf}"></span>${c.lf} · ${c.lt} · ${c.lb}</td><td><span class="sw" style="background:${c.df}"></span>${c.df} · ${c.dt} · ${c.db}</td><td></td></tr>
+    ${rows.map(r=>`<tr><td>${r[0]}</td><td>${chk(r[1],r[3])}</td><td>${chk(r[2],r[3])}</td><td>${r[3]}:1</td></tr>`).join('')}
+  </table></div></div>
+  ${line('light','White')}${line('dark','Black')}`;
+// Recolour each mock through its own tokens once it loads.
+document.querySelectorAll('iframe').forEach(f => f.addEventListener('load', () => {
+  const d = f.contentDocument, dark = f.dataset.mode === 'dark';
+  const fill = dark?c.df:c.lf, text = dark?c.dt:c.lt, bar = dark?c.db:c.lb, on = dark?c.don:'#fff', ti = dark?c.dti:c.lti, bg = dark?'#121214':'#ffffff';
+  const s = d.createElement('style');
+  s.textContent = `:root,.dark{--acc:${fill}!important;--acc-text:${text}!important;--bar:${bar}!important;--acc-tint:color-mix(in srgb, ${fill} ${ti}%, transparent)!important;
+    --flash:${text}!important;--sent:color-mix(in srgb, ${bar} 45%, ${bg})!important}
+    .pill,.cta,li.me .av${f.src.includes('you.html')?',.av':''}{color:${on}!important}`;
+  d.head.appendChild(s);
+}));
+</script></body></html>

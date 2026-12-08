@@ -18,7 +18,7 @@ export function CrewLegend({ map, viewerSide, sides }: { map: CrewMapDTO; viewer
   if (rows.length === 0) return null;
   return (
     <ChipRow>
-      <ul data-crew-legend className="flex h-8 shrink-0 items-center gap-x-3 rounded-md bg-tile/85 px-2">
+      <ul data-crew-legend className="flex h-8 shrink-0 items-center gap-x-3 rounded-full bg-tile/90 px-3">
         {rows.map((r) => (
           <li key={r.side} data-legend-side={r.side} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[12.5px]">
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-hair-strong" style={{ background: r.ink }} />
