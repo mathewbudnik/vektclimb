@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
+import { dropDeletedClimbMedia } from './media';
 import { noonOn } from './day';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
 import { addLiveClimb, publishSet } from './publish';
@@ -181,6 +182,7 @@ setRoutes.post('/sets/:id/publish', async (c) => {
   const drafts = await holderDrafts(db, set.id, 'live', `${f.who} published ${f.wall}. It’s live on the map.`, wallLink(f.slug, set.wall_id));
   const { statements, ids } = noticeInserts(db, set.gym_id, me.staffId, drafts, { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'current')", args: [set.id] }, Date.now());
   await publishSet(c.env, set.id, Date.now(), { finishedOnly, extra: statements });
+  if (finishedOnly) await dropDeletedClimbMedia(c.env, { setId: set.id }, Date.now()); // the climbs it deleted take their media
   afterResponse(c, pushNotices(c.env, ids));
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });

@@ -78,6 +78,7 @@ const merge = (a: FlushResult, b: FlushResult): FlushResult => ({
   accepted: [...a.accepted, ...b.accepted],
   rejected: [...a.rejected, ...b.rejected],
   bounties: [...(a.bounties ?? []), ...(b.bounties ?? [])],
+  takes: [...(a.takes ?? []), ...(b.takes ?? [])],
   tier: b.tier ?? a.tier,
   dropped: [...a.dropped, ...b.dropped],
 });

@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { DayOffBodySchema, pieceName, TaskBodySchema, type GymSlug, type SetterCalendar, type SetterTask, type TaskBody } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
+import { shownName, wallAdminFacts, WALL_NAME_SQL } from './admin';
 import { localDay } from './assignment';
 import { DAY_MS, dayMs, dayRange, shiftDay } from './days';
 import { ageOf, wallsWithRotation } from './due';
@@ -44,7 +45,7 @@ type TaskRow = {
   created_at: number;
   wall_name: string | null;
 };
-const TASK_SELECT = 'SELECT t.*, w.name AS wall_name FROM setter_tasks t LEFT JOIN walls w ON w.id = t.wall_id';
+const TASK_SELECT = `SELECT t.*, ${WALL_NAME_SQL} AS wall_name FROM setter_tasks t LEFT JOIN walls w ON w.id = t.wall_id`;
 
 const toTask = (gym: GymRef, r: TaskRow): SetterTask => ({
   id: r.id,
@@ -192,7 +193,7 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
   // A day's start in the gym's zone is within a day of its UTC midnight, so fetch a day wider each side, then keep what localDay says.
   const { results: allSets } = await db
     .prepare(
-      `SELECT s.id, s.wall_id, s.set_date, s.status, w.name AS wall_name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
+      `SELECT s.id, s.wall_id, s.set_date, s.status, ${WALL_NAME_SQL} AS wall_name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
        WHERE s.gym_id = ? AND s.status IN ('pending', 'current') AND s.set_date BETWEEN ? AND ? ORDER BY w.display_order, w.name`,
     )
     .bind(gym.id, dayMs(from) - 2 * DAY_MS, dayMs(to) + 3 * DAY_MS)
@@ -237,12 +238,13 @@ taskRoutes.get('/gyms/:slug/calendar', async (c) => {
   for (const t of due) dayOf(t.day).tasks = t.n;
   // Walls coming due: their current set's day plus the rotation; one already over shows on today, when today is in range.
   const today = localDay(Date.now(), gym.timezone);
+  const facts = await wallAdminFacts(db, gym.id); // a retired wall never comes due; a renamed one shows its label
   for (const w of await wallsWithRotation(db, gym.id)) {
-    if (w.set_date == null || w.rotationWeeks === 0) continue;
+    if (w.set_date == null || w.rotationWeeks === 0 || facts.get(w.id)?.retiredAt != null) continue;
     const comes = shiftDay(localDay(w.set_date, gym.timezone), w.rotationWeeks * 7);
     const shown = comes < today ? today : comes;
     if (shown >= from && shown <= to) {
-      const name = pieceName(gym.slug as GymSlug, w.name);
+      const name = shownName(gym.slug, w.name, facts.get(w.id)?.label ?? null);
       dayOf(shown).due.push(name);
       dayOf(shown).dueWalls.push({ id: w.id, name, ageDays: ageOf(w.set_date, gym.timezone, today), rotationWeeks: w.rotationWeeks, ...(w.limitWeeks === undefined ? {} : { limitWeeks: w.limitWeeks }) });
     }

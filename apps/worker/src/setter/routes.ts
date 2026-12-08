@@ -17,6 +17,9 @@ import { taskRoutes } from './tasks';
 import { wallRoutes } from './wall';
 import { ropeRoutes } from './ropes';
 import { noticeRoutes } from './notices';
+import { mediaRoutes } from './media';
+import { adminRoutes } from './admin';
+import { dataRoutes } from './exports';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -36,3 +39,6 @@ setterRoutes.route('/', taskRoutes);
 setterRoutes.route('/', reportRoutes);
 setterRoutes.route('/', ropeRoutes);
 setterRoutes.route('/', noticeRoutes);
+setterRoutes.route('/', mediaRoutes);
+setterRoutes.route('/', adminRoutes);
+setterRoutes.route('/', dataRoutes);

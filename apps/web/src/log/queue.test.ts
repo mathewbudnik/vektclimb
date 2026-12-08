@@ -169,6 +169,20 @@ describe('server refusals', () => {
     expect(await q.pending()).toEqual([]);
   });
 
+  it('400: a split post merges the walls taken from both halves', async () => {
+    const q = fresh();
+    const sends = Array.from({ length: 4 }, () => send());
+    const bad = sends[3]!.clientId;
+    for (const s of sends) await q.enqueue(s);
+    const take = (wallId: string) => ({ wallId, from: { userId: 'u2', name: 'Rival' }, mine: 3, theirs: 2, heldSince: null });
+    const post = vi.fn(async (req: LogRequest) => {
+      if (req.sends.length > 2 || req.sends.some((s) => s.clientId === bad)) throw new LogPostError(400);
+      return { ...ok(req), takes: [take(`w-${req.sends[0]!.clientId}`)] };
+    });
+    const res = await q.flush(post, ME);
+    expect(res?.takes?.map((t) => t.wallId).sort()).toEqual([`w-${sends[0]!.clientId}`, `w-${sends[2]!.clientId}`].sort());
+  });
+
   it.each([401, 403])('%i: rejects and keeps every send', async (status) => {
     const q = fresh();
     await q.enqueue(send());

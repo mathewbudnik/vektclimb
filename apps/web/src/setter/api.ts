@@ -13,12 +13,10 @@ import {
   SetterReportSpreadSchema,
   SetterTasksSchema,
   SetterWallSchema,
-  pieceName,
   type Assignment,
   type BulkTag,
   type BulkTagResult,
   type GradeTargets,
-  type GymSlug,
   type ClimbEdit,
   type SetterCalendar,
   type SetterClimb,
@@ -97,8 +95,7 @@ export const useSetterGym = (slug: string) =>
 export const useSetterDue = (slug: string) =>
   useQuery({ queryKey: KEYS.due(slug), queryFn: async (): Promise<SetterDue> => SetterDueSchema.parse(await call('GET', `/gyms/${slug}/due`)), retry: false });
 
-/** A wall's name as climbers say it ("Zone 21" -> "Geo 21"); stored names stay Plastic's. */
-export const wallLabel = (slug: string, name: string): string => pieceName(slug as GymSlug, name);
+export { wallLabel } from './apiAdmin';
 
 /** One poll of the day. A 204 means `rev` hasn't moved, so the answer is the cache as it stands when the reply lands: a
  *  mutation result written while this request was out must not be overwritten by the older object read at the start. */

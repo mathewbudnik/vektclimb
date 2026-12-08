@@ -1,7 +1,7 @@
 // The climb editor: PUT /api/setter/climbs/:id. Every edit names the version it was made from, so two setters
 // saving the same climb can't silently overwrite each other (Plastic's worst bug, per the owner): the second gets 409.
 import { Hono } from 'hono';
-import { BulkTagSchema, ClimbEditSchema, SETTER_TAGS, type BulkTagResult } from '@vekt/shared';
+import { BulkTagSchema, ClimbEditSchema, EditManySchema, SETTER_TAGS, type BulkTagResult } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
@@ -190,4 +190,84 @@ climbRoutes.put('/climbs/:id', async (c) => {
   const mirror = await mirrorStatement(db, next, { id, version: e.version + 1 });
   if (mirror) await mirror.run();
   return c.json(toClimb((await climbWithGym(db, id))!));
+});
+
+// Bulk edit (round 3, track A): one change (status, colour, grade, setters, date set) to many climbs, all or none. Each climb
+// names the version it was read at; if any moved since, nothing is written and the answer is 409 `stale`. The same rules as
+// the climb editor: colour and grade of a planned set are the plan's, and a taken slot is its holder's (or an admin's).
+climbRoutes.post('/climbs/edit-many', async (c) => {
+  const db = c.env.DB;
+  const b = await body(c, EditManySchema);
+  await sessionEmail(c);
+  const ids = [...new Set(b.climbs.map((x) => x.id))];
+  if (ids.length !== b.climbs.length) return fail(c, 400, 'invalid');
+  const { results } = await db
+    .prepare(
+      `SELECT ${CLIMB_COLS.split(',').map((col) => `sc.${col.trim()}`).join(', ')}, ss.gym_id, ss.status AS set_status
+       FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id IN (SELECT value FROM json_each(?)) AND sc.deleted_at IS NULL`,
+    )
+    .bind(JSON.stringify(ids))
+    .all<ClimbWithGym>();
+  const gyms = [...new Set(results.map((r) => r.gym_id))];
+  if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
+  if (results.length !== ids.length || gyms.length === 0) return fail(c, 404, 'climb_not_found');
+  const me = await requireStaff(c, gyms[0]!);
+  const s = b.set;
+  if (results.some((r) => r.set_status === 'past' || r.stripped_at != null)) return fail(c, 409, 'not_editable');
+  if (results.some((r) => r.set_status === 'pending') && (s.colorId !== undefined || s.grade !== undefined)) return fail(c, 409, 'planned_in_day');
+  const theirs = results.find((r) => r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin');
+  if (theirs) return c.json({ error: 'not_yours', holder: await staffName(db, theirs.claimed_by) }, 403);
+  if (s.colorId) {
+    const ok = await db.prepare('SELECT 1 AS x FROM setter_colors WHERE id = ? AND gym_id = ?').bind(s.colorId, gyms[0]).first();
+    if (!ok) return fail(c, 400, 'color_not_found');
+  }
+  const asked = new Map(b.climbs.map((x) => [x.id, x.version]));
+  if (results.some((r) => r.version !== asked.get(r.id))) return fail(c, 409, 'stale');
+
+  const now = Date.now();
+  const statements: D1PreparedStatement[] = [
+    // The batch's own guard: a climb saved (or deleted) since the read makes the count non-zero and rolls everything back.
+    db
+      .prepare(
+        `INSERT INTO setter_guard (n) SELECT count(*) FROM json_each(?) j
+         LEFT JOIN setter_climbs sc ON sc.id = json_extract(j.value, '$.id') AND sc.version = json_extract(j.value, '$.version') AND sc.deleted_at IS NULL
+         WHERE sc.id IS NULL`,
+      )
+      .bind(JSON.stringify(b.climbs)),
+    db.prepare('DELETE FROM setter_guard'),
+  ];
+  for (const r of results) {
+    // The holder of a taken slot always stays among its setters.
+    const setterIds = s.setterIds && r.set_status === 'pending' && r.claimed_by && !s.setterIds.includes(r.claimed_by) ? [r.claimed_by, ...s.setterIds] : s.setterIds;
+    const next = {
+      status: s.status ?? r.status,
+      color_id: s.colorId !== undefined ? s.colorId : r.color_id,
+      grade: s.grade !== undefined ? s.grade : r.grade,
+      setter_ids_json: setterIds ? JSON.stringify(setterIds) : r.setter_ids_json,
+      date_set: s.dateSet !== undefined ? s.dateSet : r.date_set,
+    };
+    statements.push(
+      db
+        .prepare(
+          `UPDATE setter_climbs SET status = ?, color_id = ?, grade = ?, setter_ids_json = ?, date_set = ?, version = version + 1, updated_at = ?
+           WHERE id = ? AND version = ?`,
+        )
+        .bind(next.status, next.color_id, next.grade, next.setter_ids_json, next.date_set, now, r.id, r.version),
+    );
+    if (s.colorId !== undefined || s.grade !== undefined) {
+      const mirror = await mirrorStatement(db, { live_climb_id: r.live_climb_id, color_id: next.color_id, grade: next.grade, pin_x: r.pin_x, pin_y: r.pin_y, tags_json: r.tags_json });
+      if (mirror) statements.push(mirror);
+    }
+  }
+  try {
+    await db.batch(statements);
+  } catch (e) {
+    if (e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return fail(c, 409, 'stale');
+    throw e;
+  }
+  const { results: after } = await db
+    .prepare(`SELECT ${CLIMB_COLS} FROM setter_climbs WHERE id IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(ids))
+    .all<ClimbRow>();
+  return c.json({ climbs: after.map(toClimb) });
 });

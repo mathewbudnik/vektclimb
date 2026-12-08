@@ -22,6 +22,9 @@
   // `npx wrangler r2 bucket create vektclimb-assets`, `npm run db:migrate:remote` (owner's yes), uncomment
   // the line below, then `npm run deploy`.
   // "r2_buckets": [{ "binding": "BETA", "bucket_name": "vektclimb-assets" }],
+  // Setter photos and video use the same bucket under their own binding, so they switch on separately from beta video.
+  // To go live: the bucket as above, remote migration 0045 (owner's yes), then add this entry to r2_buckets and deploy.
+  // { "binding": "SETTER_MEDIA", "bucket_name": "vektclimb-assets" }
   "kv_namespaces": [{ "binding": "BLOBS", "id": "d6acdfad1fb24b59b62f71960264bac9" }],
   "durable_objects": { "bindings": [{ "name": "GYM_ROOM", "class_name": "GymRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GymRoom"] }],

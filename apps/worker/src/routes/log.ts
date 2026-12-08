@@ -18,6 +18,7 @@ import {
   type LogReason,
   type LogRequest,
   type LogResponse,
+  type LogTake,
   type LogSend,
   type LayerDiff,
   type LayerStateDTO,
@@ -25,6 +26,7 @@ import {
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { claimClimbBounties } from '../bounties';
+import { takesFrom } from '../takes';
 import type { Env } from '../index';
 import { sentOnTry, triesBefore } from '../projects';
 import { pushSweepFor } from '../push/sweep';
@@ -415,6 +417,22 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     console.error('GymRoom.applyAscents failed', e);
   }
 
+  // 5-take. Walls just taken from a real climber, for the capture moment. heldSince is best effort.
+  const takes: LogTake[] = [];
+  for (const t of takesFrom(diffs, userId)) {
+    let heldSince: number | null = null;
+    try {
+      const row = await db
+        .prepare(`SELECT max(at) AS at FROM layer_events WHERE gym_id = ? AND unit = ? AND type = 'held' AND user_id = ?`)
+        .bind(gym.id, t.wallId, t.from.userId)
+        .first<{ at: number | null }>();
+      heldSince = row?.at ?? null;
+    } catch (e) {
+      console.error('takes heldSince failed', e);
+    }
+    takes.push({ ...t, heldSince });
+  }
+
   // 5a. Taking a piece pays on top of the send. Best effort, like the push nudge: the send is saved.
   try {
     const paid = await payCapture(x, ledger, diffs, () => gymRoom.getState(gym.slug));
@@ -466,7 +484,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   } catch (e) {
     console.error('claimClimbBounties failed', e);
   }
-  return { accepted, rejected, tier, ...(bounties && { bounties }) };
+  return { accepted, rejected, tier, ...(bounties && { bounties }), ...(takes.length > 0 && { takes }) };
 }
 
 export const logRoutes = new Hono<{ Bindings: Env }>();

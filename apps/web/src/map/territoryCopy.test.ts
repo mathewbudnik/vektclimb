@@ -1,6 +1,6 @@
 import type { CrewMapDTO, LayerStateDTO, Territory } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { bandHeldLine, areaRow, areaSentence, clockTime, contestedLine, countsText, dayOfMonth, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionStandings, tiedNote, type Who } from './territoryCopy';
+import { bandHeldLine, areaRow, areaSentence, clockTime, contestedLine, countsText, dayOfMonth, shortDate, daysLeft, daysLeftText, everythingOpen, gymSentence, isTied, monthName, newThisWeek, countsTowardLine, crewGymLine, crewSectionRow, sectionContributions, sectionStandings, tiedNote, type Who } from './territoryCopy';
 
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 11, 1);
@@ -151,6 +151,12 @@ describe('first day and the week of new sets', () => {
     expect(dayOfMonth(t, 'Pacific/Auckland')).toBe(1);
     expect(dayOfMonth(t)).toBe(1);
     expect(dayOfMonth(t, 'Not/AZone')).toBe(1);
+  });
+  it('dates a set in the gym zone, UTC when it is missing or unknown', () => {
+    const t = Date.UTC(2026, 11, 7, 3); // 9 pm on 6 Dec in Houston
+    expect(shortDate(t, 'America/Chicago')).toBe('6 Dec');
+    expect(shortDate(t)).toBe('7 Dec');
+    expect(shortDate(t, 'Not/AZone')).toBe('7 Dec');
   });
   it('knows when nothing is held', () => {
     const open = { tier: 'CORE', areas: [{ regionId: 'a', name: 'A', holder: null, counts: {}, open: 2 }], gym: { holder: null, counts: {}, endsAt: 0 } } as Territory;

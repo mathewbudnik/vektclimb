@@ -15,6 +15,7 @@ import { inboxRoutes } from './routes/inbox';
 import { exportRoutes } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
 import { progressRoutes } from './routes/progress';
+import { goalRoutes, weeksRoutes } from './routes/weeks';
 import { sentRoutes } from './routes/sent';
 import { leagueRoutes } from './routes/league';
 import { ensureBounties } from './bounties';
@@ -47,6 +48,8 @@ export type Env = {
   BLOBS: KVNamespace;
   /** Beta video storage; unset until R2 is enabled (the feature then reports `enabled: false`). */
   BETA?: R2Bucket;
+  /** Setter photos and video: the same bucket under its own binding, unset until R2 is enabled (media hidden, routes 503). */
+  SETTER_MEDIA?: R2Bucket;
   GYM_ROOM: DurableObjectNamespace<GymRoom>;
   ENVIRONMENT: string;
   KAYA_IMPORT_ENABLED: string;
@@ -99,6 +102,8 @@ app.route('/api/me/inbox', inboxRoutes);
 app.route('/api/me/export', exportRoutes);
 app.route('/api/me/sessions', sessionsRoutes);
 app.route('/api/me/progress', progressRoutes);
+app.route('/api/me/weeks', weeksRoutes);
+app.route('/api/me/goal', goalRoutes);
 app.route('/api/me/sent', sentRoutes);
 app.route('/api/me/following', followingRoutes);
 app.route('/api/me/session-privacy', sessionPrivacyListRoutes);

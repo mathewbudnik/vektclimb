@@ -61,8 +61,40 @@ A running list of what the owner says while picking the app apart. Problems and 
 - "We're ultimately trying to rebuild plastic and then fix all of the faults that it has and cater it specifically to our setting workflow."
 - On Memorial's colours coming in unnamed: "we can fix what's broken."
 
+## 9. Statuses: three steps, not seven
+
+- "Most of the statuses nobody even uses... the statuses don't make sense. It's really not set, complete, like finish the set, and then publishing to Kaya. And when you hit checked off, that's when you publish to Kaya."
+- "There's a series of checks, as in you have to make sure that the grade is selected, it's put on the map, that type of thing. So a setter can't just push something that's ungraded or that doesn't have a tag or anything on it."
+- "It should say not set, complete, and then a button to publish. Checked off, cut short, those aren't really things that we do."
+- "We're not going through updating every single thing. Users will go through and pick boulders, pick colors, set their climbs, and someone usually goes through and corrects to see if anything changed, or try to iron everything out by lunch."
+- Wanted: Not set → Complete → Publish, where Publish runs the checks and says what is missing. A view for the person doing the pass before lunch that shows only what still needs fixing.
+
+## 10. Swaps between setters
+
+- "Sometimes my V5 is too hard for V5, and it swaps with someone's 6 that's easy. So my V5 becomes 6, their V6 becomes V5."
+- "Right now in Plastic, you have to manually change both of the grades, or change the color, change the person who set it. So it's kind of tedious. It should just be a swap button or something."
+- Wanted: pick two climbs, swap their grades (or their colours, or who set them) in one action, for climbs held by different setters as well as your own.
+
+## 11. Each setter publishes their own climbs
+
+- "Each setter presses publish, then there's usually a couple hours before they go live on Kaya. Doesn't let you publish without being on the wall, having a grade selected or a color."
+- So in Plastic: publishing is per setter, for their own climbs. The checks are three: the climb is placed on the wall, it has a grade, it has a colour. A style is not required.
+- Today in VEKT: Publish is one button for a whole wall's set, pressed by anyone, and the climbs are on the climber map at once.
+- Wanted: each setter publishes their own finished climbs; the same three checks, with placing done by the app.
+
+## 12. One "publish assignment" button for the day
+
+- "At the end of the day... usually the senior setter or someone will go through and check, make sure everything's graded, everything's complete, and pushed to Kaya."
+- "It shouldn't set an individual timer on each boulder. Once all of the boulders that have been worked on are all set, you could just hit publish set... instead of manually going into each boulder and hitting complete set, or manually selecting all of the boulders and hit complete set. There's just a publish assignment button."
+- This replaces the reading in 11: setters mark their climbs Complete; they don't each publish. One person publishes the whole day's assignment (every wall set that day) in one action, after the check. Climbers see it all at once.
+- Today in VEKT: Publish is per wall, from the wall screen. There is no publish for the whole day.
+
 ## Open questions put to the owner
 
 - ~~Pairs or two tallies?~~ Pairs (see 7).
 - Are the 4-boulder areas fixed places on each wall, or divided fresh each reset? (Working assumption: the app divides each wall evenly from the plan, and places dots evenly inside each area.)
-- Front and back of one structure: is an orange V5 on the front of Geo and another on the back a problem even when they are far apart along the wall?
+- ~~Front and back of one structure?~~ "Yes, front and back is still a problem, just less of a priority." So two levels: the same colour and grade close together (fewer than about 15 boulders apart) is the main warning; the same pair elsewhere on one structure, front and back included, is a quieter note.
+- ~~Which statuses does the crew use?~~ Not set, Complete, then publish (see 9).
+- ~~Who presses Publish?~~ Each setter, for their own climbs; checks are placed, grade, colour (see 11).
+- ~~When do climbers see new climbs?~~ All at once, when someone publishes the day's assignment (see 12).
+- When the senior setter goes to publish and a climb or two isn't finished: publish the rest and leave those for tomorrow, or does the whole assignment wait?

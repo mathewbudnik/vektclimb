@@ -6,6 +6,7 @@ import { StripSchema } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank } from '../sets/lifecycle';
 import { body, fail, requireStaff, type Staff } from './access';
+import { dropDeletedClimbMedia } from './media';
 import { requireVektRun } from './sets';
 import { staffName } from './staff';
 
@@ -111,5 +112,6 @@ stripRoutes.delete('/climbs/:id', async (c) => {
     const now = await db.prepare('SELECT claimed_by FROM setter_climbs WHERE id = ?').bind(row.id).first<{ claimed_by: string | null }>();
     return c.json({ error: 'not_yours', holder: await staffName(db, now?.claimed_by ?? null) }, 403);
   }
+  await dropDeletedClimbMedia(c.env, { climbIds: [row.id] }, Date.now());
   return c.json({ deleted: true, wallStripped: bare.length > 0 });
 });

@@ -9,6 +9,7 @@ import { gymLeague } from '../league';
 import type { Env } from '../index';
 import { topCrews } from './crew';
 import { validFloorLines, validParts, validZone } from '../db/snapshot';
+import { hiddenGradeSets } from '../setter/climberView';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
@@ -46,6 +47,7 @@ type ClimbRow = {
   consensus_grade: number | null;
   consensus_styles_json: string | null;
   scout_locked_at: number | null;
+  set_started_at: number;
 };
 
 export const gymBySlug = (db: D1Database, slug: string) =>
@@ -69,7 +71,7 @@ const CLIMBS_SQL = `
                    AND EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
               THEN NULL ELSE c.fa_name END AS fa_name,
          (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) AS scouts,
-         c.consensus_grade, c.consensus_styles_json, c.scout_locked_at
+         c.consensus_grade, c.consensus_styles_json, c.scout_locked_at, s.started_at AS set_started_at
   FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
   WHERE w.gym_id = ?1 AND s.status != 'archived' AND c.removed_at IS NULL
   ORDER BY s.wall_id, c.spatial_index`;
@@ -220,7 +222,7 @@ function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>>
 /** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`. */
 export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null): Promise<GymPayload> {
   const now = Date.now();
-  const [wallRows, climbRows, viewer, bounties] = await Promise.all([
+  const [wallRows, climbRows, viewer, bounties, gradeHidden] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
     // viewerId is only set for signed-in requests, which are served private and no-store, never from the public cache.
     db.prepare(CLIMBS_SQL).bind(gym.id, viewerId).all<ClimbRow>(),
@@ -229,6 +231,8 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
       console.error(`bounties unreadable for gym ${gym.id}`, err); // serve the map without them (migration 0018 not applied?)
       return [] as Bounty[];
     }),
+    // A gym may hide grades on new sets (setter app, "What climbers see"): such a climb reads as ungraded.
+    hiddenGradeSets(db, gym.id, now),
   ]);
   const rows = wallRows.results.flatMap((w) => {
     const polyline = JSON.parse(w.polyline_json) as Pt[];
@@ -274,8 +278,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
           id: c.id,
           wallId: c.wall_id,
           setId: c.set_id,
-          grade: c.grade_label,
-          gradeNumeric: c.grade_numeric,
+          ...(gradeHidden?.(c.set_started_at) ? { grade: 'V?', gradeNumeric: null } : { grade: c.grade_label, gradeNumeric: c.grade_numeric }),
           holdColor: c.hold_color,
           holdColor2: c.hold_color2,
           spatialIndex: c.spatial_index,

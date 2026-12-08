@@ -57,7 +57,7 @@ wallRoutes.get('/walls/:id', async (c) => {
   }
 
   const { results: sets } = await db
-    .prepare(`SELECT ${SET_COLS} FROM setter_sets WHERE wall_id = ? ORDER BY set_date DESC, created_at DESC`)
+    .prepare(`SELECT ${SET_COLS} FROM setter_sets WHERE wall_id = ? AND deleted_at IS NULL ORDER BY set_date DESC, created_at DESC`)
     .bind(w.id)
     .all<SetRow>();
   const viewing = c.req.query('set');
@@ -93,9 +93,10 @@ wallRoutes.get('/walls/:id', async (c) => {
     parts = null;
   }
 
+  const label = await db.prepare('SELECT label FROM setter_walls WHERE wall_id = ?').bind(w.id).first<{ label: string | null }>(); // track A's rename
   const payload: SetterWall = {
     id: w.id,
-    name: w.name,
+    name: label?.label ?? w.name,
     gymSlug: w.slug,
     polyline,
     zone,

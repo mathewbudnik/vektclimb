@@ -21,6 +21,7 @@ import { SEND_COLUMNS, SEND_FROM, piecesOnDay } from '../feed/sessions';
 import { feedContext, visibleTo, type FeedCtx } from '../feed/visible';
 import type { Env } from '../index';
 import { groupSessions, type GroupedSession, type SendRow } from '../sessionGroups';
+import { triedDays } from '../triedDays';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -38,7 +39,7 @@ async function openSession(
   viewerId: string,
   target: Target,
   now: number,
-): Promise<{ ctx: FeedCtx; group: GroupedSession; person: FeedPerson; id: string; isPrivate: boolean; gymId: string; climbIds: Map<string, string> } | null> {
+): Promise<{ ctx: FeedCtx; group: GroupedSession; person: FeedPerson; id: string; isPrivate: boolean; gymId: string; climbIds: Map<string, string>; tries: number } | null> {
   const { userId, gym, day } = target;
   const id = sessionId(userId, gym, day);
   const gymRow = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(gym).first<{ id: string }>();
@@ -54,12 +55,15 @@ async function openSession(
   // The local day spans at most 25 hours, so a ±1-day window around UTC midnight always holds it.
   const mid = Date.parse(`${day}T00:00:00Z`);
   const { results } = await db
-    .prepare(`SELECT ${SEND_COLUMNS}, a.climb_id AS climbId ${SEND_FROM} WHERE a.user_id = ? AND a.gym_id = ? AND a.logged_at >= ? AND a.logged_at < ?`)
+    .prepare(`SELECT ${SEND_COLUMNS}, a.climb_id AS climbId, a.tries_before AS triesBefore, a.is_repeat AS repeat ${SEND_FROM} WHERE a.user_id = ? AND a.gym_id = ? AND a.logged_at >= ? AND a.logged_at < ?`)
     .bind(userId, gymRow.id, mid - DAY_MS, mid + 2 * DAY_MS)
     .all<SendRow & { climbId: string }>();
   const own = userId === viewerId;
   // Others see scored sends only; the owner sees every send.
-  const group = groupSessions(results, { now, scoredOnly: !own }).find((g) => g.day === day);
+  let group = groupSessions(results, { now, scoredOnly: !own }).find((g) => g.day === day);
+  // The day's tries are the owner's alone. A day with tries and no send is still a session, for its owner only.
+  const tried = own ? (await triedDays(db, userId, day, { gymId: gymRow.id, day }))[0] : undefined;
+  if (!group && tried) group = { userId, gym, day, start: tried.start, end: tried.end, sends: 0, flashes: 0, scored: 0, xp: 0, walls: tried.walls, climbs: [] };
   if (!group || (!own && group.scored === 0)) return null;
 
   const stub: SessionCard = {
@@ -68,7 +72,7 @@ async function openSession(
     reactions: emptyTally(), comments: 0,
   };
   if (!visibleTo(viewerId, stub, ctx)) return null;
-  return { ctx, group, person, id, isPrivate: stub.private, gymId: gymRow.id, climbIds: new Map(results.map((r) => [r.id, r.climbId])) };
+  return { ctx, group, person, id, isPrivate: stub.private, gymId: gymRow.id, climbIds: new Map(results.map((r) => [r.id, r.climbId])), tries: tried?.tries ?? 0 };
 }
 
 type CommentRow = { id: string; author_id: string; body: string; created_at: number };
@@ -128,7 +132,8 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
   const now = Date.now();
   const open = await openSession(db, player.id, target, now);
   if (!open) return notFound();
-  const { ctx, group, person, id, isPrivate, gymId, climbIds } = open;
+  const { ctx, group, person, id, isPrivate, gymId, climbIds, tries } = open;
+  const own = target.userId === player.id;
 
   const [pieces, visit, tallies, comments, clips] = await Promise.all([
     piecesOnDay(db, target.userId, target.gym, target.day, now),
@@ -148,7 +153,7 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
   const detail: SessionDetail = {
     id,
     person,
-    own: target.userId === player.id,
+    own,
     private: isPrivate,
     gym: target.gym,
     day: target.day,
@@ -161,7 +166,10 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
     pieceNames: pieces.names,
     climbs: sorted.map((k) => ({
       ascentId: k.ascentId, climbId: climbIds.get(k.ascentId)!, clipId: clips.get(climbIds.get(k.ascentId)!) ?? null, at: k.at, grade: k.grade, hold: k.hold, holdHex: k.color, wall: k.wall, flash: k.flash, scored: k.scored, reason: k.reason,
+      // Which try a send was is the climber's own business, like the tries behind it.
+      ...(own ? { sentOnTry: k.sentOnTry ?? null } : {}),
     })),
+    ...(own ? { tries } : {}),
     reactions: tallies.get(id) ?? emptyTally(),
     comments,
   };
