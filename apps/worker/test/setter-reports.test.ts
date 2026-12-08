@@ -68,8 +68,8 @@ describe('setters report', () => {
     expect(SetterReportSettersSchema.safeParse(r).success).toBe(true);
     expect(r.total).toBe(3);
     expect(r.setters).toEqual([
-      { staffId: 'ana', name: 'Ana', climbs: 3, sets: 2, gems: 1, grades: { '4': 2, none: 1 }, styles: { a: 2, b: 1 } },
-      { staffId: 'bo', name: 'Bo', climbs: 1, sets: 1, gems: 1, grades: { '4': 1 }, styles: { a: 1, b: 1 } },
+      { staffId: 'ana', name: 'Ana', climbs: 3, sets: 2, gems: 1, grades: { '4': 2, none: 1 }, styles: { a: 2, b: 1 }, walls: 2, perSet: 1.5, topColor: null },
+      { staffId: 'bo', name: 'Bo', climbs: 1, sets: 1, gems: 1, grades: { '4': 1 }, styles: { a: 1, b: 1 }, walls: 1, perSet: 1, topColor: null },
     ]);
   });
 

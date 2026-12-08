@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
+import { dropDeletedClimbMedia } from './media';
 import { noonOn } from './day';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
 import { addLiveClimb, publishSet } from './publish';
@@ -163,6 +164,7 @@ setRoutes.post('/sets/:id/publish', async (c) => {
     }
   }
   await publishSet(c.env, set.id, Date.now(), { finishedOnly });
+  if (finishedOnly) await dropDeletedClimbMedia(c.env, { setId: set.id }, Date.now()); // the climbs it deleted take their media
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
 

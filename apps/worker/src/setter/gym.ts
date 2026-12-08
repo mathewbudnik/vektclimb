@@ -4,6 +4,7 @@ import type { SetterGym } from '@vekt/shared';
 import type { Env } from '../index';
 import { fail, gymOf, requireStaff } from './access';
 import { adoptGym } from './adopt';
+import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { listColors } from './colors';
 import { listStaff } from './staff';
 
@@ -15,18 +16,18 @@ type WallSummary = { id: string; name: string; set_date: number | null; climbs: 
 
 // Before adoption the wall's state is the game's live set (fed by Plastic); after, it is the setter tables'.
 const PLASTIC_WALLS = `
-  SELECT w.id, w.name, s.started_at AS set_date,
+  SELECT w.id, ${WALL_NAME_SQL} AS name, s.started_at AS set_date,
          (SELECT count(*) FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL) AS climbs, 0 AS pending
   FROM walls w
   LEFT JOIN sets s ON s.id = (SELECT id FROM sets WHERE wall_id = w.id AND status != 'archived' AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1)
   WHERE w.gym_id = ? ORDER BY w.display_order`;
 const VEKT_WALLS = `
-  SELECT w.id, w.name, ss.set_date,
+  SELECT w.id, ${WALL_NAME_SQL} AS name, ss.set_date,
          (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = ss.id AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL) AS climbs,
          EXISTS (SELECT 1 FROM setter_sets p WHERE p.wall_id = w.id AND p.status = 'pending') AS pending
   FROM walls w
   LEFT JOIN setter_sets ss ON ss.wall_id = w.id AND ss.status = 'current'
-  WHERE w.gym_id = ? ORDER BY w.display_order`;
+  WHERE w.gym_id = ? AND ${NOT_RETIRED_SQL} ORDER BY w.display_order`;
 
 gymRoutes.get('/gyms/:slug', async (c) => {
   c.header('Cache-Control', 'private, no-store');

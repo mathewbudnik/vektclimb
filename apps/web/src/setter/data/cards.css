@@ -1,0 +1,142 @@
+/* Printed climb tags. Sizes are millimetres so a sheet prints at its true size; the on-screen preview zooms the same
+   sheets down. Tags are always black on white with the hold colour as a band, whatever the app's theme. */
+
+.vt-sheet {
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  padding: 10mm;
+  display: grid;
+  gap: 6mm;
+  align-content: start;
+  justify-content: start;
+  font-family: Chivo, ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.vt-tag {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1.5mm;
+  padding: 3mm;
+  outline: 0.2mm dashed #9ca3af; /* the cut line: faint on paper, clear enough to follow */
+  outline-offset: 0;
+  overflow: visible;
+}
+
+/* Cut marks: short ticks at each corner, out in the gap between tags. */
+.vt-cut {
+  position: absolute;
+  inset: -3mm;
+  width: calc(100% + 6mm);
+  height: calc(100% + 6mm);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.vt-wall {
+  font-size: 9pt;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vt-grade {
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.vt-qr {
+  justify-self: end;
+  align-self: start;
+}
+.vt-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vt-extras {
+  font-size: 7.5pt;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+/* The colour band: a solid fill in the hold colour that prints with backgrounds off ("exact"), and the colour's name
+   in black on a white box inside it, so it still reads in bad light, in black and white and for colour-blind climbers. */
+.vt-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 13mm;
+  border: 0.3mm solid #000;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.vt-band-name {
+  background: #fff;
+  color: #000;
+  border: 0.3mm solid #000;
+  padding: 0.8mm 3mm;
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Wide: wall line on top, grade left and QR right, band along the bottom. */
+.vt-tag--wide {
+  grid-template-columns: 1fr 26mm;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'wall wall' 'grade qr' 'band band';
+}
+.vt-tag--wide .vt-grade { font-size: 40pt; }
+.vt-tag--wide .vt-qr { width: 26mm; height: 26mm; }
+
+/* Narrow: a column, grade on top of the band, QR under it. */
+.vt-tag--narrow {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas: 'wall' 'grade' 'band' 'qr';
+  text-align: center;
+}
+.vt-tag--narrow .vt-grade { font-size: 44pt; }
+.vt-tag--narrow .vt-qr { width: 30mm; height: 30mm; justify-self: center; align-self: center; }
+
+/* Small: grade and QR side by side, band underneath. */
+.vt-tag--small {
+  grid-template-columns: 1fr 18mm;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: 'wall wall' 'grade qr' 'band band';
+  padding: 2.5mm;
+  gap: 1mm;
+}
+.vt-tag--small .vt-grade { font-size: 28pt; }
+.vt-tag--small .vt-qr { width: 18mm; height: 18mm; }
+.vt-tag--small .vt-band { min-height: 9mm; }
+.vt-tag--small .vt-band-name { font-size: 10pt; padding: 0.4mm 2mm; }
+.vt-tag--small .vt-wall { font-size: 7.5pt; }
+
+.vt-tag .vt-wall { grid-area: wall; }
+.vt-tag .vt-main { grid-area: grade; display: flex; flex-direction: column; gap: 1.5mm; min-width: 0; }
+.vt-tag .vt-qr { grid-area: qr; }
+.vt-tag .vt-band { grid-area: band; }
+
+/* On screen a sheet shows its paper edge; printed, it is the paper. */
+@media screen {
+  .vt-sheet { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.12); }
+}
+
+/* Only the print copy prints; on screen it is not shown. */
+.vt-print { display: none; }
+
+@media print {
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  body > *:not(.vt-print) { display: none !important; }
+  .vt-print { display: block; }
+  .vt-print .vt-sheet { break-after: page; page-break-after: always; }
+  .vt-print .vt-sheet:last-child { break-after: auto; page-break-after: auto; }
+}

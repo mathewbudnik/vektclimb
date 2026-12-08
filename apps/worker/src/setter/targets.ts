@@ -4,6 +4,7 @@ import { GradeTargetsSchema, GymSettingsSchema, type GradeTargets } from '@vekt/
 import { z } from 'zod';
 import type { Env } from '../index';
 import { body, gymOf, requireStaff } from './access';
+import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { DEFAULT_STRETCH } from './due'; // due.ts imports readTargets from here: both are used only inside functions, so the cycle is safe
 
 export const targetRoutes = new Hono<{ Bindings: Env }>();
@@ -38,8 +39,8 @@ targetRoutes.get('/gyms/:slug/targets', async (c) => {
   await requireStaff(c, gym.id);
   const { results } = await c.env.DB
     .prepare(
-      `SELECT w.id, w.name, sw.grade_targets_json, sw.rotation_weeks, sw.stretch_size
-       FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ? ORDER BY w.display_order, w.name`,
+      `SELECT w.id, ${WALL_NAME_SQL} AS name, sw.grade_targets_json, sw.rotation_weeks, sw.stretch_size
+       FROM walls w LEFT JOIN setter_walls sw ON sw.wall_id = w.id WHERE w.gym_id = ? AND ${NOT_RETIRED_SQL} ORDER BY w.display_order, w.name`,
     )
     .bind(gym.id)
     .all<{ id: string; name: string; grade_targets_json: string | null; rotation_weeks: number | null; stretch_size: number | null }>();

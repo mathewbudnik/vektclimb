@@ -1,0 +1,61 @@
+// Track C's calls: what climbers see, the gym's tag choice, feedback, engagement, the report additions and the CSV links.
+import { useQuery } from '@tanstack/react-query';
+import {
+  ClimberViewReadSchema,
+  EngagementSchema,
+  SetterFeedbackSchema,
+  SetterReportClimbsPlusSchema,
+  SetterReportSettersPlusSchema,
+  type ClimberView,
+  type ClimberViewRead,
+  type Engagement,
+  type SetterFeedback,
+  type SetterReportClimbsPlus,
+  type SetterReportSettersPlus,
+  type TagSettings,
+} from '@vekt/shared';
+import { call } from './api';
+
+export const DATA_KEYS = {
+  view: (slug: string) => ['setter', 'data', 'view', slug] as const,
+  feedback: (slug: string, mine: boolean) => ['setter', 'data', 'feedback', slug, mine] as const,
+  engagement: (slug: string) => ['setter', 'data', 'engagement', slug] as const,
+  climbs: (slug: string) => ['setter', 'data', 'climbs', slug] as const,
+  setters: (slug: string, from: string, to: string) => ['setter', 'data', 'setters', slug, from, to] as const,
+};
+
+export const useClimberView = (slug: string) =>
+  useQuery({ queryKey: DATA_KEYS.view(slug), queryFn: async (): Promise<ClimberViewRead> => ClimberViewReadSchema.parse(await call('GET', `/gyms/${slug}/climber-view`)), retry: false });
+
+export const saveClimberView = async (slug: string, v: ClimberView) => ClimberViewReadSchema.parse(await call('PUT', `/gyms/${slug}/climber-view`, v));
+export const saveTagSettings = async (slug: string, t: TagSettings) => ClimberViewReadSchema.parse(await call('PUT', `/gyms/${slug}/tag-settings`, t));
+
+export const useFeedback = (slug: string, mine: boolean) =>
+  useQuery({
+    queryKey: DATA_KEYS.feedback(slug, mine),
+    queryFn: async (): Promise<SetterFeedback> => SetterFeedbackSchema.parse(await call('GET', `/gyms/${slug}/feedback${mine ? '?mine=1' : ''}`)),
+    retry: false,
+  });
+
+export const useEngagement = (slug: string) =>
+  useQuery({ queryKey: DATA_KEYS.engagement(slug), queryFn: async (): Promise<Engagement> => EngagementSchema.parse(await call('GET', `/gyms/${slug}/reports/engagement`)), retry: false });
+
+/** The Climbs report with the setter climb ids (for the editor link) and setter ids (for the roll-up). */
+export const useClimbsReportPlus = (slug: string) =>
+  useQuery({ queryKey: DATA_KEYS.climbs(slug), queryFn: async (): Promise<SetterReportClimbsPlus> => SetterReportClimbsPlusSchema.parse(await call('GET', `/gyms/${slug}/reports/climbs`)), retry: false });
+
+/** The Setters report with walls set, climbs per set and most-set colour. */
+export const useSettersReportPlus = (slug: string, from: string, to: string, enabled = true) =>
+  useQuery({
+    queryKey: DATA_KEYS.setters(slug, from, to),
+    queryFn: async (): Promise<SetterReportSettersPlus> => SetterReportSettersPlusSchema.parse(await call('GET', `/gyms/${slug}/reports/setters?from=${from}&to=${to}`)),
+    enabled,
+    retry: false,
+  });
+
+/** A CSV download's address: a plain link, since the file comes back as an attachment, not JSON. */
+export const csvHref = (slug: string, file: string, params: Record<string, string | undefined> = {}): string => {
+  const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1]));
+  const s = q.toString();
+  return `/api/setter/gyms/${encodeURIComponent(slug)}/export/${file}${s ? `?${s}` : ''}`;
+};
