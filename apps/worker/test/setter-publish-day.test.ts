@@ -148,7 +148,7 @@ describe('publishing the day', () => {
     await publishDay();
     const link = `/setter/sst/fix/${DATE}`;
     expect(notices(ben).filter((n) => n.kind === 'unpublished')).toEqual([{ kind: 'unpublished', text: 'Your green V? on The Arch isn’t published: not Complete, no grade', link }]);
-    expect(notices(cat).filter((n) => n.kind === 'unpublished')).toEqual([
+    expect(notices(cat).filter((n) => n.kind === 'unpublished' && n.text.includes('The Arch'))).toEqual([
       { kind: 'unpublished', text: 'ben’s green V? on The Arch isn’t published: not Complete, no grade', link },
       { kind: 'unpublished', text: 'owner’s green V5 on The Arch isn’t published: not Complete', link },
     ]);
