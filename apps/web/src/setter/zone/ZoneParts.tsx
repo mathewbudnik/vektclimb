@@ -114,9 +114,9 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
           {p.dir === 'asc' ? 'Asc' : 'Desc'}
         </button>
       </div>
-      <label className={`${cell} cursor-pointer`}>
+      <label className={`${cell} relative cursor-pointer`}>
         <span>Hide Completed</span>
-        <input type="checkbox" role="switch" className="peer sr-only" checked={p.hide} onChange={(e) => p.onHide(e.target.checked)} />
+        <input type="checkbox" role="switch" aria-label="Hide Completed" className="peer sr-only" checked={p.hide} onChange={(e) => p.onHide(e.target.checked)} />
         <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-hair-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-bg after:shadow after:transition-transform peer-checked:bg-indigo peer-checked:after:translate-x-4 peer-focus-visible:outline peer-focus-visible:outline-2" />
       </label>
       <p className={`${cell} text-fg-muted`} role="status">
