@@ -146,7 +146,7 @@ function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: b
             </span>
           </span>
           <span className={`shrink-0 text-right text-[15px] ${TONE[label.tone]}`}>{label.text}</span>
-          <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} where="due" />
+          <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="due" />
         </Link>
         {w.pendingDate != null && (
           <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(w.pendingDate) }} className="inline-flex min-h-11 items-center self-start" aria-label={`Board for ${day(w.pendingDate)}`}>
