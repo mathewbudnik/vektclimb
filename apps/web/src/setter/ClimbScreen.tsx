@@ -149,7 +149,7 @@ export function ClimbScreen() {
           status={{ value: edit.status, name: STATUS_NAMES[edit.status] ?? `Status ${edit.status}` }}
           statusChoices={c.stripped ? undefined : statusChoices(c.status)}
           onStatus={(n) => set('status', n)}
-          menu={[{ label: 'Load the latest version', onClick: () => void reload() }]}
+          menu={[{ label: 'Load the latest version', disabled: dirty, onClick: () => void reload() }]}
           onClose={() => void navigate({ to: wallTo })}
         />
         <ClimbRows

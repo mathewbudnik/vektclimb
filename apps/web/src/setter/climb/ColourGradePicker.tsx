@@ -1,5 +1,5 @@
 // Plastic's "Select colour & grade": a row of colour circles (UD, undecided, first) and a row of grades (V? first), each
-// one tap. Used by the add-a-climb dialog and by the climb sheet's colour + grade row.
+// one tap. On a phone each row scrolls sideways; on a laptop they wrap, so nothing sits out of reach of a mouse. Used by the add-a-climb dialog and by the climb sheet's colour + grade row.
 import type { SetterColor, WallKind } from '@vekt/shared';
 import { gradeLabel, gradesFor } from '../grades';
 import { inkOn } from '../Swatch';
@@ -26,7 +26,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
   const grades: (number | null)[] = [null, ...gradesFor(kind)];
   return (
     <fieldset className="flex min-w-0 flex-col gap-3" disabled={disabled}>
-      <div role="group" aria-label="Colour" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1.5 [scrollbar-width:none]">
+      <div role="group" aria-label="Colour" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
         <button
           type="button"
           aria-pressed={colorId === null}
@@ -51,7 +51,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
           </button>
         ))}
       </div>
-      <div role="group" aria-label="Grade" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      <div role="group" aria-label="Grade" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
         {grades.map((n) => (
           <button
             key={n ?? 'none'}
