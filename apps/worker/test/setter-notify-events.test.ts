@@ -187,10 +187,24 @@ describe('the inbox and push', () => {
     const list = await (await f.call('GET', `${API}/gyms/sst/notices`, undefined, ben.cookie)).json();
     expect(list.unread).toBe(2);
     expect(list.notices.map((n: { kind: string }) => n.kind)).toEqual(['task', 'assigned']);
-    expect(await (await f.call('GET', `${API}/gyms/sst/notices/unread`, undefined, ben.cookie)).json()).toEqual({ unread: 2 });
+    expect((await day(ben)).unread).toBe(2);
+    expect((await (await f.call('GET', `${API}/gyms/sst/due`, undefined, ben.cookie)).json()).unread).toBe(2);
     expect(await (await f.call('POST', `${API}/gyms/sst/notices/read`, { ids: [list.notices[0].id] }, ben.cookie)).json()).toEqual({ unread: 1 });
     expect(await (await f.call('POST', `${API}/gyms/sst/notices/read`, {}, ben.cookie)).json()).toEqual({ unread: 0 });
-    expect((await f.call('GET', `${API}/gyms/sst/notices/unread`, undefined, ana.cookie)).status).toBe(200);
+    expect((await day(ana)).unread).toBe(0);
+  });
+
+  it('a new notice moves the day rev (no 204), and a plan saved with that rev is not stale', async () => {
+    const before = await day(ben);
+    expect((await f.call('GET', `${API}/gyms/sst/day/${DATE}?rev=${encodeURIComponent(before.rev)}`, undefined, ben.cookie)).status).toBe(204);
+    await f.call('POST', `${API}/gyms/sst/tasks`, { kind: 'wash', title: 'Jugs', assignee: ben.staffId }, boss.cookie);
+    const res = await f.call('GET', `${API}/gyms/sst/day/${DATE}?rev=${encodeURIComponent(before.rev)}`, undefined, ben.cookie);
+    expect(res.status).toBe(200);
+    const after = await res.json();
+    expect(after.unread).toBe(before.unread + 1);
+    const boss1 = await day(boss);
+    const walls = [{ wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 2, '5': 3 } }] }];
+    expect((await f.call('PUT', `${API}/gyms/sst/day/${DATE}`, { rev: boss1.rev, walls }, boss.cookie)).status).toBe(200);
   });
 
   it('a push that fails never fails the request, and a kind switched off is not sent', async () => {

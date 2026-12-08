@@ -11,7 +11,7 @@ export const badgeText = (n: number) => (n > 9 ? '9+' : String(n));
 export function Bell({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
-  const unread = useUnread(slug).data ?? 0;
+  const unread = useUnread(slug);
   // A new notice means something changed that this screen may show (a task given to you, a stretch): read it again.
   const was = useRef(unread);
   useEffect(() => {

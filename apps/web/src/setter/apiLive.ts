@@ -1,6 +1,6 @@
 // Track B's calls: the setter inbox and setter push. Kept apart from api.ts, which tracks don't edit.
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
 import { SetterNoticesSchema, SetterPushSettingsSchema, UnreadSchema, type NoticeKind, type SetterNotices, type SetterPushSettings } from '@vekt/shared';
 import { call } from './api';
 
@@ -10,41 +10,31 @@ export const LIVE_KEYS = {
   push: ['setter', 'live', 'push'] as const,
 };
 
-/** Reads that are the bell's own: their answers don't mean anything new happened. */
-const isOwn = (key: readonly unknown[]) => key[0] === 'setter' && key[1] === 'live';
-
 /**
- * The unread count. It rides on the reads the app already makes: it is read again when the window gets focus, and
- * when any other setter read (the board's 4-second poll, the tasks list, the wall) comes back with something new.
- * A read that comes back unchanged keeps its old data object, so it costs nothing. Screens that read nothing on their
- * own (Tasks, Calendar) would never see a new notice, so the count is also re-read every 30 s while the tab is visible.
+ * The bell's count: the newest unread count any read of this gym brought back. It rides on the reads the app already
+ * makes: the day (polled every 4 s on the board; a new notice moves its rev), due (read on every screen, again on focus),
+ * the inbox list, and a mark-read (kept under LIVE_KEYS.unread). No read of its own.
  */
-export function useUnread(slug: string) {
+export function latestUnread(qc: QueryClient, slug: string): number {
+  let at = -1;
+  let n = 0;
+  for (const q of qc.getQueryCache().findAll({ predicate: (q) => q.queryKey[0] === 'setter' && q.queryKey.includes(slug) })) {
+    const d = q.state.data as unknown;
+    const count = typeof d === 'number' ? d : (d as { unread?: unknown } | undefined)?.unread;
+    if (typeof count === 'number' && q.state.dataUpdatedAt > at) {
+      at = q.state.dataUpdatedAt;
+      n = count;
+    }
+  }
+  return n;
+}
+
+export function useUnread(slug: string): number {
   const qc = useQueryClient();
-  const query = useQuery({
-    queryKey: LIVE_KEYS.unread(slug),
-    queryFn: async () => UnreadSchema.parse(await call('GET', `/gyms/${slug}/notices/unread`)).unread,
-    enabled: slug !== '',
-    retry: false,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
-  });
-  useEffect(() => {
-    if (!slug) return;
-    const seen = new WeakMap<object, unknown>();
-    let last = 0;
-    return qc.getQueryCache().subscribe((event) => {
-      if (event.type !== 'updated' || event.action.type !== 'success') return;
-      const { queryKey, state } = event.query;
-      if (queryKey[0] !== 'setter' || isOwn(queryKey)) return;
-      if (seen.get(event.query) === state.data) return; // a 204 or an unchanged answer
-      seen.set(event.query, state.data);
-      if (Date.now() - last < 2000) return;
-      last = Date.now();
-      void qc.invalidateQueries({ queryKey: LIVE_KEYS.unread(slug) });
-    });
-  }, [qc, slug]);
-  return query;
+  return useSyncExternalStore(
+    (cb) => qc.getQueryCache().subscribe(cb),
+    () => latestUnread(qc, slug),
+  );
 }
 
 export const useNotices = (slug: string, enabled: boolean) =>

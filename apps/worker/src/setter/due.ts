@@ -7,6 +7,7 @@ import { localDay } from './assignment';
 import { daysBetween } from './days';
 import { readTargets } from './targets';
 import { wallOf } from './wall';
+import { unreadOf } from './notices';
 import { toWallRope, type WallRope, type WallRopeRow } from './ropes';
 
 export const dueRoutes = new Hono<{ Bindings: Env }>();
@@ -90,7 +91,7 @@ export async function wallsWithRotation(db: D1Database, gymId: string): Promise<
 dueRoutes.get('/gyms/:slug/due', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const gym = await gymOf(c, c.req.param('slug'));
-  await requireStaff(c, gym.id);
+  const me = await requireStaff(c, gym.id);
   const db = c.env.DB;
   const results = await wallsWithRotation(db, gym.id);
   const today = localDay(Date.now(), gym.timezone);
@@ -124,6 +125,7 @@ dueRoutes.get('/gyms/:slug/due', async (c) => {
     over: walls.filter((w) => w.daysLeft != null && w.daysLeft < 0).length,
     day: await settingDay(db, gym.id, gym.timezone, today),
     walls: ordered,
+    unread: await unreadOf(db, me.staffId), // the setter bell's count
   };
   return c.json(payload);
 });

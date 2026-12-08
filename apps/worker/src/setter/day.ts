@@ -11,6 +11,7 @@ import { ageOf, gymStaleWeeks, gymWallSettingsAndRopes } from './due';
 import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
 import { gymRopeTurnover, ropeChecks, rotationOf } from './ropes';
 import { listStaff } from './staff';
+import { unreadOf } from './notices';
 import { shortDay } from './claims';
 import { afterResponse, boardLink, holderDrafts, noticeInserts, pushNotices, type NoticeDraft } from './notify';
 import { gymTargets, stampOf } from './targets';
@@ -178,13 +179,23 @@ export function daySlots(day: SetterDay): CheckSlot[] {
   });
 }
 
+/**
+ * The day as the caller reads it: their unread notice count rides on it (the setter bell), and in its rev too, so a new
+ * notice isn't answered with a 204. A plan save compares revs without it: a notice changes nothing on the plan.
+ */
+async function withUnread(db: D1Database, day: SetterDay, staffId: string): Promise<SetterDay> {
+  const unread = await unreadOf(db, staffId);
+  return { ...day, rev: `${day.rev}~u${unread}`, unread };
+}
+const planRev = (rev: string) => rev.replace(/~u\d+$/, '');
+
 dayRoutes.get('/gyms/:slug/day/:date', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const gym = await gymOf(c, c.req.param('slug'));
   const me = await requireStaff(c, gym.id);
   const date = c.req.param('date');
   if (!isDay(date)) return fail(c, 400, 'invalid');
-  const day = await loadDay(c.env.DB, gym, date, me.staffId);
+  const day = await withUnread(c.env.DB, await loadDay(c.env.DB, gym, date, me.staffId), me.staffId);
   if (c.req.query('rev') === day.rev) return c.body(null, 204);
   return c.json(day);
 });
@@ -212,7 +223,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   const wallById = new Map(gymWalls.map((w) => [w.id, w]));
   if (plan.walls.some((w) => !wallById.has(w.wallId))) return fail(c, 404, 'wall_not_found');
   // A plan made from an older read of the day would undo what happened since: refuse it whole.
-  if (plan.rev !== undefined && plan.rev !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
+  if (plan.rev !== undefined && planRev(plan.rev) !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
 
   const { results: pending } = await db
     .prepare("SELECT id, wall_id, set_date FROM setter_sets WHERE gym_id = ? AND status = 'pending'")
@@ -346,5 +357,5 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       throw e;
     }
   }
-  return c.json(await loadDay(db, gym, date, me.staffId));
+  return c.json(await withUnread(db, await loadDay(db, gym, date, me.staffId), me.staffId));
 });

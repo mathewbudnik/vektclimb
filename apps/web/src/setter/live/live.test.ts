@@ -16,6 +16,8 @@ const { ago } = await import('./NoticesSheet');
 const { deviceLine } = await import('./PushSettings');
 const { waitingLine } = await import('./OfflineBar');
 const { keeps, NO_FILTER } = await import('../board/filter');
+const { latestUnread, LIVE_KEYS } = await import('../apiLive');
+const { QueryClient } = await import('@tanstack/react-query');
 
 const store = memoryStore();
 const done = (climbId: string, version: number, status = 5) => ({
@@ -146,6 +148,17 @@ describe('small helpers', () => {
     expect(waitingLine(1, true)).toBe('Sending 1 saved change…');
     expect(deviceLine('install-needed', false)).toMatch(/Home Screen/);
     expect(deviceLine('ready', true)).toBe('Push is on for this device.');
+  });
+
+  it('the bell takes the newest count any read of this gym brought back', () => {
+    const qc = new QueryClient();
+    expect(latestUnread(qc, 'sst')).toBe(0);
+    qc.setQueryData(['setter', 'due', 'sst'], { unread: 2 }, { updatedAt: 1000 });
+    qc.setQueryData(['setter', 'day', 'sst', '2026-12-07'], { unread: 3 }, { updatedAt: 2000 });
+    qc.setQueryData(['setter', 'due', 'mem'], { unread: 9 }, { updatedAt: 3000 }); // another gym
+    expect(latestUnread(qc, 'sst')).toBe(3);
+    qc.setQueryData(LIVE_KEYS.unread('sst'), 0, { updatedAt: 4000 }); // marked all read
+    expect(latestUnread(qc, 'sst')).toBe(0);
   });
 
   it('the board filter keeps a setter’s climbs, the pool, and a colour', () => {

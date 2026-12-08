@@ -27,13 +27,6 @@ noticeRoutes.get('/gyms/:slug/notices', async (c) => {
   return c.json({ notices, unread: await unreadOf(c.env.DB, me.staffId) });
 });
 
-noticeRoutes.get('/gyms/:slug/notices/unread', async (c) => {
-  c.header('Cache-Control', 'private, no-store');
-  const gym = await gymOf(c, c.req.param('slug'));
-  const me = await requireStaff(c, gym.id);
-  return c.json({ unread: await unreadOf(c.env.DB, me.staffId) });
-});
-
 noticeRoutes.post('/gyms/:slug/notices/read', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   const me = await requireStaff(c, gym.id);

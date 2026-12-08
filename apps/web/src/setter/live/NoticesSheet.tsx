@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { pill } from '../../design/pill';
-import { LIVE_KEYS, markRead, useNotices } from '../apiLive';
+import { LIVE_KEYS, latestUnread, markRead, useNotices } from '../apiLive';
 import { Sheet } from '../Sheet';
 import { PushSettings } from './PushSettings';
 
@@ -26,7 +26,7 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
     void qc.invalidateQueries({ queryKey: LIVE_KEYS.notices(slug) });
   };
   const open = async (id: string, link: string, read: boolean) => {
-    if (!read) settle(await markRead(slug, [id]).catch(() => qc.getQueryData<number>(LIVE_KEYS.unread(slug)) ?? 0));
+    if (!read) settle(await markRead(slug, [id]).catch(() => latestUnread(qc, slug)));
     onClose();
     await navigate({ href: link });
     void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'setter' && q.queryKey[1] !== 'live' }); // the same screen may already be open

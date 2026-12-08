@@ -21,7 +21,7 @@
 4. Climb editor: polls its climb every 10 s while visible and nothing is dirty; when the version moved and something is dirty, "Someone else changed this climb" with Load theirs / Keep editing.
 5. Board: tapping your own chip opens the entry sheet directly, with Move left / Move right / Release inside it (style is already the chips there): tap chip, tap the wall, Done. Filters by setter and by colour (a context read by `SlotChip`, so the rope anchor board gets it without editing `ropes/`). Claiming on a day you're marked off asks first.
 6. Assignment, tasks and calendar already refetch on focus (React Query's default, no `refetchOnWindowFocus: false` anywhere). No test pins it.
-7. The bell's count is its own small read: on focus, when any other setter read comes back changed, and every 30 s while the tab is visible (Tasks and Calendar read nothing on their own, so without it the bell never moved there). When the count rises, the screen's setter reads are read again.
+7. The bell's count rides on the day and due payloads (`unread`, optional in the shared schemas, agreed with the coordinating session), the inbox list and mark-read; it shows the newest of those. The day's rev carries the count (`~uN`), so a new notice ends the board's 204s; `PUT /day` compares plan revs without it. No read of its own and no extra polling. When the count rises, the screen's setter reads are read again.
 8. The board keeps your own climbs (from its day read) and their walls for 12 h, and the entry sheet uses that copy when the read is paused for lack of a connection, so Done can be kept on the phone for a climb you never opened while online.
 
 ## Checks
@@ -32,7 +32,8 @@ Worker tests per event (who is and isn't told, one batch, push failure never fai
 
 All at 390 x 844 dark unless named. Screenshots in `docs/screenshots/setter-r3/live/`.
 
-- 01: Jo gives Sam a task; the bell on Sam's idle Tasks screen goes 1 to 2 within 30 s.
+- 01: (earlier build, with the bell's own 30 s read, since removed) the bell on an idle Tasks screen rising. Now an idle Tasks or Calendar screen shows a new notice on focus or the next screen change.
+- 17: Jo gives Sam a task while Sam is on the board: the next day poll returns 200 (rev `~u0` to `~u1`) and the bell shows 1 within 6 s; Mark all read holds 0 through later polls.
 - 02: the inbox, newest first, unread dots, Push settings and Mark all read.
 - 03: tapping the warning opens the board at Geo 20 (`#wall-sst-w4508`); unread drops by one.
 - 04: setter filter (Jo): "1 of 6 climbs shown · Clear", the rest dimmed.
