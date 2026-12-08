@@ -8,7 +8,7 @@ import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSet
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
 import { CountGrid } from './CountGrid';
-import { dueLabel, type DueTone } from './due';
+import { ageLabel, type AgeTone } from './due';
 import { nClimbs } from './grades';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -17,7 +17,7 @@ import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
 
 const input = 'min-h-11 rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-const TONE: Record<DueTone, string> = { over: 'font-semibold text-ink-vermilion-text', soon: 'font-semibold', ok: 'text-fg-muted', none: 'text-fg-muted' };
+const TONE: Record<AgeTone, string> = { strong: 'font-semibold', muted: 'text-fg-muted' };
 
 type DayWall = SetterDay['walls'][number];
 
@@ -127,7 +127,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
               if (!w) return null;
               const live = w.set?.status === 'current';
               const d = dueOf.get(id);
-              const label = live ? { text: 'Live today', tone: 'none' as DueTone } : d ? dueLabel(d) : null;
+              const label = live ? { text: 'Live today', tone: 'muted' as AgeTone } : d ? ageLabel(d) : null;
               return (
                 <li key={id}>
                   <label className={`flex min-h-12 items-center gap-3 py-2 ${live ? '' : 'cursor-pointer'}`}>
@@ -233,7 +233,7 @@ export function PlanScreen() {
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the What’s due page.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
   if (due.data && day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   if (!due.data || !day.data) return <SetterShell gym={shell} title={title}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
   return (

@@ -1,17 +1,11 @@
-// Wording for the what's-due list. The tone follows the set's age (ageTone): the age chip beside the label
-// carries the colour, the label only steps up from muted (fresh) to bold (orange) to red (past the rotation).
-import { ageTone, type SetterDue } from '@vekt/shared';
+// How a wall's age reads on the home list and the plan: plain facts, never a deadline. The colour lives in the
+// age dot beside it (ageTone); the words only step from muted (fresh) to bold (orange or red).
+import { ageTone, ageWords, type SetterDue } from '@vekt/shared';
 
-export type DueTone = 'over' | 'soon' | 'ok' | 'none';
+export type AgeTone = 'strong' | 'muted';
 
-const BY_AGE = { none: 'ok', orange: 'soon', red: 'over' } as const;
-
-export function dueLabel(w: SetterDue['walls'][number]): { text: string; tone: DueTone } {
-  if (w.setDate == null) return { text: 'Nothing up', tone: 'none' };
-  if (w.rotationWeeks === 0 || w.daysLeft == null) return { text: 'No rotation', tone: 'none' };
-  const tone = BY_AGE[ageTone(w.ageDays, w.rotationWeeks, w.limitWeeks)];
-  const n = Math.abs(w.daysLeft);
-  if (w.daysLeft < 0) return { text: `${n} ${n === 1 ? 'day' : 'days'} over`, tone };
-  if (w.daysLeft === 0) return { text: 'Due today', tone };
-  return { text: `${n} ${n === 1 ? 'day' : 'days'} left`, tone };
+export function ageLabel(w: SetterDue['walls'][number]): { text: string; tone: AgeTone } {
+  if (w.setDate == null || w.ageDays == null) return { text: 'Nothing up', tone: 'muted' };
+  if (!(w.rotationWeeks > 0)) return { text: `${ageWords(w.ageDays)}, no rotation`, tone: 'muted' };
+  return { text: ageWords(w.ageDays), tone: ageTone(w.ageDays, w.rotationWeeks, w.limitWeeks) === 'none' ? 'muted' : 'strong' };
 }

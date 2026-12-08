@@ -37,7 +37,7 @@ describe('AgeChip on other screens', () => {
 describe('AgeChip for slow walls and ropes', () => {
   const at = (ageDays: number, rotationWeeks: number, limitWeeks: number | undefined, where: 'due' | 'wall') =>
     renderToStaticMarkup(<AgeChip ageDays={ageDays} rotationWeeks={rotationWeeks} limitWeeks={limitWeeks} where={where} />);
-  it('a slow wall shows its age in grey words on the wall screen, nothing on What’s due', () => {
+  it('a slow wall shows its age in grey words on the wall screen, nothing on Home', () => {
     const out = at(300, 0, undefined, 'wall');
     expect(out).toContain('data-age="slow"');
     expect(out).toContain('42 weeks up');

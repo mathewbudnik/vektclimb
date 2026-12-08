@@ -1,11 +1,11 @@
-// /setter/$gym: what's due. Every wall ordered by how far past its own rotation it is, with today's setting day on top.
+// /setter/$gym: home. Today's setting day on top, then every wall with how long its set has been up, oldest against its rotation first.
 // Admins set each wall's rotation and stretch size from the row.
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterDue } from '@vekt/shared';
 import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym, useTasks } from './api';
-import { dayOfMs, daysLate } from './calendar';
-import { dueLabel, type DueTone } from './due';
+import { dayOfMs } from './calendar';
+import { ageLabel, type AgeTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { AgeChip } from './age/AgeChip';
@@ -43,12 +43,7 @@ function Adopt({ slug, name }: { slug: string; name: string }) {
 
 type DueWall = SetterDue['walls'][number];
 
-const TONE: Record<DueTone, string> = {
-  over: 'font-semibold text-ink-vermilion-text',
-  soon: 'font-semibold text-fg',
-  ok: 'text-fg-muted',
-  none: 'text-fg-muted',
-};
+const TONE: Record<AgeTone, string> = { strong: 'font-semibold text-fg', muted: 'text-fg-muted' };
 
 const field = 'min-h-11 w-full rounded-lg border border-hair bg-bg px-3 text-[15px] tabular-nums';
 
@@ -121,21 +116,20 @@ function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue
   );
 }
 
-function TasksLine({ slug, today }: { slug: string; today: string }) {
+function TasksLine({ slug }: { slug: string }) {
   const tasks = useTasks(slug, true);
   if (!tasks.data || tasks.data.tasks.length === 0) return null;
   const open = tasks.data.tasks.length;
-  const late = tasks.data.tasks.filter((t) => daysLate(t.dueDay, today) > 0).length;
   return (
     <Link to="/setter/$gym/tasks" params={{ gym: slug }} className="mx-4 mt-3 flex min-h-11 items-center justify-between rounded-xl border border-hair px-4 text-[15px] lg:mx-8">
       <span className="font-semibold">{open} open {open === 1 ? 'task' : 'tasks'}</span>
-      <span className={late > 0 ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}>{late} overdue</span>
+      <span aria-hidden="true" className="text-fg-muted">›</span>
     </Link>
   );
 }
 
 function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: boolean; onEdit: () => void }) {
-  const label = dueLabel(w);
+  const label = ageLabel(w);
   return (
     <li className="flex items-center border-b border-hair pr-4 lg:pr-8">
       <div className="flex min-w-0 flex-1 flex-col py-2 pl-4 lg:pl-8">
@@ -143,7 +137,7 @@ function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: b
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[15px] font-semibold">{wallLabel(slug, w.name)}</span>
             <span className="text-[13px] text-fg-muted">
-              {w.setDate != null && `Set ${day(w.setDate)} · ${w.ageDays} ${w.ageDays === 1 ? 'day' : 'days'} up · `}{w.climbs} {w.climbs === 1 ? 'climb' : 'climbs'}
+              {w.setDate != null && `Set ${day(w.setDate)} · `}{w.climbs} {w.climbs === 1 ? 'climb' : 'climbs'}
             </span>
           </span>
           <span className={`shrink-0 text-right text-[15px] ${TONE[label.tone]}`}>{label.text}</span>
@@ -169,14 +163,13 @@ export function GymScreen() {
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
   const [editing, setEditing] = useState<DueWall | null>(null);
-  const title = 'What’s due';
+  const title = 'Home';
   if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (gym.isError || !gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  const over = due.data?.over ?? 0;
   return (
-    <SetterShell gym={shell} title={title} action={due.data && <span className={`text-[15px] ${over > 0 ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{over} {over === 1 ? 'wall' : 'walls'} over</span>}>
+    <SetterShell gym={shell} title={title}>
       {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
       {due.isPending && <Note>Loading…</Note>}
       {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
@@ -189,7 +182,7 @@ export function GymScreen() {
       )}
       {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
       {due.data?.day && <FixListLink slug={g.slug} date={due.data.day.date} />}
-      {due.data && <TasksLine slug={g.slug} today={due.data.today} />}
+      {due.data && <TasksLine slug={g.slug} />}
       {due.data && (
         <ul className="mt-2">
           {due.data.walls.map((w) => (

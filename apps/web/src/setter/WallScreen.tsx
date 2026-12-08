@@ -85,7 +85,7 @@ export function WallScreen() {
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
   const wall = useSetterWall(wallId, set, { poll: entry === null && !tagging && !selecting && !bulk.open && !editingSet && statusFor === null });
 
-  const back = { to: `/setter/${slug}`, label: 'What’s due' };
+  const back = { to: `/setter/${slug}`, label: 'Home' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
   if (gym.isError || wall.isError || !gym.data || !wall.data) return <SetterShell title="Wall" back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
 
