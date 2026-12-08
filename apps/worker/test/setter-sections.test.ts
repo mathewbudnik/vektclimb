@@ -160,6 +160,21 @@ describe('a plan that changes after stretches were claimed', () => {
     expect(new Set(held.map((h) => pin(h.id)!.join())).size).toBe(held.length);
   });
 
+  it('a re-placed spot moves the day and wall revs, so phones polling pick it up, but not the climb\'s version', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana);
+    await plan(7);
+    const rev = async () => [(await (await f.call('GET', `${API}/gyms/sst/day/${DATE}`, undefined, ownerCookie)).json()).rev, (await (await f.call('GET', `${API}/walls/w1?set=${setId}`, undefined, ownerCookie)).json()).rev];
+    const before = await rev();
+    const version = (await climbOf(slots[0]!)).version;
+    await claim(1, ben); // nothing of ana's is touched, but her climb's spot is worked out again for two stretches
+    expect(pin(slots[0]!)).toEqual(placeInSections(LINE, 2, 4, 0, 0));
+    expect((await climbOf(slots[0]!)).version).toBe(version);
+    const after = await rev();
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
+  });
+
   it('a stretch still held past the end keeps its own piece until it is released', async () => {
     await claim(0, ana);
     await claim(2, ben);
@@ -177,12 +192,17 @@ describe('a plan that changes after stretches were claimed', () => {
 });
 
 describe('the sections and the publish spread agree', () => {
-  it('a full wall\'s section spots are the even spread publishing used before', () => {
-    const lines: Pt[][] = [LINE, [[12, 40], [55.5, 38], [80, 61.3], [131, 60], [150.2, 22]], [[0, 0], [100, 0], [100, 2], [0, 2], [0, 0.5]]];
+  const places = (line: Pt[]) => Array.from({ length: 12 }, (_, i) => placeInSections(line, 3, 4, Math.floor(i / 4), i % 4));
+  it('on an open line, a full wall\'s section spots are the even spread publishing used before', () => {
+    const lines: Pt[][] = [LINE, [[12, 40], [55.5, 38], [80, 61.3], [131, 60], [150.2, 22]]];
     for (const line of lines) {
-      const all = Array.from({ length: 12 }, (_, i) => placeInSections(line, 3, 4, Math.floor(i / 4), i % 4));
-      expect(all).toEqual(spread(line, 12));
-      expect(all.every((p, i) => isSectionSpot(line, 4, Math.floor(i / 4), i % 4, p))).toBe(true);
+      expect(places(line)).toEqual(spread(line, 12));
+      expect(places(line).every((p, i) => isSectionSpot(line, 4, Math.floor(i / 4), i % 4, p))).toBe(true);
     }
+  });
+  it('on a wall outline, each is that spread point stepped out in front of the face', () => {
+    const outline: Pt[] = [[0, 0], [100, 0], [100, 2], [0, 2], [0, 0.5]];
+    const even = spread(outline, 12);
+    for (const [i, p] of places(outline).entries()) expect(Math.hypot(p[0] - even[i]![0], p[1] - even[i]![1])).toBeCloseTo(5, 0);
   });
 });

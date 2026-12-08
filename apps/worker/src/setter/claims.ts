@@ -108,7 +108,8 @@ async function sectionsFor(db: D1Database, setId: string, wallId: string): Promi
  * Gives every climb held in a stretch of this set its spot: the middle of its place in its section. A climb with no spot
  * gets one; a spot the app worked out under another stretch count (the plan changed since) is worked out again; a spot a
  * setter tapped is left where it is. Run after each claim, take, move and release, and safe to run at any time: track P
- * or a plan save may call it before reading spots. Versions don't move, so nobody's open sheet is refused over it.
+ * or a plan save may call it before reading spots. Versions don't move, so nobody's open sheet is refused over it; the
+ * write time does, so the day and wall reads (whose rev carries the newest write) hand the new spots to everyone polling.
  */
 export async function placeHeld(db: D1Database, setId: string, wallId: string): Promise<void> {
   const s = await sectionsFor(db, setId, wallId);
@@ -117,6 +118,7 @@ export async function placeHeld(db: D1Database, setId: string, wallId: string): 
     .prepare('SELECT id, stretch, pos, pin_x, pin_y FROM setter_climbs WHERE set_id = ? AND stretch IS NOT NULL AND pos >= 0 AND deleted_at IS NULL AND stripped_at IS NULL')
     .bind(setId)
     .all<{ id: string; stretch: number; pos: number; pin_x: number | null; pin_y: number | null }>();
+  const at = Date.now();
   const writes = results.flatMap((c) => {
     const want = s.spot(c.stretch, c.pos);
     const has = c.pin_x != null && c.pin_y != null;
@@ -125,8 +127,11 @@ export async function placeHeld(db: D1Database, setId: string, wallId: string): 
     // only while the climb is still at this place with the spot that was read
     return [
       db
-        .prepare(`UPDATE setter_climbs SET pin_x = ?, pin_y = ? WHERE id = ? AND stretch = ? AND pos = ? AND pin_x IS ? AND pin_y IS ? AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')`)
-        .bind(want[0], want[1], c.id, c.stretch, c.pos, c.pin_x, c.pin_y, setId),
+        .prepare(
+          `UPDATE setter_climbs SET pin_x = ?, pin_y = ?, updated_at = max(updated_at + 1, ?)
+           WHERE id = ? AND stretch = ? AND pos = ? AND pin_x IS ? AND pin_y IS ? AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')`,
+        )
+        .bind(want[0], want[1], at, c.id, c.stretch, c.pos, c.pin_x, c.pin_y, setId),
     ];
   });
   if (writes.length) await db.batch(writes);
