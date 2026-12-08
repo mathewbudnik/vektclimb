@@ -70,7 +70,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 11mm;
+  min-height: 13mm;
   border: 0.3mm solid #000;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -79,8 +79,8 @@
   background: #fff;
   color: #000;
   border: 0.3mm solid #000;
-  padding: 0.6mm 2.5mm;
-  font-size: 11pt;
+  padding: 0.8mm 3mm;
+  font-size: 13pt;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -116,14 +116,19 @@
 }
 .vt-tag--small .vt-grade { font-size: 28pt; }
 .vt-tag--small .vt-qr { width: 18mm; height: 18mm; }
-.vt-tag--small .vt-band { min-height: 8mm; }
-.vt-tag--small .vt-band-name { font-size: 9pt; }
+.vt-tag--small .vt-band { min-height: 9mm; }
+.vt-tag--small .vt-band-name { font-size: 10pt; padding: 0.4mm 2mm; }
 .vt-tag--small .vt-wall { font-size: 7.5pt; }
 
 .vt-tag .vt-wall { grid-area: wall; }
 .vt-tag .vt-main { grid-area: grade; display: flex; flex-direction: column; gap: 1.5mm; min-width: 0; }
 .vt-tag .vt-qr { grid-area: qr; }
 .vt-tag .vt-band { grid-area: band; }
+
+/* On screen a sheet shows its paper edge; printed, it is the paper. */
+@media screen {
+  .vt-sheet { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.12); }
+}
 
 /* Only the print copy prints; on screen it is not shown. */
 .vt-print { display: none; }

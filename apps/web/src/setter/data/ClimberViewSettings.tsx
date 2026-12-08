@@ -15,9 +15,9 @@ const modeOf = (days: number): Mode => (days === HIDE_GRADES_ALWAYS ? 'always' :
 
 /** The sentence under the setting, saying what climbers will see. */
 export function hideGradesLine(days: number): string {
-  if (days === HIDE_GRADES_ALWAYS) return 'Climbers never see grades on the map. Every climb shows V?.';
+  if (days === HIDE_GRADES_ALWAYS) return 'Climbers never see grades on the map. Every climb is listed as ungraded.';
   if (days <= 0) return 'Climbers see every grade as soon as a set is up.';
-  return `A new set shows V? on the climber map for its first ${days === 1 ? 'day' : `${days} days`}, then its grades from day ${days + 1}.`;
+  return `On the climber map, a new set's climbs are listed as ungraded for its first ${days === 1 ? 'day' : `${days} days`}, then its grades from day ${days + 1}.`;
 }
 
 function Form({ slug, start }: { slug: string; start: ClimberView }) {

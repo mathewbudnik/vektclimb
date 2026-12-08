@@ -4,7 +4,7 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_TAG_SETTINGS, TAG_FIELDS_OPTIONAL, TAG_LAYOUTS, TAG_PAPERS, type SetterSet, type TagSettings } from '@vekt/shared';
 import { useSetterGym, useSetterWall, wallLabel } from '../api';
@@ -119,18 +119,18 @@ function PrintCopy({ tags, settings }: { tags: TagContent[]; settings: TagSettin
   );
 }
 
+/** How far to zoom the on-screen sheets so a page fits the column; measured once the preview is on the page. */
 function usePreviewZoom(paperMm: number) {
-  const ref = useRef<HTMLDivElement>(null);
+  const [el, ref] = useState<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(0.5);
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const fit = () => setZoom(Math.min(1, el.clientWidth / (paperMm * PX_PER_MM)));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [paperMm]);
+  }, [el, paperMm]);
   return { ref, zoom };
 }
 

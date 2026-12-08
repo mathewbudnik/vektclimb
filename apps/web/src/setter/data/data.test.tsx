@@ -85,7 +85,7 @@ describe('wording and links', () => {
   });
   it('says what climbers see for each hide setting', () => {
     expect(hideGradesLine(0)).toBe('Climbers see every grade as soon as a set is up.');
-    expect(hideGradesLine(7)).toBe('A new set shows V? on the climber map for its first 7 days, then its grades from day 8.');
+    expect(hideGradesLine(7)).toBe('On the climber map, a new set\'s climbs are listed as ungraded for its first 7 days, then its grades from day 8.');
     expect(hideGradesLine(1)).toContain('first day, then its grades from day 2');
     expect(hideGradesLine(-1)).toContain('never see grades');
   });
