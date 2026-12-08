@@ -2,16 +2,17 @@
 // straight away; filling in more climbs; adding one climb; publishing a pending set.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution } from '@vekt/shared';
+import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution, type PublishProblem } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
 import { dropDeletedClimbMedia } from './media';
 import { noonOn } from './day';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
-import { addLiveClimb, publishSet } from './publish';
+import { addLiveClimb, problemsOf, publishSet } from './publish';
+import { wallRope } from './ropes';
 import { wallOf } from './wall';
 import { localDay } from './assignment';
-import { shortDay } from './claims';
+import { climbText, shortDay } from './claims';
 import { afterResponse, holderDrafts, noticeInserts, notifyNow, pushNotices, wallFacts, wallLink } from './notify';
 
 export const setRoutes = new Hono<{ Bindings: Env }>();
@@ -147,6 +148,21 @@ export const parseJson = (t: string): unknown => {
   }
 };
 
+/** The climbs a per-wall publish would put up that have no grade or no colour, each named ("purple V?"). */
+async function missingGradeOrColour(db: D1Database, set: SetRow, finishedOnly: boolean) {
+  const { results } = await db
+    .prepare(`SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL${finishedOnly ? ' AND status >= 5' : ''} ORDER BY created_at, id`)
+    .bind(set.id)
+    .all<ClimbRow>();
+  const rope = await wallRope(db, set.wall_id);
+  const out: { climbId: string; text: string; problems: PublishProblem[] }[] = [];
+  for (const row of results) {
+    const problems = problemsOf(row, rope, []).filter((p) => p === 'no_grade' || p === 'no_colour');
+    if (problems.length) out.push({ climbId: row.id, text: await climbText(db, row), problems });
+  }
+  return out;
+}
+
 setRoutes.post('/sets/:id/publish', async (c) => {
   const db = c.env.DB;
   const set = await setWithGym(db, c.req.param('id'));
@@ -178,6 +194,10 @@ setRoutes.post('/sets/:id/publish', async (c) => {
       return c.json({ error: 'not_yours', holders: people.map((p) => p.name) }, 403);
     }
   }
+  // Round 4: nothing goes on the map without a grade and a colour. (A climb with no spot is still spread along the wall
+  // here; publishing the day is the path that holds a spotless climb back.)
+  const notReady = await missingGradeOrColour(db, set, !!finishedOnly);
+  if (notReady.length) return c.json({ error: 'not_ready', climbs: notReady }, 409);
   const f = await wallFacts(db, set.gym_id, set.wall_id, me.staffId);
   const drafts = await holderDrafts(db, set.id, 'live', `${f.who} published ${f.wall}. It’s live on the map.`, wallLink(f.slug, set.wall_id));
   const { statements, ids } = noticeInserts(db, set.gym_id, me.staffId, drafts, { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'current')", args: [set.id] }, Date.now());
