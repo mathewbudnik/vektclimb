@@ -61,7 +61,8 @@ export const gameGrade = (grade: number | null, wall: WallRope | null): { label:
  * placed by creation), which is also their order along the line. With `finishedOnly`, only climbs at status 5 and up go
  * up, and the rest are deleted from the set in the same batch that makes it current, so a publish that fails deletes nothing.
  */
-export async function publishSet(env: Env, setId: string, at: number, opts: { finishedOnly?: boolean } = {}): Promise<void> {
+/** `extra` rides in the last batch, the one that makes the set current: track B's notices that the wall went live. */
+export async function publishSet(env: Env, setId: string, at: number, opts: { finishedOnly?: boolean; extra?: D1PreparedStatement[] } = {}): Promise<void> {
   const db = env.DB;
   const set = await db.prepare('SELECT id, wall_id, set_date FROM setter_sets WHERE id = ?').bind(setId).first<{ id: string; wall_id: string; set_date: number }>();
   if (!set) throw new Error(`unknown setter set ${setId}`);
@@ -121,6 +122,7 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
         )
         .bind(c.pin[0], c.pin[1], set.set_date, c.anchor, liveSetId, c.id, c.id),
     ),
+    ...(opts.extra ?? []),
   ]);
 }
 

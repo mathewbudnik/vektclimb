@@ -6,6 +6,24 @@ import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { localDay } from './assignment';
 import { DAY_MS, dayMs, dayRange, shiftDay } from './days';
 import { ageOf, wallsWithRotation } from './due';
+import { afterResponse, noticeInserts, pushNotices, tasksLink } from './notify';
+
+/** The write of a task, with a notice for its assignee (when someone else gave it) landing only if the task has them now. */
+async function writeTask(c: C, gym: GymRef, actor: string, write: D1PreparedStatement, id: string, assignee: string | null, title: string): Promise<void> {
+  const db = c.env.DB;
+  if (!assignee || assignee === actor) return void (await write.run());
+  const who = (await db.prepare('SELECT name FROM setter_staff WHERE id = ?').bind(actor).first<{ name: string }>())?.name ?? 'Someone';
+  const { statements, ids } = noticeInserts(
+    db,
+    gym.id,
+    actor,
+    [{ staffId: assignee, kind: 'task', text: `${who} gave you a task: ${title}`, link: tasksLink(gym.slug) }],
+    { sql: 'EXISTS (SELECT 1 FROM setter_tasks WHERE id = ? AND assignee = ?)', args: [id, assignee] },
+    Date.now(),
+  );
+  await db.batch([write, ...statements]);
+  afterResponse(c, pushNotices(c.env, ids));
+}
 
 export const taskRoutes = new Hono<{ Bindings: Env }>();
 
@@ -87,22 +105,23 @@ taskRoutes.post('/gyms/:slug/tasks', async (c) => {
   const t = await body(c, TaskBodySchema);
   await checkRefs(c, gym.id, t);
   const id = crypto.randomUUID();
-  await c.env.DB
+  const write = c.env.DB
     .prepare('INSERT INTO setter_tasks (id, gym_id, wall_id, kind, title, due_day, assignee, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, gym.id, t.wallId ?? null, t.kind, t.title, t.dueDay ?? null, t.assignee ?? null, me.staffId, Date.now())
-    .run();
+    .bind(id, gym.id, t.wallId ?? null, t.kind, t.title, t.dueDay ?? null, t.assignee ?? null, me.staffId, Date.now());
+  await writeTask(c, gym, me.staffId, write, id, t.assignee ?? null, t.title);
   return c.json(toTask(gym, (await loadTask(c, id)).row));
 });
 
 taskRoutes.put('/tasks/:id', async (c) => {
   const { gym, row } = await loadTask(c, c.req.param('id'));
-  await requireStaff(c, gym.id);
+  const me = await requireStaff(c, gym.id);
   const t = await body(c, TaskBodySchema);
   await checkRefs(c, gym.id, t);
-  await c.env.DB
+  const write = c.env.DB
     .prepare('UPDATE setter_tasks SET wall_id = ?, kind = ?, title = ?, due_day = ?, assignee = ? WHERE id = ?')
-    .bind(t.wallId ?? null, t.kind, t.title, t.dueDay ?? null, t.assignee ?? null, row.id)
-    .run();
+    .bind(t.wallId ?? null, t.kind, t.title, t.dueDay ?? null, t.assignee ?? null, row.id);
+  // only a change of assignee tells anyone; editing the title of a task already yours doesn't
+  await writeTask(c, gym, me.staffId, write, row.id, t.assignee && t.assignee !== row.assignee ? t.assignee : null, t.title);
   return c.json(toTask(gym, (await loadTask(c, row.id)).row));
 });
 

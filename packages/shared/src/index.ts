@@ -18,3 +18,4 @@ export * from './setterChecks';
 export * from './setterTargets';
 export * from './setterColorNames';
 export * from './setterRopes';
+export * from './setterLive';

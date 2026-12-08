@@ -1,7 +1,7 @@
 // A setting day: every wall's planned climbs for one date, read and saved whole (setter round 2, Plan the day).
 // Saving creates and edits round 1's pending sets; it is all-or-nothing across walls.
 import { Hono } from 'hono';
-import { checkDay, DayPlanSchema, DayStringSchema, MAX_BOULDER_GRADE, pieceName, structureOf, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
+import { checkDay, DayPlanSchema, DayStringSchema, MAX_BOULDER_GRADE, pieceName, structureOf, type CheckInput, type CheckSlot, type GymSlug, type SetterDay } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type GymRef } from './access';
 import { localDay } from './assignment';
@@ -11,6 +11,8 @@ import { ageOf, gymStaleWeeks, gymWallSettingsAndRopes } from './due';
 import { checkColors, climbInserts, climbsOf, isSecondPending, requireVektRun } from './sets';
 import { gymRopeTurnover, ropeChecks, rotationOf } from './ropes';
 import { listStaff } from './staff';
+import { shortDay } from './claims';
+import { afterResponse, boardLink, holderDrafts, noticeInserts, pushNotices, type NoticeDraft } from './notify';
 import { gymTargets, stampOf } from './targets';
 
 export const dayRoutes = new Hono<{ Bindings: Env }>();
@@ -38,6 +40,11 @@ type StretchRow = { set_id: string; n: number; staff_id: string; claimed_at: num
 
 /** The setting day for `date`: see SetterDaySchema. */
 export async function loadDay(db: D1Database, gym: GymRef, date: string, me: string): Promise<SetterDay> {
+  return (await loadDayChecked(db, gym, date, me)).day;
+}
+
+/** The day and the input its warnings were checked with (without `me`), so a caller can check a changed copy (track B's notices). */
+export async function loadDayChecked(db: D1Database, gym: GymRef, date: string, me: string): Promise<{ day: SetterDay; check: Omit<CheckInput, 'me'> }> {
   const slug = gym.slug as GymSlug;
   const { results: walls } = await db.prepare('SELECT id, name FROM walls WHERE gym_id = ? ORDER BY display_order, name').bind(gym.id).all<WallRow>();
   const { results: sets } = await db
@@ -150,16 +157,16 @@ export async function loadDay(db: D1Database, gym: GymRef, date: string, me: str
   }
   const rope = await ropeChecks(db, gym.id, ropes); // kinds, anchors and blend groups change the warnings without a climb write
   const out: SetterDay = { date, rev: [climbCount, versions, newest, stretchCount, claimTimes, stampOf([targets, wallSets.map((s) => s.gradeTargets ?? null), colors, clashes, stretchSizes, names, maxGrade, liveSeen, setFacts, ages, rope])].join('-'), me, targets, maxGrade, walls: day, colors, clashes, staff, names, warnings: [] };
-  out.warnings = checkDay({
+  const check: Omit<CheckInput, 'me'> = {
     slots: daySlots(out),
     colors: colors.map((c) => ({ id: c.id, name: c.name, family: c.family })),
     clashes,
     staffNames: names,
     stretchSize: Object.fromEntries(day.map((w) => [w.id, w.stretchSize])),
-    me,
     ...rope,
-  });
-  return out;
+  };
+  out.warnings = checkDay({ ...check, me });
+  return { day: out, check };
 }
 
 /** The day as check slots: this date's climbs, plus the live climbs of walls with nothing on this date (those stay up). */
@@ -247,8 +254,15 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
     return rows.map((r, i) => insert.bind(crypto.randomUUID(), setId, wallId, r.colorId, r.grade, from + i, from + i, setId));
   };
 
+  // Who holds stretches or slots on a wall this save replans or drops: told in the same batch, once the change has landed.
+  const told: { setId: string; drafts: NoticeDraft[]; guard: string }[] = [];
+  const actor = (await db.prepare('SELECT name FROM setter_staff WHERE id = ?').bind(me.staffId).first<{ name: string }>())?.name ?? 'Someone';
+  const tell = async (setId: string, wallId: string, text: string, guard: string) =>
+    told.push({ setId, guard, drafts: await holderDrafts(db, setId, 'plan', text, boardLink(gym.slug, date, wallId)) });
+
   for (const w of plan.walls) {
     const wall = wallById.get(w.wallId)!;
+    const before = statements.length;
     const existing = pending.find((p) => p.wall_id === w.wallId);
     const want = new Map<string, { colorId: string; grade: number | null; n: number }>();
     for (const r of climbsOf(w.distribution)) {
@@ -285,6 +299,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       }
     }
     if (adds.length) statements.push(...addTo(existing.id, wall.id, adds));
+    if (statements.length > before) await tell(existing.id, wall.id, `${actor} changed the plan for ${pieceName(gym.slug as GymSlug, wall.name)} (${shortDay(date)})`, "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')");
   }
 
   for (const p of pending) {
@@ -302,13 +317,22 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
         db.prepare(`DELETE FROM setter_climbs WHERE set_id = ? AND ${noClaims} AND ${stillPending}`).bind(p.id, p.id, p.id),
         db.prepare("DELETE FROM setter_sets WHERE id = ? AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ?)").bind(p.id, p.id),
       );
+      const name = pieceName(gym.slug as GymSlug, wallById.get(p.wall_id)?.name ?? 'a wall');
+      await tell(p.id, p.wall_id, `${actor} dropped ${name} from ${shortDay(date)}`, 'NOT EXISTS (SELECT 1 FROM setter_sets WHERE id = ?)');
     }
   }
 
   if (holders.length) return c.json({ error: 'slot_taken', holders: [...new Set(holders)] }, 409);
+  const pushIds: string[] = [];
+  for (const t of told) {
+    const n = noticeInserts(db, gym.id, me.staffId, t.drafts, { sql: t.guard, args: [t.setId] }, at);
+    statements.push(...n.statements);
+    pushIds.push(...n.ids);
+  }
   if (statements.length) {
     try {
       await db.batch(statements);
+      afterResponse(c, pushNotices(c.env, pushIds));
     } catch (e) {
       if (isSecondPending(e)) {
         // a pending set landed on a wall since the read; the batch rolled back. Say which of the new walls it was.

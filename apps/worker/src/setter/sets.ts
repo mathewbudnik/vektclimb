@@ -9,6 +9,9 @@ import { noonOn } from './day';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
 import { addLiveClimb, publishSet } from './publish';
 import { wallOf } from './wall';
+import { localDay } from './assignment';
+import { shortDay } from './claims';
+import { afterResponse, holderDrafts, noticeInserts, notifyNow, pushNotices, wallFacts, wallLink } from './notify';
 
 export const setRoutes = new Hono<{ Bindings: Env }>();
 
@@ -96,16 +99,25 @@ setRoutes.put('/sets/:id', async (c) => {
   const db = c.env.DB;
   const set = await setWithGym(db, c.req.param('id'));
   if (!set) return fail(c, 404, 'set_not_found');
-  await requireStaff(c, set.gym_id);
+  const me = await requireStaff(c, set.gym_id);
   await requireVektRun(c, set.gym_id);
   const b = await body(c, SetEditSchema);
   if (b.setDate !== undefined && set.status !== 'pending') return fail(c, 409, 'not_pending');
   const zone = b.setDate === undefined ? null : await db.prepare('SELECT timezone FROM gyms WHERE id = ?').bind(set.gym_id).first<{ timezone: string }>();
   // the same wall keeps its one pending set, so a move can't clash with another; a set published since the read stays where it is
-  const res = await db
+  const noon = zone ? noonOn(b.setDate!, zone.timezone) : null;
+  const update = db
     .prepare(`UPDATE setter_sets SET name = ?, notes = ?, set_date = coalesce(?, set_date) WHERE id = ? AND (? = 0 OR status = 'pending')`)
-    .bind(b.name, b.notes, zone ? noonOn(b.setDate!, zone.timezone) : null, set.id, zone ? 1 : 0)
-    .run();
+    .bind(b.name, b.notes, noon, set.id, zone ? 1 : 0);
+  let res: D1Result;
+  if (zone && localDay(set.set_date, zone.timezone) !== b.setDate) {
+    // a move to another day tells everyone holding a stretch or slot on it
+    const f = await wallFacts(db, set.gym_id, set.wall_id, me.staffId);
+    const drafts = await holderDrafts(db, set.id, 'plan', `${f.who} moved ${f.wall} from ${shortDay(localDay(set.set_date, f.timezone))} to ${shortDay(b.setDate!)}`, `/setter/${f.slug}/day/${b.setDate}#wall-${set.wall_id}`);
+    const { statements, ids } = noticeInserts(db, set.gym_id, me.staffId, drafts, { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND set_date = ? AND status = 'pending')", args: [set.id, noon] }, Date.now());
+    res = (await db.batch([update, ...statements]))[0]!;
+    afterResponse(c, pushNotices(c.env, ids));
+  } else res = await update.run();
   if (res.meta.changes === 0) return fail(c, 409, 'not_pending');
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
@@ -159,10 +171,17 @@ setRoutes.post('/sets/:id/publish', async (c) => {
         .prepare(`SELECT name FROM setter_staff WHERE id IN (${others.map(() => '?').join(',')}) ORDER BY name`)
         .bind(...others)
         .all<{ name: string }>();
+      const f = await wallFacts(db, set.gym_id, set.wall_id, me.staffId);
+      const link = `${wallLink(f.slug, set.wall_id)}?set=${set.id}`;
+      await notifyNow(c, set.gym_id, me.staffId, others.map((staffId) => ({ staffId, kind: 'refused' as const, text: `${f.who} tried to publish ${f.wall}, but your climbs there aren’t finished`, link })));
       return c.json({ error: 'not_yours', holders: people.map((p) => p.name) }, 403);
     }
   }
-  await publishSet(c.env, set.id, Date.now(), { finishedOnly });
+  const f = await wallFacts(db, set.gym_id, set.wall_id, me.staffId);
+  const drafts = await holderDrafts(db, set.id, 'live', `${f.who} published ${f.wall}. It’s live on the map.`, wallLink(f.slug, set.wall_id));
+  const { statements, ids } = noticeInserts(db, set.gym_id, me.staffId, drafts, { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'current')", args: [set.id] }, Date.now());
+  await publishSet(c.env, set.id, Date.now(), { finishedOnly, extra: statements });
+  afterResponse(c, pushNotices(c.env, ids));
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
 

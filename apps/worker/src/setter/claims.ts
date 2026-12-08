@@ -2,7 +2,7 @@
 // never lets two setters hold the same stretch or slot: each claim and take is one conditional statement, read from
 // `meta.changes`, backed by a primary key (stretches) and a unique index (places).
 import { Hono } from 'hono';
-import { ClaimStretchSchema, MoveSchema, ClimbStyleSchema, TakeSchema, type GymSlug } from '@vekt/shared';
+import { ClaimStretchSchema, MoveSchema, ClimbStyleSchema, TakeSchema, gradeLabelOf, pieceName, type CheckSlot, type GymSlug } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C, type GymRef, type Staff } from './access';
 import { localDay } from './assignment';
@@ -10,6 +10,8 @@ import { loadDay } from './day';
 import { climbWithGym, type ClimbWithGym } from './climbs';
 import { wallSettings } from './due';
 import { parseJson, requireVektRun } from './sets';
+import { afterResponse, boardLink, checkBefore, noticeInserts, pushNotices, stretchName, warningDrafts, type Guard, type NoticeDraft } from './notify';
+import { wallRope } from './ropes';
 
 export const claimRoutes = new Hono<{ Bindings: Env }>();
 
@@ -41,6 +43,27 @@ async function pendingSet(c: C, setId: string): Promise<{ set: SetCtx; me: Staff
 }
 
 const dayOf = async (c: C, set: SetCtx, me: Staff) => c.json(await loadDay(c.env.DB, set.gym, localDay(set.set_date, set.gym.timezone), me.staffId));
+
+const dateOf = (set: SetCtx) => localDay(set.set_date, set.gym.timezone);
+/** "Mon 8 Dec" for a YYYY-MM-DD day. */
+export const shortDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const wallNameOf = async (db: D1Database, set: SetCtx) =>
+  pieceName(set.gym.slug as GymSlug, (await db.prepare('SELECT name FROM walls WHERE id = ?').bind(set.wall_id).first<{ name: string }>())?.name ?? 'the wall');
+
+/** Runs the event's statements and the notices together, in one batch, then pushes the notices that landed. */
+async function withNotices(c: C, set: SetCtx, actor: string, event: D1PreparedStatement[], drafts: NoticeDraft[], guard: Guard | null): Promise<D1Result[]> {
+  const { statements, ids } = noticeInserts(c.env.DB, set.gym.id, actor, drafts, guard, Date.now());
+  const results = await c.env.DB.batch([...event, ...statements]);
+  afterResponse(c, pushNotices(c.env, ids));
+  return results;
+}
+
+/** "red V4" (or "red 5.10a" on a rope wall). */
+async function climbText(db: D1Database, row: { color_id: string | null; grade: number | null; wall_id: string }): Promise<string> {
+  const color = row.color_id ? (await db.prepare('SELECT name FROM setter_colors WHERE id = ?').bind(row.color_id).first<{ name: string }>())?.name : null;
+  const rope = await wallRope(db, row.wall_id);
+  return `${color?.toLowerCase() ?? 'unpainted'} ${gradeLabelOf(row.grade, rope?.kind ?? 'boulder')}`;
+}
 
 /** The climb with its set's gym, wall and status, as a pending-set claim route needs them. */
 async function pendingClimb(c: C, id: string): Promise<{ row: ClimbWithGym; set: SetCtx; me: Staff }> {
@@ -105,8 +128,19 @@ claimRoutes.post('/sets/:id/stretches/:n/claim', async (c) => {
     if (!active) return fail(c, 400, 'invalid');
   }
   const holder = staffId ?? me.staffId;
-  const insert = () =>
-    db.prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(set.id, n, holder, Date.now()).run();
+  // A head setter giving the stretch to someone else tells them, in the same batch as the claim, only if this claim made it.
+  let drafts: NoticeDraft[] = [];
+  if (holder !== me.staffId) {
+    const date = dateOf(set);
+    drafts = [{ staffId: holder, kind: 'assigned', text: `${await nameOf(db, me.staffId)} gave you ${stretchName(await wallRope(db, set.wall_id), n)} on ${await wallNameOf(db, set)} (${shortDay(date)})`, link: boardLink(set.gym.slug, date, set.wall_id) }];
+  }
+  const insert = async () => {
+    const at = Date.now();
+    const stmt = db.prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(set.id, n, holder, at);
+    if (!drafts.length) return stmt.run();
+    const guard = { sql: 'EXISTS (SELECT 1 FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ? AND claimed_at = ?)', args: [set.id, n, holder, at] };
+    return (await withNotices(c, set, me.staffId, [stmt], drafts, guard))[0]!;
+  };
   const holderNow = () => db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
   if ((await insert()).meta.changes === 0) {
     let held = await holderNow();
@@ -124,10 +158,16 @@ claimRoutes.post('/sets/:id/stretches/:n/release', async (c) => {
   const held = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
   if (held) {
     if (held.staff_id !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
-    await db.batch([
+    const event = [
       stretchSlotsRelease(db, set.id, n, held.staff_id, Date.now()),
       db.prepare('DELETE FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ?').bind(set.id, n, held.staff_id),
-    ]);
+    ];
+    if (held.staff_id === me.staffId) await db.batch(event);
+    else {
+      const date = dateOf(set);
+      const text = `${await nameOf(db, me.staffId)} released your ${stretchName(await wallRope(db, set.wall_id), n)} on ${await wallNameOf(db, set)} (${shortDay(date)}). Its climbs are back in the pool.`;
+      await withNotices(c, set, me.staffId, event, [{ staffId: held.staff_id, kind: 'released', text, link: boardLink(set.gym.slug, date, set.wall_id) }], null);
+    }
   }
   return dayOf(c, set, me);
 });
@@ -140,8 +180,13 @@ claimRoutes.post('/climbs/:id/take', async (c) => {
   if (mine?.staff_id !== me.staffId) return fail(c, 403, 'not_your_stretch');
   const { size } = await stretchCount(db, set);
   if (t.pos >= size) return fail(c, 400, 'invalid');
-  const res = await takeStatement(db, row.id, set.id, me.staffId, t.stretch, t.pos, t.tag, Date.now())
-    .run()
+  // The warnings this take adds, for the setters they name, land with the take only if it went through.
+  const date = dateOf(set);
+  const check = await checkBefore(db, set.gym, date, me.staffId);
+  const drafts = warningDrafts(check, placeSlot(row.id, me.staffId, t.stretch, t.pos, t.tag), me.staffId, (wallId) => boardLink(set.gym.slug, date, wallId));
+  const guard = { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND claimed_by = ? AND stretch = ? AND pos = ?)', args: [row.id, me.staffId, t.stretch, t.pos] };
+  const res = await withNotices(c, set, me.staffId, [takeStatement(db, row.id, set.id, me.staffId, t.stretch, t.pos, t.tag, Date.now())], drafts, guard)
+    .then((r) => r[0]!)
     .catch(placeRefused); // the unique index refused a place another take just filled
   if (res.meta.changes === 0) {
     const now = await db
@@ -169,7 +214,16 @@ claimRoutes.post('/climbs/:id/take', async (c) => {
 claimRoutes.post('/climbs/:id/release', async (c) => {
   const { row, set, me } = await pendingClimb(c, c.req.param('id'));
   if (row.claimed_by && row.claimed_by !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
-  if (row.claimed_by) await releaseWhere(c.env.DB, 'id = ? AND claimed_by = ?', Date.now(), row.id, row.claimed_by).run();
+  if (row.claimed_by) {
+    const event = releaseWhere(c.env.DB, 'id = ? AND claimed_by = ?', Date.now(), row.id, row.claimed_by);
+    if (row.claimed_by === me.staffId) await event.run();
+    else {
+      const date = dateOf(set);
+      const text = `${await nameOf(c.env.DB, me.staffId)} put your ${await climbText(c.env.DB, row)} on ${await wallNameOf(c.env.DB, set)} back in the pool (${shortDay(date)})`;
+      const guard = { sql: 'NOT EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND claimed_by = ?)', args: [row.id, row.claimed_by] };
+      await withNotices(c, set, me.staffId, [event], [{ staffId: row.claimed_by, kind: 'released', text, link: boardLink(set.gym.slug, date, set.wall_id) }], guard);
+    }
+  }
   return dayOf(c, set, me);
 });
 
@@ -187,9 +241,15 @@ claimRoutes.post('/climbs/:id/move', async (c) => {
       db
         .prepare('UPDATE setter_climbs SET pos = ?, version = version + 1, updated_at = ? WHERE id = ? AND pos = ? AND claimed_by = ? AND stretch = ?')
         .bind(to, at, id, from, me.staffId, row.stretch);
+    const date = dateOf(set);
+    const check = await checkBefore(db, set.gym, date, me.staffId);
+    const from = row.pos;
+    const moved = (slots: CheckSlot[]) => slots.map((s) => (s.id === row.id ? { ...s, pos } : s.id === other?.id ? { ...s, pos: from } : s));
+    const drafts = warningDrafts(check, moved, me.staffId, (wallId) => boardLink(set.gym.slug, date, wallId));
+    const guard = { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND pos = ? AND claimed_by = ?)', args: [row.id, pos, me.staffId] };
     try {
       // A swap parks this climb on place -1 first so the unique index never sees two on one place.
-      await db.batch(other ? [set_(row.id, -1, row.pos), set_(other.id, row.pos, pos), set_(row.id, pos, -1)] : [set_(row.id, pos, row.pos)]);
+      await withNotices(c, set, me.staffId, other ? [set_(row.id, -1, row.pos), set_(other.id, row.pos, pos), set_(row.id, pos, -1)] : [set_(row.id, pos, row.pos)], drafts, guard);
     } catch (e) {
       placeRefused(e);
       return fail(c, 409, 'place_full');
@@ -208,3 +268,7 @@ claimRoutes.post('/climbs/:id/style', async (c) => {
     .run();
   return dayOf(c, set, me);
 });
+
+/** The day's check slots with one pool slot taken into (stretch, pos) by `staffId`. */
+const placeSlot = (id: string, staffId: string, stretch: number, pos: number, tag: string | null) => (slots: CheckSlot[]) =>
+  slots.map((s) => (s.id === id ? { ...s, staffId, stretch, pos, tags: tag ? [tag] : [] } : s));

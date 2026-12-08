@@ -16,6 +16,7 @@ import { targetRoutes } from './targets';
 import { taskRoutes } from './tasks';
 import { wallRoutes } from './wall';
 import { ropeRoutes } from './ropes';
+import { noticeRoutes } from './notices';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -34,3 +35,4 @@ setterRoutes.route('/', targetRoutes);
 setterRoutes.route('/', taskRoutes);
 setterRoutes.route('/', reportRoutes);
 setterRoutes.route('/', ropeRoutes);
+setterRoutes.route('/', noticeRoutes);
