@@ -305,3 +305,148 @@ export function buildFaces(parts: Part[], height: number, view: View3, opts: { a
   if (ribs.length === 2) faces.push(...deckFaces(ribs[0]!, ribs[1]!, height, view));
   return faces.sort((a, b) => (a.depth < b.depth ? -1 : a.depth > b.depth ? 1 : 0));
 }
+
+/** The plan point drawn at screen point `s` when it sits at height `z`: the inverse of `projector`. */
+export function unproject(view: View3, s: Pt, z = 0): Pt {
+  const diff = s[0] / C30; // X − Y
+  const sum = (s[1] + z) / 0.62; // X + Y
+  const X = (sum + diff) / 2;
+  const Y = (sum - diff) / 2;
+  const c = Math.cos(view.angle);
+  const n = Math.sin(view.angle);
+  return [X * c + Y * n + CENTRE[0], -X * n + Y * c + CENTRE[1]];
+}
+
+/** What a tap on a wall drawn by `buildFaces` landed on, and the climb spot (plan units, on the floor) it stands for. */
+export type Tap = { on: 'face' | 'cap' | 'deck' | 'floor'; pin: Pt };
+
+/** How far in front of a tapped face its spot goes, in plan units, so the spot keeps the side it was tapped on. */
+export const TAP_OUT = 5;
+
+/** Where segment p0–p1 crosses q0–q1, as fractions along each, or null. */
+function cross(p0: Pt, p1: Pt, q0: Pt, q1: Pt): [number, number] | null {
+  const r: Pt = [p1[0] - p0[0], p1[1] - p0[1]];
+  const s: Pt = [q1[0] - q0[0], q1[1] - q0[1]];
+  const den = r[0] * s[1] - r[1] * s[0];
+  if (Math.abs(den) < 1e-12) return null;
+  const w: Pt = [q0[0] - p0[0], q0[1] - p0[1]];
+  const t = (w[0] * s[1] - w[1] * s[0]) / den;
+  const u = (w[0] * r[1] - w[1] * r[0]) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [t, u] : null;
+}
+
+/** Unit normal of edge a–b on the side of point `toward`. */
+function normalToward(a: Pt, b: Pt, toward: Pt): Pt {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const n: Pt = [-dy / len, dx / len];
+  const side = n[0] * (toward[0] - a[0]) + n[1] * (toward[1] - a[1]);
+  return side >= 0 ? n : [-n[0], -n[1]];
+}
+
+/**
+ * Turns a tap at screen point `s` (the frame `buildFaces` draws in at this view) into a climb spot. The tap's line
+ * of sight runs from above the tallest rib down to the floor; the first side face it meets is the one drawn on top
+ * there. A face or cap gives the foot of the wall under the tap, `TAP_OUT` units out on the side that was tapped;
+ * the deck between two ribs gives the plan point under it; anything else gives the floor point under the tap.
+ */
+export function tapOnParts(parts: Part[], height: number, view: View3, s: Pt): Tap {
+  const zTop = height + RIB_RISE + 1;
+  const A = unproject(view, s, zTop);
+  const B = unproject(view, s, 0);
+  const zAt = (t: number) => zTop * (1 - t);
+  let best: { z: number; tap: Tap } | null = null;
+  const offer = (z: number, tap: Tap) => {
+    if (!best || z > best.z) best = { z, tap };
+  };
+
+  const blocks = parts.flatMap((part) => (part.kind === 'block' ? [part.poly] : []));
+  // Where a rib meets a block, a step out can land inside the block: keep the spot on the line there. A cap tap
+  // has no side of its own, so at a concave corner it may step the other way.
+  const out = (q: Pt, n: Pt, either = false): Pt => {
+    for (const d of either ? [TAP_OUT, -TAP_OUT] : [TAP_OUT]) {
+      const p: Pt = [q[0] + n[0] * d, q[1] + n[1] * d];
+      if (!blocks.some((b) => insidePoly(p, b))) return p;
+    }
+    return q;
+  };
+  const ribs: Pt[][] = [];
+  for (const part of parts) {
+    if (part.kind === 'block') {
+      const ring = [...part.poly, part.poly[0]!];
+      for (let i = 0; i < ring.length - 1; i++) {
+        const a = ring[i]!;
+        const b = ring[i + 1]!;
+        const hit = cross(A, B, a, b);
+        if (!hit || zAt(hit[0]) > height) continue;
+        const q: Pt = [a[0] + (b[0] - a[0]) * hit[1], a[1] + (b[1] - a[1]) * hit[1]];
+        offer(zAt(hit[0]), { on: 'face', pin: out(q, normalToward(a, b, A)) });
+      }
+      // the cap: the line of sight at the top of the wall falls inside the outline
+      const top = unproject(view, s, height);
+      if (insidePoly(top, part.poly)) {
+        let near = { d: Infinity, q: top, n: [0, 0] as Pt };
+        let area2 = 0;
+        for (let i = 0; i < ring.length - 1; i++) area2 += ring[i]![0] * ring[i + 1]![1] - ring[i + 1]![0] * ring[i]![1];
+        const turn = area2 >= 0 ? 1 : -1;
+        for (let i = 0; i < ring.length - 1; i++) {
+          const a = ring[i]!;
+          const b = ring[i + 1]!;
+          const e = distToSeg(top, a, b);
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          if (e.d < near.d) near = { d: e.d, q: e.q, n: [(turn * (b[1] - a[1])) / len, (turn * -(b[0] - a[0])) / len] };
+        }
+        offer(height, { on: 'cap', pin: out(near.q, near.n, true) });
+      }
+    } else {
+      const line = trimToBlocks(part.line, blocks);
+      ribs.push(line);
+      const lens = line.slice(1).map((b, i) => Math.hypot(b[0] - line[i]![0], b[1] - line[i]![1]));
+      const total = lens.reduce((x, y) => x + y, 0) || 1;
+      let run = 0;
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i]!;
+        const b = line[i + 1]!;
+        const hit = cross(A, B, a, b);
+        if (hit) {
+          const f = (run + lens[i]! * hit[1]) / total;
+          const k = Math.min(1, f / RIB_KNEE, (1 - f) / RIB_KNEE);
+          const z = zAt(hit[0]);
+          if (z >= ribUnder(height, k) - 0.5 && z <= ribTop(height, k) + 0.5) {
+            const q: Pt = [a[0] + (b[0] - a[0]) * hit[1], a[1] + (b[1] - a[1]) * hit[1]];
+            offer(z, { on: 'face', pin: out(q, normalToward(a, b, A)) });
+          }
+        }
+        run += lens[i]!;
+      }
+    }
+  }
+  if (best) return (best as { tap: Tap }).tap;
+
+  // The deck between two ribs is drawn first, under everything: it only counts where nothing else was hit.
+  if (ribs.length === 2) {
+    const deck = deckFaces(ribs[0]!, ribs[1]!, height, view)[0]!;
+    if (insidePoly(s, deck.pts)) {
+      // its height varies along the span: settle it from the nearest rib point a few times
+      const line = ribs[0]!;
+      const lens = line.slice(1).map((b, i) => Math.hypot(b[0] - line[i]![0], b[1] - line[i]![1]));
+      const total = lens.reduce((x, y) => x + y, 0) || 1;
+      let z = ribUnder(height, 1);
+      let p = unproject(view, s, z);
+      for (let n = 0; n < 4; n++) {
+        let near = { d: Infinity, f: 0.5 };
+        let run = 0;
+        for (let i = 0; i < line.length - 1; i++) {
+          const e = distToSeg(p, line[i]!, line[i + 1]!);
+          if (e.d < near.d) near = { d: e.d, f: (run + Math.hypot(e.q[0] - line[i]![0], e.q[1] - line[i]![1])) / total };
+          run += lens[i]!;
+        }
+        z = ribUnder(height, Math.min(1, near.f / RIB_KNEE, (1 - near.f) / RIB_KNEE));
+        p = unproject(view, s, z);
+      }
+      return { on: 'deck', pin: p };
+    }
+  }
+  return { on: 'floor', pin: B };
+}

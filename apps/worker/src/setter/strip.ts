@@ -1,0 +1,89 @@
+// Stripping and deleting climbs (Plastic's strip selected / strip by colour / strip by tag, and delete). A stripped
+// climb stays on its setter set, marked stripped; on the climber map it is removed. When a wall's live set has no
+// climbs left, the set ends and is banked, and the map shows the wall stripped.
+import { Hono } from 'hono';
+import { StripSchema } from '@vekt/shared';
+import type { Env } from '../index';
+import { endSetAndBank } from '../sets/lifecycle';
+import { body, fail, requireStaff } from './access';
+import { requireVektRun } from './sets';
+
+export const stripRoutes = new Hono<{ Bindings: Env }>();
+
+type Target = { id: string; set_id: string; wall_id: string; gym_id: string; live_climb_id: string | null; tags_json: string; color_id: string | null };
+
+const TARGET_COLS = `sc.id, sc.set_id, sc.wall_id, ss.gym_id, sc.live_climb_id, sc.tags_json, sc.color_id`;
+
+/** Take climbs off the map; then end and bank every touched wall whose live set is now empty. Returns walls stripped bare. */
+async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'deleted_at', at: number): Promise<string[]> {
+  const db = env.DB;
+  const live = targets.filter((t) => t.live_climb_id);
+  await db.batch([
+    ...targets.map((t) => db.prepare(`UPDATE setter_climbs SET ${column} = ?, updated_at = ? WHERE id = ?`).bind(at, at, t.id)),
+    ...live.map((t) => db.prepare('UPDATE climbs SET removed_at = ? WHERE id = ? AND removed_at IS NULL').bind(at, t.live_climb_id)),
+  ]);
+  const bare: string[] = [];
+  for (const wallId of new Set(live.map((t) => t.wall_id))) {
+    const left = await db
+      .prepare(
+        `SELECT count(*) AS n FROM climbs c JOIN sets s ON s.id = c.set_id
+         WHERE s.wall_id = ? AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL`,
+      )
+      .bind(wallId)
+      .first<{ n: number }>();
+    const open = await db.prepare("SELECT 1 AS x FROM sets WHERE wall_id = ? AND status != 'archived' AND ended_at IS NULL").bind(wallId).first();
+    if (open && (left?.n ?? 0) === 0) {
+      await endSetAndBank(env, wallId, at);
+      await db.prepare("UPDATE setter_sets SET status = 'past', ended_at = ? WHERE wall_id = ? AND status = 'current'").bind(at, wallId).run();
+      bare.push(wallId);
+    }
+  }
+  return bare;
+}
+
+stripRoutes.post('/climbs/strip', async (c) => {
+  const db = c.env.DB;
+  const b = await body(c, StripSchema);
+  let rows: Target[];
+  if ('ids' in b) {
+    ({ results: rows } = await db
+      .prepare(
+        `SELECT ${TARGET_COLS} FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+         WHERE sc.id IN (${b.ids.map(() => '?').join(',')}) AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL`,
+      )
+      .bind(...b.ids)
+      .all<Target>());
+  } else {
+    const { results } = await db
+      .prepare(
+        `SELECT ${TARGET_COLS} FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+         WHERE sc.set_id = ? AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL`,
+      )
+      .bind(b.setId)
+      .all<Target>();
+    rows =
+      'colorIds' in b
+        ? results.filter((r) => r.color_id != null && b.colorIds.includes(r.color_id))
+        : results.filter((r) => (JSON.parse(r.tags_json) as string[]).some((t) => b.tags.includes(t)));
+  }
+  const gyms = [...new Set(rows.map((r) => r.gym_id))];
+  if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
+  if (gyms.length === 0) return c.json({ stripped: 0, wallStripped: false });
+  await requireStaff(c, gyms[0]!);
+  await requireVektRun(c, gyms[0]!);
+  const bare = await takeDown(c.env, rows, 'stripped_at', Date.now());
+  return c.json({ stripped: rows.length, wallStripped: bare.length > 0 });
+});
+
+stripRoutes.delete('/climbs/:id', async (c) => {
+  const db = c.env.DB;
+  const row = await db
+    .prepare(`SELECT ${TARGET_COLS} FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id = ? AND sc.deleted_at IS NULL`)
+    .bind(c.req.param('id'))
+    .first<Target & { stripped_at?: number }>();
+  if (!row) return fail(c, 404, 'climb_not_found');
+  await requireStaff(c, row.gym_id);
+  await requireVektRun(c, row.gym_id);
+  const bare = await takeDown(c.env, [row], 'deleted_at', Date.now());
+  return c.json({ deleted: true, wallStripped: bare.length > 0 });
+});

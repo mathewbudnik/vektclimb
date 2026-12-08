@@ -902,6 +902,35 @@ describe('XP for taking a piece and a wall', () => {
   });
 });
 
+describe('takes in the answer', () => {
+  const lenaHolds = { userId: 'lena', displayName: 'Lena' };
+  const layerFor = (holder: { userId: string; displayName: string }) => ({
+    key: 'w1', unit: 'w1', unitKind: 'wall', holder, heldPct: 1, contested: false, fading: false,
+    standings: [{ userId: holder.userId, displayName: holder.displayName, live: 330 }, { userId: holder.userId === 'lena' ? 'x' : 'lena', displayName: 'Lena', live: 300 }],
+  });
+
+  it('reports a wall taken from Lena with when she took it', async () => {
+    const me = await player();
+    db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+      values ('h1', 'sst', 'w1', 'w1', 'wall', 'BASE', 'held', 'lena', null, ${NOW - 9 * 24 * HOUR})`);
+    roomDiffs = [{
+      key: 'w1',
+      before: { ...layerFor(lenaHolds), standings: [{ userId: 'lena', displayName: 'Lena', live: 300 }, { userId: me.id, displayName: 'Test Climber', live: 100 }] },
+      after: { ...layerFor({ userId: me.id, displayName: 'Test Climber' }), standings: [{ userId: me.id, displayName: 'Test Climber', live: 330 }, { userId: 'lena', displayName: 'Lena', live: 300 }] },
+      flipped: true,
+    }];
+    const res = await post('/api/log', { gym: 'sst', sends: [send('v1')] }, me.cookie);
+    const body = LogResponseSchema.parse(await res.json());
+    expect(body.takes).toEqual([{ wallId: 'w1', from: { userId: 'lena', name: 'Lena' }, mine: 330, theirs: 300, heldSince: NOW - 9 * 24 * HOUR }]);
+  });
+
+  it('leaves out the takes key when nothing was taken', async () => {
+    const me = await player();
+    const res = await post('/api/log', { gym: 'sst', sends: [send('v1')] }, me.cookie);
+    expect(await res.json()).not.toHaveProperty('takes');
+  });
+});
+
 describe('tries are frozen on the send', () => {
   const addTries = (userId: string, climbId: string, n: number, day = '2026-11-18') =>
     db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${userId}', '${climbId}', 'sst', '${day}', ${n}, ${NOW})`);

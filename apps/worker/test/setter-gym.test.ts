@@ -1,0 +1,62 @@
+// GET /api/setter/gyms/:slug, colours, and taking a gym over from Plastic.
+import { beforeEach, describe, expect, it } from 'vitest';
+import { DAY, NOW } from './sets-fixture';
+import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+
+let f: SetterFixture;
+let cookie: string;
+
+beforeEach(async () => {
+  f = setterFixture();
+  cookie = (await owner(f)).cookie;
+  f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 70 * DAY})`);
+  f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, set_at, style_tags_json, is_feature) values
+    ('c1', 's1', 'p1', 0, 10, 20, 'V4', 4, '#7f0f7e', '#7f0f7e', ${NOW - 70 * DAY}, '["holds-crimp"]', 0),
+    ('c2', 's1', 'p2', 1, 30, 40, 'V?', null, '#7f0f7e', '#7f0f7e', ${NOW - 70 * DAY}, '[]', 0)`);
+});
+
+const gym = async () => (await f.call('GET', '/api/setter/gyms/sst', undefined, cookie)).json();
+
+describe('gym', () => {
+  it('lists walls with climb counts and staleness before adoption', async () => {
+    const g = await gym();
+    expect(g).toMatchObject({ slug: 'sst', runByVekt: false, role: 'admin', staleWeeks: 8 });
+    expect(g.walls).toEqual([
+      { id: 'w1', name: 'The Arch', setDate: NOW - 70 * DAY, climbs: 2, pending: false, stale: true },
+      { id: 'w2', name: 'Cave', setDate: null, climbs: 0, pending: false, stale: false },
+    ]);
+  });
+});
+
+describe('adopt', () => {
+  it('copies colours, live sets and climbs into the setter tables once', async () => {
+    const res = await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie);
+    expect(res.status).toBe(200);
+    const g = await gym();
+    expect(g.runByVekt).toBe(true);
+    expect(g.colors).toEqual([expect.objectContaining({ name: 'Purple', hex: '#7f0f7e', hex2: null })]);
+    const rows = f.db.prepare('select live_climb_id, grade, status, tags_json, color_id from setter_climbs order by live_climb_id').all() as Record<string, unknown>[];
+    expect(rows).toEqual([
+      { live_climb_id: 'c1', grade: 4, status: 5, tags_json: '["holds-crimp"]', color_id: g.colors[0].id },
+      { live_climb_id: 'c2', grade: null, status: 5, tags_json: '[]', color_id: g.colors[0].id },
+    ]);
+    expect(f.db.prepare("select status, live_set_id from setter_sets").all()).toEqual([{ status: 'current', live_set_id: 's1' }]);
+    expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie)).status).toBe(409);
+  });
+
+  it('only an admin can adopt or change colours', async () => {
+    const s = await f.signIn('sam');
+    f.addStaff(s.email, 'setter');
+    expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, s.cookie)).status).toBe(403);
+    expect((await f.call('POST', '/api/setter/gyms/sst/colors', { name: 'Blue', hex: '#376bfb' }, s.cookie)).status).toBe(403);
+  });
+});
+
+describe('colours', () => {
+  it('adds and edits a colour', async () => {
+    const add = await (await f.call('POST', '/api/setter/gyms/sst/colors', { name: 'Blue', hex: '#376bfb', gradeStart: 2, gradeEnd: 4 }, cookie)).json();
+    expect(add).toEqual([expect.objectContaining({ name: 'Blue', hex: '#376bfb', gradeStart: 2, gradeEnd: 4 })]);
+    const edit = await (await f.call('PUT', `/api/setter/gyms/sst/colors/${add[0].id}`, { name: 'Dark blue', hex: '#1d3a8a', gradeStart: 3, gradeEnd: 5 }, cookie)).json();
+    expect(edit).toEqual([expect.objectContaining({ name: 'Dark blue', hex: '#1d3a8a', gradeStart: 3, gradeEnd: 5 })]);
+  });
+});

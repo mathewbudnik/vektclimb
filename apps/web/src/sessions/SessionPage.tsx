@@ -4,6 +4,9 @@
 import { Link, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SessionDetail } from '@vekt/shared';
+import { BetaPlayer } from '../beta/BetaPlayer';
+import { useBetaStatus } from '../beta/useBeta';
+import { HeartRateRow } from '../health/HeartRateRow';
 import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
@@ -16,6 +19,7 @@ import { WallDrawing } from '../feed/WallDrawing';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useMe } from '../session';
 import { Comments } from './Comments';
+import { climbTryNote } from './sessionCopy';
 import { NOT_SCORED } from './SessionsSection';
 import { idFromParam, sessionDetailKey, useSessionDetail } from './useSessionDetail';
 
@@ -35,13 +39,14 @@ export const duration = (minutes: number): string => {
   return h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`;
 };
 
-/** Time at the gym only with a check-in (call 4); then Sends, Flashes, Hardest, Walls taken. */
+/** Time at the gym only with a check-in (call 4); then Sends, Flashes, Hardest, Walls taken; Tries on your own, once you counted some. */
 export const statsOf = (d: SessionDetail): [string, string | number][] => [
   ...(d.minutes != null ? [['Time at the gym', duration(d.minutes)] as [string, string]] : []),
   ['Sends', d.sends],
   ['Flashes', d.flashes],
   ['Hardest', d.hardest ?? '–'],
   ['Walls taken', d.piecesTaken.length],
+  ...(d.tries ? [['Tries', d.tries] as [string, number]] : []),
 ];
 
 function BackButton({ go }: { go: (href: string) => void }) {
@@ -60,17 +65,34 @@ function BackButton({ go }: { go: (href: string) => void }) {
 
 function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
   const hex = c.holdHex ?? HOLD_HEX[c.hold] ?? 'transparent';
-  const right = !c.scored && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : !c.scored ? 'Not scored' : c.flash ? 'Flash' : '';
+  const right = !c.scored && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : !c.scored ? 'Not scored' : climbTryNote(c);
   return (
     <li data-session-climb={c.ascentId} data-scored={c.scored} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
       <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
       <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${c.scored ? '' : 'text-fg-muted'}`}>{c.grade}</span>
-      <span className={`min-w-0 flex-1 truncate text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
+      <span className={`min-w-0 shrink truncate text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
         {c.wall}
         <span className="sr-only">, {c.hold.toLowerCase()}</span>
       </span>
-      {right && <span className={`${quiet} shrink-0 text-right`}>{right}</span>}
+      {/* The note takes what's left and shrinks twice as fast as the wall name, so a short name stays whole beside the play button. */}
+      <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{right}</span>
+      {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
     </li>
+  );
+}
+
+/** The climber's clip on this climb: opens the player there. Nothing while beta is off. */
+function WatchBeta({ climbId, clipId, name, label }: { climbId: string; clipId: string; name: string; label: string }) {
+  const beta = useBetaStatus();
+  const [open, setOpen] = useState(false);
+  if (!beta.enabled) return null;
+  return (
+    <>
+      <button type="button" data-session-beta={clipId} aria-label={label} onClick={() => setOpen(true)} className="vekt-press -mr-2.5 grid size-11 shrink-0 place-items-center">
+        <RemixIcon name="playCircle" className="size-6" />
+      </button>
+      {open && <BetaPlayer climbId={climbId} name={name} startClipId={clipId} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -94,19 +116,25 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
         />
         <h2 className="px-4 pt-2.5 text-[17px] leading-snug font-semibold">{sessionTitle(detail)}</h2>
         <Stats items={statsOf(detail)} />
+        {detail.own && <HeartRateRow detail={detail} />}
         {detail.piecesTaken.length > 0 && <WallDrawing gym={detail.gym} wallIds={detail.piecesTaken} inks={inks} />}
       </div>
-      <div className={band} aria-hidden="true" />
-      <section aria-label="Climbs" className="flex flex-col">
-        <h2 className="px-4 pt-4 pb-1.5 text-[15px] font-semibold tabular-nums">
-          {n} {n === 1 ? 'climb' : 'climbs'}
-        </h2>
-        <ul data-session-climbs className="flex flex-col">
-          {detail.climbs.map((c) => (
-            <ClimbRow key={c.ascentId} c={c} />
-          ))}
-        </ul>
-      </section>
+      {/* A day with only tries has no climbs to list: its tries are in the stats. */}
+      {n > 0 && (
+        <>
+          <div className={band} aria-hidden="true" />
+          <section aria-label="Climbs" className="flex flex-col">
+            <h2 className="px-4 pt-4 pb-1.5 text-[15px] font-semibold tabular-nums">
+              {n} {n === 1 ? 'climb' : 'climbs'}
+            </h2>
+            <ul data-session-climbs className="flex flex-col">
+              {detail.climbs.map((c) => (
+                <ClimbRow key={c.ascentId} c={c} />
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
       <div className={band} aria-hidden="true" />
       {detail.private ? (
         <div data-session-private className="flex flex-col gap-0.5 px-4 pt-3.5 pb-4">

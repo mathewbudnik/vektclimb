@@ -5,9 +5,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useDomTheme } from '../design/useDomTheme';
+import { RemixIcon } from '../design/remixIcons';
+import { BetaStrip } from '../beta/BetaStrip';
+import { useBetaCounts, useBetaStatus } from '../beta/useBeta';
 import { nextChipState, type ChipState } from '../design/sendState';
 import { pressFeedback } from '../design/haptics';
-import { VektGlyph } from '../design/icons';
 import { predictPoints } from '../log/Payoff';
 import type { TickRun } from '../log/TickMoment';
 import { scoutRowLabel } from '../log/scout';
@@ -25,6 +27,7 @@ import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { tierOf, type Box, type TierName } from './model';
+import { shortDate } from './territoryCopy';
 import { climberHex, individualInks, readableInk, type MapView, type Viewer } from './print';
 import { joinTake, takeStatus } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
@@ -68,6 +71,8 @@ type Props = {
   /** No connection: the one-line notice that sits above the sheet's content. */
   notice?: React.ReactNode;
   wall: GymWall;
+  /** The gym's IANA zone: the set date reads in it. */
+  timeZone?: string;
   climbs: GymClimb[];
   layer: LayerStateDTO | undefined;
   /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
@@ -122,7 +127,7 @@ function InkDuel({ layer, viewer }: { layer: LayerStateDTO; viewer: Viewer }) {
   );
   return (
     <div data-segment-duel className="mt-2.5 space-y-1">
-      <div className="flex justify-between gap-3 text-[11px] font-semibold tabular-nums">
+      <div className="flex justify-between gap-3 text-[13px] font-medium tabular-nums">
         {label(a, blend.a)}
         {b && blend.b && label(b, blend.b)}
       </div>
@@ -154,7 +159,7 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
   const yoursPct = Math.round((yours / total) * 100);
   return (
     <div data-segment-duel className="mt-2.5 space-y-1">
-      <div className="flex justify-between text-[11px] font-semibold tabular-nums text-fg-muted">
+      <div className="flex justify-between text-[13px] font-medium tabular-nums text-fg-muted">
         <span className={yours > 0 ? 'text-yours' : undefined}>{viewer.sideId ? `Yours · ${yours}` : `Leader · ${layer.standings[0]!.live}`}</span>
         {rivals > 0 && <span data-rivals style={viewer.sideId ? { color: readableInk(rivalHex) } : undefined}>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
       </div>
@@ -211,7 +216,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, climbs, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, timeZone, climbs, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
@@ -265,6 +270,7 @@ export function WallSheet({ notice, wall, climbs, layer, area, sideName, bountie
       <SheetContent
         key={wall.id}
         wall={wall}
+        timeZone={timeZone}
         climbs={climbs}
         layer={layer}
         area={area}
@@ -353,6 +359,7 @@ const nextMark = (state: ChipState, tried: boolean): ChipState => (tried && stat
 
 function SheetContent({
   wall,
+  timeZone,
   climbs,
   layer,
   area,
@@ -400,6 +407,10 @@ function SheetContent({
   const triesOf = (id: string) => climbState[id]?.tries ?? 0;
   const hasProjects = Object.values(climbState).some((c) => c.project);
   const sentIds = useSent(slug, canLog).data;
+  const beta = useBetaStatus();
+  const betaCounts = useBetaCounts(climbs.map((c) => c.id), canLog && beta.enabled).data;
+  // Like climbState: a disabled query still hands back its cache, so signed out or beta off, no counts show.
+  const betaOf = (id: string) => (canLog && beta.enabled && betaCounts?.enabled ? (betaCounts.counts[id] ?? 0) : 0);
   const addTry = useTry(slug);
   const toggleProject = useProjectToggle(slug);
   // Signed out, the marks are kept as they change, so signing in brings them back to this wall.
@@ -563,7 +574,7 @@ function SheetContent({
     <>
       <header className="shrink-0 touch-none px-4 pt-3 pb-2 lg:touch-auto lg:px-6 lg:pt-6" onPointerDown={onDragStart}>
         <div className="flex items-start justify-between gap-3">
-          <h2 ref={heading} id={titleId} tabIndex={-1} className="text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] outline-none">
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="text-[22px] leading-[1.2] font-semibold outline-none">
             {wall.name}
           </h2>
           <div className="flex shrink-0 items-start">
@@ -575,9 +586,7 @@ function SheetContent({
               onClick={onClose}
               className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg"
             >
-              <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
-                <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
+              <RemixIcon name="closeSmall" className="size-6" />
             </button>
           </div>
         </div>
@@ -640,7 +649,7 @@ function SheetContent({
                 onClick={() => setMoreOpen((o) => !o)}
                 className="vekt-press mt-4 flex min-h-[52px] w-full items-baseline justify-between gap-3 border-t border-hair py-3.5 text-left"
               >
-                <span className="text-[16px] font-medium tabular-nums">{moreLabel}</span>
+                <span className="text-[15px] font-medium tabular-nums">{moreLabel}</span>
                 <span className="text-[14px] text-fg-muted">{moreOpen ? 'Hide' : 'Show'}</span>
               </button>
             ),
@@ -658,11 +667,12 @@ function SheetContent({
             const saved = done.get(c.id);
             const meta = rowMeta(climbState[c.id]);
             const showStrip = picked === c.id && canLog && !saved && !sentIds?.has(c.id);
+            const clips = betaOf(c.id);
             const twin = twins.get(c.id);
             const looks = `${c.grade} ${holdName(c.holdColor)}`.trim();
             const name = twin ? `${looks} #${twin}` : looks;
             const scoutLine = scoutRowLabel(c.scout, c.grade);
-            const setLine = wall.setStartedAt ? `Set ${fmtDate(wall.setStartedAt)}` : 'No set date';
+            const setLine = wall.setStartedAt ? `Set ${shortDate(wall.setStartedAt, timeZone)}` : 'No set date';
             const bounty = climbBounty(c.id);
             const fa = faOpen(wall, c);
             return (
@@ -685,7 +695,7 @@ function SheetContent({
                     style={{ backgroundColor: c.holdColor }}
                   />
                   <span className="flex min-w-0 flex-col justify-center">
-                    <span data-climb-grade className={`truncate text-[16px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
+                    <span data-climb-grade className={`truncate text-[15px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
                       {looks}
                       {twin && (
                         <span data-climb-twin={twin} className="text-fg-muted tabular-nums">
@@ -707,6 +717,15 @@ function SheetContent({
                             meta
                           )}
                         </span>
+                      )}
+                      {clips > 0 && (
+                        <>
+                          {' · '}
+                          <span data-climb-beta={clips} className="inline-flex items-center gap-0.5 align-bottom">
+                            <RemixIcon name="playCircle" className="size-[14px]" />
+                            {`${clips} beta`}
+                          </span>
+                        </>
                       )}
                     </span>
                   </span>
@@ -740,7 +759,7 @@ function SheetContent({
                         onClick={() => setMarks((m) => ({ ...m, [c.id]: 'flash' }))}
                         className="vekt-chip px-2.5 text-[13px]"
                       >
-                        <VektGlyph name="flash" size={14} />
+                        <RemixIcon name="flash" className="size-4" />
                         <span>Flash</span>
                       </button>
                     )}
@@ -753,7 +772,7 @@ function SheetContent({
                       onClick={() => setMarks((m) => ({ ...m, [c.id]: nextMark(state, tried) }))}
                       className="vekt-chip min-w-[82px] text-[14px]"
                     >
-                      {state !== 'idle' && <VektGlyph name={state === 'flash' ? 'flash' : 'send'} size={15} />}
+                      {state !== 'idle' && <RemixIcon name={state === 'flash' ? 'flash' : 'check'} className="size-4" />}
                       <span>{ACTION_TEXT[state]}</span>
                     </button>
                   </span>
@@ -769,6 +788,10 @@ function SheetContent({
                     onUndo={() => addTry.mutate({ climbId: c.id, delta: -1 })}
                     onProject={(on) => toggleProject.mutate({ climbId: c.id, on })}
                   />
+                )}
+                {/* A sibling of the row button, so a tap on a clip never un-picks the row (and unmounts the player). */}
+                {picked === c.id && (
+                  <BetaStrip climbId={c.id} name={name} signedIn={canLog} sentHere={Boolean(saved || sentIds?.has(c.id) || state !== 'idle')} />
                 )}
               </li>
             );
@@ -852,7 +875,6 @@ function SheetContent({
           onClick={() => void onLog()}
           className="vekt-cta min-w-[104px] text-[15px]"
         >
-          <VektGlyph name="send" size={18} />
           <span>Log{count > 0 ? ` ${count}` : ''}</span>
         </button>
         {me.isPending ? null : !canLog ? (

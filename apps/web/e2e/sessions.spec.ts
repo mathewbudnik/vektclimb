@@ -8,7 +8,7 @@ const weeks = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-
   sends: i === 7 ? 4 : 0,
 }));
 const climb = (n: number, o: Record<string, unknown> = {}) => ({
-  ascentId: `a${n}`, at: 1_795_000_000_000 + n, grade: 'V4', hold: 'Purple', wall: 'The Arch', flash: false, scored: true, reason: null, ...o,
+  ascentId: `a${n}`, climbId: `c${n}`, clipId: null, at: 1_795_000_000_000 + n, grade: 'V4', hold: 'Purple', wall: 'The Arch', flash: false, scored: true, reason: null, ...o,
 });
 const SESSIONS = {
   sessions: [
@@ -22,11 +22,10 @@ const SESSIONS = {
 };
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-test('cards render with the weekly line and link to their session pages', async ({ page }) => {
+test('cards render and link to their session pages', async ({ page }) => {
   await mockProfile(page, ME);
   await page.route('**/api/me/sessions', (r) => r.fulfill(json(SESSIONS)));
   await page.goto('/profile');
-  await expect(page.locator('[data-weekly]')).toHaveAttribute('aria-label', 'Sends per week, last 8 weeks: 0, 0, 0, 0, 0, 0, 0, 4');
   const card = page.locator('[data-session="2026-11-26"]');
   await expect(card).toContainText('Thu 26 Nov');
   await expect(card).toContainText('The Arch, Cave');
@@ -62,6 +61,36 @@ test('two sessions on the same day at two gyms are two cards, each naming its gy
   const hrefs = await cards.locator('a[data-session-link]').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
   expect(hrefs).toEqual([`/session/${encodeURIComponent(`${ME.id}:sst:2026-11-26`)}`, `/session/${encodeURIComponent(`${ME.id}:memorial:2026-11-26`)}`]);
   expect(errors).toEqual([]);
+});
+
+test('tries show on the card, and a day with only tries is a session that opens', async ({ page }) => {
+  const withTries = {
+    sessions: [
+      { ...SESSIONS.sessions[0]!, tries: 7, climbs: [climb(1, { grade: 'V6', sentOnTry: 5 }), climb(2, { flash: true, sentOnTry: 1 })] },
+      { gym: 'sst', day: '2026-11-23', start: 1, end: 2, sends: 0, flashes: 0, scored: 0, xp: 0, walls: ['Cave'], tries: 6, climbs: [] },
+    ],
+    weeks,
+  };
+  const triesOnly = {
+    id: `${ME.id}:sst:2026-11-23`, person: { userId: ME.id, name: 'Mat', ink: null, grade: null, followable: false, following: false }, own: true, private: false,
+    gym: 'sst', day: '2026-11-23', startAt: 1_795_000_000_000, minutes: null, sends: 0, flashes: 0, hardest: null, piecesTaken: [], pieceNames: [], climbs: [], tries: 6,
+    reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] }, comments: [],
+  };
+  await mockProfile(page, ME);
+  await page.route('**/api/me/sessions', (r) => r.fulfill(json(withTries)));
+  await page.route('**/api/me/session-privacy', (r) => r.fulfill(json({ private: [] })));
+  await page.route('**/api/sessions/me/sst/2026-11-23', (r) => r.fulfill(json(triesOnly)));
+  await page.goto('/profile');
+  const card = page.locator('[data-session="2026-11-26"]');
+  await expect(card).toContainText('4 sends · 1 flash · 7 tries');
+  await expect(card.locator('[data-session-tries]')).toHaveText('V6 on the 5th try');
+  const tried = page.locator('[data-session="2026-11-23"]');
+  await expect(tried).toContainText('Cave · 6 tries');
+  await expect(tried).not.toContainText('XP');
+  await expect(tried).not.toContainText('0 sends');
+  await tried.locator('a[data-session-link]').click();
+  await expect(page.locator('[data-session-page]')).toContainText('Tries6');
+  await expect(page.locator('[data-session-climbs]')).toHaveCount(0);
 });
 
 test('empty state', async ({ page }) => {

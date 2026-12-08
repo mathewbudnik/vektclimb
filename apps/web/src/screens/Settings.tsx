@@ -11,6 +11,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { CONTACT } from '../legal/copy';
 import { openInBrowser } from '../native/feel';
+import { HealthSettings } from '../health/HealthSettings';
 import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
 import { CrewSettings } from '../settings/CrewSettings';
@@ -22,9 +23,9 @@ import { Lede } from './Stage';
 
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 const input =
-  'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
+  'h-12 w-full rounded-none border-0 border-b border-hair-strong bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 export const action =
-  'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
+  'vekt-press inline-flex min-h-11 items-center self-start text-[15px] font-medium text-yours disabled:opacity-50';
 /** A plain row link, split by hairlines. */
 const rowLink = 'vekt-press flex min-h-14 items-center border-t border-hair text-[15px] first:border-t-0';
 
@@ -134,11 +135,11 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
           aria-labelledby="privacy-label"
           disabled={busy}
           onClick={() => void toggle()}
-          className={`vekt-press relative h-7 w-12 shrink-0 rounded-full border border-fg transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-fg' : 'bg-transparent'}`}
+          className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-indigo' : 'bg-hair-strong'}`}
         >
           <span
             aria-hidden="true"
-            className={`absolute top-0.5 left-0.5 size-5 rounded-full transition-transform ${on ? 'translate-x-5 bg-bg' : 'bg-fg'}`}
+            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.2)] transition-transform ${on ? 'translate-x-5' : ''}`}
           />
         </button>
       </div>
@@ -220,7 +221,7 @@ export function Download({ label = 'Download my data', blurb = true }: { label?:
   if (isNative())
     return (
       <div className="flex flex-col gap-1">
-        {blurb && <p className="text-[17px] leading-[1.4]">Your data export downloads from the website. Sign in at vektclimb.com and download it from Settings.</p>}
+        {blurb && <p className="text-[15px] leading-[1.4]">Your data export downloads from the website. Sign in at vektclimb.com and download it from Settings.</p>}
         <button type="button" onClick={() => void openInBrowser(WEB_SETTINGS)} className={action}>
           {label} on vektclimb.com
         </button>
@@ -241,7 +242,7 @@ export function Download({ label = 'Download my data', blurb = true }: { label?:
 
   return (
     <div className="flex flex-col gap-1">
-      {blurb && <p className="text-[17px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>}
+      {blurb && <p className="text-[15px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>}
       <button type="button" disabled={busy} onClick={() => void download()} className={action}>
         {label}
       </button>
@@ -282,8 +283,9 @@ function Appearance() {
             aria-checked={mode === m}
             tabIndex={mode === m ? 0 : -1}
             data-mode={m}
+            data-active={mode === m || undefined}
             onClick={() => setMode(m)}
-            className={`vekt-press min-h-11 flex-1 rounded-full border px-4 text-[16px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${mode === m ? 'border-indigo bg-indigo text-white' : 'border-hair-strong bg-tile text-fg'}`}
+            className="vekt-chip flex-1 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           >
             {label}
           </button>
@@ -311,7 +313,7 @@ export function SettingsScreen() {
   else if (me.isError)
     body = (
       <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8 lg:py-10">
-        <p className="text-[17px] leading-[1.2] font-semibold">Could not load settings.</p>
+        <p className="text-[15px] leading-[1.3] font-semibold">Could not load settings.</p>
         <button type="button" onClick={() => void me.refetch()} className={action}>
           Try again
         </button>
@@ -348,6 +350,11 @@ export function SettingsScreen() {
         <Section title="Notifications">
           <NotificationSettings prefs={me.data.push} />
         </Section>
+        {isNative() && (
+          <Section title="Apple Health">
+            <HealthSettings />
+          </Section>
+        )}
         <Section title="Your data">
           <Download />
           <div className="flex flex-col">

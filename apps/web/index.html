@@ -46,6 +46,27 @@
         }
       } catch (e) {}
     </script>
+    <!-- Right after a deploy an old copy of this page can ask for script files that are gone, and the app never starts.
+         Reload once (at most once a minute) to get the new page. Screens loaded later are covered by the router's own reload. -->
+    <script data-stale-reload>
+      addEventListener(
+        'error',
+        function (e) {
+          var t = e.target;
+          var u = t && (t.src || t.href);
+          if (!u || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK') || new URL(u, location.href).pathname.indexOf('/assets/') !== 0) return;
+          try {
+            var last = Number(sessionStorage.getItem('vekt:staleReload'));
+            if (last && Date.now() - last < 60000) return;
+            sessionStorage.setItem('vekt:staleReload', String(Date.now()));
+          } catch (x) {
+            return;
+          }
+          location.reload();
+        },
+        true,
+      );
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

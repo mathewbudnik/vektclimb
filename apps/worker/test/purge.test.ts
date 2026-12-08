@@ -55,6 +55,7 @@ function seedEverything(id: string) {
   f.db.exec(`insert into climb_tags (user_id, climb_id, terrain, at) values ('${id}', 'c1', 'terrain-slab', ${t})`);
   f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${id}', 'c1', 'sst', '2026-11-24', 3, ${t})`);
   f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${id}', 'c1', ${t})`);
+  f.db.exec(`insert into weekly_goals (user_id, week_start, sessions, updated_at) values ('${id}', '2026-11-23', 3, ${t})`);
   f.db.exec(`insert into kaya_links (user_id, kaya_username, status) values ('${id}', 'k-${id}', 'linked')`);
   f.db.exec(`update climbs set fa_user_id = '${id}', fa_name = 'Their line', fa_at = ${t} where id = 'c1'`);
   f.db.exec(`insert into league_members (gym_id, week_start, user_id, floor, group_no) values ('sst', ${THIS_WEEK}, '${id}', 0, 0)`);
@@ -90,6 +91,7 @@ const ROWS_OF: Record<string, string> = {
   climb_tags: 'select count(*) n from climb_tags where user_id = ?',
   climb_tries: 'select count(*) n from climb_tries where user_id = ?',
   projects: 'select count(*) n from projects where user_id = ?',
+  weekly_goals: 'select count(*) n from weekly_goals where user_id = ?',
   follows: 'select count(*) n from follows where follower_id = ?1 or followee_id = ?1',
   session_privacy: 'select count(*) n from session_privacy where user_id = ?',
   kaya_links: 'select count(*) n from kaya_links where user_id = ?',
@@ -248,5 +250,25 @@ describe('purgeDeleted', () => {
     f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at) values
       ('le', 'sst', 'w1:CORE', 'w1', 'wall', 'CORE', 'held', 'mate', null, ${NOW - HOUR})`);
     expect(() => f.db.exec("update layer_events set user_id = null where id = 'le'")).toThrow(/append-only/);
+  });
+});
+
+describe('purge of beta clips', () => {
+  it('purge removes clips, their objects, reports and holds', async () => {
+    deleted('gone', 31);
+    addPlayer(f.db, 'rep', 'Rep');
+    addPlayer(f.db, 'bystander', 'Bystander');
+    f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at) values
+      ('k1', 'gone', 'c1', 'sst', 'send', 1, 1, 'video/mp4', 1, ${NOW}), ('k2', 'gone', 'c2', 'sst', 'try', 1, 1, 'video/quicktime', 0, ${NOW}),
+      ('k3', 'bystander', 'c1', 'sst', 'send', 1, 1, 'video/mp4', 0, ${NOW})`);
+    for (const key of ['beta/k1.mp4', 'beta/k1.jpg', 'beta/k2.mov', 'beta/k3.mp4']) f.r2.set(key, { bytes: new Uint8Array(1), contentType: 'x' } as never);
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values
+      ('r1', 'rep', 'clip', 'k1', 'other', ${NOW}), ('r2', 'rep', 'clip', 'k3', 'other', ${NOW})`);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('clip', 'k1', ${NOW}), ('clip', 'k3', ${NOW})`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare('select id from beta_clips').all()).toEqual([{ id: 'k3' }]);
+    expect([...f.r2.keys()]).toEqual(['beta/k3.mp4']);
+    expect(f.db.prepare("select target_id from reports where target_type = 'clip'").all()).toEqual([{ target_id: 'k3' }]);
+    expect(f.db.prepare("select target_id from moderation_holds where target_type = 'clip'").all()).toEqual([{ target_id: 'k3' }]);
   });
 });

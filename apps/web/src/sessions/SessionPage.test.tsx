@@ -9,6 +9,7 @@ import { addComment, commentActions, commentError, removeComment } from './Comme
 import { SessionView, commentFromSearch, duration, startLabel } from './SessionPage';
 import { fetchSessionDetail, idFromParam, sessionDetailKey } from './useSessionDetail';
 import { ApiError, ME_KEY } from '../session';
+import { BETA_STATUS_KEY } from '../beta/useBeta';
 
 const ID = 'u-lena:sst:2026-12-01';
 // Tue 1 Dec 2026, 6:12 PM in Houston (UTC-6).
@@ -55,8 +56,8 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
   piecesTaken: ['w15', 'g20'],
   pieceNames: ['Comp Wall 15', 'Geo 20'],
   climbs: [
-    { ascentId: 'a1', at: START, grade: 'V5', hold: 'Purple', holdHex: '#7F0F7E', wall: 'Comp Wall 15', flash: true, scored: true, reason: null },
-    { ascentId: 'a2', at: START + 60_000, grade: 'V4', hold: 'Red', holdHex: null, wall: 'Geo 20', flash: false, scored: true, reason: null },
+    { ascentId: 'a1', climbId: 'c1', clipId: null, at: START, grade: 'V5', hold: 'Purple', holdHex: '#7F0F7E', wall: 'Comp Wall 15', flash: true, scored: true, reason: null },
+    { ascentId: 'a2', climbId: 'c2', clipId: null, at: START + 60_000, grade: 'V4', hold: 'Red', holdHex: null, wall: 'Geo 20', flash: false, scored: true, reason: null },
   ],
   reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 4 }, mine: ['RESPECT'] },
   comments: [comment(), comment({ id: 'c2', author: person({ userId: 'u-me', name: 'Boodnik' }), body: 'Taking Geo 20 back tomorrow.', own: true })],
@@ -107,6 +108,18 @@ describe('SessionView', () => {
     expect(html).toContain('aria-label="Share this session"');
   });
 
+  it('a climb with a clip gets a Watch beta button, only while beta is on', () => {
+    const withClip = detail({ climbs: detail().climbs.map((c, i) => (i === 0 ? { ...c, clipId: 'b1' } : c)) });
+    const on = client();
+    on.setQueryData(BETA_STATUS_KEY, true);
+    const html = render(withClip, on);
+    expect(html).toContain('aria-label="Watch beta, V5 Comp Wall 15"');
+    expect(html.match(/data-session-beta=/g)?.length).toBe(1);
+    const off = client();
+    off.setQueryData(BETA_STATUS_KEY, false);
+    expect(render(withClip, off)).not.toContain('data-session-beta');
+  });
+
   it('leaves Time at the gym out with no check-in', () => {
     const t = text(render(detail({ minutes: null })));
     expect(t).not.toContain('Time at the gym');
@@ -123,11 +136,31 @@ describe('SessionView', () => {
   it('shows your unscored sends with their reason', () => {
     const climbs = [
       ...detail().climbs,
-      { ascentId: 'a3', at: START, grade: 'V3', hold: 'Blue', holdHex: null, wall: 'Arch 2', flash: false, scored: false, reason: 'outside_hours' as const },
+      { ascentId: 'a3', climbId: 'c3', clipId: null, at: START, grade: 'V3', hold: 'Blue', holdHex: null, wall: 'Arch 2', flash: false, scored: false, reason: 'outside_hours' as const },
     ];
     const t = text(render(detail({ own: true, climbs })));
     expect(t).toContain('3 climbs');
     expect(t).toContain('Not scored: outside hours');
+  });
+
+  it('shows your tries and which try each send was', () => {
+    const climbs = detail().climbs.map((c, i) => ({ ...c, flash: false, sentOnTry: i === 0 ? 4 : null }));
+    const t = text(render(detail({ own: true, tries: 9, climbs })));
+    expect(t).toContain('Tries 9');
+    expect(t).toContain('Comp Wall 15 , purple 4th try');
+  });
+
+  it('a day with only tries: the tries, and no climbs list', () => {
+    const html = render(detail({ own: true, tries: 6, sends: 0, flashes: 0, hardest: null, piecesTaken: [], pieceNames: [], climbs: [] }));
+    const t = text(html);
+    expect(t).toContain('Tries 6');
+    expect(t).toContain('Sends 0');
+    expect(html).not.toContain('data-session-climbs');
+    expect(t).not.toContain('0 climbs');
+  });
+
+  it('no Tries stat on someone else\'s session', () => {
+    expect(text(render(detail()))).not.toContain('Tries');
   });
 
   it('marks your own private session "Private" with the note, and has no Respect or comment field', () => {

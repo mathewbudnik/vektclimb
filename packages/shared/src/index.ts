@@ -1,4 +1,5 @@
 export * from './api';
+export * from './beta';
 export * from './characters';
 export * from './divisions';
 export * from './dna';
@@ -9,6 +10,8 @@ export * from './inks';
 export * from './level';
 export * from './progress';
 export * from './scout';
+export * from './setter';
 export * from './styles';
 export * from './tags';
 export * from './wallNames';
+export * from './weeks';

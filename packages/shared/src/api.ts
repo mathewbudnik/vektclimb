@@ -246,7 +246,7 @@ export type PushPrefs = z.infer<typeof PushPrefsSchema>;
 export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true };
 
 /** The current terms and privacy policy version (its date). A change here asks every player to agree again. */
-export const TERMS_VERSION = '2026-11-28';
+export const TERMS_VERSION = '2026-12-06';
 
 export const MeSchema = z.object({
   id: z.string(),
@@ -378,6 +378,16 @@ export const LogRequestSchema = z.object({
 export const LOG_REASONS = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
 export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id'] as const;
 
+/** A wall this log just took from a real climber, for the capture moment. */
+export const LogTakeSchema = z.object({
+  wallId: z.string(),
+  from: z.object({ userId: z.string(), name: z.string(), ink: InkIdSchema.nullable().optional() }),
+  mine: z.number(),
+  theirs: z.number(),
+  /** When `from` took the wall: their newest 'held' layer event on it. Null when unknown. */
+  heldSince: z.number().nullable(),
+});
+
 export const LogResponseSchema = z.object({
   accepted: z.array(
     z.object({
@@ -401,8 +411,11 @@ export const LogResponseSchema = z.object({
   bounties: z
     .array(z.object({ bountyId: z.string(), clientId: z.string(), kind: z.enum(['full', 'share']), xp: z.number(), sealed: z.boolean() }))
     .optional(),
+  /** Walls this batch took from real climbers. Optional so older answers still parse. */
+  takes: z.array(LogTakeSchema).optional(),
 });
 
+export type LogTake = z.infer<typeof LogTakeSchema>;
 export type GeoFix = z.infer<typeof GeoFixSchema>;
 export type LogSend = z.infer<typeof LogSendSchema>;
 export type LogRequest = z.infer<typeof LogRequestSchema>;
@@ -634,6 +647,9 @@ export const SessionSchema = z.object({
   climbs: z.array(SessionClimbSchema),
   /** Tries counted across the day's climbs. */
   tries: z.number().int().min(0).optional(),
+  /** The gym check-in's first and last sighting that day (ms); absent with no check-in. The app's Apple Health workout uses them. */
+  seenFrom: z.number().optional(),
+  seenTo: z.number().optional(),
 });
 /** `weeks`: last 8 gym-local weeks (weekStart = the Monday, YYYY-MM-DD), oldest first, zero weeks included. */
 export const SessionsSchema = z.object({
@@ -680,6 +696,34 @@ export type Pyramid = z.infer<typeof PyramidSchema>;
 export type Best = z.infer<typeof BestSchema>;
 export type WeekRun = z.infer<typeof WeekRunSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
+
+// ---------- GET /api/me/weeks, PUT /api/me/goal ----------
+
+/** One climbing day in a week: `day` is YYYY-MM-DD in the gym's timezone, `ascentIds` are the ascents logged that day. */
+export const WeekSessionSchema = z.object({ day: z.string(), gym: z.custom<GymSlug>(isGymSlug), ascentIds: z.array(z.string()) });
+export const WeekSchema = z.object({
+  weekStart: z.string(),
+  goal: z.number().int().min(1).max(7).nullable(),
+  sessions: z.number().int(),
+  met: z.boolean(),
+  sessionDays: z.array(WeekSessionSchema),
+  sends: z.number().int(),
+  flashes: z.number().int(),
+  hardest: z.object({ grade: z.number().int(), wall: z.string(), day: z.string() }).nullable(),
+});
+export const WeeksSchema = z.object({
+  goal: z.number().int().nullable(),
+  nextGoal: z.object({ sessions: z.number().int().min(1).max(7).nullable(), from: z.string() }).nullable(),
+  streak: z.number().int(),
+  bestStreak: z.number().int(),
+  weeks: z.array(WeekSchema),
+});
+/** PUT /api/me/goal: sessions per week, or null to clear the goal. */
+export const GoalBodySchema = z.object({ sessions: z.number().int().min(1).max(7).nullable() });
+export type WeekSession = z.infer<typeof WeekSessionSchema>;
+export type Week = z.infer<typeof WeekSchema>;
+export type Weeks = z.infer<typeof WeeksSchema>;
+export type GoalBody = z.infer<typeof GoalBodySchema>;
 
 // ---------- Projects and tries ----------
 
@@ -745,7 +789,7 @@ export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
 
 /** In the order the report sheet lists them. */
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
-export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip'] as const;
 export const REPORT_NOTE_MAX = 200;
 
 export const ReportSchema = z.object({
@@ -775,6 +819,8 @@ export const AdminReportsSchema = z.object({
       /** The current real name ('' when the target is gone). */
       label: z.string(),
       held: z.boolean(),
+      /** A signed link to watch a reported clip; only on clip items, and only when the beta bucket is bound. */
+      mediaUrl: z.string().optional(),
       reports: z.array(z.object({ reason: z.enum(REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
     }),
   ),

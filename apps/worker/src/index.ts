@@ -15,6 +15,7 @@ import { inboxRoutes } from './routes/inbox';
 import { exportRoutes } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
 import { progressRoutes } from './routes/progress';
+import { goalRoutes, weeksRoutes } from './routes/weeks';
 import { sentRoutes } from './routes/sent';
 import { leagueRoutes } from './routes/league';
 import { ensureBounties } from './bounties';
@@ -25,6 +26,7 @@ import { dnaRoutes } from './routes/dna';
 import { logRoutes } from './routes/log';
 import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
+import { sweepBeta } from './beta';
 import { purgeDeleted } from './purge';
 import { pushSweep } from './push/sweep';
 import { pushRoutes } from './routes/push';
@@ -34,14 +36,18 @@ import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
 import { climbProjectRoutes, meProjectRoutes } from './routes/projects';
+import { betaRoutes } from './routes/beta';
 import { tagRoutes, tagsRoutes } from './routes/tags';
 import { lockDueScouts } from './scout';
 import { adminSyncRoutes } from './routes/sync';
+import { setterRoutes } from './setter/routes';
 import { SYNC_CRON, syncTurn } from './sync/scheduled';
 
 export type Env = {
   DB: D1Database;
   BLOBS: KVNamespace;
+  /** Beta video storage; unset until R2 is enabled (the feature then reports `enabled: false`). */
+  BETA?: R2Bucket;
   GYM_ROOM: DurableObjectNamespace<GymRoom>;
   ENVIRONMENT: string;
   KAYA_IMPORT_ENABLED: string;
@@ -94,6 +100,8 @@ app.route('/api/me/inbox', inboxRoutes);
 app.route('/api/me/export', exportRoutes);
 app.route('/api/me/sessions', sessionsRoutes);
 app.route('/api/me/progress', progressRoutes);
+app.route('/api/me/weeks', weeksRoutes);
+app.route('/api/me/goal', goalRoutes);
 app.route('/api/me/sent', sentRoutes);
 app.route('/api/me/following', followingRoutes);
 app.route('/api/me/session-privacy', sessionPrivacyListRoutes);
@@ -123,6 +131,8 @@ app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
 app.route('/api/climbs', tagRoutes);
 app.route('/api/climbs', climbProjectRoutes);
+app.route('/api/setter', setterRoutes);
+app.route('/api/beta', betaRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
@@ -173,6 +183,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await purgeDeleted(env, controller.scheduledTime);
   } catch (err) {
     console.error('account purge failed', err); // the next tick retries
+  }
+  try {
+    await sweepBeta(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('beta clip sweep failed', err); // the next tick retries
   }
   try {
     await pushSweep(env, controller.scheduledTime);

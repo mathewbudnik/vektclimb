@@ -241,6 +241,9 @@ export const SessionDetailSchema = z.object({
   climbs: z.array(
     z.object({
       ascentId: z.string(),
+      climbId: z.string(),
+      /** The session climber's beta clip on this climb, if the viewer may watch it. */
+      clipId: z.string().nullable(),
       at: z.number(),
       grade: z.string(),
       hold: z.string(),
@@ -249,8 +252,12 @@ export const SessionDetailSchema = z.object({
       flash: z.boolean(),
       scored: z.boolean(),
       reason: z.enum(LOG_REASONS).nullable(),
+      /** Which try this send was; the owner only, null when unknown. */
+      sentOnTry: z.number().int().min(1).nullable().optional(),
     }),
   ),
+  /** Tries counted that day at that gym; the owner only. */
+  tries: z.number().int().min(0).optional(),
   reactions: ReactionTallySchema,
   comments: z.array(SessionCommentSchema),
 });

@@ -85,6 +85,18 @@ describe('export route', () => {
     expect(body.projects).toEqual([{ climbId: 'c1', createdAt: NOW - HOUR }]);
   });
 
+  it('has your weekly goals, and not anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into weekly_goals (user_id, week_start, sessions, updated_at) values
+      ('${me.id}', '2026-11-23', 3, ${NOW - HOUR}), ('${me.id}', '2026-11-30', null, ${NOW - HOUR}), ('${other.id}', '2026-11-23', 5, ${NOW - HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { weeklyGoals: unknown[] };
+    expect(body.weeklyGoals).toEqual([
+      { weekStart: '2026-11-23', sessions: 3, updatedAt: NOW - HOUR },
+      { weekStart: '2026-11-30', sessions: null, updatedAt: NOW - HOUR },
+    ]);
+  });
+
   it('has when you followed (no ids) and your private sessions, not who follows you', async () => {
     const me = await player('Mat');
     const other = await player('Zed');
@@ -110,5 +122,21 @@ describe('export route', () => {
     expect(text).not.toContain(other.id);
     expect(text).not.toContain('Zed');
     expect(text).not.toMatch(/@/);
+  });
+
+  it('lists own clips without urls or ids, and not anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    send(me.id, 30); // makes a V4 climb with #7f0f7e
+    const climbId = `c${seq}`;
+    f.db.exec(`insert into beta_clips (id, user_id, climb_id, gym_id, kind, duration_ms, bytes, content_type, has_poster, created_at) values
+      ('k1', '${me.id}', '${climbId}', 'sst', 'send', 12000, 345, 'video/mp4', 1, ${NOW - HOUR}), ('k2', '${other.id}', '${climbId}', 'sst', 'try', 1, 1, 'video/mp4', 0, ${NOW})`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { betaClips: unknown[] };
+    expect(body.betaClips).toEqual([
+      { climbId, gradeLabel: 'V4', holdColor: '#7f0f7e', wall: 'The Arch', kind: 'send', durationMs: 12000, bytes: 345, createdAt: NOW - HOUR },
+    ]);
+    expect(text).not.toContain('k1');
+    expect(text).not.toContain(other.id);
   });
 });

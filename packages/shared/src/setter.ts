@@ -1,0 +1,172 @@
+// The setter app's API shapes (spec 2026-12-06-setter-round1-design.md). Statuses keep Plastic's numbers.
+import { z } from 'zod';
+import { PartSchema } from './api';
+import { DNA_SKILLS } from './dna';
+
+const Pt = z.tuple([z.number(), z.number()]);
+
+export const SETTER_STATUS = { NOT_SET: 1, COMPLETE: 5, CHECKED_OFF: 6, CUT_SHORT: 7 } as const;
+/** Plastic's names for 2–4 aren't known; they show as numbers until someone looks them up. */
+export const STATUS_NAMES: Record<number, string> = {
+  1: 'Not set',
+  2: 'Status 2',
+  3: 'Status 3',
+  4: 'Status 4',
+  5: 'Complete',
+  6: 'Checked off',
+  7: 'Cut short',
+};
+
+/** The tags a setter can put on a climb: VEKT's 18 skills, which climbers' DNA also reads. */
+export const SETTER_TAGS = [...DNA_SKILLS.terrain, ...DNA_SKILLS.holds, ...DNA_SKILLS.movement] as string[];
+const Tag = z.string().refine((t) => SETTER_TAGS.includes(t), 'unknown tag');
+
+export const MAX_GRADE = 17;
+const Grade = z.number().int().min(0).max(MAX_GRADE).nullable();
+const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+
+export const SetterRoleSchema = z.enum(['admin', 'setter']);
+export type SetterRole = z.infer<typeof SetterRoleSchema>;
+
+export const SetterMeSchema = z.object({
+  email: z.string(),
+  gyms: z.array(z.object({ slug: z.string(), name: z.string(), role: SetterRoleSchema })),
+});
+export type SetterMe = z.infer<typeof SetterMeSchema>;
+
+export const SetterStaffSchema = z.object({ id: z.string(), email: z.string(), name: z.string(), role: SetterRoleSchema, joined: z.boolean() });
+export type SetterStaff = z.infer<typeof SetterStaffSchema>;
+export const AddStaffSchema = z.object({ email: z.string().trim().toLowerCase().email(), name: z.string().trim().min(1).max(40), role: SetterRoleSchema });
+
+export const SetterColorSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  hex: z.string(),
+  hex2: z.string().nullable(),
+  gradeStart: z.number().nullable(),
+  gradeEnd: z.number().nullable(),
+  sort: z.number(),
+});
+export type SetterColor = z.infer<typeof SetterColorSchema>;
+export const ColorBodySchema = z.object({
+  name: z.string().trim().min(1).max(30),
+  hex: Hex,
+  hex2: Hex.nullable().default(null),
+  gradeStart: Grade.default(null),
+  gradeEnd: Grade.default(null),
+  sort: z.number().int().default(0),
+});
+
+export const SetterClimbSchema = z.object({
+  id: z.string(),
+  setId: z.string(),
+  wallId: z.string(),
+  colorId: z.string().nullable(),
+  grade: z.number().nullable(),
+  status: z.number(),
+  setterIds: z.array(z.string()),
+  tags: z.array(z.string()),
+  risk: z.number(),
+  intensity: z.number(),
+  complexity: z.number(),
+  notes: z.string().nullable(),
+  name: z.string().nullable(),
+  gem: z.boolean(),
+  benchmark: z.boolean(),
+  points: z.number().nullable(),
+  pin: Pt.nullable(),
+  dateSet: z.number().nullable(),
+  live: z.boolean(),
+  stripped: z.boolean(),
+  version: z.number(),
+});
+export type SetterClimb = z.infer<typeof SetterClimbSchema>;
+
+export const ClimbEditSchema = z.object({
+  version: z.number().int(),
+  colorId: z.string().nullable(),
+  grade: Grade,
+  status: z.number().int().min(1).max(7),
+  setterIds: z.array(z.string()).max(10),
+  tags: z.array(Tag).max(18),
+  risk: z.number().int().min(0).max(3),
+  intensity: z.number().int().min(0).max(3),
+  complexity: z.number().int().min(0).max(3),
+  notes: z.string().max(500).nullable(),
+  name: z.string().max(60).nullable(),
+  gem: z.boolean(),
+  benchmark: z.boolean(),
+  points: z.number().int().min(0).max(10000).nullable(),
+  pin: Pt.nullable(),
+  dateSet: z.number().int().nullable(),
+});
+export type ClimbEdit = z.infer<typeof ClimbEditSchema>;
+
+export const SetterSetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  setDate: z.number(),
+  notes: z.string().nullable(),
+  status: z.enum(['pending', 'current', 'past']),
+  climbs: z.array(SetterClimbSchema),
+});
+export type SetterSet = z.infer<typeof SetterSetSchema>;
+
+export const SetterGymSchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  role: SetterRoleSchema,
+  runByVekt: z.boolean(),
+  staleWeeks: z.number(),
+  walls: z.array(
+    z.object({ id: z.string(), name: z.string(), setDate: z.number().nullable(), climbs: z.number(), pending: z.boolean(), stale: z.boolean() }),
+  ),
+  colors: z.array(SetterColorSchema),
+  staff: z.array(SetterStaffSchema),
+});
+export type SetterGym = z.infer<typeof SetterGymSchema>;
+
+export const SetterWallSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  gymSlug: z.string(),
+  polyline: z.array(Pt),
+  zone: z.array(Pt).nullable(),
+  labelAt: Pt,
+  pads: z.array(z.array(Pt)),
+  parts: z.array(PartSchema).nullable().optional(),
+  current: SetterSetSchema.nullable(),
+  pending: SetterSetSchema.nullable(),
+  past: z.array(z.object({ id: z.string(), name: z.string(), setDate: z.number() })),
+});
+export type SetterWall = z.infer<typeof SetterWallSchema>;
+
+/** Climbs per grade for one colour; keys "0".."17", or "none" for no grade. */
+export const DistributionSchema = z
+  .array(z.object({ colorId: z.string(), counts: z.record(z.string().regex(/^(none|[0-9]|1[0-7])$/), z.number().int().min(0).max(40)) }))
+  .max(20);
+export type Distribution = z.infer<typeof DistributionSchema>;
+
+export const NewSetSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  setDate: z.number().int(),
+  notes: z.string().max(500).nullable().default(null),
+  distribution: DistributionSchema,
+  setNow: z.boolean(),
+});
+
+export const NewClimbSchema = z.object({ setId: z.string(), colorId: z.string().nullable(), grade: Grade });
+
+export const StripSchema = z.union([
+  z.object({ ids: z.array(z.string()).min(1).max(100) }),
+  z.object({ setId: z.string(), colorIds: z.array(z.string()).min(1) }),
+  z.object({ setId: z.string(), tags: z.array(Tag).min(1) }),
+]);
+
+export const AssignmentSchema = z.object({
+  date: z.string(),
+  sets: z.array(z.object({ wall: z.object({ id: z.string(), name: z.string() }), set: SetterSetSchema })),
+});
+export type Assignment = z.infer<typeof AssignmentSchema>;
+
+export const gradeLabelOf = (grade: number | null): string => (grade == null ? 'V?' : `V${grade}`);

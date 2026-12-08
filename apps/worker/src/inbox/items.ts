@@ -35,7 +35,6 @@ const ordinal = (n: number) => {
   if (r >= 11 && r <= 13) return `${n}th`;
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 };
-const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
 export type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
 type SetRow = { id: string; wall: string; at: number; open: number; slug: string };
@@ -155,7 +154,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         kind: 'wall_taken',
         at: r.at,
         title: `${r.prev_user_id ? `${names.get(r.prev_user_id)} took ${theIfNamed(wall)}` : `You lost ${theIfNamed(wall)}`}${atGym(r.slug, selectedGym)}`,
-        detail: tier.success ? cap(tier.data) : null,
+        detail: null,
         wall,
         gymSlug: r.slug,
         wallId: r.unit,

@@ -1,0 +1,119 @@
+// Resetting a wall (Plastic's wall reset): a new set planned from a colour × grade count grid, kept pending or put up
+// straight away; filling in more climbs; adding one climb; publishing a pending set.
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { DistributionSchema, NewClimbSchema, NewSetSchema, type Distribution } from '@vekt/shared';
+import type { Env } from '../index';
+import { body, fail, requireStaff, type C } from './access';
+import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
+import { addLiveClimb, publishSet } from './publish';
+import { wallOf } from './wall';
+
+export const setRoutes = new Hono<{ Bindings: Env }>();
+
+/** Writes need the gym to be run in VEKT; otherwise the Plastic sync would overwrite them. */
+export async function requireVektRun(c: C, gymId: string): Promise<void> {
+  const g = await c.env.DB.prepare('SELECT run_by_vekt FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ run_by_vekt: number }>();
+  if (!g?.run_by_vekt) fail(c, 409, 'not_run_by_vekt');
+}
+
+/** The climbs a count grid asks for, colour by colour, easiest first, "none" (no grade) last. */
+export function climbsOf(distribution: Distribution): { colorId: string; grade: number | null }[] {
+  return distribution.flatMap(({ colorId, counts }) =>
+    Object.entries(counts)
+      .sort(([a], [b]) => (a === 'none' ? 99 : Number(a)) - (b === 'none' ? 99 : Number(b)))
+      .flatMap(([g, n]) => Array.from({ length: n }, () => ({ colorId, grade: g === 'none' ? null : Number(g) }))),
+  );
+}
+
+async function checkColors(c: C, gymId: string, ids: string[]): Promise<void> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return;
+  const { results } = await c.env.DB
+    .prepare(`SELECT id FROM setter_colors WHERE gym_id = ? AND id IN (${unique.map(() => '?').join(',')})`)
+    .bind(gymId, ...unique)
+    .all<{ id: string }>();
+  if (results.length !== unique.length) fail(c, 400, 'color_not_found');
+}
+
+/** Insert blank climbs (status "Not set") into a setter set, keeping the grid's order; returns their ids. */
+async function insertClimbs(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
+  const ids = rows.map(() => crypto.randomUUID());
+  if (rows.length === 0) return ids;
+  const insert = db.prepare(
+    'INSERT INTO setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
+  );
+  await db.batch(rows.map((r, i) => insert.bind(ids[i], setId, wallId, r.colorId, r.grade, at + i, at + i)));
+  return ids;
+}
+
+async function setWithGym(db: D1Database, id: string): Promise<SetRow | null> {
+  return db.prepare(`SELECT ${SET_COLS} FROM setter_sets WHERE id = ?`).bind(id).first<SetRow>();
+}
+
+setRoutes.post('/walls/:id/sets', async (c) => {
+  const db = c.env.DB;
+  const wall = await wallOf(db, c.req.param('id'));
+  if (!wall) return fail(c, 404, 'wall_not_found');
+  const me = await requireStaff(c, wall.gym_id);
+  await requireVektRun(c, wall.gym_id);
+  const b = await body(c, NewSetSchema);
+  await checkColors(c, wall.gym_id, b.distribution.map((d) => d.colorId));
+  const pending = await db.prepare("SELECT 1 AS x FROM setter_sets WHERE wall_id = ? AND status = 'pending'").bind(wall.id).first();
+  if (pending) return fail(c, 409, 'pending_exists');
+
+  const at = Date.now();
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+    )
+    .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at)
+    .run();
+  await insertClimbs(db, id, wall.id, climbsOf(b.distribution), at);
+  if (b.setNow) await publishSet(c.env, id, at);
+  return c.json(await loadSet(db, (await setWithGym(db, id))!));
+});
+
+setRoutes.post('/sets/:id/fill', async (c) => {
+  const db = c.env.DB;
+  const set = await setWithGym(db, c.req.param('id'));
+  if (!set) return fail(c, 404, 'set_not_found');
+  await requireStaff(c, set.gym_id);
+  await requireVektRun(c, set.gym_id);
+  if (set.status === 'past') return fail(c, 409, 'set_is_past');
+  const { distribution } = await body(c, z.object({ distribution: DistributionSchema }));
+  await checkColors(c, set.gym_id, distribution.map((d) => d.colorId));
+  const at = Date.now();
+  const ids = await insertClimbs(db, set.id, set.wall_id, climbsOf(distribution), at);
+  if (set.status === 'current') for (const id of ids) await addLiveClimb(c.env, id, at);
+  return c.json(await loadSet(db, set));
+});
+
+setRoutes.post('/sets/:id/publish', async (c) => {
+  const db = c.env.DB;
+  const set = await setWithGym(db, c.req.param('id'));
+  if (!set) return fail(c, 404, 'set_not_found');
+  await requireStaff(c, set.gym_id);
+  await requireVektRun(c, set.gym_id);
+  if (set.status !== 'pending') return fail(c, 409, 'not_pending');
+  await publishSet(c.env, set.id, Date.now());
+  return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
+});
+
+setRoutes.post('/climbs', async (c) => {
+  const db = c.env.DB;
+  const b = await body(c, NewClimbSchema);
+  const set = await setWithGym(db, b.setId);
+  if (!set) return fail(c, 404, 'set_not_found');
+  await requireStaff(c, set.gym_id);
+  await requireVektRun(c, set.gym_id);
+  if (set.status === 'past') return fail(c, 409, 'set_is_past');
+  if (b.colorId) await checkColors(c, set.gym_id, [b.colorId]);
+  const at = Date.now();
+  const [id] = await insertClimbs(db, set.id, set.wall_id, [{ colorId: b.colorId, grade: b.grade }], at);
+  if (set.status === 'current') await addLiveClimb(c.env, id!, at);
+  const row = await db.prepare(`SELECT ${CLIMB_COLS} FROM setter_climbs WHERE id = ?`).bind(id).first<ClimbRow>();
+  return c.json(toClimb(row!));
+});
