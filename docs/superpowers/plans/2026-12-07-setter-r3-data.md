@@ -58,12 +58,21 @@ screenshots). Not pushed.
   rendered in grayscale still reads every colour name (`printed-tags-wide-a4-grayscale.png`).
 - Export, Reports (Setters, Climbs each / by wall / by setter, Engagement, Feedback everyone / Mine / Graded harder),
   What climbers see. No sideways scroll at 390 px on any of them; no console errors after sign-in.
-- What climbers see saved at 20 days, then the climber map in a signed-out context: Arch 3 (set 18 days ago) lists
-  "12 ungraded climbs", Wave Wall 4 shows its grades. Setting put back to Show.
+- What climbers see saved at 20 days through the screen. The public payload (`/api/gyms/sst`) then sends Arch 3's 12
+  climbs (set 18 days ago) as `V?` with `gradeNumeric: null` and nothing else grade-derived, while Wave Wall 4's 9 keep
+  their grades. Back at Show, Arch 3's grades return. On the signed-out map, Arch 3 lists "12 ungraded climbs"; tapping
+  Show lists "V? Orange #1 … Log" per climb with colour dots. The map's wall bubble says "0 climbs, No graded climbs
+  here". The only console error is the signed-out `/api/me` 401, which happens with the setting off too.
+- Small tags with all four optional fields on (`printed-tags-small-all-fields.png`): the extras fit inside the cut line.
+- Points for a send come from the climb's stored grade (`routes/log.ts`), so "points still follow the set grade" holds.
 
-**Not checked:** a real printer and paper; scanning a printed QR with a phone; the tags on a phone's print dialog.
+**Not checked:** a real printer and paper; scanning a QR (no decoder on this machine; the QR has a 2-module quiet zone,
+the spec asks 4, though the tag around it is white); a phone's print dialog; Safari/Firefox print.
 
 **Things to know:**
+- **Owner's call:** with grades hidden, a wall reads "No BASE climbs on this wall right now", its bubble "0 climbs",
+  and its climbs sit behind "N ungraded climbs". The plan said climbers would see V?; they do, but only after tapping
+  Show. Making the map show V? up front is a climber-screen change outside track C.
 - Hidden grades go out as `grade: 'V?', gradeNumeric: null`. The climber map treats them as ungraded (grouped under
   "ungraded climbs", no tier, no points preview), so the setting's wording says "listed as ungraded", not "V?".
   `scout.consensusGrade` still goes out, and the feed, sessions, projects and other reads still show grades. Hiding those
