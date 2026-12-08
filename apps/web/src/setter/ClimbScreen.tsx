@@ -1,46 +1,19 @@
 // /setter/$gym/climb/$climb: every field of one climb, like Plastic's climb editor. The spot is set by tapping the
 // wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { DNA_SKILLS, STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
+import { useEffect, useState } from 'react';
+import { STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
 import { pill } from '../design/pill';
+import { notYoursLine } from './wallList';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
+import { Field, Scale, chip, fromDay, input, select, toDay } from './fields';
 import { GRADES, gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { StyleChips } from './StyleChips';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
-
-const select = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px]';
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
-
-const tagLabel = (t: string) => t.split('-').slice(1).join(' ');
-const toDay = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10));
-const fromDay = (s: string) => (s ? Date.parse(`${s}T12:00:00Z`) : null);
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1 text-[15px] font-semibold">
-      {label}
-      {children}
-    </label>
-  );
-}
-
-function Scale({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
-  return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="pb-1 text-[15px] font-semibold">{label}</legend>
-      <div className="flex gap-2">
-        {[0, 1, 2, 3].map((n) => (
-          <button key={n} type="button" className={`${chip} min-w-11`} aria-pressed={value === n} onClick={() => onChange(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+import { RouteFields } from './ropes/RouteFields';
+import { ClimbMedia } from './media/ClimbMedia';
 
 export function ClimbScreen() {
   const { gym: slug, climb: climbId } = useParams({ strict: false }) as { gym: string; climb: string };
@@ -51,7 +24,8 @@ export function ClimbScreen() {
   const wall = useSetterWall(climb.data?.wallId ?? '', undefined);
   const [edit, setEdit] = useState<ClimbEdit | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<'stale' | 'failed' | null>(null);
+  const [problem, setProblem] = useState<'stale' | 'planned_in_day' | 'not_yours' | 'failed' | null>(null);
+  const [refusal, setRefusal] = useState<string | undefined>();
 
   // The form fills once, from a copy fetched when the screen opened (never an older cached one). A background
   // refetch never replaces what the setter is typing; a newer save by someone else shows up as the conflict
@@ -71,9 +45,12 @@ export function ClimbScreen() {
   const colors = g.colors;
   const color = colors.find((x) => x.id === edit.colorId);
   const set = <K extends keyof ClimbEdit>(k: K, v: ClimbEdit[K]) => setEdit({ ...edit, [k]: v });
-  const toggle = (k: 'setterIds' | 'tags', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
+  const toggle = (k: 'setterIds', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
   const sameSet = [wall.data?.current, wall.data?.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
+  // A climb in a planned set takes its colour and grade from the day's plan; while the wall loads that isn't known, so they wait.
+  const planned = wall.isPending || wall.data?.pending?.id === c.setId; // if the wall can't be read the selects stay usable (the worker still refuses a planned slot)
+  const holder = c.claimedBy ? g.staff.find((s) => s.id === c.claimedBy)?.name : undefined;
 
   const save = async () => {
     setBusy(true);
@@ -83,7 +60,9 @@ export function ClimbScreen() {
       await refresh();
       void navigate({ to: wallTo });
     } catch (e) {
-      setProblem(e instanceof SetterError && e.status === 409 ? 'stale' : 'failed');
+      const code = e instanceof SetterError ? e.code : '';
+      setRefusal(notYoursLine(e) ?? undefined);
+      setProblem(code === 'stale' || code === 'planned_in_day' || code === 'not_yours' ? code : 'failed');
     } finally {
       setBusy(false);
     }
@@ -114,6 +93,8 @@ export function ClimbScreen() {
           </button>
         </div>
       )}
+      {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+      {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}
 
@@ -147,7 +128,7 @@ export function ClimbScreen() {
         <div className="flex flex-col gap-5 px-4 py-5 lg:px-0 lg:py-0">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Colour">
-              <select className={select} value={edit.colorId ?? ''} onChange={(e) => set('colorId', e.target.value || null)}>
+              <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.colorId ?? ''} onChange={(e) => set('colorId', e.target.value || null)}>
                 <option value="">None</option>
                 {colors.map((k) => (
                   <option key={k.id} value={k.id}>{k.name}</option>
@@ -155,13 +136,18 @@ export function ClimbScreen() {
               </select>
             </Field>
             <Field label="Grade">
-              <select className={select} value={edit.grade ?? ''} onChange={(e) => set('grade', e.target.value === '' ? null : Number(e.target.value))}>
+              <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.grade ?? ''} onChange={(e) => set('grade', e.target.value === '' ? null : Number(e.target.value))}>
                 <option value="">V?</option>
                 {GRADES.map((n) => (
                   <option key={n} value={n}>{gradeLabel(n)}</option>
                 ))}
               </select>
             </Field>
+            {planned && wall.data && (
+              <p id="planned-hint" className="col-span-2 -mt-1 text-[13px] text-fg-muted">
+                Change it in Plan a day.
+              </p>
+            )}
             <Field label="Status">
               <select className={select} value={edit.status} onChange={(e) => set('status', Number(e.target.value))}>
                 {Object.entries(STATUS_NAMES).map(([n, name]) => (
@@ -173,6 +159,7 @@ export function ClimbScreen() {
               <input className={input} type="date" value={toDay(edit.dateSet)} onChange={(e) => set('dateSet', fromDay(e.target.value))} />
             </Field>
           </div>
+          <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={c.stripped} onSaved={() => void refresh()} />
 
           <fieldset className="flex flex-col gap-2">
             <legend className="pb-1 text-[15px] font-semibold">Setters</legend>
@@ -186,18 +173,7 @@ export function ClimbScreen() {
             </div>
           </fieldset>
 
-          {(['terrain', 'holds', 'movement'] as const).map((strand) => (
-            <fieldset key={strand} className="flex flex-col gap-2">
-              <legend className="pb-1 text-[15px] font-semibold capitalize">{strand}</legend>
-              <div className="flex flex-wrap gap-2">
-                {DNA_SKILLS[strand].map((t) => (
-                  <button key={t} type="button" className={`${chip} capitalize`} aria-pressed={edit.tags.includes(t)} onClick={() => toggle('tags', t)}>
-                    {tagLabel(t)}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          <StyleChips value={edit.tags} onChange={(tags) => set('tags', tags)} />
 
           <div className="flex flex-wrap gap-x-6 gap-y-4">
             <Scale label="Risk" value={edit.risk} onChange={(n) => set('risk', n)} />
@@ -222,6 +198,7 @@ export function ClimbScreen() {
           <Field label="Notes">
             <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={edit.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />
           </Field>
+          <ClimbMedia slug={slug} climb={c} readOnly={c.stripped} />
         </div>
       </div>
     </SetterShell>

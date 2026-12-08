@@ -1,23 +1,99 @@
 // The climb editor: PUT /api/setter/climbs/:id. Every edit names the version it was made from, so two setters
 // saving the same climb can't silently overwrite each other (Plastic's worst bug, per the owner): the second gets 409.
 import { Hono } from 'hono';
-import { ClimbEditSchema } from '@vekt/shared';
+import { BulkTagSchema, ClimbEditSchema, SETTER_TAGS, type BulkTagResult } from '@vekt/shared';
 import type { Env } from '../index';
-import { body, fail, requireStaff } from './access';
+import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { mirrorStatement } from './mirror';
+import { staffName } from './staff';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
-export async function climbWithGym(db: D1Database, id: string): Promise<(ClimbRow & { gym_id: string }) | null> {
+export type ClimbWithGym = ClimbRow & { gym_id: string; set_status: string };
+
+export async function climbWithGym(db: D1Database, id: string): Promise<ClimbWithGym | null> {
   return db
     .prepare(
-      `SELECT ${CLIMB_COLS.split(',').map((col) => `sc.${col.trim()}`).join(', ')}, ss.gym_id
+      `SELECT ${CLIMB_COLS.split(',').map((col) => `sc.${col.trim()}`).join(', ')}, ss.gym_id, ss.status AS set_status
        FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id WHERE sc.id = ? AND sc.deleted_at IS NULL`,
     )
     .bind(id)
-    .first<ClimbRow & { gym_id: string }>();
+    .first<ClimbWithGym>();
 }
+
+type TagRow = {
+  id: string; gym_id: string; set_status: string; claimed_by: string | null; stripped_at: number | null;
+  tags_json: string; version: number; live_climb_id: string | null;
+};
+
+// Tag many climbs: one read for all ids, one batch for every change. Climbs that can't be tagged are reported, not an error.
+climbRoutes.post('/climbs/tag', async (c) => {
+  const db = c.env.DB;
+  const b = await body(c, BulkTagSchema);
+  await sessionEmail(c); // signed out is 401 before anything else is said
+  const ids = [...new Set(b.ids)];
+  const { results } = await db
+    .prepare(
+      `SELECT sc.id, ss.gym_id, ss.status AS set_status, sc.claimed_by, sc.stripped_at, sc.tags_json, sc.version, sc.live_climb_id
+       FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+       WHERE sc.id IN (SELECT value FROM json_each(?)) AND sc.deleted_at IS NULL`,
+    )
+    .bind(JSON.stringify(ids))
+    .all<TagRow>();
+  const gyms = [...new Set(results.map((r) => r.gym_id))];
+  if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
+  const result: BulkTagResult = { changed: [], skipped: [] };
+  if (gyms.length === 0) {
+    result.skipped = ids.map((id) => ({ id, reason: 'not_found' }));
+    return c.json(result);
+  }
+  const me = await requireStaff(c, gyms[0]!);
+  const byId = new Map(results.map((r) => [r.id, r]));
+  const now = Date.now();
+  const statements: D1PreparedStatement[] = [];
+  const updateAt = new Map<string, number>(); // id -> index of its setter_climbs UPDATE in the batch
+  for (const id of ids) {
+    const r = byId.get(id);
+    // Stripped climbs and climbs in past sets are out of reach.
+    if (!r || r.stripped_at != null || r.set_status === 'past') {
+      result.skipped.push({ id, reason: 'not_found' });
+      continue;
+    }
+    if (r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin') {
+      result.skipped.push({ id, reason: 'not_yours' });
+      continue;
+    }
+    const had = JSON.parse(r.tags_json) as string[];
+    const kept = had.filter((t) => !b.remove.includes(t));
+    const next = [...kept, ...SETTER_TAGS.filter((t) => b.add.includes(t) && !kept.includes(t))];
+    if (next.length === had.length && next.every((t, i) => t === had[i])) continue;
+    const tags_json = JSON.stringify(next);
+    updateAt.set(id, statements.length);
+    statements.push(
+      db.prepare('UPDATE setter_climbs SET tags_json = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(tags_json, now, id, r.version),
+    );
+    // A live climb on the map takes the new tags only if our save is the one now on the setter climb (same version
+    // and same tags), so a save that slipped in between never leaves the map and the setter row disagreeing. Only
+    // the tags move, so no colour lookup is needed.
+    if (r.live_climb_id) {
+      statements.push(
+        db
+          .prepare('UPDATE climbs SET style_tags_json = ? WHERE id = ? AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ? AND tags_json = ?)')
+          .bind(tags_json, r.live_climb_id, id, r.version + 1, tags_json),
+      );
+    }
+  }
+  if (statements.length) {
+    const done = await db.batch(statements);
+    // A climb someone else saved since we read it wasn't touched (and its mirror did nothing): report it.
+    for (const [id, i] of updateAt) {
+      if (done[i]!.meta.changes > 0) result.changed.push(id);
+      else result.skipped.push({ id, reason: 'stale' });
+    }
+  }
+  return c.json(result);
+});
 
 climbRoutes.get('/climbs/:id', async (c) => {
   c.header('Cache-Control', 'private, no-store');
@@ -32,8 +108,14 @@ climbRoutes.put('/climbs/:id', async (c) => {
   const id = c.req.param('id');
   const row = await climbWithGym(db, id);
   if (!row) return fail(c, 404, 'climb_not_found');
-  await requireStaff(c, row.gym_id);
+  const me = await requireStaff(c, row.gym_id);
   const e = await body(c, ClimbEditSchema);
+  // In a pending set the day's plan owns colour and grade, and a taken slot belongs to its holder (an admin may step in).
+  // The holder always stays among the setters. A current set keeps round 1's rules.
+  const pending = row.set_status === 'pending';
+  if (pending && row.claimed_by && row.claimed_by !== me.staffId && me.role !== 'admin') return c.json({ error: 'not_yours', holder: await staffName(db, row.claimed_by) }, 403);
+  if (pending && (e.colorId !== row.color_id || e.grade !== row.grade)) return fail(c, 409, 'planned_in_day');
+  const setterIds = pending && row.claimed_by && !e.setterIds.includes(row.claimed_by) ? [row.claimed_by, ...e.setterIds] : e.setterIds;
   if (e.colorId) {
     const ok = await db.prepare('SELECT 1 AS x FROM setter_colors WHERE id = ? AND gym_id = ?').bind(e.colorId, row.gym_id).first();
     if (!ok) return fail(c, 400, 'color_not_found');
@@ -54,7 +136,7 @@ climbRoutes.put('/climbs/:id', async (c) => {
        WHERE id = ? AND version = ?`,
     )
     .bind(
-      e.colorId, e.grade, e.status, JSON.stringify(e.setterIds), next.tags_json, e.risk, e.intensity, e.complexity, e.notes, e.name,
+      e.colorId, e.grade, e.status, JSON.stringify(setterIds), next.tags_json, e.risk, e.intensity, e.complexity, e.notes, e.name,
       e.gem ? 1 : 0, e.benchmark ? 1 : 0, e.points, next.pin_x, next.pin_y, e.dateSet, Date.now(), id, e.version,
     );
   const res = await update.run();

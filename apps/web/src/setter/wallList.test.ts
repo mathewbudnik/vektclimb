@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import type { SetterClimb } from '@vekt/shared';
+import { SetterError } from './api';
+import { holdersLine, joinNames, listed, othersRemoved, setEditBody, setTitle, setEditMessage, statusChoices, statusMessage } from './wallList';
+
+const climb = (id: string, status: number) => ({ id, status }) as SetterClimb;
+
+describe('statusChoices', () => {
+  it('offers the four named statuses', () => {
+    expect(statusChoices(1).map((c) => c.name)).toEqual(['Not set', 'Complete', 'Checked off', 'Cut short']);
+    expect(statusChoices(5).map((c) => c.status)).toEqual([1, 5, 6, 7]);
+  });
+  it('keeps an unnamed status the climb already has, in order', () => {
+    expect(statusChoices(3).map((c) => [c.status, c.name])).toEqual([[1, 'Not set'], [3, 'Status 3'], [5, 'Complete'], [6, 'Checked off'], [7, 'Cut short']]);
+  });
+});
+
+describe('listed', () => {
+  const all = [climb('a', 1), climb('b', 5), climb('c', 7), climb('d', 3)];
+  it('hides status 5 and up', () => expect(listed(all, true).map((c) => c.id)).toEqual(['a', 'd']));
+  it('shows everything otherwise', () => expect(listed(all, false)).toHaveLength(4));
+});
+
+describe('setEditBody', () => {
+  const pending = { name: 'Old', notes: null, status: 'pending' as const };
+  it('trims, turns blank notes into null and leaves the date out when it did not move', () => {
+    expect(setEditBody(pending, { name: ' New ', notes: '  ', date: '2026-12-08', was: '2026-12-08' })).toEqual({ name: 'New', notes: null });
+  });
+  it('sends the date of a pending set when it moved', () => {
+    expect(setEditBody(pending, { name: 'Old', notes: 'Hi', date: '2026-12-09', was: '2026-12-08' })).toEqual({ name: 'Old', notes: 'Hi', setDate: '2026-12-09' });
+  });
+  it('never sends a date for a set that is up', () => {
+    expect(setEditBody({ ...pending, status: 'current' }, { name: 'Old', notes: '', date: '2026-12-09', was: '2026-12-08' })).toEqual({ name: 'Old', notes: null });
+  });
+});
+
+describe('messages', () => {
+  it('names the set edit refusals', () => {
+    expect(setEditMessage(new SetterError(409, 'not_pending'))).toBe('That set is already up; its date can’t change.');
+    expect(setEditMessage(new Error('x'))).toBe('That didn’t save. Try again.');
+  });
+  it('names the status refusals', () => {
+    expect(statusMessage(new SetterError(409, 'stale'))).toBe('Someone else changed this climb. Here’s the latest.');
+    expect(statusMessage(new SetterError(403, 'not_yours', [], 'Zachary'))).toBe('This one is Zachary’s.');
+    expect(statusMessage(new SetterError(500, 'boom'))).toBe('That didn’t save. Try again.');
+  });
+});
+
+describe('wording helpers', () => {
+  it('joins names with commas and a final and', () => {
+    expect(joinNames(['Sam'])).toBe('Sam');
+    expect(joinNames(['Sam', 'Jo'])).toBe('Sam and Jo');
+    expect(joinNames(['Sam', 'Jo', 'Zac'])).toBe('Sam, Jo and Zac');
+  });
+  it('agrees the verb with the holders', () => {
+    expect(holdersLine(['Sam'])).toBe('Sam still holds unfinished climbs on this wall. Ask them, or publish all.');
+    expect(holdersLine(['Sam', 'Jo', 'Zac'])).toContain('Sam, Jo and Zac still hold unfinished');
+    expect(holdersLine([])).toContain('Others still hold');
+  });
+  it('counts what a finished-only publish removes', () => {
+    expect(othersRemoved(1)).toBe('The other climb is removed from the set.');
+    expect(othersRemoved(7)).toBe('The other 7 climbs are removed from the set.');
+  });
+  it('drops the date the worker puts on a set name', () => {
+    expect(setTitle('Wave Wall 4 2026-12-14')).toBe('Wave Wall 4');
+    expect(setTitle('Spring refresh')).toBe('Spring refresh');
+  });
+});

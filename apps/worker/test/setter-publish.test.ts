@@ -62,6 +62,26 @@ describe('reset', () => {
     expect(await again.json()).toEqual({ error: 'pending_exists' });
   });
 
+  it('the database holds one pending set per wall', () => {
+    const add = (id: string) => f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('${id}', 'sst', 'w1', 'x', 1, 'pending', 0)`);
+    add('p1');
+    expect(() => add('p2')).toThrow(/UNIQUE/);
+  });
+
+  it('a pending set made between the check and the insert answers pending_exists, and nothing is half made', async () => {
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    f.env.DB.prepare = ((sql: string) => {
+      if (/^\s*INSERT INTO setter_sets/.test(sql))
+        f.db.exec(`insert or ignore into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('other', 'sst', 'w1', 'Other', 1, 'pending', 0)`);
+      return prepare(sql);
+    }) as typeof f.env.DB.prepare;
+    const res = await reset(false);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'pending_exists' });
+    expect(f.db.prepare(`select id from setter_sets where wall_id = 'w1' and status = 'pending'`).all()).toEqual([{ id: 'other' }]);
+    expect(f.db.prepare(`select count(*) as n from setter_climbs where set_id not in (select id from setter_sets)`).get()).toEqual({ n: 0 });
+  });
+
   it('publishes: the old set is banked, the map shows the new climbs with spots', async () => {
     const pending = await (await reset(false)).json();
     const res = await f.call('POST', `/api/setter/sets/${pending.id}/publish`, {}, cookie);

@@ -2,13 +2,13 @@
 // walls, with each climb's colour, grade, setters and status.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { STATUS_NAMES } from '@vekt/shared';
-import { useAssignment, useSetDates, useSetterGym } from './api';
+import { useAssignment, wallLabel, useSetDates, useSetterGym } from './api';
+import { dayLabel } from './calendar';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
-import { Swatch } from './WallScreen';
+import { Swatch } from './Swatch';
 
-const label = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const STATE = { pending: 'Pending', current: 'Up now', past: 'Past' } as const;
+const STATE = { pending: 'Planned', current: 'Up now', past: 'Past' } as const;
 
 export function AssignmentScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
@@ -36,7 +36,7 @@ export function AssignmentScreen() {
             onChange={(e) => void navigate({ to: '/setter/$gym/assignment', params: { gym: slug }, search: { date: e.target.value } })}
           >
             {(dates.data ?? []).map((d) => (
-              <option key={d} value={d}>{label(d)}</option>
+              <option key={d} value={d}>{dayLabel(d, 'long')}</option>
             ))}
           </select>
         </label>
@@ -48,7 +48,7 @@ export function AssignmentScreen() {
           <section key={set.id} className="border-b border-hair py-4">
             <header className="flex items-baseline gap-2 px-4 pb-2 lg:px-0">
               <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={set.status === 'current' ? {} : { set: set.id }} className="text-[17px] font-semibold underline-offset-4 hover:underline">
-                {wall.name}
+                {wallLabel(slug, wall.name)}
               </Link>
               <span className="text-[13px] text-fg-muted">{set.name} · {STATE[set.status]} · {nClimbs(set.climbs.filter((c) => !c.stripped).length)}</span>
             </header>

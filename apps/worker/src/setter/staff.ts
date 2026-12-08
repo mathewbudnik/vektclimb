@@ -27,10 +27,16 @@ staffRoutes.get('/me', async (c) => {
 
 export async function listStaff(db: D1Database, gymId: string): Promise<SetterStaff[]> {
   const { results } = await db
-    .prepare('SELECT id, email, name, role, user_id FROM setter_staff WHERE gym_id = ? AND removed_at IS NULL ORDER BY role, name')
+    .prepare('SELECT id, email, name, role, user_id FROM setter_staff WHERE gym_id = ? AND removed_at IS NULL ORDER BY role, name, id')
     .bind(gymId)
     .all<{ id: string; email: string; name: string; role: SetterRole; user_id: string | null }>();
   return results.map((r) => ({ id: r.id, email: r.email, name: r.name, role: r.role, joined: r.user_id != null }));
+}
+
+/** A staff member's name, released from the team or not ("Someone" when the row is gone). */
+export async function staffName(db: D1Database, staffId: string | null): Promise<string> {
+  const r = staffId ? await db.prepare('SELECT name FROM setter_staff WHERE id = ?').bind(staffId).first<{ name: string }>() : null;
+  return r?.name ?? 'Someone';
 }
 
 staffRoutes.get('/gyms/:slug/staff', async (c) => {

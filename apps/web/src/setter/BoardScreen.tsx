@@ -1,0 +1,210 @@
+// /setter/$gym/day/$date: the setting day's board, the crew's whiteboard on a phone. Each wall being set, its stretches
+// left to right, who holds each, the pool of unclaimed slots, everyone's hand and the warnings. It re-reads itself
+// every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
+import { Link, useParams } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
+import { KEYS, SetterError, call, useSetterDay, useSetterGym } from './api';
+import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
+import { Hands } from './board/Hands';
+import { WallBoard, type BoardActions } from './board/WallBoard';
+import { dayLabel } from './calendar';
+import { gradeLabel } from './grades';
+import { Note, SetterShell, primary } from './SetterShell';
+import { GapLines, SpreadChart } from './SpreadChart';
+import { expectedOf, targetsFor } from './targets';
+import { notYoursLine } from './wallList';
+
+/** The day's planned climbs per grade, for the header chart. */
+const spreadOf = (day: SetterDay): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const w of day.walls) for (const c of w.set?.climbs ?? []) if (!c.stripped) counts[c.grade === null ? 'none' : String(c.grade)] = (counts[c.grade === null ? 'none' : String(c.grade)] ?? 0) + 1;
+  return counts;
+};
+
+type ListProps = { title: string; items: Warning[]; highlighted: string[]; toggle: (ids: string[]) => void; collapsible?: boolean };
+
+/** One heading's warnings; "Across the set" folds away when it is long. */
+function WarningList({ title, items, highlighted, toggle, collapsible = false }: ListProps) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  const folded = collapsible && items.length > 3 && !open;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[15px] font-semibold">{folded ? `${title} · ${items.length}` : title}</h3>
+        {collapsible && items.length > 3 && (
+          <button type="button" aria-expanded={open} className="min-h-11 px-2 text-[15px] font-semibold text-fg-muted" onClick={() => setOpen(!open)}>
+            {open ? 'Hide' : 'Show'}
+          </button>
+        )}
+      </div>
+      {!folded && (
+        <ul className="flex flex-col gap-2">
+          {items.map((w) => (
+            <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
+              <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
+                {w.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  // The last refusal: a bar under the header (tap to dismiss), or, when a sheet was open, a line inside that sheet. It goes
+  // when the next action goes through, when a sheet opens, or after 6 s.
+  const [error, setError] = useState<{ text: string; at: number; inSheet: boolean } | null>(null);
+  const sheets = useRef(0);
+  const refuse = (text: string) => setError({ text, at: Date.now(), inSheet: sheets.current > 0 });
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(t);
+  }, [error]);
+  const [highlighted, setHighlighted] = useState<string[]>([]);
+  const colorName = new Map(day.colors.map((c) => [c.id, c.name.toLowerCase()]));
+  const key = KEYS.day(slug, day.date);
+
+  /** Sends one board action; null when it went through, else the refusal's code ('' when the request itself failed). */
+  const run = async (request: () => Promise<unknown>, took: string): Promise<string | null> => {
+    setBusy(true);
+    try {
+      await qc.cancelQueries({ queryKey: key }); // a poll already out would land after this and put the old day back
+      const fresh = SetterDaySchema.parse(await request());
+      await qc.cancelQueries({ queryKey: key }); // and so would one that started while the request was out
+      qc.setQueryData(key, fresh);
+      setError(null);
+      return null;
+    } catch (e) {
+      const code = e instanceof SetterError ? e.code : '';
+      const say = refuse;
+      if (code === 'taken') say(`${(e as SetterError).holder ?? 'Someone'} took ${took} a moment ago.`);
+      else if (code === 'place_full') say('That place just filled. Pick another.');
+      else if (code === 'climb_not_found') say('That climb was taken off the plan.');
+      else if (code === 'not_pending') say('That wall is already live.');
+      else if (code === 'admin_only') say('Only a head setter can assign.');
+      else if (code === 'not_your_stretch') say('That stretch isn’t yours.');
+      else if (code === 'not_yours') say(notYoursLine(e) ?? '');
+      else if (code !== 'use_move') say('That didn’t go through. Try again.');
+      if (e instanceof SetterError) void qc.invalidateQueries({ queryKey: key }); // someone changed it first: show how it stands (without holding the controls)
+      return code;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const post = (path: string, body: unknown = {}) => () => call('POST', path, body);
+  const that = (c: SetterClimb) => `that ${colorName.get(c.colorId ?? '') ?? 'unpainted'} ${gradeLabel(c.grade)}`;
+
+  const on: BoardActions = {
+    say: refuse,
+    sheet: (delta) => {
+      sheets.current += delta;
+      if (delta > 0) setError(null);
+    },
+    claim: (w, n) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`), 'that stretch'),
+    assign: (w, n, staffId) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`, { staffId }), 'that stretch'),
+    releaseStretch: (w, n) => {
+      const held = w.set!.climbs.some((c) => !c.stripped && c.stretch === n && c.claimedBy !== null);
+      if (held && !window.confirm('Release this stretch? Its slots go back to the pool.')) return Promise.resolve();
+      return run(post(`/sets/${w.set!.id}/stretches/${n}/release`), 'that stretch');
+    },
+    take: (_w, c, stretch, pos, tag) => run(post(`/climbs/${c.id}/take`, { stretch, pos, tag }), that(c)),
+    move: (c, pos) => run(post(`/climbs/${c.id}/move`, { pos }), that(c)),
+    setStyle: (c, tag) => run(post(`/climbs/${c.id}/style`, { tag }), that(c)),
+    releaseSlot: (c) => run(post(`/climbs/${c.id}/release`), that(c)),
+  };
+
+  const walls: DayWall[] = day.walls.filter((w) => w.set);
+  const poolLeft = walls.filter((w) => w.set?.status === 'pending').reduce((n, w) => n + poolOf(w).length, 0);
+  const structures = [...new Set(walls.map((w) => w.structure))];
+  const planned = spreadOf(day);
+  const groups = groupWarnings(day.warnings);
+  const warned = dottedSlots(groups);
+  const lit = new Set(highlighted);
+  const toggle = (ids: string[]) => setHighlighted(ids.join() === highlighted.join() ? [] : ids);
+
+  return (
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8 lg:px-8">
+      <div>
+        <header className="flex flex-col gap-2 border-b border-hair px-4 py-3 lg:px-0">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
+            <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
+          </div>
+          <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} compact />
+          <div className="flex items-start justify-between gap-3">
+            <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
+            <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
+          </div>
+        </header>
+        <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
+          {walls.map((w) => (
+            <WallBoard key={w.id} day={day} wall={w} slug={slug} admin={admin} busy={busy} highlighted={lit} warned={warned} refusal={error?.inSheet ? error.text : null} on={on} />
+          ))}
+        </div>
+        <section aria-label="Warnings" className="border-t border-hair px-4 py-4 lg:px-0">
+          <h2 className="mb-2 text-[17px] font-semibold">Warnings</h2>
+          {day.warnings.length === 0 ? (
+            <p className="text-[15px] text-fg-muted">Nothing to warn about.</p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <WarningList title="Next to each other" items={groups.next} highlighted={highlighted} toggle={toggle} />
+              <WarningList title="Hands" items={groups.hands} highlighted={highlighted} toggle={toggle} />
+              <WarningList title="Across the set" items={groups.across} highlighted={highlighted} toggle={toggle} collapsible />
+            </div>
+          )}
+        </section>
+      </div>
+      <aside className="border-t border-hair lg:sticky lg:top-0 lg:self-start lg:border-t-0 lg:pt-3">
+        <Hands hands={handsOf(day)} me={day.me} />
+      </aside>
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-[calc(env(safe-area-inset-top)+4rem)] lg:left-[240px] lg:px-8">
+        {error && !error.inSheet && (
+          <div key={error.at} role="alert" className="pointer-events-auto mx-auto max-w-md">
+            <button type="button" aria-label="Dismiss" className="w-full rounded-xl bg-fg px-4 py-3 text-left text-[15px] font-semibold text-bg shadow-lg" onClick={() => setError(null)}>
+              <span aria-hidden="true">{error.text}</span>
+            </button>
+            <span className="sr-only">{error.text}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function BoardScreen() {
+  const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
+  const gym = useSetterGym(slug);
+  const day = useSetterDay(slug, date);
+  const title = 'Board';
+  if (gym.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const g = gym.data;
+  const shell = { slug: g.slug, name: g.name, role: g.role };
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic.</Note></SetterShell>;
+  if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!day.data.walls.some((w) => w.set)) {
+    return (
+      <SetterShell gym={shell} title={title}>
+        <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
+          <p className="text-[15px]">Nothing is planned for {dayLabel(date, 'weekday')}.</p>
+          <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
+            Plan this day
+          </Link>
+        </div>
+      </SetterShell>
+    );
+  }
+  return (
+    <SetterShell gym={shell} title={title}>
+      <Board slug={slug} day={day.data} admin={g.role === 'admin'} />
+    </SetterShell>
+  );
+}

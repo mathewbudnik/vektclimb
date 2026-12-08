@@ -1,0 +1,250 @@
+// /setter/$gym/targets (a head setter edits; any setter reads): the gym's target grade spread, and each wall's rotation, stretch size and optional own spread.
+// A spread is a weight per grade; the plan and the board scale it to the day's size and say where the plan misses it.
+import { useParams } from '@tanstack/react-router';
+import { useState } from 'react';
+import { expected, type GradeTargets } from '@vekt/shared';
+import { pill } from '../design/pill';
+import { call, useRefreshSetter, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
+import { gradeLabel } from './grades';
+import { Note, SetterShell, primary } from './SetterShell';
+import { SpreadChart } from './SpreadChart';
+import { defaultWeeks, targetsOf } from './targets';
+
+const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] tabular-nums outline-none focus:border-fg';
+const step = 'grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[20px] font-semibold disabled:opacity-40';
+/** A pretend gym of this many climbs, for the preview. */
+const PREVIEW = 40;
+
+type Weights = Record<string, number>;
+const weightsOf = (t: GradeTargets | null): Weights => ({ ...(t ?? {}) });
+const same = (a: GradeTargets | null, b: GradeTargets | null) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+
+/** V0 to V10 or the gym's top grade if higher, then any higher grade that already has a weight. */
+function Steppers({ weights, onChange, label, maxGrade }: { weights: Weights; onChange: (next: Weights) => void; label: string; maxGrade: number }) {
+  const top = Math.max(10, maxGrade);
+  const high = Object.keys(weights).filter((g) => Number(g) > top && weights[g]).sort((a, b) => Number(a) - Number(b));
+  const grades = [...Array.from({ length: top + 1 }, (_, g) => String(g)), ...high];
+  const set = (g: string, n: number) => onChange({ ...weights, [g]: Math.max(0, Math.min(99, n)) });
+  return (
+    <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2" aria-label={label}>
+      {grades.map((g) => (
+        <li key={g} className="flex min-h-12 items-center gap-2 border-b border-hair py-1">
+          <span className="w-12 text-[15px] font-semibold">{gradeLabel(Number(g))}</span>
+          <button type="button" className={step} aria-label={`Less ${gradeLabel(Number(g))}`} disabled={!weights[g]} onClick={() => set(g, (weights[g] ?? 0) - 1)}>−</button>
+          <input
+            aria-label={`${gradeLabel(Number(g))} weight`}
+            className="h-11 w-14 rounded-lg border border-hair-strong bg-bg text-center text-[16px] tabular-nums outline-none focus:border-fg"
+            inputMode="numeric"
+            value={weights[g] || ''}
+            placeholder="0"
+            onChange={(e) => set(g, Number(e.target.value.replace(/\D/g, '')) || 0)}
+          />
+          <button type="button" className={step} aria-label={`More ${gradeLabel(Number(g))}`} onClick={() => set(g, (weights[g] ?? 0) + 1)}>+</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The rotation a wall without its own uses. Saves on its own: a wall's form or the spread is never sent with it. */
+function DefaultRotation({ slug, saved }: { slug: string; saved: number }) {
+  const refresh = useRefreshSetter();
+  const [text, setText] = useState(String(saved));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const weeks = defaultWeeks(text);
+  const save = async () => {
+    if (weeks == null) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('PUT', `/gyms/${slug}/settings`, { staleWeeks: weeks });
+      await refresh();
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+  return (
+    <section aria-label="Default rotation" className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-[17px] font-semibold">Default rotation</h2>
+        <p className="text-[13px] text-fg-muted">How many weeks a wall stays up before it is due, when the wall has no rotation of its own.</p>
+      </div>
+      <div className="flex items-end gap-3">
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Weeks
+          <input aria-label="Default rotation in weeks" className={`${field.replace('w-full', 'w-28')}`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <button type="button" className={pill} disabled={busy || weeks == null || weeks === saved} onClick={() => void save()}>
+          Save default
+        </button>
+      </div>
+      {text.trim() !== '' && weeks == null && <p className="text-[13px] text-fg-muted">Whole weeks, 1 to 520.</p>}
+      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+    </section>
+  );
+}
+
+function GymTargets({ slug, saved, maxGrade }: { slug: string; saved: GradeTargets | null; maxGrade: number }) {
+  const refresh = useRefreshSetter();
+  const [weights, setWeights] = useState(() => weightsOf(saved));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const next = targetsOf(weights);
+  const save = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('PUT', `/gyms/${slug}/targets`, { targets: next });
+      await refresh();
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+  return (
+    <section aria-label="Gym spread" className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-[17px] font-semibold">Gym spread</h2>
+        <p className="text-[13px] text-fg-muted">How many climbs each grade should get, relative to the others. 2 at V3 and 1 at V4 means twice as many V3s. Leave everything at 0 for no target.</p>
+      </div>
+      <Steppers weights={weights} onChange={setWeights} label="Gym spread" maxGrade={maxGrade} />
+      <div>
+        <p className="mb-1 text-[13px] text-fg-muted">A {PREVIEW}-climb gym would have</p>
+        <SpreadChart planned={expected(next, PREVIEW) ?? {}} />
+      </div>
+      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+      <div><button type="button" className={primary} disabled={busy || same(next, saved)} onClick={save}>Save gym spread</button></div>
+    </section>
+  );
+}
+
+function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null; maxGrade: number }) {
+  const refresh = useRefreshSetter();
+  const [rotation, setRotation] = useState(wall.rotationWeeks == null ? '' : String(wall.rotationWeeks));
+  const [stretch, setStretch] = useState(String(wall.stretchSize));
+  const [own, setOwn] = useState(!!wall.targets);
+  const [weights, setWeights] = useState(() => weightsOf(wall.targets));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const rotationWeeks = rotation.trim() === '' ? null : Number(rotation);
+  const stretchSize = Number(stretch);
+  const valid =
+    (rotationWeeks == null || (Number.isInteger(rotationWeeks) && rotationWeeks >= 0 && rotationWeeks <= 520)) &&
+    Number.isInteger(stretchSize) &&
+    stretchSize >= 1 &&
+    stretchSize <= 12;
+  const gradeTargets = own ? targetsOf(weights) : null;
+  const dirty = rotationWeeks !== wall.rotationWeeks || stretchSize !== wall.stretchSize || !same(gradeTargets, wall.targets);
+  const save = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('PUT', `/walls/${wall.id}/settings`, { rotationWeeks, stretchSize, gradeTargets });
+      await refresh();
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  };
+  const name = wallLabel(slug, wall.name);
+  return (
+    <li className="flex flex-col gap-3 py-4" aria-label={name}>
+      <h3 className="text-[17px] font-semibold">{name}</h3>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Rotation in weeks
+          <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Stretch size
+          <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
+        </label>
+      </div>
+      <p className="text-[13px] text-fg-muted">Rotation: empty uses the gym’s {gymDefault} weeks, 0 means not rotated. Stretch: climbs reset in one go, 1 to 12.</p>
+      <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
+        <input type="checkbox" className="size-5 accent-fg" checked={own} onChange={(e) => setOwn(e.target.checked)} />
+        Own spread
+        {!own && <span className="text-[13px] font-normal text-fg-muted">{gym ? 'follows the gym’s' : 'no target set'}</span>}
+      </label>
+      {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} maxGrade={maxGrade} />}
+      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+      <div>
+        <button type="button" className={pill} disabled={busy || !valid || !dirty} onClick={save}>
+          Save {name}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** What a setter who isn't a head setter sees: the same numbers, nothing to change. */
+function ReadOnlyTargets({ slug, t }: { slug: string; t: TargetsView }) {
+  const rotation = (weeks: number | null) => (weeks == null ? `the gym’s ${t.staleWeeks} weeks` : weeks === 0 ? 'not rotated' : `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`);
+  return (
+    <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
+      <p className="text-[15px] text-fg-muted">Only a head setter can change these.</p>
+      <section aria-label="Default rotation">
+        <h2 className="text-[17px] font-semibold">Default rotation</h2>
+        <p className="text-[15px]">{t.staleWeeks} {t.staleWeeks === 1 ? 'week' : 'weeks'}</p>
+      </section>
+      <section aria-label="Gym spread" className="flex flex-col gap-2">
+        <h2 className="text-[17px] font-semibold">Gym spread</h2>
+        {t.gym ? (
+          <>
+            <p className="text-[13px] text-fg-muted">A {PREVIEW}-climb gym would have</p>
+            <SpreadChart planned={expected(t.gym, PREVIEW) ?? {}} />
+          </>
+        ) : (
+          <p className="text-[15px] text-fg-muted">No target set.</p>
+        )}
+      </section>
+      <section aria-label="Walls">
+        <h2 className="text-[17px] font-semibold">Walls</h2>
+        <ul className="divide-y divide-hair">
+          {t.walls.map((w) => (
+            <li key={w.id} className="flex flex-col gap-2 py-4">
+              <h3 className="text-[17px] font-semibold">{wallLabel(slug, w.name)}</h3>
+              <p className="text-[15px] text-fg-muted">Rotation: {rotation(w.rotationWeeks)}. Stretch size {w.stretchSize}.</p>
+              {w.targets ? <SpreadChart planned={expected(w.targets, PREVIEW) ?? {}} /> : <p className="text-[15px] text-fg-muted">{t.gym ? 'Follows the gym’s spread.' : 'No target set.'}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+export function TargetsScreen() {
+  const { gym: slug } = useParams({ strict: false }) as { gym: string };
+  const gym = useSetterGym(slug);
+  const admin = gym.data?.role === 'admin';
+  const targets = useTargets(slug);
+  const title = 'Targets';
+  if (gym.isPending || targets.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const g = gym.data;
+  const shell = { slug: g.slug, name: g.name, role: g.role };
+  if (!targets.data) return <SetterShell gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
+  const t = targets.data;
+  if (!admin) return <SetterShell gym={shell} title={title}><ReadOnlyTargets slug={slug} t={t} /></SetterShell>;
+  const maxGrade = Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0));
+  // Each form is keyed on its own saved values: a save resets that form only, and unsaved edits in the others stay.
+  return (
+    <SetterShell gym={shell} title={title}>
+      <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
+        <DefaultRotation key={t.staleWeeks} slug={slug} saved={t.staleWeeks} />
+        <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} />
+        <section aria-label="Walls">
+          <h2 className="text-[17px] font-semibold">Walls</h2>
+          <ul className="divide-y divide-hair">
+            {t.walls.map((w) => (
+              <WallTargets key={JSON.stringify(w)} slug={slug} wall={w} gymDefault={t.staleWeeks} gym={t.gym} maxGrade={maxGrade} />
+            ))}
+          </ul>
+        </section>
+      </div>
+    </SetterShell>
+  );
+}

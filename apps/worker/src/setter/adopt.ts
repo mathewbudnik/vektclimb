@@ -1,19 +1,7 @@
+import { colorOfHex } from '@vekt/shared';
+
 // Taking a gym over from Plastic: from now on its setters run it in VEKT and the Plastic sync skips it.
 // Copies the live sets and climbs into the setter tables, linked to their climbs rows, so nothing on the map moves.
-
-/** Names for the hold colours Momentum's gyms use in Plastic; anything else becomes "Colour N". */
-const COLOR_NAMES: Record<string, string> = {
-  '#7f0f7e': 'Purple',
-  '#389867': 'Green',
-  '#000000': 'Black',
-  '#fd9827': 'Orange',
-  '#fc0d1b': 'Red',
-  '#fc28fc': 'Pink',
-  '#376bfb': 'Blue',
-  '#fffd38': 'Yellow',
-  '#ffffff': 'White',
-  '#888888': 'Grey',
-};
 
 type LiveClimb = {
   id: string;
@@ -52,7 +40,8 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
     .bind(gymId)
     .all<LiveClimb>();
 
-  const existing = await db.prepare('SELECT id, hex, hex2 FROM setter_colors WHERE gym_id = ?').bind(gymId).all<{ id: string; hex: string; hex2: string | null }>();
+  const existing = await db.prepare('SELECT id, hex, hex2, name FROM setter_colors WHERE gym_id = ?').bind(gymId).all<{ id: string; hex: string; hex2: string | null; name: string }>();
+  const taken = new Set(existing.results.map((r) => r.name));
   const colorIds = new Map(existing.results.map((r) => [pairKey(r.hex, r.hex2), r.id]));
   const stmts: D1PreparedStatement[] = [];
   let n = colorIds.size;
@@ -62,9 +51,26 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
     const id = crypto.randomUUID();
     colorIds.set(key, id);
     const [hex, hex2] = key.split('|') as [string, string];
-    const name = COLOR_NAMES[hex] && !hex2 ? COLOR_NAMES[hex]! : `Colour ${n + 1}`;
-    stmts.push(db.prepare('INSERT INTO setter_colors (id, gym_id, name, hex, hex2, sort) VALUES (?, ?, ?, ?, ?, ?)').bind(id, gymId, name, hex, hex2 || null, n++));
+    const { name: base, family } = colorOfHex(hex);
+    let name = `Colour ${n + 1}`;
+    if (!hex2) {
+      name = base;
+      for (let k = 2; taken.has(name); k++) name = `${base} ${k}`;
+    }
+    taken.add(name);
+    stmts.push(db.prepare('INSERT INTO setter_colors (id, gym_id, name, hex, hex2, sort, family) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, gymId, name, hex, hex2 || null, n++, family));
   }
+  // Red and green are the pair climbers most often mix up.
+  stmts.push(
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO setter_color_clashes (gym_id, color_a, color_b, reason)
+         SELECT r.gym_id, CASE WHEN r.id < g.id THEN r.id ELSE g.id END, CASE WHEN r.id < g.id THEN g.id ELSE r.id END, 'red-green'
+         FROM setter_colors r JOIN setter_colors g ON g.gym_id = r.gym_id
+         WHERE r.gym_id = ? AND r.id <> g.id AND lower(r.name) LIKE '%red%' AND lower(g.name) LIKE '%green%' AND r.retired_at IS NULL AND g.retired_at IS NULL`,
+      )
+      .bind(gymId),
+  );
 
   const setterSetOf = new Map<string, string>();
   for (const s of sets) {

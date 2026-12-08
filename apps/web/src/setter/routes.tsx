@@ -7,8 +7,16 @@ const WallScreen = lazyRouteComponent(() => import('./WallScreen'), 'WallScreen'
 const ClimbScreen = lazyRouteComponent(() => import('./ClimbScreen'), 'ClimbScreen');
 const UsersScreen = lazyRouteComponent(() => import('./UsersScreen'), 'UsersScreen');
 const ColorsScreen = lazyRouteComponent(() => import('./ColorsScreen'), 'ColorsScreen');
+const TargetsScreen = lazyRouteComponent(() => import('./TargetsScreen'), 'TargetsScreen');
 const ResetScreen = lazyRouteComponent(() => import('./ResetScreen'), 'ResetScreen');
+const PlanScreen = lazyRouteComponent(() => import('./PlanScreen'), 'PlanScreen');
+const BoardScreen = lazyRouteComponent(() => import('./BoardScreen'), 'BoardScreen');
+const TasksScreen = lazyRouteComponent(() => import('./TasksScreen'), 'TasksScreen');
+const CalendarScreen = lazyRouteComponent(() => import('./CalendarScreen'), 'CalendarScreen');
+const ReportsScreen = lazyRouteComponent(() => import('./ReportsScreen'), 'ReportsScreen');
 const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 'AssignmentScreen');
+
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 export const isSetterPath = (pathname: string) => pathname === '/setter' || pathname.startsWith('/setter/');
 
@@ -25,6 +33,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/climb/$climb', component: ClimbScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/users', component: UsersScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/colors', component: ColorsScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/targets', component: TargetsScreen }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/wall/$wall/reset',
@@ -34,9 +43,35 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   }),
   createRoute({
     getParentRoute: () => root,
+    path: '/setter/$gym/plan',
+    component: PlanScreen,
+    validateSearch: (search: Record<string, unknown>): { date?: string } =>
+      typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
+  }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/day/$date', component: BoardScreen }),
+  createRoute({
+    getParentRoute: () => root,
     path: '/setter/$gym/assignment',
     component: AssignmentScreen,
     validateSearch: (search: Record<string, unknown>): { date?: string } =>
       typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
+  }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/tasks', component: TasksScreen }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/calendar',
+    component: CalendarScreen,
+    validateSearch: (search: Record<string, unknown>): { month?: string } =>
+      typeof search.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? { month: search.month } : {},
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/reports',
+    component: ReportsScreen,
+    // `from` and `to` keep the Setters tab's range when switching tabs.
+    validateSearch: (search: Record<string, unknown>): { tab?: 'setters' | 'spread' | 'climbs'; from?: string; to?: string } => ({
+      ...(search.tab === 'setters' || search.tab === 'spread' || search.tab === 'climbs' ? { tab: search.tab } : {}),
+      ...(isDay(search.from) && isDay(search.to) ? { from: search.from, to: search.to } : {}),
+    }),
   }),
 ];

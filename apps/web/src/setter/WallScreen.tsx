@@ -3,13 +3,28 @@
 // set, and strip or delete climbs (picked one by one, or every climb of some colours or tags).
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import { STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
+import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { call, day, useRefreshSetter, useSetterGym, useSetterWall } from './api';
+import { SetterError, call, day, myStaffId, saveClimb, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
+import { EntrySheet } from './EntrySheet';
+import { statusEdit, tagNotice } from './entry';
+import { dayOfMs } from './calendar';
+import { tagLabel } from './tags';
+import { holdersLine, listed, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
+import { Sheet } from './Sheet';
+import { Field, input, toDay } from './fields';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { TagSheet } from './TagSheet';
+import { Swatch } from './Swatch';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
+import { WallHeaderActions } from './admin/WallHeaderActions';
+import { WallSelectionActions } from './admin/WallSelectionActions';
+import { WallRopeControls } from './ropes/WallRopeControls';
+import { SetPhotos } from './media/SetPhotos';
+import { RowThumb } from './media/RowThumb';
+import { AgeChip } from './age/AgeChip';
 
 type Sort = 'grade' | 'colour' | 'status';
 
@@ -19,21 +34,10 @@ const sorters: Record<Sort, (colors: Map<string, SetterColor>) => (a: SetterClim
   status: () => (a, b) => a.status - b.status || (a.grade ?? 99) - (b.grade ?? 99),
 };
 
-export function Swatch({ color }: { color: SetterColor | undefined }) {
-  return (
-    <span
-      className="inline-block size-5 shrink-0 rounded-full border border-hair-strong"
-      style={{ background: color ? (color.hex2 ? `linear-gradient(135deg, ${color.hex} 50%, ${color.hex2} 50%)` : color.hex) : 'transparent' }}
-      aria-label={color?.name ?? 'No colour'}
-      role="img"
-    />
-  );
-}
-
 function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null; pending: SetterSet | null; past: { id: string; name: string; setDate: number }[] }; shown: string | undefined; onPick: (id: string | undefined) => void }) {
   const options = [
     ...(wall.current ? [{ id: '', label: `Current · ${day(wall.current.setDate)}` }] : []),
-    ...(wall.pending ? [{ id: wall.pending.id, label: `Pending · ${day(wall.pending.setDate)}` }] : []),
+    ...(wall.pending ? [{ id: wall.pending.id, label: `Planned · ${day(wall.pending.setDate)}` }] : []),
     ...wall.past.map((p) => ({ id: p.id, label: `Past · ${day(p.setDate)}` })),
   ];
   if (options.length < 2) return null;
@@ -55,15 +59,31 @@ export function WallScreen() {
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
-  const wall = useSetterWall(wallId, set);
+  const me = useSetterMe();
   const [sort, setSort] = useState<Sort>('grade');
   const [selecting, setSelecting] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPickedRaw] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const setPicked = (ids: string[]) => {
+    setNotice(null);
+    setPickedRaw(ids);
+  };
   const [bulk, setBulk] = useState<{ open: boolean; colorIds: string[]; tags: string[] }>({ open: false, colorIds: [], tags: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [entry, setEntry] = useState<string | null>(null);
+  const [tagging, setTagging] = useState(false);
+  const [editingSet, setEditingSet] = useState(false);
+  const [statusFor, setStatusFor] = useState<string | null>(null);
+  const [hideFinished, setHideFinishedRaw] = useState(readHideFinished);
+  const setHideFinished = (on: boolean) => {
+    writeHideFinished(on);
+    setHideFinishedRaw(on);
+  };
+  // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
+  const wall = useSetterWall(wallId, set, { poll: entry === null && !tagging && !selecting && !bulk.open && !editingSet && statusFor === null });
 
-  const back = { to: `/setter/${slug}`, label: 'Walls' };
+  const back = { to: `/setter/${slug}`, label: 'What’s due' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
   if (gym.isError || wall.isError || !gym.data || !wall.data) return <SetterShell title="Wall" back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
 
@@ -75,12 +95,23 @@ export function WallScreen() {
   const kind: SetterSet['status'] = set && w.pending?.id === set ? 'pending' : set ? 'past' : !w.current && w.pending ? 'pending' : 'current';
   const shown = kind === 'pending' ? w.pending : w.current;
   const climbs = (shown?.climbs ?? []).filter((c) => !c.stripped).sort(sorters[sort](colors));
+  // Finished climbs can be hidden from the list of a planned set; the drawing and the bulk tools still see every climb.
+  const hideOn = hideFinished && kind === 'pending';
+  const rows = listed(climbs, hideOn);
   const stripped = (shown?.climbs ?? []).filter((c) => c.stripped);
-  const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: id } });
   const editable = g.runByVekt && kind !== 'past';
+  // A slot not finished yet in a pending set opens the one-sheet entry; anything else opens the full editor.
+  const quick = (c: SetterClimb) => editable && kind === 'pending' && c.status === SETTER_STATUS.NOT_SET;
+  const open = (id: string) => {
+    const c = climbs.find((x) => x.id === id);
+    if (c && quick(c)) setEntry(id);
+    else void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: id } });
+  };
+  const pendingClimbs = (w.pending?.climbs ?? []).filter((c) => !c.stripped);
+  const finished = pendingClimbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).length;
   const bulkCount = climbs.filter((c) => (c.colorId && bulk.colorIds.includes(c.colorId)) || c.tags.some((t) => bulk.tags.includes(t))).length;
 
-  const act = async (run: () => Promise<unknown>) => {
+  const act = async (run: () => Promise<unknown>, failure: (e: unknown) => string | null = notYoursLine) => {
     setBusy(true);
     setError(null);
     try {
@@ -89,6 +120,23 @@ export function WallScreen() {
       setSelecting(false);
       setPicked([]);
       setBulk({ open: false, colorIds: [], tags: [] });
+    } catch (e) {
+      setError(failure(e) ?? 'That didn’t go through. Reload and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const tag = async (add: string[], remove: string[]) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await tagClimbs({ ids: picked, add, remove });
+      setNotice(tagNotice(res));
+      setTagging(false);
+      setSelecting(false);
+      setPickedRaw([]);
+      await refresh().catch(() => undefined); // the tags are saved; a failed re-read is not "didn't go through"
     } catch {
       setError('That didn’t go through. Reload and try again.');
     } finally {
@@ -112,14 +160,28 @@ export function WallScreen() {
       if (bulk.tags.length) await call('POST', '/climbs/strip', { setId: shown.id, tags: bulk.tags });
     });
   };
-  const publish = () => {
+  const publish = (finishedOnly = false) => {
     if (!w.pending) return;
     const up = w.current?.climbs.filter((c) => !c.stripped).length ?? 0;
-    if (!window.confirm(up ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.` : `Publish ${w.pending.name}?`)) return;
-    void act(async () => {
-      await call('POST', `/sets/${w.pending!.id}/publish`, {});
-      void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
-    });
+    const cut = pendingClimbs.length - finished;
+    const ask = finishedOnly
+      ? `Publish the ${finished} finished ${finished === 1 ? 'climb' : 'climbs'}? ${othersRemoved(cut)}`
+      : up
+        ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.`
+        : `Publish ${w.pending.name}?`;
+    if (!window.confirm(finishedOnly && up ? `${ask} The ${nClimbs(up)} up now come off the climber map.` : ask)) return;
+    void act(
+      async () => {
+        await call('POST', `/sets/${w.pending!.id}/publish`, finishedOnly ? { finishedOnly: true } : {});
+        void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
+      },
+      (e) => {
+        if (!(e instanceof SetterError)) return null;
+        if (e.code === 'nothing_finished') return 'Nothing is finished yet.';
+        if (e.code === 'not_yours') return holdersLine(e.holders);
+        return null;
+      },
+    );
   };
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const usedColors = [...new Set(climbs.map((c) => c.colorId).filter((x): x is string => !!x))];
@@ -127,7 +189,7 @@ export function WallScreen() {
   const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
   return (
-    <SetterShell gym={{ slug: g.slug, name: g.name, role: g.role }} title={w.name} back={back}>
+    <SetterShell gym={{ slug: g.slug, name: g.name, role: g.role }} title={wallLabel(slug, w.name)} back={back}>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:py-6">
         <div>
           <WallView3D
@@ -148,20 +210,53 @@ export function WallScreen() {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-0 lg:pt-0">
             <p className="text-[15px]">
-              <span className="font-semibold">{shown?.name ?? 'No set up'}</span>
-              {shown && <span className="text-fg-muted"> · {kind === 'pending' ? 'Pending' : kind === 'past' ? 'Past' : 'Up now'} · {day(shown.setDate)} · {nClimbs(climbs.length)}</span>}
+              <span className="font-semibold">{shown ? setTitle(shown.name) : 'No set up'}</span>
+              {shown && (
+                <span className="text-fg-muted">
+                  {' · '}
+                  {kind === 'pending' ? (
+                    <>
+                      Planned for{' '}
+                      <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(shown.setDate) }} className="font-semibold text-fg underline underline-offset-2">
+                        {new Date(shown.setDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                      </Link>
+                    </>
+                  ) : (
+                    <>{kind === 'past' ? 'Past' : 'Up now'} · {day(shown.setDate)}</>
+                  )}
+                  {' · '}{nClimbs(climbs.length)}
+                </span>
+              )}
             </p>
-            <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
+            <div className="flex flex-wrap items-center gap-2">
+              {g.runByVekt && shown && (
+                <button type="button" className={pill} onClick={() => setEditingSet(true)}>
+                  Edit
+                </button>
+              )}
+              <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
+              <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
+              {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} where="wall" />}
+            </div>
           </div>
           {shown?.notes && <p className="px-4 pb-3 text-[15px] text-fg-muted lg:px-0">{shown.notes}</p>}
+          <WallRopeControls slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
+          <SetPhotos slug={slug} wall={w} set={shown} role={g.role} />
           {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
 
           {g.runByVekt && !selecting && (
             <div className="flex flex-wrap gap-2 px-4 pb-3 lg:px-0">
               {kind === 'pending' && (
-                <button type="button" className={primary} disabled={busy} onClick={publish}>
-                  Publish
-                </button>
+                <>
+                  <button type="button" className={primary} disabled={busy} onClick={() => publish()}>
+                    {finished < pendingClimbs.length ? `Publish all ${pendingClimbs.length}` : 'Publish'}
+                  </button>
+                  {finished >= 1 && finished < pendingClimbs.length && (
+                    <button type="button" className={pill} disabled={busy} onClick={() => publish(true)}>
+                      Publish the {finished} finished
+                    </button>
+                  )}
+                </>
               )}
               {!w.pending && kind !== 'past' && (
                 <Link to="/setter/$gym/wall/$wall/reset" params={{ gym: slug, wall: wallId }} className={pill}>
@@ -170,7 +265,7 @@ export function WallScreen() {
               )}
               {w.pending && kind === 'current' && (
                 <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wallId }} search={{ set: w.pending.id }} className={pill}>
-                  Pending: {w.pending.name}
+                  Planned: {w.pending.name}
                 </Link>
               )}
               {editable && shown && (
@@ -180,7 +275,7 @@ export function WallScreen() {
                   </Link>
                   {climbs.length > 0 && (
                     <>
-                      <button type="button" className={pill} onClick={() => setSelecting(true)}>
+                      <button type="button" className={pill} onClick={() => { setNotice(null); setSelecting(true); }}>
                         Select
                       </button>
                       <button type="button" className={pill} aria-expanded={bulk.open} onClick={() => setBulk({ ...bulk, open: !bulk.open })}>
@@ -199,7 +294,7 @@ export function WallScreen() {
                 {usedColors.map((id) => (
                   <button key={id} type="button" className={`${chip} inline-flex items-center gap-2`} aria-pressed={bulk.colorIds.includes(id)} onClick={() => setBulk({ ...bulk, colorIds: toggle(bulk.colorIds, id) })}>
                     <Swatch color={colors.get(id)} />
-                    {colors.get(id)?.name}
+                    {colors.get(id)?.name.toLowerCase()}
                   </button>
                 ))}
               </Chips>
@@ -221,18 +316,23 @@ export function WallScreen() {
           {selecting && (
             <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-y border-hair bg-bg px-4 py-2 lg:px-0">
               <span className="mr-auto text-[15px] font-semibold">{picked.length} picked</span>
+              <button type="button" className={pill} disabled={busy || picked.length === 0} onClick={() => setTagging(true)}>
+                Tag
+              </button>
               <button type="button" className={pill} disabled={busy || picked.length === 0} onClick={() => strip(picked)}>
                 Strip
               </button>
               <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy || picked.length === 0} onClick={() => remove(picked)}>
                 Delete
               </button>
+              {picked.length > 0 && <WallSelectionActions slug={slug} role={g.role} wall={w} set={shown} selectedIds={picked} clearSelection={() => setPicked([])} refresh={() => void refresh()} />}
               <button type="button" className="min-h-11 px-3 text-[15px] font-semibold text-fg-muted" onClick={() => { setSelecting(false); setPicked([]); }}>
                 Cancel
               </button>
             </div>
           )}
           {error && <p className="px-4 py-2 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
+          {notice && <p className="px-4 py-2 text-[15px] lg:px-0" role="status">{notice}</p>}
 
           {climbs.length > 0 && !selecting && (
             <div className="flex items-center gap-2 border-y border-hair px-4 py-2 text-[13px] lg:px-0" role="group" aria-label="Sort climbs">
@@ -244,40 +344,81 @@ export function WallScreen() {
               ))}
             </div>
           )}
+          {kind === 'pending' && !selecting && pendingClimbs.some((c) => c.status >= SETTER_STATUS.COMPLETE) && (
+            <label className="flex min-h-11 items-center gap-3 border-b border-hair px-4 text-[15px] font-semibold lg:px-0">
+              <input type="checkbox" className="size-5 accent-fg" checked={hideFinished} onChange={(e) => setHideFinished(e.target.checked)} />
+              Hide finished
+              {hideOn && rows.length < climbs.length && <span className="font-normal text-fg-muted">{climbs.length - rows.length} hidden</span>}
+            </label>
+          )}
           <ul className="divide-y divide-hair">
-            {climbs.map((c) => {
+            {rows.map((c) => {
               const row = (
                 <>
+                  <RowThumb slug={slug} climb={c} />
                   <Swatch color={colors.get(c.colorId ?? '')} />
                   <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                   <span className="truncate text-[15px] text-fg-muted">
-                    {[c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', ')].filter(Boolean).join(' · ') || colors.get(c.colorId ?? '')?.name || ''}
+                    {[colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour', c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ')}
                   </span>
-                  <span className="text-[13px] text-fg-muted">{STATUS_NAMES[c.status]}</span>
                 </>
               );
-              const grid = 'grid min-h-14 w-full grid-cols-[auto_3rem_1fr_auto] items-center gap-3 px-4 text-left lg:px-0';
+              const grid = 'grid min-h-14 min-w-0 flex-1 grid-cols-[auto_3rem_1fr] items-center gap-3 pl-4 text-left lg:pl-0';
+              const state = STATUS_NAMES[c.status] ?? `Status ${c.status}`;
               return (
-                <li key={c.id}>
+                <li key={c.id} className="flex items-center">
                   {selecting ? (
-                    <label className={`${grid} grid-cols-[auto_auto_3rem_1fr_auto]`}>
+                    <label className={`${grid} grid-cols-[auto_auto_3rem_1fr]`}>
                       <input type="checkbox" className="size-5" checked={picked.includes(c.id)} onChange={() => setPicked(toggle(picked, c.id))} />
                       {row}
                     </label>
+                  ) : quick(c) ? (
+                    <button type="button" className={grid} onClick={() => setEntry(c.id)}>
+                      {row}
+                    </button>
                   ) : (
                     <Link to="/setter/$gym/climb/$climb" params={{ gym: slug, climb: c.id }} className={grid} disabled={!g.runByVekt}>
                       {row}
                     </Link>
+                  )}
+                  {editable && !selecting ? (
+                    <button type="button" className="min-h-14 shrink-0 px-4 text-right text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4 lg:pr-0" aria-label={`${gradeLabel(c.grade)} ${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}: ${state}. Change status`} onClick={() => setStatusFor(c.id)}>
+                      {state}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 px-4 text-[13px] text-fg-muted lg:pr-0">{state}</span>
                   )}
                 </li>
               );
             })}
           </ul>
           {shown && climbs.length === 0 && <Note>No climbs on this set.</Note>}
+          {shown && climbs.length > 0 && rows.length === 0 && <Note>Every climb on this set is finished. Turn off Hide finished to see them.</Note>}
           {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
           {stripped.length > 0 && <p className="px-4 py-3 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
         </div>
       </div>
+      {entry && <EntrySheet slug={slug} climbId={entry} onClose={() => setEntry(null)} />}
+      {editingSet && shown && <SetEditSheet set={shown} onClose={() => setEditingSet(false)} onSaved={() => void refresh()} />}
+      {statusFor && climbs.find((c) => c.id === statusFor) && (
+        <StatusSheet
+          climb={climbs.find((c) => c.id === statusFor)!}
+          onClose={() => setStatusFor(null)}
+          // Resolves to the refusal's line, or null once saved (the sheet then closes). The list is re-read either way.
+          onPick={async (status) => {
+            const c = climbs.find((x) => x.id === statusFor)!;
+            let line: string | null = null;
+            try {
+              await saveClimb(c.id, statusEdit(c, status, myStaffId(me.data?.email, g.staff)));
+            } catch (e) {
+              line = statusMessage(e);
+            }
+            await refresh().catch(() => undefined);
+            return line;
+          }}
+        />
+      )}
+      {tagging && <TagSheet count={picked.length} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
     </SetterShell>
   );
 }
@@ -288,5 +429,88 @@ function Chips({ label, children }: { label: string; children: ReactNode }) {
       <legend className="pb-1 text-[13px] font-semibold text-fg-muted">{label}</legend>
       <div className="flex flex-wrap gap-2">{children}</div>
     </fieldset>
+  );
+}
+
+function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (status: number) => Promise<string | null>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const pick = async (status: number) => {
+    setBusy(true);
+    setProblem(null);
+    const line = await onPick(status);
+    if (line === null) onClose();
+    else {
+      setProblem(line);
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet label="Change status" onClose={onClose}>
+      <h2 className="text-[17px] font-semibold">Status</h2>
+      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+      <ul className="flex flex-col gap-2">
+        {statusChoices(climb.status).map((o) => (
+          <li key={o.status}>
+            <button type="button" className={`${pill} w-full justify-start`} disabled={busy} aria-pressed={o.status === climb.status} onClick={() => (o.status === climb.status ? onClose() : void pick(o.status))}>
+              {o.name}
+              {o.status === climb.status && <span className="ml-2 font-normal text-fg-muted">now</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+function SetEditSheet({ set, onSaved, onClose }: { set: SetterSet; onSaved: () => void; onClose: () => void }) {
+  const was = toDay(set.setDate);
+  const [name, setName] = useState(set.name);
+  const [notes, setNotes] = useState(set.notes ?? '');
+  const [date, setDate] = useState(was);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await call('PUT', `/sets/${set.id}`, setEditBody(set, { name, notes, date, was }));
+    } catch (e) {
+      setProblem(setEditMessage(e));
+      setBusy(false);
+      return;
+    }
+    onSaved();
+    onClose();
+  };
+  return (
+    <Sheet
+      label="Edit set"
+      onClose={onClose}
+      footer={
+        <div className="flex gap-2">
+          <button type="button" className={pill} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className={`${primary} flex-1`} disabled={busy || !name.trim()} onClick={() => void save()}>
+            Save
+          </button>
+        </div>
+      }
+    >
+      <h2 className="text-[17px] font-semibold">Edit set</h2>
+      <Field label="Name">
+        <input className={input} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="Notes">
+        <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+      {set.status === 'pending' && (
+        <Field label="Date">
+          <input className={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+      )}
+      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+    </Sheet>
   );
 }

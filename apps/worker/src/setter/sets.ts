@@ -2,9 +2,10 @@
 // straight away; filling in more climbs; adding one climb; publishing a pending set.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { DistributionSchema, NewClimbSchema, NewSetSchema, type Distribution } from '@vekt/shared';
+import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
+import { noonOn } from './day';
 import { CLIMB_COLS, loadSet, SET_COLS, toClimb, type ClimbRow, type SetRow } from './dto';
 import { addLiveClimb, publishSet } from './publish';
 import { wallOf } from './wall';
@@ -26,7 +27,7 @@ export function climbsOf(distribution: Distribution): { colorId: string; grade: 
   );
 }
 
-async function checkColors(c: C, gymId: string, ids: string[]): Promise<void> {
+export async function checkColors(c: C, gymId: string, ids: string[]): Promise<void> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return;
   const { results } = await c.env.DB
@@ -36,16 +37,26 @@ async function checkColors(c: C, gymId: string, ids: string[]): Promise<void> {
   if (results.length !== unique.length) fail(c, 400, 'color_not_found');
 }
 
-/** Insert blank climbs (status "Not set") into a setter set, keeping the grid's order; returns their ids. */
-async function insertClimbs(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
+/** The statements that insert blank climbs (status "Not set") into a setter set, keeping the grid's order, and their ids. */
+export function climbInserts(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
   const ids = rows.map(() => crypto.randomUUID());
-  if (rows.length === 0) return ids;
   const insert = db.prepare(
     'INSERT INTO setter_climbs (id, set_id, wall_id, color_id, grade, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
   );
-  await db.batch(rows.map((r, i) => insert.bind(ids[i], setId, wallId, r.colorId, r.grade, at + i, at + i)));
+  return { ids, statements: rows.map((r, i) => insert.bind(ids[i], setId, wallId, r.colorId, r.grade, at + i, at + i)) };
+}
+
+/** Insert blank climbs (status "Not set") into a setter set, keeping the grid's order; returns their ids. They are stamped after the set's newest row, so a tie in the clock never reorders them. */
+export async function insertClimbs(db: D1Database, setId: string, wallId: string, rows: { colorId: string | null; grade: number | null }[], at: number) {
+  const last = await db.prepare('SELECT max(created_at) AS newest FROM setter_climbs WHERE set_id = ?').bind(setId).first<{ newest: number | null }>();
+  const { ids, statements } = climbInserts(db, setId, wallId, rows, Math.max(at, (last?.newest ?? -1) + 1));
+  if (statements.length > 0) await db.batch(statements);
   return ids;
 }
+
+/** True for the refusal of a second pending set on one wall (the setter_sets_one_pending_uq index). */
+export const isSecondPending = (e: unknown): boolean =>
+  e instanceof Error && /UNIQUE constraint failed: setter_sets\.wall_id/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`);
 
 async function setWithGym(db: D1Database, id: string): Promise<SetRow | null> {
   return db.prepare(`SELECT ${SET_COLS} FROM setter_sets WHERE id = ?`).bind(id).first<SetRow>();
@@ -64,16 +75,39 @@ setRoutes.post('/walls/:id/sets', async (c) => {
 
   const at = Date.now();
   const id = crypto.randomUUID();
-  await db
-    .prepare(
-      `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-    )
-    .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at)
-    .run();
+  try {
+    await db
+      .prepare(
+        `INSERT INTO setter_sets (id, gym_id, wall_id, name, set_date, notes, status, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+      )
+      .bind(id, wall.gym_id, wall.id, b.name, b.setDate, b.notes, me.userId, at)
+      .run();
+  } catch (e) {
+    if (isSecondPending(e)) return fail(c, 409, 'pending_exists'); // another pending set landed since the check
+    throw e;
+  }
   await insertClimbs(db, id, wall.id, climbsOf(b.distribution), at);
   if (b.setNow) await publishSet(c.env, id, at);
   return c.json(await loadSet(db, (await setWithGym(db, id))!));
+});
+
+setRoutes.put('/sets/:id', async (c) => {
+  const db = c.env.DB;
+  const set = await setWithGym(db, c.req.param('id'));
+  if (!set) return fail(c, 404, 'set_not_found');
+  await requireStaff(c, set.gym_id);
+  await requireVektRun(c, set.gym_id);
+  const b = await body(c, SetEditSchema);
+  if (b.setDate !== undefined && set.status !== 'pending') return fail(c, 409, 'not_pending');
+  const zone = b.setDate === undefined ? null : await db.prepare('SELECT timezone FROM gyms WHERE id = ?').bind(set.gym_id).first<{ timezone: string }>();
+  // the same wall keeps its one pending set, so a move can't clash with another; a set published since the read stays where it is
+  const res = await db
+    .prepare(`UPDATE setter_sets SET name = ?, notes = ?, set_date = coalesce(?, set_date) WHERE id = ? AND (? = 0 OR status = 'pending')`)
+    .bind(b.name, b.notes, zone ? noonOn(b.setDate!, zone.timezone) : null, set.id, zone ? 1 : 0)
+    .run();
+  if (res.meta.changes === 0) return fail(c, 409, 'not_pending');
+  return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
 
 setRoutes.post('/sets/:id/fill', async (c) => {
@@ -91,14 +125,44 @@ setRoutes.post('/sets/:id/fill', async (c) => {
   return c.json(await loadSet(db, set));
 });
 
+/** A request body's JSON, or null when it isn't JSON (the schema then refuses it). */
+export const parseJson = (t: string): unknown => {
+  try {
+    return JSON.parse(t);
+  } catch {
+    return null;
+  }
+};
+
 setRoutes.post('/sets/:id/publish', async (c) => {
   const db = c.env.DB;
   const set = await setWithGym(db, c.req.param('id'));
   if (!set) return fail(c, 404, 'set_not_found');
-  await requireStaff(c, set.gym_id);
+  const me = await requireStaff(c, set.gym_id);
   await requireVektRun(c, set.gym_id);
   if (set.status !== 'pending') return fail(c, 409, 'not_pending');
-  await publishSet(c.env, set.id, Date.now());
+  const text = (await c.req.text()).trim(); // no body at all means publish everything
+  const parsed = PublishSchema.safeParse(text ? parseJson(text) : {});
+  if (!parsed.success) return fail(c, 400, 'invalid');
+  const { finishedOnly } = parsed.data;
+  if (finishedOnly) {
+    // Publishing the finished deletes the rest from the set: nothing to publish is refused, and so is deleting a slot someone
+    // else holds, unless the caller is an admin.
+    const { results } = await db
+      .prepare('SELECT status, claimed_by FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL')
+      .bind(set.id)
+      .all<{ status: number; claimed_by: string | null }>();
+    if (!results.some((r) => r.status >= 5)) return fail(c, 409, 'nothing_finished');
+    const others = [...new Set(results.filter((r) => r.status < 5 && r.claimed_by && r.claimed_by !== me.staffId).map((r) => r.claimed_by!))];
+    if (others.length && me.role !== 'admin') {
+      const { results: people } = await db
+        .prepare(`SELECT name FROM setter_staff WHERE id IN (${others.map(() => '?').join(',')}) ORDER BY name`)
+        .bind(...others)
+        .all<{ name: string }>();
+      return c.json({ error: 'not_yours', holders: people.map((p) => p.name) }, 403);
+    }
+  }
+  await publishSet(c.env, set.id, Date.now(), { finishedOnly });
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
 });
 

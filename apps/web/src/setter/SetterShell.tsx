@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { signOut } from '../session';
-import { useSetterMe } from './api';
+import { useSetterDue, useSetterMe } from './api';
 
 const MENU = 'M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z';
 
@@ -33,6 +33,17 @@ function NavLink({ to, children, onClick }: { to: string; children: ReactNode; o
   );
 }
 
+/** Today's board, today being the gym's day (the viewer's own day until the gym's is known). */
+function TodayLink({ slug, onPick }: { slug: string; onPick?: () => void }) {
+  const due = useSetterDue(slug);
+  const today = due.data?.today ?? new Date().toLocaleDateString('en-CA');
+  return (
+    <NavLink to={`/setter/${slug}/day/${today}`} onClick={onPick}>
+      Today’s board
+    </NavLink>
+  );
+}
+
 function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   const me = useSetterMe();
   const qc = useQueryClient();
@@ -45,20 +56,22 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   return (
     <nav className="flex h-full flex-col gap-1 p-3" aria-label="Setter sections">
       <div className="px-3 pb-3 pt-1">
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">VEKT Setter</p>
+        <p className="text-[13px] font-semibold text-fg-muted">VEKT setter</p>
         {gym && <p className="mt-1 text-[17px] font-semibold">{gym.name}</p>}
       </div>
       {gym && (
         <>
-          <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>Walls</NavLink>
+          <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>What’s due</NavLink>
+          <TodayLink slug={gym.slug} onPick={onPick} />
+          <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Plan a day</NavLink>
+          <NavLink to={`/setter/${gym.slug}/tasks`} onClick={onPick}>Tasks</NavLink>
+          <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>
+          <NavLink to={`/setter/${gym.slug}/reports`} onClick={onPick}>Reports</NavLink>
           <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
-          {gym.role === 'admin' && (
-            <>
-              <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>
-              <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Users</NavLink>
-              <NavLink to={`/setter/${gym.slug}/colors`} onClick={onPick}>Colours</NavLink>
-            </>
-          )}
+          <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>
+          {gym.role === 'admin' && <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Users</NavLink>}
+          <NavLink to={`/setter/${gym.slug}/colors`} onClick={onPick}>Colours</NavLink>
+          <NavLink to={`/setter/${gym.slug}/targets`} onClick={onPick}>Targets</NavLink>
         </>
       )}
       <div className="mt-auto flex flex-col gap-1 border-t border-hair pt-3">

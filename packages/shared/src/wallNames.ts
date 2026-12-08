@@ -68,3 +68,13 @@ export const theIfNamed = (shown: string, capital = false): string => (ARTICLE.g
 
 /** Plastic's name for a shown piece name, for the two-character map tags, which stay Plastic's ("15", "PO"). */
 export const plasticName = (shown: string): string => PLASTIC.get(shown) ?? shown;
+
+/** The structure a Plastic wall belongs to and its left-to-right place in it; a wall outside the table is its own structure at order 0. */
+export function structureOf(slug: GymSlug, rawWallName: string): { name: string; order: number } {
+  const key = rawWallName.trim();
+  for (const w of NAMED_WALLS[slug] ?? []) {
+    const order = Object.keys(w.pieces).indexOf(key);
+    if (order >= 0) return { name: w.name, order };
+  }
+  return { name: rawWallName, order: 0 };
+}

@@ -4,12 +4,15 @@ import { PadsSchema, type SetterWall } from '@vekt/shared';
 import type { Env } from '../index';
 import { validParts } from '../db/snapshot';
 import { fail, requireStaff } from './access';
+import { localDay } from './assignment';
+import { ageOf, gymStaleWeeks, wallSettings } from './due';
 import { loadSet, SET_COLS, type SetRow } from './dto';
+import { stampOf } from './targets';
 
 export const wallRoutes = new Hono<{ Bindings: Env }>();
 
 type Pt = [number, number];
-type WallRow = { id: string; gym_id: string; name: string; slug: string; polyline_json: string; zone_json: string | null; label_at_json: string | null; parts_json: string | null; pads_json: string | null };
+type WallRow = { id: string; gym_id: string; name: string; slug: string; timezone: string; polyline_json: string; zone_json: string | null; label_at_json: string | null; parts_json: string | null; pads_json: string | null };
 
 const NEAR = 60;
 const box = (pts: Pt[]) => {
@@ -23,7 +26,7 @@ const near = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) =>
 export async function wallOf(db: D1Database, wallId: string): Promise<WallRow | null> {
   return db
     .prepare(
-      `SELECT w.id, w.gym_id, w.name, g.slug, w.polyline_json, w.zone_json, w.label_at_json, w.parts_json, g.pads_json
+      `SELECT w.id, w.gym_id, w.name, g.slug, g.timezone, w.polyline_json, w.zone_json, w.label_at_json, w.parts_json, g.pads_json
        FROM walls w JOIN gyms g ON g.id = w.gym_id WHERE w.id = ?`,
     )
     .bind(wallId)
@@ -61,6 +64,26 @@ wallRoutes.get('/walls/:id', async (c) => {
   const shown = (viewing && sets.find((s) => s.id === viewing && s.status === 'past')) || sets.find((s) => s.status === 'current');
   const pending = sets.find((s) => s.status === 'pending');
 
+  // rev: the climbs of the sets the screen shows (count, sum of versions, newest write; every write bumps one), and a stamp of
+  // those sets' own facts (which, status, name, notes, date), so an edit to the set or a publish changes it too.
+  const watched = [shown, pending, sets.find((s) => s.status === 'current')].filter((s, i, all): s is SetRow => s != null && all.indexOf(s) === i);
+  const agg = watched.length
+    ? await db
+        .prepare(
+          `SELECT count(*) AS n, coalesce(sum(version), 0) AS v, coalesce(max(updated_at), 0) AS u FROM setter_climbs
+           WHERE deleted_at IS NULL AND set_id IN (${watched.map(() => '?').join(',')})`,
+        )
+        .bind(...watched.map((s) => s.id))
+        .first<{ n: number; v: number; u: number }>()
+    : null;
+  const past = sets.filter((s) => s.status === 'past').map((s) => [s.id, s.name]); // renaming a past set refreshes the screen too
+  // Age and rotation change with the calendar and the wall's settings, not a climb write, so they are in the rev too.
+  const up = sets.find((s) => s.status === 'current');
+  const ageDays = ageOf(up?.set_date ?? null, w.timezone, localDay(Date.now(), w.timezone));
+  const rotationWeeks = (await wallSettings(db, w.id)).rotationWeeks ?? (await gymStaleWeeks(db, w.gym_id));
+  const rev = [agg?.n ?? 0, agg?.v ?? 0, agg?.u ?? 0, stampOf([watched.map((s) => [s.id, s.status, s.name, s.notes, s.set_date, s.live_set_id]), past, [ageDays, rotationWeeks]])].join('-');
+  if (c.req.query('rev') === rev) return c.body(null, 204);
+
   // The wall's 3D pieces (the Arch's blocks and ribs), as the climber map draws them; most walls have none.
   let parts: SetterWall['parts'] = null;
   try {
@@ -81,6 +104,9 @@ wallRoutes.get('/walls/:id', async (c) => {
     current: shown ? await loadSet(db, shown) : null,
     pending: pending ? await loadSet(db, pending) : null,
     past: sets.filter((s) => s.status === 'past').map((s) => ({ id: s.id, name: s.name, setDate: s.set_date })),
+    ageDays,
+    rotationWeeks,
+    rev,
   };
   return c.json(payload);
 });

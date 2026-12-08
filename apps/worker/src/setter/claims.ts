@@ -1,0 +1,210 @@
+// Claims on a setting day's board: a setter claims a stretch of a wall and takes planned climbs (slots) into it. The server
+// never lets two setters hold the same stretch or slot: each claim and take is one conditional statement, read from
+// `meta.changes`, backed by a primary key (stretches) and a unique index (places).
+import { Hono } from 'hono';
+import { ClaimStretchSchema, MoveSchema, ClimbStyleSchema, TakeSchema, type GymSlug } from '@vekt/shared';
+import type { Env } from '../index';
+import { body, fail, requireStaff, type C, type GymRef, type Staff } from './access';
+import { localDay } from './assignment';
+import { loadDay } from './day';
+import { climbWithGym, type ClimbWithGym } from './climbs';
+import { wallSettings } from './due';
+import { parseJson, requireVektRun } from './sets';
+
+export const claimRoutes = new Hono<{ Bindings: Env }>();
+
+type SetCtx = { id: string; wall_id: string; set_date: number; status: string; gym: GymRef };
+
+/** Swallows only the unique index's refusal of a filled place (as a take that changed nothing); anything else is a real error. */
+const placeRefused = (e: unknown): { meta: { changes: number } } => {
+  if (e instanceof Error && /UNIQUE constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return { meta: { changes: 0 } };
+  throw e;
+};
+
+const nameOf = async (db: D1Database, staffId: string | null): Promise<string> =>
+  (staffId && (await db.prepare('SELECT name FROM setter_staff WHERE id = ?').bind(staffId).first<{ name: string }>())?.name) || 'Someone';
+
+/** A pending set the caller may claim in: 404, 403, 409 `not_run_by_vekt` and 409 `not_pending` come from here. */
+async function pendingSet(c: C, setId: string): Promise<{ set: SetCtx; me: Staff }> {
+  const set = await c.env.DB
+    .prepare(
+      `SELECT s.id, s.wall_id, s.set_date, s.status, g.id AS gym_id, g.slug, g.name, g.timezone
+       FROM setter_sets s JOIN gyms g ON g.id = s.gym_id WHERE s.id = ?`,
+    )
+    .bind(setId)
+    .first<{ id: string; wall_id: string; set_date: number; status: string; gym_id: string; slug: string; name: string; timezone: string }>();
+  if (!set) return fail(c, 404, 'set_not_found');
+  const me = await requireStaff(c, set.gym_id);
+  await requireVektRun(c, set.gym_id);
+  if (set.status !== 'pending') return fail(c, 409, 'not_pending');
+  return { set: { ...set, gym: { id: set.gym_id, slug: set.slug as GymSlug, name: set.name, timezone: set.timezone } }, me };
+}
+
+const dayOf = async (c: C, set: SetCtx, me: Staff) => c.json(await loadDay(c.env.DB, set.gym, localDay(set.set_date, set.gym.timezone), me.staffId));
+
+/** The climb with its set's gym, wall and status, as a pending-set claim route needs them. */
+async function pendingClimb(c: C, id: string): Promise<{ row: ClimbWithGym; set: SetCtx; me: Staff }> {
+  const row = await climbWithGym(c.env.DB, id);
+  if (!row) return fail(c, 404, 'climb_not_found');
+  const { set, me } = await pendingSet(c, row.set_id);
+  return { row, set, me };
+}
+
+/** How many stretches the set's wall has (its slots over the stretch size), and the stretch size. */
+async function stretchCount(db: D1Database, set: SetCtx): Promise<{ count: number; size: number }> {
+  const [{ stretchSize }, n] = await Promise.all([
+    wallSettings(db, set.wall_id),
+    db.prepare('SELECT count(*) AS n FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL').bind(set.id).first<{ n: number }>(),
+  ]);
+  return { count: Math.ceil((n?.n ?? 0) / stretchSize), size: stretchSize };
+}
+
+/**
+ * The one statement a take is: it moves the slot into (stretch, pos) only if nobody holds the slot and nobody holds that place.
+ * `meta.changes` is 1 for the one setter who got it, 0 for everyone else.
+ */
+export const takeStatement = (db: D1Database, climbId: string, setId: string, staffId: string, stretch: number, pos: number, tag: string | null, at: number) =>
+  db
+    .prepare(
+      `UPDATE setter_climbs SET claimed_by = ?, claimed_at = ?, stretch = ?, pos = ?, setter_ids_json = ?, tags_json = ?, version = version + 1, updated_at = ?
+       WHERE id = ? AND claimed_by IS NULL AND deleted_at IS NULL AND stripped_at IS NULL
+         AND EXISTS (SELECT 1 FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ?)
+         AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')
+         AND NOT EXISTS (SELECT 1 FROM setter_climbs WHERE set_id = ? AND stretch = ? AND pos = ? AND deleted_at IS NULL)`,
+    )
+    .bind(staffId, at, stretch, pos, JSON.stringify([staffId]), JSON.stringify(tag ? [tag] : []), at, climbId, setId, stretch, staffId, setId, setId, stretch, pos);
+
+/** The statement that empties a stretch's slots, but only those still held by the holder it was read for. */
+export const stretchSlotsRelease = (db: D1Database, setId: string, n: number, holder: string, at: number) =>
+  releaseWhere(db, 'set_id = ? AND stretch = ? AND claimed_by = ?', at, setId, n, holder);
+
+/** Back in the pool as it was planned. */
+const releaseWhere = (db: D1Database, where: string, at: number, ...args: (string | number)[]) =>
+  db
+    .prepare(
+      `UPDATE setter_climbs SET claimed_by = NULL, claimed_at = NULL, stretch = NULL, pos = NULL, setter_ids_json = '[]', tags_json = '[]',
+         pin_x = NULL, pin_y = NULL, status = 1, version = version + 1, updated_at = ?
+       WHERE ${where}`,
+    )
+    .bind(at, ...args);
+
+claimRoutes.post('/sets/:id/stretches/:n/claim', async (c) => {
+  const db = c.env.DB;
+  const { set, me } = await pendingSet(c, c.req.param('id'));
+  const n = Number(c.req.param('n'));
+  const { count } = await stretchCount(db, set);
+  if (!Number.isInteger(n) || n < 0 || n >= count) return fail(c, 400, 'no_such_stretch');
+  // No body at all is a claim for yourself; a head setter (admin) may name an active setter of the gym to assign it to.
+  const text = (await c.req.text()).trim();
+  const parsed = ClaimStretchSchema.safeParse(text ? parseJson(text) : {});
+  if (!parsed.success) return fail(c, 400, 'invalid');
+  const { staffId } = parsed.data;
+  if (staffId && staffId !== me.staffId) {
+    if (me.role !== 'admin') return fail(c, 403, 'admin_only');
+    const active = await db.prepare('SELECT 1 AS ok FROM setter_staff WHERE id = ? AND gym_id = ? AND removed_at IS NULL').bind(staffId, set.gym.id).first();
+    if (!active) return fail(c, 400, 'invalid');
+  }
+  const holder = staffId ?? me.staffId;
+  const insert = () =>
+    db.prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(set.id, n, holder, Date.now()).run();
+  const holderNow = () => db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
+  if ((await insert()).meta.changes === 0) {
+    let held = await holderNow();
+    if (!held && (await insert()).meta.changes === 0) held = await holderNow(); // released in between: try once more
+    if (!held || held.staff_id !== holder) return c.json({ error: 'taken', holder: await nameOf(db, held?.staff_id ?? null) }, 409);
+  }
+  return dayOf(c, set, me);
+});
+
+claimRoutes.post('/sets/:id/stretches/:n/release', async (c) => {
+  const db = c.env.DB;
+  const { set, me } = await pendingSet(c, c.req.param('id'));
+  const n = Number(c.req.param('n'));
+  if (!Number.isInteger(n) || n < 0) return fail(c, 400, 'no_such_stretch');
+  const held = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
+  if (held) {
+    if (held.staff_id !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
+    await db.batch([
+      stretchSlotsRelease(db, set.id, n, held.staff_id, Date.now()),
+      db.prepare('DELETE FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ?').bind(set.id, n, held.staff_id),
+    ]);
+  }
+  return dayOf(c, set, me);
+});
+
+claimRoutes.post('/climbs/:id/take', async (c) => {
+  const db = c.env.DB;
+  const { row, set, me } = await pendingClimb(c, c.req.param('id'));
+  const t = await body(c, TakeSchema);
+  const mine = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, t.stretch).first<{ staff_id: string }>();
+  if (mine?.staff_id !== me.staffId) return fail(c, 403, 'not_your_stretch');
+  const { size } = await stretchCount(db, set);
+  if (t.pos >= size) return fail(c, 400, 'invalid');
+  const res = await takeStatement(db, row.id, set.id, me.staffId, t.stretch, t.pos, t.tag, Date.now())
+    .run()
+    .catch(placeRefused); // the unique index refused a place another take just filled
+  if (res.meta.changes === 0) {
+    const now = await db
+      .prepare(
+        `SELECT sc.claimed_by, sc.stretch, sc.pos, sc.stripped_at, ss.status AS set_status FROM setter_climbs sc JOIN setter_sets ss ON ss.id = sc.set_id
+         WHERE sc.id = ? AND sc.deleted_at IS NULL`,
+      )
+      .bind(row.id)
+      .first<{ claimed_by: string | null; stretch: number | null; pos: number | null; stripped_at: number | null; set_status: string }>();
+    // A stripped slot keeps claimed_by as a record, so it is checked before anything keyed on the holder.
+    if (!now || now.stripped_at != null) return fail(c, 404, 'climb_not_found');
+    const again = now.claimed_by === me.staffId && now.stretch === t.stretch && now.pos === t.pos; // a retry of a take that went through
+    if (!again) {
+      if (now.set_status !== 'pending') return fail(c, 409, 'not_pending'); // published since the read
+      if (now.claimed_by === me.staffId) return fail(c, 409, 'use_move'); // already hers, at another place
+      if (now.claimed_by) return c.json({ error: 'taken', holder: await nameOf(db, now.claimed_by) }, 409);
+      const stretchNow = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, t.stretch).first<{ staff_id: string }>();
+      if (stretchNow?.staff_id !== me.staffId) return fail(c, 403, 'not_your_stretch');
+      return fail(c, 409, 'place_full');
+    }
+  }
+  return dayOf(c, set, me);
+});
+
+claimRoutes.post('/climbs/:id/release', async (c) => {
+  const { row, set, me } = await pendingClimb(c, c.req.param('id'));
+  if (row.claimed_by && row.claimed_by !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
+  if (row.claimed_by) await releaseWhere(c.env.DB, 'id = ? AND claimed_by = ?', Date.now(), row.id, row.claimed_by).run();
+  return dayOf(c, set, me);
+});
+
+claimRoutes.post('/climbs/:id/move', async (c) => {
+  const db = c.env.DB;
+  const { row, set, me } = await pendingClimb(c, c.req.param('id'));
+  const { pos } = await body(c, MoveSchema);
+  if (row.claimed_by !== me.staffId || row.stretch == null || row.pos == null) return fail(c, 403, 'not_yours');
+  const { size } = await stretchCount(db, set);
+  if (pos >= size) return fail(c, 400, 'invalid');
+  if (pos !== row.pos) {
+    const other = await db.prepare('SELECT id FROM setter_climbs WHERE set_id = ? AND stretch = ? AND pos = ? AND deleted_at IS NULL').bind(set.id, row.stretch, pos).first<{ id: string }>();
+    const at = Date.now();
+    const set_ = (id: string, to: number, from: number) =>
+      db
+        .prepare('UPDATE setter_climbs SET pos = ?, version = version + 1, updated_at = ? WHERE id = ? AND pos = ? AND claimed_by = ? AND stretch = ?')
+        .bind(to, at, id, from, me.staffId, row.stretch);
+    try {
+      // A swap parks this climb on place -1 first so the unique index never sees two on one place.
+      await db.batch(other ? [set_(row.id, -1, row.pos), set_(other.id, row.pos, pos), set_(row.id, pos, -1)] : [set_(row.id, pos, row.pos)]);
+    } catch (e) {
+      placeRefused(e);
+      return fail(c, 409, 'place_full');
+    }
+  }
+  return dayOf(c, set, me);
+});
+
+claimRoutes.post('/climbs/:id/style', async (c) => {
+  const { row, set, me } = await pendingClimb(c, c.req.param('id'));
+  const { tag } = await body(c, ClimbStyleSchema);
+  if (row.claimed_by !== me.staffId) return fail(c, 403, 'not_yours');
+  await c.env.DB
+    .prepare('UPDATE setter_climbs SET tags_json = ?, version = version + 1, updated_at = ? WHERE id = ? AND claimed_by = ?')
+    .bind(JSON.stringify(tag ? [tag] : []), Date.now(), row.id, me.staffId)
+    .run();
+  return dayOf(c, set, me);
+});
