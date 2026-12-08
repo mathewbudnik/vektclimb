@@ -5,7 +5,7 @@ Last updated: 2026-12-07.
 
 ## Live now
 
-vektclimb.com runs `main` at `7d0218b` (worker version `75080bc6`), deployed 2026-12-07. Remote migrations 0028 and 0030 to 0034 are all applied; nothing since needed one.
+vektclimb.com runs `main` at `133585f8` (worker version `5be34e8b`), deployed 2026-12-07. Remote migrations up to 0047 are applied (0042 is held for the setter history import).
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
@@ -34,24 +34,26 @@ vektclimb.com runs `main` at `7d0218b` (worker version `75080bc6`), deployed 202
 - **Apple Watch mode (PR #35) and TestFlight run sheet (PRs #45, #46):** merged; the Watch app ships in the first TestFlight build.
 - **Accent colour kept (owner, 2026-12-06):** electric indigo `#6F00FF` stays after the Grape, Send green and no-accent boards. Findings and a token-rename plan in `docs/superpowers/specs/2026-12-06-accent-colour-decision.md`.
 - **Test account removed (2026-12-07):** the demo "Smoke Log Tester" held live Silver Street territory; it was purged through the worker's own purge (deleted_at backdated), and territory rebuilt. The crown reads "Crown open".
+- **Setter tool (PRs #30, #31, #51, #52, #54):** `/setter`, a phone-first Plastic replacement for setters. Rounds 1 to 3: due list, walls and stretches, colour families, claims, grade targets, tasks, admin, ropes with anchors and set-age colours (none under 4 weeks, orange 4–8, red 8+), media, notifications, and what climbers see. Migrations 0035–0041 and 0043–0047 applied 2026-12-07. Checked live signed out only (sign-in screen). Setters sign in with the emailed code, which is still off on the live site (`emailOtp:false`, email sending on hold), so nobody can sign in to it live yet.
+- **Climber fixes (PR #53):** the reload guard reloads once more 5 s later if the first reload is also stale, and + Try / Undo work offline (queued in IndexedDB `vekt-tries`, sent in order when back online).
 - **e2e (PR #27):** the signed-in mock answers climbs, projects and progress, and the theme checks use the pass colours. `log-anywhere`, `crew-map` and `multi-gym-fixes` hard-code `localhost:4173`, so run them on the default port.
 
 ## In progress
 
 | Work | Branch | State |
 |---|---|---|
+| Setter tool round 4: the owner's picking flow (gap list from the track B session, 2026-12-07) | none yet | Not started. |
+| Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
-| Setter tool: audit (PR #30), round 1 (PR #31), round 2 and round 3 (six tracks: admin, ropes, media, age colours, live/phone, climber-facing/data) | `claude/setter-backend-ae44b1`, `claude/setter-round1`, `claude/setter-r2-1-due` (local), `claude/setter-r3-*` (local) | Rounds 2 and 3 are built and committed locally, nothing pushed. Merge order: round 1, round 2, history import (0042), then the round 3 tracks. Plan `docs/superpowers/plans/2026-12-07-setter-round3.md` on `claude/setter-r2-done`. |
-| Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; agreed the Reports split with setter track C. |
 
 ## Next
 
+- Setter sign-in on the live site needs emailed codes turned on (on hold under the no-paid-services rule); then add the first setter and check the signed-in screens on a phone.
+- Rope walls still show V grades in the log sheet (`EntrySheet`) and climb screen.
 - Check Crown the gym signed in on the live site: take a wall and see the capture moment (checked signed in locally only).
-- Reload guard gap seen on the 2026-12-07 deploy: in the first minute the edge served the old page twice, the guard's one reload was also stale, and the page stayed blank until a manual reload. Consider a second, later retry.
 - Katy in the climber app: the Plastic sync skips rope walls, grades read V only, and there is no ropes map, so rope sets published from the setter tool don't reach climbers.
 - Check signed-in You on a real phone: the DNA should replace the old helix.
 - Feel the new pill buttons and the raised Crew/Individual switch on a real phone.
 - Check signed in on the live site: the goal ring and streak, the Crew roster's highlighted row, the Settings switches.
 - Owner calls from the pass: the tick moment's gauge numbers (kept as is).
-- Projects follow-up: queue offline tries (`apps/web/src/log/queue.ts`, now free since crown step 2 merged).
 - Decide whether ties at the top of the DNA should break by strand instead of naming the climber Compass.
