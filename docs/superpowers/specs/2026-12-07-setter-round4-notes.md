@@ -92,7 +92,7 @@ A running list of what the owner says while picking the app apart. Problems and 
 ## Open questions put to the owner
 
 - ~~Pairs or two tallies?~~ Pairs (see 7).
-- Are the 4-boulder areas fixed places on each wall, or divided fresh each reset? (Working assumption: the app divides each wall evenly from the plan, and places dots evenly inside each area.)
+- ~~Are the 4-boulder areas fixed places on each wall, or divided fresh each reset?~~ "Divided fresh each reset" (owner, 2026-12-07). The app divides each wall evenly from the plan and places dots evenly inside each area.
 - ~~Front and back of one structure?~~ "Yes, front and back is still a problem, just less of a priority." So two levels: the same colour and grade close together (fewer than about 15 boulders apart) is the main warning; the same pair elsewhere on one structure, front and back included, is a quieter note.
 - ~~Which statuses does the crew use?~~ Not set, Complete, then publish (see 9).
 - ~~Who presses Publish?~~ Each setter, for their own climbs; checks are placed, grade, colour (see 11).

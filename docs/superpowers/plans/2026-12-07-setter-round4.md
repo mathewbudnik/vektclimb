@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Base: `origin/main` **after** the round 3 R + B pull request (`claude/setter-r3-live-effb89`) is merged. Nothing in this round starts before that.
-- Migrations: main ends at 0047; round 3's spares 0048–0054 stay reserved. Round 4 uses **0055 (track P)** and **0056 (track S, only if needed)**. Local only; no remote migration without the owner's yes.
+- Migrations: main ends at 0047; round 3's spares 0048–0054 stay reserved. Round 4 uses **0055 (track P)** only; 0056 is its spare. Local only; no remote migration without the owner's yes.
 - Owner's words on look: "It still should look like a modern sleek app... I also don't want a ton of random text." Warnings and marks are short; icons and colour carry most of it.
 - Owner's goal, the test for every screen: "Every user should know what's going where. They should know who's next to them... the colors that they're eligible to pick... grades." Information, not guardrails: nothing in this round blocks a pick; only Publish refuses.
 - Boulder rules are unchanged on rope walls unless a track says so; rope walls keep round 3's anchor board and checks.
@@ -52,7 +52,7 @@ Made by the coordinating session on `claude/setter-r4-seams` from main, merged f
 | Track | What | Branch | Migration | Starts |
 |---|---|---|---|---|
 | **P** | Statuses and publishing the day | `claude/setter-r4-publish` | 0055 | after Step 0 |
-| **S** | Sections on the wall, climbs placed for you | `claude/setter-r4-sections` | 0056 if needed | after Step 0 |
+| **S** | Sections on the wall, climbs placed for you | `claude/setter-r4-sections` | none | after Step 0 |
 | **K** | Checks and picking: what's next to you, what fits here | `claude/setter-r4-checks` | none | after Step 0 |
 | **W** | Swaps and changing your own pairs | `claude/setter-r4-swaps` | none | when K has landed (its re-check runs K's rules) |
 
@@ -112,7 +112,7 @@ Owner's notes 2 and 3. "First thing that we do in a day is the setters pick a se
 
 ### Decisions
 
-- **A section is a stretch drawn as a piece of the wall's line.** The working assumption from the notes: each reset divides the wall evenly by its number of stretches (from the plan), left to right. No new table; geometry is computed. If the owner says the areas are fixed places, a later change stores them per wall (migration 0056 is held for that and is not used otherwise).
+- **A section is a stretch drawn as a piece of the wall's line.** Owner, 2026-12-07: the areas are "divided fresh each reset", not fixed places. So each reset divides the wall evenly by its number of stretches (from the plan), left to right. No new table; geometry is computed. Track S needs no migration.
 - **Claiming from the strip:** tap an open section to claim it (the existing claim route); taken sections show the holder's initials; yours is outlined. The stretch cards stay below the strip for taking pairs.
 - **Placement:** a climb's spot is computed from its section and its place in it: the section's piece of line divided evenly by the stretch size, the climb at the middle of its place. Written when a climb is taken or moved, so the board, the 3D view and the publish check all see it. A spot a setter did tap is kept (the tap stays available under More as a correction, not a step).
 - **Rope walls are not changed:** a route's spot already comes from its anchor (round 3).
@@ -211,7 +211,7 @@ Owner's notes 5, 7 and 10. "If I grab an orange V5... I want to set an orange V2
 ## Not tracks: what only the owner can decide or do
 
 - **Where climbers see the climbs.** Plastic feeds Kaya, which Momentum's climbers use. VEKT publishes to VEKT's map. Until this is decided (climbers move to VEKT, or the gym runs both), a gym can't switch off Plastic. No track depends on it, but going live does.
-- **Round 4 questions still open:** whether the 4-boulder areas are fixed places on each wall (track S assumes each wall is divided fresh at every reset). Answered 2026-12-07: everything is published and a forgotten climb raises a notice (track P); Plastic's colour icons were read from Plastic itself (track K).
+- **Round 4 questions:** none open. Answered 2026-12-07: the 4-boulder areas are divided fresh at each reset, not fixed places (track S); everything is published and a forgotten climb raises a notice (track P); Plastic's colour icons were read from Plastic itself (track K).
 - **When a question is about how Plastic works, look in Plastic** (owner, 2026-12-07): open `set.plastick.rocks` in Chrome, where the owner is signed in, and read the screen. Read only: never save, publish, strip or edit there.
 - **Going live, each needs a yes:** merge and deploy; remote migrations 0043–0047 and this round's; push keys (VAPID, APNs) as Worker secrets; trying the setter tool on an iPhone; R2 for photos when you're ready to pay for it.
 - **Ropes on the climber side:** Katy's climbers don't see rope climbs (the sync skips rope walls and there is no ropes map). That is climber-app work, outside the setter rounds.
