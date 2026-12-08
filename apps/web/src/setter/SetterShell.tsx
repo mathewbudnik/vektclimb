@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { signOut } from '../session';
-import { useSetterGym, useSetterMe } from './api';
+import { useSetterGym, useSetterMe, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { Bell } from './live/Bell';
 import { OfflineBar } from './live/OfflineBar';
@@ -60,7 +60,7 @@ function WallLinks({ slug, onPick }: { slug: string; onPick?: () => void }) {
                 onClick={onPick}
                 className="flex min-h-10 items-center rounded-lg px-3 text-[15px] text-fg-muted hover:bg-tile data-[status=active]:bg-tile data-[status=active]:text-fg"
               >
-                {w.name}
+                {wallLabel(slug, w.name)}
               </Link>
             ))}
           </div>
