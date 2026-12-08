@@ -40,6 +40,7 @@ import { betaRoutes } from './routes/beta';
 import { tagRoutes, tagsRoutes } from './routes/tags';
 import { lockDueScouts } from './scout';
 import { adminSyncRoutes } from './routes/sync';
+import { setterRoutes } from './setter/routes';
 import { SYNC_CRON, syncTurn } from './sync/scheduled';
 
 export type Env = {
@@ -130,6 +131,7 @@ app.route('/api/replay', replayRoutes);
 app.route('/api/climbs', scoutRoutes);
 app.route('/api/climbs', tagRoutes);
 app.route('/api/climbs', climbProjectRoutes);
+app.route('/api/setter', setterRoutes);
 app.route('/api/beta', betaRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
