@@ -20,6 +20,7 @@ import { noticeRoutes } from './notices';
 import { mediaRoutes } from './media';
 import { adminRoutes } from './admin';
 import { dataRoutes } from './exports';
+import { publishDayRoutes } from './publishDay';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -42,3 +43,4 @@ setterRoutes.route('/', noticeRoutes);
 setterRoutes.route('/', mediaRoutes);
 setterRoutes.route('/', adminRoutes);
 setterRoutes.route('/', dataRoutes);
+setterRoutes.route('/', publishDayRoutes);
