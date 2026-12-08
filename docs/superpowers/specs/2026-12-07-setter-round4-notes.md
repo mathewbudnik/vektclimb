@@ -82,6 +82,13 @@ A running list of what the owner says while picking the app apart. Problems and 
 - Today in VEKT: Publish is one button for a whole wall's set, pressed by anyone, and the climbs are on the climber map at once.
 - Wanted: each setter publishes their own finished climbs; the same three checks, with placing done by the app.
 
+## 12. One "publish assignment" button for the day
+
+- "At the end of the day... usually the senior setter or someone will go through and check, make sure everything's graded, everything's complete, and pushed to Kaya."
+- "It shouldn't set an individual timer on each boulder. Once all of the boulders that have been worked on are all set, you could just hit publish set... instead of manually going into each boulder and hitting complete set, or manually selecting all of the boulders and hit complete set. There's just a publish assignment button."
+- This replaces the reading in 11: setters mark their climbs Complete; they don't each publish. One person publishes the whole day's assignment (every wall set that day) in one action, after the check. Climbers see it all at once.
+- Today in VEKT: Publish is per wall, from the wall screen. There is no publish for the whole day.
+
 ## Open questions put to the owner
 
 - ~~Pairs or two tallies?~~ Pairs (see 7).
@@ -89,4 +96,5 @@ A running list of what the owner says while picking the app apart. Problems and 
 - ~~Front and back of one structure?~~ "Yes, front and back is still a problem, just less of a priority." So two levels: the same colour and grade close together (fewer than about 15 boulders apart) is the main warning; the same pair elsewhere on one structure, front and back included, is a quieter note.
 - ~~Which statuses does the crew use?~~ Not set, Complete, then publish (see 9).
 - ~~Who presses Publish?~~ Each setter, for their own climbs; checks are placed, grade, colour (see 11).
-- The couple of hours before climbs show in Kaya: is that Kaya being slow, or on purpose (the wall is still closed)? In VEKT, should climbers see a climb the moment its setter publishes it, or should the whole wall appear at once when it reopens?
+- ~~When do climbers see new climbs?~~ All at once, when someone publishes the day's assignment (see 12).
+- When the senior setter goes to publish and a climb or two isn't finished: publish the rest and leave those for tomorrow, or does the whole assignment wait?
