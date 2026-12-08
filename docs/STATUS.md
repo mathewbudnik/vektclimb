@@ -5,7 +5,7 @@ Last updated: 2026-12-07.
 
 ## Live now
 
-vektclimb.com runs `main` at `133585f8` (worker version `5be34e8b`), deployed 2026-12-07. Remote migrations up to 0047 are applied (0042 is held for the setter history import).
+vektclimb.com runs `main` at `133585f8` (worker version `453bf073`, a second deploy of the same commit right after `5be34e8b`), deployed 2026-12-07. Remote migrations up to 0047 are applied (0042 is held for the setter history import).
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
@@ -50,6 +50,8 @@ vektclimb.com runs `main` at `133585f8` (worker version `5be34e8b`), deployed 20
 
 - Setter sign-in on the live site needs emailed codes turned on (on hold under the no-paid-services rule); then add the first setter and check the signed-in screens on a phone.
 - Rope walls still show V grades in the log sheet (`EntrySheet`) and climb screen.
+- Reload guard's second retry: it can only be seen on the next deploy (pages from before 2026-12-07's deploy still run the old guard). On that deploy, check a stale tab recovers on its own.
+- Offline + Try on a real phone in the gym: checked locally and in e2e with the network faked off, not on a phone losing signal.
 - Check Crown the gym signed in on the live site: take a wall and see the capture moment (checked signed in locally only).
 - Katy in the climber app: the Plastic sync skips rope walls, grades read V only, and there is no ropes map, so rope sets published from the setter tool don't reach climbers.
 - Check signed-in You on a real phone: the DNA should replace the old helix.
