@@ -17,7 +17,7 @@
 
 1. `apiLive.ts`: notices, unread, push settings, subscribe.
 2. `live/Bell.tsx` + `NoticesSheet.tsx` in the shell's top bar; `PushSettings.tsx` (on/off per kind, iPhone steps: add to home screen first).
-3. `live/offlineQueue.ts` (IndexedDB, in-memory in tests): `sendOrQueue` for Done in the entry sheet, a status change on a wall row, a style change on the board. Replays in order on `online`; 409/403 on replay becomes "Couldn't send: {what} on {climb}. Someone changed it." with Open. `OfflineBar.tsx` in the shell. Claims, takes, releases, publish and plan saves never queue: offline they say "No connection. Claims need the server."
+3. `live/offlineQueue.ts` (IndexedDB, in-memory in tests): `sendOrQueue` for Done in the entry sheet (its spot and styles; the board has no separate style save any more) and a status change on a wall row. Replays in order on `online`; 409/403 on replay becomes "Couldn't send: {what} on {climb}. Someone changed it." with Open. `OfflineBar.tsx` in the shell. Claims, takes, releases, publish and plan saves never queue: offline they say "No connection. Claims need the server."
 4. Climb editor: polls its climb every 10 s while visible and nothing is dirty; when the version moved and something is dirty, "Someone else changed this climb" with Load theirs / Keep editing.
 5. Board: tapping your own chip opens the entry sheet directly, with Move left / Move right / Release inside it (style is already the chips there): tap chip, tap the wall, Done. Filters by setter and by colour (a context read by `SlotChip`, so the rope anchor board gets it without editing `ropes/`). Claiming on a day you're marked off asks first.
 6. Assignment, tasks and calendar already refetch on focus (React Query's default, no `refetchOnWindowFocus: false` anywhere). No test pins it.
@@ -46,8 +46,11 @@ All at 390 x 844 dark unless named. Screenshots in `docs/screenshots/setter-r3/l
 - Off-day: claiming while marked off asks "You're marked off this day. Claim anyway?"; No leaves the stretch open (the page's confirm was stubbed to record the text).
 - 13: head setter releases Jo's stretch, then assigns it to Jo: Jo's inbox has "Sam released your stretch 2 on Geo 20 (Mon 7 Dec). Its climbs are back in the pool." and "Sam gave you stretch 2 on Geo 20 (Mon 7 Dec)"; Sam gets nothing.
 - 14: notices at desktop width, light. 15: colour filter at 390, light.
+- After the cache change: online, your own chip still reads its climb fresh and Done saves (PUT 200); someone else changing the climb while the sheet is open is still refused (PUT 409, "Someone else changed this climb. Here's the latest."), because the board never writes under an open sheet.
+- 16: weak wifi (requests fail, browser still says online): the sheet opens from the kept copy, Done shows "Sending 1 saved change…", and the 15 s retry sends it once requests go through.
+- 07 shows the earlier bar wording ("Done, status and style saves"); it now reads "Done and status changes", since styles only save with Done.
 - Console: no errors on fresh loads; the only errors were the deliberate 502 (worker stopped) and 409 (refused replay), 401s from before sign-in, and one hot-reload error mid-edit.
 
 How "no connection" was made: the pane has no network switch, and with the worker stopped Vite's proxy answers 502 (a server error, not a lost connection). So `navigator.onLine` was overridden and the `offline`/`online` events fired, and `fetch` to `/api/` rejected with `TypeError` while "offline", which is what a phone with no signal gets.
 
-Not checked: a real push arriving (the pane blocks notifications; the worker side is covered by tests), push on an iPhone and the native APNs token (needs a device), IndexedDB surviving a reload while offline.
+Not checked: a status change on a wall row going through the queue (same path as Done, unit-tested), the filter on a rope anchor board, dark at desktop width, a real push arriving (the pane blocks notifications; the worker side is covered by tests), push on an iPhone and the native APNs token (needs a device), IndexedDB surviving a reload while offline.

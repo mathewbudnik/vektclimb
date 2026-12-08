@@ -27,7 +27,7 @@ export function OfflineBar() {
   if (!waiting.length && !failed.length && online) return null;
   return (
     <div className="flex shrink-0 flex-col border-b border-hair bg-tile text-[15px]" role="status">
-      {!online && !waiting.length && <p className="px-4 py-2 lg:px-6">No connection. Done, status and style saves are kept on this phone until it’s back.</p>}
+      {!online && !waiting.length && <p className="px-4 py-2 lg:px-6">No connection. Done and status changes are kept on this phone until it’s back.</p>}
       {waiting.length > 0 && <p className="px-4 py-2 font-semibold lg:px-6">{waitingLine(waiting.length, online)}</p>}
       {failed.map((f) => (
         <div key={f.id} className="flex items-center gap-2 border-t border-hair px-4 py-1 lg:px-6" role="alert">

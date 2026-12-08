@@ -77,7 +77,8 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   useEffect(() => {
     const mine = day.walls.flatMap((w) => w.set?.climbs.filter((c) => c.claimedBy === day.me && !c.stripped) ?? []);
     qc.setQueryDefaults(['setter', 'climb'], { gcTime: KEEP });
-    for (const c of mine) qc.setQueryData(KEYS.climb(c.id), c);
+    // Never under an open sheet: Done sends the version that sheet read, so someone else's change in between is still refused.
+    for (const c of mine) if (!qc.getQueryCache().find({ queryKey: KEYS.climb(c.id) })?.getObserversCount()) qc.setQueryData(KEYS.climb(c.id), c);
     for (const id of new Set(mine.map((c) => c.wallId))) void qc.prefetchQuery({ queryKey: KEYS.wall(id), queryFn: () => readWall(qc, id), staleTime: 60_000, gcTime: KEEP });
   }, [day, qc]);
   const ropes = useSetterRopes(slug);

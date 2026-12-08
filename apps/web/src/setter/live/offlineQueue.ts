@@ -1,5 +1,5 @@
 // Saves a setter makes alone at the wall, kept on the phone while it has no connection and sent in order when it's back:
-// Done in the entry sheet, a status change on a wall row, a style change on the board. Nothing the server has to decide
+// Done in the entry sheet (its spot and styles) and a status change on a wall row. Nothing the server has to decide
 // between two people (claims, takes, releases, publish, plan saves) is ever queued.
 // A replayed save the server refuses (409 someone changed it, 403 not yours) is never forced: it waits in the list as
 // "Couldn't send" until the setter opens it or dismisses it.
@@ -13,7 +13,7 @@ export type QueuedSave = {
   method: 'PUT' | 'POST';
   path: string;
   body: Record<string, unknown>;
-  /** "Done", "Status: Complete", "Style": what the setter did. */
+  /** "Done", "Status: Complete": what the setter did. */
   what: string;
   /** "green V3 on Comp Wall 13": which climb. */
   climb: string;
