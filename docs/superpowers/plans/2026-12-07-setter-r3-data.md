@@ -81,6 +81,10 @@ the spec asks 4, though the tag around it is white); a phone's print dialog; Saf
 - No photo toggle on tags (media is off). Tags print V grades only until R's rope kinds land; the Reports split by kind
   waits on R as well. An age chip on tags and exports is a follow-up for after T.
 - The QR library `qrcode-generator` (MIT, no dependencies) changes `apps/web/package.json` and the lockfile.
-- The plan's `setter-history-import.md` notes file does not exist, and the history-import session has not replied about
-  the Reports tab split. ReportsScreen's `TABS` is an array, so its tab is one added entry.
+- The history-import session agreed the Reports split (it adds one History tab entry at the end of `TABS`, holds 0042,
+  leaves `reports.ts` alone). Its plan, not yet approved: imported Plastic rows land in `setter_sets` / `setter_climbs`
+  with a non-null `plastic_id` as 'past' sets. Once its 0042 merges, add `AND sc.plastic_id IS NULL` to the Setters
+  report query (`settersReport` in `setter/reports.ts`). Whether the setting-data CSV (`settingData` in
+  `setter/exports.ts`) should include imported history is the owner's call. Spread and Climbs read live `climbs`, which
+  imported past sets don't create, so they need no filter. Not added now: the column doesn't exist on this branch. ReportsScreen's `TABS` is an array, so its tab is one added entry.
 
