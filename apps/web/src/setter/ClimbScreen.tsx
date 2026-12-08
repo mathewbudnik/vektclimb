@@ -2,7 +2,7 @@
 // wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { STATUS_NAMES, type ClimbEdit } from '@vekt/shared';
+import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { notYoursLine } from './wallList';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
@@ -31,9 +31,36 @@ export function ClimbScreen() {
   // refetch never replaces what the setter is typing; a newer save by someone else shows up as the conflict
   // message, and "Load their version" refills the form.
   const fresh = climb.isFetchedAfterMount && !climb.isFetching;
+  const [base, setBase] = useState<SetterClimb | null>(null); // the copy the form was filled from
+  const [kept, setKept] = useState<number | null>(null); // a newer version the setter chose to edit over
   useEffect(() => {
-    if (climb.data && !edit && fresh) setEdit(editOf(climb.data));
+    if (climb.data && !edit && fresh) {
+      setEdit(editOf(climb.data));
+      setBase(climb.data);
+    }
   }, [climb.data, edit, fresh]);
+
+  // Track B: the climb is re-read every 10 s while the screen is visible. A newer version replaces an untouched form;
+  // over a form with changes it asks first, so nothing anyone typed is overwritten without them choosing it.
+  const refetch = climb.refetch;
+  useEffect(() => {
+    const t = setInterval(() => document.visibilityState === 'visible' && void refetch(), 10_000);
+    return () => clearInterval(t);
+  }, [refetch]);
+  const dirty = edit !== null && base !== null && JSON.stringify(edit) !== JSON.stringify(editOf(base));
+  const theirs = climb.data && base && climb.data.version !== base.version ? climb.data : null;
+  useEffect(() => {
+    if (theirs && !dirty) {
+      setEdit(editOf(theirs));
+      setBase(theirs);
+    }
+  }, [theirs, dirty]);
+  const loadTheirs = () => {
+    if (!theirs) return;
+    setEdit(editOf(theirs));
+    setBase(theirs);
+    setProblem(null);
+  };
 
   const wallTo = climb.data ? `/setter/${slug}/wall/${climb.data.wallId}` : `/setter/${slug}`;
   const back = { to: wallTo, label: 'Back to the wall' };
@@ -71,7 +98,10 @@ export function ClimbScreen() {
     setProblem(null);
     await refresh();
     const fresh = await climb.refetch();
-    if (fresh.data) setEdit(editOf(fresh.data));
+    if (fresh.data) {
+      setEdit(editOf(fresh.data));
+      setBase(fresh.data);
+    }
   };
 
   return (
@@ -85,6 +115,20 @@ export function ClimbScreen() {
         </button>
       }
     >
+      {theirs && dirty && kept !== theirs.version && problem !== 'stale' && (
+        <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
+          <p className="text-[15px] font-semibold">Someone else changed this climb.</p>
+          <p className="text-[15px]">Load theirs to see it (your changes here are dropped), or keep editing. Saving over theirs will be refused, so nothing of theirs is lost.</p>
+          <div className="flex gap-2">
+            <button type="button" className={pill} onClick={loadTheirs}>
+              Load theirs
+            </button>
+            <button type="button" className={pill} onClick={() => setKept(theirs.version)}>
+              Keep editing
+            </button>
+          </div>
+        </div>
+      )}
       {problem === 'stale' && (
         <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
           <p className="text-[15px]">Someone else saved this climb after you opened it. Your changes weren’t saved, so nothing of theirs was lost.</p>

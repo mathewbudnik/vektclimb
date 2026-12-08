@@ -1,11 +1,14 @@
 // /setter/$gym/day/$date: the setting day's board, the crew's whiteboard on a phone. Each wall being set, its stretches
 // left to right, who holds each, the pool of unclaimed slots, everyone's hand and the warnings. It re-reads itself
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
-import { KEYS, SetterError, call, useSetterDay, useSetterGym } from './api';
+import { KEYS, SetterError, call, useCalendar, useSetterDay, useSetterGym } from './api';
+import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
+import { select } from './fields';
+import { isNoConnection } from './live/offlineQueue';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
@@ -58,6 +61,14 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
 
 function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: boolean }) {
   const qc = useQueryClient();
+  const calendar = useCalendar(slug, day.date, day.date);
+  const offToday = calendar.data?.days.find((d) => d.day === day.date)?.off.includes(day.me) ?? false;
+  const [filter, setFilter] = useState<BoardFilter>(NO_FILTER);
+  // A notice links to "#wall-<id>": once the board has drawn, scroll to that wall.
+  const hash = useRouterState({ select: (st) => st.location.hash });
+  useEffect(() => {
+    if (hash.startsWith('wall-')) document.getElementById(hash)?.scrollIntoView({ block: 'start' });
+  }, [hash]);
   const ropes = useSetterRopes(slug);
   const [busy, setBusy] = useState(false);
   // The last refusal: a bar under the header (tap to dismiss), or, when a sheet was open, a line inside that sheet. It goes
@@ -94,6 +105,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       else if (code === 'admin_only') say('Only a head setter can assign.');
       else if (code === 'not_your_stretch') say('That stretch isn’t yours.');
       else if (code === 'not_yours') say(notYoursLine(e) ?? '');
+      else if (isNoConnection(e)) say('No connection. Claims need the server.');
       else if (code !== 'use_move') say('That didn’t go through. Try again.');
       if (e instanceof SetterError) void qc.invalidateQueries({ queryKey: key }); // someone changed it first: show how it stands (without holding the controls)
       return code;
@@ -110,7 +122,10 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       sheets.current += delta;
       if (delta > 0) setError(null);
     },
-    claim: (w, n) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`), 'that stretch'),
+    claim: (w, n) => {
+      if (offToday && !window.confirm('You’re marked off this day. Claim anyway?')) return Promise.resolve();
+      return run(post(`/sets/${w.set!.id}/stretches/${n}/claim`), 'that stretch');
+    },
     assign: (w, n, staffId) => run(post(`/sets/${w.set!.id}/stretches/${n}/claim`, { staffId }), 'that stretch'),
     releaseStretch: (w, n) => {
       const held = w.set!.climbs.some((c) => !c.stripped && c.stretch === n && c.claimedBy !== null);
@@ -118,12 +133,16 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       return run(post(`/sets/${w.set!.id}/stretches/${n}/release`), 'that stretch');
     },
     take: (_w, c, stretch, pos, tag) => run(post(`/climbs/${c.id}/take`, { stretch, pos, tag }), that(c)),
-    move: (c, pos) => run(post(`/climbs/${c.id}/move`, { pos }), that(c)),
-    setStyle: (c, tag) => run(post(`/climbs/${c.id}/style`, { tag }), that(c)),
+    // a move bumps the climb's version: the finish sheet re-reads it so its Done isn't refused as stale
+    move: (c, pos) => run(post(`/climbs/${c.id}/move`, { pos }), that(c)).finally(() => void qc.invalidateQueries({ queryKey: KEYS.climb(c.id) })),
     releaseSlot: (c) => run(post(`/climbs/${c.id}/release`), that(c)),
   };
 
   const walls: DayWall[] = day.walls.filter((w) => w.set);
+  const boardClimbs = walls.flatMap((w) => (w.set?.climbs ?? []).filter((c) => !c.stripped));
+  const setters = [...new Set(boardClimbs.flatMap((c) => (c.claimedBy ? [c.claimedBy] : [])))];
+  const usedColors = day.colors.filter((k) => boardClimbs.some((c) => c.colorId === k.id));
+  const matching = boardClimbs.filter((c) => keeps(filter, c)).length;
   const poolLeft = walls.filter((w) => w.set?.status === 'pending').reduce((n, w) => n + poolOf(w).length, 0);
   const structures = [...new Set(walls.map((w) => w.structure))];
   // A day of only rope walls charts 5.x grades; on a mixed day the chart keeps to the boulders, as Plan a day does.
@@ -135,6 +154,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   const toggle = (ids: string[]) => setHighlighted(ids.join() === highlighted.join() ? [] : ids);
 
   return (
+    <BoardFilterContext.Provider value={filter}>
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8 lg:px-8">
       <div>
         <header className="flex flex-col gap-2 border-b border-hair px-4 py-3 lg:px-0">
@@ -143,6 +163,28 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
           </div>
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
+          <div className="flex items-center gap-2" role="group" aria-label="Filter the board">
+            <select aria-label="Setter" className={`${select} w-auto flex-1`} value={filter.setter ?? ''} onChange={(e) => setFilter({ ...filter, setter: e.target.value || null })}>
+              <option value="">Everyone</option>
+              {setters.includes(day.me) && <option value={day.me}>You</option>}
+              {setters.filter((id) => id !== day.me).map((id) => (
+                <option key={id} value={id}>{day.names[id] ?? 'Someone'}</option>
+              ))}
+              <option value="open">Not taken yet</option>
+            </select>
+            <select aria-label="Colour" className={`${select} w-auto flex-1`} value={filter.color ?? ''} onChange={(e) => setFilter({ ...filter, color: e.target.value || null })}>
+              <option value="">Every colour</option>
+              {usedColors.map((k) => (
+                <option key={k.id} value={k.id}>{k.name}</option>
+              ))}
+            </select>
+          </div>
+          {isFiltering(filter) && (
+            <p className="flex items-center justify-between text-[15px] text-fg-muted">
+              <span>{matching} of {boardClimbs.length} climbs shown</span>
+              <button type="button" className="min-h-11 px-2 font-semibold" onClick={() => setFilter(NO_FILTER)}>Clear</button>
+            </p>
+          )}
           <div className="flex items-start justify-between gap-3">
             {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
             <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
@@ -180,6 +222,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
         )}
       </div>
     </div>
+    </BoardFilterContext.Provider>
   );
 }
 

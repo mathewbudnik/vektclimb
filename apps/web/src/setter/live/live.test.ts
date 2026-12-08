@@ -1,0 +1,159 @@
+// Track B: the offline queue, and the small helpers behind the bell, the inbox, push settings and the board filter.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const calls: { method: string; path: string; body: unknown }[] = [];
+let answer: (method: string, path: string, body: unknown) => Promise<unknown> = async () => ({});
+
+vi.mock('../api', async (orig) => {
+  const real = await orig<typeof import('../api')>();
+  return { ...real, call: vi.fn(async (method: string, path: string, body?: unknown) => (calls.push({ method, path, body }), answer(method, path, body))) };
+});
+
+const { SetterError } = await import('../api');
+const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore } = await import('./offlineQueue');
+const { badgeText } = await import('./Bell');
+const { ago } = await import('./NoticesSheet');
+const { deviceLine } = await import('./PushSettings');
+const { waitingLine } = await import('./OfflineBar');
+const { keeps, NO_FILTER } = await import('../board/filter');
+
+const store = memoryStore();
+const done = (climbId: string, version: number, status = 5) => ({
+  method: 'PUT' as const,
+  path: `/climbs/${climbId}`,
+  body: { version, status, pin: [1, 2] },
+  what: 'Done',
+  climb: 'green V3 on Comp Wall 13',
+  climbId,
+  slug: 'sst',
+});
+const setOnline = (on: boolean) => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => on });
+const offline = () => setOnline(false);
+const online = () => setOnline(true);
+
+beforeEach(async () => {
+  calls.length = 0;
+  for (const x of await store.all()) await store.delete(x.id);
+  await setStore(store);
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('offline queue', () => {
+  it('sends straight away when online', async () => {
+    online();
+    answer = async () => ({ version: 2 });
+    expect(await sendOrQueue(done('c1', 1))).toEqual({ queued: false, result: { version: 2 } });
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('keeps a save when the request never reaches the server, and throws a refusal as usual', async () => {
+    online();
+    answer = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    expect(await sendOrQueue(done('c1', 1))).toEqual({ queued: true });
+    answer = async () => {
+      throw new SetterError(409, 'stale');
+    };
+    await expect(sendOrQueue(done('c1', 1))).rejects.toBeInstanceOf(SetterError);
+    expect((await store.all()).map((x) => x.state)).toEqual(['waiting']);
+  });
+
+  it('offline it doesn’t even try; back online it sends in order, carrying each climb’s new version on', async () => {
+    offline();
+    await sendOrQueue(done('c1', 4, 5));
+    await sendOrQueue({ ...done('c1', 4, 6), what: 'Status: Checked off' });
+    await sendOrQueue(done('c2', 9));
+    expect(calls).toEqual([]);
+    online();
+    let v = 4;
+    answer = async (_m, path, body) => {
+      const b = body as { version: number };
+      if (path === '/climbs/c1') {
+        if (b.version !== v) throw new SetterError(409, 'stale');
+        return { version: ++v };
+      }
+      return { version: 10 };
+    };
+    expect(await replay()).toBe(3);
+    expect(calls.map((c) => [c.path, (c.body as { version: number }).version])).toEqual([
+      ['/climbs/c1', 4],
+      ['/climbs/c1', 5],
+      ['/climbs/c2', 9],
+    ]);
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('a save someone else got to first is kept as failed, not forced; a dismissed one is gone', async () => {
+    offline();
+    await sendOrQueue(done('c1', 1));
+    online();
+    answer = async (method) => {
+      if (method === 'GET') return { version: 3, status: 1, pin: null }; // theirs, not this save
+      throw new SetterError(409, 'stale');
+    };
+    expect(await replay()).toBe(0);
+    const [item] = await store.all();
+    expect(item!.state).toBe('failed');
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+    await replay();
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1); // a failed one is never sent again
+    await dismiss(item!.id);
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('a save that landed but lost its answer is not reported as failed', async () => {
+    offline();
+    await sendOrQueue(done('c1', 1));
+    online();
+    answer = async (method) => {
+      if (method === 'GET') return { version: 2, status: 5, pin: [1, 2] };
+      throw new SetterError(409, 'stale');
+    };
+    expect(await replay()).toBe(1);
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('a 403 on replay is failed too; a lost connection stops the replay and keeps the rest', async () => {
+    offline();
+    await sendOrQueue(done('c1', 1));
+    await sendOrQueue(done('c2', 1));
+    online();
+    answer = async (_m, path) => {
+      if (path === '/climbs/c1') throw new SetterError(403, 'not_yours');
+      throw new TypeError('Failed to fetch');
+    };
+    expect(await replay()).toBe(0);
+    expect((await store.all()).sort((a, b) => a.at - b.at).map((x) => x.state)).toEqual(['failed', 'waiting']);
+  });
+
+  it('tells a lost connection from a refusal', () => {
+    online();
+    expect(isNoConnection(new TypeError('Failed to fetch'))).toBe(true);
+    expect(isNoConnection(new SetterError(409, 'taken'))).toBe(false);
+  });
+});
+
+describe('small helpers', () => {
+  it('badge, age, bar and device lines', () => {
+    expect(badgeText(3)).toBe('3');
+    expect(badgeText(12)).toBe('9+');
+    const now = Date.UTC(2026, 11, 7, 12);
+    expect(ago(now - 10_000, now)).toBe('just now');
+    expect(ago(now - 5 * 60_000, now)).toBe('5 min ago');
+    expect(ago(now - 3 * 3_600_000, now)).toBe('3 h ago');
+    expect(waitingLine(2, false)).toBe('Saved on this phone, not sent yet (2)');
+    expect(waitingLine(1, true)).toBe('Sending 1 saved change…');
+    expect(deviceLine('install-needed', false)).toMatch(/Home Screen/);
+    expect(deviceLine('ready', true)).toBe('Push is on for this device.');
+  });
+
+  it('the board filter keeps a setter’s climbs, the pool, and a colour', () => {
+    const c = (claimedBy: string | null, colorId: string) => ({ claimedBy, colorId });
+    expect(keeps(NO_FILTER, c('a', 'red'))).toBe(true);
+    expect(keeps({ setter: 'a', color: null }, c('a', 'red'))).toBe(true);
+    expect(keeps({ setter: 'a', color: null }, c('b', 'red'))).toBe(false);
+    expect(keeps({ setter: 'open', color: null }, c(null, 'red'))).toBe(true);
+    expect(keeps({ setter: 'a', color: 'green' }, c('a', 'red'))).toBe(false);
+  });
+});

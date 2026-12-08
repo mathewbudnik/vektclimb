@@ -4,6 +4,7 @@ import { SETTER_STATUS, type SetterClimb, type SetterColor, type WallKind } from
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
 import { tagLabel } from '../tags';
+import { isFiltering, keeps, useBoardFilter } from './filter';
 
 type Props = {
   climb: SetterClimb;
@@ -19,7 +20,8 @@ type Props = {
 export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder' }: Props) {
   const style = climb.tags.find((t) => !t.startsWith('terrain-'));
   const finished = climb.status === SETTER_STATUS.COMPLETE || climb.status === SETTER_STATUS.CHECKED_OFF;
-  const ring = highlighted ? 'ring-2 ring-fg' : '';
+  const filter = useBoardFilter();
+  const ring = `${highlighted ? 'ring-2 ring-fg' : ''} ${isFiltering(filter) && !keeps(filter, climb) ? 'opacity-30' : ''}`;
   const body = (
     <>
       <span className="flex items-center gap-1">

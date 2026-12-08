@@ -6,6 +6,8 @@ import { useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { signOut } from '../session';
 import { useSetterDue, useSetterMe } from './api';
+import { Bell } from './live/Bell';
+import { OfflineBar } from './live/OfflineBar';
 
 const MENU = 'M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z';
 
@@ -114,8 +116,12 @@ export function SetterShell({ gym, title, back, action, children }: Props) {
             </button>
           )}
           <h1 className="truncate text-center text-[17px] font-semibold lg:text-left">{title}</h1>
-          <div className="flex min-w-11 justify-end">{action}</div>
+          <div className="flex min-w-11 items-center justify-end gap-1">
+            {gym && <Bell slug={gym.slug} />}
+            {action}
+          </div>
         </header>
+        <OfflineBar />
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
       {open && (
