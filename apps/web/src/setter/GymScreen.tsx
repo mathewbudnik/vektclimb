@@ -4,7 +4,7 @@
 // its set has been up, oldest against its rotation first. Admins set each wall's rotation and stretch size from the row.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { SETTER_STATUS, STATUS_NAMES, ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
+import { STATUS_NAMES, ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
 import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
@@ -19,7 +19,6 @@ import { ViewSwitch } from './fields';
 import { Sheet } from './Sheet';
 import { AgeChip } from './age/AgeChip';
 import { FixListLink } from './publishing/FixListLink';
-import { initialsOf } from './sections/SectionStrip';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
 
 /** What a tap on a wall does, as on Plastic's map: the first tap picks the wall, a second tap on the picked wall opens it. */
@@ -274,7 +273,7 @@ function WallCards({ g, wallId, kind, onClear }: { g: SetterGym; wallId: string;
   const [hide, setHide] = useState(readHideFinished);
   const colors = new Map(g.colors.map((c) => [c.id, c]));
   const staff = new Map(g.staff.map((p) => [p.id, p]));
-  const withPhoto = new Set((media.data ?? []).map((m) => m.climbId).filter(Boolean));
+  const withMedia = new Set((media.data ?? []).map((m) => m.climbId).filter(Boolean));
   const cards = set ? cardOrder(set.climbs, sort, asc, hide, (id) => (id ? colors.get(id)?.name ?? '' : '')) : [];
   const name = wallLabel(g.slug, g.walls.find((w) => w.id === wallId)?.name ?? wall.data?.name ?? '');
   const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } });
@@ -302,22 +301,27 @@ function WallCards({ g, wallId, kind, onClear }: { g: SetterGym; wallId: string;
         <ul className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-2 lg:px-8 xl:grid-cols-3">
           {cards.map((c) => {
             const who = c.setterIds.length > 0 ? staff.get(c.setterIds[0]!) : undefined;
+            const paint = c.colorId ? colors.get(c.colorId) : undefined;
             return (
               <li key={c.id}>
                 <ClimbCard
-                  color={c.colorId ? colors.get(c.colorId) : undefined}
-                  grade={gradeLabel(c.grade, kind)}
-                  wallName={name}
-                  setDate={c.dateSet ?? set?.setDate ?? null}
-                  setter={who ? { name: who.name, initials: initialsOf(who.name) } : null}
-                  hasTags={c.tags.length > 0}
-                  hasPhoto={withPhoto.has(c.id)}
-                  hasSpot={c.pin != null}
-                  status={{ label: STATUS_NAMES[c.status] ?? `Status ${c.status}`, done: c.status >= SETTER_STATUS.COMPLETE }}
+                  climb={{
+                    id: c.id,
+                    grade: gradeLabel(c.grade, kind),
+                    hex: paint?.hex ?? 'transparent',
+                    hex2: paint?.hex2 ?? null,
+                    setAt: c.dateSet ?? set?.setDate ?? null,
+                    wallName: name,
+                    setterName: who?.name ?? null,
+                    hasTags: c.tags.length > 0,
+                    hasMedia: withMedia.has(c.id),
+                    placed: c.pin != null,
+                    statusLabel: STATUS_NAMES[c.status] ?? `Status ${c.status}`,
+                  }}
                   onOpen={() => open(c.id)}
                   // The climb page holds the status and the rest for now; the climb sheet (step 2) takes these over.
                   onStatus={() => open(c.id)}
-                  onMore={() => open(c.id)}
+                  onMenu={() => open(c.id)}
                 />
               </li>
             );
