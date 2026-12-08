@@ -6,11 +6,10 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 // Track P's two slots (publishing/PublishDayButton, publishing/FixListLink) are filled; their tests are in publishing/publishing.test.tsx.
-import type { SetterClimb, SetterDay, SetterWall } from '@vekt/shared';
+import type { SetterClimb, SetterWall } from '@vekt/shared';
 import { AgeChip } from './age/AgeChip';
 import { RouteFields } from './ropes/RouteFields';
 import { WallRopeControls } from './ropes/WallRopeControls';
-import { SwapButton } from './swaps/SwapButton';
 
 const wall = { id: 'w', name: 'Wall', gymSlug: 'sst' } as SetterWall;
 const climb = { id: 'c', wallId: 'w' } as SetterClimb;
@@ -29,13 +28,3 @@ describe('round 3 seams', () => {
   });
 });
 
-// Round 4's slots. A track that fills one takes its line out of this list and tests the piece in its own folder.
-// Track S's slot (sections/SectionStrip) is filled; its tests are in sections/SectionStrip.test.tsx.
-describe('round 4 seams', () => {
-  it('render nothing yet', () => {
-    const out = [
-      <SwapButton slug="sst" climb={climb} onDone={noop} />,
-    ].map((el) => renderToStaticMarkup(el));
-    expect(out).toEqual(out.map(() => ''));
-  });
-});

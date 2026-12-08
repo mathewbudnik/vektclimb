@@ -21,6 +21,7 @@ import { mediaRoutes } from './media';
 import { adminRoutes } from './admin';
 import { dataRoutes } from './exports';
 import { publishDayRoutes } from './publishDay';
+import { swapRoutes } from './swaps';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -28,6 +29,7 @@ setterRoutes.route('/', staffRoutes);
 setterRoutes.route('/', gymRoutes);
 setterRoutes.route('/', colorRoutes);
 setterRoutes.route('/', wallRoutes);
+setterRoutes.route('/', swapRoutes);
 setterRoutes.route('/', climbRoutes);
 setterRoutes.route('/', setRoutes);
 setterRoutes.route('/', stripRoutes);
