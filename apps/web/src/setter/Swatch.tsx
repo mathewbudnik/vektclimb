@@ -42,6 +42,8 @@ export const inkOn = (hex: string, hex2?: string | null): typeof DARK_INK | type
 };
 
 const DOT_SIZE = { xs: 'size-6 text-[10px]', sm: 'size-8 text-[12px]', md: 'size-10 text-[14px]' } as const;
+// A label past three characters ("Intro", "13a/b") drops a size so it stays inside the circle.
+const DOT_SIZE_LONG = { xs: 'size-6 text-[7px]', sm: 'size-8 text-[9px]', md: 'size-10 text-[11px]' } as const;
 
 const fill = (color: Paint | undefined, angle: number) =>
   color ? (color.hex2 ? `linear-gradient(${angle}deg, ${color.hex} 50%, ${color.hex2} 50%)` : color.hex) : 'transparent';
@@ -55,7 +57,7 @@ export function GradeDot({ color, grade, kind = 'boulder', size = 'sm' }: { colo
   const short = kind === 'rope' ? label.replace(/^5\./, '') : label;
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full border font-semibold tabular-nums leading-none tracking-tight ${color ? 'border-hair-strong' : 'border-dashed border-fg-muted text-fg'} ${DOT_SIZE[size]} ${short.length > 3 ? 'tracking-tighter' : ''}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full border font-semibold tabular-nums leading-none tracking-tight ${color ? 'border-hair-strong' : 'border-dashed border-fg-muted text-fg'} ${(short.length > 3 ? DOT_SIZE_LONG : DOT_SIZE)[size]}`}
       style={color ? { background: fill(color, 135), color: inkOn(color.hex, color.hex2) } : undefined}
     >
       <span aria-hidden="true">{short}</span>
