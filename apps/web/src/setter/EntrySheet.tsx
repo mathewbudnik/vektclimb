@@ -12,6 +12,7 @@ import { doneEdit, heldBy, isDirty } from './entry';
 import { notYoursLine } from './wallList';
 import { chipTall, fromDay, input, toDay, Field, Scale } from './fields';
 import { gradeLabel } from './grades';
+import { useWallKind } from './apiRopes';
 import { primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { StyleChips } from './StyleChips';
@@ -38,6 +39,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const me = useSetterMe();
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '');
+  const kind = useWallKind(slug, climb.data?.wallId);
   const [pin, setPin] = useState<Pt | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [more, setMore] = useState<Partial<SetterClimb>>({});
@@ -81,7 +83,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
   const dot = (x: SetterClimb, at: Pt | null) => {
     const k = g.colors.find((kk) => kk.id === x.colorId);
-    return { id: x.id, pin: at, hex: k?.hex ?? '#888888', hex2: k?.hex2 ?? null, label: gradeLabel(x.grade) };
+    return { id: x.id, pin: at, hex: k?.hex ?? '#888888', hex2: k?.hex2 ?? null, label: gradeLabel(x.grade, kind) };
   };
   const put = <K extends keyof SetterClimb>(k: K, v: SetterClimb[K]) => setMore({ ...more, [k]: v });
 
@@ -95,7 +97,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         path: `/climbs/${c.id}`,
         body: doneEdit(c, { pin, tags }, myId),
         what: 'Done',
-        climb: `${color?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade)} on ${wallLabel(slug, wall.data!.name)}`,
+        climb: `${color?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade, kind)} on ${wallLabel(slug, wall.data!.name)}`,
         climbId: c.id,
         slug,
       });
@@ -157,7 +159,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
     <Sheet label="Finish climb" onClose={requestClose} footer={footer}>
       <h2 className="flex items-center gap-2 text-[17px] font-semibold">
         <Swatch color={color} />
-        {color?.name ?? 'No colour'} {gradeLabel(c.grade)}
+        {color?.name ?? 'No colour'} {gradeLabel(c.grade, kind)}
       </h2>
       {holderName && <p className="text-[15px] text-ink-vermilion-text">This one is {holderName}’s.</p>}
       {c.stripped && <p className="text-[15px] text-fg-muted">This climb has been stripped. It can be read but not changed.</p>}

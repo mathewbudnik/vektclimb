@@ -39,6 +39,11 @@ describe('a tag', () => {
     expect(html).not.toContain('Ana');
   });
 
+  it('prints a rope wall route grade on the 5.x scale', () => {
+    expect(tagContent(climb({ grade: 8 }), { ...ctx, kind: 'rope' }, DEFAULT_TAG_SETTINGS).grade).toBe('5.10b');
+    expect(tagContent(climb({ grade: null }), { ...ctx, kind: 'rope' }, DEFAULT_TAG_SETTINGS).grade).toBe('5.?');
+  });
+
   it('adds setters, date set, style and gem when the gym turns them on', () => {
     expect(tagContent(climb(), ctx, all).extras).toEqual([
       { key: 'setters', text: 'Ana' },

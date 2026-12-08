@@ -15,6 +15,7 @@ import { holdersLine, listed, notYoursLine, othersRemoved, setTitle, readHideFin
 import { Sheet } from './Sheet';
 import { Field, input, toDay } from './fields';
 import { gradeLabel, nClimbs } from './grades';
+import { useWallKind } from './apiRopes';
 import { Note, SetterShell, primary } from './SetterShell';
 import { TagSheet } from './TagSheet';
 import { Swatch } from './Swatch';
@@ -82,6 +83,7 @@ export function WallScreen() {
     setHideFinishedRaw(on);
   };
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
+  const wallKind = useWallKind(slug, wallId);
   const wall = useSetterWall(wallId, set, { poll: entry === null && !tagging && !selecting && !bulk.open && !editingSet && statusFor === null });
 
   const back = { to: `/setter/${slug}`, label: 'What’s due' };
@@ -199,7 +201,7 @@ export function WallScreen() {
             pads={w.pads}
             parts={w.parts}
             angle={openingAngle(slug)}
-            climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade) }))}
+            climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
             onSelect={selecting ? (id) => setPicked(toggle(picked, id)) : open}
           />
           {climbs.some((c) => !c.pin) && (
@@ -358,7 +360,7 @@ export function WallScreen() {
                 <>
                   <RowThumb slug={slug} climb={c} />
                   <Swatch color={colors.get(c.colorId ?? '')} />
-                  <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
+                  <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade, wallKind)}</span>
                   <span className="truncate text-[15px] text-fg-muted">
                     {[colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour', c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ')}
                   </span>
@@ -383,7 +385,7 @@ export function WallScreen() {
                     </Link>
                   )}
                   {editable && !selecting ? (
-                    <button type="button" className="min-h-14 shrink-0 px-4 text-right text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4 lg:pr-0" aria-label={`${gradeLabel(c.grade)} ${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}: ${state}. Change status`} onClick={() => setStatusFor(c.id)}>
+                    <button type="button" className="min-h-14 shrink-0 px-4 text-right text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4 lg:pr-0" aria-label={`${gradeLabel(c.grade, wallKind)} ${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}: ${state}. Change status`} onClick={() => setStatusFor(c.id)}>
                       {state}
                     </button>
                   ) : (
@@ -416,7 +418,7 @@ export function WallScreen() {
                 path: `/climbs/${c.id}`,
                 body: statusEdit(c, status, myStaffId(me.data?.email, g.staff)),
                 what: `Status: ${STATUS_NAMES[status] ?? status}`,
-                climb: `${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade)} on ${wallLabel(slug, w.name)}`,
+                climb: `${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade, wallKind)} on ${wallLabel(slug, w.name)}`,
                 climbId: c.id,
                 slug,
               });

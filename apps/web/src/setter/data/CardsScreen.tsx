@@ -11,6 +11,7 @@ import { useSetterGym, useSetterWall, wallLabel } from '../api';
 import { DATA_KEYS, saveTagSettings, useClimberView } from '../apiData';
 import { chipTall, select } from '../fields';
 import { gradeLabel } from '../grades';
+import { useWallKind } from '../apiRopes';
 import { Note, SetterShell, primary } from '../SetterShell';
 import { GAP_MM, LAYOUT_MM, MARGIN_MM, PAPER_MM, grid, pages, tagContent, type TagContent } from './tagLayout';
 import './cards.css';
@@ -137,6 +138,7 @@ function usePreviewZoom(paperMm: number) {
 function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which: 'current' | 'pending' }) {
   const gym = useSetterGym(slug);
   const wall = useSetterWall(wallId);
+  const kind = useWallKind(slug, wallId);
   const view = useClimberView(slug);
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -152,9 +154,9 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
   const climbs = useMemo(() => (set ? set.climbs.filter((c) => !c.stripped) : []), [set]);
   const tags = useMemo(() => {
     if (!gym.data || !wall.data || !set) return [];
-    const ctx = { gymSlug: gym.data.slug, wallId: wall.data.id, wallLine: wallLabel(slug, wall.data.name), colors: gym.data.colors, staffNames, setDate: set.setDate };
+    const ctx = { gymSlug: gym.data.slug, wallId: wall.data.id, wallLine: wallLabel(slug, wall.data.name), colors: gym.data.colors, staffNames, setDate: set.setDate, kind };
     return climbs.filter((c) => !picked || picked.has(c.id)).map((c) => tagContent(c, ctx, settings));
-  }, [gym.data, wall.data, set, climbs, picked, settings, staffNames, slug]);
+  }, [gym.data, wall.data, set, climbs, picked, settings, staffNames, slug, kind]);
 
   const save = async (next: TagSettings) => {
     qc.setQueryData(DATA_KEYS.view(slug), (old: typeof view.data) => (old ? { ...old, tags: next } : old));
@@ -221,7 +223,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                       <input type="checkbox" className="size-5 accent-[var(--color-fg)]" checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
                       <span className="size-4 shrink-0 rounded-full border border-hair-strong" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
-                      <span className="font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
+                      <span className="font-semibold tabular-nums">{gradeLabel(c.grade, kind)}</span>
                     </label>
                   </li>
                 );

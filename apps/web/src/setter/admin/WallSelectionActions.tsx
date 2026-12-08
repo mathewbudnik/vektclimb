@@ -4,6 +4,7 @@ import type { SetterRole, SetterSet, SetterWall } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { editMany } from '../apiAdmin';
 import { BulkEditSheet, type Change } from './BulkEditSheet';
+import { useWallKind } from '../apiRopes';
 
 type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; selectedIds: string[]; clearSelection: () => void; refresh: () => void };
 
@@ -18,8 +19,9 @@ export const editError = (e: unknown): string => {
   return 'That didn’t save. Try again.';
 };
 
-export function WallSelectionActions({ slug, set, selectedIds, clearSelection, refresh }: Props) {
+export function WallSelectionActions({ slug, wall, set, selectedIds, clearSelection, refresh }: Props) {
   const gym = useSetterGym(slug);
+  const kind = useWallKind(slug, wall.id);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export function WallSelectionActions({ slug, set, selectedIds, clearSelection, r
           error={error}
           onApply={(c) => void apply(c)}
           onClose={() => setOpen(false)}
+          kind={kind}
         />
       )}
     </>
