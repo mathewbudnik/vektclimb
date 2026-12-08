@@ -141,6 +141,11 @@ describe('projects and tries schemas', () => {
     expect(TriesBodySchema.safeParse({ delta: -1 }).success).toBe(true);
     expect(TriesBodySchema.safeParse({ delta: 2 }).success).toBe(false);
   });
+  it('TriesBodySchema takes an optional tap time in ms', () => {
+    expect(TriesBodySchema.safeParse({ delta: 1, at: 1_765_000_000_000 }).data).toEqual({ delta: 1, at: 1_765_000_000_000 });
+    expect(TriesBodySchema.safeParse({ delta: 1, at: -1 }).success).toBe(false);
+    expect(TriesBodySchema.safeParse({ delta: 1, at: 1.5 }).success).toBe(false);
+  });
   it('ProjectBodySchema wants a boolean', () => {
     expect(ProjectBodySchema.safeParse({ on: true }).success).toBe(true);
     expect(ProjectBodySchema.safeParse({ on: 1 }).success).toBe(false);

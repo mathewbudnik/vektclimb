@@ -1,21 +1,27 @@
 // Tries (before the first send, all days) and project flag for each climb the player has touched (GET /api/me/climbs), plus the
-// two taps that change them. Both taps update the cache first and roll back if the server says no.
+// two taps that change them. Both taps update the cache first. A try goes through the offline try queue, so with no
+// signal it waits on the device and still shows; a project tap rolls back if the server says no.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GymSlug, MyClimbs, TriesResponse } from '@vekt/shared';
+import { useMe } from '../session';
+import { useLogQueue } from '../log/useLogQueue';
+import { tryQueue, withPending } from '../log/tryQueue';
 import { PROJECTS_KEY } from './useProjects';
 
 export const MY_CLIMBS_KEY = 'my-climbs';
 const keyOf = (gym: GymSlug) => [MY_CLIMBS_KEY, gym] as const;
 
-async function fetchMyClimbs(gym: GymSlug): Promise<MyClimbs> {
+/** The server's state with `userId`'s tries still waiting on this device added in. */
+async function fetchMyClimbs(gym: GymSlug, userId: string | undefined): Promise<MyClimbs> {
   const res = await fetch(`/api/me/climbs?gym=${gym}`, { credentials: 'same-origin' });
   if (!res.ok) throw new Error(`/api/me/climbs → ${res.status}`);
   const api = await import('@vekt/shared');
-  return api.MyClimbsSchema.parse(await res.json());
+  const server = api.MyClimbsSchema.parse(await res.json());
+  return userId ? withPending(server, await tryQueue.pending(userId, gym)) : server;
 }
 
-export function useClimbState(gym: GymSlug, enabled: boolean) {
-  return useQuery({ queryKey: keyOf(gym), queryFn: () => fetchMyClimbs(gym), enabled, retry: false, staleTime: 30_000 });
+export function useClimbState(gym: GymSlug, enabled: boolean, userId?: string) {
+  return useQuery({ queryKey: keyOf(gym), queryFn: () => fetchMyClimbs(gym, userId), enabled, retry: false, staleTime: 30_000 });
 }
 
 async function send(path: string, method: string, body: unknown): Promise<Response> {
@@ -65,13 +71,27 @@ function useWrites(gym: GymSlug) {
   };
 }
 
-/** One tap on the tries counter. */
+/**
+ * One tap on the tries counter. It is queued on the device first, then the queue is flushed: offline, the tap waits
+ * there and the count keeps it. Only a browser with no IndexedDB posts directly, and rolls back if that fails.
+ */
 export function useTry(gym: GymSlug) {
   const w = useWrites(gym);
+  const userId = useMe().data?.id;
+  const { syncTries } = useLogQueue();
   return useMutation({
     mutationKey: w.mutationKey,
-    mutationFn: async ({ climbId, delta }: { climbId: string; delta: 1 | -1 }): Promise<TriesResponse> =>
-      (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta })).json(),
+    mutationFn: async ({ climbId, delta }: { climbId: string; delta: 1 | -1 }): Promise<TriesResponse | null> => {
+      const at = Date.now();
+      try {
+        if (!userId) throw new Error('signed out');
+        await tryQueue.add({ userId, gym, climbId, delta, at });
+      } catch {
+        return (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta, at })).json();
+      }
+      await syncTries();
+      return null;
+    },
     onMutate: async ({ climbId, delta }) => {
       // A minus at 0 changes nothing, so its undo must change nothing either.
       let applied = 0;
