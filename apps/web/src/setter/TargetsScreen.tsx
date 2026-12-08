@@ -72,7 +72,7 @@ function DefaultRotation({ slug, saved }: { slug: string; saved: number }) {
     <section aria-label="Default rotation" className="flex flex-col gap-3">
       <div>
         <h2 className="text-[17px] font-semibold">Default rotation</h2>
-        <p className="text-[13px] text-fg-muted">How many weeks a wall stays up before it is due, when the wall has no rotation of its own.</p>
+        <p className="text-[13px] text-fg-muted">How many weeks a wall usually stays up, when it has no rotation of its own. Sets turn orange at half of it and red at all of it.</p>
       </div>
       <div className="flex items-end gap-3">
         <label className="flex flex-col gap-1 text-[15px] font-semibold">

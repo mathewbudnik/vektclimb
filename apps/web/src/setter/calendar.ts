@@ -1,4 +1,4 @@
-// Pure helpers for the Tasks and Calendar screens: the month grid, task order and lateness. Days are YYYY-MM-DD in the gym's zone.
+// Pure helpers for the Tasks and Calendar screens: the month grid, task order and how a task's day reads. Days are YYYY-MM-DD in the gym's zone.
 import type { SetterTask } from '@vekt/shared';
 
 const DAY_MS = 86_400_000;
@@ -26,12 +26,9 @@ export function shiftMonth(month: string, by: number): string {
   return iso(Date.UTC(y, m - 1 + by, 1)).slice(0, 7);
 }
 
-/** Whole days a due day is before today; 0 when it's today, later or empty. */
-export const daysLate = (dueDay: string | null, today: string): number => (dueDay && dueDay < today ? Math.round((ms(today) - ms(dueDay)) / DAY_MS) : 0);
-
-/** Open tasks first: overdue (most late first), then by due day, then no date; done ones last, latest tick first. */
-export function taskOrder(tasks: SetterTask[], today: string): SetterTask[] {
-  const rank = (t: SetterTask) => (t.doneAt != null ? 3 : t.dueDay == null ? 2 : t.dueDay < today ? 0 : 1);
+/** Open tasks first, by day (earliest first), then no date; done ones last, latest tick first. */
+export function taskOrder(tasks: SetterTask[]): SetterTask[] {
+  const rank = (t: SetterTask) => (t.doneAt != null ? 2 : t.dueDay == null ? 1 : 0);
   return [...tasks].sort((a, b) => {
     if (rank(a) !== rank(b)) return rank(a) - rank(b);
     if (a.doneAt != null && b.doneAt != null) return b.doneAt - a.doneAt;
@@ -45,10 +42,8 @@ export const dayLabel = (d: string, form: 'short' | 'weekday' | 'long' = 'short'
     .toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(form !== 'short' ? { weekday: 'short' } : {}), ...(form === 'long' ? { year: 'numeric' } : {}) })
     .replace(',', '');
 
-/** How a task's due day reads on its row. */
-export function dueText(dueDay: string | null, today: string): { text: string; over: boolean } {
-  if (dueDay == null) return { text: 'No date', over: false };
-  const late = daysLate(dueDay, today);
-  if (late > 0) return { text: `${late} ${late === 1 ? 'day' : 'days'} late`, over: true };
-  return { text: dueDay === today ? 'Today' : `Due ${dayLabel(dueDay)}`, over: false };
+/** How a task's day reads on its row: the date, plainly, whether it has passed or not. */
+export function taskDayText(day: string | null, today: string): string {
+  if (day == null) return 'No date';
+  return day === today ? 'Today' : dayLabel(day);
 }
