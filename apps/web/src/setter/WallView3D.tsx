@@ -1,10 +1,11 @@
-// One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb as the map's
-// grade chip (its grade on its hold colour) on the floor at its spot, where the map puts it. A tap on a face sets the
+// One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb as Plastic's
+// grade dot floating above the wall's top edge, left to right in the order the climbs stand (GradeDots). The picked
+// climb's dot stays bright with the rest faded, and a small mark on the floor shows its spot. A tap on a face sets the
 // spot at the foot of that face, on the side that was tapped; a tap on the floor sets it there. Turn buttons bring the
 // far side of the wall round.
-import { inkOn } from './Swatch';
-import { useState, type MouseEvent } from 'react';
-import { buildFaces, depthAt, projector, tapOnParts, wallParts, type Face, type Part } from '@vekt/geometry';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { GradeDots, dotsHeight, rowsFor } from './GradeDots';
+import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
 
@@ -35,10 +36,10 @@ type Props = {
 const WALL_HEIGHT = 40;
 const MARGIN = 14;
 
-const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
+/** A dot's diameter on screen, in CSS pixels: readable at phone width. */
+const DOT_PX = 24;
 
-/** Light hold colours get dark text. */
-const textOn = (hex: string) => inkOn(hex);
+const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
 
 const round1 = (n: number) => Math.round(n * 10) / 10 + 0;
 
@@ -51,10 +52,21 @@ function boxOf(points: Pt[]): [number, number, number, number] {
   return [x0, y0, Math.max(...xs) + MARGIN - x0, Math.max(...ys) + MARGIN - y0];
 }
 
-type Item = { kind: 'face'; face: Face; depth: number } | { kind: 'climb'; climb: DrawnClimb & { pin: Pt }; at: Pt; depth: number };
-
 export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, angle = DEFAULT_ANGLE, onPick, onSelect, compact = false }: Props) {
   const [turn, setTurn] = useState(angle);
+  // The drawing's size on screen, so the dots can be sized in pixels. Before it is measured (and in tests), a phone's.
+  const frame = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState<[number, number]>([390, compact ? 260 : 420]);
+  useEffect(() => {
+    const svg = frame.current?.querySelector('svg');
+    if (!svg) return;
+    const ro = new ResizeObserver(() => {
+      const r = svg.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) setScreen([r.width, r.height]);
+    });
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
   const view = { angle: turn };
   const proj = projector(view);
   const pieces = wallParts({ polyline, parts });
@@ -62,18 +74,23 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
   const floor = (p: Pt): Pt => proj(p[0], p[1], 0);
 
   const placed = climbs.filter((c): c is DrawnClimb & { pin: Pt } => c.pin !== null);
-  // Spots and faces share one painter's order, so a spot behind the wall is hidden by it, as it would be in the gym.
-  const items: Item[] = [
-    ...faces.map((face): Item => ({ kind: 'face', face, depth: face.depth })),
-    ...placed.map((climb): Item => ({ kind: 'climb', climb, at: floor(climb.pin), depth: depthAt(view, climb.pin[0], climb.pin[1]) })),
-  ].sort((a, b) => a.depth - b.depth);
-
-  const box = boxOf([...faces.flatMap((f) => f.pts), ...(zone ?? []).map(floor), ...placed.map((c) => floor(c.pin))]);
-  const size = Math.max(box[2], box[3]);
-  // The map's chip is 21 × 13 with a 4 corner; here it scales with the drawing.
-  const h = size * 0.05;
-  const w = h * (21 / 13);
   const selected = placed.find((c) => c.id === selectedId);
+  const items = [...faces].sort((a, b) => a.depth - b.depth);
+
+  const wallBox = boxOf([...faces.flatMap((f) => f.pts), ...(zone ?? []).map(floor), ...placed.map((c) => floor(c.pin))]);
+  // The dots go above the wall's top edge, across the drawing's width. Their size is set in screen pixels, which
+  // depends on the drawing's scale, which depends on the room the dots take: a few rounds settle it.
+  const top = faces.length ? Math.min(...faces.flatMap((f) => f.pts.map((p) => p[1]))) : wallBox[1];
+  const area = { left: wallBox[0], right: wallBox[0] + wallBox[2], bottom: top };
+  let dot = 0;
+  let box = wallBox;
+  for (let i = 0; i < 4; i++) {
+    const units = Math.max(box[2] / screen[0], box[3] / screen[1]);
+    dot = DOT_PX * units;
+    const above = dotsHeight(rowsFor(climbs.length, wallBox[2], dot), dot);
+    const y0 = Math.min(wallBox[1], top - above - dot * 0.3);
+    box = [wallBox[0], y0, wallBox[2], wallBox[1] + wallBox[3] - y0];
+  }
 
   const pick = (e: MouseEvent<SVGSVGElement>) => {
     if (!onPick) return;
@@ -84,22 +101,8 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
     onPick([round1(pin[0]), round1(pin[1])]);
   };
 
-  const dot = (c: DrawnClimb & { pin: Pt }, at: Pt) => (
-    <g
-      key={c.id}
-      data-climb={c.id}
-      onClick={onPick || !onSelect ? undefined : () => onSelect(c.id)}
-      className={onSelect && !onPick ? 'cursor-pointer' : undefined}
-    >
-      <rect x={at[0] - w / 2} y={at[1] - h / 2} width={w} height={h} rx={h * 0.3} fill={c.hex} stroke={c.hex2 ?? 'var(--color-fg)'} strokeWidth={c.hex2 ? h * 0.16 : 1} vectorEffect={c.hex2 ? undefined : 'non-scaling-stroke'} />
-      <text x={at[0]} y={at[1]} dy="0.35em" textAnchor="middle" fontSize={h * 0.73} fontWeight={600} fill={textOn(c.hex)} pointerEvents="none">
-        {c.label}
-      </text>
-    </g>
-  );
-
   return (
-    <div>
+    <div ref={frame}>
       <svg
         viewBox={box.join(' ')}
         className={`block ${compact ? 'h-[32dvh] max-h-[300px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-manipulation bg-tile ${onPick ? 'cursor-crosshair' : ''}`}
@@ -121,25 +124,27 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
             strokeDasharray="5 4"
           />
         )}
-        {items.map((it) =>
-          it.kind === 'climb' ? (
-            dot(it.climb, it.at)
-          ) : (
-            <g key={it.face.key} data-face={it.face.key}>
-              <polygon points={poly(it.face.pts)} fill={it.face.cap && !it.face.floor ? 'var(--color-bg)' : 'var(--color-tile)'} />
-              {/* lit faces lighter, shaded faces darker, in either theme; the Arch's deck takes a light screen */}
-              {it.face.floor && <polygon points={poly(it.face.pts)} fill="var(--color-fg)" fillOpacity={0.08} />}
-              {!it.face.cap && <polygon points={poly(it.face.pts)} fill="var(--color-fg)" fillOpacity={0.22 - it.face.shade * 0.16} />}
-              <polygon points={poly(it.face.pts)} fill="none" stroke="var(--color-fg)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-            </g>
-          ),
-        )}
-        {/* The selected climb's ring stays on top, so its spot can be found even behind the wall. */}
+        {items.map((face) => (
+          <g key={face.key} data-face={face.key}>
+            <polygon points={poly(face.pts)} fill={face.cap && !face.floor ? 'var(--color-bg)' : 'var(--color-tile)'} />
+            {/* lit faces lighter, shaded faces darker, in either theme; the Arch's deck takes a light screen */}
+            {face.floor && <polygon points={poly(face.pts)} fill="var(--color-fg)" fillOpacity={0.08} />}
+            {!face.cap && <polygon points={poly(face.pts)} fill="var(--color-fg)" fillOpacity={0.22 - face.shade * 0.16} />}
+            <polygon points={poly(face.pts)} fill="none" stroke="var(--color-fg)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          </g>
+        ))}
+        {/* The picked climb's spot on the floor stays on top, so it can be found even behind the wall. */}
         {selected && (() => {
           const at = floor(selected.pin);
-          const pad = h * 0.3;
-          return <rect data-selected x={at[0] - w / 2 - pad} y={at[1] - h / 2 - pad} width={w + pad * 2} height={h + pad * 2} rx={h * 0.45} fill="none" stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
+          return <circle data-spot={selected.id} cx={at[0]} cy={at[1]} r={dot * 0.22} fill={selected.hex} stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
         })()}
+        <GradeDots
+          dots={climbs.map((c) => ({ id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x: c.pin ? floor(c.pin)[0] : null }))}
+          area={area}
+          size={dot}
+          selectedId={selectedId}
+          onSelect={onPick ? undefined : onSelect}
+        />
       </svg>
       <div className={`flex justify-end gap-2 px-4 pt-2 ${compact ? '' : 'lg:px-0'}`}>
         <button type="button" className={pill} onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left">

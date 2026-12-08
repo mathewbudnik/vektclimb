@@ -1,11 +1,14 @@
 // The whole gym in 3D, the way Plastic's Map page shows it and the climber map draws it: Plastic's traced floor, every
-// wall stood up at the gym's opening turn, each current climb as a grade chip on its hold colour at its spot, and each
-// wall's name with the date its set went up. Drag to move, pinch or the buttons to zoom, tap a wall to pick it.
-import { inkOn } from './Swatch';
+// wall stood up, turned the way Plastic's plan is drawn so each wall sits where setters know it, and each wall labelled
+// as Plastic labels a zone: its name, the date its set went up, and how old that set is. No climbs show until a wall is
+// picked; then that wall's grade dots float above it (GradeDots). Drag to move, pinch or the buttons to zoom, tap a
+// wall to pick it.
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { buildFaces, depthAt, projector, wallParts, type Face } from '@vekt/geometry';
+import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
 import type { SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
+import { DEFAULT_ANGLE, SNAP } from '../map/camera';
+import { GradeDots, dotsHeight, pitchOf, rowsFor, type Dot } from './GradeDots';
 
 type Pt = [number, number];
 type Wall = SetterFloor['walls'][number];
@@ -15,31 +18,68 @@ type Props = {
   colors: Map<string, SetterColor>;
   /** A climb's grade as the map writes it (V3, 5.10a). */
   label: (wallId: string, grade: number | null) => string;
-  angle: number;
+  /**
+   * The climber map's opening turn. Not used: the setter map always opens on Plastic's plan (PLASTIC_ANGLE), so walls
+   * sit where setters know them. Kept so today's callers still compile; drop it from them when they are next touched.
+   */
+  angle?: number;
   /** A wall's name as the setter app writes it. */
   nameOf: (name: string) => string;
   /** Called with a wall's id when it is tapped. */
   onWall: (id: string) => void;
   /** Walls drawn as picked (indigo). */
   picked?: ReadonlySet<string>;
-  /** Show the climbs' grade chips; off, only walls and names. */
+  /** The wall that's picked: it is tinted and its climbs' grade dots float above it. No wall, no dots. */
+  selectedWallId?: string | null;
+  /** The climb that stands out among the picked wall's dots (the rest fade). */
+  selectedClimbId?: string | null;
+  /** Called when one of the picked wall's dots is tapped. */
+  onClimb?: (id: string) => void;
+  /** Show the picked wall's grade dots; off, only walls and names. */
   chips?: boolean;
+  /** Colours a wall's age line, as Plastic does (amber, red), when the caller knows the wall's rotation. */
+  ageToneOf?: (wallId: string, ageDays: number) => AgeTone;
+  /** Today, for the age lines (tests pin it). */
+  now?: number;
   className?: string;
 };
 
+type AgeTone = 'none' | 'orange' | 'red';
+
+/** Plastic's plan: plan x to the right and plan y down the screen (two 45° steps back from the climber map's default). */
+export const PLASTIC_ANGLE = DEFAULT_ANGLE - 2 * SNAP;
+
 const WALL_HEIGHT = 40;
 const MARGIN = 20;
-const CHIP_H = 11;
-const CHIP_W = CHIP_H * (21 / 13);
+/** A dot's diameter on screen, in CSS pixels. */
+const DOT_PX = 22;
+/** Dots per row at most above a short wall, before a new row starts. */
+const ROW_MAX = 10;
+const DAY = 86_400_000;
+
+/** A label's height on screen, in pixels, for its name plus 0 to 2 lines under it. */
+const labelHeight = (lines: number) => 17 + (lines - 1) * 11;
+/** The tallest label: name, date and age. */
+const LABEL_H = labelHeight(3);
 
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-const textOn = (hex: string) => inkOn(hex);
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-type Item = { kind: 'face'; wall: Wall; face: Face; depth: number } | { kind: 'chip'; wall: Wall; id: string; at: Pt; hex: string; hex2: string | null; text: string; depth: number };
+/** A set's age the way Plastic writes it: "9+ weeks old"; under a week, in days. A plain fact. */
+export function ageLine(setDate: number, now: number): string {
+  const days = Math.max(0, Math.floor((now - setDate) / DAY));
+  if (days < 7) return days === 0 ? 'Set today' : `${days} ${days === 1 ? 'day' : 'days'} old`;
+  const weeks = Math.floor(days / 7);
+  return `${weeks}+ ${weeks === 1 ? 'week' : 'weeks'} old`;
+}
+
+const TONE_FILL: Record<AgeTone, string> = { none: 'var(--color-fg-muted)', orange: 'var(--color-age-orange-text)', red: 'var(--color-age-red-text)' };
+
+type Item = { kind: 'face'; wall: Wall; face: Face; depth: number };
 type Box = [number, number, number, number];
 
-export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picked, chips = true, className = '' }: Props) {
+export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
+  const angle = PLASTIC_ANGLE;
   const view = { angle };
   const proj = projector(view);
   const flat = (p: Pt): Pt => proj(p[0], p[1], 0);
@@ -55,13 +95,6 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
         items.push({ kind: 'face', wall, face, depth: face.depth });
         pts.push(...face.pts);
       }
-      if (chips) {
-        for (const c of wall.climbs) {
-          if (!c.pin) continue;
-          const col = colors.get(c.colorId ?? '');
-          items.push({ kind: 'chip', wall, id: c.id, at: flat(c.pin), hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, text: label(wall.id, c.grade), depth: depthAt(view, c.pin[0], c.pin[1]) });
-        }
-      }
       labels.push({ wall, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT) });
     }
     for (const l of floor.floorLines) pts.push(...l.map(flat));
@@ -73,7 +106,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
       : [0, 0, 100, 100];
     return { items, full, labels };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [floor, colors, label, angle, chips]);
+  }, [floor, angle]);
 
   const [box, setBoxRaw] = useState<Box | null>(null);
   // The view's centre stays over the gym, so a drag can't lose the map off the screen.
@@ -96,19 +129,50 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
     return () => ro.disconnect();
   }, []);
   const u = vb[2] / px;
-  // Names that would overlap one already placed are left off (and dates first): zooming in brings them back.
+
+  // The picked wall's dots: centred over the wall, as wide as the wall (or ROW_MAX dots, if the wall is shorter), above
+  // the wall and its label. Their size is in screen pixels, so they read the same at any zoom.
+  const selected = chips && selectedWallId ? floor.walls.find((w) => w.id === selectedWallId) : undefined;
+  const selectedLabel = selected ? labels.find((l) => l.wall.id === selected.id) : undefined;
+  const dotSize = DOT_PX * u;
+  const dotsBlock = (() => {
+    if (!selected || selected.climbs.length === 0) return null;
+    const pts = items.filter((it) => it.wall.id === selected.id).flatMap((it) => it.face.pts);
+    if (pts.length === 0) return null;
+    const xs = pts.map((p) => p[0]);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const n = selected.climbs.length;
+    const width = Math.max(x1 - x0, dotSize + (Math.min(n, ROW_MAX) - 1) * pitchOf(dotSize));
+    const mid = (x0 + x1) / 2;
+    const labelTop = selectedLabel ? selectedLabel.at[1] - LABEL_H * u : Infinity;
+    const bottom = Math.min(...pts.map((p) => p[1]), labelTop);
+    const area = { left: mid - width / 2, right: mid + width / 2, bottom };
+    const height = dotsHeight(rowsFor(n, width, dotSize), dotSize);
+    const dots: Dot[] = selected.climbs.map((c) => {
+      const col = colors.get(c.colorId ?? '');
+      return { id: c.id, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected.id, c.grade), x: c.pin ? flat(c.pin)[0] : null };
+    });
+    return { area, dots, box: [area.left, bottom - height, width, height] as Box };
+  })();
+
+  // Labels that would overlap one already placed are left off, the age line first, then the date: zooming in brings
+  // them back. The picked wall's label and dots go first, so they always show.
   const shownLabels = (() => {
-    const taken: Box[] = [];
+    const taken: Box[] = dotsBlock ? [dotsBlock.box] : [];
     const hits = (b: Box) => taken.some((t) => b[0] < t[0] + t[2] && t[0] < b[0] + b[2] && b[1] < t[1] + t[3] && t[1] < b[1] + b[3]);
-    const out: { wall: Wall; at: Pt; date: boolean }[] = [];
-    for (const l of labels) {
-      const w = (nameOf(l.wall.name).length * 7 + 6) * u;
-      const name: Box = [l.at[0] - w / 2, l.at[1] - 26 * u, w, 15 * u];
-      if (hits(name)) continue;
-      const withDate: Box = [name[0], name[1], name[2], 27 * u];
-      const date = !hits(withDate);
-      taken.push(date ? withDate : name);
-      out.push({ ...l, date });
+    const out: { wall: Wall; at: Pt; lines: number }[] = [];
+    const ordered = selectedLabel ? [selectedLabel, ...labels.filter((l) => l !== selectedLabel)] : labels;
+    for (const l of ordered) {
+      const most = l.wall.setDate == null ? 2 : 3;
+      const w = (Math.max(nameOf(l.wall.name).length * 7, most === 3 ? 82 : 0) + 6) * u;
+      const boxFor = (lines: number): Box => [l.at[0] - w / 2, l.at[1] - labelHeight(lines) * u, w, labelHeight(lines) * u];
+      const picked = l === selectedLabel;
+      let lines = most;
+      while (lines > 1 && !picked && hits(boxFor(lines))) lines--;
+      if (!picked && hits(boxFor(lines))) continue;
+      taken.push(boxFor(lines));
+      out.push({ ...l, lines });
     }
     return out;
   })();
@@ -185,35 +249,40 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
         </g>
         {items.map((it) => {
           const on = picked?.has(it.wall.id) ?? false;
-          if (it.kind === 'chip')
-            return (
-              <g key={it.id} pointerEvents="none">
-                <rect x={it.at[0] - CHIP_W / 2} y={it.at[1] - CHIP_H / 2} width={CHIP_W} height={CHIP_H} rx={CHIP_H * 0.3} fill={it.hex} stroke={it.hex2 ?? 'var(--color-fg)'} strokeWidth={it.hex2 ? 1.6 : 0.6} />
-                <text x={it.at[0]} y={it.at[1]} dy="0.35em" textAnchor="middle" fontSize={CHIP_H * 0.73} fontWeight={600} fill={textOn(it.hex)}>
-                  {it.text}
-                </text>
-              </g>
-            );
+          const chosen = it.wall.id === selectedWallId;
           return (
-            <g key={`${it.wall.id}-${it.face.key}`} data-wall={it.wall.id} className="cursor-pointer" onClick={() => tapWall(it.wall.id)}>
+            <g key={`${it.wall.id}-${it.face.key}`} data-wall={it.wall.id} data-picked-wall={chosen || undefined} className="cursor-pointer" onClick={() => tapWall(it.wall.id)}>
               <polygon points={poly(it.face.pts)} fill={on ? 'var(--color-indigo)' : it.face.cap && !it.face.floor ? 'var(--color-bg)' : 'var(--color-tile)'} fillOpacity={on ? 0.85 : 1} />
               {!on && !it.face.cap && <polygon points={poly(it.face.pts)} fill="var(--color-fg)" fillOpacity={0.22 - it.face.shade * 0.16} />}
-              <polygon points={poly(it.face.pts)} fill="none" stroke="var(--color-fg)" strokeWidth={0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              {chosen && !on && <polygon points={poly(it.face.pts)} fill="var(--color-indigo)" fillOpacity={0.3} />}
+              <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? 'var(--color-indigo)' : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </g>
           );
         })}
-        {shownLabels.map(({ wall, at, date }) => (
-          <g key={wall.id} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
-            <text x={at[0]} y={at[1] - 14 * u} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" stroke="var(--color-tile)" strokeWidth={3 * u} paintOrder="stroke">
-              {nameOf(wall.name)}
-            </text>
-            {date && (
-              <text x={at[0]} y={at[1] - 3 * u} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" stroke="var(--color-tile)" strokeWidth={3 * u} paintOrder="stroke">
-                {wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}
+        {shownLabels.map(({ wall, at, lines }) => {
+          const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
+          // Lines stack up from the label's foot: the name on top, then the date, then the age.
+          const baseline = (i: number) => at[1] - (3 + (lines - 1 - i) * 11) * u;
+          const halo = { stroke: 'var(--color-tile)', strokeWidth: 3 * u, paintOrder: 'stroke' as const };
+          return (
+            <g key={wall.id} data-label={wall.id} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
+              <text x={at[0]} y={baseline(0)} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" {...halo}>
+                {nameOf(wall.name)}
               </text>
-            )}
-          </g>
-        ))}
+              {lines > 1 && (
+                <text x={at[0]} y={baseline(1)} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" {...halo}>
+                  {wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}
+                </text>
+              )}
+              {lines > 2 && wall.setDate != null && age != null && (
+                <text data-age-line x={at[0]} y={baseline(2)} textAnchor="middle" fontSize={10 * u} fontWeight={600} fill={TONE_FILL[ageToneOf?.(wall.id, age) ?? 'none']} {...halo}>
+                  {ageLine(wall.setDate, now)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {dotsBlock && <GradeDots dots={dotsBlock.dots} area={dotsBlock.area} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb} />}
       </svg>
       <div className="absolute bottom-3 right-3 flex gap-2">
         <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom in">+</button>

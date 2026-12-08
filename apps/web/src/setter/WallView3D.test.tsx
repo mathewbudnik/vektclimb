@@ -11,19 +11,30 @@ const climbs = [
 const square: [number, number][] = [[450, 250], [550, 250], [550, 350], [450, 350]];
 
 describe('WallView3D', () => {
-  it('draws one grade chip per placed climb, where the climber map draws its mark (on the floor)', () => {
+  it('draws one grade dot per climb above the wall, left to right by spot, with the picked one bright', () => {
     const angle = Math.PI / 2;
     const html = renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} angle={angle} selectedId="a" />);
-    expect(html.match(/data-climb=/g)).toHaveLength(2);
+    // Every climb gets a dot, placed or not.
+    expect(html.match(/data-dot=/g)).toHaveLength(3);
     expect(html).toContain('>V4<');
-    for (const c of climbs.slice(0, 2)) {
-      const [x, y] = projector({ angle })(c.pin![0], c.pin![1], 0);
-      // The chip is centred on the spot: its text sits at the spot.
-      const chip = new RegExp(`data-climb="${c.id}"[^>]*><rect[^>]*>(?:</rect>)?<text x="([-\\d.e]+)" y="([-\\d.e]+)"`).exec(html);
-      expect(Number(chip![1])).toBeCloseTo(x, 6);
-      expect(Number(chip![2])).toBeCloseTo(y, 6);
-    }
+    // The wall's top edge: the highest point of its faces.
+    const faceYs = [...html.matchAll(/data-face="[^"]*"><polygon points="([^"]+)"/g)].flatMap((m) => m[1]!.split(' ').map((p) => Number(p.split(',')[1])));
+    const top = Math.min(...faceYs);
+    const centres = [...html.matchAll(/data-dot="(\w)"[^>]*>.*?<circle cx="([-\d.e]+)" cy="([-\d.e]+)" r="([-\d.e]+)" fill="#/g)].map((m) => ({ id: m[1]!, x: Number(m[2]), y: Number(m[3]), r: Number(m[4]) }));
+    expect(centres).toHaveLength(3);
+    for (const c of centres) expect(c.y + c.r).toBeLessThan(top);
+    // b's spot is left of a's at this turn; c has no spot and follows the one before it.
+    const proj = projector({ angle });
+    const order = ['a', 'b'].sort((p, q) => proj(...(climbs.find((c) => c.id === p)!.pin!))[0] - proj(...(climbs.find((c) => c.id === q)!.pin!))[0]);
+    const byX = [...centres].sort((p, q) => p.x - q.x).map((c) => c.id).filter((id) => id !== 'c');
+    expect(byX).toEqual(order);
+    // a is picked: bright with a ring, the others faded, and its spot marked on the floor.
+    expect(html.match(/data-faded/g)).toHaveLength(2);
     expect(html).toContain('data-selected');
+    const [sx, sy] = proj(510, 360, 0);
+    const spot = /data-spot="a" cx="([-\d.e]+)" cy="([-\d.e]+)"/.exec(html);
+    expect(Number(spot![1])).toBeCloseTo(sx, 6);
+    expect(Number(spot![2])).toBeCloseTo(sy, 6);
   });
 
   it('draws the Arch pieces: both blocks and both ribs, plus the deck between the ribs', () => {
