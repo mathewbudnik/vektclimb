@@ -36,7 +36,8 @@ function NavLink({ to, search, active, children, onClick }: { to: string; search
     );
   }
   return (
-    <Link to={to} search={search ?? {}} onClick={onClick} aria-current={active ? 'page' : undefined} className={`${navItem} ${active ? 'bg-tile text-fg' : 'text-fg-muted'}`}>
+    // Exact search matching keeps the router's own aria-current off the link that isn't `active`.
+    <Link to={to} search={search ?? {}} onClick={onClick} activeOptions={{ exact: true, includeSearch: true }} aria-current={active ? 'page' : undefined} className={`${navItem} ${active ? 'bg-tile text-fg' : 'text-fg-muted'}`}>
       {children}
     </Link>
   );
