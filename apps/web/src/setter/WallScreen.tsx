@@ -8,6 +8,7 @@ import { pill } from '../design/pill';
 import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
+import { notReadyLine, publishWall } from './apiPublish';
 import { sendOrQueue } from './live/offlineQueue';
 import { dayOfMs } from './calendar';
 import { tagLabel } from './tags';
@@ -173,11 +174,11 @@ export function WallScreen() {
     if (!window.confirm(finishedOnly && up ? `${ask} The ${nClimbs(up)} up now come off the climber map.` : ask)) return;
     void act(
       async () => {
-        await call('POST', `/sets/${w.pending!.id}/publish`, finishedOnly ? { finishedOnly: true } : {});
+        await publishWall(w.pending!.id, finishedOnly);
         void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
       },
       (e) => {
-        if (!(e instanceof SetterError)) return null;
+        if (!(e instanceof SetterError)) return notReadyLine(e);
         if (e.code === 'nothing_finished') return 'Nothing is finished yet.';
         if (e.code === 'not_yours') return holdersLine(e.holders);
         return null;

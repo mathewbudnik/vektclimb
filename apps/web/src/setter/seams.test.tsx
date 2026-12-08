@@ -5,12 +5,11 @@ import type { ReactNode } from 'react';
 // Track A's two slots (admin/WallHeaderActions, admin/WallSelectionActions) are tested in admin/admin.test.tsx.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+// Track P's two slots (publishing/PublishDayButton, publishing/FixListLink) are filled; their tests are in publishing/publishing.test.tsx.
 import type { SetterClimb, SetterDay, SetterWall } from '@vekt/shared';
 import { AgeChip } from './age/AgeChip';
 import { RouteFields } from './ropes/RouteFields';
 import { WallRopeControls } from './ropes/WallRopeControls';
-import { FixListLink } from './publishing/FixListLink';
-import { PublishDayButton } from './publishing/PublishDayButton';
 import { SectionStrip } from './sections/SectionStrip';
 import { SwapButton } from './swaps/SwapButton';
 
@@ -34,11 +33,8 @@ describe('round 3 seams', () => {
 // Round 4's slots. A track that fills one takes its line out of this list and tests the piece in its own folder.
 describe('round 4 seams', () => {
   it('render nothing yet', () => {
-    const day = { date: '2026-12-08', walls: [] } as unknown as SetterDay;
     const dayWall = { id: 'w', name: 'Wall' } as SetterDay['walls'][number];
     const out = [
-      <PublishDayButton slug="sst" date="2026-12-08" day={day} />,
-      <FixListLink slug="sst" date="2026-12-08" />,
       <SectionStrip slug="sst" wall={dayWall} me="me" admin={false} onClaim={noop} />,
       <SwapButton slug="sst" climb={climb} onDone={noop} />,
     ].map((el) => renderToStaticMarkup(el));
