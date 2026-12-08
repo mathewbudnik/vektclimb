@@ -38,13 +38,14 @@ vektclimb.com runs `main` at `5fd2b96` (worker version `44749aeb`), deployed 202
 | TestFlight beta for 5–20 Silver Street climbers (iOS code live since PR #25). Run sheet `docs/testflight.md`: Part A checks, App Store Connect text to paste, owner steps in order. Release build checked in the simulator against live vektclimb.com. Owner calls 2026-12-06: sign-in by Apple + emailed codes, Watch mode in build 1 | `claude/testflight-ae64c7` | Docs PR open. Today the app can't sign anyone in (`apple:false, emailOtp:false` live). Needs the owner, in order: Apple Developer enrollment (not done), App IDs, signing team, one .p8 key → Apple + APNs secrets, Cloudflare Email Sending on vektclimb.com → `EMAIL` binding PR + review login secrets, App Store Connect record, archive after PR #35 merges, internal then external testing. |
 | Apple Watch session mode: start and end a climbing workout on the Watch | `claude/apple-watch-mode-694d28` (PR #35) | PR open, conflicts with main after today's merges. Watch app not yet run in paired simulators (watchOS runtime download approved 2026-12-06). |
 | Setter tool, VEKT's own Plastic replacement: audit (PR #30), round 1 sign-in, walls, climb editor, publish and strip (PR #31), 3D spot placing (PR #33) | `claude/setter-backend-ae44b1`, `claude/setter-round1`, `claude/setter-3d-walls-2d79d8` | PRs open, kept out of today's deploys on the owner's word. Round 2 waits on the owner's answers about how the crew splits climbs; the Plastic history import waits on the refresh token for local runs. |
+| Crown the gym, step 2: the full-screen capture moment when a log takes a wall from a real climber (server says so in `takes`), and the crown line on the map (who holds the most walls, sends to pass them). Spec `docs/superpowers/specs/2026-12-06-crown-step-2-design.md` | `claude/crown-capture-moment`, `claude/crown-line` | Two PRs open, not merged. Checked signed in against a local worker at 390 px and desktop, both themes (`docs/screenshots/crown-capture/`, `docs/screenshots/crown-line/`). |
 | New accent colour: four phone boards (today's violet, Grape, Send green, no accent) | session `plan-a-new-accent-colour` | Waiting on the owner's pick. No app code. |
 
 ## Next
 
 - Strava pass leftovers: hand-drawn X icons in `safety/PersonMenu.tsx` and `stack/DivisionsSheet.tsx`; `design/LogButton.tsx` looks unused.
 
-- Check Crown the gym signed in: take and hold a wall with a real account (only checked signed out so far).
+- Check Crown the gym signed in on the live site once step 2 is deployed (checked signed in locally only).
 - Check signed-in You on a real phone: the DNA should replace the old helix.
 - Feel the new pill buttons and the raised Crew/Individual switch on a real phone.
 - Check signed in on the live site: the goal ring and streak, the Crew roster's highlighted row, the Settings switches.

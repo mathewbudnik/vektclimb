@@ -378,6 +378,16 @@ export const LogRequestSchema = z.object({
 export const LOG_REASONS = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
 export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id'] as const;
 
+/** A wall this log just took from a real climber, for the capture moment. */
+export const LogTakeSchema = z.object({
+  wallId: z.string(),
+  from: z.object({ userId: z.string(), name: z.string(), ink: InkIdSchema.nullable().optional() }),
+  mine: z.number(),
+  theirs: z.number(),
+  /** When `from` took the wall: their newest 'held' layer event on it. Null when unknown. */
+  heldSince: z.number().nullable(),
+});
+
 export const LogResponseSchema = z.object({
   accepted: z.array(
     z.object({
@@ -401,8 +411,11 @@ export const LogResponseSchema = z.object({
   bounties: z
     .array(z.object({ bountyId: z.string(), clientId: z.string(), kind: z.enum(['full', 'share']), xp: z.number(), sealed: z.boolean() }))
     .optional(),
+  /** Walls this batch took from real climbers. Optional so older answers still parse. */
+  takes: z.array(LogTakeSchema).optional(),
 });
 
+export type LogTake = z.infer<typeof LogTakeSchema>;
 export type GeoFix = z.infer<typeof GeoFixSchema>;
 export type LogSend = z.infer<typeof LogSendSchema>;
 export type LogRequest = z.infer<typeof LogRequestSchema>;

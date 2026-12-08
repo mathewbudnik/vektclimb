@@ -1,7 +1,7 @@
 // The sync loop around the offline queue: flush on app load, on `online`, and after each LOG;
 // retry with exponential backoff (capped at 60 s) on network errors and rate limits. Only the
 // signed-in player's sends are posted; another player's stay held on the device.
-import type { GeoFix, LogAccepted, LogRequest, LogResponse, LogSend } from '@vekt/shared';
+import type { GeoFix, LogAccepted, LogRequest, LogTake, LogResponse, LogSend } from '@vekt/shared';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -70,7 +70,7 @@ function askPosition(): Promise<GeoFix | null> {
 
 /** This LOG's answer from the server; `queued` when it couldn't reach it (yet); `failed` when nothing could keep it. */
 export type LogOutcome =
-  | { status: 'synced'; accepted: LogAccepted[]; rejected: LogResponse['rejected']; bounties?: LogResponse['bounties'] }
+  | { status: 'synced'; accepted: LogAccepted[]; rejected: LogResponse['rejected']; bounties?: LogResponse['bounties']; takes?: LogTake[] }
   | { status: 'queued' }
   | { status: 'failed' };
 
@@ -201,7 +201,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       const fix = knownFix === false ? () => Promise.resolve(null) : knownFix ? () => Promise.resolve(knownFix) : getFix;
       const saved = await submit(queue, sends, userId, gym, fix, postLog, () => void refresh());
       const ids = new Set(sends.map((s) => s.clientId));
-      let res: Pick<FlushResult, 'accepted' | 'rejected' | 'bounties'> & { dropped?: string[] };
+      let res: Pick<FlushResult, 'accepted' | 'rejected' | 'bounties' | 'takes'> & { dropped?: string[] };
       if (!saved.stored) {
         // No IndexedDB: it was one direct post, with nothing to retry.
         if (!saved.res) return { status: 'failed' };
@@ -223,7 +223,9 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         return { status: 'queued' };
       }
       const bounties = (res.bounties ?? []).filter((b) => ids.has(b.clientId));
-      return { status: 'synced', accepted, rejected, ...(bounties.length > 0 ? { bounties } : {}) };
+      // Takes are keyed by wall, not clientId: pass them all through, the capture screen picks its walls.
+      const takes = res.takes ?? [];
+      return { status: 'synced', accepted, rejected, ...(bounties.length > 0 ? { bounties } : {}), ...(takes.length > 0 ? { takes } : {}) };
     },
     [queue, refresh, sync, userId, gym, publishLate],
   );

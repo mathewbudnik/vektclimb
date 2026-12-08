@@ -87,6 +87,14 @@ describe('inboxItems', () => {
     ]);
   });
 
+  it('a lost wall carries no tier label in its detail', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'ana', 'Ana');
+    lost(me.id, 'ana', NOW - HOUR);
+    const got = (await items(me.id, 'sst', 'selected')).filter((i) => i.kind === 'wall_taken');
+    expect(got.map((i) => [i.detail, i.tier])).toEqual([[null, 'BASE']]);
+  });
+
   it('marks a taken wall with its unit and a faded wall without a taker', async () => {
     const me = await player('Mat');
     addPlayer(f.db, 'ana', 'Ana');

@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { Bounty, ClimbScoutDTO, GymClimb, GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import type { Bounty, ClimbScoutDTO, GymClimb, GymPayload, LogRequest, LogResponse, LogTake } from '@vekt/shared';
 import { layer } from './crew.fixture';
 import { territoryState } from './areas.fixture';
 import { waitForMapReady } from './ready';
@@ -31,6 +31,8 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
     freshArch: false,
     /** Bounty rewards the /api/log answer carries, by request. */
     logBounties: null as null | ((req: LogRequest) => LogResponse['bounties']),
+    /** Walls the /api/log answer says it took from a climber. */
+    takes: null as null | LogTake[],
     /** The first /api/log answer takes only the first send; the rest are rate limited (a partly answered LOG). */
     partialFirst: false,
     /** The state answer carries a territory, so the Zones sheet exists. */
@@ -93,6 +95,7 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
       rejected: limited.map((s) => ({ clientId: s.clientId, reason: 'rate_limited' as const })),
       tier: { tier: 'BASE', provisional: true },
       ...(net.logBounties ? { bounties: net.logBounties(req) } : {}),
+      ...(net.takes ? { takes: net.takes } : {}),
     };
     return json(r, res);
   });
@@ -1055,5 +1058,36 @@ test.describe('bounties', () => {
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(moment(page).locator('[data-tick-note]')).toBeVisible({ timeout: 6000 });
     await expect(moment(page).locator('[data-tick-fa]')).toHaveCount(0);
+  });
+});
+
+// A send that takes a wall from a real climber opens the full-screen capture moment before the tick sheet.
+test.describe('the capture moment', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  const take: LogTake = { wallId: arch.id, from: { userId: 'lena', name: 'Lena' }, mine: 330, theirs: 300, heldSince: null };
+
+  test('a take shows "You took … from Lena" and the send count; Continue leaves the tick moment', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.takes = [take];
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const capture = page.locator('[data-capture-moment]');
+    await expect(capture).toBeVisible({ timeout: 6000 });
+    await expect(capture.getByRole('heading')).toHaveText('You took the Arch from Lena');
+    await expect(capture.locator('[data-capture-takeback]')).toHaveText('Lena needs 1 send to take it back.');
+    await capture.getByRole('button', { name: 'Continue' }).click();
+    await expect(capture).toHaveCount(0);
+    await expect(page.locator('[data-tick-moment]')).toBeVisible();
+  });
+
+  test('a log with no takes shows no capture moment', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-tick-moment]')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('[data-capture-moment]')).toHaveCount(0);
   });
 });
