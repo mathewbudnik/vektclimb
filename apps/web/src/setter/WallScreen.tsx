@@ -29,8 +29,8 @@ import { WallSelectionActions } from './admin/WallSelectionActions';
 import { WallRopeControls } from './ropes/WallRopeControls';
 import { SetPhotos } from './media/SetPhotos';
 import { AgeChip } from './age/AgeChip';
-import { CardMenu, FilterSheet, IconButton, ListBar, Pickable, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
-import { NO_FILTER, filterClimbs, hideCompleted, initials, menuItems, sortClimbs, toggleId, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
+import { CardMenu, FilterSheet, IconButton, ListBar, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
+import { NO_FILTER, filterClimbs, hideCompleted, menuItems, sortClimbs, toggleId, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
 
@@ -102,7 +102,7 @@ export function WallScreen() {
   const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuOpen && !filtering && stripBy === null && cardMenu === null && !deleting;
   const wall = useSetterWall(wallId, set, { poll: still });
   const { kind, shown } = shownOf(wall.data, set);
-  // One read of the set's media for every card's photo mark.
+  // One read of the set's media for every card's photo/video mark.
   const mediaOn = useMediaEnabled();
   const media = useSetMedia(shown?.id, mediaOn);
 
@@ -120,7 +120,7 @@ export function WallScreen() {
   const rows = hideCompleted(filtered, hide);
   const stripped = (shown?.climbs ?? []).filter((c) => c.stripped);
   const editable = g.runByVekt && kind !== 'past';
-  const photoIds = new Set((media.data ?? []).filter((i) => i.kind === 'climb_photo').map((i) => i.climbId));
+  const mediaIds = new Set((media.data ?? []).map((i) => i.climbId));
   const name = wallLabel(slug, w.name);
   // A slot not finished yet in a pending set opens the one-sheet entry; anything else opens the full editor.
   const quick = (c: SetterClimb) => editable && kind === 'pending' && c.status === SETTER_STATUS.NOT_SET;
@@ -324,32 +324,35 @@ export function WallScreen() {
         )}
         <ul className="grid grid-cols-1 gap-3 px-4 py-4 md:grid-cols-2 lg:px-0 xl:grid-cols-3">
           {rows.map((c) => {
+            const color = colors.get(c.colorId ?? '');
             const setters = c.setterIds.map((id) => staff.get(id)).filter((x): x is string => !!x);
-            const card = (
-              <ClimbCard
-                color={colors.get(c.colorId ?? '')}
-                grade={gradeLabel(c.grade, wallKind)}
-                wallName={name}
-                setDate={c.dateSet}
-                setter={setters.length ? { name: setters.join(', '), initials: initials(setters[0]!) } : null}
-                hasTags={c.tags.length > 0}
-                hasPhoto={photoIds.has(c.id)}
-                hasSpot={c.pin !== null}
-                status={{ label: STATUS_NAMES[c.status] ?? `Status ${c.status}`, done: c.status >= SETTER_STATUS.COMPLETE }}
-                onOpen={g.runByVekt ? () => open(c.id) : undefined}
-                onStatus={editable ? () => setStatusFor(c.id) : undefined}
-                onMore={g.runByVekt ? () => setCardMenu(c.id) : undefined}
-              />
-            );
+            const pick = () => setPicked(toggleId(picked, c.id));
+            // A gym Plastic still runs is read only: its cards' buttons do nothing.
+            const idle = () => undefined;
             return (
               <li key={c.id}>
-                {selecting ? (
-                  <Pickable label={climbTitle(c)} selected={picked.includes(c.id)} onSelect={() => setPicked(toggleId(picked, c.id))}>
-                    {card}
-                  </Pickable>
-                ) : (
-                  card
-                )}
+                <ClimbCard
+                  climb={{
+                    id: c.id,
+                    grade: gradeLabel(c.grade, wallKind),
+                    hex: color?.hex ?? '#888888',
+                    hex2: color?.hex2 ?? null,
+                    setAt: c.dateSet,
+                    wallName: name,
+                    setterName: setters.length ? setters.join(', ') : null,
+                    hasTags: c.tags.length > 0,
+                    hasMedia: mediaIds.has(c.id),
+                    placed: c.pin !== null,
+                    statusLabel: STATUS_NAMES[c.status] ?? `Status ${c.status}`,
+                  }}
+                  // In select mode a tap anywhere on the card picks it, as the checkbox does.
+                  onOpen={selecting ? pick : g.runByVekt ? () => open(c.id) : idle}
+                  onStatus={editable ? () => setStatusFor(c.id) : idle}
+                  onMenu={g.runByVekt ? () => setCardMenu(c.id) : idle}
+                  selectable={selecting}
+                  selected={picked.includes(c.id)}
+                  onSelect={pick}
+                />
               </li>
             );
           })}

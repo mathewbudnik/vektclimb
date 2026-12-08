@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
-import { ListBar, SelectBar, ZoneMenu, Pickable } from './ZoneParts';
-import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, initials, menuItems, sortClimbs, toggleId } from './zoneList';
+import { ListBar, SelectBar, ZoneMenu } from './ZoneParts';
+import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, menuItems, sortClimbs, toggleId } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 5, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
 const noop = () => undefined;
@@ -51,13 +51,6 @@ describe('select mode', () => {
     expect(none).toMatch(/disabled="">Deselect/);
     expect(none).toContain('aria-label="Leave select mode"');
   });
-
-  it('puts a checkbox on a card, ticked when picked', () => {
-    const on = renderToStaticMarkup(<Pickable label="Red V3" selected onSelect={noop}><p>card</p></Pickable>);
-    expect(on).toContain('aria-label="Select Red V3"');
-    expect(on).toContain('checked=""');
-    expect(renderToStaticMarkup(<Pickable label="Red V3" selected={false} onSelect={noop}><p>card</p></Pickable>)).not.toContain('checked=""');
-  });
 });
 
 describe('the list bar', () => {
@@ -95,11 +88,5 @@ describe('the list bar', () => {
     expect(html).toMatch(/role="switch"[^>]*checked=""/);
     expect(html).toMatch(/>17<\/span> Climbs/);
     expect(html).toContain('Asc');
-  });
-
-  it('initials for the setter avatar', () => {
-    expect(initials('Jo Bloggs')).toBe('JB');
-    expect(initials('Zachary')).toBe('ZA');
-    expect(initials(' ')).toBe('?');
   });
 });

@@ -249,15 +249,3 @@ export function CardMenu({ title, editable, onOpen, onStrip, onDelete, onClose }
     </Sheet>
   );
 }
-
-/** Select mode's checkbox over a card, where Plastic puts it: top right, beside the ⋮. */
-export function Pickable({ label, selected, onSelect, children }: { label: string; selected: boolean; onSelect: () => void; children: ReactNode }) {
-  return (
-    <div className="relative" data-selected={selected || undefined}>
-      {children}
-      <label className={`absolute inset-0 flex cursor-pointer justify-end rounded-xl p-3 pr-14 ${selected ? 'bg-indigo/10 ring-2 ring-indigo' : ''}`}>
-        <input type="checkbox" className="size-6 accent-indigo" checked={selected} onChange={onSelect} aria-label={`Select ${label}`} />
-      </label>
-    </div>
-  );
-}

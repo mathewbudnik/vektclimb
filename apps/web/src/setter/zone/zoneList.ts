@@ -49,14 +49,6 @@ export const hideCompleted = (climbs: SetterClimb[], on: boolean): SetterClimb[]
 
 export const toggleId = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-/** "Jo Bloggs" → "JB"; one name → its first two letters. */
-export const initials = (name: string): string => {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0]}${parts.at(-1)![0]}`.toUpperCase();
-};
-
 export type MenuId = 'print' | 'stripColours' | 'stripTags' | 'reset' | 'fill' | 'planned' | 'editSet';
 export type MenuItem = { id: MenuId; label: string };
 
