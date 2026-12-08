@@ -61,9 +61,24 @@ A running list of what the owner says while picking the app apart. Problems and 
 - "We're ultimately trying to rebuild plastic and then fix all of the faults that it has and cater it specifically to our setting workflow."
 - On Memorial's colours coming in unnamed: "we can fix what's broken."
 
+## 9. Statuses: three steps, not seven
+
+- "Most of the statuses nobody even uses... the statuses don't make sense. It's really not set, complete, like finish the set, and then publishing to Kaya. And when you hit checked off, that's when you publish to Kaya."
+- "There's a series of checks, as in you have to make sure that the grade is selected, it's put on the map, that type of thing. So a setter can't just push something that's ungraded or that doesn't have a tag or anything on it."
+- "It should say not set, complete, and then a button to publish. Checked off, cut short, those aren't really things that we do."
+- "We're not going through updating every single thing. Users will go through and pick boulders, pick colors, set their climbs, and someone usually goes through and corrects to see if anything changed, or try to iron everything out by lunch."
+- Wanted: Not set → Complete → Publish, where Publish runs the checks and says what is missing. A view for the person doing the pass before lunch that shows only what still needs fixing.
+
+## 10. Swaps between setters
+
+- "Sometimes my V5 is too hard for V5, and it swaps with someone's 6 that's easy. So my V5 becomes 6, their V6 becomes V5."
+- "Right now in Plastic, you have to manually change both of the grades, or change the color, change the person who set it. So it's kind of tedious. It should just be a swap button or something."
+- Wanted: pick two climbs, swap their grades (or their colours, or who set them) in one action, for climbs held by different setters as well as your own.
+
 ## Open questions put to the owner
 
 - ~~Pairs or two tallies?~~ Pairs (see 7).
 - Are the 4-boulder areas fixed places on each wall, or divided fresh each reset? (Working assumption: the app divides each wall evenly from the plan, and places dots evenly inside each area.)
 - ~~Front and back of one structure?~~ "Yes, front and back is still a problem, just less of a priority." So two levels: the same colour and grade close together (fewer than about 15 boulders apart) is the main warning; the same pair elsewhere on one structure, front and back included, is a quieter note.
-- Plastic has seven climb statuses and only four names are known (Not set, Complete, Checked off, Cut short). What are the other three, and which does the crew use?
+- ~~Which statuses does the crew use?~~ Not set, Complete, then publish (see 9).
+- Who presses Publish, and for what: each setter for their own climbs, or one person for a whole wall after the pass before lunch? And is "a tag" in the publish checks the style tag in the app or the printed tag on the wall?
