@@ -8,6 +8,7 @@ import { daysBetween } from './days';
 import { readTargets } from './targets';
 import { wallOf } from './wall';
 import { unreadOf } from './notices';
+import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { toWallRope, type WallRope, type WallRopeRow } from './ropes';
 
 export const dueRoutes = new Hono<{ Bindings: Env }>();
@@ -25,24 +26,25 @@ export const DEFAULT_STRETCH = 4;
 
 type WallRow = { id: string; name: string; set_date: number | null; climbs: number; pending_date: number | null; own_rotation: number | null; stretch_size: number | null; kind: string };
 
-// Same split as gym.ts: before adoption a wall's state is the game's live set, after it is the setter tables'.
-const PLASTIC_WALLS = `
-  SELECT w.id, w.name, s.started_at AS set_date,
+// Same split as gym.ts: before adoption a wall's state is the game's live set, after it is the setter tables'. Built when
+// read, not at load: admin.ts (the wall-name SQL) imports this file, so its constants aren't set yet when this one loads.
+const PLASTIC_WALLS = () => `
+  SELECT w.id, ${WALL_NAME_SQL} AS name, s.started_at AS set_date,
          (SELECT count(*) FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL) AS climbs, NULL AS pending_date,
          sw.rotation_weeks AS own_rotation, sw.stretch_size, coalesce(sw.kind, w.kind) AS kind
   FROM walls w
   LEFT JOIN sets s ON s.id = (SELECT id FROM sets WHERE wall_id = w.id AND status != 'archived' AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1)
   LEFT JOIN setter_walls sw ON sw.wall_id = w.id
   WHERE w.gym_id = ? ORDER BY w.display_order`;
-const VEKT_WALLS = `
-  SELECT w.id, w.name, ss.set_date,
+const VEKT_WALLS = () => `
+  SELECT w.id, ${WALL_NAME_SQL} AS name, ss.set_date,
          (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = ss.id AND sc.stripped_at IS NULL AND sc.deleted_at IS NULL) AS climbs,
          (SELECT min(p.set_date) FROM setter_sets p WHERE p.wall_id = w.id AND p.status = 'pending') AS pending_date,
          sw.rotation_weeks AS own_rotation, sw.stretch_size, coalesce(sw.kind, w.kind) AS kind
   FROM walls w
   LEFT JOIN setter_sets ss ON ss.wall_id = w.id AND ss.status = 'current'
   LEFT JOIN setter_walls sw ON sw.wall_id = w.id
-  WHERE w.gym_id = ? ORDER BY w.display_order`;
+  WHERE w.gym_id = ? AND ${NOT_RETIRED_SQL} ORDER BY w.display_order`;
 
 type SettingsRow = { rotation_weeks: number | null; stretch_size: number | null; grade_targets_json: string | null };
 const settingsOf = (r: SettingsRow | null | undefined): WallSettings => ({
@@ -80,7 +82,7 @@ export async function wallsWithRotation(db: D1Database, gymId: string): Promise<
     .prepare('SELECT run_by_vekt, stale_weeks, stale_weeks_rope, limit_weeks_rope FROM setter_gyms WHERE gym_id = ?')
     .bind(gymId)
     .first<{ run_by_vekt: number; stale_weeks: number; stale_weeks_rope: number | null; limit_weeks_rope: number | null }>();
-  const { results } = await db.prepare(sg?.run_by_vekt === 1 ? VEKT_WALLS : PLASTIC_WALLS).bind(gymId).all<WallRow>();
+  const { results } = await db.prepare(sg?.run_by_vekt === 1 ? VEKT_WALLS() : PLASTIC_WALLS()).bind(gymId).all<WallRow>();
   // A rope wall without its own rotation aims for the gym's rope weeks (12) and has a limit (16) (round 3, ropes).
   return results.map((w) => ({
     ...w,
@@ -133,7 +135,7 @@ dueRoutes.get('/gyms/:slug/due', async (c) => {
 async function settingDay(db: D1Database, gymId: string, timeZone: string, today: string): Promise<SetterDue['day']> {
   const { results: sets } = await db
     .prepare(
-      `SELECT s.id, s.set_date, w.id AS wall_id, w.name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
+      `SELECT s.id, s.set_date, w.id AS wall_id, ${WALL_NAME_SQL} AS name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
        WHERE s.gym_id = ? AND s.status IN ('pending', 'current') ORDER BY w.display_order`,
     )
     .bind(gymId)

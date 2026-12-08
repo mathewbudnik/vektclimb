@@ -343,7 +343,21 @@ describe('reading the day', () => {
     f.env.DB.prepare = ((sql: string) => (seen.push(sql), prepare(sql))) as typeof f.env.DB.prepare;
     const day = await get();
     expect(day.walls.map((w: { id: string; stretchSize: number }) => [w.id, w.stretchSize])).toEqual([['w1', 4], ['w2', 4], ['z1', 6], ['z2', 4]]);
-    expect(seen.filter((s) => /\bsetter_walls\b/.test(s))).toHaveLength(1);
+    // two reads for four walls, never one per wall: the wall list (label, retired) and the settings
+    expect(seen.filter((s) => /\bsetter_walls\b/.test(s))).toHaveLength(2);
+  });
+});
+
+describe('wall labels and retired walls (track A)', () => {
+  it('the day and What\u2019s due show a wall\u2019s label and leave out a retired wall', async () => {
+    f.db.exec(`insert into setter_walls (wall_id, label) values ('w1', 'The Cave') on conflict(wall_id) do update set label = excluded.label`);
+    f.db.exec(`insert into setter_walls (wall_id, retired_at) values ('w2', 1) on conflict(wall_id) do update set retired_at = excluded.retired_at`);
+    const day = await get();
+    expect(day.walls.map((w: { id: string; name: string }) => [w.id, w.name])).toEqual([['w1', 'The Cave']]);
+    const due = await (await f.call('GET', '/api/setter/gyms/sst/due', undefined, cookie)).json();
+    const walls = JSON.stringify(due);
+    expect(walls).toContain('The Cave');
+    expect(walls).not.toContain('"w2"');
   });
 });
 
