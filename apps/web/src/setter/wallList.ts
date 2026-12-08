@@ -1,14 +1,11 @@
 // Pure pieces of the wall screen's set header and climb list: what an edit of the set sends, which statuses a row
 // offers, what "Hide finished" hides, and the line each refusal gets.
-import { SETTER_STATUS, STATUS_NAMES, type SetEdit, type SetterClimb, type SetterSet } from '@vekt/shared';
+import { OFFERED_STATUSES, SETTER_STATUS, STATUS_NAMES, type SetEdit, type SetterClimb, type SetterSet } from '@vekt/shared';
 import { SetterError } from './api';
 
-/** The statuses round 1 names; 2 to 4 stay out of the menu. */
-const MENU_STATUSES = [SETTER_STATUS.NOT_SET, SETTER_STATUS.COMPLETE, SETTER_STATUS.CHECKED_OFF, SETTER_STATUS.CUT_SHORT];
-
-/** What a row's status menu lists: the named four, plus the climb's own status when it is one of the unnamed ones. */
+/** What a status menu lists: Not set and Complete, plus the climb's own status when it is an older one (shown under its old name). */
 export const statusChoices = (current: number): { status: number; name: string }[] =>
-  [...new Set([...MENU_STATUSES, current])].sort((a, b) => a - b).map((status) => ({ status, name: STATUS_NAMES[status] ?? `Status ${status}` }));
+  [...new Set([...OFFERED_STATUSES, current])].sort((a, b) => a - b).map((status) => ({ status, name: STATUS_NAMES[status] ?? `Status ${status}` }));
 
 /** The climbs a list shows: with `hideFinished`, those still short of Complete. */
 export const listed = (climbs: SetterClimb[], hideFinished: boolean): SetterClimb[] =>

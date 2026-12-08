@@ -6,12 +6,13 @@ import { holdersLine, joinNames, listed, othersRemoved, setEditBody, setTitle, s
 const climb = (id: string, status: number) => ({ id, status }) as SetterClimb;
 
 describe('statusChoices', () => {
-  it('offers the four named statuses', () => {
-    expect(statusChoices(1).map((c) => c.name)).toEqual(['Not set', 'Complete', 'Checked off', 'Cut short']);
-    expect(statusChoices(5).map((c) => c.status)).toEqual([1, 5, 6, 7]);
+  it('offers Not set and Complete', () => {
+    expect(statusChoices(1).map((c) => c.name)).toEqual(['Not set', 'Complete']);
+    expect(statusChoices(5).map((c) => c.status)).toEqual([1, 5]);
   });
-  it('keeps an unnamed status the climb already has, in order', () => {
-    expect(statusChoices(3).map((c) => [c.status, c.name])).toEqual([[1, 'Not set'], [3, 'Status 3'], [5, 'Complete'], [6, 'Checked off'], [7, 'Cut short']]);
+  it('keeps an older status the climb already has, in order, under its old name', () => {
+    expect(statusChoices(3).map((c) => [c.status, c.name])).toEqual([[1, 'Not set'], [3, 'Status 3'], [5, 'Complete']]);
+    expect(statusChoices(7).map((c) => c.name)).toEqual(['Not set', 'Complete', 'Cut short']);
   });
 });
 

@@ -2,9 +2,10 @@
 // wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
+import { ROPE_GRADES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { notYoursLine } from './wallList';
+import { notYoursLine, statusChoices } from './wallList';
+import { kindOf, useSetterRopes } from './apiRopes';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { Field, Scale, chip, fromDay, input, select, toDay } from './fields';
 import { GRADES, gradeLabel } from './grades';
@@ -22,6 +23,7 @@ export function ClimbScreen() {
   const gym = useSetterGym(slug);
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '', undefined);
+  const ropes = useSetterRopes(slug);
   const [edit, setEdit] = useState<ClimbEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'stale' | 'planned_in_day' | 'not_yours' | 'failed' | null>(null);
@@ -70,6 +72,9 @@ export function ClimbScreen() {
   const g = gym.data!;
   const c = climb.data!;
   const colors = g.colors;
+  // A rope wall's routes read 5.x and pick from the route scale.
+  const kind = kindOf(ropes.data, c.wallId);
+  const grades = kind === 'rope' ? ROPE_GRADES.map((_, n) => n) : GRADES;
   const color = colors.find((x) => x.id === edit.colorId);
   const set = <K extends keyof ClimbEdit>(k: K, v: ClimbEdit[K]) => setEdit({ ...edit, [k]: v });
   const toggle = (k: 'setterIds', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
@@ -107,7 +112,7 @@ export function ClimbScreen() {
   return (
     <SetterShell
       gym={{ slug: g.slug, name: g.name, role: g.role }}
-      title={`${color?.name ?? 'Climb'} ${gradeLabel(edit.grade)}`}
+      title={`${color?.name ?? 'Climb'} ${gradeLabel(edit.grade, kind)}`}
       back={back}
       action={
         <button type="button" className={`${primary} min-h-9 px-4`} disabled={busy || c.stripped} onClick={save}>
@@ -155,9 +160,9 @@ export function ClimbScreen() {
               climbs={[
                 ...others.map((x) => {
                   const xc = colors.find((k) => k.id === x.colorId);
-                  return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade) };
+                  return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };
                 }),
-                { id: c.id, pin: edit.pin, hex: color?.hex ?? '#888888', hex2: color?.hex2 ?? null, label: gradeLabel(edit.grade) },
+                { id: c.id, pin: edit.pin, hex: color?.hex ?? '#888888', hex2: color?.hex2 ?? null, label: gradeLabel(edit.grade, kind) },
               ]}
               onPick={c.stripped ? undefined : (pt) => set('pin', pt)}
             />
@@ -181,9 +186,9 @@ export function ClimbScreen() {
             </Field>
             <Field label="Grade">
               <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.grade ?? ''} onChange={(e) => set('grade', e.target.value === '' ? null : Number(e.target.value))}>
-                <option value="">V?</option>
-                {GRADES.map((n) => (
-                  <option key={n} value={n}>{gradeLabel(n)}</option>
+                <option value="">{gradeLabel(null, kind)}</option>
+                {grades.map((n) => (
+                  <option key={n} value={n}>{gradeLabel(n, kind)}</option>
                 ))}
               </select>
             </Field>
@@ -194,8 +199,8 @@ export function ClimbScreen() {
             )}
             <Field label="Status">
               <select className={select} value={edit.status} onChange={(e) => set('status', Number(e.target.value))}>
-                {Object.entries(STATUS_NAMES).map(([n, name]) => (
-                  <option key={n} value={n}>{name}</option>
+                {statusChoices(c.status).map((o) => (
+                  <option key={o.status} value={o.status}>{o.name}</option>
                 ))}
               </select>
             </Field>

@@ -24,3 +24,4 @@ export * from './setterRopes';
 export * from './setterData';
 export * from './setterAge';
 export * from './setterLive';
+export * from './setterPublish';
