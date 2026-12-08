@@ -36,7 +36,8 @@ climbProjectRoutes.post('/:id/tries', async (c) => {
         `INSERT INTO climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) VALUES (?1, ?2, ?3, ?4, 1, ?5)
          ON CONFLICT (user_id, climb_id, day) DO UPDATE SET tries = tries + 1, updated_at = ?5`,
       )
-      .bind(player.id, climbId, live.gym_id, localDay(now, live.tz), now)
+      // On the day it was tapped (a replay from the offline queue), never later than now.
+      .bind(player.id, climbId, live.gym_id, localDay(Math.min(parsed.data.at ?? now, now), live.tz), now)
       .run();
   } else {
     // Take one off the newest day that still has tries: today first, else the latest day.

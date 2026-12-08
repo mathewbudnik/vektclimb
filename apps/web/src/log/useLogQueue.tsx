@@ -16,6 +16,7 @@ import { PROJECTS_KEY } from '../projects/useProjects';
 import { WEEKS_KEY } from '../sessions/useWeeks';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 import { tagQueue } from './tagQueue';
+import { tryQueue } from './tryQueue';
 
 const schemas = () => import('@vekt/shared');
 
@@ -89,6 +90,8 @@ type Ctx = {
   log: (sends: Omit<LogSend, 'geo'>[], fix?: GeoFix | null | false) => Promise<LogOutcome>;
   discardOthers: () => Promise<void>;
   dismissDropped: () => void;
+  /** Posts the + Try taps waiting on this device; retries with backoff while some are left. Never rejects. */
+  syncTries: () => Promise<void>;
   /** Bounty rewards from a flush that no live LOG was waiting on (background sync, reconnect, later open): each once. */
   lateBounties: { seq: number; beats: NonNullable<LogResponse['bounties']> } | null;
 };
@@ -109,6 +112,8 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   const seenBounties = useRef(new Set<string>());
   const [lateBounties, setLateBounties] = useState<Ctx['lateBounties']>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const triesTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const triesAttempt = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -133,6 +138,22 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     setLateBounties((l) => ({ seq: (l?.seq ?? 0) + 1, beats: fresh }));
   }, []);
 
+  /** Flushes queued tries; any left (no signal, 5xx) → back off and try again, unless the session is the reason. */
+  const syncTries = useCallback(async (): Promise<void> => {
+    clearTimeout(triesTimer.current);
+    if (!userId) return;
+    const r = await tryQueue.flush(userId);
+    if (r.answered > 0) {
+      qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] });
+      qc.invalidateQueries({ queryKey: PROJECTS_KEY });
+      qc.invalidateQueries({ queryKey: WEEKS_KEY }); // a tries-only day is a session
+    }
+    if (r.left > 0 && !r.blocked) {
+      triesTimer.current = setTimeout(() => void syncTries(), backoffMs(triesAttempt.current));
+      triesAttempt.current++;
+    } else triesAttempt.current = 0;
+  }, [userId, qc]);
+
   /** One flush, then: more to send → go again now; only rate-limited or failed → back off. */
   const sync = useCallback(async (): Promise<FlushResult | null> => {
     clearTimeout(timer.current);
@@ -144,6 +165,8 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       timer.current = setTimeout(() => void sync(), backoffMs(attempt.current));
       attempt.current++;
     };
+    // Tries first: a send closes its climb's tries, so a try replayed after its send would be refused.
+    await syncTries();
     try {
       const res = await queue.flush(postLog, userId);
       if (res) {
@@ -179,12 +202,13 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       retry();
       return null;
     }
-  }, [queue, qc, refresh, userId, authError, publishLate]);
+  }, [queue, qc, refresh, userId, authError, publishLate, syncTries]);
 
   useEffect(() => {
     void sync();
     const online = () => {
       attempt.current = 0;
+      triesAttempt.current = 0;
       void sync();
       if (userId) void tagQueue.flush(userId); // a tag whose send is already on the server needn't wait for a log
     };
@@ -192,6 +216,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     return () => {
       window.removeEventListener('online', online);
       clearTimeout(timer.current);
+      clearTimeout(triesTimer.current);
     };
   }, [sync, userId]);
 
@@ -247,13 +272,14 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
     if (!me.data) return;
     await queue.discardOthers(me.data.id);
     await tagQueue.discardOthers(me.data.id).catch(() => undefined); // no IndexedDB: nothing is held
+    await tryQueue.discardOthers(me.data.id).catch(() => undefined);
     await refresh();
   }, [queue, refresh, me.data]);
 
   const blocked: Blocked = me.isPending ? null : !me.data ? 'signin' : !me.data.profileComplete ? 'profile' : authError;
   const value = useMemo(
-    () => ({ ...counts, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0), lateBounties }),
-    [counts, dropped, blocked, log, discardOthers, lateBounties],
+    () => ({ ...counts, dropped, blocked, log, discardOthers, dismissDropped: () => setDropped(0), lateBounties, syncTries }),
+    [counts, dropped, blocked, log, discardOthers, lateBounties, syncTries],
   );
   return <LogQueueContext.Provider value={value}>{children}</LogQueueContext.Provider>;
 }

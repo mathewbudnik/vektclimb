@@ -137,6 +137,19 @@ describe('projects and tries routes', () => {
     expect(f.db.prepare('select tries from climb_tries order by day').all()).toEqual([{ tries: 1 }, { tries: 0 }]);
   });
 
+  it('a replayed try counts on the day it was tapped, and a tap time in the future counts as now', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    vi.setSystemTime(NOW + DAY); // the phone was offline yesterday and replays today
+    const res = await call('POST', '/api/climbs/c1/tries', { delta: 1, at: NOW }, me.cookie);
+    expect(res.status).toBe(200);
+    await call('POST', '/api/climbs/c1/tries', { delta: 1, at: NOW + 9 * DAY }, me.cookie);
+    expect(f.db.prepare('select day, tries from climb_tries order by day').all()).toEqual([
+      { day: '2026-11-18', tries: 1 },
+      { day: '2026-11-19', tries: 1 },
+    ]);
+  });
+
   it('project on and off', async () => {
     const me = await player('Mat');
     climb('c1');

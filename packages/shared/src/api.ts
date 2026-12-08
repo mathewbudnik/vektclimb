@@ -728,7 +728,8 @@ export type GoalBody = z.infer<typeof GoalBodySchema>;
 // ---------- Projects and tries ----------
 
 /** POST /api/climbs/:id/tries: one tap on the counter. */
-export const TriesBodySchema = z.object({ delta: z.union([z.literal(1), z.literal(-1)]) });
+/** `at`: when the try was tapped (ms). A try replayed from the offline queue counts on that day; omitted means now. */
+export const TriesBodySchema = z.object({ delta: z.union([z.literal(1), z.literal(-1)]), at: z.number().int().min(0).optional() });
 export type TriesResponse = { tries: number };
 /** PUT /api/climbs/:id/project: mark or unmark a climb as a project. */
 export const ProjectBodySchema = z.object({ on: z.boolean() });

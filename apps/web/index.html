@@ -49,20 +49,32 @@
     <!-- Right after a deploy an old copy of this page can ask for script files that are gone, and the app never starts.
          Reload once (at most once a minute) to get the new page. Screens loaded later are covered by the router's own reload. -->
     <script data-stale-reload>
+      // A stale page after a deploy: reload at once, and if that copy is stale too, once more 5 s later. At most two
+      // reloads a minute ("first-reload-time:count"; an older plain time counts as one), and one per page load.
+      var staleSeen = false;
       addEventListener(
         'error',
         function (e) {
           var t = e.target;
           var u = t && (t.src || t.href);
-          if (!u || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK') || new URL(u, location.href).pathname.indexOf('/assets/') !== 0) return;
+          if (staleSeen || !u || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK') || new URL(u, location.href).pathname.indexOf('/assets/') !== 0) return;
+          staleSeen = true;
+          var now = Date.now();
+          var wait = 0;
           try {
-            var last = Number(sessionStorage.getItem('vekt:staleReload'));
-            if (last && Date.now() - last < 60000) return;
-            sessionStorage.setItem('vekt:staleReload', String(Date.now()));
+            var s = String(sessionStorage.getItem('vekt:staleReload') || '').split(':');
+            var first = Number(s[0]);
+            if (first && now - first < 60000) {
+              if ((Number(s[1]) || 1) >= 2) return;
+              sessionStorage.setItem('vekt:staleReload', first + ':2');
+              wait = 5000;
+            } else sessionStorage.setItem('vekt:staleReload', now + ':1');
           } catch (x) {
             return;
           }
-          location.reload();
+          setTimeout(function () {
+            location.reload();
+          }, wait);
         },
         true,
       );

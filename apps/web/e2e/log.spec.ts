@@ -442,6 +442,57 @@ test('no location on the tick moment: the XP still shows, and the note says how 
   await expect(page.locator('[data-tick-moment]').locator('[data-tick-note]')).toHaveText('Walls need a same-day check-in');
 });
 
+test('+ Try with no signal waits on the phone, keeps its count through a reload, and saves once back online', async ({ page }, testInfo) => {
+  await mockApi(page);
+  // A server that counts tries; dropped while offline, as the /api/log mock does.
+  const tries = new Map<string, number>();
+  const posts: { climbId: string; delta: number; at?: number }[] = [];
+  let offline = true;
+  await page.route('**/api/climbs/*/tries', (r) => {
+    if (offline) return r.abort('internetdisconnected');
+    const climbId = r.request().url().split('/').at(-2)!;
+    const body = r.request().postDataJSON() as { delta: number; at?: number };
+    posts.push({ climbId, ...body });
+    tries.set(climbId, Math.max(0, (tries.get(climbId) ?? 0) + body.delta));
+    return json(r, { tries: tries.get(climbId) });
+  });
+  await page.route('**/api/me/climbs?*', (r) =>
+    json(r, { climbs: Object.fromEntries([...tries].map(([id, n]) => [id, { tries: n, project: false }])) }),
+  );
+  const openArch = async () => {
+    await loadedIn(page);
+    const wall = gym.walls.find((w) => w.name === 'Arch')!;
+    await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: wall.name });
+    await sheet.locator('[data-climb-row]').first().click();
+    return sheet;
+  };
+  await page.goto('/');
+  let sheet = await openArch();
+  const tapped = Date.now();
+  await sheet.locator('[data-try]').click();
+  await sheet.locator('[data-try]').click();
+  await expect(sheet.locator('[data-tries]')).toHaveText('2 tries');
+  expect(posts).toHaveLength(0);
+
+  await page.reload();
+  sheet = await openArch();
+  await expect(sheet.locator('[data-tries]')).toHaveText('2 tries');
+
+  offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts.map((p) => p.delta)).toEqual([1, 1]);
+  for (const p of posts) expect(p.at).toBeGreaterThanOrEqual(tapped);
+  await expect(sheet.locator('[data-tries]')).toHaveText('2 tries');
+  await page.reload();
+  sheet = await openArch();
+  await expect(sheet.locator('[data-tries]')).toHaveText('2 tries');
+  expect(posts).toHaveLength(2);
+  await page.screenshot({ path: testInfo.outputPath('offline-tries-saved.png') });
+});
+
 test('marks made signed out come back on their wall after signing in', async ({ page }) => {
   const { net } = await mockApi(page);
   net.signedOut = true;
