@@ -123,7 +123,7 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
             pads={wall.data.pads}
             parts={wall.data.parts}
             angle={openingAngle(slug)}
-            selectedId={made.id}
+            focusClimbId={made.id}
             climbs={[...others, dotOf(made, pin)]}
             onPick={setPin}
           />

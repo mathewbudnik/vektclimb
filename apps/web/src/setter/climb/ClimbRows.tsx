@@ -235,7 +235,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
               pads={wall.pads}
               parts={wall.parts}
               angle={wall.angle}
-              selectedId={climbId}
+              focusClimbId={climbId}
               climbs={[...others, { id: climbId, pin: v.pin, hex: color?.hex ?? '#888888', hex2: color?.hex2 ?? null, label: gradeLabel(v.grade, kind) }]}
               onPick={readOnly ? undefined : (pt) => set('pin', pt)}
             />
