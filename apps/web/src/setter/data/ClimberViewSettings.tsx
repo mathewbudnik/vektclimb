@@ -1,0 +1,104 @@
+// /setter/$gym/climber-view (admins): what climbers see. Hide grades on a new set for its first days (or always), and
+// hide setter names. Setter names are not shown to climbers anywhere yet; the switch keeps them off printed tags and any
+// climber screen that shows them later.
+import { useParams } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { HIDE_GRADES_ALWAYS, type ClimberView } from '@vekt/shared';
+import { useSetterGym } from '../api';
+import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
+import { chipTall, input } from '../fields';
+import { Note, SetterShell, primary } from '../SetterShell';
+
+type Mode = 'off' | 'days' | 'always';
+const modeOf = (days: number): Mode => (days === HIDE_GRADES_ALWAYS ? 'always' : days > 0 ? 'days' : 'off');
+
+/** The sentence under the setting, saying what climbers will see. */
+export function hideGradesLine(days: number): string {
+  if (days === HIDE_GRADES_ALWAYS) return 'Climbers never see grades on the map. Every climb shows V?.';
+  if (days <= 0) return 'Climbers see every grade as soon as a set is up.';
+  return `A new set shows V? on the climber map for its first ${days === 1 ? 'day' : `${days} days`}, then its grades from day ${days + 1}.`;
+}
+
+function Form({ slug, start }: { slug: string; start: ClimberView }) {
+  const qc = useQueryClient();
+  const [mode, setMode] = useState<Mode>(modeOf(start.hideGradesDays));
+  const [days, setDays] = useState(start.hideGradesDays > 0 ? start.hideGradesDays : 7);
+  const [hideSetters, setHideSetters] = useState(start.hideSetters);
+  const [saved, setSaved] = useState(start);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const next: ClimberView = { hideGradesDays: mode === 'always' ? HIDE_GRADES_ALWAYS : mode === 'days' ? days : 0, hideSetters };
+  const validDays = mode !== 'days' || (Number.isInteger(days) && days >= 1 && days <= 60);
+  const dirty = JSON.stringify(next) !== JSON.stringify(saved);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await saveClimberView(slug, next);
+      qc.setQueryData(DATA_KEYS.view(slug), r);
+      setSaved(r.view);
+      setNote({ ok: true, text: 'Saved. The climber map follows within a minute.' });
+    } catch {
+      setNote({ ok: false, text: 'That didn’t save. Try again.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-6 px-4 py-5 lg:max-w-xl lg:px-8">
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-[17px] font-semibold">Grades on new sets</legend>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Hide grades">
+          <button type="button" className={chipTall} aria-pressed={mode === 'off'} onClick={() => setMode('off')}>Show</button>
+          <button type="button" className={chipTall} aria-pressed={mode === 'days'} onClick={() => setMode('days')}>Hide for a few days</button>
+          <button type="button" className={chipTall} aria-pressed={mode === 'always'} onClick={() => setMode('always')}>Always hide</button>
+        </div>
+        {mode === 'days' && (
+          <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-[12rem]">
+            Days
+            <input type="number" inputMode="numeric" min={1} max={60} className={input} value={Number.isNaN(days) ? '' : days} onChange={(e) => setDays(e.target.valueAsNumber)} />
+          </label>
+        )}
+        <p className="text-[15px] text-fg-muted">{validDays ? hideGradesLine(next.hideGradesDays) : 'Pick 1 to 60 days.'}</p>
+        <p className="text-[14px] text-fg-muted">Setters still see every grade. Points for a send still follow the set grade.</p>
+      </fieldset>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-[17px] font-semibold">Setter names</legend>
+        <label className="flex min-h-11 items-center gap-3 text-[15px]">
+          <input type="checkbox" className="size-5 accent-[var(--color-fg)]" checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
+          Hide setter names from climbers
+        </label>
+        <p className="text-[14px] text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
+      </fieldset>
+      <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !validDays}>
+        Save
+      </button>
+      {note && (
+        <p className={`text-[15px] ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>
+          {note.text}
+        </p>
+      )}
+    </form>
+  );
+}
+
+export function ClimberViewSettings() {
+  const { gym: slug } = useParams({ strict: false }) as { gym: string };
+  const gym = useSetterGym(slug);
+  const view = useClimberView(slug);
+  const title = 'What climbers see';
+  if (gym.isPending || view.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
+  if (gym.data.role !== 'admin') return <SetterShell gym={shell} title={title}><Note>Only admins can change what climbers see.</Note></SetterShell>;
+  if (!view.data) return <SetterShell gym={shell} title={title}><Note>The settings didn’t load. Reload and try again.</Note></SetterShell>;
+  return (
+    <SetterShell gym={shell} title={title}>
+      <Form slug={slug} start={view.data.view} />
+    </SetterShell>
+  );
+}

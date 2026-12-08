@@ -18,6 +18,9 @@ const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 
 const WallsAdminScreen = lazyRouteComponent(() => import('./admin/WallsAdminScreen'), 'WallsAdminScreen');
 const NewWallScreen = lazyRouteComponent(() => import('./admin/NewWallScreen'), 'NewWallScreen');
 const GymSettingsScreen = lazyRouteComponent(() => import('./admin/GymSettingsScreen'), 'GymSettingsScreen');
+const CardsScreen = lazyRouteComponent(() => import('./data/CardsScreen'), 'CardsScreen');
+const ExportScreen = lazyRouteComponent(() => import('./data/ExportScreen'), 'ExportScreen');
+const ClimberViewSettings = lazyRouteComponent(() => import('./data/ClimberViewSettings'), 'ClimberViewSettings');
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -71,13 +74,25 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     getParentRoute: () => root,
     path: '/setter/$gym/reports',
     component: ReportsScreen,
-    // `from` and `to` keep the Setters tab's range when switching tabs.
-    validateSearch: (search: Record<string, unknown>): { tab?: 'setters' | 'spread' | 'climbs'; from?: string; to?: string } => ({
-      ...(search.tab === 'setters' || search.tab === 'spread' || search.tab === 'climbs' ? { tab: search.tab } : {}),
+    // `from` and `to` keep the Setters tab's range when switching tabs. Any tab name passes here; ReportsScreen's TABS
+    // decides which exist (an unknown one shows Setters), so adding a tab is one entry there.
+    validateSearch: (search: Record<string, unknown>): { tab?: string; from?: string; to?: string } => ({
+      ...(typeof search.tab === 'string' && /^[a-z]{1,20}$/.test(search.tab) ? { tab: search.tab } : {}),
       ...(isDay(search.from) && isDay(search.to) ? { from: search.from, to: search.to } : {}),
     }),
   }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls', component: WallsAdminScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls/new', component: NewWallScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/settings', component: GymSettingsScreen }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/cards',
+    component: CardsScreen,
+    validateSearch: (search: Record<string, unknown>): { wall?: string; set?: 'current' | 'pending' } => ({
+      ...(typeof search.wall === 'string' && search.wall ? { wall: search.wall } : {}),
+      ...(search.set === 'current' || search.set === 'pending' ? { set: search.set } : {}),
+    }),
+  }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/export', component: ExportScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/climber-view', component: ClimberViewSettings }),
 ];
