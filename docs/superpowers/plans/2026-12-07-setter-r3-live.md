@@ -55,3 +55,30 @@ All at 390 x 844 dark unless named. Screenshots in `docs/screenshots/setter-r3/l
 How "no connection" was made: the pane has no network switch, and with the worker stopped Vite's proxy answers 502 (a server error, not a lost connection). So `navigator.onLine` was overridden and the `offline`/`online` events fired, and `fetch` to `/api/` rejected with `TypeError` while "offline", which is what a phone with no signal gets.
 
 Not checked: a status change on a wall row going through the queue (same path as Done, unit-tested), the filter on a rope anchor board, dark at desktop width, a real push arriving (the pane blocks notifications; the worker side is covered by tests), push on an iPhone and the native APNs token (needs a device), IndexedDB surviving a reload while offline.
+
+## Against Plastic and the crew's day (owner asked, 2026-12-07)
+
+Checked against the Plastic audit (`docs/superpowers/specs/2026-12-06-plastic-audit.md`, only in commit cccc5d63, never merged to main), the setter audit (`2026-12-07-setter-audit.md`) and the owner's notes on the crew's day and turnover.
+
+Plastic itself is untouched: no track B file reads from or writes to Plastic, and the sync is unchanged.
+
+| Plastic does it, or the crew needs it | What track B does | Verdict |
+|---|---|---|
+| Live updates while several setters edit a wall (Plastic's `onClimbAdded/Updated/Deleted`) | Board poll every 4 s carries the bell's count; the climb editor re-reads every 10 s and offers Load theirs / Keep editing | Kept, by polling |
+| Plastic lets two setters overwrite each other (complaint 2) | Offline saves are never forced; a refused one waits as "Couldn't send"; the board never refreshes a climb under an open sheet, so a mid-sheet change is still refused | Better than Plastic |
+| Status saves on its own ("Status Saved") | Status changes and Done are kept on the phone with no signal and sent in order | Kept, works offline |
+| Assignments: head setter hands out, or leaves a blank slate | Assigning a stretch tells the setter; self-claiming tells nobody | Kept |
+| "Hide Completed" on a wall | Wall list has Hide finished; the board filters by setter and colour, not by finished | Gap, small: a "Not done yet" board filter would match Plastic |
+| Invite-only roles per gym | Notices go only to active staff of that gym; a removed setter gets nothing | Kept |
+| Pending set, then publish | Plan changed, wall dropped, date moved, publish held up, wall live: each tells the setters on it | Added; Plastic tells setters nothing |
+| Climbers told about new sets (Kaya) | Unchanged; setter notices are setters only | Kept |
+| Browser only, no push, no offline (Plastic's phone weakness) | Bell, web push, iPhone steps, native token, offline queue | Added |
+| Crew: people walk to the hold room without saying what they took | A neighbour or hand warning reaches the other setter as a notice and push | Added |
+| Crew: red/green warnings for colour-blind climbers, both setters told | The other setter is told in words ("Your green V3 is next to Jo's red V4"); the picker was warned in the pool sheet before the pick | Kept |
+| Crew: finish at the wall fast | Own chip, spot, Done: three taps, with move and release in the same sheet | Added (audit Should) |
+| Days off on the schedule | Claiming on a day you're off asks first | Added (audit Should) |
+| Plastic sends every climb edit live | A head setter editing a climb someone holds (allowed, `climbs.ts`) tells nobody; the holder sees it only by opening it | Gap: one notice in `climbs.ts`, outside track B's files |
+
+Words: notices say "stretch", matching the board; the crew says "zone", and Plastic's "Zone 21" is a whole wall. Left as the app has it; the owner's call.
+Setter names appear in notices ("Jo gave you a task"). The crew's wish to drop setter names is about climber-facing tags; notices are setters only.
+On a gym still fed by Plastic the bell shows but nothing writes notices there.
