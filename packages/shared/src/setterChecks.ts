@@ -24,9 +24,13 @@ export type CheckSlot = {
   colorId: string | null; grade: number | null; tags: string[];
   staffId: string | null;                             // holder; null in the pool or for a live climb
   stretch: number | null; pos: number | null;        // null in the pool
-  live: boolean;                                     // a climb already up on a wall not being reset: counts for `duplicate` only
+  live: boolean;                                     // a climb already up on a wall not being reset: counts for the duplicate checks only
 };
-export type WarningKind = 'duplicate' | 'same-colour-neighbour' | 'family-neighbour' | 'clash-neighbour' | 'hand-repeat' | 'hand-bunched' | 'bad-remainder' | 'style-cluster';
+export type WarningKind = 'duplicate' | 'same-colour-neighbour' | 'family-neighbour' | 'clash-neighbour' | 'hand-repeat' | 'hand-bunched' | 'bad-remainder' | 'grade-neighbour' | 'duplicate-far' | 'style-cluster';
+/** Same colour and grade fewer than this many places apart along a structure is a `duplicate`; further apart it is only a `duplicate-far` note (owner 2026-12-07: "15 boulders apart... it's probably fine"). */
+export const DUPLICATE_NEAR = 15;
+/** Notes, not warnings: shown where they apply but left out of the board's count. */
+export const MILD_KINDS: readonly WarningKind[] = ['duplicate-far', 'grade-neighbour', 'style-cluster'];
 export type Warning = { kind: WarningKind; slotIds: string[]; staffIds: string[]; text: string };
 export const CHECK_LIMITS = { clusterSize: 3, remainderMinSlots: 2 } as const;
 export type CheckInput = {
@@ -38,7 +42,8 @@ export type CheckInput = {
   blends?: string[][]; // colour ids that run together on a rope (red, pink, orange): any two of one group warn on rope walls
 };
 
-const KIND_ORDER: WarningKind[] = ['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'style-cluster'];
+// The mild kinds come last, so a note never outranks a colour warning on the same slot.
+const KIND_ORDER: WarningKind[] = ['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'grade-neighbour', 'duplicate-far', 'style-cluster'];
 const COUNT_WORDS: Record<number, string> = { 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five' };
 
 type Placed = CheckSlot & { stretch: number; pos: number };
@@ -80,14 +85,48 @@ export function checkDay(input: CheckInput): Warning[] {
   const clashSet = new Set(clashes.flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
   const out: Warning[] = [];
 
-  // duplicate: one structure, same colour and grade; live climbs count
+  // Where each boulder slot sits along its structure, counted in places: walls in `wallOrder`, each as long as the climbs it
+  // holds. A placed slot is one place; a pool slot or a live climb could be anywhere on its wall, so it spans the whole wall.
+  const span = new Map<string, [number, number]>();
+  for (const walls of groupBy(groupBy(slots.filter((s) => !isRope(s)), (s) => s.wallId), (w) => w[0]!.structure)) {
+    let offset = 0;
+    for (const wall of [...walls].sort((a, b) => a[0]!.wallOrder - b[0]!.wallOrder || (a[0]!.wallId < b[0]!.wallId ? -1 : 1))) {
+      const size = stretchSize[wall[0]!.wallId] ?? 0;
+      const placeOf = (s: CheckSlot) => (isPlaced(s) ? s.stretch * size + s.pos : null);
+      const length = Math.max(wall.length, ...wall.map((s) => (placeOf(s) ?? -1) + 1));
+      for (const s of wall) {
+        const place = placeOf(s);
+        span.set(s.id, place === null ? [offset, offset + length - 1] : [offset + place, offset + place]);
+      }
+      offset += length;
+    }
+  }
+  const near = (a: CheckSlot, b: CheckSlot) => {
+    const [x, y] = [span.get(a.id), span.get(b.id)];
+    return !x || !y || Math.max(x[0] - y[1], y[0] - x[1], 0) < DUPLICATE_NEAR;
+  };
+
+  // duplicate: one structure, same colour and grade, fewer than DUPLICATE_NEAR places apart; live climbs count. The same pair
+  // further apart on the structure (its other face included) is the quieter duplicate-far.
   // On a rope wall a duplicate is the same colour and grade on that wall.
   for (const group of groupBy(slots, (s) => (s.colorId && s.grade !== null ? `${isRope(s) ? `rope|${s.wallId}` : s.structure}|${s.colorId}|${s.grade}` : null))) {
     if (group.length < 2 || group.every((s) => s.live)) continue; // live climbs are already up; only a planned one makes a duplicate
-    const first = group[0]!;
-    const walls = distinct(group.map((s) => s.wallName));
-    const where = walls.length === 1 ? walls[0]! : `${first.structure} (${joinAnd(walls)})`;
-    out.push(make('duplicate', group, `${countWord(group.length)} ${colorName(first)} ${plural(first)} on ${where}`));
+    const where = (members: CheckSlot[]) => {
+      const walls = distinct(members.map((s) => s.wallName));
+      return walls.length === 1 ? walls[0]! : `${members[0]!.structure} (${joinAnd(walls)})`;
+    };
+    const count = (members: CheckSlot[]) => `${countWord(members.length)} ${colorName(members[0]!)} ${plural(members[0]!)}`;
+    // clusters: slots joined by a chain of near pairs
+    const clusters: CheckSlot[][] = [];
+    for (const s of group) {
+      const joined = clusters.filter((c) => c.some((t) => near(s, t)));
+      const rest = clusters.filter((c) => !joined.includes(c));
+      clusters.splice(0, clusters.length, ...rest, [...joined.flat(), s]);
+    }
+    for (const cluster of clusters) {
+      if (cluster.length > 1 && !cluster.every((s) => s.live)) out.push(make('duplicate', cluster, `${count(cluster)} on ${where(cluster)}`));
+    }
+    if (clusters.length > 1) out.push(make('duplicate-far', group, `${count(group)} far apart on ${where(group)}`));
   }
 
   // neighbours: left to right inside a wall, then wall to wall inside a structure
@@ -119,6 +158,13 @@ export function checkDay(input: CheckInput): Warning[] {
     if (a.colorId && b.colorId && clashSet.has(`${a.colorId}|${b.colorId}`)) { out.push(make('clash-neighbour', [a, b], next('hard to tell apart'))); continue; }
     const [fa, fb] = [familyOf(a), familyOf(b)];
     if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next(`both ${fa} colours`)));
+  }
+  // grade-neighbour: the same grade next door in someone else's stretch. Inside one stretch it is already a hand-repeat, and
+  // with the same colour a duplicate. Rope walls keep round 3's rules.
+  for (const [a, b] of pairs) {
+    if (isRope(a) || a.grade === null || a.grade !== b.grade || a.colorId === b.colorId) continue;
+    if (a.wallId === b.wallId && a.stretch === b.stretch) continue;
+    out.push(make('grade-neighbour', [a, b], `${climbName(a)} is next to ${climbName(b, false)}: same grade`));
   }
 
   // ropes: routes on one anchor hang side by side and are the closest neighbours there are (owner 2026-12-07: "each anchor

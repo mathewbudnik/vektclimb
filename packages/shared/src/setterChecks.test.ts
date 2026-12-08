@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { structureOf } from './wallNames';
-import { CHECK_LIMITS, checkDay, familyOfName, newWarnings, type CheckColor, type CheckInput, type CheckSlot, type WarningKind } from './setterChecks';
+import { anchorLayout } from './setterRopes';
+import { CHECK_LIMITS, DUPLICATE_NEAR, MILD_KINDS, checkDay, familyOfName, newWarnings, type CheckColor, type CheckInput, type CheckSlot, type WarningKind } from './setterChecks';
 
 const COLORS: CheckColor[] = [
   { id: 'orange', name: 'Orange', family: 'warm' },
@@ -74,6 +75,99 @@ describe('duplicate', () => {
   it('ignores a missing grade or colour (Review Focus 5)', () => {
     expect(only('duplicate', [slot({ grade: null, pos: 0 }), slot({ grade: null, pos: 2 })])).toEqual([]);
     expect(only('duplicate', [slot({ colorId: null, pos: 0 }), slot({ colorId: null, pos: 2 })])).toEqual([]);
+  });
+});
+
+/** A slot at place `i` along its wall (stretches of 4). */
+const at = (i: number, o: Partial<CheckSlot> = {}) => slot({ stretch: Math.floor(i / 4), pos: i % 4, ...o });
+/** `count` pool slots that raise nothing themselves: they only give a wall its length. */
+const fill = (wallId: string, count: number) => Array.from({ length: count }, () => slot({ wallId, colorId: 'black', grade: null, staffId: null, stretch: null, pos: null }));
+const liveOn = (wallId: string, o: Partial<CheckSlot> = {}) => slot({ wallId, live: true, stretch: null, pos: null, staffId: null, ...o });
+
+describe('duplicate by distance (round 4)', () => {
+  it('the limit is 15 places', () => expect(DUPLICATE_NEAR).toBe(15));
+  it('same pair 14 places apart warns', () => {
+    const a = at(0), b = at(14);
+    expect(only('duplicate', [a, b]).map((w) => w.slotIds)).toEqual([[a.id, b.id]]);
+    expect(only('duplicate-far', [a, b])).toEqual([]);
+  });
+  it('same pair 15 places apart is a far note', () => {
+    const a = at(0), b = at(15);
+    expect(only('duplicate', [a, b])).toEqual([]);
+    expect(only('duplicate-far', [a, b])).toMatchObject([{ slotIds: [a.id, b.id], staffIds: ['a'], text: 'Two orange V5s far apart on Comp Wall 13' }]);
+  });
+  it('counts distance across the walls of one structure', () => {
+    // Comp Wall 13 holds 12 climbs: its last place and the 3rd place of Comp Wall 14 are 3 apart
+    const end = at(11), near = at(2, { wallId: 'w14' });
+    expect(only('duplicate', [end, ...fill('w13', 11), near])).toMatchObject([{ slotIds: [end.id, near.id], text: 'Two orange V5s on Comp Wall (Comp Wall 13 and Comp Wall 14)' }]);
+    // its first place and the 4th place of Comp Wall 14 are 15 apart
+    const start = at(0), far = at(3, { wallId: 'w14' });
+    const slots = [start, ...fill('w13', 11), far];
+    expect(only('duplicate', slots)).toEqual([]);
+    expect(only('duplicate-far', slots).map((w) => w.text)).toEqual(['Two orange V5s far apart on Comp Wall (Comp Wall 13 and Comp Wall 14)']);
+  });
+  it('a wall of another structure between them in the list adds no distance', () => {
+    expect(only('duplicate', [at(0), ...fill('g19', 30), at(0, { wallId: 'w14' })])).toHaveLength(1);
+  });
+  it("live climbs count in their wall's order", () => {
+    // a live wall takes its place in the structure; where on it a live climb sits is not known, so it counts as anywhere on that wall
+    const mine = at(0);
+    expect(only('duplicate', [mine, ...fill('w13', 11), liveOn('w14')])).toHaveLength(1);
+    const beyond = [mine, ...fill('w13', 11), ...Array.from({ length: 5 }, () => liveOn('w14', { colorId: 'blue', grade: 1 })), liveOn('w15')];
+    expect(only('duplicate', beyond)).toEqual([]);
+    expect(only('duplicate-far', beyond)).toHaveLength(1);
+  });
+  it('a chain of near pairs is one warning, even when its ends are far apart', () => {
+    const [a, b, c] = [at(0), at(10), at(20)];
+    expect(only('duplicate', [a, b, c]).map((w) => w.text)).toEqual(['Three orange V5s on Comp Wall 13']);
+    expect(only('duplicate-far', [a, b, c])).toEqual([]);
+  });
+  it('two close together and one far away: the near pair warns and one note names all three', () => {
+    const [a, b, c] = [at(0), at(2), at(20)];
+    expect(only('duplicate', [a, b, c]).map((w) => w.slotIds)).toEqual([[a.id, b.id]]);
+    expect(only('duplicate-far', [a, b, c]).map((w) => w.slotIds)).toEqual([[a.id, b.id, c.id]]);
+  });
+  it('a pool slot has no place yet: it counts as anywhere on its wall', () => {
+    const pool = (wallId: string) => slot({ wallId, staffId: null, stretch: null, pos: null });
+    expect(only('duplicate', [at(0), pool('w13')])).toHaveLength(1);
+    const far = [at(0), ...fill('w13', 15), pool('w14')];
+    expect(only('duplicate', far)).toEqual([]);
+    expect(only('duplicate-far', far)).toHaveLength(1);
+  });
+  it('live climbs far from every planned one still raise the note, never the warning', () => {
+    const slots = [at(0), ...fill('w13', 15), liveOn('w14'), liveOn('w14')];
+    expect(only('duplicate', slots)).toEqual([]);
+    expect(only('duplicate-far', slots).map((w) => w.text)).toEqual(['Three orange V5s far apart on Comp Wall (Comp Wall 13 and Comp Wall 14)']);
+  });
+});
+
+describe('grade-neighbour (round 4)', () => {
+  const pair = (a: Partial<CheckSlot>, b: Partial<CheckSlot>, extra: Partial<CheckInput> = {}) =>
+    only('grade-neighbour', [slot({ colorId: 'red', staffId: 'a', ...a }), slot({ colorId: 'green', staffId: 'b', ...b })], { me: 'a', ...extra });
+  it('same grade next door across a stretch boundary', () => {
+    expect(pair({ stretch: 0, pos: 3 }, { stretch: 1, pos: 0 })).toMatchObject([{ staffIds: ['a', 'b'], text: "Your red V5 is next to Jared's green V5: same grade" }]);
+    expect(pair({ stretch: 0, pos: 2 }, { stretch: 1, pos: 0 })).toEqual([]);
+    expect(pair({ stretch: 0, pos: 3 }, { stretch: 1, pos: 0, grade: 6 })).toEqual([]);
+  });
+  it('across two walls of one structure', () => {
+    expect(pair({ wallId: 'w13', stretch: 0, pos: 3 }, { wallId: 'w14', stretch: 0, pos: 0 })).toHaveLength(1);
+    expect(pair({ wallId: 'w13', stretch: 0, pos: 3 }, { wallId: 'g19', stretch: 0, pos: 0 })).toEqual([]);
+  });
+  it("not on a rope wall's same anchor", () => {
+    const rope = { kinds: { w13: 'rope' as const }, stretchSize: { w13: 2 } };
+    // places 1 and 2 share anchor 2 of a 1, 2, 1, 2… wall
+    expect(pair({ stretch: 0, pos: 1 }, { stretch: 1, pos: 0 }, { ...rope, layouts: { w13: anchorLayout(1, 8, null)! } })).toEqual([]);
+    expect(pair({ stretch: 0, pos: 1 }, { stretch: 1, pos: 0 }, rope)).toEqual([]); // a rope wall with no anchors set is left alone too
+  });
+  it('not inside one stretch (that is a hand repeat), not without a grade, not for the same colour (that is a duplicate)', () => {
+    expect(pair({ pos: 0 }, { pos: 1 })).toEqual([]);
+    expect(pair({ stretch: 0, pos: 3, grade: null }, { stretch: 1, pos: 0, grade: null })).toEqual([]);
+    expect(pair({ stretch: 0, pos: 3 }, { stretch: 1, pos: 0, colorId: 'red' })).toEqual([]);
+  });
+  it('is mild and never outranks a colour warning', () => {
+    expect(MILD_KINDS).toEqual(['duplicate-far', 'grade-neighbour', 'style-cluster']);
+    const a = slot({ colorId: 'red', grade: 5, stretch: 0, pos: 3 }), b = slot({ colorId: 'orange', grade: 5, stretch: 1, pos: 0, staffId: 'b' });
+    expect(kinds([a, b, at(30)])).toEqual(['family-neighbour', 'grade-neighbour', 'duplicate-far']);
   });
 });
 
