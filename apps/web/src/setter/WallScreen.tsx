@@ -87,7 +87,7 @@ export function WallScreen() {
   const wallKind = useWallKind(slug, wallId);
   const wall = useSetterWall(wallId, set, { poll: entry === null && !tagging && !selecting && !bulk.open && !editingSet && statusFor === null });
 
-  const back = { to: `/setter/${slug}`, label: 'Home' };
+  const back = { to: `/setter/${slug}`, label: 'Map' };
   if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
   if (gym.isError || wall.isError || !gym.data || !wall.data) return <SetterShell title="Wall" back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
 

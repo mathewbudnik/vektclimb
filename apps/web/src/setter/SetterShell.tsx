@@ -1,11 +1,12 @@
-// The setter app's frame, laid out like Plastic: a sidebar of sections on a laptop; on a phone the sidebar opens
-// from the menu button in the top bar.
+// The setter app's frame, laid out like Plastic: five sections, then the gym's walls by name, in a sidebar on a laptop;
+// on a phone the sidebar opens from the menu button in the top bar and scrolls.
 import { Link, Navigate, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { signOut } from '../session';
-import { useSetterDue, useSetterMe } from './api';
+import { useSetterGym, useSetterMe } from './api';
+import { kindOf, useSetterRopes } from './apiRopes';
 import { Bell } from './live/Bell';
 import { OfflineBar } from './live/OfflineBar';
 
@@ -35,14 +36,36 @@ function NavLink({ to, children, onClick }: { to: string; children: ReactNode; o
   );
 }
 
-/** Today's board, today being the gym's day (the viewer's own day until the gym's is known). */
-function TodayLink({ slug, onPick }: { slug: string; onPick?: () => void }) {
-  const due = useSetterDue(slug);
-  const today = due.data?.today ?? new Date().toLocaleDateString('en-CA');
+/** The gym's walls, as Plastic lists them under its sections: boulder walls, then rope walls. */
+function WallLinks({ slug, onPick }: { slug: string; onPick?: () => void }) {
+  const gym = useSetterGym(slug);
+  const ropes = useSetterRopes(slug);
+  const walls = gym.data?.walls ?? [];
+  if (walls.length === 0) return null;
+  const groups: [string, typeof walls][] = [
+    ['Walls (Bouldering)', walls.filter((w) => kindOf(ropes.data, w.id) === 'boulder')],
+    ['Walls (Routes)', walls.filter((w) => kindOf(ropes.data, w.id) === 'rope')],
+  ];
   return (
-    <NavLink to={`/setter/${slug}/day/${today}`} onClick={onPick}>
-      Today’s board
-    </NavLink>
+    <>
+      {groups
+        .filter(([, list]) => list.length > 0)
+        .map(([label, list]) => (
+          <div key={label} className="mt-4 flex flex-col">
+            <p className="px-3 pb-1 text-[13px] font-semibold text-fg-muted">{label}</p>
+            {list.map((w) => (
+              <Link
+                key={w.id}
+                to={`/setter/${slug}/wall/${w.id}`}
+                onClick={onPick}
+                className="flex min-h-10 items-center rounded-lg px-3 text-[15px] text-fg-muted hover:bg-tile data-[status=active]:bg-tile data-[status=active]:text-fg"
+              >
+                {w.name}
+              </Link>
+            ))}
+          </div>
+        ))}
+    </>
   );
 }
 
@@ -56,29 +79,21 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
     void navigate({ to: '/setter' });
   };
   return (
-    <nav className="flex h-full flex-col gap-1 p-3" aria-label="Setter sections">
+    <nav className="flex h-full flex-col overflow-y-auto overscroll-contain p-3" aria-label="Setter sections">
       <div className="px-3 pb-3 pt-1">
         <p className="text-[13px] font-semibold text-fg-muted">VEKT setter</p>
         {gym && <p className="mt-1 text-[17px] font-semibold">{gym.name}</p>}
       </div>
       {gym && (
         <>
-          <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>Home</NavLink>
-          <TodayLink slug={gym.slug} onPick={onPick} />
-          <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Plan a day</NavLink>
-          <NavLink to={`/setter/${gym.slug}/tasks`} onClick={onPick}>Tasks</NavLink>
-          <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>
-          <NavLink to={`/setter/${gym.slug}/reports`} onClick={onPick}>Reports</NavLink>
-          <NavLink to={`/setter/${gym.slug}/cards`} onClick={onPick}>Cards</NavLink>
-          <NavLink to={`/setter/${gym.slug}/export`} onClick={onPick}>Export</NavLink>
-          <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
-          <p className="mt-4 px-3 pb-1 text-[13px] font-semibold text-fg-muted">Settings</p>
-          {gym.role === 'admin' && <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Users</NavLink>}
-          {gym.role === 'admin' && <NavLink to={`/setter/${gym.slug}/walls`} onClick={onPick}>Walls</NavLink>}
-          {gym.role === 'admin' && <NavLink to={`/setter/${gym.slug}/settings`} onClick={onPick}>Gym settings</NavLink>}
-          {gym.role === 'admin' && <NavLink to={`/setter/${gym.slug}/climber-view`} onClick={onPick}>What climbers see</NavLink>}
-          <NavLink to={`/setter/${gym.slug}/colors`} onClick={onPick}>Colours</NavLink>
-          <NavLink to={`/setter/${gym.slug}/targets`} onClick={onPick}>Targets</NavLink>
+          <div className="flex flex-col gap-1">
+            <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>Map</NavLink>
+            <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
+            <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>
+            <NavLink to={`/setter/${gym.slug}/reports`} onClick={onPick}>Reports</NavLink>
+            <NavLink to={`/setter/${gym.slug}/manage`} onClick={onPick}>Settings</NavLink>
+          </div>
+          <WallLinks slug={gym.slug} onPick={onPick} />
         </>
       )}
       <div className="mt-auto flex flex-col gap-1 border-t border-hair pt-3">

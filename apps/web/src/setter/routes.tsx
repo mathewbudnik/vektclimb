@@ -21,6 +21,7 @@ const GymSettingsScreen = lazyRouteComponent(() => import('./admin/GymSettingsSc
 const CardsScreen = lazyRouteComponent(() => import('./data/CardsScreen'), 'CardsScreen');
 const ExportScreen = lazyRouteComponent(() => import('./data/ExportScreen'), 'ExportScreen');
 const ClimberViewSettings = lazyRouteComponent(() => import('./data/ClimberViewSettings'), 'ClimberViewSettings');
+const ManageScreen = lazyRouteComponent(() => import('./ManageScreen'), 'ManageScreen');
 const FixListScreen = lazyRouteComponent(() => import('./publishing/FixListScreen'), 'FixListScreen');
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -97,4 +98,5 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/export', component: ExportScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/climber-view', component: ClimberViewSettings }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/fix/$date', component: FixListScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/manage', component: ManageScreen }),
 ];
