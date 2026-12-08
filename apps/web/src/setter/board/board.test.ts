@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, Warning } from '@vekt/shared';
-import { dottedSlots, firstOpenPlace, groupWarnings, handsOf, placed, poolOf, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
+import { dottedSlots, firstOpenPlace, groupWarnings, handsOf, isNote, placed, poolOf, poolOrder, reasonLine, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
 
 type DayWall = SetterDay['walls'][number];
 
@@ -76,8 +76,8 @@ describe('handsOf', () => {
   const hands = handsOf(day([w]));
   it('lists every setter with their stretches and the grades placed, left to right', () => {
     expect(hands.map((h) => h.name)).toEqual(['Zach', 'Mat', 'Jared']);
-    expect(hands[0]!.stretches).toEqual([{ wallName: 'Comp Wall a', n: 0, grades: [2, 4, 6, 8], full: true, warned: false }]);
-    expect(hands[1]!.stretches).toEqual([{ wallName: 'Comp Wall a', n: 1, grades: [3, null], full: false, warned: false }]);
+    expect(hands[0]!.stretches).toMatchObject([{ wallName: 'Comp Wall a', n: 0, grades: [2, 4, 6, 8], full: true, warned: false }]);
+    expect(hands[1]!.stretches).toMatchObject([{ wallName: 'Comp Wall a', n: 1, grades: [3, null], full: false, warned: false }]);
     expect(hands[2]!.stretches).toEqual([]);
   });
   it('marks a hand warned when a hand warning names one of its slots', () => {
@@ -139,6 +139,56 @@ describe('wouldWarn', () => {
   });
 });
 
+describe('picking by distance (round 4)', () => {
+  // Zach holds a red V5 in the first place; the pool has another red V5 and I hold stretches 1 and 4 (places 4 and 16 on)
+  const d = day([
+    wall({
+      id: 'a',
+      stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }, { n: 4, staffId: 'me' }],
+      set: pending([held('zred5', 'r', 5, 'z', 0, 0), climb('red5', 'r', 5), climb('green5', 'g', 5), climb('black2', 'k', 2), climb('green7', 'g', 7)]),
+    }),
+  ]);
+  it('a pick near the same colour and grade says so, though the plan already had the pair', () => {
+    expect(wouldWarn(d, 'red5', 1, 2).map((x) => [x.kind, x.text])).toEqual([['duplicate', 'Two red V5s on Comp Wall a']]);
+  });
+  it('the same pick 15 or more places away raises nothing', () => {
+    expect(wouldWarn(d, 'red5', 4, 0)).toEqual([]);
+  });
+  it('a twin still in the pool has no place yet, so it does not stop a pick from fitting', () => {
+    const twins = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([climb('red5a', 'r', 5), climb('red5b', 'r', 5), climb('black2', 'k', 2)]) })]);
+    expect(wouldWarn(twins, 'red5a', 0, 0)).toEqual([]);
+    expect(poolOrder(twins, twins.walls[0]!, 0, 0)).toEqual(['red5a', 'red5b', 'black2']); // taking the black V2 would leave only V5s
+  });
+  it('a pick beside the same grade is a note, worded from the picker\'s side', () => {
+    const d2 = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }], set: pending([held('zred5', 'r', 5, 'z', 0, 3), climb('black5', 'k', 5)]) })]);
+    const got = wouldWarn(d2, 'black5', 1, 0);
+    expect(got.map((x) => x.kind)).toEqual(['grade-neighbour']);
+    expect(reasonLine(d2, got[0]!, 'black5')).toBe('Next to Zach’s V5');
+    expect(reasonLine(d2, { kind: 'hand-repeat', slotIds: ['black5'], staffIds: [], text: 'as written' }, 'black5')).toBe('as written');
+  });
+  it('orders the pool for a place: what fits first, then notes, then warnings, each easiest first', () => {
+    // place 4 is next to Zach's red V5 in place 3
+    const d3 = day([
+      wall({
+        id: 'a',
+        stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }],
+        set: pending([held('zred5', 'r', 5, 'z', 0, 3), climb('green1', 'g', 1), climb('black5', 'k', 5), climb('black2', 'k', 2), climb('black7', 'k', 7)]),
+      }),
+    ]);
+    expect(poolOrder(d3, d3.walls[0]!, 1, 0)).toEqual(['black2', 'black7', 'black5', 'green1']);
+  });
+});
+
+describe('handsOf dots (round 4)', () => {
+  it('carries each climb\'s colour for its dot, and whether a note names the stretch', () => {
+    const w = wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([held('m0', 'r', 2, 'me', 0, 0), held('m1', 'zz', null, 'me', 0, 1)]) });
+    const mine = (warnings: Warning[]) => handsOf(day([w], { warnings })).find((h) => h.staffId === 'me')!.stretches[0]!;
+    expect(mine([]).dots.map((x) => [x.grade, x.color?.name])).toEqual([[2, 'Red'], [null, undefined]]);
+    expect(mine([]).noted).toBe(false);
+    expect(mine([{ kind: 'grade-neighbour', slotIds: ['m0', 'x'], staffIds: [], text: 't' }])).toMatchObject({ noted: true, warned: false });
+  });
+});
+
 describe('groupWarnings', () => {
   const w = (kind: Warning['kind'], ...slotIds: string[]): Warning => ({ kind, slotIds, staffIds: [], text: kind });
   const all = [w('duplicate', 'a', 'b'), w('clash-neighbour', 'c', 'd'), w('style-cluster', 'e'), w('hand-repeat', 'f'), w('same-colour-neighbour', 'g', 'h'), w('family-neighbour', 'i', 'j'), w('hand-bunched', 'k'), w('bad-remainder', 'l')];
@@ -148,8 +198,21 @@ describe('groupWarnings', () => {
     expect(g.hands.map((x) => x.kind)).toEqual(['hand-repeat', 'hand-bunched']);
     expect(g.across.map((x) => x.kind)).toEqual(['duplicate', 'style-cluster', 'bad-remainder']);
   });
+  it('files the round 4 notes: same grade next door under next to each other, a far duplicate across the set', () => {
+    const g = groupWarnings([w('grade-neighbour', 'a', 'b'), w('duplicate-far', 'c', 'd')]);
+    expect(g.next.map((x) => x.kind)).toEqual(['grade-neighbour']);
+    expect(g.across.map((x) => x.kind)).toEqual(['duplicate-far']);
+  });
+  it('leaves the mild kinds out of the count', () => {
+    expect(warningCount(groupWarnings([w('grade-neighbour', 'a', 'b'), w('duplicate-far', 'c', 'd'), w('style-cluster', 'e')]))).toBe('');
+    expect(warningCount(groupWarnings([...all, w('grade-neighbour', 'm', 'n'), w('duplicate-far', 'o', 'p')]))).toBe('5 warnings · 2 across the set');
+    expect([isNote(w('grade-neighbour')), isNote(w('duplicate'))]).toEqual([true, false]);
+  });
+  it('marks the chips of a same-grade neighbour', () => {
+    expect([...dottedSlots(groupWarnings([w('grade-neighbour', 'a', 'b'), w('duplicate-far', 'c', 'd')]))].sort()).toEqual(['a', 'b']);
+  });
   it('counts only the first two groups, then the rest "across the set"', () => {
-    expect(warningCount(groupWarnings(all))).toBe('5 warnings · 3 across the set');
+    expect(warningCount(groupWarnings(all))).toBe('5 warnings · 2 across the set');
     expect(warningCount(groupWarnings([w('duplicate', 'a')]))).toBe('1 across the set');
     expect(warningCount(groupWarnings([w('hand-repeat', 'a')]))).toBe('1 warning');
     expect(warningCount(groupWarnings([]))).toBe('');

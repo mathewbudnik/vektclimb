@@ -1,6 +1,6 @@
 // The numbers behind the setting-day board: who holds what, what is left in each wall's pool, and what a pick would
 // warn about. Pure; the screens only draw it.
-import { checkDay, newWarnings, ropeCheckInput, type CheckSlot, type SetterClimb, type SetterDay, type SetterRopes, type Warning } from '@vekt/shared';
+import { checkDay, gradeLabelOf, MILD_KINDS, newWarnings, ropeCheckInput, type CheckSlot, type SetterClimb, type SetterColor, type SetterDay, type SetterRopes, type Warning } from '@vekt/shared';
 
 export type DayWall = SetterDay['walls'][number];
 
@@ -48,11 +48,15 @@ export function firstOpenPlace(w: DayWall, me: string): { stretch: number; pos: 
   return null;
 }
 
-type HandStretch = { wallName: string; n: number; grades: (number | null)[]; full: boolean; warned: boolean };
+/** `dots`: each climb's grade and colour, left to right. `noted`: a mild note (same grade next door) names one of them. */
+type HandStretch = { wallName: string; n: number; grades: (number | null)[]; dots: { grade: number | null; color: SetterColor | undefined }[]; full: boolean; warned: boolean; noted: boolean };
 export type Hand = { staffId: string; name: string; stretches: HandStretch[] };
 
 const HAND_KINDS: Warning['kind'][] = ['hand-repeat', 'hand-bunched'];
-const NEXT_KINDS: Warning['kind'][] = ['same-colour-neighbour', 'family-neighbour', 'clash-neighbour'];
+const NEXT_KINDS: Warning['kind'][] = ['same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'grade-neighbour'];
+
+/** A mild kind: shown where it applies, never counted. */
+export const isNote = (w: Pick<Warning, 'kind'>): boolean => MILD_KINDS.includes(w.kind);
 
 type WarningGroups = { next: Warning[]; hands: Warning[]; across: Warning[] };
 
@@ -65,10 +69,11 @@ export function groupWarnings(warnings: Warning[]): WarningGroups {
   };
 }
 
-/** The header's count: "{n} warnings" for neighbour and hand warnings, then "{m} across the set"; either part only when it has any, nothing when neither does. */
+/** The header's count: "{n} warnings" for neighbour and hand warnings, then "{m} across the set"; either part only when it has any, nothing when neither does. Notes (the mild kinds) are not counted. */
 export function warningCount(g: WarningGroups): string {
-  const n = g.next.length + g.hands.length;
-  return [n > 0 && `${n} ${n === 1 ? 'warning' : 'warnings'}`, g.across.length > 0 && `${g.across.length} across the set`].filter(Boolean).join(' · ');
+  const firm = (list: Warning[]) => list.filter((w) => !isNote(w)).length;
+  const [n, across] = [firm(g.next) + firm(g.hands), firm(g.across)];
+  return [n > 0 && `${n} ${n === 1 ? 'warning' : 'warnings'}`, across > 0 && `${across} across the set`].filter(Boolean).join(' · ');
 }
 
 /** Slots a chip marks with a dot: only where a slot sits is the problem (neighbours and hands). */
@@ -92,21 +97,54 @@ export function handsOf(day: SetterDay): Hand[] {
             wallName: w.name,
             n: s.n,
             grades: mine.map((c) => c.grade),
+            dots: mine.map((c) => ({ grade: c.grade, color: day.colors.find((x) => x.id === c.colorId) })),
             full: mine.length === w.stretchSize,
             warned: day.warnings.some((x) => HAND_KINDS.includes(x.kind) && x.slotIds.some((id) => ids.has(id))),
+            noted: day.warnings.some((x) => x.kind === 'grade-neighbour' && x.slotIds.some((id) => ids.has(id))),
           };
         }),
     ),
   }));
 }
 
-/** The warnings the caller would add by taking this slot into (stretch, pos), with `tag` as its style if given: the day checked with it placed, minus what it already has. */
+/**
+ * The warnings the caller would add by taking this slot into (stretch, pos), with `tag` as its style if given: the day checked
+ * with it placed, minus what it already has. A duplicate depends on where the slot lands, so one that names the slot once placed
+ * is always listed when it also names a climb whose wall is settled (placed, or live); a twin still in the pool could go
+ * anywhere. A far duplicate of a pair the board already named is not listed (placing it far away made nothing worse).
+ */
 export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos: number, tag: string | null = null, ropes?: SetterRopes): Warning[] {
   const slots = slotsOf(day);
   const slot = slots.find((s) => s.id === climbId);
   if (!slot || slot.staffId !== null) return [];
   const after = slots.map((s) => (s.id === climbId ? { ...s, staffId: day.me, stretch, pos, tags: tag ? [tag] : s.tags } : s));
-  return newWarnings(checkDay(checkInput(day, slots, ropes)), checkDay(checkInput(day, after, ropes)));
+  const [was, now] = [checkDay(checkInput(day, slots, ropes)), checkDay(checkInput(day, after, ropes))];
+  const names = (w: Warning) => w.slotIds.includes(climbId);
+  const knownPair = was.some((w) => (w.kind === 'duplicate' || w.kind === 'duplicate-far') && names(w));
+  const added = new Set(newWarnings(was, now).filter((w) => !(w.kind === 'duplicate-far' && names(w) && knownPair)));
+  const settled = new Set(slots.filter((s) => s.id !== climbId && (s.live || s.stretch !== null)).map((s) => s.id));
+  return now.filter((w) => added.has(w) || (w.kind === 'duplicate' && names(w) && w.slotIds.some((id) => settled.has(id))));
+}
+
+/** The pool's ids in the order the sheet lists them for a place: slots that fit (nothing raised) first, then those with only a note, then those that warn; each group as `poolOf` has it. */
+export function poolOrder(day: SetterDay, w: DayWall, stretch: number, pos: number, ropes?: SetterRopes): string[] {
+  const rank = (id: string) => {
+    const raised = wouldWarn(day, id, stretch, pos, null, ropes);
+    return raised.length === 0 ? 0 : raised.every(isNote) ? 1 : 2;
+  };
+  return poolOf(w)
+    .map((c, i) => ({ id: c.id, i, rank: rank(c.id) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map((x) => x.id);
+}
+
+/** A raised warning as one short line on the row of the slot being picked: a same-grade neighbour reads "Next to Jo’s V5". */
+export function reasonLine(day: SetterDay, w: Warning, climbId: string): string {
+  if (w.kind !== 'grade-neighbour') return w.text;
+  const other = day.walls.flatMap((x) => x.set?.climbs ?? []).find((c) => c.id !== climbId && w.slotIds.includes(c.id));
+  if (!other) return w.text;
+  const whose = other.claimedBy === day.me ? 'your' : `${day.names[other.claimedBy ?? ''] ?? 'someone'}’s`;
+  return `Next to ${whose} ${gradeLabelOf(other.grade, 'boulder')}`;
 }
 
 /** For each of `tags`, the style-cluster warning taking the slot with that style would add; tags that add none are left out. */

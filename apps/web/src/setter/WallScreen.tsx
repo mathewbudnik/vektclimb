@@ -18,7 +18,7 @@ import { Field, input, toDay } from './fields';
 import { gradeLabel, nClimbs } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { TagSheet } from './TagSheet';
-import { Swatch } from './Swatch';
+import { ColorBar, Swatch } from './Swatch';
 import { openingAngle } from '../map/camera';
 import { WallView3D } from './WallView3D';
 import { WallHeaderActions } from './admin/WallHeaderActions';
@@ -358,7 +358,7 @@ export function WallScreen() {
               const row = (
                 <>
                   <RowThumb slug={slug} climb={c} />
-                  <Swatch color={colors.get(c.colorId ?? '')} />
+                  <ColorBar color={colors.get(c.colorId ?? '')} />
                   <span className="text-[17px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
                   <span className="truncate text-[15px] text-fg-muted">
                     {[colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour', c.name, c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', '), c.tags.map(tagLabel).join(', ')].filter(Boolean).join(' · ')}

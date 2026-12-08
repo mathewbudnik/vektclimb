@@ -245,7 +245,7 @@ export const gradeLabelOf = (grade: number | null, kind: WallKind): string =>
   kind === 'rope' ? ropeGradeLabel(grade) : grade == null ? 'V?' : `V${grade}`;
 
 export const WarningSchema = z.object({
-  kind: z.enum(['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'style-cluster']),
+  kind: z.enum(['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'grade-neighbour', 'duplicate-far', 'style-cluster']),
   slotIds: z.array(z.string()),
   staffIds: z.array(z.string()),
   text: z.string(),

@@ -167,10 +167,18 @@ Owner's notes 1, 7, 8. "Hey, there's someone next to you that has a V5 as well."
 
 ### Tasks
 
-- [ ] **K1 Distance duplicate:** tests `same pair 14 places apart warns`, `same pair 15 places apart is a far note`, `counts distance across the walls of one structure`, `live climbs count in their wall's order`, existing duplicate tests still pass (update the ones that assumed "anywhere on the structure"). Commit.
-- [ ] **K2 Grade neighbour:** tests `same grade next door across a stretch boundary`, `across two walls of one structure`, `not on a rope wall's same anchor` (rope rules stay round 3's). Commit.
-- [ ] **K3 Pool sheet order and marks; chips and Hands show the new kinds; board total leaves mild kinds out.** Tests in `board.test.ts`. Browser check at 390 px and desktop, light and dark, with a neighbour holding the same grade and a far duplicate. Commit with screenshots.
-- [ ] **K4 Colour icons:** `GradeDot` (test: text is dark on yellow and light on purple, by contrast, not by name; two colours split), used on chips, pool rows and Hands; colour bar on wall-list rows. Compare side by side with the two reference pictures at 390 px. Commit with screenshots.
+- [x] **K1 Distance duplicate:** tests `same pair 14 places apart warns`, `same pair 15 places apart is a far note`, `counts distance across the walls of one structure`, `live climbs count in their wall's order`, existing duplicate tests still pass (update the ones that assumed "anywhere on the structure"). Commit.
+- [x] **K2 Grade neighbour:** tests `same grade next door across a stretch boundary`, `across two walls of one structure`, `not on a rope wall's same anchor` (rope rules stay round 3's). Commit.
+- [x] **K3 Pool sheet order and marks; chips and Hands show the new kinds; board total leaves mild kinds out.** Tests in `board.test.ts`. Browser check at 390 px and desktop, light and dark, with a neighbour holding the same grade and a far duplicate. Commit with screenshots.
+- [x] **K4 Colour icons:** `GradeDot` (test: text is dark on yellow and light on purple, by contrast, not by name; two colours split), used on chips, pool rows and Hands; colour bar on wall-list rows. Compare side by side with the two reference pictures at 390 px. Commit with screenshots.
+- Track K as built (2026-12-07, branch `claude/setter-r4-checks-7ff73f`), where the plan was silent:
+  - A pool slot and a live climb have no known place, so each counts as anywhere on its wall; a wall is as long as the climbs it holds. Same pairs joined by a chain of near pairs are one `duplicate`; when the pair also sits 15 or more places away, one `duplicate-far` names them all.
+  - `grade-neighbour` is skipped inside one stretch (already a hand repeat), for the same colour (already a duplicate) and on rope walls.
+  - `wouldWarn` lists a `duplicate` that names the picked slot once placed when it also names a placed or live climb (a twin still in the pool could go anywhere), and drops a `duplicate-far` for a pair the board already named.
+  - `SetterDaySchema`'s warning kinds in `packages/shared/src/setter.ts` gained the two new kinds (one line; the board could not parse them otherwise).
+  - Ink on a circle is white where white reaches 3:1 contrast, dark otherwise: dark on Silver Street's yellow, orange and pink.
+  - Left for whoever owns `BoardScreen.tsx` and `WallBoard.tsx`: a same-grade note uses the same red "!" and red list text as a warning, because chips only receive `warned: boolean`. A quieter mark needs a second prop there.
+  - Screenshots: `docs/screenshots/setter-r4/checks/`. The 390 px ones were taken with Playwright; the built-in browser pane's phone emulation widened the page once the stretch row loaded.
 
 ---
 
