@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { Bounty, ClimbScoutDTO, GymClimb, GymPayload, LogRequest, LogResponse } from '@vekt/shared';
+import type { Bounty, ClimbScoutDTO, GymClimb, GymPayload, LogRequest, LogResponse, LogTake } from '@vekt/shared';
 import { layer } from './crew.fixture';
 import { territoryState } from './areas.fixture';
 import { waitForMapReady } from './ready';
@@ -31,6 +31,8 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
     freshArch: false,
     /** Bounty rewards the /api/log answer carries, by request. */
     logBounties: null as null | ((req: LogRequest) => LogResponse['bounties']),
+    /** Walls the /api/log answer says it took from a climber. */
+    takes: null as null | LogTake[],
     /** The first /api/log answer takes only the first send; the rest are rate limited (a partly answered LOG). */
     partialFirst: false,
     /** The state answer carries a territory, so the Zones sheet exists. */
@@ -39,6 +41,8 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
     logDelayMs: 0,
     /** /api/me answers 401: nobody is signed in. */
     signedOut: false,
+    /** The /api/me/weeks answer, from the ascent ids the log has been answered with so far; null leaves the request unanswered. */
+    weeks: null as null | ((ascentIds: string[]) => unknown),
   };
   await page.route('**/api/gyms/sst', (r) => {
     if (!net.scout && !net.bounties && !net.freshArch) return r.fulfill({ contentType: 'application/json', body: fixture });
@@ -63,6 +67,10 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
       grade: { consistent: null, hardest: null },
     }),
   );
+  await page.route('**/api/me/weeks', (r) => {
+    if (!net.weeks) return r.fallback();
+    return json(r, net.weeks(posts.flatMap((p) => p.sends.map((s) => `a-${s.clientId}`))));
+  });
   await page.route('**/api/log', async (r) => {
     if (net.logDelayMs) await new Promise((done) => setTimeout(done, net.logDelayMs));
     // Routed requests skip Playwright's offline emulation, so the mock drops them itself.
@@ -87,6 +95,7 @@ async function mockApi(page: Page, layers: unknown[] | (() => unknown[]) = []) {
       rejected: limited.map((s) => ({ clientId: s.clientId, reason: 'rate_limited' as const })),
       tier: { tier: 'BASE', provisional: true },
       ...(net.logBounties ? { bounties: net.logBounties(req) } : {}),
+      ...(net.takes ? { takes: net.takes } : {}),
     };
     return json(r, res);
   });
@@ -203,6 +212,66 @@ test.describe('the tick moment is honest about the outcome', () => {
     await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20');
     await expect(moment(page).locator('[data-tick-tile="Climbs"]')).toContainText('2');
     await expect(moment(page).locator('[data-tick-note]')).toHaveCount(0);
+  });
+
+  /** This week's Monday and the days of it so far, as YYYY-MM-DD. */
+  const thisWeek = () => {
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const monday = new Date();
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const day = (n: number) => iso(new Date(monday.getTime() + n * 86_400_000));
+    return { weekStart: day(0), days: [day(0), day(1), day(2)] };
+  };
+  /** A goal of 3 with 3 sessions, the newest holding `newest`; the other two hold ascents the log did not make. */
+  const weeksBody = (newest: string[]) => {
+    const { weekStart, days } = thisWeek();
+    return {
+      goal: 3,
+      nextGoal: null,
+      streak: 2,
+      bestStreak: 2,
+      weeks: [
+        {
+          weekStart,
+          goal: 3,
+          sessions: 3,
+          met: true,
+          sessionDays: [
+            { day: days[0], gym: 'sst', ascentIds: ['old-1'] },
+            { day: days[1], gym: 'sst', ascentIds: ['old-2'] },
+            { day: days[2], gym: 'sst', ascentIds: newest },
+          ],
+          sends: 4,
+          flashes: 0,
+          hardest: null,
+        },
+      ],
+    };
+  };
+
+  test('a log that meets the goal shows one Week goal row', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.weeks = (ids) => weeksBody(ids);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(moment(page).locator('[data-tick-goal]')).toHaveCount(1, { timeout: 6000 });
+    await expect(moment(page).locator('[data-tick-goal]')).toContainText('3 of 3 sessions');
+    await expect(moment(page).locator('[data-tick-goal]')).toContainText('2-week streak');
+  });
+
+  test('a week whose newest session is not this log shows no Week goal row', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.weeks = () => weeksBody(['not-this-log']);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    // The weeks query starts once the log is answered: wait for its answer, and a frame to render it, before asserting nothing shows.
+    const weeksAnswered = page.waitForResponse('**/api/me/weeks');
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await weeksAnswered;
+    await expect(moment(page).locator('[data-tick-tile="XP"]')).toContainText('+20', { timeout: 6000 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(moment(page).locator('[data-tick-goal]')).toHaveCount(0);
   });
 
   test('an open wall: "Held · first send here" over the wall, and as status and detail in the head', async ({ page }) => {
@@ -989,5 +1058,36 @@ test.describe('bounties', () => {
     await sheet.getByRole('button', { name: 'LOG 2' }).click();
     await expect(moment(page).locator('[data-tick-note]')).toBeVisible({ timeout: 6000 });
     await expect(moment(page).locator('[data-tick-fa]')).toHaveCount(0);
+  });
+});
+
+// A send that takes a wall from a real climber opens the full-screen capture moment before the tick sheet.
+test.describe('the capture moment', () => {
+  test.use({ geolocation: SST, permissions: ['geolocation'] });
+  const arch = gym.walls.find((w) => w.name === 'Arch')!;
+  const take: LogTake = { wallId: arch.id, from: { userId: 'lena', name: 'Lena' }, mine: 330, theirs: 300, heldSince: null };
+
+  test('a take shows "You took … from Lena" and the send count; Continue leaves the tick moment', async ({ page }) => {
+    const { net } = await mockApi(page);
+    net.takes = [take];
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    const capture = page.locator('[data-capture-moment]');
+    await expect(capture).toBeVisible({ timeout: 6000 });
+    await expect(capture.getByRole('heading')).toHaveText('You took the Arch from Lena');
+    await expect(capture.locator('[data-capture-takeback]')).toHaveText('Lena needs 1 send to take it back.');
+    await capture.getByRole('button', { name: 'Continue' }).click();
+    await expect(capture).toHaveCount(0);
+    await expect(page.locator('[data-tick-moment]')).toBeVisible();
+  });
+
+  test('a log with no takes shows no capture moment', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/');
+    const sheet = await tapTwo(page);
+    await sheet.getByRole('button', { name: 'LOG 2' }).click();
+    await expect(page.locator('[data-tick-moment]')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('[data-capture-moment]')).toHaveCount(0);
   });
 });

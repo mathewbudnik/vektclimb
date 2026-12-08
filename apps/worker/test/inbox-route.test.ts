@@ -92,7 +92,7 @@ describe('inbox route', () => {
     expect(items.map((i) => [i.kind, i.title, i.detail])).toEqual([
       ['crew_send', 'Sam flashed V4 Purple on The Arch', null],
       ['new_set', 'New set on The Arch', '4 climbs to scout'],
-      ['wall_taken', 'Ana took The Arch', 'Base'],
+      ['wall_taken', 'Ana took The Arch', null],
       ['league_week', 'Week ended: you finished 3rd', 'Promoted to Silver'],
     ]);
     // A tap opens where the push would: the taken wall, the gym's map, the league; a crew send has nowhere better.

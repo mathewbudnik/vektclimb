@@ -1,14 +1,13 @@
-// Profile: the "This week" summary (three numbers over the 8-week sends line) and the session list,
-// one row per gym-day that opens its session page (sessions-feed spec, call 9), each with its private switch.
+// Profile: the session list, one row per gym-day that opens its session page (sessions-feed spec, call 9), each with its private switch.
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { gymInfo, sessionId, type LogReason, type PlayerSession, type SessionPrivacyList, type Sessions } from '@vekt/shared';
+import { gymInfo, sessionId, type LogReason, type PlayerSession, type SessionPrivacyList } from '@vekt/shared';
 import { useState } from 'react';
 import { setSessionPrivate } from '../feed/api';
 import { SESSION_PRIVACY_KEY, useSessionPrivacy } from '../feed/useFeed';
 import { Switch } from '../push/NotificationSettings';
+import { sentOnTryLine, sessionLine } from './sessionCopy';
 import { useMe } from '../session';
-import { thisWeek } from './thisWeek';
 import { useSessions } from './useSessions';
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -29,31 +28,6 @@ const dayLabel = (day: string) =>
 
 /** One card per gym-day: the same day at two gyms is two sessions. */
 export const sessionKey = (s: Pick<PlayerSession, 'gym' | 'day'>) => `${s.gym}-${s.day}`;
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-function WeeklyLine({ weeks }: { weeks: Sessions['weeks'] }) {
-  const W = 320;
-  const H = 72;
-  const top = 8;
-  const left = 8;
-  const max = Math.max(1, ...weeks.map((w) => w.sends));
-  const pts = weeks.map((w, i) => [left + (i * (W - 2 * left)) / Math.max(1, weeks.length - 1), top + (1 - w.sends / max) * (H - top - 22)] as const);
-  const label = `Sends per week, last ${weeks.length} weeks: ${weeks.map((w) => w.sends).join(', ')}`;
-  return (
-    <svg data-weekly viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-[72px] w-full max-w-[420px] text-fg-muted">
-      <line x1={0} x2={W} y1={H - 20.5} y2={H - 20.5} stroke="var(--hair)" />
-      <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--bar)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-      {pts.length > 0 && <circle cx={pts[pts.length - 1]![0]} cy={pts[pts.length - 1]![1]} r="3.5" fill="var(--bar)" />}
-      <text x={left} y={H - 4} fontSize="12" fill="currentColor" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {weeks.length - 1} weeks ago
-      </text>
-      <text x={W - left} y={H - 4} fontSize="12" fill="currentColor" textAnchor="end">
-        This week
-      </text>
-    </svg>
-  );
-}
 
 /** Keep one session out of the feed. `on: null` while the list of private sessions loads. Saves at once, puts itself back on failure. */
 function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on: boolean | null }) {
@@ -94,18 +68,17 @@ function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on
 
 function SessionCard({ s, userId, isPrivate }: { s: PlayerSession; userId: string | null; isPrivate: boolean | null }) {
   const unscored = s.sends - s.scored;
+  const tryLine = sentOnTryLine(s.climbs);
   const row = 'vekt-press flex min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left text-fg';
   const summary = (
     <>
       <span className="flex w-full items-baseline gap-3">
         <span className="text-[15px] font-semibold">{dayLabel(s.day)}</span>
         <span className="text-[15px] text-fg-muted">{gymInfo(s.gym).name}</span>
-        <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span>
+        {s.xp > 0 ? <span className="ml-auto text-[15px] tabular-nums text-yours">+{s.xp} XP</span> : null}
       </span>
-      <span className="text-[13px] text-fg-muted tabular-nums">
-        {s.walls.join(', ')} · {plural(s.sends, 'send')}
-        {s.flashes > 0 ? ` · ${plural(s.flashes, 'flash', 'flashes')}` : ''}
-      </span>
+      <span className="text-[13px] text-fg-muted tabular-nums">{sessionLine(s)}</span>
+      {tryLine ? <span data-session-tries className="text-[13px] text-fg-muted tabular-nums">{tryLine}</span> : null}
       {unscored > 0 ? <span className={note}>{unscored} not scored</span> : null}
     </>
   );
@@ -162,32 +135,4 @@ export function SessionsSection({ enabled }: { enabled: boolean }) {
   if (!q.data) return <p className={note} aria-busy="true">Reading your sessions.</p>;
   if (q.data.sessions.length === 0) return <p className="text-[15px] leading-[1.4]">No sessions yet. Log a climb and it shows up here.</p>;
   return <SessionList sessions={q.data.sessions} />;
-}
-
-/** Strava's "This week": three numbers, then the weekly line. Quiet while loading; the list below shows any error. */
-export function WeekSummary({ enabled }: { enabled: boolean }) {
-  const q = useSessions(enabled);
-  if (!q.data) return null;
-  const t = thisWeek(q.data);
-  const stats = [
-    ['Sends', t.sends],
-    ['Flashes', t.flashes],
-    ['Sessions', t.sessions],
-  ] as const;
-  return (
-    <section data-week-summary aria-label="This week" className="flex flex-col gap-2 border-t-8 border-tile px-4 pt-4 pb-3">
-      <h2 className="text-[15px] font-semibold">This week</h2>
-      <dl className="grid grid-cols-3 gap-3">
-        {stats.map(([label, n]) => (
-          <div key={label} className="flex flex-col">
-            <dt className="text-[13px] text-fg-muted">{label}</dt>
-            <dd data-week-stat={label.toLowerCase()} className="text-[22px] leading-tight font-semibold tabular-nums">
-              {n}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <WeeklyLine weeks={q.data.weeks} />
-    </section>
-  );
 }

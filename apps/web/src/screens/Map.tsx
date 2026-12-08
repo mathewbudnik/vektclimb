@@ -1,4 +1,4 @@
-import type { GymPayload, GymSlug } from '@vekt/shared';
+import type { GymPayload, GymSlug, InkId, LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -6,6 +6,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
+import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
 import { useGym } from '../gym/GymContext';
 import { InboxBell } from '../inbox/InboxBell';
@@ -13,7 +14,7 @@ import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy'
 import { PushAskSheet } from '../push/PushAskSheet';
 import { pushDenied, usePush } from '../push/usePush';
 import type { PayoffRun } from '../log/Payoff';
-import { TickMoment, type TickRun } from '../log/TickMoment';
+import { TickMoment, type CaptureContext, type TickRun } from '../log/TickMoment';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { showsTakeLine, tickView } from '../log/tickView';
 import { beatLine } from '../map/bountyCopy';
@@ -31,11 +32,13 @@ import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } 
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
 import { climbsByWall, shownGym } from '../map/model';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
+import { CrownLine } from '../map/CrownLine';
+import { crownLine } from '../map/crown';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
 import { ToolButton } from '../map/ToolButton';
 import { readMapView, writeMapView } from '../map/mapViewStorage';
-import type { MapView } from '../map/print';
+import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
 import { useWide, WallSheet } from '../map/WallSheet';
@@ -172,9 +175,15 @@ export function MapScreen() {
   const [tick, setTick] = useState<TickRun | null>(null);
   const pendingTick = useRef<TickRun | null>(null);
   const tickSeq = useRef(0);
+  // The walls you hold when LOG is pressed, for the capture moment (layers come from the live state further down).
+  const layersNow = useRef<LayerStateDTO[]>([]);
+  const meNow = useRef<string | null>(null);
+  meNow.current = me.data?.id ?? null;
   const onLogged = useCallback((run: Omit<TickRun, 'id'>) => {
     const id = ++tickSeq.current;
-    pendingTick.current = { ...run, id };
+    const userId = meNow.current;
+    const holding = userId ? layersNow.current.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).length : undefined;
+    pendingTick.current = { ...run, id, holding };
     return id;
   }, []);
   /** The server's answer for a log: the tick moment shows its numbers, whether it is up yet or still waiting for the payoff. */
@@ -295,6 +304,18 @@ export function MapScreen() {
   // One territory for the whole gym; older servers sent one per tier, and the first stands in.
   const territory = live.territory?.territory[0] ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
+  layersNow.current = layers;
+  const capture = useMemo((): CaptureContext | undefined => {
+    if (!payload) return undefined;
+    const names = new Map(payload.walls.map((w) => [w.id, w.name]));
+    return {
+      perSend: payload.gym.config.atTierPoints,
+      // The short name the map header uses ("Silver Street"), not the payload's full one.
+      gymName: info.name,
+      wallNames: (id) => names.get(id) ?? id,
+      inkHex: (userId: string, ink: InkId | null) => readableInk(climberHex(userId, ink, viewer)),
+    };
+  }, [payload, viewer, info.name]);
   const crewMap = live.territory?.crewMap;
   const derived = useMemo(() => {
     if (!payload) return null;
@@ -448,6 +469,9 @@ export function MapScreen() {
               {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
               {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId)} />}
             </div>
+            {view === 'individual' && live.lastUpdate > 0 && (
+              <CrownLine line={crownLine(layers, viewer.userId, payload.gym.config.atTierPoints)} onOpen={() => setZonesOpen(true)} />
+            )}
             {view === 'crew' && crewMap && (
               <div className="pointer-events-auto max-w-full self-start">
                 <CrewLegend map={crewMap} viewerSide={viewer.sideId} sides={sides ?? {}} />
@@ -458,12 +482,10 @@ export function MapScreen() {
         </div>
         {logging && !wall && (
           <div data-log-ask role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-16">
-            <div className="pointer-events-auto flex items-center border border-hair-strong bg-tile pl-4 text-[15px] font-semibold">
+            <div className="pointer-events-auto flex items-center rounded-full bg-bg pl-5 text-[15px] font-medium shadow-[0_0_0_1px_var(--hair),0_1px_3px_rgb(0_0_0/0.12)]">
               <span>Tap where you climbed</span>
               <button type="button" aria-label="Stop logging" onClick={endLogging} className="vekt-press grid size-11 place-items-center text-fg">
-                <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true">
-                  <path d="M1 1l14 14M15 1L1 15" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
+                <RemixIcon name="closeSmall" className="size-5" />
               </button>
             </div>
           </div>
@@ -499,6 +521,7 @@ export function MapScreen() {
               key="sheet"
               notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
               wall={wall}
+              timeZone={live.territory?.timeZone}
               climbs={derived.byWall.get(wall.id) ?? []}
               layer={wallLayer}
               area={wallArea}
@@ -518,12 +541,12 @@ export function MapScreen() {
             />
           )}
         </AnimatePresence>
-        <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} />}</AnimatePresence>
+        <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} capture={capture} />}</AnimatePresence>
         {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
             {toast.lines.map((l) => (
-              <p key={l} className="rounded-full border border-hair-strong bg-tile px-4 py-2 text-[16px] font-bold text-yours tabular-nums">
+              <p key={l} className="rounded-full border border-hair-strong bg-tile px-4 py-2 text-[15px] font-semibold text-yours tabular-nums">
                 {l}
               </p>
             ))}

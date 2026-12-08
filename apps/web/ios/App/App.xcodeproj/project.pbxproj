@@ -18,7 +18,38 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		B7E1A0010000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B7E1A0010000000000000001 /* PrivacyInfo.xcprivacy */; };
+		A7C0DE000000000000000101 /* VEKTWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000001 /* VEKTWatchApp.swift */; };
+		A7C0DE000000000000000102 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000002 /* ContentView.swift */; };
+		A7C0DE000000000000000103 /* WorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000003 /* WorkoutManager.swift */; };
+		A7C0DE000000000000000104 /* Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000004 /* Format.swift */; };
+		A7C0DE000000000000000105 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000005 /* Assets.xcassets */; };
+		A7C0DE000000000000000108 /* VEKTWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000008 /* VEKTWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B7E1A0010000000000000011 /* VektHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E1A0010000000000000010 /* VektHealthPlugin.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A7C0DE000000000000000301 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7C0DE000000000000000400;
+			remoteInfo = VEKTWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A7C0DE000000000000000204 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				A7C0DE000000000000000108 /* VEKTWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -34,6 +65,15 @@
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		B7E1A0010000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B7E1A0010000000000000003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		A7C0DE000000000000000001 /* VEKTWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VEKTWatchApp.swift; sourceTree = "<group>"; };
+		A7C0DE000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		A7C0DE000000000000000003 /* WorkoutManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutManager.swift; sourceTree = "<group>"; };
+		A7C0DE000000000000000004 /* Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Format.swift; sourceTree = "<group>"; };
+		A7C0DE000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A7C0DE000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A7C0DE000000000000000007 /* VEKTWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VEKTWatch.entitlements; sourceTree = "<group>"; };
+		A7C0DE000000000000000008 /* VEKTWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VEKTWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7E1A0010000000000000010 /* VektHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VektHealthPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -45,6 +85,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0DE000000000000000202 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -52,6 +99,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				A7C0DE000000000000000500 /* VEKTWatch */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,6 +108,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				A7C0DE000000000000000008 /* VEKTWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,6 +117,7 @@
 			isa = PBXGroup;
 			children = (
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
+				B7E1A0010000000000000010 /* VektHealthPlugin.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -83,6 +133,20 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		A7C0DE000000000000000500 /* VEKTWatch */ = {
+			isa = PBXGroup;
+			children = (
+				A7C0DE000000000000000001 /* VEKTWatchApp.swift */,
+				A7C0DE000000000000000002 /* ContentView.swift */,
+				A7C0DE000000000000000003 /* WorkoutManager.swift */,
+				A7C0DE000000000000000004 /* Format.swift */,
+				A7C0DE000000000000000005 /* Assets.xcassets */,
+				A7C0DE000000000000000006 /* Info.plist */,
+				A7C0DE000000000000000007 /* VEKTWatch.entitlements */,
+			);
+			path = VEKTWatch;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -92,11 +156,13 @@
 			buildPhases = (
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
+				A7C0DE000000000000000204 /* Embed Watch Content */,
 				504EC3021FED79650016851F /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A7C0DE000000000000000302 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -104,6 +170,23 @@
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A7C0DE000000000000000400 /* VEKTWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C0DE000000000000000600 /* Build configuration list for PBXNativeTarget "VEKTWatch" */;
+			buildPhases = (
+				A7C0DE000000000000000201 /* Sources */,
+				A7C0DE000000000000000202 /* Frameworks */,
+				A7C0DE000000000000000203 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VEKTWatch;
+			productName = VEKTWatch;
+			productReference = A7C0DE000000000000000008 /* VEKTWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -139,6 +222,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				A7C0DE000000000000000400 /* VEKTWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -157,6 +241,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0DE000000000000000203 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C0DE000000000000000105 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -167,11 +259,31 @@
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
+				B7E1A0010000000000000011 /* VektHealthPlugin.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0DE000000000000000201 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C0DE000000000000000101 /* VEKTWatchApp.swift in Sources */,
+				A7C0DE000000000000000102 /* ContentView.swift in Sources */,
+				A7C0DE000000000000000103 /* WorkoutManager.swift in Sources */,
+				A7C0DE000000000000000104 /* Format.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A7C0DE000000000000000302 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A7C0DE000000000000000400 /* VEKTWatch */;
+			targetProxy = A7C0DE000000000000000301 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
@@ -338,6 +450,54 @@
 			};
 			name = Release;
 		};
+		A7C0DE000000000000000601 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = VEKTWatch/VEKTWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = VEKTWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vektclimb.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		A7C0DE000000000000000602 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = VEKTWatch/VEKTWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = VEKTWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.vektclimb.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -355,6 +515,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7C0DE000000000000000600 /* Build configuration list for PBXNativeTarget "VEKTWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C0DE000000000000000601 /* Debug */,
+				A7C0DE000000000000000602 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

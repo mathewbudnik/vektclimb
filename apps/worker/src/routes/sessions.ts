@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { groupSessions, localDay } from '../sessionGroups';
+import { triedDays } from '../triedDays';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 84;
@@ -61,15 +62,28 @@ sessionsRoutes.get('/', async (c) => {
     { now, scoredOnly: false },
   ).map(({ userId: _u, climbs, ...s }) => ({ ...s, climbs: climbs.map(({ gradeNum: _g, color: _c, wallId: _w, ...k }) => k) }));
 
-  // Tries counted per (gym, day) over the same window; a day with none reads 0.
-  const { results: tryRows } = await db
-    .prepare(
-      `SELECT g.slug AS slug, t.day AS day, sum(t.tries) AS n FROM climb_tries t JOIN gyms g ON g.id = t.gym_id
-       WHERE t.user_id = ? AND t.day >= ? GROUP BY g.slug, t.day`,
-    )
+  // Tries per (gym, day) over the same window. A day with tries and no send is a session of its own, with no climbs.
+  const tried = await triedDays(db, player.id, dayString(Math.floor((now - WINDOW_DAYS * DAY_MS) / DAY_MS) - 1));
+  const byKey = new Map(sessions.map((s) => [`${s.gym}|${s.day}`, s]));
+  for (const t of tried) {
+    const s = byKey.get(`${t.gym}|${t.day}`);
+    if (s) s.tries = t.tries;
+    // Same window as the sends: the tries' day must be on or after the gym-local day 12 weeks ago.
+    else if (t.day >= localDay(t.tz)(now - WINDOW_DAYS * DAY_MS))
+      sessions.push({ gym: t.gym, day: t.day, start: t.start, end: t.end, sends: 0, flashes: 0, scored: 0, xp: 0, walls: t.walls, climbs: [], tries: t.tries });
+  }
+  for (const s of sessions) s.tries ??= 0;
+  sessions.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.end - a.end));
+
+  // The check-in window per (gym, day), so the app can write an honest Apple Health workout. No coordinates are stored.
+  const { results: visitRows } = await db
+    .prepare('SELECT g.slug AS slug, v.local_day AS day, v.first_seen AS first, v.last_seen AS last FROM visits v JOIN gyms g ON g.id = v.gym_id WHERE v.user_id = ? AND v.local_day >= ?')
     .bind(player.id, dayString(Math.floor((now - WINDOW_DAYS * DAY_MS) / DAY_MS) - 1))
-    .all<{ slug: string; day: string; n: number }>();
-  const triesByDay = new Map(tryRows.map((t) => [`${t.slug}|${t.day}`, t.n]));
-  for (const s of sessions) s.tries = triesByDay.get(`${s.gym}|${s.day}`) ?? 0;
+    .all<{ slug: string; day: string; first: number; last: number }>();
+  const visitByDay = new Map(visitRows.map((v) => [`${v.slug}|${v.day}`, v]));
+  for (const s of sessions) {
+    const v = visitByDay.get(`${s.gym}|${s.day}`);
+    if (v) Object.assign(s, { seenFrom: v.first, seenTo: v.last });
+  }
   return c.json({ sessions, weeks: weekStarts.map((weekStart) => ({ weekStart, sends: perWeek.get(weekStart) ?? 0 })) } satisfies Sessions);
 });

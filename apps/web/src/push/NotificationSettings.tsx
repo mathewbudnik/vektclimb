@@ -22,7 +22,7 @@ export function Switch({ label, on, disabled, onToggle }: { label: string; on: b
   const id = useId();
   return (
     <div className="flex min-h-11 items-center justify-between gap-4">
-      <span id={id} className="text-[17px] font-medium">
+      <span id={id} className="text-[15px]">
         {label}
       </span>
       <button
@@ -35,11 +35,11 @@ export function Switch({ label, on, disabled, onToggle }: { label: string; on: b
         onClick={() => {
           if (!disabled && on !== null) onToggle();
         }}
-        className={`vekt-press relative h-7 w-12 shrink-0 rounded-full border border-fg transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:opacity-50 ${on ? 'bg-fg' : 'bg-transparent'}`}
+        className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:opacity-50 ${on ? 'bg-indigo' : 'bg-hair-strong'}`}
       >
         <span
           aria-hidden="true"
-          className={`absolute top-0.5 left-0.5 size-5 rounded-full transition-transform ${on ? 'translate-x-5 bg-bg' : on === null ? 'translate-x-2.5 bg-fg' : 'bg-fg'}`}
+          className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.2)] transition-transform ${on ? 'translate-x-5' : on === null ? 'translate-x-2.5' : ''}`}
         />
       </button>
     </div>

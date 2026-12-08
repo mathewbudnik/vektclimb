@@ -56,6 +56,14 @@ export const PRIVACY: LegalDoc = {
       ],
     },
     {
+      head: 'Apple Health',
+      body: [
+        'Only in the iPhone app, and only if you turn on “Save sessions to Apple Health” in Settings. It is off until you do.',
+        'With it on, VEKT saves each gym session to Apple Health as a climbing workout. It reads your heart rate during a session to show it on that session’s page, and your climbing workouts so a session your Apple Watch already recorded isn’t saved twice.',
+        'Your Health data stays on your phone. It is never sent to VEKT, never used for ads, and never shared. Turn it off in Settings any time; workouts already saved stay in Health, where you can delete them.',
+      ],
+    },
+    {
       head: 'Your choices',
       body: [
         'Download: Settings → Your data → Download my data gives you everything VEKT stores about you as a file.',
