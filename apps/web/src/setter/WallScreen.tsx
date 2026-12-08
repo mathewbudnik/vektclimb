@@ -339,7 +339,7 @@ export function WallScreen() {
                     hex2: color?.hex2 ?? null,
                     setAt: c.dateSet,
                     wallName: name,
-                    setterName: setters.length ? setters.join(', ') : null,
+                    setterName: setters[0] ?? null, // the card's avatar is one person, as Plastic's is
                     hasTags: c.tags.length > 0,
                     hasMedia: mediaIds.has(c.id),
                     placed: c.pin !== null,
