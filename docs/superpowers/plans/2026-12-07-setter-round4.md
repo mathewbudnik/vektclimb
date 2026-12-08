@@ -174,7 +174,7 @@ Owner's notes 1, 7, 8. "Hey, there's someone next to you that has a V5 as well."
 - Track K as built (2026-12-07, branch `claude/setter-r4-checks-7ff73f`), where the plan was silent:
   - A pool slot and a live climb have no known place, so each counts as anywhere on its wall; a wall is as long as the climbs it holds. Same pairs joined by a chain of near pairs are one `duplicate`; when the pair also sits 15 or more places away, one `duplicate-far` names them all.
   - `grade-neighbour` is skipped inside one stretch (already a hand repeat), for the same colour (already a duplicate) and on rope walls.
-  - `wouldWarn` always lists a `duplicate` that names the picked slot once placed, and drops a `duplicate-far` for a pair the board already named.
+  - `wouldWarn` lists a `duplicate` that names the picked slot once placed when it also names a placed or live climb (a twin still in the pool could go anywhere), and drops a `duplicate-far` for a pair the board already named.
   - `SetterDaySchema`'s warning kinds in `packages/shared/src/setter.ts` gained the two new kinds (one line; the board could not parse them otherwise).
   - Ink on a circle is white where white reaches 3:1 contrast, dark otherwise: dark on Silver Street's yellow, orange and pink.
   - Left for whoever owns `BoardScreen.tsx` and `WallBoard.tsx`: a same-grade note uses the same red "!" and red list text as a warning, because chips only receive `warned: boolean`. A quieter mark needs a second prop there.
