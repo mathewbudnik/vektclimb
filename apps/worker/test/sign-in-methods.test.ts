@@ -74,7 +74,7 @@ describe('GET /api/auth/providers', () => {
 
   it('older clients still parse: the new fields default to false', () => {
     expect(ProvidersSchema.parse({ google: false, magicLink: false, preview: true })).toEqual({
-      google: false, magicLink: false, preview: true, apple: false, emailOtp: false,
+      google: false, magicLink: false, preview: true, apple: false, emailOtp: false, devSignIn: false,
     });
   });
 });

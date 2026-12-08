@@ -283,6 +283,7 @@ export const ProvidersSchema = z.object({
   // Older servers send neither: both off.
   apple: z.boolean().default(false),
   emailOtp: z.boolean().default(false),
+  devSignIn: z.boolean().default(false),
 });
 
 export type Me = z.infer<typeof MeSchema>;

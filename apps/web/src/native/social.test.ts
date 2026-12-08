@@ -2,7 +2,7 @@ import type { Providers } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import { visibleProviders } from './social';
 
-const p = (on: Partial<Providers>): Providers => ({ google: false, magicLink: false, preview: false, apple: false, emailOtp: false, ...on });
+const p = (on: Partial<Providers>): Providers => ({ google: false, magicLink: false, preview: false, apple: false, emailOtp: false, devSignIn: false, ...on });
 const ALL = p({ google: true, apple: true, emailOtp: true });
 
 describe('visibleProviders', () => {

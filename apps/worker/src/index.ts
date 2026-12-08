@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import pkg from '../package.json';
-import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin } from './auth';
+import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin, devSignIn } from './auth';
 import { GymRoom } from './gym-room';
 import { blockRoutes } from './routes/blocks';
 import { feedRoutes } from './routes/feed';
@@ -139,6 +139,7 @@ app.route('/api/beta', betaRoutes);
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
 app.post('/api/auth/preview', previewLogin);
+app.post('/api/auth/dev', devSignIn);
 app.post('/api/auth/apple/code', appleCode);
 app.on(['GET', 'POST'], '/api/auth/*', (c) =>
   isServedAuthRoute(c.req.method, c.req.path) ? authHandler(c) : c.json({ error: 'not_found' }, 404),
