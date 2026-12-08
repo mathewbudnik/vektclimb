@@ -138,13 +138,16 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
           const at = floor(selected.pin);
           return <circle data-spot={selected.id} cx={at[0]} cy={at[1]} r={dot * 0.22} fill={selected.hex} stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
         })()}
-        <GradeDots
-          dots={climbs.map((c) => ({ id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x: c.pin ? floor(c.pin)[0] : null }))}
-          area={area}
-          size={dot}
-          selectedId={selectedId}
-          onSelect={onPick ? undefined : onSelect}
-        />
+        {/* While placing a spot, a tap on a dot does nothing: the dots float above the wall, not on a place to put a climb. */}
+        <g onClick={onPick ? (e) => e.stopPropagation() : undefined}>
+          <GradeDots
+            dots={climbs.map((c) => ({ id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x: c.pin ? floor(c.pin)[0] : null }))}
+            area={area}
+            size={dot}
+            selectedId={selectedId}
+            onSelect={onPick ? undefined : onSelect}
+          />
+        </g>
       </svg>
       <div className={`flex justify-end gap-2 px-4 pt-2 ${compact ? '' : 'lg:px-0'}`}>
         <button type="button" className={pill} onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left">

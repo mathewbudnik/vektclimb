@@ -131,7 +131,8 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   const u = vb[2] / px;
 
   // The picked wall's dots: centred over the wall, as wide as the wall (or ROW_MAX dots, if the wall is shorter), above
-  // the wall and its label. Their size is in screen pixels, so they read the same at any zoom.
+  // the wall and its label, and kept inside the view, so a wall at the edge doesn't push them off the screen. Their size
+  // is in screen pixels, so they read the same at any zoom.
   const selected = chips && selectedWallId ? floor.walls.find((w) => w.id === selectedWallId) : undefined;
   const selectedLabel = selected ? labels.find((l) => l.wall.id === selected.id) : undefined;
   const dotSize = DOT_PX * u;
@@ -143,8 +144,12 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     const x0 = Math.min(...xs);
     const x1 = Math.max(...xs);
     const n = selected.climbs.length;
-    const width = Math.max(x1 - x0, dotSize + (Math.min(n, ROW_MAX) - 1) * pitchOf(dotSize));
-    const mid = (x0 + x1) / 2;
+    const viewL = vb[0] + 6 * u;
+    const viewR = vb[0] + vb[2] - 6 * u;
+    const width = Math.min(Math.max(x1 - x0, dotSize + (Math.min(n, ROW_MAX) - 1) * pitchOf(dotSize)), viewR - viewL);
+    // Into the view, but never so far that the block stops overlapping its wall (a wall panned off screen keeps its dots).
+    const inView = Math.min(viewR - width / 2, Math.max(viewL + width / 2, (x0 + x1) / 2));
+    const mid = Math.min(x1 + width / 2 - dotSize, Math.max(x0 - width / 2 + dotSize, inView));
     const labelTop = selectedLabel ? selectedLabel.at[1] - LABEL_H * u : Infinity;
     const bottom = Math.min(...pts.map((p) => p[1]), labelTop);
     const area = { left: mid - width / 2, right: mid + width / 2, bottom };
