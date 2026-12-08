@@ -13,11 +13,41 @@ const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
  * The part of a wall's line that climbs go on, as lengths: a line that closes on itself is the wall's outline (out along
  * one face, back along the other), so only its first half is used, as the worker's `spread` does.
  */
-function face(line: Pt[]): { seg: number[]; total: number } {
+function face(line: Pt[]): { seg: number[]; total: number; closed: boolean } {
   const seg = line.slice(1).map((p, i) => dist(line[i]!, p));
   const loop = seg.reduce((a, b) => a + b, 0);
   const closed = line.length > 3 && dist(line[0]!, line[line.length - 1]!) < 1;
-  return { seg, total: closed ? loop / 2 : loop };
+  return { seg, total: closed ? loop / 2 : loop, closed };
+}
+
+/**
+ * How far in front of a wall's face a worked-out spot stands, in plan units: the step a tapped spot takes (geometry's
+ * TAP_OUT). A spot on the outline itself is drawn inside the wall block and can't be seen in the setter's wall drawing.
+ */
+const OUT = 5;
+
+const inside = (p: Pt, poly: Pt[]): boolean => {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[i]!, poly[j]!];
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+  }
+  return hit;
+};
+
+/**
+ * A spot on a wall outline's face, stepped out onto the floor in front of it. An open line has no inside to step away
+ * from, and a step that would land inside the wall (a tight inside corner) is not taken.
+ */
+function stepOut(line: Pt[], i: number, pt: Pt): Pt {
+  const [a, b] = [line[i]!, line[i + 1]!];
+  const len = dist(a, b);
+  if (len === 0) return pt;
+  let area2 = 0;
+  for (let k = 0; k < line.length - 1; k++) area2 += line[k]![0] * line[k + 1]![1] - line[k + 1]![0] * line[k]![1];
+  const turn = area2 >= 0 ? 1 : -1;
+  const p: Pt = [round1(pt[0] + (turn * (b[1] - a[1]) * OUT) / len), round1(pt[1] - (turn * (b[0] - a[0]) * OUT) / len)];
+  return inside(p, line) ? pt : p;
 }
 
 /** The point `d` along the line, by length, and the segment it is on. */
@@ -49,12 +79,16 @@ export function sectionsOf(line: Pt[], stretches: number): Section[] {
   });
 }
 
-/** Where the climb at place `pos` of stretch `stretch` sits: the middle of its place, each stretch cut into `stretchSize` places. */
+/**
+ * Where the climb at place `pos` of stretch `stretch` sits: the middle of its place, each stretch cut into `stretchSize`
+ * places. On an open line that is the worker's even `spread`; on a wall outline it is that point stepped out from the face.
+ */
 export function placeInSections(line: Pt[], stretches: number, stretchSize: number, stretch: number, pos: number): Pt {
   if (line.length === 0) return [0, 0];
-  const { seg, total } = face(line);
+  const { seg, total, closed } = face(line);
   const places = Math.max(1, stretches) * Math.max(1, stretchSize);
-  return at(line, seg, ((stretch * stretchSize + pos + 0.5) / places) * total).pt;
+  const { pt, i } = at(line, seg, ((stretch * stretchSize + pos + 0.5) / places) * total);
+  return closed ? stepOut(line, i, pt) : pt;
 }
 
 /** The most stretches a wall is checked for when asking whether a spot was worked out (a plan holds far fewer). */

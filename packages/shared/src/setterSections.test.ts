@@ -25,7 +25,7 @@ describe('sectionsOf', () => {
 
   it('a closed outline uses its first half', () => {
     const s = sectionsOf(outline, 2);
-    // half of the 202.5 loop is 101.25: the front face and a little round the end, never back along the other face
+    // half of the 203.5 loop is 101.75: the front face and a little round the end, never back along the other face
     expect(s[0]!.line[0]).toEqual([0, 0]);
     expect(s[1]!.line.at(-1)![0]).toBe(100);
     expect(s.every((x) => x.line.every((p) => p[1] <= 2 && p[0] >= 0))).toBe(true);
@@ -43,6 +43,16 @@ describe('placeInSections', () => {
     // 2 stretches of 4 on 100: places are 12.5 wide
     expect(placeInSections(straight, 2, 4, 0, 0)).toEqual([6.3, 0]);
     expect(placeInSections(straight, 2, 4, 1, 3)).toEqual([93.8, 0]);
+  });
+
+  it('on a wall outline the spot stands on the floor in front of the face, not in the wall', () => {
+    // the outline's inside is y 0 to 2, so out from the front face is y below 0
+    expect(placeInSections(outline, 2, 4, 0, 0)).toEqual([6.4, -5]);
+    // a thick block drawn the other way round steps out the other way
+    const block: Pt[] = [[0, 0], [0, 10], [100, 10], [100, 0], [0, 0]];
+    expect(placeInSections(block, 1, 2, 0, 1)).toEqual([72.5, 15]); // on the y = 10 face, out is above it
+    // an open line has no inside: the spot stays on it
+    expect(placeInSections(bent, 2, 4, 0, 0)).toEqual([6.3, 0]);
   });
 
   it('places climbs of a short last stretch inside that stretch', () => {
