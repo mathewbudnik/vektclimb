@@ -233,3 +233,103 @@ describe('a rope wall and a boulder wall on one day', () => {
     expect(row(rope.id).color_id).toBe(green);
   });
 });
+
+describe('change pair', () => {
+  beforeEach(holdSome);
+  const change = (c: Climb, body: { colorId: string; grade: number | null }, w: Who, version = c.version) =>
+    f.call('PUT', `${API}/climbs/${c.id}/pair`, { version, ...body }, w.cookie);
+  const counts = async () => {
+    const tally: Record<string, number> = {};
+    for (const c of await dayClimbs()) tally[`${c.colorId}:${c.grade}`] = (tally[`${c.colorId}:${c.grade}`] ?? 0) + 1;
+    return tally;
+  };
+
+  it('holder changes colour and grade of their own climb', async () => {
+    const res = await change(anaClimb, { colorId: orange, grade: 2 }, ana);
+    expect(res.status).toBe(200);
+    const out = await res.json();
+    expect(out.colorId).toBe(orange);
+    expect(out.grade).toBe(2);
+    expect(out.version).toBe(anaClimb.version + 1);
+    expect([out.claimedBy, out.stretch, out.pos]).toEqual([anaClimb.claimedBy, anaClimb.stretch, anaClimb.pos]);
+    expect(noticeCount()).toBe(0);
+  });
+
+  it("the day's plan counts follow", async () => {
+    const before = await counts();
+    expect((await change(anaClimb, { colorId: orange, grade: 2 }, ana)).status).toBe(200);
+    const after = await counts();
+    expect(after[`${green}:3`]).toBe(before[`${green}:3`]! - 1);
+    expect(after[`${orange}:2`]).toBe((before[`${orange}:2`] ?? 0) + 1);
+    expect(Object.values(after).reduce((x, y) => x + y, 0)).toBe(Object.values(before).reduce((x, y) => x + y, 0));
+  });
+
+  it("can't choose a retired colour", async () => {
+    f.db.prepare('update setter_colors set retired_at = 1 where id = ?').run(orange);
+    const res = await change(anaClimb, { colorId: orange, grade: 2 }, ana);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('color_retired');
+    expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 3, version: anaClimb.version });
+  });
+
+  it('refuses an unknown colour', async () => {
+    const res = await change(anaClimb, { colorId: 'nope', grade: 2 }, ana);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('color_not_found');
+  });
+
+  it("refuses a grade outside the wall's range", async () => {
+    const res = await change(anaClimb, { colorId: orange, grade: 18 }, ana);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('bad_grade');
+    expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 3 });
+  });
+
+  it('refuses a stale version', async () => {
+    const res = await change(anaClimb, { colorId: orange, grade: 2 }, ana, anaClimb.version - 1);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'stale' });
+    expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 3 });
+  });
+
+  it('refuses a current set', async () => {
+    f.db.prepare("update setter_sets set status = 'current' where id = ?").run(setId);
+    const res = await change(anaClimb, { colorId: orange, grade: 2 }, ana);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('not_pending');
+  });
+
+  it("gives 403 to ben changing ana's climb, and to a setter changing a pool slot", async () => {
+    const res = await change(anaClimb, { colorId: orange, grade: 2 }, ben);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe('not_yours');
+    expect((await change(poolClimb, { colorId: orange, grade: 2 }, ben)).status).toBe(403);
+    expect((await change(poolClimb, { colorId: orange, grade: 2 }, boss)).status).toBe(200);
+    expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 3 });
+  });
+
+  it("tells ana when an admin changes her climb", async () => {
+    expect((await change(anaClimb, { colorId: orange, grade: 2 }, boss)).status).toBe(200);
+    const wall = pieceName('sst', (f.db.prepare("select name from walls where id = 'w1'").get() as { name: string }).name);
+    const who = (f.db.prepare('select name from setter_staff where id = ?').get(boss.staffId) as { name: string }).name;
+    expect(notices(ana)).toEqual([{ kind: 'edited', text: `${who} changed your green V3 on ${wall} to orange V2`, link: `/setter/sst/day/${DATE}#wall-w1` }]);
+    expect(notices(boss)).toEqual([]);
+  });
+
+  it("ben's change lands and ana's swap from before it gets 409", async () => {
+    expect((await change(benClimb, { colorId: green, grade: 6 }, ben)).status).toBe(200);
+    const res = await swap(anaClimb, benClimb, 'grade', ana);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('stale');
+    expect(row(benClimb.id)).toMatchObject({ color_id: green, grade: 6 });
+    expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 3, version: anaClimb.version });
+  });
+
+  it("ana's swap lands and ben's change from before it gets 409", async () => {
+    expect((await swap(anaClimb, benClimb, 'grade', ana)).status).toBe(200);
+    const res = await change(benClimb, { colorId: green, grade: 6 }, ben);
+    expect(res.status).toBe(409);
+    expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 5 });
+    expect(row(benClimb.id)).toMatchObject({ color_id: orange, grade: 3 });
+  });
+});
