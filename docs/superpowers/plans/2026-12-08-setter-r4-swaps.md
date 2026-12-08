@@ -51,7 +51,7 @@
 
 ---
 
-### Task W1: swap route
+### Task 1: W1, swap route
 
 **Files:**
 - Create: `packages/shared/src/setterSwaps.ts`, `apps/worker/src/setter/swaps.ts`, `apps/worker/test/setter-swaps.test.ts`
@@ -76,7 +76,7 @@
 - [ ] **Step 4:** the test file passes; `npm run typecheck -w apps/worker` clean.
 - [ ] **Step 5:** commit `feat(setter): swap grades or colours between two climbs of the day (round 4, W1)`.
 
-### Task W2: change-pair route
+### Task 2: W2, change-pair route
 
 **Files:**
 - Modify: `apps/worker/src/setter/swaps.ts`, `apps/worker/test/setter-swaps.test.ts`
@@ -97,7 +97,7 @@
 - [ ] **Step 4:** tests pass; worker typecheck clean.
 - [ ] **Step 5:** commit `feat(setter): change your own climb's colour and grade (round 4, W2)`.
 
-### Task W3: screens
+### Task 3: W3, screens
 
 **Files:**
 - Create: `apps/web/src/setter/apiSwaps.ts`, `apps/web/src/setter/swaps/swaps.ts`, `swaps/SwapSheet.tsx`, `swaps/ChangePairSheet.tsx`, `swaps/swaps.test.ts`
