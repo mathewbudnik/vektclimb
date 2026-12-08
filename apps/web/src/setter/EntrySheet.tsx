@@ -19,6 +19,7 @@ import { Swatch } from './Swatch';
 import { WallView3D } from './WallView3D';
 import { RouteFields } from './ropes/RouteFields';
 import { CameraButton } from './media/CameraButton';
+import { SwapButton } from './swaps/SwapButton';
 
 /** On the board, for a slot you hold: its warnings and the slot controls, so tap chip, tap the wall, Done finishes it. */
 export type SlotControls = { warnings: string[]; busy: boolean; refusal: string | null; canLeft: boolean; canRight: boolean; move: (dir: -1 | 1) => void; release: () => void };
@@ -197,6 +198,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
           </button>
         </div>
       )}
+      {slot && editable && <SwapButton slug={slug} climb={c} onDone={onClose} />}
 
       <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={!editable} onSaved={() => void refresh()} />
 

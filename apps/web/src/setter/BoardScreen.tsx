@@ -20,6 +20,7 @@ import { Note, SetterShell, primary } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
 import { notYoursLine } from './wallList';
+import { PublishDayButton } from './publishing/PublishDayButton';
 
 /** The day's planned climbs per grade, for the header chart. */
 const spreadOf = (day: SetterDay, keep: (wallId: string) => boolean = () => true): Record<string, number> => {
@@ -175,6 +176,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
             <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
           </div>
+          <PublishDayButton slug={slug} date={day.date} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
           <div className="flex items-center gap-2" role="group" aria-label="Filter the board">
             <select aria-label="Setter" className={`${select} w-auto flex-1`} value={filter.setter ?? ''} onChange={(e) => setFilter({ ...filter, setter: e.target.value || null })}>

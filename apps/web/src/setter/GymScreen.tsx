@@ -9,6 +9,7 @@ import { dueLabel, type DueTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { AgeChip } from './age/AgeChip';
+import { FixListLink } from './publishing/FixListLink';
 
 function Adopt({ slug, name }: { slug: string; name: string }) {
   const refresh = useRefreshSetter();
@@ -187,6 +188,7 @@ export function GymScreen() {
         </div>
       )}
       {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
+      {due.data?.day && <FixListLink slug={g.slug} date={due.data.day.date} />}
       {due.data && <TasksLine slug={g.slug} today={due.data.today} />}
       {due.data && (
         <ul className="mt-2">

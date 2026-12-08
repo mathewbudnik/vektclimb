@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Base: `origin/main` **after** the round 3 R + B pull request (`claude/setter-r3-live-effb89`) is merged. Nothing in this round starts before that.
+- Base: `claude/setter-r4-seams` (main at d59a3f62 plus the Step 0 slots), or `origin/main` once that branch is merged.
 - Migrations: main ends at 0047; round 3's spares 0048–0054 stay reserved. Round 4 uses **0055 (track P)** only; 0056 is its spare. Local only; no remote migration without the owner's yes.
 - Owner's words on look: "It still should look like a modern sleek app... I also don't want a ton of random text." Warnings and marks are short; icons and colour carry most of it.
 - Owner's goal, the test for every screen: "Every user should know what's going where. They should know who's next to them... the colors that they're eligible to pick... grades." Information, not guardrails: nothing in this round blocks a pick; only Publish refuses.
@@ -34,18 +34,18 @@
 
 ## Step 0: slots (one small commit, before any track)
 
-Made by the coordinating session on `claude/setter-r4-seams` from main, merged first. No behaviour change. Each slot renders a stub that returns null; `apps/web/src/setter/seams.test.tsx` asserts each renders nothing and the owning track updates that line.
+Made by the coordinating session on `claude/setter-r4-seams` from main (round 3 and this plan are in main since PRs #54 and #57). **Done 2026-12-07.** Each track branches from `claude/setter-r4-seams` until it is merged, then from main. No behaviour change. Each slot renders a stub that returns null; `apps/web/src/setter/seams.test.tsx` asserts each renders nothing and the owning track updates that line.
 
 | Slot (component, file) | Placed in | Props | Owner |
 |---|---|---|---|
-| `publishing/PublishDayButton` | `BoardScreen.tsx`, header, right of the date | `{ slug: string; date: string; day: SetterDay }` | P |
-| `publishing/FixListLink` | `GymScreen.tsx`, the Today card | `{ slug: string; date: string }` | P |
+| `publishing/PublishDayButton` | `BoardScreen.tsx`, header, its own line under the date and warning count | `{ slug: string; date: string; day: SetterDay }` | P |
+| `publishing/FixListLink` | `GymScreen.tsx`, right under the Today card (the card is one link, so the slot sits beside it, not inside) | `{ slug: string; date: string }` | P |
 | `sections/SectionStrip` | `board/WallBoard.tsx`, under each boulder wall's heading, above the stretch cards | `{ slug: string; wall: SetterDay['walls'][number]; me: string; admin: boolean; onClaim: (stretch: number) => void }` | S |
-| `swaps/SwapButton` | `EntrySheet.tsx`, the slot-controls row after Release | `{ slug: string; climb: SetterClimb; date: string; onDone: () => void }` | W |
+| `swaps/SwapButton` | `EntrySheet.tsx`, its own line under the Move and Release row, only on a climb you hold | `{ slug: string; climb: SetterClimb; onDone: () => void }` (the day comes from the climb's set) | W |
 
-- [ ] Add the four stubs and their slots; update `seams.test.tsx`.
-- [ ] Run `npm test --workspaces --if-present` and the three typechecks: all green, counts unchanged except the seams test.
-- [ ] Commit: `chore(setter): round 4 slots (publish day, fix list, sections, swap)`.
+- [x] Add the four stubs and their slots; update `seams.test.tsx`.
+- [x] Run `npm test --workspaces --if-present` and the three typechecks: all green, counts unchanged except the seams test.
+- [x] Commit: `chore(setter): round 4 slots (publish day, fix list, sections, swap)`.
 
 ## Four tracks
 
