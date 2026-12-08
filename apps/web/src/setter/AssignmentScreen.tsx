@@ -5,6 +5,7 @@ import { STATUS_NAMES } from '@vekt/shared';
 import { useAssignment, wallLabel, useSetDates, useSetterGym } from './api';
 import { dayLabel } from './calendar';
 import { gradeLabel, nClimbs } from './grades';
+import { kindOf, useSetterRopes } from './apiRopes';
 import { Note, SetterShell } from './SetterShell';
 import { Swatch } from './Swatch';
 
@@ -18,6 +19,7 @@ export function AssignmentScreen() {
   const dates = useSetDates(slug);
   const date = picked ?? dates.data?.[0] ?? '';
   const a = useAssignment(slug, date);
+  const ropes = useSetterRopes(slug).data;
 
   if (gym.isPending || dates.isPending) return <SetterShell title="Assignment"><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title="Assignment"><Note>You don’t have access to this gym.</Note></SetterShell>;
@@ -58,7 +60,7 @@ export function AssignmentScreen() {
                 <li key={c.id}>
                   <Link to="/setter/$gym/climb/$climb" params={{ gym: slug, climb: c.id }} className="grid min-h-12 grid-cols-[auto_3rem_1fr_auto] items-center gap-3 px-4 lg:px-0">
                     <Swatch color={colors.get(c.colorId ?? '')} />
-                    <span className="text-[15px] font-semibold tabular-nums">{gradeLabel(c.grade)}</span>
+                    <span className="text-[15px] font-semibold tabular-nums">{gradeLabel(c.grade, kindOf(ropes, wall.id))}</span>
                     <span className="truncate text-[15px] text-fg-muted">{c.setterIds.map((id) => staff.get(id)).filter(Boolean).join(', ') || 'No setter yet'}</span>
                     <span className="text-[13px] text-fg-muted">{STATUS_NAMES[c.status]}</span>
                   </Link>

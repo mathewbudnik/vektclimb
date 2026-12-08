@@ -128,7 +128,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
     }
   };
   const post = (path: string, body: unknown = {}) => () => call('POST', path, body);
-  const that = (c: SetterClimb) => `that ${colorName.get(c.colorId ?? '') ?? 'unpainted'} ${gradeLabel(c.grade)}`;
+  const that = (c: SetterClimb) => `that ${colorName.get(c.colorId ?? '') ?? 'unpainted'} ${gradeLabel(c.grade, kindOf(ropes.data, c.wallId))}`;
 
   const on: BoardActions = {
     say: refuse,

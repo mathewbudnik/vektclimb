@@ -2,13 +2,13 @@
 // wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { ROPE_GRADES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
+import { type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { notYoursLine, statusChoices } from './wallList';
-import { kindOf, useSetterRopes } from './apiRopes';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { Field, Scale, chip, fromDay, input, select, toDay } from './fields';
-import { GRADES, gradeLabel } from './grades';
+import { gradeLabel, gradesFor } from './grades';
+import { useWallKind } from './apiRopes';
 import { Note, SetterShell, primary } from './SetterShell';
 import { StyleChips } from './StyleChips';
 import { openingAngle } from '../map/camera';
@@ -23,7 +23,7 @@ export function ClimbScreen() {
   const gym = useSetterGym(slug);
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '', undefined);
-  const ropes = useSetterRopes(slug);
+  const kind = useWallKind(slug, climb.data?.wallId);
   const [edit, setEdit] = useState<ClimbEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'stale' | 'planned_in_day' | 'not_yours' | 'failed' | null>(null);
@@ -73,8 +73,6 @@ export function ClimbScreen() {
   const c = climb.data!;
   const colors = g.colors;
   // A rope wall's routes read 5.x and pick from the route scale.
-  const kind = kindOf(ropes.data, c.wallId);
-  const grades = kind === 'rope' ? ROPE_GRADES.map((_, n) => n) : GRADES;
   const color = colors.find((x) => x.id === edit.colorId);
   const set = <K extends keyof ClimbEdit>(k: K, v: ClimbEdit[K]) => setEdit({ ...edit, [k]: v });
   const toggle = (k: 'setterIds', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
@@ -187,7 +185,7 @@ export function ClimbScreen() {
             <Field label="Grade">
               <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.grade ?? ''} onChange={(e) => set('grade', e.target.value === '' ? null : Number(e.target.value))}>
                 <option value="">{gradeLabel(null, kind)}</option>
-                {grades.map((n) => (
+                {gradesFor(kind).map((n) => (
                   <option key={n} value={n}>{gradeLabel(n, kind)}</option>
                 ))}
               </select>

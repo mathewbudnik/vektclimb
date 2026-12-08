@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GRADES, gradeLabel } from './grades';
+import { ROPE_GRADES } from '@vekt/shared';
+import { GRADES, gradeLabel, gradesFor } from './grades';
 
 describe('gradeLabel', () => {
   it('shows V? for no grade and V{n} otherwise', () => {
@@ -9,5 +10,16 @@ describe('gradeLabel', () => {
   it('lists V0 to V17', () => {
     expect(GRADES[0]).toBe(0);
     expect(GRADES.at(-1)).toBe(17);
+  });
+});
+
+describe('rope walls', () => {
+  it('labels route grades on the 5.x scale', () => {
+    expect(gradeLabel(8, 'rope')).toBe('5.10b');
+    expect(gradeLabel(null, 'rope')).toBe('5.?');
+  });
+  it('lists 5.Intro to 5.14d for a rope wall and V0 to V17 for a boulder wall', () => {
+    expect(gradesFor('rope').map((g) => gradeLabel(g, 'rope'))).toEqual([...ROPE_GRADES]);
+    expect(gradesFor('boulder')).toEqual(GRADES);
   });
 });

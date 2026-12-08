@@ -1,9 +1,9 @@
 // Edit the climbs picked on the wall screen in one go: status, colour, grade, setters and date set. Fields left on "Leave
 // as is" don't change. All or none: if someone saved one of the climbs meanwhile, nothing is written.
 import { useState } from 'react';
-import { STATUS_NAMES, type EditMany, type SetterColor, type SetterStaff } from '@vekt/shared';
+import { STATUS_NAMES, type EditMany, type SetterColor, type SetterStaff, type WallKind } from '@vekt/shared';
 import { chip, fromDay, select } from '../fields';
-import { GRADES, gradeLabel, nClimbs } from '../grades';
+import { gradeLabel, gradesFor, nClimbs } from '../grades';
 import { primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 
@@ -21,9 +21,9 @@ export function changeOf(f: { status: string; color: string; grade: string; sett
   return Object.keys(c).length ? c : null;
 }
 
-type Props = { count: number; planned: boolean; colors: SetterColor[]; staff: SetterStaff[]; busy: boolean; error: string | null; onApply: (c: Change) => void; onClose: () => void };
+type Props = { count: number; planned: boolean; colors: SetterColor[]; staff: SetterStaff[]; busy: boolean; error: string | null; onApply: (c: Change) => void; onClose: () => void; kind?: WallKind };
 
-export function BulkEditSheet({ count, planned, colors, staff, busy, error, onApply, onClose }: Props) {
+export function BulkEditSheet({ count, planned, colors, staff, busy, error, onApply, onClose, kind = 'boulder' }: Props) {
   const [status, setStatus] = useState(KEEP);
   const [color, setColor] = useState(KEEP);
   const [grade, setGrade] = useState(KEEP);
@@ -58,7 +58,7 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
             Grade
             <select className={select} value={grade} onChange={(e) => setGrade(e.target.value)}>
               <option value={KEEP}>Leave as is</option>
-              {GRADES.map((g) => <option key={g} value={String(g)}>{gradeLabel(g)}</option>)}
+              {gradesFor(kind).map((g) => <option key={g} value={String(g)}>{gradeLabel(g, kind)}</option>)}
               <option value="none">No grade</option>
             </select>
           </label>
