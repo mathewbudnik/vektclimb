@@ -1,6 +1,7 @@
-// The setter app's frame, laid out like Plastic: five sections, then the gym's walls by name, in a sidebar on a laptop;
-// on a phone the sidebar opens from the menu button in the top bar and scrolls.
-import { Link, Navigate, useNavigate, useRouterState } from '@tanstack/react-router';
+// The setter app's frame, laid out like Plastic: Gym, Map, Setters, Assignment, Profile, then the gym's walls by name, in
+// a sidebar on a laptop; on a phone the sidebar opens from the menu button in the top bar and scrolls. Gym is the walls
+// list with Calendar, Reports and Settings; Profile opens the signed-in account (switch gym, sign out).
+import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
@@ -23,14 +24,19 @@ type Props = {
   children: ReactNode;
 };
 
-function NavLink({ to, children, onClick }: { to: string; children: ReactNode; onClick?: () => void }) {
+const navItem = 'flex min-h-11 items-center rounded-lg px-3 text-left text-[15px] font-semibold hover:bg-tile';
+
+/** A section link. `active` decides the highlight when the address alone can't (Gym and Map share a path). */
+function NavLink({ to, search, active, children, onClick }: { to: string; search?: Record<string, string>; active?: boolean; children: ReactNode; onClick?: () => void }) {
+  if (active === undefined) {
+    return (
+      <Link to={to} onClick={onClick} activeOptions={{ exact: true }} className={`${navItem} text-fg-muted data-[status=active]:bg-tile data-[status=active]:text-fg`}>
+        {children}
+      </Link>
+    );
+  }
   return (
-    <Link
-      to={to}
-      onClick={onClick}
-      activeOptions={{ exact: true }}
-      className="flex min-h-11 items-center rounded-lg px-3 text-[15px] font-semibold text-fg-muted hover:bg-tile data-[status=active]:bg-tile data-[status=active]:text-fg"
-    >
+    <Link to={to} search={search ?? {}} onClick={onClick} aria-current={active ? 'page' : undefined} className={`${navItem} ${active ? 'bg-tile text-fg' : 'text-fg-muted'}`}>
       {children}
     </Link>
   );
@@ -73,11 +79,24 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   const me = useSetterMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const [profile, setProfile] = useState(false);
   const out = async () => {
     await signOut().catch(() => {});
     await qc.invalidateQueries({ queryKey: ['setter'] });
     void navigate({ to: '/setter' });
   };
+  const home = gym ? pathname === `/setter/${gym.slug}` : false;
+  const account = me.data && (
+    <>
+      <p className="truncate px-3 text-[13px] text-fg-muted">{me.data.email}</p>
+      {(me.data.gyms.length ?? 0) > 1 && <NavLink to="/setter" onClick={onPick}>Switch gym</NavLink>}
+      <button type="button" onClick={out} className={`${navItem} text-fg-muted`}>
+        Sign out
+      </button>
+    </>
+  );
   return (
     <nav className="flex h-full flex-col overflow-y-auto overscroll-contain p-3" aria-label="Setter sections">
       <div className="px-3 pb-3 pt-1">
@@ -87,26 +106,21 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
       {gym && (
         <>
           <div className="flex flex-col gap-1">
-            <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>Map</NavLink>
+            <NavLink to={`/setter/${gym.slug}`} search={{ view: 'list' }} active={home && view === 'list'} onClick={onPick}>Gym</NavLink>
+            <NavLink to={`/setter/${gym.slug}`} active={home && view !== 'list'} onClick={onPick}>Map</NavLink>
+            <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Setters</NavLink>
             <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Assignment</NavLink>
-            <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>
-            <NavLink to={`/setter/${gym.slug}/reports`} onClick={onPick}>Reports</NavLink>
-            <NavLink to={`/setter/${gym.slug}/manage`} onClick={onPick}>Settings</NavLink>
+            <button type="button" aria-expanded={profile} onClick={() => setProfile((p) => !p)} className={`${navItem} justify-between ${profile ? 'text-fg' : 'text-fg-muted'}`}>
+              Profile
+              <span aria-hidden="true" className="text-[13px]">{profile ? '▴' : '▾'}</span>
+            </button>
+            {profile && <div className="ml-3 flex flex-col gap-1 border-l border-hair pl-2">{account}</div>}
           </div>
           <WallLinks slug={gym.slug} onPick={onPick} />
         </>
       )}
-      <div className="mt-auto flex flex-col gap-1 border-t border-hair pt-3">
-        {(me.data?.gyms.length ?? 0) > 1 && <NavLink to="/setter" onClick={onPick}>Switch gym</NavLink>}
-        {me.data && (
-          <>
-            <p className="truncate px-3 text-[13px] text-fg-muted">{me.data.email}</p>
-            <button type="button" onClick={out} className="flex min-h-11 items-center rounded-lg px-3 text-left text-[15px] font-semibold text-fg-muted hover:bg-tile">
-              Sign out
-            </button>
-          </>
-        )}
-      </div>
+      {/* No gym (sign-in, gym pick): the account sits at the bottom as before. */}
+      {!gym && me.data && <div className="mt-auto flex flex-col gap-1 border-t border-hair pt-3">{account}</div>}
     </nav>
   );
 }
