@@ -75,10 +75,18 @@ A running list of what the owner says while picking the app apart. Problems and 
 - "Right now in Plastic, you have to manually change both of the grades, or change the color, change the person who set it. So it's kind of tedious. It should just be a swap button or something."
 - Wanted: pick two climbs, swap their grades (or their colours, or who set them) in one action, for climbs held by different setters as well as your own.
 
+## 11. Each setter publishes their own climbs
+
+- "Each setter presses publish, then there's usually a couple hours before they go live on Kaya. Doesn't let you publish without being on the wall, having a grade selected or a color."
+- So in Plastic: publishing is per setter, for their own climbs. The checks are three: the climb is placed on the wall, it has a grade, it has a colour. A style is not required.
+- Today in VEKT: Publish is one button for a whole wall's set, pressed by anyone, and the climbs are on the climber map at once.
+- Wanted: each setter publishes their own finished climbs; the same three checks, with placing done by the app.
+
 ## Open questions put to the owner
 
 - ~~Pairs or two tallies?~~ Pairs (see 7).
 - Are the 4-boulder areas fixed places on each wall, or divided fresh each reset? (Working assumption: the app divides each wall evenly from the plan, and places dots evenly inside each area.)
 - ~~Front and back of one structure?~~ "Yes, front and back is still a problem, just less of a priority." So two levels: the same colour and grade close together (fewer than about 15 boulders apart) is the main warning; the same pair elsewhere on one structure, front and back included, is a quieter note.
 - ~~Which statuses does the crew use?~~ Not set, Complete, then publish (see 9).
-- Who presses Publish, and for what: each setter for their own climbs, or one person for a whole wall after the pass before lunch? And is "a tag" in the publish checks the style tag in the app or the printed tag on the wall?
+- ~~Who presses Publish?~~ Each setter, for their own climbs; checks are placed, grade, colour (see 11).
+- The couple of hours before climbs show in Kaya: is that Kaya being slow, or on purpose (the wall is still closed)? In VEKT, should climbers see a climb the moment its setter publishes it, or should the whole wall appear at once when it reopens?
