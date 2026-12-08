@@ -51,7 +51,7 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
       onDone();
     } catch (e) {
       setError(swapError(e, 'swap'));
-      if (e instanceof SetterError && e.status === 409) await refresh();
+      if (e instanceof SetterError && (e.status === 409 || e.status === 404)) await refresh();
     } finally {
       setBusy(false);
     }

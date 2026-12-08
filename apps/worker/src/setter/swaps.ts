@@ -111,9 +111,10 @@ swapRoutes.put('/climbs/:id/pair', async (c) => {
     .prepare(
       `UPDATE setter_climbs SET color_id = ?, grade = ?, version = version + 1, updated_at = ?
        WHERE id = ? AND version = ? AND deleted_at IS NULL AND stripped_at IS NULL
-         AND EXISTS (SELECT 1 FROM setter_sets ss WHERE ss.id = setter_climbs.set_id AND ss.status = 'pending')`,
+         AND EXISTS (SELECT 1 FROM setter_sets ss WHERE ss.id = setter_climbs.set_id AND ss.status = 'pending')
+         AND EXISTS (SELECT 1 FROM setter_colors WHERE id = ? AND retired_at IS NULL)`,
     )
-    .bind(b.colorId, b.grade, now, row.id, row.version);
+    .bind(b.colorId, b.grade, now, row.id, row.version, b.colorId);
   // An admin changing someone else's climb tells its holder, in the same batch and only if the change landed.
   const drafts: NoticeDraft[] = [];
   if (row.claimed_by && row.claimed_by !== me.staffId) {

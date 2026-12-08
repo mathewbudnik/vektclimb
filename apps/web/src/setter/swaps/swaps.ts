@@ -13,6 +13,7 @@ export const dateOfSet = (days: SetterDay[], setId: string): string | undefined 
  * and for a grade swap on a wall of the same kind. Yours first, then held ones, pool slots last; each group by wall order, stretch and place.
  */
 export const swapPartners = (day: SetterDay, climb: SetterClimb, what: SwapWhat, kindOf: (wallId: string) => WallKind): SetterClimb[] => {
+  if (what === 'colour' && climb.colorId == null) return [];
   const kind = kindOf(climb.wallId);
   const rows: { c: SetterClimb; order: number }[] = [];
   for (const w of day.walls) {
@@ -30,10 +31,10 @@ export const swapPartners = (day: SetterDay, climb: SetterClimb, what: SwapWhat,
     .map((r) => r.c);
 };
 
-/** The line a sheet shows after a refused save. A 409 also means the sheet re-reads the day. */
+/** The line a sheet shows after a refused save. A 409 or 404 (the climb was deleted) also means the sheet re-reads the day. */
 export const swapError = (e: unknown, sheet: 'swap' | 'change'): string => {
   if (!(e instanceof SetterError)) return 'That didn’t save. Check your connection and try again.';
-  if (e.status === 409) return 'Someone changed one of these. Here’s the latest.';
+  if (e.status === 409 || e.status === 404) return sheet === 'swap' ? 'Someone changed one of these. Here’s the latest.' : 'Someone changed this climb. Here’s the latest.';
   if (e.status === 403) return notYoursLine(e) ?? 'This one is someone else’s.';
   if (e.code === 'color_retired' || e.code === 'color_not_found') return 'That colour isn’t available.';
   if (e.status === 400) return sheet === 'swap' ? 'That swap isn’t possible.' : 'That change isn’t possible.';

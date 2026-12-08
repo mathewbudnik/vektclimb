@@ -19,7 +19,7 @@ export function ChangePairSheet(props: Props) {
   const { data: day } = useSetterDay(props.slug, props.date);
   const gym = useSetterGym(props.slug);
   const ropes = useSetterRopes(props.slug);
-  // Wait for the gym's colours (the day's list may hold retired ones) and the wall kinds (a rope wall's grades are not V grades).
+  // Wait for the gym's colours (the sheet offers only the colours the gym still has) and the wall kinds (a rope wall's grades are not V grades).
   // A failed read falls back: the day's colours, boulder grades.
   if (!day || gym.isPending || ropes.isPending) return null;
   return <ChangePairForm {...props} day={day} colors={gym.data?.colors ?? day.colors} ropes={ropes.data} />;
@@ -48,7 +48,7 @@ function ChangePairForm({ climb, day, colors, ropes, onClose, onDone }: Props & 
       onDone();
     } catch (e) {
       setError(swapError(e, 'change'));
-      if (e instanceof SetterError && e.status === 409) await refresh();
+      if (e instanceof SetterError && (e.status === 409 || e.status === 404)) await refresh();
     } finally {
       setBusy(false);
     }

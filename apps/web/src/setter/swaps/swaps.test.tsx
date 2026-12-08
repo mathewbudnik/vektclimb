@@ -67,6 +67,12 @@ describe('swapPartners', () => {
     expect(swapPartners(day, mine, 'colour', boulders).map((c) => c.id)).toEqual(['blue']);
   });
 
+  it('a colour swap from a climb with no colour has no partners', () => {
+    const bare = climb('bare', { claimedBy: 'ana', grade: 5, colorId: null, stretch: 0, pos: 0 });
+    const day = dayOf('2026-12-08', [wall('w1', 0, 's1', [bare, climb('blue', { grade: 5, colorId: 'blue' })])]);
+    expect(swapPartners(day, bare, 'colour', boulders)).toEqual([]);
+  });
+
   it('grade partners leave out walls of the other kind', () => {
     const day = dayOf('2026-12-08', [
       wall('w1', 0, 's1', [mine, climb('boulder', { grade: 2 })]),
@@ -81,7 +87,9 @@ describe('swapPartners', () => {
 describe('swapError', () => {
   it('says what happened, short', () => {
     expect(swapError(new SetterError(409, 'stale'), 'swap')).toBe('Someone changed one of these. Here’s the latest.');
-    expect(swapError(new SetterError(409, 'not_pending'), 'change')).toBe('Someone changed one of these. Here’s the latest.');
+    expect(swapError(new SetterError(409, 'not_pending'), 'change')).toBe('Someone changed this climb. Here’s the latest.');
+    expect(swapError(new SetterError(404, 'climb_not_found'), 'swap')).toBe('Someone changed one of these. Here’s the latest.');
+    expect(swapError(new SetterError(404, 'climb_not_found'), 'change')).toBe('Someone changed this climb. Here’s the latest.');
     expect(swapError(new SetterError(403, 'not_yours', [], 'Ben'), 'swap')).toBe('This one is Ben’s.');
     expect(swapError(new SetterError(400, 'different_day'), 'swap')).toBe('That swap isn’t possible.');
     expect(swapError(new SetterError(400, 'color_retired'), 'change')).toBe('That colour isn’t available.');
