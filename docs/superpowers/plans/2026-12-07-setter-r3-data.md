@@ -44,4 +44,34 @@ A gym with no `setter_gyms` row reads as all defaults; saving upserts the row.
 
 ## Results
 
-(filled in at the end)
+**Branch:** `claude/setter-r3-data-881f1f`, cut from track M's tip with track A merged in (cc09cf5) and R's 414469a
+(`gradeLabelOf` by kind, f8cdb9b). Commits 38d1c0e (plan), 7b53aaf (worker), 97ce2cb (web), b116bc8 and after (fixes,
+screenshots). Not pushed.
+
+**Tests:** web 997 (was 987), worker 1417 (was 1396), shared 151, all passing. All new code has tests: `setter-data-climber-view.test.ts` (8),
+`setter-data-reports.test.ts` (13), `data.test.tsx` (10). `npm run typecheck` is clean.
+
+**Checked in a browser** (local worker and web, local D1 copy with fake climber activity), screenshots in
+`docs/screenshots/setter-r3/data/`:
+- Cards at 390 px, desktop and dark. Printed with Playwright to PDF: wide A4 is 16 tags on 2 pages, small Letter 1 page,
+  narrow A4 3 pages. The page-1 render shows only grade, band with colour name, QR and wall. A no-backgrounds print
+  rendered in grayscale still reads every colour name (`printed-tags-wide-a4-grayscale.png`).
+- Export, Reports (Setters, Climbs each / by wall / by setter, Engagement, Feedback everyone / Mine / Graded harder),
+  What climbers see. No sideways scroll at 390 px on any of them; no console errors after sign-in.
+- What climbers see saved at 20 days, then the climber map in a signed-out context: Arch 3 (set 18 days ago) lists
+  "12 ungraded climbs", Wave Wall 4 shows its grades. Setting put back to Show.
+
+**Not checked:** a real printer and paper; scanning a printed QR with a phone; the tags on a phone's print dialog.
+
+**Things to know:**
+- Hidden grades go out as `grade: 'V?', gradeNumeric: null`. The climber map treats them as ungraded (grouped under
+  "ungraded climbs", no tier, no points preview), so the setting's wording says "listed as ungraded", not "V?".
+  `scout.consensusGrade` still goes out, and the feed, sessions, projects and other reads still show grades. Hiding those
+  is a climber-side change outside track C.
+- The QR opens the wall on the gym's map (`/?gym=&wall=`); there is no per-climb link on the climber side yet.
+- No photo toggle on tags (media is off). Tags print V grades only until R's rope kinds land; the Reports split by kind
+  waits on R as well. An age chip on tags and exports is a follow-up for after T.
+- The QR library `qrcode-generator` (MIT, no dependencies) changes `apps/web/package.json` and the lockfile.
+- The plan's `setter-history-import.md` notes file does not exist, and the history-import session has not replied about
+  the Reports tab split. ReportsScreen's `TABS` is an array, so its tab is one added entry.
+
