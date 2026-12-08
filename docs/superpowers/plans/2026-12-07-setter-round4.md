@@ -25,7 +25,7 @@
 ## Review Focus
 
 1. **Two setters change pairs at once.** Ana swaps grades with Ben while Ben is changing his own colour. One of the two saves must get 409 and the other must land whole; neither climb may end up with half a swap. Owner: Track W, test `swap refuses when either climb moved on`.
-2. **Publishing the day while someone is mid-edit.** The head setter presses Publish day while Jo's climb is open with an unsaved change. If Jo's wall was ready and went live, Jo's later save must get 409 (the climb's version moved); if Jo's climb wasn't Complete, Jo's whole wall stays planned and nothing of it goes live. Owner: Track P, test `publish day ignores climbs that are not Complete and bumps the versions it publishes`.
+2. **Publishing the day while someone is mid-edit.** The head setter presses Publish day while Jo's climb is open with an unsaved change. If Jo's climb was Complete it went live and Jo's later save must get 409 (its version moved); if it wasn't, it stays unpublished, Jo is told, and Jo's save still lands. Owner: Track P, test `publish day ignores climbs that are not Complete and bumps the versions it publishes`.
 3. **A wall planned with fewer climbs than its stretches.** A plan shrinks from 12 to 7 climbs after stretches were claimed. Sections and auto-placement must still give every held climb a spot inside its holder's section, and never put two climbs on one spot. Owner: Track S, test `places climbs of a short last stretch inside that stretch`.
 4. **A colour retired after it was taken.** A pair whose colour was retired since breakfast must still show its colour, still be checked, and Publish must name it rather than fail silently. Owner: Track P, test `publish check names a climb whose colour is retired`.
 5. **Distance on a structure with several walls.** Same colour and grade on Geo 20's right end and Geo 21's left end are close on the floor even though they are on different walls. The distance count runs along the structure (walls in `wallOrder`, then stretch, then place), not inside one wall. Owner: Track K, test `counts distance across the walls of one structure`.
@@ -71,14 +71,16 @@ Owner's notes 9, 11, 12. "It should say not set, complete, and then a button to 
 - **Statuses on screen:** Not set and Complete only. Stored numbers stay (1 and 5) so history and reports keep working. Migration 0055 maps setter climbs in **pending** sets: 2–4 → 1, 6 → 5. 7 (cut short) and past/current sets are left as they are and still read with their old names in history. `STATUS_NAMES` keeps all seven for reading; a new `OFFERED_STATUSES = [1, 5]` drives every picker.
 - **Publish checks:** a climb can go live only if it has a **grade**, a **colour**, and a **spot** (after track S, every climb in a stretch has a spot without anyone placing it; before S lands the check still runs). A style is not required (owner, note 11).
 - **Who publishes the day:** admins (head and senior setters). Setters mark Complete; the wall screen's per-wall Publish stays for admins as it is.
-- **What "publish the day" does:** every wall with a pending set on that date whose climbs all pass the check is published, in one go. **Open owner question:** what happens when a climb or two isn't ready. Build the default that loses nothing: the button first shows what isn't ready, by wall ("Geo 21: 3 not complete, 1 without a grade"), with two choices, **Publish the ready walls** (a wall with anything not ready keeps its whole pending set and can be published later, tomorrow included) and **Wait**. Publishing part of one wall and keeping the rest is not built: `publishSet`'s finished-only mode deletes unfinished climbs, and a wall can hold only one pending set. If the owner wants per-climb hold-back, that is a later change to `publish.ts` and the one-pending rule.
+- **What "publish the day" does (owner, 2026-12-07: "We don't leave climbs that are unfinished. Everything gets pushed. If something accidentally gets forgotten, we should get like a notification saying, hey, this climb isn't published. Then you're able to actually react to that notification."):** one press publishes every wall set that day. There is no "wait" and no choosing. A climb that can't go live (not Complete, or no grade, colour or spot) is the rare forgotten one: it stays in its set, unpublished, and its holder and every head setter get a notice naming it ("Your orange V5 on Geo 20 isn't published: no grade"). The notice opens that climb; once it is fixed and Complete, **Publish this climb** puts it on the map (`addLiveClimb`, which already adds one climb to a set that is up).
+- **How a forgotten climb is kept:** `publishSet` today deletes unfinished climbs in its finished-only mode. Track P adds a `keepUnready: true` option: ready climbs go live, the set becomes current, and unready climbs stay in it with no live climb. A set with nothing ready is not published and every one of its climbs is reported.
+- **Still showing after the notice:** the Today card and the board say "1 climb not published" (through the fix-list slot) until it is published or deleted.
 - **The fix list** (note 9, the pass before lunch): one screen for a date listing only climbs that would fail the check or are not Complete, grouped by wall, each row opening the entry sheet. Reachable from the Today card (slot) and the board's publish sheet.
 
 ### Files
 
-- Edit: `packages/shared/src/setter.ts` (only `STATUS_NAMES` comment and new `OFFERED_STATUSES`; one allowed edit), `apps/worker/src/setter/sets.ts` (per-wall publish runs `publishCheck`), `apps/web/src/setter/ClimbScreen.tsx`, `WallScreen.tsx`, `wallList.ts` (status pickers use `OFFERED_STATUSES`; ropes: `ClimbScreen` grade labels by wall kind).
+- Edit: `packages/shared/src/setter.ts` (only `STATUS_NAMES` comment and new `OFFERED_STATUSES`; one allowed edit), `apps/worker/src/setter/publish.ts` (the `keepUnready` option; track P is the only round 4 track that edits this file), `apps/worker/src/setter/sets.ts` (per-wall publish runs `publishCheck`), `packages/shared/src/setterLive.ts` (notice kind `unpublished` with its push switch "A climb of yours wasn't published"), `apps/web/src/setter/ClimbScreen.tsx`, `WallScreen.tsx`, `wallList.ts` (status pickers use `OFFERED_STATUSES`; ropes: `ClimbScreen` grade labels by wall kind).
 - New: `packages/shared/src/setterPublish.ts`, `apps/worker/src/setter/publishDay.ts`, `apps/worker/migrations/0055_setter_statuses.sql`, `apps/worker/test/setter-publish-day.test.ts`, `apps/web/src/setter/apiPublish.ts`, `apps/web/src/setter/publishing/` (`PublishDayButton.tsx`, `PublishDaySheet.tsx`, `FixListLink.tsx`, `FixListScreen.tsx`, tests). Routes: `/setter/$gym/fix/$date` at the end of `routes.tsx`; one route line in worker `routes.ts`; one export line in shared `index.ts`.
-- Must not touch: `publish.ts`, `EntrySheet.tsx`, `board/*` except through the slot, `setterChecks.ts`, `claims.ts`.
+- Must not touch: `EntrySheet.tsx`, `board/*` except through the slot, `setterChecks.ts`, `claims.ts`.
 
 ### Interfaces
 
@@ -87,7 +89,7 @@ Owner's notes 9, 11, 12. "It should say not set, complete, and then a button to 
   - `export type PublishProblem = 'not_complete' | 'no_grade' | 'no_colour' | 'no_spot'`
   - `export function publishCheck(c: { status: number; grade: number | null; colorId: string | null; pin: [number, number] | null; colorRetired?: boolean }): PublishProblem[]` (empty = ready; a retired colour still counts as a colour, named in the fix list as "colour retired")
   - `export const PublishDayResultSchema = z.object({ published: z.array(z.object({ wallId: z.string(), climbs: z.number() })), heldBack: z.array(z.object({ climbId: z.string(), wallId: z.string(), problems: z.array(z.string()) })) })`
-- Worker: `GET /gyms/:slug/day/:date/ready` (any staff) → `{ walls: { wallId, ready: number, problems: { climbId, problems: PublishProblem[] }[] }[] }`; `POST /gyms/:slug/day/:date/publish` (admin) body `{}` → `PublishDayResult` (`heldBack` lists every climb of every wall left planned). Calls `publishSet(env, setId, at, { extra })` once per ready wall; notices through track B's `holderDrafts` ("Sam published the day: Geo 20, Geo 21. It's live on the map.").
+- Worker: `GET /gyms/:slug/day/:date/ready` (any staff) → `{ walls: { wallId, ready: number, problems: { climbId, problems: PublishProblem[] }[] }[] }`; `POST /gyms/:slug/day/:date/publish` (admin) body `{}` → `PublishDayResult` (`heldBack` lists each climb left unpublished and why). Calls `publishSet(env, setId, at, { keepUnready: true, extra })` once per wall; `POST /climbs/:id/publish` (its holder or an admin; the set must be current and the climb must pass `publishCheck`) → `SetterClimb`. Notices through track B's `noticeInserts`: holders get "Sam published the day: Geo 20, Geo 21. It's live on the map."; each unpublished climb's holder and every admin get the `unpublished` notice, linking to `/setter/$gym/fix/$date`.
 - Consumes: track S's `placeInSections` only through the stored pins (S writes them); no import.
 
 ### Tasks (the track's own plan breaks these down)
@@ -95,8 +97,10 @@ Owner's notes 9, 11, 12. "It should say not set, complete, and then a button to 
 - [ ] **P1 Statuses:** test `offered statuses are Not set and Complete`; migration test `pending set statuses 2–4 become 1 and 6 becomes 5; past sets untouched`; pickers switched. Commit.
 - [ ] **P2 publishCheck:** tests for each problem, `a retired colour is still a colour`, `style is not required`. Commit.
 - [ ] **P3 Per-wall publish uses the check:** test `per-wall publish refuses a climb without a grade and names it`. Commit.
-- [ ] **P4 Day ready read and publish:** tests `publish day ignores climbs that are not Complete and bumps the versions it publishes` (a wall with one not-Complete climb stays planned, whole), `publish day publishes every fully ready wall in one call`, `setter gets 403 on publish day`, `publish check names a climb whose colour is retired`, `a second publish of the same day publishes nothing and says so`. Commit.
-- [ ] **P5 Screens:** Publish day sheet (counts, the not-ready list, the two choices), the fix list. Browser check at 390 px and desktop, light and dark, with one climb missing a grade and one not Complete. Commit with screenshots.
+- [ ] **P4 Keep unready climbs:** tests in `setter-publish.test.ts`: `keepUnready publishes the ready climbs and leaves the others in the set with no live climb`, `a set with nothing ready stays planned`, `finished-only mode still deletes, as before`. Commit.
+- [ ] **P5 Publish day:** tests `publish day publishes every wall set that day in one call`, `publish day ignores climbs that are not Complete and bumps the versions it publishes`, `a forgotten climb's holder and each admin get an unpublished notice naming it and why; the publisher is not told about their own`, `publish check names a climb whose colour is retired`, `setter gets 403 on publish day`, `a second publish of the same day publishes nothing and says so`. Commit.
+- [ ] **P6 Publish one climb later:** tests `the holder publishes a forgotten climb once it is Complete and graded, and it joins the live set`, `refused while it still fails the check, naming why`, `someone who doesn't hold it gets 403`. Commit.
+- [ ] **P7 Screens:** Publish day (one confirm naming the walls and the climb count; afterwards what went live and any climb that didn't, with why), the fix list with **Publish this climb** on a fixed row, "N not published" on the Today card. Browser check at 390 px and desktop, light and dark, with one climb missing a grade and one not Complete; follow the notice from the bell to the climb, fix it and publish it. Commit with screenshots.
 
 ---
 
@@ -110,14 +114,14 @@ Owner's notes 2 and 3. "First thing that we do in a day is the setters pick a se
 
 - **A section is a stretch drawn as a piece of the wall's line.** The working assumption from the notes: each reset divides the wall evenly by its number of stretches (from the plan), left to right. No new table; geometry is computed. If the owner says the areas are fixed places, a later change stores them per wall (migration 0056 is held for that and is not used otherwise).
 - **Claiming from the strip:** tap an open section to claim it (the existing claim route); taken sections show the holder's initials; yours is outlined. The stretch cards stay below the strip for taking pairs.
-- **Placement:** a climb's spot is computed from its section and its place in it: the section's piece of line divided evenly by the stretch size, the climb at the middle of its place. Written when a climb is taken or moved (so the board, the 3D view and the publish check all see it) and recomputed on publish for any climb still without one. A spot a setter did tap is kept (the tap stays available under More as a correction, not a step).
+- **Placement:** a climb's spot is computed from its section and its place in it: the section's piece of line divided evenly by the stretch size, the climb at the middle of its place. Written when a climb is taken or moved, so the board, the 3D view and the publish check all see it. A spot a setter did tap is kept (the tap stays available under More as a correction, not a step).
 - **Rope walls are not changed:** a route's spot already comes from its anchor (round 3).
 - **Entry sheet:** the "Tap the wall where it starts" line and the required tap go; the 3D view shows the computed dot. Also fix the round 3 leftover: the sheet's heading reads the grade by wall kind (5.x on rope walls).
 
 ### Files
 
 - New: `packages/shared/src/setterSections.ts` (+ test), `apps/web/src/setter/sections/SectionStrip.tsx` (+ test).
-- Edit: `apps/worker/src/setter/claims.ts` (write the computed pin on take and move), `apps/worker/src/setter/publish.ts` (use `placeInSections` before falling back to `spread`), `apps/web/src/setter/EntrySheet.tsx`, `apps/web/src/setter/entry.ts`.
+- Edit: `apps/worker/src/setter/claims.ts` (write the computed pin on take and move; `publish.ts` is track P's and is not edited: a climb never taken into a stretch keeps today's even spread), `apps/web/src/setter/EntrySheet.tsx`, `apps/web/src/setter/entry.ts`.
 - Must not touch: `sets.ts`, `setterChecks.ts`, `BoardScreen.tsx`, `board/PoolSheet.tsx`, `board/SlotChip.tsx`, anything under `publishing/` or `swaps/`.
 
 ### Interfaces
@@ -131,7 +135,7 @@ Owner's notes 2 and 3. "First thing that we do in a day is the setters pick a se
 ### Tasks
 
 - [ ] **S1 Geometry:** tests `sections cover the line end to end in order`, `places climbs of a short last stretch inside that stretch`, `no two places in one wall share a spot`, `a closed outline uses its first half`. Commit.
-- [ ] **S2 Worker writes the spot:** tests `taking a slot gives the climb its section spot`, `moving a climb moves its spot`, `a spot the setter tapped is kept`, `publish places a climb with no spot inside its section`. Commit.
+- [ ] **S2 Worker writes the spot:** tests `taking a slot gives the climb its section spot`, `moving a climb moves its spot`, `a spot the setter tapped is kept`, `releasing a climb back to the pool clears a computed spot`. Commit.
 - [ ] **S3 Section strip:** the strip on the board (open, taken with initials, yours outlined; tap open to claim; admin sees Assign as today). Test that it renders one piece per stretch and the initials. Commit.
 - [ ] **S4 Entry sheet:** no required tap; computed dot shown, and Done sends it unchanged (test in `entry.test.ts`: `done keeps the computed spot`); rope heading in 5.x. Browser check at 390 px and desktop, light and dark, two setters claiming from the strip in two contexts. Commit with screenshots.
 
@@ -148,12 +152,12 @@ Owner's notes 1, 7, 8. "Hey, there's someone next to you that has a V5 as well."
 - **Duplicate by distance.** Order every slot of one structure by `wallOrder`, then `stretch`, then `pos` (live climbs on walls not being reset count, in their wall's order). Same colour and grade fewer than `DUPLICATE_NEAR = 15` places apart: the `duplicate` warning as today. Same pair on the structure but 15 or more apart, or on its other face: a new quieter kind `duplicate-far`, shown as a note, not counted in the board's warning total. "Front and back" is read as "another wall of the same structure"; nothing finer is known.
 - **Same grade next door:** new kind `grade-neighbour`: two neighbouring places (across stretch and wall boundaries, as the colour neighbour rules do) with the same grade. Mild: shown on the chip and in the pool sheet, worded "Next to Jo's V5".
 - **What fits here:** in the pool sheet, rows that would raise no warning come first with a small "fits" mark; rows that would warn come after with their one-line reason. Nothing is hidden or blocked.
-- **Colour icons:** owner wants Plastic's colour icons. **Reference first** (memory `vekt-reference-first`): ask the owner for a Plastic screenshot of the icon before drawing it; until then `Swatch` is unchanged. Do not invent a hold shape.
+- **Colour icons, from Plastic itself** (looked at in Chrome with the owner's login, 2026-12-07; reference pictures in `docs/screenshots/setter-r4/reference/`): on the wall map a climb is a **filled circle in the hold colour with the grade inside it** ("v5"), white text, dark text on yellow; in the climb list each card has a **thick colour bar down its left edge**. Build both: board chips, pool rows and Hands show the filled circle with the grade inside in place of the small swatch beside the grade (the colour's name stays under it, so colour is never the only signal); wall-list rows get the left colour bar. A two-colour hold splits the circle.
 - **Too many warnings:** keep the existing first-reason-per-row rule; the new mild kinds never outrank a colour clash.
 
 ### Files
 
-- Edit: `packages/shared/src/setterChecks.ts` (+ tests), `apps/web/src/setter/board/board.ts`, `board/PoolSheet.tsx`, `board/SlotChip.tsx`, `board/Hands.tsx`, `apps/web/src/setter/Swatch.tsx` (only once the reference arrives).
+- Edit: `packages/shared/src/setterChecks.ts` (+ tests), `apps/web/src/setter/board/board.ts`, `board/PoolSheet.tsx`, `board/SlotChip.tsx`, `board/Hands.tsx`, `apps/web/src/setter/Swatch.tsx` (a `GradeDot` beside the existing swatch), `apps/web/src/setter/wallList.ts` and the row markup it feeds (colour bar).
 - Must not touch: `WallBoard.tsx`, `BoardScreen.tsx`, `EntrySheet.tsx`, anything in `apps/worker/` (checks are shared code the worker already calls).
 
 ### Interfaces
@@ -166,7 +170,7 @@ Owner's notes 1, 7, 8. "Hey, there's someone next to you that has a V5 as well."
 - [ ] **K1 Distance duplicate:** tests `same pair 14 places apart warns`, `same pair 15 places apart is a far note`, `counts distance across the walls of one structure`, `live climbs count in their wall's order`, existing duplicate tests still pass (update the ones that assumed "anywhere on the structure"). Commit.
 - [ ] **K2 Grade neighbour:** tests `same grade next door across a stretch boundary`, `across two walls of one structure`, `not on a rope wall's same anchor` (rope rules stay round 3's). Commit.
 - [ ] **K3 Pool sheet order and marks; chips and Hands show the new kinds; board total leaves mild kinds out.** Tests in `board.test.ts`. Browser check at 390 px and desktop, light and dark, with a neighbour holding the same grade and a far duplicate. Commit with screenshots.
-- [ ] **K4 Colour icons:** only after the owner's reference picture. Commit separately.
+- [ ] **K4 Colour icons:** `GradeDot` (test: text is dark on yellow and light on purple, by contrast, not by name; two colours split), used on chips, pool rows and Hands; colour bar on wall-list rows. Compare side by side with the two reference pictures at 390 px. Commit with screenshots.
 
 ---
 
@@ -207,6 +211,7 @@ Owner's notes 5, 7 and 10. "If I grab an orange V5... I want to set an orange V2
 ## Not tracks: what only the owner can decide or do
 
 - **Where climbers see the climbs.** Plastic feeds Kaya, which Momentum's climbers use. VEKT publishes to VEKT's map. Until this is decided (climbers move to VEKT, or the gym runs both), a gym can't switch off Plastic. No track depends on it, but going live does.
-- **Round 4 questions:** what happens to unfinished climbs when the day is published (track P builds "publish the ready walls, the rest stay planned" plus "wait"); whether the 4-boulder areas are fixed places (track S assumes not); a Plastic screenshot of its colour icons (track K waits for it).
+- **Round 4 questions still open:** whether the 4-boulder areas are fixed places on each wall (track S assumes each wall is divided fresh at every reset). Answered 2026-12-07: everything is published and a forgotten climb raises a notice (track P); Plastic's colour icons were read from Plastic itself (track K).
+- **When a question is about how Plastic works, look in Plastic** (owner, 2026-12-07): open `set.plastick.rocks` in Chrome, where the owner is signed in, and read the screen. Read only: never save, publish, strip or edit there.
 - **Going live, each needs a yes:** merge and deploy; remote migrations 0043–0047 and this round's; push keys (VAPID, APNs) as Worker secrets; trying the setter tool on an iPhone; R2 for photos when you're ready to pay for it.
 - **Ropes on the climber side:** Katy's climbers don't see rope climbs (the sync skips rope walls and there is no ropes map). That is climber-app work, outside the setter rounds.

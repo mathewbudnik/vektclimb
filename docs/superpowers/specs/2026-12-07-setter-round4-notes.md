@@ -97,4 +97,12 @@ A running list of what the owner says while picking the app apart. Problems and 
 - ~~Which statuses does the crew use?~~ Not set, Complete, then publish (see 9).
 - ~~Who presses Publish?~~ Each setter, for their own climbs; checks are placed, grade, colour (see 11).
 - ~~When do climbers see new climbs?~~ All at once, when someone publishes the day's assignment (see 12).
-- When the senior setter goes to publish and a climb or two isn't finished: publish the rest and leave those for tomorrow, or does the whole assignment wait?
+- ~~When the senior setter goes to publish and a climb or two isn't finished?~~ "Generally speaking, there shouldn't ever be a climb or two that isn't finished. We don't leave climbs that are unfinished. Everything gets pushed. If something accidentally gets forgotten, we should get like a notification saying, hey, this climb isn't published. Then you're able to actually react to that notification." So: one press publishes everything; a forgotten climb raises a notice that leads to it.
+
+## 13. Plastic's colour icons, read from Plastic (2026-12-07)
+
+Owner: "We can open in Chrome... anytime we have questions that we don't know, you should be going into Plastic, opening in Chrome, playing with the software, finding out how it works." Looked at Momentum Katy, Zone 1 (read only; pictures in `docs/screenshots/setter-r4/reference/`):
+
+- On the wall map each climb is a filled circle in the hold colour with the grade inside ("v5"), white text, dark on yellow.
+- In the climb list each card has a thick colour bar down its left edge, the grade as the title, the set date above it, the setter's picture, and small tag, photo and map-pin marks.
+- Each card shows its status ("Checked Off") and under it "Published to KAYA". The list has "Filter not set", a sort, and "Hide Completed".
