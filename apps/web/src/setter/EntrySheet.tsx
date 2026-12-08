@@ -1,6 +1,7 @@
-// Finish a climb at the wall from one sheet: tap its spot on the wall drawing, tap its style chips, Done. Done saves the
-// spot and tags in one save carrying the climb's version and makes the climb Complete. Everything else the full editor
-// has sits under "More". It opens over the board or the wall list; the colour and grade are shown, already set. In a
+// Finish a climb at the wall from one sheet: tap its style chips, Done. Its spot on the wall drawing is already there: a
+// climb in a stretch is placed by the app (round 4), and moving the spot by hand is a correction under "More". Done saves
+// the spot and tags in one save carrying the climb's version and makes the climb Complete. Everything else the full
+// editor has sits under "More". It opens over the board or the wall list; the colour and grade are shown, already set. In a
 // pending set a slot someone else holds is shown read only.
 import { useEffect, useState } from 'react';
 import { type SetterClimb } from '@vekt/shared';
@@ -8,7 +9,7 @@ import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
 import { SetterError, myStaffId, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall, wallLabel } from './api';
 import { sendOrQueue } from './live/offlineQueue';
-import { doneEdit, heldBy, isDirty } from './entry';
+import { doneEdit, heldBy, isDirty, spotOf } from './entry';
 import { notYoursLine } from './wallList';
 import { chipTall, fromDay, input, toDay, Field, Scale } from './fields';
 import { gradeLabel } from './grades';
@@ -17,6 +18,7 @@ import { Sheet } from './Sheet';
 import { StyleChips } from './StyleChips';
 import { Swatch } from './Swatch';
 import { WallView3D } from './WallView3D';
+import { kindOf, useSetterRopes } from './apiRopes';
 import { RouteFields } from './ropes/RouteFields';
 import { CameraButton } from './media/CameraButton';
 import { SwapButton } from './swaps/SwapButton';
@@ -39,7 +41,10 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const me = useSetterMe();
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '');
-  const [pin, setPin] = useState<Pt | null>(null);
+  // The spot tapped in this sheet, if any. Without one, Done sends the climb's own spot, so a move made while the sheet is open is kept.
+  const [tapped, setTapped] = useState<Pt | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const ropes = useSetterRopes(slug).data;
   const [tags, setTags] = useState<string[]>([]);
   const [more, setMore] = useState<Partial<SetterClimb>>({});
   const [loaded, setLoaded] = useState(false);
@@ -55,7 +60,6 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const fresh = (climb.isFetchedAfterMount || climb.fetchStatus === 'paused') && !climb.isFetching;
   useEffect(() => {
     if (climb.data && !loaded && fresh) {
-      setPin(climb.data.pin);
       setTags(climb.data.tags);
       setLoaded(true);
     }
@@ -71,6 +75,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const g = gym.data;
   const c: SetterClimb = { ...climb.data, ...more };
   const color = g.colors.find((k) => k.id === c.colorId);
+  const pin = spotOf(c, tapped);
   const myId = myStaffId(me.data.email, g.staff);
   const pending = wall.data.pending?.id === c.setId;
   const holder = heldBy({ claimedBy: c.claimedBy, pending, myId, admin: g.role === 'admin' });
@@ -110,7 +115,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         await refresh().catch(() => undefined);
         const latest = await climb.refetch();
         if (latest.data) {
-          setPin(latest.data.pin);
+          setTapped(null);
           setTags(latest.data.tags);
           setMore({});
         }
@@ -158,7 +163,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
     <Sheet label="Finish climb" onClose={requestClose} footer={footer}>
       <h2 className="flex items-center gap-2 text-[17px] font-semibold">
         <Swatch color={color} />
-        {color?.name ?? 'No colour'} {gradeLabel(c.grade)}
+        {color?.name ?? 'No colour'} {gradeLabel(c.grade, kindOf(ropes, c.wallId))}
       </h2>
       {holderName && <p className="text-[15px] text-ink-vermilion-text">This one is {holderName}’s.</p>}
       {c.stripped && <p className="text-[15px] text-fg-muted">This climb has been stripped. It can be read but not changed.</p>}
@@ -178,10 +183,10 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
           angle={openingAngle(slug)}
           selectedId={c.id}
           climbs={[...others.map((x) => dot(x, x.pin)), dot(c, pin)]}
-          onPick={editable ? setPin : undefined}
+          onPick={editable && placing ? setTapped : undefined}
         />
       </div>
-      {editable && <p className="text-[13px] text-fg-muted">{pin ? 'Tap the wall or the floor to move the spot.' : 'Tap the wall or the floor where it starts.'}</p>}
+      {editable && placing && <p className="text-[13px] text-fg-muted">Tap the wall or the floor to move the spot.</p>}
 
       <StyleChips value={tags} onChange={setTags} disabled={!editable} />
 
@@ -209,6 +214,9 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
           </button>
           {showMore && (
             <div className="flex flex-col gap-4">
+              <button type="button" className={`${chipTall} self-start`} aria-pressed={placing} onClick={() => setPlacing(!placing)}>
+                {pin ? 'Move the spot' : 'Place the spot'}
+              </button>
               <fieldset className="flex flex-col gap-2">
                 <legend className="pb-1 text-[15px] font-semibold">Setters</legend>
                 <div className="flex flex-wrap gap-2">

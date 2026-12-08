@@ -15,6 +15,9 @@ export const doneEdit = (climb: SetterClimb, patch: { pin: [number, number] | nu
   setterIds: withFinisher(climb, finisherId),
 });
 
+/** The spot Done saves: the one tapped in this sheet, else the climb's own, which for a climb in a stretch is the one the app worked out. */
+export const spotOf = (climb: Pick<SetterClimb, 'pin'>, tapped: [number, number] | null): [number, number] | null => tapped ?? climb.pin;
+
 /** What a row's status menu saves: the new status, and for Complete the finisher named when nobody is yet, as Done does. */
 export const statusEdit = (climb: SetterClimb, status: number, finisherId?: string): ClimbEdit => ({
   ...editOf(climb),
