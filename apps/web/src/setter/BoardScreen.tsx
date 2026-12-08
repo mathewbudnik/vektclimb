@@ -8,6 +8,7 @@ import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from 
 import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
 import { select } from './fields';
+import { pill } from '../design/pill';
 import { isNoConnection } from './live/offlineQueue';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
@@ -191,12 +192,17 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
               ))}
             </select>
           </div>
-          {isFiltering(filter) && (
-            <p className="flex items-center justify-between text-[15px] text-fg-muted">
-              <span>{matching} of {boardClimbs.length} climbs shown</span>
-              <button type="button" className="min-h-11 px-2 font-semibold" onClick={() => setFilter(NO_FILTER)}>Clear</button>
-            </p>
-          )}
+          <div className="flex items-center justify-between gap-3 text-[15px] text-fg-muted">
+            <button type="button" aria-pressed={filter.unfinished} className={`${pill} text-fg aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg`} onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
+              Not done yet
+            </button>
+            {isFiltering(filter) && (
+              <span className="flex items-center gap-1">
+                {matching} of {boardClimbs.length} shown
+                <button type="button" className="min-h-11 px-2 font-semibold" onClick={() => setFilter(NO_FILTER)}>Clear</button>
+              </span>
+            )}
+          </div>
           <div className="flex items-start justify-between gap-3">
             {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
             <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>

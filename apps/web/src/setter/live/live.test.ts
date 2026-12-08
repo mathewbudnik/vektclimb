@@ -161,12 +161,16 @@ describe('small helpers', () => {
     expect(latestUnread(qc, 'sst')).toBe(0);
   });
 
-  it('the board filter keeps a setter’s climbs, the pool, and a colour', () => {
-    const c = (claimedBy: string | null, colorId: string) => ({ claimedBy, colorId });
+  it('the board filter keeps a setter’s climbs, the pool, a colour, and what isn’t done', () => {
+    const c = (claimedBy: string | null, colorId: string, status = 1) => ({ claimedBy, colorId, status });
+    const f = (x: Partial<typeof NO_FILTER>) => ({ ...NO_FILTER, ...x });
     expect(keeps(NO_FILTER, c('a', 'red'))).toBe(true);
-    expect(keeps({ setter: 'a', color: null }, c('a', 'red'))).toBe(true);
-    expect(keeps({ setter: 'a', color: null }, c('b', 'red'))).toBe(false);
-    expect(keeps({ setter: 'open', color: null }, c(null, 'red'))).toBe(true);
-    expect(keeps({ setter: 'a', color: 'green' }, c('a', 'red'))).toBe(false);
+    expect(keeps(f({ setter: 'a' }), c('a', 'red'))).toBe(true);
+    expect(keeps(f({ setter: 'a' }), c('b', 'red'))).toBe(false);
+    expect(keeps(f({ setter: 'open' }), c(null, 'red'))).toBe(true);
+    expect(keeps(f({ setter: 'a', color: 'green' }), c('a', 'red'))).toBe(false);
+    expect(keeps(f({ unfinished: true }), c('a', 'red', 4))).toBe(true);
+    expect(keeps(f({ unfinished: true }), c('a', 'red', 5))).toBe(false);
+    expect(keeps(f({ unfinished: true, setter: 'a' }), c('b', 'red', 1))).toBe(false);
   });
 });

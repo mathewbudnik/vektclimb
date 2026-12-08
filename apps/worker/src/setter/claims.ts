@@ -59,7 +59,7 @@ async function withNotices(c: C, set: SetCtx, actor: string, event: D1PreparedSt
 }
 
 /** "red V4" (or "red 5.10a" on a rope wall). */
-async function climbText(db: D1Database, row: { color_id: string | null; grade: number | null; wall_id: string }): Promise<string> {
+export async function climbText(db: D1Database, row: { color_id: string | null; grade: number | null; wall_id: string }): Promise<string> {
   const color = row.color_id ? (await db.prepare('SELECT name FROM setter_colors WHERE id = ?').bind(row.color_id).first<{ name: string }>())?.name : null;
   const rope = await wallRope(db, row.wall_id);
   return `${color?.toLowerCase() ?? 'unpainted'} ${gradeLabelOf(row.grade, rope?.kind ?? 'boulder')}`;

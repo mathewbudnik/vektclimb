@@ -3,7 +3,7 @@
 import { z } from 'zod';
 
 /** What a notice is about. Push can be switched off per kind; the inbox always gets every one. */
-export const NOTICE_KINDS = ['warning', 'assigned', 'released', 'task', 'live', 'plan', 'refused'] as const;
+export const NOTICE_KINDS = ['warning', 'assigned', 'released', 'task', 'live', 'plan', 'refused', 'edited'] as const;
 export const NoticeKindSchema = z.enum(NOTICE_KINDS);
 export type NoticeKind = z.infer<typeof NoticeKindSchema>;
 
@@ -16,6 +16,7 @@ export const NOTICE_KIND_LABELS: Record<NoticeKind, string> = {
   live: 'A wall you’re on goes live',
   plan: 'A wall you’re on is replanned or dropped',
   refused: 'A publish held up by your climbs',
+  edited: 'Someone else edits a climb of yours',
 };
 
 export const SetterNoticeSchema = z.object({

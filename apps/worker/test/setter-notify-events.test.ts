@@ -115,6 +115,28 @@ describe('stretches and slots', () => {
     expect(notices(ben)[1]!.text).toMatch(/released your stretch 1/);
   });
 
+  it('a head setter editing or tagging your climb tells you what changed; your own edits tell nobody', async () => {
+    await claim(0, ana);
+    expect((await take(slots[0]!, 0, 0, ana)).status).toBe(200);
+    const read = async () => (await f.call('GET', `${API}/climbs/${slots[0]}`, undefined, boss.cookie)).json();
+    const edit = (c: Record<string, unknown>, patch: Record<string, unknown>) => ({
+      version: c.version, colorId: c.colorId, grade: c.grade, status: c.status, setterIds: c.setterIds, tags: c.tags, risk: c.risk,
+      intensity: c.intensity, complexity: c.complexity, notes: c.notes, name: c.name, gem: c.gem, benchmark: c.benchmark,
+      points: c.points, pin: c.pin, dateSet: c.dateSet, ...patch,
+    });
+    let c = await read();
+    expect((await f.call('PUT', `${API}/climbs/${slots[0]}`, edit(c, { status: 5, notes: 'Top is loose' }), boss.cookie)).status).toBe(200);
+    expect(notices(ana)).toEqual([{ kind: 'edited', text: expect.stringMatching(/edited your green V3 on .+ \(Wed 18 Nov\): status, notes$/), link: `/setter/sst/day/${DATE}#wall-w1` }]);
+    c = await read();
+    expect((await f.call('PUT', `${API}/climbs/${slots[0]}`, edit(c, {}), boss.cookie)).status).toBe(200); // nothing changed
+    expect((await f.call('POST', `${API}/climbs/tag`, { ids: [slots[0]], add: ['holds-jug'], remove: [] }, boss.cookie)).status).toBe(200);
+    expect(notices(ana).map((n) => n.text.split(': ')[1])).toEqual(['status, notes', 'styles']);
+    c = await read();
+    expect((await f.call('PUT', `${API}/climbs/${slots[0]}`, edit(c, { notes: 'Fixed' }), ana.cookie)).status).toBe(200);
+    expect(notices(ana)).toHaveLength(2);
+    expect(notices(boss)).toEqual([]);
+  });
+
   it('a setter removed from the team gets nothing', async () => {
     f.db.prepare('update setter_staff set removed_at = 1 where id = ?').run(ben.staffId);
     expect((await claim(1, boss, { staffId: ben.staffId })).status).toBe(400); // can't assign to them either

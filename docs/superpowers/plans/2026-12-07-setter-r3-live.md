@@ -68,7 +68,7 @@ Plastic itself is untouched: no track B file reads from or writes to Plastic, an
 | Plastic lets two setters overwrite each other (complaint 2) | Offline saves are never forced; a refused one waits as "Couldn't send"; the board never refreshes a climb under an open sheet, so a mid-sheet change is still refused | Better than Plastic |
 | Status saves on its own ("Status Saved") | Status changes and Done are kept on the phone with no signal and sent in order | Kept, works offline |
 | Assignments: head setter hands out, or leaves a blank slate | Assigning a stretch tells the setter; self-claiming tells nobody | Kept |
-| "Hide Completed" on a wall | Wall list has Hide finished; the board filters by setter and colour, not by finished | Gap, small: a "Not done yet" board filter would match Plastic |
+| "Hide Completed" on a wall | Wall list has Hide finished; the board has a "Not done yet" filter beside setter and colour that dims finished climbs | Kept (fixed after this check) |
 | Invite-only roles per gym | Notices go only to active staff of that gym; a removed setter gets nothing | Kept |
 | Pending set, then publish | Plan changed, wall dropped, date moved, publish held up, wall live: each tells the setters on it | Added; Plastic tells setters nothing |
 | Climbers told about new sets (Kaya) | Unchanged; setter notices are setters only | Kept |
@@ -77,8 +77,10 @@ Plastic itself is untouched: no track B file reads from or writes to Plastic, an
 | Crew: red/green warnings for colour-blind climbers, both setters told | The other setter is told in words ("Your green V3 is next to Jo's red V4"); the picker was warned in the pool sheet before the pick | Kept |
 | Crew: finish at the wall fast | Own chip, spot, Done: three taps, with move and release in the same sheet | Added (audit Should) |
 | Days off on the schedule | Claiming on a day you're off asks first | Added (audit Should) |
-| Plastic sends every climb edit live | A head setter editing a climb someone holds (allowed, `climbs.ts`) tells nobody; the holder sees it only by opening it | Gap: one notice in `climbs.ts`, outside track B's files |
+| Plastic sends every climb edit live | A head setter editing or bulk-tagging a climb someone else holds in a pending set tells the holder what changed ("Sam edited your red V4 on Geo 20 (Mon 7 Dec): status"); new notice kind `edited`, its own push switch | Kept (fixed after this check; `climbs.ts` edited at the owner's request) |
 
 Words: notices say "stretch", matching the board; the crew says "zone", and Plastic's "Zone 21" is a whole wall. Left as the app has it; the owner's call.
 Setter names appear in notices ("Jo gave you a task"). The crew's wish to drop setter names is about climber-facing tags; notices are setters only.
 On a gym still fed by Plastic the bell shows but nothing writes notices there.
+
+Browser check of the two fixes (local stack, 390 px): Sam changed the status of Jo's red V4 and Jo's inbox got the `edited` notice with the board link (read through the API as Jo); on the board, "Not done yet" dims Sam's two finished climbs and shows "4 of 6 shown · Clear" (`18-board-not-done-yet-390-dark.jpg`, `19-board-not-done-yet-390-light.jpg`). Console clean while toggling. Not seen: the `edited` notice in Jo's bell in the browser, and the filter on a rope anchor board.
