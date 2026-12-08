@@ -16,13 +16,14 @@ const toggle = `${pill} flex-1 aria-pressed:border-fg aria-pressed:bg-fg aria-pr
 
 export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
   const { data: day } = useSetterDay(slug, date);
-  const { data: ropes } = useSetterRopes(slug);
+  const { data: ropes, isPending: ropesPending } = useSetterRopes(slug);
   const refresh = useRefreshSetter();
   const [what, setWhat] = useState<SwapWhat>('grade');
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!day) return null;
+  // Wait for the wall kinds: until then every wall reads as boulder. A failed read falls back to boulder.
+  if (!day || ropesPending) return null;
 
   const kind = (wallId: string) => kindOf(ropes, wallId);
   // The day's own copy carries the version the swap is sent with; it moves on with every poll.

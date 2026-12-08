@@ -1,6 +1,6 @@
 // Change your own climb's colour and grade together: the gym's colours, then the wall's grades, the current pair picked.
 import { useState } from 'react';
-import { ROPE_GRADES, type SetterClimb } from '@vekt/shared';
+import { ROPE_GRADES, type SetterClimb, type SetterColor, type SetterDay, type SetterRopes } from '@vekt/shared';
 import { SetterError, useRefreshSetter, useSetterDay, useSetterGym } from '../api';
 import { changePair } from '../apiSwaps';
 import { kindOf, useSetterRopes } from '../apiRopes';
@@ -9,27 +9,32 @@ import { GRADES, gradeLabel } from '../grades';
 import { Sheet } from '../Sheet';
 import { primary } from '../SetterShell';
 import { GradeDot, Swatch } from '../Swatch';
-import { swapError } from './swaps';
+import { startColour, swapError } from './swaps';
 
 type Props = { slug: string; date: string; climb: SetterClimb; onClose: () => void; onDone: () => void };
 
 const chipWithSwatch = `${chipTall} inline-flex items-center gap-2`;
 
-export function ChangePairSheet({ slug, date, climb, onClose, onDone }: Props) {
-  const { data: day } = useSetterDay(slug, date);
-  const { data: gym } = useSetterGym(slug);
-  const { data: ropes } = useSetterRopes(slug);
+export function ChangePairSheet(props: Props) {
+  const { data: day } = useSetterDay(props.slug, props.date);
+  const gym = useSetterGym(props.slug);
+  const ropes = useSetterRopes(props.slug);
+  // Wait for the gym's colours (the day's list may hold retired ones) and the wall kinds (a rope wall's grades are not V grades).
+  // A failed read falls back: the day's colours, boulder grades.
+  if (!day || gym.isPending || ropes.isPending) return null;
+  return <ChangePairForm {...props} day={day} colors={gym.data?.colors ?? day.colors} ropes={ropes.data} />;
+}
+
+function ChangePairForm({ climb, day, colors, ropes, onClose, onDone }: Props & { day: SetterDay; colors: SetterColor[]; ropes: SetterRopes | undefined }) {
   const refresh = useRefreshSetter();
   // The day's own copy carries the version the save is sent with; it moves on with every poll.
-  const mine = day?.walls.flatMap((w) => w.set?.climbs ?? []).find((c) => c.id === climb.id) ?? climb;
-  const [colorId, setColorId] = useState<string | null>(mine.colorId);
+  const mine = day.walls.flatMap((w) => w.set?.climbs ?? []).find((c) => c.id === climb.id) ?? climb;
+  const [colorId, setColorId] = useState<string | null>(() => startColour(colors, mine.colorId));
   const [grade, setGrade] = useState<number | null>(mine.grade);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!day) return null;
 
   const kind = kindOf(ropes, mine.wallId);
-  const colors = gym?.colors ?? day.colors;
   const grades = kind === 'rope' ? ROPE_GRADES.map((_, g) => g) : GRADES;
   const unchanged = colorId === mine.colorId && grade === mine.grade;
 
@@ -61,7 +66,7 @@ export function ChangePairSheet({ slug, date, climb, onClose, onDone }: Props) {
   return (
     <Sheet label="Change" onClose={onClose} footer={footer}>
       <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-        <GradeDot color={colors.find((c) => c.id === mine.colorId)} grade={mine.grade} kind={kind} size="md" />
+        <GradeDot color={day.colors.find((c) => c.id === mine.colorId) ?? colors.find((c) => c.id === mine.colorId)} grade={mine.grade} kind={kind} size="md" />
         Change
       </h2>
       {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}

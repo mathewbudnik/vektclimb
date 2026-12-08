@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterDay, WallKind } from '@vekt/shared';
 import { KEYS, SetterError } from '../api';
 import { SwapButton } from './SwapButton';
-import { dateOfSet, swapError, swapPartners } from './swaps';
+import { dateOfSet, startColour, swapError, swapPartners } from './swaps';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}): SetterClimb =>
   ({ id, setId: 's1', wallId: 'w1', colorId: 'orange', grade: 5, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over }) as SetterClimb;
@@ -88,6 +88,15 @@ describe('swapError', () => {
     expect(swapError(new SetterError(400, 'color_not_found'), 'change')).toBe('That colour isn’t available.');
     expect(swapError(new SetterError(400, 'bad_grade'), 'change')).toBe('That change isn’t possible.');
     expect(swapError(new TypeError('fetch failed'), 'swap')).toBe('That didn’t save. Check your connection and try again.');
+  });
+});
+
+describe('startColour', () => {
+  it('starts on the climb’s colour when the gym offers it, none when it is retired or missing', () => {
+    const colors = [{ id: 'orange' }, { id: 'blue' }];
+    expect(startColour(colors, 'orange')).toBe('orange');
+    expect(startColour(colors, 'retired-pink')).toBeNull();
+    expect(startColour(colors, null)).toBeNull();
   });
 });
 

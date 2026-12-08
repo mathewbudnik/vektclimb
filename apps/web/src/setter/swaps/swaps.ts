@@ -1,5 +1,5 @@
 // What the Swap and Change sheets work out: which cached day holds a set, the climbs a swap could pair with, and the line after a refusal.
-import type { SetterClimb, SetterDay, WallKind } from '@vekt/shared';
+import type { SetterClimb, SetterColor, SetterDay, WallKind } from '@vekt/shared';
 import { SetterError } from '../api';
 import { notYoursLine } from '../wallList';
 
@@ -39,3 +39,7 @@ export const swapError = (e: unknown, sheet: 'swap' | 'change'): string => {
   if (e.status === 400) return sheet === 'swap' ? 'That swap isn’t possible.' : 'That change isn’t possible.';
   return 'That didn’t save. Check your connection and try again.';
 };
+
+/** The colour the Change sheet starts on: the climb's own, unless the gym no longer offers it (retired), then none. */
+export const startColour = (colors: Pick<SetterColor, 'id'>[], colorId: string | null): string | null =>
+  colorId != null && colors.some((c) => c.id === colorId) ? colorId : null;
