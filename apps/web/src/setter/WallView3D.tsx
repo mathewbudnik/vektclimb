@@ -1,10 +1,10 @@
 // One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb as Plastic's
-// grade dot floating above the wall's top edge, left to right in the order the climbs stand (GradeDots). The picked
+// grade dot floating above the wall's top edge, left to right in the order the climbs stand (WallDots). The picked
 // climb's dot stays bright with the rest faded, and a small mark on the floor shows its spot. A tap on a face sets the
 // spot at the foot of that face, on the side that was tapped; a tap on the floor sets it there. Turn buttons bring the
 // far side of the wall round.
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { GradeDots, dotsHeight, rowsFor } from './GradeDots';
+import { WallDots, dotsHeight, rowsFor } from './GradeDots';
 import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
@@ -22,12 +22,16 @@ type Props = {
   parts?: Part[] | null;
   climbs: DrawnClimb[];
   selectedId?: string;
+  /** The climb whose dot stays bright, the rest faded (Plastic's Location view). Same as selectedId; this wins. */
+  focusClimbId?: string | null;
   /** The turn it opens at; the climber map's opening turn for the gym, so the two match. */
   angle?: number;
   /** Called with the spot for a tap, in the gym-map frame. */
   onPick?: (pt: Pt) => void;
   /** Called when a dot is tapped (when there is no onPick). */
   onSelect?: (id: string) => void;
+  /** Called when a dot is tapped (when there is no onPick). Same as onSelect; this wins. */
+  onPickClimb?: (id: string) => void;
   /** A shorter drawing, for inside a sheet. */
   compact?: boolean;
 };
@@ -52,7 +56,9 @@ function boxOf(points: Pt[]): [number, number, number, number] {
   return [x0, y0, Math.max(...xs) + MARGIN - x0, Math.max(...ys) + MARGIN - y0];
 }
 
-export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, angle = DEFAULT_ANGLE, onPick, onSelect, compact = false }: Props) {
+export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: selectedProp, focusClimbId, angle = DEFAULT_ANGLE, onPick, onSelect: selectProp, onPickClimb, compact = false }: Props) {
+  const selectedId = focusClimbId ?? selectedProp ?? undefined;
+  const onSelect = onPickClimb ?? selectProp;
   const [turn, setTurn] = useState(angle);
   // The drawing's size on screen, so the dots can be sized in pixels. Before it is measured (and in tests), a phone's.
   const frame = useRef<HTMLDivElement>(null);
@@ -140,7 +146,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId, an
         })()}
         {/* While placing a spot, a tap on a dot does nothing: the dots float above the wall, not on a place to put a climb. */}
         <g onClick={onPick ? (e) => e.stopPropagation() : undefined}>
-          <GradeDots
+          <WallDots
             dots={climbs.map((c) => ({ id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x: c.pin ? floor(c.pin)[0] : null }))}
             area={area}
             size={dot}

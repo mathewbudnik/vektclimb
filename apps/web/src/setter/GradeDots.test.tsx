@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GradeDots, dotsHeight, layoutDots, perRow, pitchOf, type PlacedDot } from './GradeDots';
+import { GradeDots, WallDots, dotsHeight, layoutDots, perRow, pitchOf, type PlacedDot } from './GradeDots';
 
 const SIZE = 20;
 const area = { left: 0, right: 200, bottom: 100 };
@@ -106,7 +106,7 @@ describe('layoutDots', () => {
   });
 });
 
-describe('GradeDots', () => {
+describe('WallDots', () => {
   const climbs = [
     { id: 'a', hex: '#7f0f7e', hex2: null, label: 'V4', x: 40 },
     { id: 'b', hex: '#fffd38', hex2: '#000000', label: 'V10', x: 90 },
@@ -114,7 +114,7 @@ describe('GradeDots', () => {
   ];
 
   it('draws one round dot per climb with its grade, in the ink that reads on its colour', () => {
-    const html = renderToStaticMarkup(<svg><GradeDots dots={climbs} area={area} size={SIZE} /></svg>);
+    const html = renderToStaticMarkup(<svg><WallDots dots={climbs} area={area} size={SIZE} /></svg>);
     expect(html.match(/data-dot=/g)).toHaveLength(3);
     expect(html).toContain('>V4<');
     expect(html).toContain('>10a<');
@@ -124,9 +124,31 @@ describe('GradeDots', () => {
   });
 
   it('keeps the picked climb bright and fades the rest', () => {
-    const html = renderToStaticMarkup(<svg><GradeDots dots={climbs} area={area} size={SIZE} selectedId="b" /></svg>);
+    const html = renderToStaticMarkup(<svg><WallDots dots={climbs} area={area} size={SIZE} selectedId="b" /></svg>);
     expect(html.match(/data-faded/g)).toHaveLength(2);
     expect(html).toMatch(/data-dot="b" opacity="1"/);
     expect(html).toContain('data-selected');
+  });
+});
+
+describe('GradeDots (a plain row)', () => {
+  const row = [
+    { id: 'a', hex: '#7f0f7e', hex2: null, label: 'V4' },
+    { id: 'b', hex: '#fffd38', hex2: '#000000', label: 'V10' },
+  ];
+
+  it('draws one dot per climb, all bright with no focus', () => {
+    const html = renderToStaticMarkup(<GradeDots dots={row} />);
+    expect(html.match(/data-dot=/g)).toHaveLength(2);
+    expect(html).not.toContain('data-faded');
+    expect(html).not.toContain('<button');
+  });
+
+  it('keeps the focused climb bright, fades the rest, and offers taps with onPick', () => {
+    const html = renderToStaticMarkup(<GradeDots dots={row} focusId="b" onPick={() => {}} />);
+    expect(html).toMatch(/data-dot="a" data-faded="true"/);
+    expect(html).not.toMatch(/data-dot="b" data-faded/);
+    expect(html.match(/<button/g)).toHaveLength(2);
+    expect(html).toContain('aria-pressed="true"');
   });
 });

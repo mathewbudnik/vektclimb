@@ -1,14 +1,14 @@
 // The whole gym in 3D, the way Plastic's Map page shows it and the climber map draws it: Plastic's traced floor, every
 // wall stood up, turned the way Plastic's plan is drawn so each wall sits where setters know it, and each wall labelled
 // as Plastic labels a zone: its name, the date its set went up, and how old that set is. No climbs show until a wall is
-// picked; then that wall's grade dots float above it (GradeDots). Drag to move, pinch or the buttons to zoom, tap a
+// picked; then that wall's grade dots float above it (WallDots). Drag to move, pinch or the buttons to zoom, tap a
 // wall to pick it.
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
 import type { SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
-import { GradeDots, dotsHeight, pitchOf, rowsFor, type Dot } from './GradeDots';
+import { WallDots, dotsHeight, pitchOf, rowsFor, type WallDot } from './GradeDots';
 
 type Pt = [number, number];
 type Wall = SetterFloor['walls'][number];
@@ -154,7 +154,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     const bottom = Math.min(...pts.map((p) => p[1]), labelTop);
     const area = { left: mid - width / 2, right: mid + width / 2, bottom };
     const height = dotsHeight(rowsFor(n, width, dotSize), dotSize);
-    const dots: Dot[] = selected.climbs.map((c) => {
+    const dots: WallDot[] = selected.climbs.map((c) => {
       const col = colors.get(c.colorId ?? '');
       return { id: c.id, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected.id, c.grade), x: c.pin ? flat(c.pin)[0] : null };
     });
@@ -287,7 +287,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
             </g>
           );
         })}
-        {dotsBlock && <GradeDots dots={dotsBlock.dots} area={dotsBlock.area} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb} />}
+        {dotsBlock && <WallDots dots={dotsBlock.dots} area={dotsBlock.area} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb} />}
       </svg>
       <div className="absolute bottom-3 right-3 flex gap-2">
         <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom in">+</button>

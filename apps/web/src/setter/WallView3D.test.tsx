@@ -37,6 +37,13 @@ describe('WallView3D', () => {
     expect(Number(spot![2])).toBeCloseTo(sy, 6);
   });
 
+  it('takes focusClimbId and onPickClimb as the names for the bright climb and a dot tap', () => {
+    const html = renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} focusClimbId="b" onPickClimb={() => {}} />);
+    expect(html.match(/data-faded/g)).toHaveLength(2);
+    expect(html).toMatch(/data-dot="b" opacity="1"/);
+    expect(html).toContain('cursor-pointer');
+  });
+
   it('draws the Arch pieces: both blocks and both ribs, plus the deck between the ribs', () => {
     const parts = [
       { kind: 'block' as const, poly: [[770, 93], [778, 101], [779, 112], [783, 115], [783, 98], [772, 89]] as [number, number][] },

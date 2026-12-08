@@ -2,11 +2,14 @@
 // climb, left to right in the order the climbs stand along the wall. They sit above the wall's top edge, never on
 // it, and never on each other: when one row can't hold them, a second row goes above it (every other dot moves up,
 // so each dot stays near its climb). With a climb picked, its dot stays bright and the rest fade, as in Plastic's
-// Location view. Drawn inside an SVG, in its units; `size` is the dot's diameter in those units.
+// Location view. `WallDots` draws them inside the wall's SVG, in its units (WallView3D and GymFloorMap use it);
+// `GradeDots` is the same dots as a plain row, for anywhere outside a drawing.
 import { inkOn } from './Swatch';
 
-/** A climb as its dot: hold colours, grade label, and the screen x of its spot (null before it has one). */
-export type Dot = { id: string; hex: string; hex2: string | null; label: string; x: number | null };
+/** A climb as its dot: hold colours and grade label. */
+export type GradeDot = { id: string; hex: string; hex2: string | null; label: string };
+/** A dot above a wall: plus the screen x of its climb's spot (null before it has one). */
+export type WallDot = GradeDot & { x: number | null };
 
 /** Where the dots may go: between `left` and `right`, upward from `bottom` (the wall's top edge, screen y). */
 export type DotArea = { left: number; right: number; bottom: number };
@@ -35,7 +38,7 @@ export const dotsHeight = (rows: number, size: number) => (rows === 0 ? 0 : size
  * goes first), dealt into rows (dot i to row i mod rows), then each row is packed: as near its spots as it can be,
  * one pitch apart at least, inside the area. Row 0 sits just above the wall; each next row a pitch higher.
  */
-export function layoutDots(dots: readonly Pick<Dot, 'id' | 'x'>[], area: DotArea, size: number): PlacedDot[] {
+export function layoutDots(dots: readonly Pick<WallDot, 'id' | 'x'>[], area: DotArea, size: number): PlacedDot[] {
   if (dots.length === 0) return [];
   const r = size / 2;
   const lo = area.left + r;
@@ -64,8 +67,8 @@ export function layoutDots(dots: readonly Pick<Dot, 'id' | 'x'>[], area: DotArea
   return out;
 }
 
-type Props = {
-  dots: readonly Dot[];
+type WallDotsProps = {
+  dots: readonly WallDot[];
   area: DotArea;
   size: number;
   /** The climb that stands out; the others fade. None picked, all are bright. */
@@ -74,10 +77,9 @@ type Props = {
 };
 
 /** One dot: the colour (split on the diagonal for a two-colour hold) with the grade in the ink that reads on it. */
-function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: Dot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void }) {
+function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void }) {
   const r = size / 2;
-  // A route's grade drops its "5." to fit; past three characters the text steps down a size.
-  const text = dot.label.replace(/^5\./, '');
+  const text = shortLabel(dot.label);
   const font = size * (text.length > 3 ? 0.32 : 0.42);
   const k = r * Math.SQRT1_2;
   return (
@@ -101,16 +103,58 @@ function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: Dot; x: number
   );
 }
 
-export function GradeDots({ dots, area, size, selectedId, onSelect }: Props) {
+/** A route's grade drops its "5." to fit in the circle. */
+const shortLabel = (label: string) => label.replace(/^5\./, '');
+
+/** The dots inside a wall's SVG, above its top edge (see layoutDots). */
+export function WallDots({ dots, area, size, selectedId, onSelect }: WallDotsProps) {
   const byId = new Map(dots.map((d) => [d.id, d]));
   const placed = layoutDots(dots, area, size);
   // The picked dot is drawn last, so its ring is never under a neighbour.
   const order = selectedId ? [...placed.filter((p) => p.id !== selectedId), ...placed.filter((p) => p.id === selectedId)] : placed;
   return (
-    <g data-grade-dots>
+    <g data-wall-dots>
       {order.map((p) => (
         <DotMark key={p.id} dot={byId.get(p.id)!} x={p.x} y={p.y} size={size} faded={!!selectedId && p.id !== selectedId} on={p.id === selectedId} onSelect={onSelect} />
       ))}
     </g>
+  );
+}
+
+/**
+ * The dots as a plain row that wraps, in the order given: for a dialog, a header or a list, outside a wall drawing.
+ * With `focusId`, that dot is bright and the rest faded. Each dot is a 44 px tap target when `onPick` is given.
+ */
+export function GradeDots({ dots, focusId, onPick }: { dots: GradeDot[]; focusId?: string | null; onPick?: (id: string) => void }) {
+  return (
+    <ul data-grade-dots className="flex flex-wrap items-center gap-x-1 gap-y-1">
+      {dots.map((d) => {
+        const faded = !!focusId && d.id !== focusId;
+        const text = shortLabel(d.label);
+        const dot = (
+          <span
+            aria-hidden="true"
+            className={`inline-flex size-7 items-center justify-center rounded-full border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[9px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-indigo ring-offset-1 ring-offset-bg' : ''}`}
+            style={{ background: d.hex2 ? `linear-gradient(135deg, ${d.hex} 50%, ${d.hex2} 50%)` : d.hex, color: inkOn(d.hex, d.hex2) }}
+          >
+            {text}
+          </span>
+        );
+        return (
+          <li key={d.id} data-dot={d.id} data-faded={faded || undefined} className={faded ? 'opacity-30' : undefined}>
+            {onPick ? (
+              <button type="button" onClick={() => onPick(d.id)} aria-label={d.label} aria-pressed={d.id === focusId} className="inline-flex size-11 items-center justify-center rounded-full">
+                {dot}
+              </button>
+            ) : (
+              <span className="inline-flex p-0.5">
+                {dot}
+                <span className="sr-only">{d.label}</span>
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

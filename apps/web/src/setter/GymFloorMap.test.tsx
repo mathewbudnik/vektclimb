@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterFloor } from '@vekt/shared';
 import { GymFloorMap, ageLine } from './GymFloorMap';
-import { ClimbCard } from './ClimbCard';
+import { ClimbCard, initialsOf } from './ClimbCard';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 8, 18);
@@ -75,24 +75,38 @@ describe('ageLine', () => {
 });
 
 describe('ClimbCard', () => {
-  it('shows the colour, date, grade, wall, marks, setter and status', () => {
-    const html = renderToStaticMarkup(
-      <ClimbCard
-        color={{ name: 'Purple', hex: '#7f0f7e', hex2: null }}
-        grade="V1"
-        wallName="Hummingbird 11"
-        setDate={Date.UTC(2026, 9, 1, 18)}
-        setter={{ name: 'Juliana', initials: 'Ju' }}
-        hasTags={false}
-        hasPhoto={false}
-        hasSpot
-        status={{ label: 'Complete', done: true }}
-        onStatus={() => {}}
-        onMore={() => {}}
-      />,
-    );
-    for (const text of ['Oct 1', '>V1<', 'Hummingbird 11', '>Ju<', 'Complete', 'More for Purple V1']) expect(html).toContain(text);
+  const climb = {
+    id: 'c1',
+    grade: 'V1',
+    hex: '#7f0f7e',
+    hex2: null,
+    setAt: Date.UTC(2026, 9, 1, 18),
+    wallName: 'Hummingbird 11',
+    setterName: 'Juliana',
+    hasTags: false,
+    hasMedia: false,
+    placed: true,
+    statusLabel: 'Complete',
+  };
+  const none = () => {};
+
+  it('shows the date, grade, wall, marks, setter initials and status', () => {
+    const html = renderToStaticMarkup(<ClimbCard climb={climb} onOpen={none} onStatus={none} onMenu={none} />);
+    for (const text of ['Oct 1', '>V1<', 'Hummingbird 11', '>Ju<', 'Complete', 'More for V1 on Hummingbird 11']) expect(html).toContain(text);
     expect(html).toContain('data-mark="mapPin" data-on="true"');
     expect(html).not.toContain('data-mark="tag" data-on');
+    expect(html).not.toContain('type="checkbox"');
+  });
+
+  it('shows a checkbox in select mode', () => {
+    const html = renderToStaticMarkup(<ClimbCard climb={climb} onOpen={none} onStatus={none} onMenu={none} selectable selected onSelect={none} />);
+    expect(html).toMatch(/type="checkbox"[^>]*checked/);
+  });
+});
+
+describe('initialsOf', () => {
+  it('writes initials as Plastic does', () => {
+    expect(initialsOf('Juliana')).toBe('Ju');
+    expect(initialsOf('Sam Setter')).toBe('SS');
   });
 });
