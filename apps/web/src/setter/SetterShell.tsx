@@ -88,7 +88,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
         <>
           <div className="flex flex-col gap-1">
             <NavLink to={`/setter/${gym.slug}`} onClick={onPick}>Map</NavLink>
-            <NavLink to={`/setter/${gym.slug}/assignment`} onClick={onPick}>Assignment</NavLink>
+            <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Assignment</NavLink>
             <NavLink to={`/setter/${gym.slug}/calendar`} onClick={onPick}>Calendar</NavLink>
             <NavLink to={`/setter/${gym.slug}/reports`} onClick={onPick}>Reports</NavLink>
             <NavLink to={`/setter/${gym.slug}/manage`} onClick={onPick}>Settings</NavLink>

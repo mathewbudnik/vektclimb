@@ -65,7 +65,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
           items.push({ kind: 'chip', wall, id: c.id, at: flat(c.pin), hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, text: label(wall.id, c.grade), depth: depthAt(view, c.pin[0], c.pin[1]) });
         }
       }
-      labels.push({ wall, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT * 1.6) });
+      labels.push({ wall, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT) });
     }
     for (const l of floor.floorLines) pts.push(...l.map(flat));
     items.sort((a, b) => a.depth - b.depth);
@@ -99,7 +99,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
     const out: { wall: Wall; at: Pt; date: boolean }[] = [];
     for (const l of labels) {
       const w = (nameOf(l.wall.name).length * 7 + 6) * u;
-      const name: Box = [l.at[0] - w / 2, l.at[1] - 12 * u, w, 15 * u];
+      const name: Box = [l.at[0] - w / 2, l.at[1] - 26 * u, w, 15 * u];
       if (hits(name)) continue;
       const withDate: Box = [name[0], name[1], name[2], 27 * u];
       const date = !hits(withDate);
@@ -200,11 +200,11 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
         })}
         {shownLabels.map(({ wall, at, date }) => (
           <g key={wall.id} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
-            <text x={at[0]} y={at[1]} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" stroke="var(--color-tile)" strokeWidth={3 * u} paintOrder="stroke">
+            <text x={at[0]} y={at[1] - 14 * u} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" stroke="var(--color-tile)" strokeWidth={3 * u} paintOrder="stroke">
               {nameOf(wall.name)}
             </text>
             {date && (
-              <text x={at[0]} y={at[1] + 12 * u} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" stroke="var(--color-tile)" strokeWidth={3 * u} paintOrder="stroke">
+              <text x={at[0]} y={at[1] - 3 * u} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" stroke="var(--color-tile)" strokeWidth={3 * u} paintOrder="stroke">
                 {wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}
               </text>
             )}

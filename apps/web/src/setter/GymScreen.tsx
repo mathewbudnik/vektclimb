@@ -194,7 +194,7 @@ export function GymScreen() {
       {floor.isError && <Note>The map didn’t load. Reload and try again.</Note>}
       {g.runByVekt && (
         <div className="px-4 pt-4 lg:px-8">
-          <Link to="/setter/$gym/assignment" params={{ gym: g.slug }} className={primary}>
+          <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={primary}>
             Plan a day
           </Link>
         </div>

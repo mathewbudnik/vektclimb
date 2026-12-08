@@ -18,7 +18,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     ],
   },
   { title: 'Crew', rows: [{ to: 'users', label: 'Users', admin: true }, { to: 'tasks', label: 'Tasks' }] },
-  { title: 'Printouts and data', rows: [{ to: 'cards', label: 'Cards' }, { to: 'export', label: 'Export' }] },
+  { title: 'Printouts and data', rows: [{ to: 'assignment', label: 'Sets by day' }, { to: 'cards', label: 'Cards' }, { to: 'export', label: 'Export' }] },
 ];
 
 export function ManageScreen() {
