@@ -33,3 +33,5 @@ Not verified:
 - The second setter was driven with curl against the worker, not a second browser context.
 - The 5.x heading on a rope wall was not opened in a browser.
 - Desktop dark entry sheet was not opened.
+- Dividing the wall: not confirmed that the day's plan was saved through Plan a day in the browser during this check.
+- A stretch-size change (a wall or gym setting) has no test. `isSectionSpot` uses the current size, so spots worked out under the old size may read as hand-tapped and stay put.
