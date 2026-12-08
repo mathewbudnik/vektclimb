@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { SetterGym, SetterTask, SetterTasks, TaskBody, TaskKind } from '@vekt/shared';
 import { KEYS, SetterError, TASK_KINDS, call, myStaffId, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
 import { taskDayText, taskOrder } from './calendar';
-import { chipTall, Field, input, select } from './fields';
+import { Choice, chipTall, Field, input, select } from './fields';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
 
@@ -20,15 +20,7 @@ const bodyOf = (d: Draft): TaskBody => ({ kind: d.kind, title: d.title.trim(), w
 function TaskFields({ g, draft, set }: { g: SetterGym; draft: Draft; set: (d: Draft) => void }) {
   return (
     <>
-      <Field label="Kind">
-        <select className={select} value={draft.kind} onChange={(e) => set({ ...draft, kind: e.target.value as TaskKind })}>
-          {TASK_KINDS.map((k) => (
-            <option key={k.kind} value={k.kind}>
-              {k.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Choice label="Kind" value={draft.kind} options={TASK_KINDS.map((k) => ({ value: k.kind, label: k.label }))} onChange={(v) => set({ ...draft, kind: v as TaskKind })} />
       <Field label="Task">
         <input className={input} value={draft.title} maxLength={80} placeholder="Strip the old purple set" onChange={(e) => set({ ...draft, title: e.target.value })} />
       </Field>
@@ -45,16 +37,7 @@ function TaskFields({ g, draft, set }: { g: SetterGym; draft: Draft; set: (d: Dr
       <Field label="Day">
         <input className={input} type="date" value={draft.dueDay} onChange={(e) => set({ ...draft, dueDay: e.target.value })} />
       </Field>
-      <Field label="Who">
-        <select className={select} value={draft.assignee} onChange={(e) => set({ ...draft, assignee: e.target.value })}>
-          <option value="">Anyone</option>
-          {g.staff.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Choice label="Who" value={draft.assignee} options={[{ value: '', label: 'Anyone' }, ...g.staff.map((s) => ({ value: s.id, label: s.name }))]} onChange={(v) => set({ ...draft, assignee: v })} />
     </>
   );
 }

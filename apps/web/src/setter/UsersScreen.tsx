@@ -3,6 +3,12 @@
 import { useParams } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import type { SetterRole } from '@vekt/shared';
+import { Choice, chip } from './fields';
+
+const ROLES = [
+  { value: 'setter', label: 'Setter' },
+  { value: 'admin', label: 'Admin' },
+];
 import { SetterError, call, useRefreshSetter, useSetterGym, useSetterMe } from './api';
 import { changeRole } from './apiAdmin';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -73,13 +79,7 @@ export function UsersScreen() {
           Name
           <input className={input} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Role
-          <select className={input} value={role} onChange={(e) => setRole(e.target.value as SetterRole)}>
-            <option value="setter">Setter</option>
-            <option value="admin">Admin</option>
-          </select>
-        </label>
+        <Choice label="Role" value={role} options={ROLES} onChange={(v) => setRole(v as SetterRole)} />
         <button type="submit" className={primary} disabled={busy || !email.includes('@') || !name.trim()}>
           Add
         </button>
@@ -95,10 +95,13 @@ export function UsersScreen() {
                 {!s.joined && ' · hasn’t signed in yet'}
               </p>
             </div>
-            <select className="min-h-11 shrink-0 rounded-lg border border-hair-strong bg-bg px-2 text-[15px]" aria-label={`Role for ${s.name}`} value={s.role} onChange={(e) => void changeRoleOf(s.id, e.target.value as SetterRole)}>
-              <option value="setter">Setter</option>
-              <option value="admin">Admin</option>
-            </select>
+            <div role="group" aria-label={`Role for ${s.name}`} className="flex shrink-0 gap-1">
+              {ROLES.map((r) => (
+                <button key={r.value} type="button" className={chip} aria-pressed={s.role === r.value} onClick={() => s.role !== r.value && void changeRoleOf(s.id, r.value as SetterRole)}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
             {s.email !== me.data?.email && (
               <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-ink-vermilion-text" onClick={() => remove(s.id, s.name)}>
                 Remove

@@ -33,3 +33,45 @@ export function Scale({ label, value, onChange, tall = false }: { label: string;
     </fieldset>
   );
 }
+
+export type ChoiceOption = { value: string; label: string; /** A hold colour, drawn as a dot before the label. */ hex?: string; hex2?: string | null };
+
+/**
+ * One choice from a short list, as a row of chips instead of a dropdown: every option is visible and one tap picks it.
+ * `scroll` keeps a long row (grades) on one line that scrolls sideways.
+ */
+export function Choice({ label, value, options, onChange, disabled = false, scroll = false, describedBy }: {
+  label: string;
+  value: string;
+  options: ChoiceOption[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  scroll?: boolean;
+  describedBy?: string;
+}) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1" disabled={disabled} aria-describedby={describedBy}>
+      <legend className="pb-1 text-[15px] font-semibold">{label}</legend>
+      <div className={`flex gap-2 ${scroll ? '-mx-1 overflow-x-auto px-1 pb-1' : 'flex-wrap'}`}>
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            className={`${chip} inline-flex shrink-0 items-center gap-1.5 disabled:opacity-50`}
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+          >
+            {o.hex && (
+              <span
+                aria-hidden="true"
+                className="size-3 shrink-0 rounded-full border border-hair-strong"
+                style={{ background: o.hex2 ? `linear-gradient(135deg, ${o.hex} 50%, ${o.hex2} 50%)` : o.hex }}
+              />
+            )}
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

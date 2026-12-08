@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
 import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
-import { select } from './fields';
+import { Choice } from './fields';
 import { pill } from '../design/pill';
 import { isNoConnection } from './live/offlineQueue';
 import { kindOf, useSetterRopes } from './apiRopes';
@@ -178,21 +178,26 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           </div>
           <PublishDayButton slug={slug} date={day.date} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
-          <div className="flex items-center gap-2" role="group" aria-label="Filter the board">
-            <select aria-label="Setter" className={`${select} w-auto flex-1`} value={filter.setter ?? ''} onChange={(e) => setFilter({ ...filter, setter: e.target.value || null })}>
-              <option value="">Everyone</option>
-              {setters.includes(day.me) && <option value={day.me}>You</option>}
-              {setters.filter((id) => id !== day.me).map((id) => (
-                <option key={id} value={id}>{day.names[id] ?? 'Someone'}</option>
-              ))}
-              <option value="open">Not taken yet</option>
-            </select>
-            <select aria-label="Colour" className={`${select} w-auto flex-1`} value={filter.color ?? ''} onChange={(e) => setFilter({ ...filter, color: e.target.value || null })}>
-              <option value="">Every colour</option>
-              {usedColors.map((k) => (
-                <option key={k.id} value={k.id}>{k.name}</option>
-              ))}
-            </select>
+          <div className="flex flex-col gap-3" role="group" aria-label="Filter the board">
+            <Choice
+              label="Setter"
+              scroll
+              value={filter.setter ?? ''}
+              options={[
+                { value: '', label: 'Everyone' },
+                ...(setters.includes(day.me) ? [{ value: day.me, label: 'You' }] : []),
+                ...setters.filter((id) => id !== day.me).map((id) => ({ value: id, label: day.names[id] ?? 'Someone' })),
+                { value: 'open', label: 'Not taken yet' },
+              ]}
+              onChange={(v) => setFilter({ ...filter, setter: v || null })}
+            />
+            <Choice
+              label="Colour"
+              scroll
+              value={filter.color ?? ''}
+              options={[{ value: '', label: 'Every colour' }, ...usedColors.map((k) => ({ value: k.id, label: k.name, hex: k.hex, hex2: k.hex2 }))]}
+              onChange={(v) => setFilter({ ...filter, color: v || null })}
+            />
           </div>
           <div className="flex items-center justify-between gap-3 text-[15px] text-fg-muted">
             <button type="button" aria-pressed={filter.unfinished} className={`${pill} text-fg aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg`} onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>

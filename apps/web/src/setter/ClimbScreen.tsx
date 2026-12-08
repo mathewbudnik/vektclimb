@@ -6,7 +6,7 @@ import { type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { notYoursLine, statusChoices } from './wallList';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
-import { Field, Scale, chip, fromDay, input, select, toDay } from './fields';
+import { Choice, Field, Scale, chip, fromDay, input, toDay } from './fields';
 import { gradeLabel, gradesFor } from './grades';
 import { useWallKind } from './apiRopes';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -174,34 +174,35 @@ export function ClimbScreen() {
 
         <div className="flex flex-col gap-5 px-4 py-5 lg:px-0 lg:py-0">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Colour">
-              <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.colorId ?? ''} onChange={(e) => set('colorId', e.target.value || null)}>
-                <option value="">None</option>
-                {colors.map((k) => (
-                  <option key={k.id} value={k.id}>{k.name}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Grade">
-              <select className={`${select} disabled:opacity-50`} disabled={planned} aria-describedby={planned ? 'planned-hint' : undefined} value={edit.grade ?? ''} onChange={(e) => set('grade', e.target.value === '' ? null : Number(e.target.value))}>
-                <option value="">{gradeLabel(null, kind)}</option>
-                {gradesFor(kind).map((n) => (
-                  <option key={n} value={n}>{gradeLabel(n, kind)}</option>
-                ))}
-              </select>
-            </Field>
+            <div className="col-span-2">
+              <Choice
+                label="Colour"
+                disabled={planned}
+                describedBy={planned ? 'planned-hint' : undefined}
+                value={edit.colorId ?? ''}
+                options={[...colors.map((k) => ({ value: k.id, label: k.name, hex: k.hex, hex2: k.hex2 })), { value: '', label: 'None' }]}
+                onChange={(v) => set('colorId', v || null)}
+              />
+            </div>
+            <div className="col-span-2">
+              <Choice
+                label="Grade"
+                scroll
+                disabled={planned}
+                describedBy={planned ? 'planned-hint' : undefined}
+                value={edit.grade == null ? '' : String(edit.grade)}
+                options={[...gradesFor(kind).map((n) => ({ value: String(n), label: gradeLabel(n, kind) })), { value: '', label: gradeLabel(null, kind) }]}
+                onChange={(v) => set('grade', v === '' ? null : Number(v))}
+              />
+            </div>
             {planned && wall.data && (
               <p id="planned-hint" className="col-span-2 -mt-1 text-[13px] text-fg-muted">
                 Change it in Plan a day.
               </p>
             )}
-            <Field label="Status">
-              <select className={select} value={edit.status} onChange={(e) => set('status', Number(e.target.value))}>
-                {statusChoices(c.status).map((o) => (
-                  <option key={o.status} value={o.status}>{o.name}</option>
-                ))}
-              </select>
-            </Field>
+            <div className="col-span-2">
+              <Choice label="Status" value={String(edit.status)} options={statusChoices(c.status).map((o) => ({ value: String(o.status), label: o.name }))} onChange={(v) => set('status', Number(v))} />
+            </div>
             <Field label="Date set">
               <input className={input} type="date" value={toDay(edit.dateSet)} onChange={(e) => set('dateSet', fromDay(e.target.value))} />
             </Field>
