@@ -192,6 +192,7 @@ export function WallScreen() {
   const usedTags = [...new Set(climbs.flatMap((c) => c.tags))].sort();
   const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
+  const named = !shown || wallLabel(slug, setTitle(shown.name)) !== wallLabel(slug, w.name);
   return (
     <SetterShell gym={{ slug: g.slug, name: g.name, role: g.role }} title={wallLabel(slug, w.name)} back={back}>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:py-6">
@@ -214,10 +215,11 @@ export function WallScreen() {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-0 lg:pt-0">
             <p className="text-[15px]">
-              <span className="font-semibold">{shown ? setTitle(shown.name) : 'No set up'}</span>
+              {/* A set named after its wall (Plastic's "Zone 11") would repeat the title, so only other names show. */}
+              {named && <span className="font-semibold">{shown ? setTitle(shown.name) : 'No set up'}</span>}
               {shown && (
                 <span className="text-fg-muted">
-                  {' · '}
+                  {named && ' · '}
                   {kind === 'pending' ? (
                     <>
                       Planned for{' '}
@@ -239,7 +241,7 @@ export function WallScreen() {
                 </button>
               )}
               <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
-              <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
+              <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} part="add" />
               {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="wall" />}
             </div>
           </div>
@@ -342,7 +344,7 @@ export function WallScreen() {
             <div className="flex items-center gap-2 border-y border-hair px-4 py-2 text-[13px] lg:px-0" role="group" aria-label="Sort climbs">
               <span className="text-fg-muted">Sort</span>
               {(['grade', 'colour', 'status'] as const).map((s) => (
-                <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)} className="min-h-9 rounded-full px-3 font-semibold capitalize text-fg-muted aria-pressed:bg-tile aria-pressed:text-fg">
+                <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)} className="min-h-11 rounded-full px-3 font-semibold capitalize text-fg-muted aria-pressed:bg-tile aria-pressed:text-fg">
                   {s}
                 </button>
               ))}
@@ -400,6 +402,11 @@ export function WallScreen() {
           {shown && climbs.length > 0 && rows.length === 0 && <Note>Every climb on this set is finished. Turn off Hide finished to see them.</Note>}
           {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
           {stripped.length > 0 && <p className="px-4 py-3 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
+          {!selecting && (
+            <div className="flex flex-wrap gap-2 border-t border-hair px-4 py-4 lg:px-0">
+              <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} part="delete" />
+            </div>
+          )}
         </div>
       </div>
       {entry && <EntrySheet slug={slug} climbId={entry} onClose={() => setEntry(null)} />}

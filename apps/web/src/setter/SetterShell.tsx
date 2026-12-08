@@ -118,8 +118,8 @@ export function SetterShell({ gym, title, back, action, children }: Props) {
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="hidden border-r border-hair lg:block">
+    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="hidden min-h-0 border-r border-hair lg:block">
         <Sidebar gym={gym} />
       </aside>
       <div className="flex min-h-0 flex-col">

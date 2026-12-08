@@ -178,38 +178,47 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           </div>
           <PublishDayButton slug={slug} date={day.date} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
-          <div className="flex flex-col gap-3" role="group" aria-label="Filter the board">
-            <Choice
-              label="Setter"
-              scroll
-              value={filter.setter ?? ''}
-              options={[
-                { value: '', label: 'Everyone' },
-                ...(setters.includes(day.me) ? [{ value: day.me, label: 'You' }] : []),
-                ...setters.filter((id) => id !== day.me).map((id) => ({ value: id, label: day.names[id] ?? 'Someone' })),
-                { value: 'open', label: 'Not taken yet' },
-              ]}
-              onChange={(v) => setFilter({ ...filter, setter: v || null })}
-            />
-            <Choice
-              label="Colour"
-              scroll
-              value={filter.color ?? ''}
-              options={[{ value: '', label: 'Every colour' }, ...usedColors.map((k) => ({ value: k.id, label: k.name, hex: k.hex, hex2: k.hex2 }))]}
-              onChange={(v) => setFilter({ ...filter, color: v || null })}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-3 text-[15px] text-fg-muted">
-            <button type="button" aria-pressed={filter.unfinished} className={`${pill} text-fg aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg`} onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
-              Not done yet
-            </button>
-            {isFiltering(filter) && (
-              <span className="flex items-center gap-1">
-                {matching} of {boardClimbs.length} shown
-                <button type="button" className="min-h-11 px-2 font-semibold" onClick={() => setFilter(NO_FILTER)}>Clear</button>
-              </span>
-            )}
-          </div>
+          {/* Filters fold away so the walls come first; the summary says what is on. */}
+          <details className="group border-y border-hair" open={isFiltering(filter)}>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold">
+              <span>Filter{isFiltering(filter) ? ` · ${matching} of ${boardClimbs.length} shown` : ''}</span>
+              <span aria-hidden="true" className="text-fg-muted transition-transform group-open:rotate-90">›</span>
+            </summary>
+            <div className="flex flex-col gap-3 pb-3">
+            <div className="flex flex-col gap-3 pt-3" role="group" aria-label="Filter the board">
+              <Choice
+                label="Setter"
+                scroll
+                value={filter.setter ?? ''}
+                options={[
+                  { value: '', label: 'Everyone' },
+                  ...(setters.includes(day.me) ? [{ value: day.me, label: 'You' }] : []),
+                  ...setters.filter((id) => id !== day.me).map((id) => ({ value: id, label: day.names[id] ?? 'Someone' })),
+                  { value: 'open', label: 'Not taken yet' },
+                ]}
+                onChange={(v) => setFilter({ ...filter, setter: v || null })}
+              />
+              <Choice
+                label="Colour"
+                scroll
+                value={filter.color ?? ''}
+                options={[{ value: '', label: 'Every colour' }, ...usedColors.map((k) => ({ value: k.id, label: k.name, hex: k.hex, hex2: k.hex2 }))]}
+                onChange={(v) => setFilter({ ...filter, color: v || null })}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3 text-[15px] text-fg-muted">
+              <button type="button" aria-pressed={filter.unfinished} className={`${pill} text-fg aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg`} onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
+                Not done yet
+              </button>
+              {isFiltering(filter) && (
+                <span className="flex items-center gap-1">
+                  {matching} of {boardClimbs.length} shown
+                  <button type="button" className="min-h-11 px-2 font-semibold" onClick={() => setFilter(NO_FILTER)}>Clear</button>
+                </span>
+              )}
+            </div>
+            </div>
+          </details>
           <div className="flex items-start justify-between gap-3">
             {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
             <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>

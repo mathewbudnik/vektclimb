@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 export const select = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px]';
 export const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-export const chip = 'min-h-9 rounded-full border border-hair-strong px-3 text-[14px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+export const chip = 'min-h-11 rounded-full border border-hair-strong px-3 text-[14px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 /** The same chip at a thumb-sized 44 px, for the entry sheet. */
 export const chipTall = chip.replace('min-h-9', 'min-h-11');
 
@@ -73,5 +73,29 @@ export function Choice({ label, value, options, onChange, disabled = false, scro
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** Two or three views of one page (Map | List): a segmented switch, each segment a 44px button. */
+export function ViewSwitch<T extends string>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-full border border-hair-strong p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          className="min-h-11 flex-1 rounded-full px-4 text-[15px] font-semibold text-fg-muted aria-pressed:bg-fg aria-pressed:text-bg"
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }

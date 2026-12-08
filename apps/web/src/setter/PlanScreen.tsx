@@ -16,6 +16,7 @@ import { WallView3D } from './WallView3D';
 import { openingAngle } from '../map/camera';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
 import { Note, SetterShell, primary } from './SetterShell';
+import { ViewSwitch } from './fields';
 import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
@@ -39,6 +40,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   // The tab shown: a picked wall's id, or 'add' for the map. A day with walls already planned opens on the first.
   const [tab, setTab] = useState<string>(() => Object.keys(counts).find((id) => counts[id]) ?? 'add');
   const floor = useSetterFloor(g.slug).data;
+  const [pickBy, setPickBy] = useState<'map' | 'list'>('map');
 
   const dayWall = new Map(day.walls.map((w) => [w.id, w]));
   const dueOf = new Map(due.walls.map((w) => [w.id, w]));
@@ -128,7 +130,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   const dueRow = shown === 'add' ? undefined : dueOf.get(shown);
 
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <div className="flex items-center gap-1 border-b border-hair px-2 py-2 lg:px-6">
         <button type="button" className="grid size-11 place-items-center text-[22px]" aria-label="Day before" onClick={() => stepDay(-1)}>‹</button>
         <label className="relative flex min-h-11 flex-1 cursor-pointer items-center justify-center text-[17px] font-semibold">
@@ -167,9 +169,32 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
       </div>
 
       {shown === 'add' ? (
-        <section aria-label="Pick walls" className="flex flex-col">
-          <p className="px-4 py-3 text-[15px] text-fg-muted lg:px-8">Tap the walls being reset on this day. Tap again to take one off.</p>
-          {floor ? (
+        <section aria-label="Pick walls" className="flex flex-1 flex-col">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 lg:px-8">
+            <div className="w-44">
+              <ViewSwitch label="Pick walls on" value={pickBy} options={[{ value: 'map', label: 'Map' }, { value: 'list', label: 'List' }]} onChange={setPickBy} />
+            </div>
+            <p className="min-w-0 flex-1 text-[15px] text-fg-muted">Pick the walls being reset on this day.</p>
+          </div>
+          {pickBy === 'list' ? (
+            <ul className="border-t border-hair">
+              {order.map((id) => {
+                const w = dayWall.get(id);
+                if (!w) return null;
+                const locked = w.set?.status === 'current';
+                const age = dueOf.get(id);
+                return (
+                  <li key={id} className="border-b border-hair">
+                    <label className={`flex min-h-14 items-center gap-3 px-4 lg:px-8 ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
+                      <input type="checkbox" aria-label={wallLabel(g.slug, w.name)} className="size-6 shrink-0 accent-[var(--color-indigo)]" checked={Boolean(counts[id])} disabled={locked} onChange={() => toggle(w)} />
+                      <span className="min-w-0 flex-1 text-[17px] font-semibold">{wallLabel(g.slug, w.name)}</span>
+                      <span className="text-[14px] text-fg-muted">{locked ? 'Set today' : age ? ageLabel(age).text : 'Nothing up'}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : floor ? (
             <GymFloorMap
               floor={floor}
               colors={new Map(day.colors.map((c) => [c.id, c as SetterColor]))}
@@ -179,7 +204,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
               picked={new Set(pickedIds)}
               chips={false}
               onWall={tapWall}
-              className="h-[52dvh] min-h-[300px]"
+              className="min-h-[300px] flex-1"
             />
           ) : (
             <Note>Loading the map…</Note>
@@ -262,7 +287,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
         </details>
       )}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-hair bg-bg px-4 py-3 lg:px-8">
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 border-t border-hair bg-bg px-4 py-3 lg:px-8">
         {removedNames.length > 0 && <p className="w-full text-[15px]">Removes the plan for {removedNames.join(' and ')}</p>}
         {error && (
           <div className="flex w-full flex-wrap items-center gap-3" role="alert">
@@ -274,7 +299,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             )}
           </div>
         )}
-        <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date }} className="text-[15px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4">
+        <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date }} className={pill}>
           Board
         </Link>
         <p className="text-[15px] font-semibold tabular-nums">{nClimbs(total)}</p>
@@ -282,7 +307,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
           Save plan
         </button>
       </div>
-    </>
+    </div>
   );
 }
 

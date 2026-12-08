@@ -1,6 +1,7 @@
 // The whole gym in 3D, the way Plastic's Map page shows it and the climber map draws it: Plastic's traced floor, every
 // wall stood up at the gym's opening turn, each current climb as a grade chip on its hold colour at its spot, and each
 // wall's name with the date its set went up. Drag to move, pinch or the buttons to zoom, tap a wall to pick it.
+import { inkOn } from './Swatch';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { buildFaces, depthAt, projector, wallParts, type Face } from '@vekt/geometry';
 import type { SetterColor, SetterFloor } from '@vekt/shared';
@@ -32,11 +33,7 @@ const CHIP_H = 11;
 const CHIP_W = CHIP_H * (21 / 13);
 
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-const textOn = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 160 ? '#121214' : '#ffffff';
-};
+const textOn = (hex: string) => inkOn(hex);
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 type Item = { kind: 'face'; wall: Wall; face: Face; depth: number } | { kind: 'chip'; wall: Wall; id: string; at: Pt; hex: string; hex2: string | null; text: string; depth: number };
@@ -78,7 +75,14 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [floor, colors, label, angle, chips]);
 
-  const [box, setBox] = useState<Box | null>(null);
+  const [box, setBoxRaw] = useState<Box | null>(null);
+  // The view's centre stays over the gym, so a drag can't lose the map off the screen.
+  const setBox = (b: Box | null) => {
+    if (!b) return setBoxRaw(null);
+    const cx = Math.min(full[0] + full[2], Math.max(full[0], b[0] + b[2] / 2));
+    const cy = Math.min(full[1] + full[3], Math.max(full[1], b[1] + b[3] / 2));
+    setBoxRaw([cx - b[2] / 2, cy - b[3] / 2, b[2], b[3]]);
+  };
   const vb = box ?? full;
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Pt>());
@@ -162,7 +166,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
       <svg
         ref={svg}
         viewBox={vb.join(' ')}
-        className="block h-full w-full touch-none select-none bg-tile"
+        className="absolute inset-0 block h-full w-full touch-none select-none bg-tile"
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -212,8 +216,8 @@ export function GymFloorMap({ floor, colors, label, nameOf, angle, onWall, picke
         ))}
       </svg>
       <div className="absolute bottom-3 right-3 flex gap-2">
-        <button type="button" className={`${pill} bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom in">+</button>
-        <button type="button" className={`${pill} bg-bg`} onClick={() => zoom(1.4)} aria-label="Zoom out">−</button>
+        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom in">+</button>
+        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1.4)} aria-label="Zoom out">−</button>
         {box && <button type="button" className={`${pill} bg-bg`} onClick={() => setBox(null)}>Whole gym</button>}
       </div>
     </div>

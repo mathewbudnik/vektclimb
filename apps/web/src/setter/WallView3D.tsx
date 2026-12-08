@@ -2,6 +2,7 @@
 // grade chip (its grade on its hold colour) on the floor at its spot, where the map puts it. A tap on a face sets the
 // spot at the foot of that face, on the side that was tapped; a tap on the floor sets it there. Turn buttons bring the
 // far side of the wall round.
+import { inkOn } from './Swatch';
 import { useState, type MouseEvent } from 'react';
 import { buildFaces, depthAt, projector, tapOnParts, wallParts, type Face, type Part } from '@vekt/geometry';
 import { pill } from '../design/pill';
@@ -37,11 +38,7 @@ const MARGIN = 14;
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
 
 /** Light hold colours get dark text. */
-const textOn = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 160 ? '#121214' : '#ffffff';
-};
+const textOn = (hex: string) => inkOn(hex);
 
 const round1 = (n: number) => Math.round(n * 10) / 10 + 0;
 

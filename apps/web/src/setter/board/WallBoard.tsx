@@ -90,7 +90,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     return (
       <section id={`wall-${wall.id}`} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 px-4 py-4 lg:px-0">
         <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="underline underline-offset-4">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
             {wall.name}
           </Link>
           <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
@@ -110,7 +110,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     <section id={`wall-${wall.id}`} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4">
       <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
         <h2 className="text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="underline underline-offset-4">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
             {wall.name}
           </Link>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />

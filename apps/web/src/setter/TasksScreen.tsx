@@ -229,7 +229,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
       <AddTask g={g} />
       <div className="flex gap-2 overflow-x-auto px-4 pt-4 lg:px-8" role="group" aria-label="Filter tasks">
         {chips.map((c) => (
-          <button key={c.id} type="button" className={`${chipTall} shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
+          <button key={c.id} type="button" className={`${chipTall} min-w-11 shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
             {c.label}
           </button>
         ))}

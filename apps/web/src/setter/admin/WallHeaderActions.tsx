@@ -10,7 +10,8 @@ import { nClimbs } from '../grades';
 import { primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 
-type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void };
+/** `part`: 'add' is the header's Add one climb; 'delete' is the delete button, kept at the foot of the page away from the everyday buttons. */
+type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void; part?: 'add' | 'delete' };
 
 const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
 
@@ -67,7 +68,7 @@ function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet; wallN
   );
 }
 
-export function WallHeaderActions({ slug, role, wall, set, refresh }: Props) {
+export function WallHeaderActions({ slug, role, wall, set, refresh, part }: Props) {
   const gym = useSetterGym(slug);
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
@@ -91,12 +92,12 @@ export function WallHeaderActions({ slug, role, wall, set, refresh }: Props) {
 
   return (
     <>
-      {set.status !== 'past' && (
+      {part !== 'delete' && set.status !== 'past' && (
         <button type="button" className={pill} disabled={busy} onClick={() => void addOne()}>
           Add one climb
         </button>
       )}
-      {role === 'admin' && (
+      {part !== 'add' && role === 'admin' && (
         <button type="button" className={`${pill} text-ink-vermilion-text`} onClick={() => setDeleting(true)}>
           {set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
         </button>

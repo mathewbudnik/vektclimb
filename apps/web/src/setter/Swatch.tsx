@@ -30,13 +30,13 @@ const luminance = (hex: string): number | null => {
 };
 
 /**
- * The ink for a grade written on a hold colour: white where white reaches 3:1 contrast (on both halves of a two-colour
+ * The ink for a grade written on a hold colour: white where white reaches 4.5:1 contrast (grades are small text) (on both halves of a two-colour
  * hold), dark otherwise. Worked out from the colour's value, so a gym's own yellow or white reads right whatever it is named.
  */
 export const inkOn = (hex: string, hex2?: string | null): typeof DARK_INK | typeof LIGHT_INK => {
   const carriesWhite = (h: string) => {
     const l = luminance(h);
-    return l !== null && 1.05 / (l + 0.05) >= 3;
+    return l !== null && 1.05 / (l + 0.05) >= 4.5;
   };
   return [hex, ...(hex2 ? [hex2] : [])].every(carriesWhite) ? LIGHT_INK : DARK_INK;
 };
