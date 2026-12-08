@@ -1,0 +1,16 @@
+// Round 4, track W: swap the grade or the colour of two climbs of one setting day, or change your own climb's pair.
+import { z } from 'zod';
+import { SetterClimbSchema } from './setter';
+
+const Named = z.object({ id: z.string(), version: z.number() });
+
+/** POST /climbs/swap: two climbs, each at the version it was read at, and which half of the pair trades places. */
+export const SwapBodySchema = z.object({ a: Named, b: Named, what: z.enum(['grade', 'colour']) });
+export type SwapBody = z.infer<typeof SwapBodySchema>;
+
+/** PUT /climbs/:id/pair: a climb's colour and grade together, at the version it was read at. */
+export const ChangePairSchema = z.object({ version: z.number(), colorId: z.string(), grade: z.number().int().nullable() });
+export type ChangePair = z.infer<typeof ChangePairSchema>;
+
+export const SwapResultSchema = z.object({ a: SetterClimbSchema, b: SetterClimbSchema });
+export type SwapResult = z.infer<typeof SwapResultSchema>;
