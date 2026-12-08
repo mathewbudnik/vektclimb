@@ -1,9 +1,13 @@
-// /setter/$gym: home. Today's setting day on top, then every wall with how long its set has been up, oldest against its rotation first.
+// /setter/$gym: home, Plastic's Map page: the gym map on top (tap a wall to open it), then today's setting day, then every wall with how long its set has been up, oldest against its rotation first.
 // Admins set each wall's rotation and stretch size from the row.
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterDue } from '@vekt/shared';
-import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterGym, useTasks } from './api';
+import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useTasks } from './api';
+import { kindOf, useSetterRopes } from './apiRopes';
+import { GymFloorMap } from './GymFloorMap';
+import { gradeLabel } from './grades';
+import { openingAngle } from '../map/camera';
 import { dayOfMs } from './calendar';
 import { ageLabel, type AgeTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -163,7 +167,10 @@ export function GymScreen() {
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
   const [editing, setEditing] = useState<DueWall | null>(null);
-  const title = 'Home';
+  const floor = useSetterFloor(slug);
+  const ropes = useSetterRopes(slug);
+  const navigate = useNavigate();
+  const title = 'Map';
   if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (gym.isError || !gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
@@ -173,9 +180,21 @@ export function GymScreen() {
       {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
       {due.isPending && <Note>Loading…</Note>}
       {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
+      {floor.data && (
+        <GymFloorMap
+          floor={floor.data}
+          colors={new Map(g.colors.map((c) => [c.id, c]))}
+          label={(wallId, grade) => gradeLabel(grade, kindOf(ropes.data, wallId))}
+          nameOf={(name) => wallLabel(g.slug, name)}
+          angle={openingAngle(g.slug)}
+          onWall={(id) => void navigate({ to: `/setter/${g.slug}/wall/${id}` })}
+          className="h-[55dvh] min-h-[320px] border-b border-hair lg:h-[62dvh]"
+        />
+      )}
+      {floor.isError && <Note>The map didn’t load. Reload and try again.</Note>}
       {g.runByVekt && (
         <div className="px-4 pt-4 lg:px-8">
-          <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={primary}>
+          <Link to="/setter/$gym/assignment" params={{ gym: g.slug }} className={primary}>
             Plan a day
           </Link>
         </div>

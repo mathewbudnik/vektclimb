@@ -6,6 +6,7 @@ import {
   SetterClimbSchema,
   SetterDaySchema,
   SetterDueSchema,
+  SetterFloorSchema,
   SetterGymSchema,
   SetterMeSchema,
   SetterReportClimbsSchema,
@@ -14,6 +15,7 @@ import {
   SetterTasksSchema,
   SetterWallSchema,
   type Assignment,
+  type SetterFloor,
   type BulkTag,
   type BulkTagResult,
   type GradeTargets,
@@ -63,6 +65,7 @@ export const KEYS = {
   gym: (slug: string) => ['setter', 'gym', slug] as const,
   day: (slug: string, date: string) => ['setter', 'day', slug, date] as const,
   due: (slug: string) => ['setter', 'due', slug] as const,
+  floor: (slug: string) => ['setter', 'floor', slug] as const,
   wall: (id: string, set?: string) => ['setter', 'wall', id, set ?? 'current'] as const,
   climb: (id: string) => ['setter', 'climb', id] as const,
   dates: (slug: string) => ['setter', 'dates', slug] as const,
@@ -245,3 +248,7 @@ export const editOf = (c: SetterClimb): ClimbEdit => ({
 /** "12 Nov 2026" in the viewer's time zone. */
 export const day = (ms: number | null) =>
   ms == null ? '' : new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** The gym map: every wall's drawing, its set date and its current climbs' spots. Re-read every 30 seconds while shown. */
+export const useSetterFloor = (slug: string) =>
+  useQuery({ queryKey: KEYS.floor(slug), queryFn: async (): Promise<SetterFloor> => SetterFloorSchema.parse(await call('GET', `/gyms/${slug}/floor`)), retry: false, refetchInterval: 30_000 });

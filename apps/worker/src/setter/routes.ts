@@ -8,6 +8,7 @@ import { colorRoutes } from './colors';
 import { dayRoutes } from './day';
 import { dueRoutes } from './due';
 import { gymRoutes } from './gym';
+import { floorRoutes } from './floor';
 import { reportRoutes } from './reports';
 import { setRoutes } from './sets';
 import { staffRoutes } from './staff';
@@ -27,6 +28,7 @@ export const setterRoutes = new Hono<{ Bindings: Env }>();
 
 setterRoutes.route('/', staffRoutes);
 setterRoutes.route('/', gymRoutes);
+setterRoutes.route('/', floorRoutes);
 setterRoutes.route('/', colorRoutes);
 setterRoutes.route('/', wallRoutes);
 setterRoutes.route('/', swapRoutes);
