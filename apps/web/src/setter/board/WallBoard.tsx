@@ -153,6 +153,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                       color={colors.get(c.colorId ?? '')}
                       warned={warned.has(c.id)}
                       highlighted={highlighted.has(c.id)}
+                      kind={kind}
                       onClick={() => setFinishing(c.id)}
                     />
                   ) : mine ? (

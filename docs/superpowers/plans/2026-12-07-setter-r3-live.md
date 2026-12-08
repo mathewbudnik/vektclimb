@@ -84,3 +84,11 @@ Setter names appear in notices ("Jo gave you a task"). The crew's wish to drop s
 On a gym still fed by Plastic the bell shows but nothing writes notices there.
 
 Browser check of the two fixes (local stack, 390 px): Sam changed the status of Jo's red V4 and Jo's inbox got the `edited` notice with the board link (read through the API as Jo); on the board, "Not done yet" dims Sam's two finished climbs and shows "4 of 6 shown · Clear" (`18-board-not-done-yet-390-dark.jpg`, `19-board-not-done-yet-390-light.jpg`). Console clean while toggling. Not seen: the `edited` notice in Jo's bell in the browser, and the filter on a rope anchor board.
+
+## After merging main (rounds 1–2, tracks A, M, C, T)
+
+Browser check on the local stack at 390 px, dark, with Geo 20 made a rope wall whose set is 95 days old and Geo 21 a boulder wall planned the same day:
+- Board: Geo 20's chip reads "13 weeks up, past the 12-week aim" (orange, not red: the 16-week limit counts); held and pool chips read 5.x; the chart keeps to the boulders on a mixed day; Geo 21 reads V grades (`20-merged-board-rope-wall-390-dark.jpg`, `21-merged-board-boulder-wall-390-dark.jpg`).
+- What's due: the rope wall is "11 days over" in bold with an orange dot, the boulder walls red; wall names and set lines read in full (`22-merged-whats-due-rope-and-boulder-390-dark.jpg`). At 1280 px the full chips show.
+
+Fixed during the check: the stretch chips on the board didn't get the wall's kind (a held route read V4); the What's due chip showed in full on phones beside its dot (`hidden` lost to the chip's own `inline-flex`), which squeezed the wall name out.
