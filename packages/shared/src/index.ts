@@ -15,6 +15,7 @@ export * from './styles';
 export * from './tags';
 export * from './wallNames';
 export * from './setterChecks';
+export * from './setterSections';
 export * from './setterTargets';
 export * from './setterColorNames';
 export * from './weeks';
