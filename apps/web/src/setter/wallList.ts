@@ -64,3 +64,15 @@ export const setTitle = (name: string): string => name.replace(/\s+\d{4}-\d{2}-\
 
 /** "The other climb is removed" or "The other 3 climbs are removed". */
 export const othersRemoved = (n: number): string => `The other ${n === 1 ? 'climb is' : `${n} climbs are`} removed from the set.`;
+
+// Rope walls (round 3, track R): the routes of a set by anchor, and Plastic's "Lead / TR only" filter.
+export type LeadFilter = 'all' | 'lead' | 'toprope';
+export type RouteRow = { climb: SetterClimb; anchor: number | null; leadOnly: boolean };
+
+/** A set's routes left to right by anchor (no anchor last), filtered to lead-only or top-rope routes when asked. */
+export const routesByAnchor = (climbs: SetterClimb[], facts: Record<string, { anchor: number | null; leadOnly: boolean }>, filter: LeadFilter): RouteRow[] =>
+  climbs
+    .filter((c) => !c.stripped)
+    .map((c) => ({ climb: c, anchor: facts[c.id]?.anchor ?? null, leadOnly: facts[c.id]?.leadOnly ?? false }))
+    .filter((r) => filter === 'all' || (filter === 'lead') === r.leadOnly)
+    .sort((a, b) => (a.anchor ?? Infinity) - (b.anchor ?? Infinity) || (a.climb.stretch ?? 0) - (b.climb.stretch ?? 0) || (a.climb.pos ?? 0) - (b.climb.pos ?? 0) || (a.climb.id < b.climb.id ? -1 : 1));

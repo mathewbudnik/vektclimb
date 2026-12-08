@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dueLabel } from './due';
 
-const wall = (over: Partial<{ daysLeft: number | null; ageDays: number | null; rotationWeeks: number; setDate: number | null }>) => ({
+const wall = (over: Partial<{ daysLeft: number | null; ageDays: number | null; rotationWeeks: number; limitWeeks: number; setDate: number | null }>) => ({
   id: 'w',
   name: 'W',
   setDate: 1 as number | null,
@@ -33,5 +33,10 @@ describe('dueLabel', () => {
     expect(dueLabel(aged(56))).toEqual({ text: 'Due today', tone: 'over' });
     expect(dueLabel(aged(57))).toEqual({ text: '1 day over', tone: 'over' });
     expect(dueLabel(aged(65))).toEqual({ text: '9 days over', tone: 'over' });
+  });
+  it('a rope wall stays orange past its aim and turns red at its limit', () => {
+    const rope = (age: number) => wall({ ageDays: age, rotationWeeks: 12, limitWeeks: 16, daysLeft: 84 - age });
+    expect(dueLabel(rope(90))).toEqual({ text: '6 days over', tone: 'soon' });
+    expect(dueLabel(rope(112))).toEqual({ text: '28 days over', tone: 'over' });
   });
 });

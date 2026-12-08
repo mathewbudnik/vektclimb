@@ -1,19 +1,24 @@
 // Rope walls in the setter app (round 3, track R): the route grade scale and how a wall's route places sit on its anchors.
 // Pure, so the worker and the browser agree.
+import { z } from 'zod';
 
 export type WallKind = 'boulder' | 'rope';
 
 /**
  * Route grades, easiest first. The index is the stored grade, the same ordinal the multi-gym spec gives `grade_numeric` for
- * ropes (2026-11-27-multi-gym-design.md: 5.Intro = 0, 5.4 = 1 … 5.9 = 6, 5.10a = 7 …). The setter schema caps grades at 17,
- * so the list stops at 5.12c until that cap is widened.
+ * ropes (2026-11-27-multi-gym-design.md: 5.Intro = 0, 5.4 = 1 … 5.9 = 6, 5.10a = 7 …), up to 5.14d = 26 (`MAX_GRADE`).
  */
 export const ROPE_GRADES = [
   '5.Intro', '5.4', '5.5', '5.6', '5.7', '5.8', '5.9',
   '5.10a', '5.10b', '5.10c', '5.10d',
   '5.11a', '5.11b', '5.11c', '5.11d',
-  '5.12a', '5.12b', '5.12c',
+  '5.12a', '5.12b', '5.12c', '5.12d',
+  '5.13a', '5.13b', '5.13c', '5.13d',
+  '5.14a', '5.14b', '5.14c', '5.14d',
 ] as const;
+
+/** The top of the boulder scale, V17: boulder pickers and the count grid stop here though the stored cap is higher. */
+export const MAX_BOULDER_GRADE = 17;
 
 export const ropeGradeLabel = (grade: number | null): string => (grade == null ? '5.?' : (ROPE_GRADES[grade] ?? '5.?'));
 
@@ -70,4 +75,84 @@ export const pointAlong = (line: [number, number][], t: number): [number, number
     left -= l;
   }
   return line[line.length - 1]!;
+};
+
+// The rope read and writes (GET /gyms/:slug/ropes and the routes beside it). Round 2's schemas stay as they are; rope facts
+// travel here.
+export const WallKindSchema = z.enum(['boulder', 'rope']);
+const Places = z.array(z.union([z.literal(1), z.literal(2)])).min(1).max(60);
+
+export const RopeWallSchema = z.object({
+  id: z.string(),
+  kind: WallKindSchema,
+  anchorStart: z.number().nullable(),
+  anchorEnd: z.number().nullable(),
+  places: z.array(z.number()).nullable(), // per anchor as stored; null = 1, 2, 1, 2
+  stretchSize: z.number(),
+});
+export type RopeWall = z.infer<typeof RopeWallSchema>;
+
+export const SetterRopesSchema = z.object({
+  staleWeeksRope: z.number().nullable(), // rope walls' aim in weeks; null = ROPE_TARGET_WEEKS
+  limitWeeksRope: z.number().nullable(), // rope walls' limit in weeks; null = ROPE_LIMIT_WEEKS
+  walls: z.array(RopeWallSchema), // every wall of the gym
+  blends: z.array(z.array(z.string())), // colour ids that run together on a rope
+  climbs: z.record(z.string(), z.object({ anchor: z.number().nullable(), leadOnly: z.boolean() })), // rope walls' pending and current climbs; anchor from the climb, else its place
+});
+export type SetterRopes = z.infer<typeof SetterRopesSchema>;
+
+/** PUT /walls/:id/rope (admin). Making a wall a rope wall sets its stretch size to 2: a setter's hand is two routes. */
+export const WallRopeBodySchema = z
+  .object({
+    kind: WallKindSchema,
+    anchorStart: z.number().int().min(0).max(200).nullable(),
+    anchorEnd: z.number().int().min(0).max(200).nullable(),
+    places: Places.nullable(),
+  })
+  .refine((b) => (b.anchorStart == null) === (b.anchorEnd == null) && (b.anchorStart == null || b.anchorEnd! >= b.anchorStart), 'anchor range')
+  .refine((b) => b.places == null || (b.anchorStart != null && b.places.length === b.anchorEnd! - b.anchorStart + 1), 'places per anchor');
+export type WallRopeBody = z.infer<typeof WallRopeBodySchema>;
+
+/** PUT /gyms/:slug/rope-rotation (admin). */
+export const RopeRotationSchema = z
+  .object({ staleWeeksRope: z.number().int().min(1).max(520).nullable(), limitWeeksRope: z.number().int().min(1).max(520).nullable() })
+  .refine((b) => (b.staleWeeksRope ?? ROPE_TARGET_WEEKS) <= (b.limitWeeksRope ?? ROPE_LIMIT_WEEKS), 'the limit is below the aim');
+
+/**
+ * Turnover (owner 2026-12-07, "not a hard definition yet"): boulders aim for and may not pass 8 weeks (the gym's rotation);
+ * ropes aim for 12 weeks and may not pass 16. Both rope numbers are the gym's, editable by a head setter.
+ */
+export const ROPE_TARGET_WEEKS = 12;
+export const ROPE_LIMIT_WEEKS = 16;
+
+/**
+ * A wall's rotation (the aim, `rotationWeeks`) and, for a rope wall, its limit (`limitWeeks`; absent = the aim, as on every
+ * boulder wall). A wall's own rotation sets both, so a slow wall's 0 still means not rotated.
+ */
+export function turnoverOf(own: number | null, kind: WallKind | undefined, staleWeeks: number, staleWeeksRope: number | null, limitWeeksRope: number | null): { rotationWeeks: number; limitWeeks?: number } {
+  if (own != null) return kind === 'rope' ? { rotationWeeks: own, limitWeeks: own } : { rotationWeeks: own };
+  if (kind !== 'rope') return { rotationWeeks: staleWeeks };
+  const target = staleWeeksRope ?? ROPE_TARGET_WEEKS;
+  return { rotationWeeks: target, limitWeeks: Math.max(target, limitWeeksRope ?? ROPE_LIMIT_WEEKS) };
+}
+
+/** PUT /climbs/:id/route: a route's anchor (null = from its place) and lead-only flag. */
+export const RouteFieldsSchema = z.object({ anchor: z.number().int().min(0).max(200).nullable(), leadOnly: z.boolean() });
+export type RouteFields = z.infer<typeof RouteFieldsSchema>;
+
+/** POST /sets/:id/strip-anchors: strip every route on these anchors. */
+export const StripAnchorsSchema = z.object({ anchors: z.array(z.number().int().min(0).max(200)).min(1).max(200) });
+
+/** The layout of a wall from the rope read, or null for a boulder wall or a rope wall without anchors. */
+export const layoutOf = (w: RopeWall | undefined): AnchorLayout | null => (w && w.kind === 'rope' ? anchorLayout(w.anchorStart, w.anchorEnd, w.places) : null);
+
+/** The check inputs a day needs for its rope walls. */
+export const ropeCheckInput = (ropes: SetterRopes | undefined): { kinds: Record<string, WallKind>; layouts: Record<string, AnchorLayout>; blends: string[][] } => {
+  const walls = ropes?.walls ?? [];
+  const layouts: Record<string, AnchorLayout> = {};
+  for (const w of walls) {
+    const l = layoutOf(w);
+    if (l) layouts[w.id] = l;
+  }
+  return { kinds: Object.fromEntries(walls.map((w) => [w.id, w.kind])), layouts, blends: ropes?.blends ?? [] };
 };

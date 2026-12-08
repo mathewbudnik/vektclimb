@@ -38,8 +38,9 @@ export function AgeChip({ ageDays, rotationWeeks, limitWeeks = rotationWeeks, wh
     return (
       <span data-age={look} data-where={where} title={said} className="inline-flex shrink-0 items-center">
         <span aria-hidden className={`size-2.5 rounded-full sm:hidden ${DOT[look]}`} />
-        <span aria-hidden className={`hidden sm:inline-flex ${CHIP} ${STYLE[look]}`}>
-          {words}
+        {/* `hidden` on its own wrapper: on the chip itself CHIP's inline-flex wins and the chip showed on phones too */}
+        <span aria-hidden className="hidden sm:inline-flex">
+          <span className={`${CHIP} ${STYLE[look]}`}>{words}</span>
         </span>
         <span className="sr-only">{said}</span>
       </span>

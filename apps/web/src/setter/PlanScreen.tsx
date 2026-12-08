@@ -2,9 +2,10 @@
 // the spread and the warnings change, save. Saving creates or edits each wall's pending set for that date.
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { checkDay, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
+import { checkDay, ropeCheckInput, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym } from './api';
+import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
 import { CountGrid } from './CountGrid';
 import { dueLabel, type DueTone } from './due';
@@ -39,6 +40,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
   const order = [...due.walls.map((w) => w.id), ...day.walls.map((w) => w.id).filter((id) => !dueOf.has(id))];
   const pickedIds = order.filter((id) => counts[id]);
 
+  const ropes = useSetterRopes(g.slug).data; // rope walls (round 3): 5.x columns and anchor checks
   const { plan, removed } = useMemo(() => planPayload(day, counts), [day, counts]);
   const slots = useMemo(() => planSlots(day, plan), [day, plan]);
   const warnings = useMemo(
@@ -49,12 +51,15 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
         clashes: day.clashes,
         staffNames: Object.fromEntries(day.staff.map((p) => [p.id, p.name])),
         stretchSize: Object.fromEntries(day.walls.map((w) => [w.id, w.stretchSize])),
+        ...ropeCheckInput(ropes),
       }),
-    [slots, day],
+    [slots, day, ropes],
   );
   const wallOfSlot = new Map(slots.map((s) => [s.id, s.wallId]));
   const total = Object.values(plan).reduce((sum, dist) => sum + dist.reduce((a, d) => a + Object.values(d.counts).reduce((x, y) => x + y, 0), 0), 0);
-  const planned = spread(plan);
+  // Route and boulder grades don't share a chart: the day's chart is its boulders, or its routes when only rope walls are picked.
+  const ropeDay = pickedIds.length > 0 && pickedIds.every((id) => kindOf(ropes, id) === 'rope');
+  const planned = spread(Object.fromEntries(Object.entries(plan).filter(([id]) => (kindOf(ropes, id) === 'rope') === ropeDay)));
   const dirty = JSON.stringify(counts) !== JSON.stringify(initial);
   const removedNames = removed.map((id) => dayWall.get(id)!.name);
 
@@ -146,8 +151,8 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
               <span className="font-semibold tabular-nums">{nClimbs(total)}</span>
               <span className="text-fg-muted"> on {pickedIds.length} {pickedIds.length === 1 ? 'wall' : 'walls'}</span>
             </p>
-            <SpreadChart planned={planned} expected={expectedOf(targetsFor(null, day.targets), planned)} />
-            <GapLines targets={targetsFor(null, day.targets)} planned={planned} />
+            <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} kind={ropeDay ? 'rope' : 'boulder'} />
+            {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
             {warnings.length === 0 ? (
               <p className="text-[15px] text-fg-muted">No warnings.</p>
             ) : (
@@ -177,7 +182,7 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
               <p className="mb-2 text-[13px] text-fg-muted">
                 {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new set.' : w.otherPending ? 'Filled from its planned set; saving moves that set here.' : 'Filled from the climbs up now.'}
               </p>
-              <CountGrid colors={day.colors} counts={counts[id]!} maxGrade={day.maxGrade} onChange={(next) => setCounts({ ...counts, [id]: next })} />
+              <CountGrid colors={day.colors} counts={counts[id]!} maxGrade={day.maxGrade} kind={kindOf(ropes, id)} onChange={(next) => setCounts({ ...counts, [id]: next })} />
               {targetsFor(w.targets, null) && (
                 <div className="mt-2 flex flex-col gap-1">
                   <p className="text-[13px] text-fg-muted">This wall has its own spread.</p>

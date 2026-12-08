@@ -1,0 +1,171 @@
+// Saves a setter makes alone at the wall, kept on the phone while it has no connection and sent in order when it's back:
+// Done in the entry sheet (its spot and styles) and a status change on a wall row. Nothing the server has to decide
+// between two people (claims, takes, releases, publish, plan saves) is ever queued.
+// A replayed save the server refuses (409 someone changed it, 403 not yours) is never forced: it waits in the list as
+// "Couldn't send" until the setter opens it or dismisses it.
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useSyncExternalStore } from 'react';
+import { SetterError, call } from '../api';
+
+export type QueuedSave = {
+  id: string;
+  at: number;
+  method: 'PUT' | 'POST';
+  path: string;
+  body: Record<string, unknown>;
+  /** "Done", "Status: Complete": what the setter did. */
+  what: string;
+  /** "green V3 on Comp Wall 13": which climb. */
+  climb: string;
+  climbId: string;
+  slug: string;
+  state: 'waiting' | 'failed';
+};
+export type NewSave = Omit<QueuedSave, 'id' | 'at' | 'state'>;
+
+export type Store = { all(): Promise<QueuedSave[]>; put(item: QueuedSave): Promise<void>; delete(id: string): Promise<void> };
+
+/** An in-memory store, for tests and for a browser without IndexedDB (the queue then lasts until the tab closes). */
+export function memoryStore(): Store {
+  const items = new Map<string, QueuedSave>();
+  return {
+    all: async () => [...items.values()].map((x) => structuredClone(x)),
+    put: async (item) => void items.set(item.id, structuredClone(item)),
+    delete: async (id) => void items.delete(id),
+  };
+}
+
+function idbStore(): Store {
+  const open = () =>
+    new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('vekt-setter', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('queue', { keyPath: 'id' });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  const run = async <T,>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
+    const db = await open();
+    return new Promise<T>((resolve, reject) => {
+      const req = fn(db.transaction('queue', mode).objectStore('queue'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    }).finally(() => db.close());
+  };
+  return {
+    all: () => run('readonly', (s) => s.getAll() as IDBRequest<QueuedSave[]>),
+    put: async (item) => void (await run('readwrite', (s) => s.put(item))),
+    delete: async (id) => void (await run('readwrite', (s) => s.delete(id))),
+  };
+}
+
+let store: Store = typeof indexedDB === 'undefined' ? memoryStore() : idbStore();
+let items: QueuedSave[] = [];
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+const reload = async () => {
+  items = (await store.all()).sort((a, b) => a.at - b.at);
+  emit();
+};
+
+/** Tests swap the store. */
+export function setStore(next: Store): Promise<void> {
+  store = next;
+  return reload();
+}
+
+/** True for a request that never reached the server, as against one the server refused. */
+export const isNoConnection = (e: unknown): boolean => !(e instanceof SetterError) && (e instanceof TypeError || (typeof navigator !== 'undefined' && navigator.onLine === false));
+
+/** Sends a save now, or keeps it on the phone when there's no connection. A refusal from the server is thrown as usual. */
+export async function sendOrQueue<T>(save: NewSave): Promise<{ queued: true } | { queued: false; result: T }> {
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    try {
+      return { queued: false, result: await call<T>(save.method, save.path, save.body) };
+    } catch (e) {
+      if (!isNoConnection(e)) throw e;
+    }
+  }
+  await store.put({ ...save, id: crypto.randomUUID(), at: Date.now(), state: 'waiting' });
+  await reload();
+  return { queued: true };
+}
+
+/** A climb edit's fields other than its version: what the save would make the climb. */
+const fieldsOf = (body: Record<string, unknown>) => Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'version'));
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+let running: Promise<number> | null = null;
+
+/** Sends what is waiting, oldest first; stops at the first save that still can't reach the server. Returns how many went. */
+export function replay(): Promise<number> {
+  running ??= (async () => {
+    let sent = 0;
+    try {
+      // the version each climb is at after an earlier save in this replay, so two saves on one climb don't refuse each other
+      const versions = new Map<string, number>();
+      for (const item of (await store.all()).filter((x) => x.state === 'waiting').sort((a, b) => a.at - b.at)) {
+        const body = versions.has(item.climbId) && 'version' in item.body ? { ...item.body, version: versions.get(item.climbId) } : item.body;
+        try {
+          const res = await call<{ version?: number }>(item.method, item.path, body);
+          if (typeof res?.version === 'number') versions.set(item.climbId, res.version);
+          await store.delete(item.id);
+          sent += 1;
+        } catch (e) {
+          if (isNoConnection(e)) break;
+          // A save that landed but whose answer was lost comes back as 409: if the climb already reads as this save, it went.
+          if (e instanceof SetterError && e.status === 409 && item.method === 'PUT') {
+            const now = await call<Record<string, unknown>>('GET', `/climbs/${item.climbId}`).catch(() => null);
+            if (now && Object.entries(fieldsOf(item.body)).every(([k, v]) => same(now[k], v))) {
+              if (typeof now.version === 'number') versions.set(item.climbId, now.version);
+              await store.delete(item.id);
+              sent += 1;
+              continue;
+            }
+          }
+          await store.put({ ...item, state: 'failed' });
+        }
+      }
+    } finally {
+      await reload();
+      running = null;
+    }
+    return sent;
+  })();
+  return running;
+}
+
+export const dismiss = async (id: string) => {
+  await store.delete(id);
+  await reload();
+};
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const snapshot = () => items;
+
+/** Replays, and reloads every setter read when anything went. */
+const sendAndRefresh = async (qc: ReturnType<typeof useQueryClient>) => {
+  if ((await replay()) > 0) await qc.invalidateQueries({ queryKey: ['setter'] });
+};
+
+/** The queue as the shell shows it; sends what waits when the connection comes back (and every 15 s while something waits). */
+export function useOfflineQueue() {
+  const qc = useQueryClient();
+  const list = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const waiting = list.filter((x) => x.state === 'waiting');
+  const failed = list.filter((x) => x.state === 'failed');
+  useEffect(() => {
+    const go = () => void sendAndRefresh(qc);
+    void reload().then(go);
+    window.addEventListener('online', go);
+    return () => window.removeEventListener('online', go);
+  }, [qc]);
+  useEffect(() => {
+    if (!waiting.length) return;
+    const t = setInterval(() => navigator.onLine && void sendAndRefresh(qc), 15_000);
+    return () => clearInterval(t);
+  }, [waiting.length, qc]);
+  return { waiting, failed, dismiss };
+}

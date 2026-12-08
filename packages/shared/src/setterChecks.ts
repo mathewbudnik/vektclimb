@@ -1,5 +1,8 @@
 // The setting-day checks (setter round 2): slots, colours and clash pairs in, warnings out. Pure, so the
-// worker and the browser run the same rules. Every check is a warning; none refuses a save.
+// worker and the browser run the same rules. Every check is a warning; none refuses a save. Rope walls (round 3) are checked
+// anchor by anchor: see the rope section of checkDay.
+import { anchorOfPlace, type AnchorLayout, type WallKind } from './setterRopes';
+import { gradeLabelOf } from './setter';
 
 export type ColorFamily = 'warm' | 'cool' | 'neutral';
 
@@ -30,6 +33,9 @@ export type CheckInput = {
   slots: CheckSlot[]; colors: CheckColor[]; clashes: [string, string][];
   staffNames: Record<string, string>; stretchSize: Record<string, number>; // by wallId
   me?: string; // the reader's staff id: their own climbs read "Your" instead of "{Name}'s"
+  kinds?: Record<string, WallKind>; // by wallId; a wall left out is a boulder wall
+  layouts?: Record<string, AnchorLayout>; // by wallId: a rope wall's anchors; a rope wall without one is checked place by place
+  blends?: string[][]; // colour ids that run together on a rope (red, pink, orange): any two of one group warn on rope walls
 };
 
 const KIND_ORDER: WarningKind[] = ['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'style-cluster'];
@@ -55,7 +61,12 @@ const gradeSpan = (grades: number[]): number => Math.max(...grades) - Math.min(.
 const countWord = (n: number): string => COUNT_WORDS[n] ?? String(n);
 
 export function checkDay(input: CheckInput): Warning[] {
-  const { slots, colors, clashes, staffNames, stretchSize, me } = input;
+  const { slots, colors, clashes, staffNames, stretchSize, me, kinds = {}, layouts = {}, blends = [] } = input;
+  const kindOf = (wallId: string): WallKind => kinds[wallId] ?? 'boulder';
+  const isRope = (s: CheckSlot) => kindOf(s.wallId) === 'rope';
+  const label = (s: CheckSlot) => gradeLabelOf(s.grade, kindOf(s.wallId));
+  /** "V5s", or "5.10a routes" on a rope wall. */
+  const plural = (s: CheckSlot) => (isRope(s) ? `${label(s)} routes` : `${label(s)}s`);
   const colorById = new Map(colors.map((c) => [c.id, c]));
   const colorName = (s: CheckSlot) => (s.colorId ? (colorById.get(s.colorId)?.name ?? s.colorId).toLowerCase() : 'unpainted');
   const familyOf = (s: CheckSlot): ColorFamily | null => (s.colorId ? (colorById.get(s.colorId)?.family ?? null) : null);
@@ -65,30 +76,33 @@ export function checkDay(input: CheckInput): Warning[] {
     const ids = group.map((s) => s.id);
     return { kind, slotIds: kind.endsWith('-neighbour') ? ids : ids.sort(), staffIds: staffIdsOf(group), text };
   };
-  const climbName = (s: CheckSlot, first = true) => `${s.staffId ? (s.staffId === me ? (first ? 'Your' : 'your') : `${staffNames[s.staffId] ?? 'Someone'}'s`) : 'an unclaimed'} ${colorName(s)}${s.grade === null ? ' climb' : ` V${s.grade}`}`;
+  const climbName = (s: CheckSlot, first = true) => `${s.staffId ? (s.staffId === me ? (first ? 'Your' : 'your') : `${staffNames[s.staffId] ?? 'Someone'}'s`) : 'an unclaimed'} ${colorName(s)}${s.grade === null ? (isRope(s) ? ' route' : ' climb') : ` ${label(s)}`}`;
   const clashSet = new Set(clashes.flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
   const out: Warning[] = [];
 
   // duplicate: one structure, same colour and grade; live climbs count
-  for (const group of groupBy(slots, (s) => (s.colorId && s.grade !== null ? `${s.structure}|${s.colorId}|${s.grade}` : null))) {
+  // On a rope wall a duplicate is the same colour and grade on that wall.
+  for (const group of groupBy(slots, (s) => (s.colorId && s.grade !== null ? `${isRope(s) ? `rope|${s.wallId}` : s.structure}|${s.colorId}|${s.grade}` : null))) {
     if (group.length < 2 || group.every((s) => s.live)) continue; // live climbs are already up; only a planned one makes a duplicate
     const first = group[0]!;
     const walls = distinct(group.map((s) => s.wallName));
     const where = walls.length === 1 ? walls[0]! : `${first.structure} (${joinAnd(walls)})`;
-    out.push(make('duplicate', group, `${countWord(group.length)} ${colorName(first)} V${first.grade}s on ${where}`));
+    out.push(make('duplicate', group, `${countWord(group.length)} ${colorName(first)} ${plural(first)} on ${where}`));
   }
 
   // neighbours: left to right inside a wall, then wall to wall inside a structure
   const pairs: [Placed, Placed][] = [];
   const placedByWall = groupBy(slots.filter(isPlaced), (s) => s.wallId).map((g) => g.sort(byPlace));
+  const anchored = (wallId: string) => kindOf(wallId) === 'rope' && layouts[wallId] !== undefined;
   for (const wall of placedByWall) {
+    if (anchored(wall[0]!.wallId)) continue; // a rope wall with anchors is checked anchor by anchor below
     const size = stretchSize[wall[0]!.wallId] ?? 0;
     for (let i = 0; i + 1 < wall.length; i++) {
       const a = wall[i]!, b = wall[i + 1]!;
       if (a.stretch * size + a.pos + 1 === b.stretch * size + b.pos) pairs.push([a, b]);
     }
   }
-  for (const walls of groupBy(placedByWall, (w) => w[0]!.structure)) {
+  for (const walls of groupBy(placedByWall.filter((w) => !isRope(w[0]!)), (w) => w[0]!.structure)) {
     const ordered = [...walls].sort((a, b) => a[0]!.wallOrder - b[0]!.wallOrder);
     for (let i = 0; i + 1 < ordered.length; i++) {
       if (ordered[i + 1]![0]!.wallOrder - ordered[i]![0]!.wallOrder !== 1) continue; // only walls side by side; a gap is not a neighbour
@@ -107,16 +121,67 @@ export function checkDay(input: CheckInput): Warning[] {
     if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next(`both ${fa} colours`)));
   }
 
+  // ropes: routes on one anchor hang side by side and are the closest neighbours there are (owner 2026-12-07: "each anchor
+  // shouldn't have 2 warms or 2 colds"); routes on neighbouring anchors follow the boulder rules, with same family only a mild
+  // note there because anchors hold 1 then 2 routes and can't always alternate. Red, pink and orange "blend into one another".
+  const blendSet = new Set(blends.flatMap((g) => g.flatMap((a) => g.filter((b) => b !== a).map((b) => `${a}|${b}`))));
+  const firm = new Set<Warning>(); // one-anchor warnings: listed before everything else
+  for (const wall of placedByWall.filter((w) => anchored(w[0]!.wallId))) {
+    const layout = layouts[wall[0]!.wallId]!;
+    const size = stretchSize[wall[0]!.wallId] ?? 0;
+    const anchorOf = (s: Placed) => anchorOfPlace(layout, s.stretch * size + s.pos);
+    const byAnchor = new Map<number, Placed[]>();
+    for (const s of wall) {
+      const a = anchorOf(s);
+      if (a !== null) byAnchor.set(a, [...(byAnchor.get(a) ?? []), s]);
+    }
+    const why = (a: Placed, b: Placed): { kind: WarningKind; text: string; mild?: boolean } | null => {
+      if (a.colorId && a.colorId === b.colorId) return familyOf(a) === 'neutral' ? null : { kind: 'same-colour-neighbour', text: 'same colour' };
+      if (!a.colorId || !b.colorId) return null;
+      if (clashSet.has(`${a.colorId}|${b.colorId}`)) return { kind: 'clash-neighbour', text: 'hard to tell apart' };
+      if (blendSet.has(`${a.colorId}|${b.colorId}`)) return { kind: 'clash-neighbour', text: 'they blend together on a rope' };
+      const [fa, fb] = [familyOf(a), familyOf(b)];
+      if (fa && fa === fb && fa !== 'neutral') return { kind: 'family-neighbour', text: `both ${fa} colours`, mild: true };
+      return null;
+    };
+    for (const [anchor, here] of [...byAnchor.entries()].sort((x, y) => x[0] - y[0])) {
+      for (let i = 0; i + 1 < here.length; i++) {
+        const [a, b] = [here[i]!, here[i + 1]!];
+        const w = why(a, b);
+        if (!w) continue;
+        const text = w.text === 'they blend together on a rope'
+          ? `${climbName(a)} and ${climbName(b, false)} on anchor ${anchor} will blend together`
+          : w.kind === 'family-neighbour'
+            ? `${climbName(a)} and ${climbName(b, false)} on anchor ${anchor} are both ${familyOf(a)}: one anchor needs a warm and a cool`
+            : `${climbName(a)} and ${climbName(b, false)} on anchor ${anchor}: ${w.text}`;
+        const made = make(w.kind, [a, b], text);
+        firm.add(made);
+        out.push(made);
+      }
+      for (const b of byAnchor.get(anchor + 1) ?? []) {
+        for (const a of here) {
+          const w = why(a, b);
+          if (!w) continue;
+          const tail = w.mild ? `${w.text}, alternate where you can` : w.text;
+          out.push(make(w.kind, [a, b], `${climbName(a)} on anchor ${anchor} is next to ${climbName(b, false)} on anchor ${anchor + 1}: ${tail}`));
+        }
+      }
+    }
+  }
+
   // hands: one stretch on one wall
   const hands = groupBy(slots.filter(isPlaced), (s) => `${s.wallId}|${s.stretch}`).map((g) => g.sort(byPlace));
   for (const hand of hands) {
-    const place = `${hand[0]!.wallName}, stretch ${hand[0]!.stretch + 1}`;
+    const rope = isRope(hand[0]!);
+    const unit = rope ? 'pair' : 'stretch'; // a rope setter's hand is two routes
+    const place = `${hand[0]!.wallName}, ${unit} ${hand[0]!.stretch + 1}`;
     for (const same of groupBy(hand, (s) => (s.grade === null ? null : `g${s.grade}`))) {
-      if (same.length > 1) out.push(make('hand-repeat', same, `${countWord(same.length)} V${same[0]!.grade}s in one stretch (${place})`));
+      if (same.length > 1) out.push(make('hand-repeat', same, `${countWord(same.length)} ${plural(same[0]!)} in one ${unit} (${place})`));
     }
     for (const same of groupBy(hand, (s) => (familyOf(s) === 'neutral' ? null : s.colorId))) { // two blacks in one hand are fine
-      if (same.length > 1) out.push(make('hand-repeat', same, `${countWord(same.length)} ${colorName(same[0]!)} climbs in one stretch (${place})`));
+      if (same.length > 1) out.push(make('hand-repeat', same, `${countWord(same.length)} ${colorName(same[0]!)} ${rope ? 'routes' : 'climbs'} in one ${unit} (${place})`));
     }
+    if (rope) continue; // with two routes to a pair, any two neighbouring grades would read as bunched
     const size = stretchSize[hand[0]!.wallId];
     const grades = hand.map((s) => s.grade);
     if (size !== undefined && hand.length === size && grades.every((g): g is number => g !== null) && gradeSpan(grades) < size) {
@@ -126,7 +191,7 @@ export function checkDay(input: CheckInput): Warning[] {
 
   // remainder: the pool left on a wall that has something placed spans fewer grades than it has slots (up to a stretch's worth)
   for (const wall of groupBy(slots.filter((s) => !s.live), (s) => s.wallId)) {
-    if (!wall.some(isPlaced)) continue;
+    if (!wall.some(isPlaced) || isRope(wall[0]!)) continue; // off for ropes, like hand-bunched
     const pool = wall.filter((s) => s.stretch === null && s.grade !== null);
     if (pool.length < CHECK_LIMITS.remainderMinSlots) continue;
     const grades = pool.map((s) => s.grade as number);
@@ -138,14 +203,14 @@ export function checkDay(input: CheckInput): Warning[] {
 
   // style: three of one grade sharing a holds or movement tag
   const styleName = (tag: string) => tag.replace(/^(holds|movement)-/, '').replace(/-/g, ' '); // "holds-crimp" is "crimp", "movement-drop-knee" is "drop knee"
-  const tagged = slots.filter((s) => !s.live && s.grade !== null).flatMap((s) => distinct(s.tags).filter((t) => !t.startsWith('terrain-')).map((tag) => ({ s, key: `${s.grade}|${tag}`, tag })));
+  const tagged = slots.filter((s) => !s.live && s.grade !== null).flatMap((s) => distinct(s.tags).filter((t) => !t.startsWith('terrain-')).map((tag) => ({ s, key: `${kindOf(s.wallId)}|${s.grade}|${tag}`, tag })));
   for (const group of groupBy(tagged, (t) => t.key)) {
     if (group.length < CHECK_LIMITS.clusterSize) continue;
     const members = group.map((t) => t.s);
-    out.push(make('style-cluster', members, `${countWord(members.length)} V${members[0]!.grade}s are all ${styleName(group[0]!.tag)} (${joinAnd(distinct(members.map((s) => s.wallName)))})`));
+    out.push(make('style-cluster', members, `${countWord(members.length)} ${plural(members[0]!)} are all ${styleName(group[0]!.tag)} (${joinAnd(distinct(members.map((s) => s.wallName)))})`));
   }
 
-  const rank = (w: Warning) => KIND_ORDER.indexOf(w.kind);
+  const rank = (w: Warning) => (firm.has(w) ? -1 : KIND_ORDER.indexOf(w.kind));
   return out
     .map((w, i) => ({ w, i }))
     .sort((a, b) => rank(a.w) - rank(b.w) || (a.w.slotIds[0]! < b.w.slotIds[0]! ? -1 : a.w.slotIds[0]! > b.w.slotIds[0]! ? 1 : a.i - b.i))

@@ -5,9 +5,10 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { SetterError, call, day, myStaffId, saveClimb, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
+import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
+import { sendOrQueue } from './live/offlineQueue';
 import { dayOfMs } from './calendar';
 import { tagLabel } from './tags';
 import { holdersLine, listed, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
@@ -236,7 +237,7 @@ export function WallScreen() {
               )}
               <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
               <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
-              {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} where="wall" />}
+              {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="wall" />}
             </div>
           </div>
           {shown?.notes && <p className="px-4 pb-3 text-[15px] text-fg-muted lg:px-0">{shown.notes}</p>}
@@ -409,7 +410,16 @@ export function WallScreen() {
             const c = climbs.find((x) => x.id === statusFor)!;
             let line: string | null = null;
             try {
-              await saveClimb(c.id, statusEdit(c, status, myStaffId(me.data?.email, g.staff)));
+              // with no signal the change is kept on this phone and sent when the connection is back (track B)
+              await sendOrQueue({
+                method: 'PUT',
+                path: `/climbs/${c.id}`,
+                body: statusEdit(c, status, myStaffId(me.data?.email, g.staff)),
+                what: `Status: ${STATUS_NAMES[status] ?? status}`,
+                climb: `${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade)} on ${wallLabel(slug, w.name)}`,
+                climbId: c.id,
+                slug,
+              });
             } catch (e) {
               line = statusMessage(e);
             }

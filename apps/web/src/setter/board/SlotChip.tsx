@@ -1,9 +1,10 @@
 // One slot on the board: grade on top with a small swatch, a tick once it is complete, a "!" when a warning names it;
 // under it the colour's name and its style once tagged ("orange · crimp"), so colour is never the only signal.
-import { SETTER_STATUS, type SetterClimb, type SetterColor } from '@vekt/shared';
+import { SETTER_STATUS, type SetterClimb, type SetterColor, type WallKind } from '@vekt/shared';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
 import { tagLabel } from '../tags';
+import { isFiltering, keeps, useBoardFilter } from './filter';
 
 type Props = {
   climb: SetterClimb;
@@ -12,17 +13,20 @@ type Props = {
   highlighted: boolean;
   /** Tapping opens the slot's actions; without it the chip is only shown. */
   onClick?: () => void;
+  /** The wall's kind: a route's grade reads 5.x. */
+  kind?: WallKind;
 };
 
-export function SlotChip({ climb, color, warned, highlighted, onClick }: Props) {
+export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder' }: Props) {
   const style = climb.tags.find((t) => !t.startsWith('terrain-'));
   const finished = climb.status === SETTER_STATUS.COMPLETE || climb.status === SETTER_STATUS.CHECKED_OFF;
-  const ring = highlighted ? 'ring-2 ring-fg' : '';
+  const filter = useBoardFilter();
+  const ring = `${highlighted ? 'ring-2 ring-fg' : ''} ${isFiltering(filter) && !keeps(filter, climb) ? 'opacity-30' : ''}`;
   const body = (
     <>
       <span className="flex items-center gap-1">
         <Swatch color={color} small />
-        <span className="text-[15px] font-semibold tabular-nums">{gradeLabel(climb.grade)}</span>
+        <span className="text-[15px] font-semibold tabular-nums">{gradeLabel(climb.grade, kind)}</span>
         {finished && <span className="text-[13px] font-semibold" role="img" aria-label="Complete">✓</span>}
         {warned && <span className="text-[15px] font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
       </span>

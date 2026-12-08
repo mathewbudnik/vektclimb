@@ -12,12 +12,12 @@ import { staffName } from './staff';
 
 export const stripRoutes = new Hono<{ Bindings: Env }>();
 
-type Target = {
+export type Target = {
   id: string; set_id: string; wall_id: string; gym_id: string; live_climb_id: string | null; tags_json: string; color_id: string | null;
   claimed_by: string | null; set_status: string;
 };
 
-const TARGET_COLS = `sc.id, sc.set_id, sc.wall_id, ss.gym_id, sc.live_climb_id, sc.tags_json, sc.color_id, sc.claimed_by, ss.status AS set_status`;
+export const TARGET_COLS = `sc.id, sc.set_id, sc.wall_id, ss.gym_id, sc.live_climb_id, sc.tags_json, sc.color_id, sc.claimed_by, ss.status AS set_status`;
 
 /** In a pending set a taken slot is its holder's (or an admin's) to strip or delete; current sets keep round 1's rules. */
 const takenByAnother = (rows: Target[], me: Staff) => rows.find((r) => r.set_status === 'pending' && r.claimed_by && r.claimed_by !== me.staffId && me.role !== 'admin');
@@ -26,7 +26,7 @@ const takenByAnother = (rows: Target[], me: Staff) => rows.find((r) => r.set_sta
  * Take climbs off the map; then end and bank every touched wall whose live set is now empty. Returns how many setter climbs
  * changed and the walls stripped bare.
  */
-async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'deleted_at', at: number, me: Staff): Promise<{ changed: number; bare: string[] }> {
+export async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'deleted_at', at: number, me: Staff): Promise<{ changed: number; bare: string[] }> {
   const db = env.DB;
   const live = targets.filter((t) => t.live_climb_id);
   // A pending slot someone else took after the read is left alone (an admin may still take it down): the guard is in the UPDATE.

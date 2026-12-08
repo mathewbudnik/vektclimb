@@ -1,10 +1,14 @@
 // Everyone's hand, one line per stretch: "You  Geo 21: 2·3·6 ✓" is a full stretch with nothing wrong in it. Staff who
 // hold nothing are left out.
+import { gradeLabelOf } from '@vekt/shared';
 import type { Hand } from './board';
 
-const gradesOf = (grades: (number | null)[]) => (grades.length ? grades.map((g) => g ?? '?').join('·') : 'empty');
+// A rope wall's routes read short, without the "5.": "10a·9".
+const gradesOf = (grades: (number | null)[], rope: boolean) =>
+  grades.length ? grades.map((g) => (g === null ? '?' : rope ? gradeLabelOf(g, 'rope').replace(/^5\./, '') : g)).join('·') : 'empty';
 
-export function Hands({ hands, me }: { hands: Hand[]; me: string }) {
+/** `ropeWalls`: the names of the day's rope walls, whose grades read as routes. */
+export function Hands({ hands, me, ropeWalls }: { hands: Hand[]; me: string; ropeWalls?: Set<string> }) {
   const holding = hands.filter((h) => h.stretches.length > 0);
   return (
     <section aria-label="Hands" className="px-4 py-4 lg:px-0">
@@ -22,7 +26,7 @@ export function Hands({ hands, me }: { hands: Hand[]; me: string }) {
                 <span className="tabular-nums">
                   {s.wallName}:{' '}
                   <span className="whitespace-nowrap">
-                    {gradesOf(s.grades)}
+                    {gradesOf(s.grades, ropeWalls?.has(s.wallName) ?? false)}
                     {s.full && !s.warned && <span aria-label="Full, no warnings"> ✓</span>}
                     {s.warned && <span className="font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning"> !</span>}
                   </span>

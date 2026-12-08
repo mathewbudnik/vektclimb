@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { gradeLabelOf } from './setter';
+import { gradeLabelOf, MAX_GRADE } from './setter';
 import {
   anchorFraction,
+  MAX_BOULDER_GRADE,
+  turnoverOf,
   anchorLayout,
   anchorOfPlace,
   anchorsOfPlaces,
@@ -27,11 +29,15 @@ describe('gradeLabelOf by kind', () => {
     expect(gradeLabelOf(10, 'rope')).toBe('5.10d');
     expect(gradeLabelOf(17, 'rope')).toBe('5.12c');
     expect(gradeLabelOf(null, 'rope')).toBe('5.?');
-    expect(gradeLabelOf(18, 'rope')).toBe('5.?');
+    expect(gradeLabelOf(18, 'rope')).toBe('5.12d');
+    expect(gradeLabelOf(19, 'rope')).toBe('5.13a');
+    expect(gradeLabelOf(26, 'rope')).toBe('5.14d');
+    expect(gradeLabelOf(27, 'rope')).toBe('5.?');
   });
   it('has one label per storable grade', () => {
-    expect(ROPE_GRADES).toHaveLength(18);
-    expect(new Set(ROPE_GRADES).size).toBe(18);
+    expect(ROPE_GRADES).toHaveLength(MAX_GRADE + 1);
+    expect(new Set(ROPE_GRADES).size).toBe(MAX_GRADE + 1);
+    expect(MAX_BOULDER_GRADE).toBe(17);
   });
 });
 
@@ -67,5 +73,18 @@ describe('anchor layout', () => {
     expect(pointAlong([[0, 0], [100, 0], [100, 100]], 0.25)).toEqual([50, 0]);
     expect(pointAlong([[0, 0], [100, 0], [100, 100]], 0.75)).toEqual([100, 50]);
     expect(pointAlong([], 0.5)).toBeNull();
+  });
+});
+
+describe('turnoverOf', () => {
+  it('boulders use the gym rotation and carry no limit; ropes aim for 12 with a limit of 16 unless the gym says otherwise', () => {
+    expect(turnoverOf(null, 'boulder', 8, null, null)).toEqual({ rotationWeeks: 8 });
+    expect(turnoverOf(null, 'rope', 8, null, null)).toEqual({ rotationWeeks: 12, limitWeeks: 16 });
+    expect(turnoverOf(null, 'rope', 8, 10, 14)).toEqual({ rotationWeeks: 10, limitWeeks: 14 });
+    expect(turnoverOf(null, 'rope', 8, 20, null)).toEqual({ rotationWeeks: 20, limitWeeks: 20 }); // never a limit below the aim
+  });
+  it('a wall’s own rotation sets both, so a slow wall’s 0 is still not rotated', () => {
+    expect(turnoverOf(0, 'rope', 8, null, null)).toEqual({ rotationWeeks: 0, limitWeeks: 0 });
+    expect(turnoverOf(6, 'boulder', 8, null, null)).toEqual({ rotationWeeks: 6 });
   });
 });

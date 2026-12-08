@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
-import { SetterError, myStaffId, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall } from './api';
+import { SetterError, myStaffId, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall, wallLabel } from './api';
+import { sendOrQueue } from './live/offlineQueue';
 import { doneEdit, heldBy, isDirty } from './entry';
 import { notYoursLine } from './wallList';
 import { chipTall, fromDay, input, toDay, Field, Scale } from './fields';
@@ -19,7 +20,9 @@ import { WallView3D } from './WallView3D';
 import { RouteFields } from './ropes/RouteFields';
 import { CameraButton } from './media/CameraButton';
 
-type Props = { slug: string; climbId: string; onClose: () => void };
+/** On the board, for a slot you hold: its warnings and the slot controls, so tap chip, tap the wall, Done finishes it. */
+export type SlotControls = { warnings: string[]; busy: boolean; refusal: string | null; canLeft: boolean; canRight: boolean; move: (dir: -1 | 1) => void; release: () => void };
+type Props = { slug: string; climbId: string; onClose: () => void; slot?: SlotControls };
 type Problem = 'stale' | 'not_yours' | 'failed' | null;
 type Pt = [number, number];
 
@@ -29,7 +32,7 @@ const MESSAGES: Record<Exclude<Problem, null>, string> = {
   failed: 'That didn’t save. Check your connection and try again.',
 };
 
-export function EntrySheet({ slug, climbId, onClose }: Props) {
+export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
   const me = useSetterMe();
@@ -46,8 +49,9 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
   const [confirming, setConfirming] = useState(false);
 
   // The sheet fills once, from a copy fetched when it opened (never an older cached one); a background refetch
-  // doesn't replace what the setter has tapped. A stale save refills it from the latest.
-  const fresh = climb.isFetchedAfterMount && !climb.isFetching;
+  // doesn't replace what the setter has tapped. A stale save refills it from the latest. With no connection the read
+  // waits ("paused"), so the copy the board kept is used: Done is then kept on the phone.
+  const fresh = (climb.isFetchedAfterMount || climb.fetchStatus === 'paused') && !climb.isFetching;
   useEffect(() => {
     if (climb.data && !loaded && fresh) {
       setPin(climb.data.pin);
@@ -85,7 +89,21 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
     setBusy(true);
     setProblem(null);
     try {
-      await saveClimb(c.id, doneEdit(c, { pin, tags }, myId));
+      // At the wall with no signal, Done is kept on the phone and sent when the connection is back.
+      const sent = await sendOrQueue({
+        method: 'PUT',
+        path: `/climbs/${c.id}`,
+        body: doneEdit(c, { pin, tags }, myId),
+        what: 'Done',
+        climb: `${color?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade)} on ${wallLabel(slug, wall.data!.name)}`,
+        climbId: c.id,
+        slug,
+      });
+      if (sent.queued) {
+        setBusy(false);
+        onClose();
+        return;
+      }
     } catch (e) {
       if (e instanceof SetterError && e.status === 409) {
         await refresh().catch(() => undefined);
@@ -144,6 +162,10 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
       {holderName && <p className="text-[15px] text-ink-vermilion-text">This one is {holderName}’s.</p>}
       {c.stripped && <p className="text-[15px] text-fg-muted">This climb has been stripped. It can be read but not changed.</p>}
       {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{(problem === 'not_yours' && refusal) || MESSAGES[problem]}</p>}
+      {slot?.warnings.map((w) => (
+        <p key={w} className="text-[15px] text-ink-vermilion-text">{w}</p>
+      ))}
+      {slot?.refusal && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{slot.refusal}</p>}
 
       <div className="-mx-5">
         <WallView3D
@@ -161,6 +183,20 @@ export function EntrySheet({ slug, climbId, onClose }: Props) {
       {editable && <p className="text-[13px] text-fg-muted">{pin ? 'Tap the wall or the floor to move the spot.' : 'Tap the wall or the floor where it starts.'}</p>}
 
       <StyleChips value={tags} onChange={setTags} disabled={!editable} />
+
+      {slot && editable && (
+        <div className="flex gap-2">
+          <button type="button" className={`${pill} flex-1`} disabled={slot.busy || !slot.canLeft} onClick={() => slot.move(-1)}>
+            Move left
+          </button>
+          <button type="button" className={`${pill} flex-1`} disabled={slot.busy || !slot.canRight} onClick={() => slot.move(1)}>
+            Move right
+          </button>
+          <button type="button" className={pill} disabled={slot.busy} onClick={slot.release}>
+            Release
+          </button>
+        </div>
+      )}
 
       <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={!editable} onSaved={() => void refresh()} />
 

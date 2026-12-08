@@ -7,6 +7,9 @@ import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { mirrorStatement } from './mirror';
 import { staffName } from './staff';
+import { localDay } from './assignment';
+import { climbText, shortDay } from './claims';
+import { afterResponse, boardLink, noticeInserts, pushNotices, wallFacts, type NoticeDraft } from './notify';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
@@ -20,6 +23,32 @@ export async function climbWithGym(db: D1Database, id: string): Promise<ClimbWit
     )
     .bind(id)
     .first<ClimbWithGym>();
+}
+
+/** What an edit changed, in the editor's words: "status, styles". Empty when nothing a setter would notice moved. */
+export function changedFields(row: ClimbRow, e: { status: number; tags: string[]; pin: [number, number] | null; setterIds: string[]; notes: string | null; name: string | null; risk: number; intensity: number; complexity: number; gem: boolean; benchmark: boolean; points: number | null; dateSet: number | null }): string[] {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const out: string[] = [];
+  if (row.status !== e.status) out.push('status');
+  if (!same([row.pin_x, row.pin_y], [e.pin?.[0] ?? null, e.pin?.[1] ?? null])) out.push('spot');
+  if (!same(JSON.parse(row.tags_json), e.tags)) out.push('styles');
+  if (!same(JSON.parse(row.setter_ids_json), e.setterIds)) out.push('setters');
+  if ((row.notes ?? null) !== e.notes) out.push('notes');
+  if ((row.name ?? null) !== e.name) out.push('name');
+  if (row.risk !== e.risk || row.intensity !== e.intensity || row.complexity !== e.complexity) out.push('scores');
+  if (!!row.gem !== e.gem || !!row.benchmark !== e.benchmark || (row.points ?? null) !== e.points) out.push('gem, benchmark or points');
+  if ((row.date_set ?? null) !== e.dateSet) out.push('date set');
+  return out;
+}
+
+/** In a pending set, the holder of a climb someone else just edited (a head setter stepping in) is told what changed. */
+async function editedDraft(db: D1Database, row: ClimbWithGym, actor: string, what: string[]): Promise<NoticeDraft[]> {
+  if (row.set_status !== 'pending' || !row.claimed_by || row.claimed_by === actor || !what.length) return [];
+  const facts = await wallFacts(db, row.gym_id, row.wall_id, actor);
+  const set = await db.prepare('SELECT set_date FROM setter_sets WHERE id = ?').bind(row.set_id).first<{ set_date: number }>();
+  const date = localDay(set!.set_date, facts.timezone);
+  const text = `${facts.who} edited your ${await climbText(db, row)} on ${facts.wall} (${shortDay(date)}): ${what.join(', ')}`;
+  return [{ staffId: row.claimed_by, kind: 'edited', text, link: boardLink(facts.slug, date, row.wall_id) }];
 }
 
 type TagRow = {
@@ -84,8 +113,19 @@ climbRoutes.post('/climbs/tag', async (c) => {
       );
     }
   }
+  // A head setter tagging climbs others hold: each holder is told, guarded on that climb's save landing.
+  const told: string[] = [];
+  for (const [id] of updateAt) {
+    const r = byId.get(id)!;
+    if (r.set_status !== 'pending' || !r.claimed_by || r.claimed_by === me.staffId) continue;
+    const drafts = await editedDraft(db, (await climbWithGym(db, id))!, me.staffId, ['styles']);
+    const notices = noticeInserts(db, r.gym_id, me.staffId, drafts, { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [id, r.version + 1] }, now);
+    statements.push(...notices.statements);
+    told.push(...notices.ids);
+  }
   if (statements.length) {
     const done = await db.batch(statements);
+    afterResponse(c, pushNotices(c.env, told));
     // A climb someone else saved since we read it wasn't touched (and its mirror did nothing): report it.
     for (const [id, i] of updateAt) {
       if (done[i]!.meta.changes > 0) result.changed.push(id);
@@ -139,8 +179,12 @@ climbRoutes.put('/climbs/:id', async (c) => {
       e.colorId, e.grade, e.status, JSON.stringify(setterIds), next.tags_json, e.risk, e.intensity, e.complexity, e.notes, e.name,
       e.gem ? 1 : 0, e.benchmark ? 1 : 0, e.points, next.pin_x, next.pin_y, e.dateSet, Date.now(), id, e.version,
     );
-  const res = await update.run();
-  if (res.meta.changes === 0) return fail(c, 409, 'stale');
+  // The holder hears about it in the same batch, and only if this save is the one that landed.
+  const drafts = await editedDraft(db, row, me.staffId, changedFields(row, e));
+  const notices = noticeInserts(db, row.gym_id, me.staffId, drafts, { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [id, e.version + 1] }, Date.now());
+  const [res] = await db.batch([update, ...notices.statements]);
+  if (res!.meta.changes === 0) return fail(c, 409, 'stale');
+  afterResponse(c, pushNotices(c.env, notices.ids));
   // Only a save that went through reaches the live climb, and only while it is still the newest save: if another
   // setter saved again meanwhile, their own write carries their values.
   const mirror = await mirrorStatement(db, next, { id, version: e.version + 1 });

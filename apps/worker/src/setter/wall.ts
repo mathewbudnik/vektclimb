@@ -7,6 +7,7 @@ import { fail, requireStaff } from './access';
 import { localDay } from './assignment';
 import { ageOf, gymStaleWeeks, wallSettings } from './due';
 import { loadSet, SET_COLS, type SetRow } from './dto';
+import { gymRopeTurnover, rotationOf, wallRope } from './ropes';
 import { stampOf } from './targets';
 
 export const wallRoutes = new Hono<{ Bindings: Env }>();
@@ -80,8 +81,8 @@ wallRoutes.get('/walls/:id', async (c) => {
   // Age and rotation change with the calendar and the wall's settings, not a climb write, so they are in the rev too.
   const up = sets.find((s) => s.status === 'current');
   const ageDays = ageOf(up?.set_date ?? null, w.timezone, localDay(Date.now(), w.timezone));
-  const rotationWeeks = (await wallSettings(db, w.id)).rotationWeeks ?? (await gymStaleWeeks(db, w.gym_id));
-  const rev = [agg?.n ?? 0, agg?.v ?? 0, agg?.u ?? 0, stampOf([watched.map((s) => [s.id, s.status, s.name, s.notes, s.set_date, s.live_set_id]), past, [ageDays, rotationWeeks]])].join('-');
+  const { rotationWeeks, limitWeeks } = rotationOf((await wallSettings(db, w.id)).rotationWeeks, (await wallRope(db, w.id))?.kind, await gymStaleWeeks(db, w.gym_id), await gymRopeTurnover(db, w.gym_id));
+  const rev = [agg?.n ?? 0, agg?.v ?? 0, agg?.u ?? 0, stampOf([watched.map((s) => [s.id, s.status, s.name, s.notes, s.set_date, s.live_set_id]), past, [ageDays, rotationWeeks, limitWeeks ?? null]])].join('-');
   if (c.req.query('rev') === rev) return c.body(null, 204);
 
   // The wall's 3D pieces (the Arch's blocks and ribs), as the climber map draws them; most walls have none.
@@ -107,6 +108,7 @@ wallRoutes.get('/walls/:id', async (c) => {
     past: sets.filter((s) => s.status === 'past').map((s) => ({ id: s.id, name: s.name, setDate: s.set_date })),
     ageDays,
     rotationWeeks,
+    ...(limitWeeks === undefined ? {} : { limitWeeks }),
     rev,
   };
   return c.json(payload);

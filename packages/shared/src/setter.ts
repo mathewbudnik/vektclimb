@@ -23,7 +23,8 @@ export const STATUS_NAMES: Record<number, string> = {
 export const SETTER_TAGS = [...DNA_SKILLS.terrain, ...DNA_SKILLS.holds, ...DNA_SKILLS.movement] as string[];
 const Tag = z.string().refine((t) => SETTER_TAGS.includes(t), 'unknown tag');
 
-export const MAX_GRADE = 17;
+/** The highest stored grade on either scale: V17 on a boulder wall, 5.14d on a rope wall (setterRopes.ts). */
+export const MAX_GRADE = 26;
 const Grade = z.number().int().min(0).max(MAX_GRADE).nullable();
 const Hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
@@ -162,13 +163,14 @@ export const SetterWallSchema = z.object({
   past: z.array(z.object({ id: z.string(), name: z.string(), setDate: z.number() })),
   ageDays: z.number().nullable(), // whole days since the current set went up, in the gym's zone; null when nothing is up
   rotationWeeks: z.number(), // the wall's own rotation, else the gym's; 0 means none
+  limitWeeks: z.number().optional(), // a rope wall's limit (round 3, ropes); absent = rotationWeeks
   rev: z.string(), // a stamp of the current and pending sets (and which set is shown); GET /walls/:id?rev=<this> answers 204 while it holds
 });
 export type SetterWall = z.infer<typeof SetterWallSchema>;
 
-/** Climbs per grade for one colour; keys "0".."17", or "none" for no grade. */
+/** Climbs per grade for one colour; keys "0".."26" (V0..V17 on boulders, 5.Intro..5.14d on ropes), or "none" for no grade. */
 export const DistributionSchema = z
-  .array(z.object({ colorId: z.string(), counts: z.record(z.string().regex(/^(none|[0-9]|1[0-7])$/), z.number().int().min(0).max(40)) }))
+  .array(z.object({ colorId: z.string(), counts: z.record(z.string().regex(/^(none|[0-9]|1[0-9]|2[0-6])$/), z.number().int().min(0).max(40)) }))
   .max(20);
 export type Distribution = z.infer<typeof DistributionSchema>;
 
@@ -211,6 +213,7 @@ export type GymSettings = z.infer<typeof GymSettingsSchema>;
 export const SetterDueSchema = z.object({
   today: z.string(), // YYYY-MM-DD in the gym's zone
   over: z.number(), // walls past their rotation
+  unread: z.number().int().optional(), // the caller's unread setter notices (track B's bell)
   day: z
     .object({
       date: z.string(),
@@ -224,6 +227,7 @@ export const SetterDueSchema = z.object({
       setDate: z.number().nullable(), // current set's date, ms
       ageDays: z.number().nullable(),
       rotationWeeks: z.number(), // resolved: wall's, else gym's
+      limitWeeks: z.number().optional(), // a rope wall's limit (round 3, ropes); absent = rotationWeeks
       ownRotation: z.number().nullable(), // setter_walls.rotation_weeks as stored
       stretchSize: z.number(),
       daysLeft: z.number().nullable(), // negative = over; null when nothing is up or rotation is 0
@@ -234,7 +238,7 @@ export const SetterDueSchema = z.object({
 });
 export type SetterDue = z.infer<typeof SetterDueSchema>;
 
-/** A grade as setters and climbers read it: V0–V17 on a boulder wall, 5.Intro–5.12c on a rope wall (setterRopes.ts). */
+/** A grade as setters and climbers read it: V0–V17 on a boulder wall, 5.Intro–5.14d on a rope wall (setterRopes.ts). */
 export const gradeLabelOf = (grade: number | null, kind: WallKind): string =>
   kind === 'rope' ? ropeGradeLabel(grade) : grade == null ? 'V?' : `V${grade}`;
 
@@ -256,8 +260,9 @@ export const SetterDaySchema = z.object({
   date: z.string(), // YYYY-MM-DD in the gym's zone
   rev: z.string(), // changes whenever a claim, take, release, move, style change or delete touches the day
   me: z.string(), // the caller's staff id
+  unread: z.number().int().optional(), // the caller's unread setter notices (track B's bell)
   targets: GradeTargetsSchema.nullable(), // the gym's target grade spread; null when none is set
-  maxGrade: z.number(), // the count grid's last grade: max of 10, active colours' gradeEnd, live and planned climbs' grades; at most 17
+  maxGrade: z.number(), // the count grid's last grade: max of 10, active colours' gradeEnd, live and planned climbs' grades on boulder walls; at most 17 (V17)
   walls: z.array(
     z.object({
       id: z.string(),
@@ -272,6 +277,7 @@ export const SetterDaySchema = z.object({
       live: z.array(z.object({ id: z.string(), colorId: z.string().nullable(), grade: z.number().nullable() })), // current climbs, not stripped
       ageDays: z.number().nullable(), // whole days since the wall's current set went up, in the gym's zone; null when nothing is up
       rotationWeeks: z.number(), // the wall's own rotation, else the gym's; 0 means none
+      limitWeeks: z.number().optional(), // a rope wall's limit (round 3, ropes); absent = rotationWeeks
     }),
   ), // every wall of the gym, wall order
   colors: z.array(SetterColorSchema),
@@ -340,7 +346,7 @@ export const SetterCalendarSchema = z.object({
       off: z.array(z.string()), // staff ids
       tasks: z.number(), // open tasks due that day
       due: z.array(z.string()), // shown names of walls whose current set reaches its rotation that day (an overdue wall shows on today)
-      dueWalls: z.array(z.object({ id: z.string(), name: z.string(), ageDays: z.number().nullable(), rotationWeeks: z.number() })), // the same walls as `due`, in the same order, with their ids, age (today) and rotation
+      dueWalls: z.array(z.object({ id: z.string(), name: z.string(), ageDays: z.number().nullable(), rotationWeeks: z.number(), limitWeeks: z.number().optional() })), // the same walls as `due`, in the same order, with their ids, age (today) and rotation
       conflicts: z.array(z.string()), // plain sentences: "Jared is off but holds 4 slots"
     }),
   ), // only days that have something
