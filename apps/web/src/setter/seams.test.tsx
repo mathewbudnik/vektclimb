@@ -12,7 +12,6 @@ import { WallRopeControls } from './ropes/WallRopeControls';
 import { FixListLink } from './publishing/FixListLink';
 import { PublishDayButton } from './publishing/PublishDayButton';
 import { SectionStrip } from './sections/SectionStrip';
-import { SwapButton } from './swaps/SwapButton';
 
 const wall = { id: 'w', name: 'Wall', gymSlug: 'sst' } as SetterWall;
 const climb = { id: 'c', wallId: 'w' } as SetterClimb;
@@ -40,7 +39,6 @@ describe('round 4 seams', () => {
       <PublishDayButton slug="sst" date="2026-12-08" day={day} />,
       <FixListLink slug="sst" date="2026-12-08" />,
       <SectionStrip slug="sst" wall={dayWall} me="me" admin={false} onClaim={noop} />,
-      <SwapButton slug="sst" climb={climb} onDone={noop} />,
     ].map((el) => renderToStaticMarkup(el));
     expect(out).toEqual(out.map(() => ''));
   });

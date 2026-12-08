@@ -1,0 +1,85 @@
+// Change your own climb's colour and grade together: the gym's colours, then the wall's grades, the current pair picked.
+import { useState } from 'react';
+import { ROPE_GRADES, type SetterClimb } from '@vekt/shared';
+import { SetterError, useRefreshSetter, useSetterDay, useSetterGym } from '../api';
+import { changePair } from '../apiSwaps';
+import { kindOf, useSetterRopes } from '../apiRopes';
+import { chipTall } from '../fields';
+import { GRADES, gradeLabel } from '../grades';
+import { Sheet } from '../Sheet';
+import { primary } from '../SetterShell';
+import { GradeDot, Swatch } from '../Swatch';
+import { swapError } from './swaps';
+
+type Props = { slug: string; date: string; climb: SetterClimb; onClose: () => void; onDone: () => void };
+
+const chipWithSwatch = `${chipTall} inline-flex items-center gap-2`;
+
+export function ChangePairSheet({ slug, date, climb, onClose, onDone }: Props) {
+  const { data: day } = useSetterDay(slug, date);
+  const { data: gym } = useSetterGym(slug);
+  const { data: ropes } = useSetterRopes(slug);
+  const refresh = useRefreshSetter();
+  // The day's own copy carries the version the save is sent with; it moves on with every poll.
+  const mine = day?.walls.flatMap((w) => w.set?.climbs ?? []).find((c) => c.id === climb.id) ?? climb;
+  const [colorId, setColorId] = useState<string | null>(mine.colorId);
+  const [grade, setGrade] = useState<number | null>(mine.grade);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!day) return null;
+
+  const kind = kindOf(ropes, mine.wallId);
+  const colors = gym?.colors ?? day.colors;
+  const grades = kind === 'rope' ? ROPE_GRADES.map((_, g) => g) : GRADES;
+  const unchanged = colorId === mine.colorId && grade === mine.grade;
+
+  const save = async () => {
+    if (!colorId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await changePair(mine.id, { version: mine.version, colorId, grade });
+      await refresh();
+      onDone();
+    } catch (e) {
+      setError(swapError(e, 'change'));
+      if (e instanceof SetterError && e.status === 409) await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const footer = (
+    <div className="flex items-center justify-between gap-3">
+      <GradeDot color={colors.find((c) => c.id === colorId)} grade={grade} kind={kind} size="md" />
+      <button type="button" className={primary} disabled={busy || !colorId || unchanged} onClick={() => void save()}>
+        Save
+      </button>
+    </div>
+  );
+
+  return (
+    <Sheet label="Change" onClose={onClose} footer={footer}>
+      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+        <GradeDot color={colors.find((c) => c.id === mine.colorId)} grade={mine.grade} kind={kind} size="md" />
+        Change
+      </h2>
+      {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Colour">
+        {colors.map((c) => (
+          <button key={c.id} type="button" className={chipWithSwatch} aria-pressed={c.id === colorId} onClick={() => setColorId(c.id)}>
+            <Swatch color={c} small />
+            {c.name.toLowerCase()}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Grade">
+        {grades.map((g) => (
+          <button key={g} type="button" className={chipTall} aria-pressed={g === grade} onClick={() => setGrade(g)}>
+            {gradeLabel(g, kind)}
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
