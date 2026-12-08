@@ -110,7 +110,8 @@ export function handsOf(day: SetterDay): Hand[] {
 /**
  * The warnings the caller would add by taking this slot into (stretch, pos), with `tag` as its style if given: the day checked
  * with it placed, minus what it already has. A duplicate depends on where the slot lands, so one that names the slot once placed
- * is always listed, and a far duplicate of a pair the board already named is not (placing it far away made nothing worse).
+ * is always listed when it also names a climb whose wall is settled (placed, or live); a twin still in the pool could go
+ * anywhere. A far duplicate of a pair the board already named is not listed (placing it far away made nothing worse).
  */
 export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos: number, tag: string | null = null, ropes?: SetterRopes): Warning[] {
   const slots = slotsOf(day);
@@ -121,7 +122,8 @@ export function wouldWarn(day: SetterDay, climbId: string, stretch: number, pos:
   const names = (w: Warning) => w.slotIds.includes(climbId);
   const knownPair = was.some((w) => (w.kind === 'duplicate' || w.kind === 'duplicate-far') && names(w));
   const added = new Set(newWarnings(was, now).filter((w) => !(w.kind === 'duplicate-far' && names(w) && knownPair)));
-  return now.filter((w) => added.has(w) || (w.kind === 'duplicate' && names(w)));
+  const settled = new Set(slots.filter((s) => s.id !== climbId && (s.live || s.stretch !== null)).map((s) => s.id));
+  return now.filter((w) => added.has(w) || (w.kind === 'duplicate' && names(w) && w.slotIds.some((id) => settled.has(id))));
 }
 
 /** The pool's ids in the order the sheet lists them for a place: slots that fit (nothing raised) first, then those with only a note, then those that warn; each group as `poolOf` has it. */

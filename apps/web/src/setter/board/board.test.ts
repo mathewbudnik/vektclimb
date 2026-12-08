@@ -154,6 +154,11 @@ describe('picking by distance (round 4)', () => {
   it('the same pick 15 or more places away raises nothing', () => {
     expect(wouldWarn(d, 'red5', 4, 0)).toEqual([]);
   });
+  it('a twin still in the pool has no place yet, so it does not stop a pick from fitting', () => {
+    const twins = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending([climb('red5a', 'r', 5), climb('red5b', 'r', 5), climb('black2', 'k', 2)]) })]);
+    expect(wouldWarn(twins, 'red5a', 0, 0)).toEqual([]);
+    expect(poolOrder(twins, twins.walls[0]!, 0, 0)).toEqual(['red5a', 'red5b', 'black2']); // taking the black V2 would leave only V5s
+  });
   it('a pick beside the same grade is a note, worded from the picker\'s side', () => {
     const d2 = day([wall({ id: 'a', stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: 'me' }], set: pending([held('zred5', 'r', 5, 'z', 0, 3), climb('black5', 'k', 5)]) })]);
     const got = wouldWarn(d2, 'black5', 1, 0);
