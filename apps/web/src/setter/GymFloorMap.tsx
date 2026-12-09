@@ -8,7 +8,7 @@ import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
 import type { SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
-import { DotMark } from './GradeDots';
+import { SpotPills, spotOnWall, type SpotDot } from './GradeDots';
 
 type Pt = [number, number];
 type Wall = SetterFloor['walls'][number];
@@ -137,14 +137,12 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   // read the same at any zoom. A climb with no spot yet has no dot; its card still lists it.
   const selected = chips && selectedWallId ? floor.walls.find((w) => w.id === selectedWallId) : undefined;
   const dotSize = DOT_PX * u;
-  const dots = (selected?.climbs ?? []).flatMap((c) => {
+  const dots: SpotDot[] = (selected?.climbs ?? []).flatMap((c) => {
     if (!c.pin) return [];
     const col = colors.get(c.colorId ?? '');
-    const [x, y] = flat(c.pin);
-    return [{ id: c.id, x, y, dot: { id: c.id, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected!.id, c.grade) } }];
+    const [x, y] = proj(...spotOnWall(c.pin, selected!.parts, WALL_HEIGHT));
+    return [{ id: c.id, x, y, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected!.id, c.grade) }];
   });
-  // The picked dot is drawn last, so its ring is never under a neighbour.
-  const dotOrder = selectedClimbId ? [...dots.filter((d) => d.id !== selectedClimbId), ...dots.filter((d) => d.id === selectedClimbId)] : dots;
 
   // Labels that would overlap one already placed are left off, the age line first, then the date: zooming in brings
   // them back. The picked wall's label goes first, so it always shows.
@@ -273,13 +271,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
             </g>
           );
         })}
-        {dotOrder.length > 0 && (
-          <g data-wall-dots>
-            {dotOrder.map((d) => (
-              <DotMark key={d.id} dot={d.dot} x={d.x} y={d.y} size={dotSize} faded={!!selectedClimbId && d.id !== selectedClimbId} on={d.id === selectedClimbId} onSelect={onClimb} />
-            ))}
-          </g>
-        )}
+        <SpotPills dots={dots} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb} />
       </svg>
       <div className="absolute bottom-3 right-3 flex gap-2">
         <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom in">+</button>
