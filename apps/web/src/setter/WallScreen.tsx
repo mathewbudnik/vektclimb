@@ -1,6 +1,7 @@
 // /setter/$gym/wall/$wall: the zone page, laid out like Plastic's (2026-12-08 baseline). Top to bottom: the set date
-// with four icons (select, +, refresh, ⋮), the 3D wall with its grade dots above it, the set's notes, a bar (Filter, Sort
-// + Asc/Desc, Hide Completed, N Climbs), then the climbs as cards. Switch between the current set, a pending one and past
+// with four icons (select, +, refresh, ⋮), Plastic's tabs (Map: the 3D wall with its grade dots; Wall, Gym, Setters,
+// Tags, Photo: zone/ZoneTabs), the set's notes, a bar (Filter, Sort + Asc/Desc, Hide Completed, N Climbs), then the
+// climbs as cards. Switch between the current set, a pending one and past
 // ones; publish a pending set; reset, fill in, print cards, strip by colours or tags from ⋮; tag, strip or delete picked
 // climbs in select mode.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -27,9 +28,14 @@ import { WallView3D } from './WallView3D';
 import { DeleteSheet, WallHeaderActions } from './admin/WallHeaderActions';
 import { WallSelectionActions } from './admin/WallSelectionActions';
 import { WallRopeControls } from './ropes/WallRopeControls';
-import { SetPhotos } from './media/SetPhotos';
 import { AgeChip } from './age/AgeChip';
 import { CardMenu, FilterSheet, IconButton, ListBar, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
+import { ZoneTabs } from './zone/ZoneTabs';
+import { GymTab, WallTab } from './zone/StatsTab';
+import { SettersView } from './zone/SettersTab';
+import { TagsView } from './zone/TagsTab';
+import { PhotoTab } from './zone/PhotoTab';
+import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
 import { NO_FILTER, filterClimbs, hideCompleted, menuItems, sortClimbs, toggleId, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
@@ -106,6 +112,13 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
     writeHideFinished(on);
     setHideRaw(on);
   };
+  // Plastic's overview tabs; the open one is remembered across walls and reloads.
+  const [tab, setTabRaw] = useState<ZoneTab>(readZoneTab);
+  const setTab = (t: ZoneTab) => {
+    writeZoneTab(t);
+    setTabRaw(t);
+  };
+  const [tagGroup, setTagGroup] = useState('all');
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
   const wallKind = useWallKind(slug, wallId);
   const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuOpen && !filtering && stripBy === null && cardMenu === null && !deleting;
@@ -297,20 +310,36 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           </SelectBar>
         )}
 
-        <WallView3D
-          polyline={w.polyline}
-          zone={w.zone}
-          pads={w.pads}
-          parts={w.parts}
-          angle={PLASTIC_ANGLE}
-          climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
-          onSelect={selecting ? (id) => setPicked(toggleId(picked, id)) : open}
+        {/* Plastic's tabs over the notes: the drawing, this set's chart, the gym's, one card per setter, the tags, the photo. */}
+        <ZoneTabs
+          tab={tab}
+          onTab={setTab}
+          panels={{
+            map: (
+              <>
+                <WallView3D
+                  polyline={w.polyline}
+                  zone={w.zone}
+                  pads={w.pads}
+                  parts={w.parts}
+                  angle={PLASTIC_ANGLE}
+                  climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
+                  onSelect={selecting ? (id) => setPicked(toggleId(picked, id)) : open}
+                />
+                {climbs.some((c) => !c.pin) && (
+                  <p className="px-4 pt-2 text-[13px] text-fg-muted lg:px-0">
+                    {nClimbs(climbs.filter((c) => !c.pin).length)} without a spot yet{kind === 'pending' ? '. Publishing spreads them along the wall until someone places them.' : '.'}
+                  </p>
+                )}
+              </>
+            ),
+            wall: <WallTab slug={slug} wallId={w.id} climbs={climbs} colors={g.colors} kind={wallKind} />,
+            gym: <GymTab slug={slug} colors={g.colors} kind={wallKind} />,
+            setters: <SettersView cards={setterCards(climbs, staff, g.colors)} kind={wallKind} />,
+            tags: <TagsView counts={tagCounts(climbs)} group={tagGroup} onGroup={setTagGroup} />,
+            photo: <PhotoTab slug={slug} wall={w} set={shown} role={g.role} />,
+          }}
         />
-        {climbs.some((c) => !c.pin) && (
-          <p className="px-4 pt-2 text-[13px] text-fg-muted lg:px-0">
-            {nClimbs(climbs.filter((c) => !c.pin).length)} without a spot yet{kind === 'pending' ? '. Publishing spreads them along the wall until someone places them.' : '.'}
-          </p>
-        )}
 
         {/* The set's notes, in Plastic's grey box. Tapping it opens Edit set, where the notes are written. */}
         <div className="px-4 py-3 lg:px-0">
@@ -323,7 +352,6 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           )}
         </div>
         <WallRopeControls slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
-        <SetPhotos slug={slug} wall={w} set={shown} role={g.role} />
 
         {error && <p className="px-4 py-2 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
         {notice && <p className="px-4 py-2 text-[15px] lg:px-0" role="status">{notice}</p>}
