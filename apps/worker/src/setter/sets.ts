@@ -2,7 +2,7 @@
 // straight away; filling in more climbs; adding one climb; publishing a pending set.
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution, type PublishProblem } from '@vekt/shared';
+import { ChangeLiveSetSchema, DistributionSchema, NewClimbSchema, NewSetSchema, PublishSchema, SetEditSchema, type Distribution, type LiveSetChoices, type PublishProblem } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C } from './access';
 import { dropDeletedClimbMedia } from './media';
@@ -221,4 +221,51 @@ setRoutes.post('/climbs', async (c) => {
   if (set.status === 'current') await addLiveClimb(c.env, id!, at);
   const row = await db.prepare(`SELECT ${CLIMB_COLS} FROM setter_climbs WHERE id = ?`).bind(id).first<ClimbRow>();
   return c.json(toClimb(row!));
+});
+
+// ---- changing the live set (wall settings, admins): put an older set back up ----
+
+/** The wall's set that's up and its older sets, each with how many climbs it puts up: the ones not stripped or deleted. */
+async function liveSetChoices(db: D1Database, wallId: string): Promise<LiveSetChoices> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.id, s.name, s.set_date, s.status,
+         (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = s.id AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL) AS climbs
+       FROM setter_sets s WHERE s.wall_id = ? AND s.deleted_at IS NULL AND s.status IN ('current', 'past') ORDER BY s.set_date DESC, s.created_at DESC`,
+    )
+    .bind(wallId)
+    .all<{ id: string; name: string; set_date: number; status: 'current' | 'past'; climbs: number }>();
+  const choice = (r: (typeof results)[number]) => ({ id: r.id, name: r.name, setDate: r.set_date, climbs: r.climbs });
+  const up = results.find((r) => r.status === 'current');
+  return { current: up ? choice(up) : null, past: results.filter((r) => r.status === 'past').map(choice) };
+}
+
+setRoutes.get('/walls/:id/live-set', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const wall = await wallOf(c.env.DB, c.req.param('id'));
+  if (!wall) return fail(c, 404, 'wall_not_found');
+  await requireStaff(c, wall.gym_id, 'admin');
+  return c.json(await liveSetChoices(c.env.DB, wall.id));
+});
+
+/**
+ * Put a past set back up, as a reset would (Plastic's Change Set): the set that's up comes down and is banked, and a new
+ * live set opens with the older set's climbs. Ascents are never touched: each stays on the climbs row it was logged on.
+ * `expectCurrent` must still be the set that's up, so the confirm the admin read is the change that happens.
+ */
+setRoutes.post('/walls/:id/live-set', async (c) => {
+  const db = c.env.DB;
+  const wall = await wallOf(db, c.req.param('id'));
+  if (!wall) return fail(c, 404, 'wall_not_found');
+  await requireStaff(c, wall.gym_id, 'admin');
+  await requireVektRun(c, wall.gym_id);
+  const b = await body(c, ChangeLiveSetSchema);
+  const choices = await liveSetChoices(db, wall.id);
+  if ((choices.current?.id ?? null) !== b.expectCurrent) return fail(c, 409, 'changed');
+  if (choices.current?.id === b.setId) return fail(c, 409, 'not_past');
+  const target = choices.past.find((s) => s.id === b.setId);
+  if (!target) return fail(c, 404, 'set_not_found');
+  if (target.climbs === 0) return fail(c, 409, 'nothing_to_put_up');
+  await publishSet(c.env, target.id, Date.now(), { extra: [db.prepare('UPDATE setter_sets SET ended_at = NULL WHERE id = ?').bind(target.id)] });
+  return c.json(await liveSetChoices(db, wall.id));
 });
