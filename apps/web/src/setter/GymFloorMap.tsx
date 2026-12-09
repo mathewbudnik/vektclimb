@@ -2,15 +2,16 @@
 // wall stood up, turned the way Plastic's plan is drawn so each wall sits where setters know it, and each wall labelled
 // as Plastic labels a zone: its name, the date its set went up, and how old that set is. No climbs show until a wall is
 // picked; then each of that wall's climbs is a grade dot at its own spot, as on Plastic's map: the spot on the floor plan,
-// so close climbs overlap just as they do there. Drag to move, pinch or the buttons to zoom, tap a wall to pick it.
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+// so close climbs overlap just as they do there. Drag to move, pinch or the buttons to zoom, tap a wall to pick it. It
+// opens, and comes back when a picked wall is cleared, with the whole gym and its labels inside the map area (gymFit).
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
 import type { SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
 import { SpotPills, spotOnWall, type SpotDot } from './GradeDots';
+import { inset, openingView, placeLabels, type Box, type Label, type Pt } from './gymFit';
 
-type Pt = [number, number];
 type Wall = SetterFloor['walls'][number];
 
 type Props = {
@@ -55,9 +56,6 @@ const MARGIN = 20;
 const DOT_PX = 20;
 const DAY = 86_400_000;
 
-/** A label's height on screen, in pixels, for its name plus 0 to 2 lines under it. */
-const labelHeight = (lines: number) => 17 + (lines - 1) * 11;
-
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
@@ -72,7 +70,30 @@ export function ageLine(setDate: number, now: number): string {
 const TONE_FILL: Record<AgeTone, string> = { none: 'var(--color-fg-muted)', orange: 'var(--color-age-orange-text)', red: 'var(--color-age-red-text)' };
 
 type Item = { kind: 'face'; wall: Wall; face: Face; depth: number };
-type Box = [number, number, number, number];
+
+/** The floor on Plastic's plan: every wall's faces back to front, the box around the walls and floor lines, and each wall's label. */
+export function floorLayout(floor: SetterFloor, nameOf: (name: string) => string): { items: Item[]; geom: Box; labels: Label[] } {
+  const view = { angle: PLASTIC_ANGLE };
+  const proj = projector(view);
+  const items: Item[] = [];
+  const labels: Label[] = [];
+  const pts: Pt[] = [];
+  for (const wall of floor.walls) {
+    if (wall.polyline.length < 2) continue;
+    const faces = buildFaces(wallParts({ polyline: wall.polyline, parts: wall.parts }), WALL_HEIGHT, view);
+    for (const face of faces) {
+      items.push({ kind: 'face', wall, face, depth: face.depth });
+      pts.push(...face.pts);
+    }
+    labels.push({ id: wall.id, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT), chars: nameOf(wall.name).length, most: wall.setDate == null ? 2 : 3 });
+  }
+  for (const l of floor.floorLines) pts.push(...l.map((p) => proj(p[0], p[1], 0)));
+  items.sort((a, b) => a.depth - b.depth);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const geom: Box = pts.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] : [0, 0, 100, 100];
+  return { items, geom, labels };
+}
 
 export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
   const angle = PLASTIC_ANGLE;
@@ -80,29 +101,29 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   const proj = projector(view);
   const flat = (p: Pt): Pt => proj(p[0], p[1], 0);
 
-  const { items, full, labels } = useMemo(() => {
-    const items: Item[] = [];
-    const labels: { wall: Wall; at: Pt }[] = [];
-    const pts: Pt[] = [];
-    for (const wall of floor.walls) {
-      if (wall.polyline.length < 2) continue;
-      const faces = buildFaces(wallParts({ polyline: wall.polyline, parts: wall.parts }), WALL_HEIGHT, view);
-      for (const face of faces) {
-        items.push({ kind: 'face', wall, face, depth: face.depth });
-        pts.push(...face.pts);
-      }
-      labels.push({ wall, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT) });
-    }
-    for (const l of floor.floorLines) pts.push(...l.map(flat));
-    items.sort((a, b) => a.depth - b.depth);
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    const full: Box = pts.length
-      ? [Math.min(...xs) - MARGIN, Math.min(...ys) - MARGIN, Math.max(...xs) - Math.min(...xs) + MARGIN * 2, Math.max(...ys) - Math.min(...ys) + MARGIN * 2]
-      : [0, 0, 100, 100];
-    return { items, full, labels };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [floor, angle]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { items, geom, labels } = useMemo(() => floorLayout(floor, nameOf), [floor]);
+  const walls = new Map(floor.walls.map((w) => [w.id, w]));
+  // The walls and floor with a little room around them: where the view's centre may go, and what zooming in is measured against.
+  const full: Box = [geom[0] - MARGIN, geom[1] - MARGIN, geom[2] + MARGIN * 2, geom[3] + MARGIN * 2];
+
+  const svg = useRef<SVGSVGElement>(null);
+  // The map area in screen pixels. The opening view is fitted to it, and names keep one size on screen at any zoom.
+  const [size, setSize] = useState({ w: 400, h: 400 });
+  useLayoutEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) setSize((s) => (s.w === r.width && s.h === r.height ? s : { w: r.width, h: r.height }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // The whole gym with every label inside the map area: how the map opens, and what "Whole gym" goes back to.
+  const home = useMemo(() => openingView(geom, labels, size), [geom, labels, size]);
 
   const [box, setBoxRaw] = useState<Box | null>(null);
   // The view's centre stays over the gym, so a drag can't lose the map off the screen.
@@ -112,26 +133,15 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     const cy = Math.min(full[1] + full[3], Math.max(full[1], b[1] + b[3] / 2));
     setBoxRaw([cx - b[2] / 2, cy - b[3] / 2, b[2], b[3]]);
   };
-  const vb = box ?? full;
-  const svg = useRef<SVGSVGElement>(null);
+  // Clearing the picked wall goes back to the whole gym.
+  useEffect(() => {
+    if (!selectedWallId) setBoxRaw(null);
+  }, [selectedWallId]);
+  const vb = box ?? home;
   const pointers = useRef(new Map<number, Pt>());
   // Plan units per screen pixel, so names and dots keep one size on screen at any zoom. The drawing fits the box by
   // whichever side is tighter (a short map, with a wall picked, fits by its height), so both sides count.
-  const [px, setPx] = useState<Pt>([400, 400]);
-  // Measured before the first paint, so names don't flash at the wrong size.
-  useLayoutEffect(() => {
-    const el = svg.current;
-    if (!el) return;
-    const measure = () => {
-      const r = el.getBoundingClientRect();
-      setPx([r.width || 400, r.height || 400]);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const u = Math.max(vb[2] / px[0], vb[3] / px[1]);
+  const u = Math.max(vb[2] / size.w, vb[3] / size.h);
 
   // The picked wall's dots, each at its climb's spot on the plan (as Plastic draws them), sized in screen pixels so they
   // read the same at any zoom. A climb with no spot yet has no dot; its card still lists it.
@@ -144,32 +154,15 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     return [{ id: c.id, x, y, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected!.id, c.grade) }];
   });
 
-  // Labels that would overlap one already placed are left off, the age line first, then the date: zooming in brings
-  // them back. The picked wall's label goes first, so it always shows.
-  const selectedLabel = selected ? labels.find((l) => l.wall.id === selected.id) : undefined;
-  const shownLabels = (() => {
-    const taken: Box[] = [];
-    const hits = (b: Box) => taken.some((t) => b[0] < t[0] + t[2] && t[0] < b[0] + b[2] && b[1] < t[1] + t[3] && t[1] < b[1] + b[3]);
-    const out: { wall: Wall; at: Pt; lines: number }[] = [];
-    const ordered = selectedLabel ? [selectedLabel, ...labels.filter((l) => l !== selectedLabel)] : labels;
-    for (const l of ordered) {
-      const most = l.wall.setDate == null ? 2 : 3;
-      const w = (Math.max(nameOf(l.wall.name).length * 7, most === 3 ? 82 : 0) + 6) * u;
-      const boxFor = (lines: number): Box => [l.at[0] - w / 2, l.at[1] - labelHeight(lines) * u, w, labelHeight(lines) * u];
-      const picked = l === selectedLabel;
-      let lines = most;
-      while (lines > 1 && !picked && hits(boxFor(lines))) lines--;
-      if (!picked && hits(boxFor(lines))) continue;
-      taken.push(boxFor(lines));
-      out.push({ ...l, lines });
-    }
-    return out;
-  })();
+  // No label covers another (placeLabels). The picked wall's label goes first, whole, so it always shows.
+  const selectedLabel = selected ? labels.find((l) => l.id === selected.id) : undefined;
+  const ordered: Label[] = selectedLabel ? [{ ...selectedLabel, fixed: true }, ...labels.filter((l) => l !== selectedLabel)] : labels;
+  const shownLabels = placeLabels(ordered, u, [], inset(home, size.w)).map((p) => ({ ...p, wall: walls.get(p.id)! }));
   const moved = useRef(0);
 
   const zoom = (k: number, about?: Pt) => {
     const [x, y, w, h] = vb;
-    const nw = Math.min(full[2] * 1.2, Math.max(full[2] / 8, w * k));
+    const nw = Math.min(home[2] * 1.2, Math.max(full[2] / 8, w * k));
     const nh = (nw / w) * h;
     const c = about ?? [x + w / 2, y + h / 2];
     setBox([c[0] - ((c[0] - x) / w) * nw, c[1] - ((c[1] - y) / h) * nh, nw, nh]);

@@ -3,14 +3,15 @@
 // start open, since tapping style chips then Done is the usual finish. A climb in a stretch already has its spot (the app
 // places it, round 4); the Location row moves it. Done saves the spot, tags and every changed row in one save carrying
 // the climb's version and makes the climb Complete. In a pending set a slot someone else holds is shown read only, and
-// colour and grade come from the day's plan. The slot's Move left, Move right and Release sit in ⋮.
+// colour and grade come from the day's plan. The slot's Move left, Move right and Release sit in ⋮. Swap and Change
+// (round 4) open over this sheet; when one lands, this sheet stays open showing the new pair, with unsaved taps kept.
 import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
 import { SetterError, myStaffId, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall, wallLabel } from './api';
 import { sendOrQueue } from './live/offlineQueue';
-import { doneEdit, heldBy, isDirty, spotOf } from './entry';
+import { afterSwap, doneEdit, heldBy, isDirty, spotOf } from './entry';
 import { notYoursLine } from './wallList';
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
@@ -202,7 +203,8 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         initiallyOpen="tags"
       />
 
-      {slot && editable && <SwapButton slug={slug} climb={c} onDone={onClose} />}
+      {/* After a swap or change the sheet stays open on the climb's new pair (already re-read), unsaved taps kept. */}
+      {slot && editable && <SwapButton slug={slug} climb={c} onDone={() => setMore(afterSwap)} />}
 
       <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={!editable} onSaved={() => void refresh()} />
     </Sheet>
