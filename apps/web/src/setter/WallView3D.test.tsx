@@ -20,7 +20,7 @@ describe('WallView3D', () => {
     // The wall's top edge: the highest point of its faces.
     const faceYs = [...html.matchAll(/data-face="[^"]*"><polygon points="([^"]+)"/g)].flatMap((m) => m[1]!.split(' ').map((p) => Number(p.split(',')[1])));
     const top = Math.min(...faceYs);
-    const centres = [...html.matchAll(/data-dot="(\w)"[^>]*>.*?<circle cx="([-\d.e]+)" cy="([-\d.e]+)" r="([-\d.e]+)" fill="#/g)].map((m) => ({ id: m[1]!, x: Number(m[2]), y: Number(m[3]), r: Number(m[4]) }));
+    const centres = [...html.matchAll(/data-dot="(\w)"[^>]*>.*?<rect data-pill="true" x="([-\d.e]+)" y="([-\d.e]+)" width="([-\d.e]+)" height="([-\d.e]+)"/g)].map((m) => ({ id: m[1]!, x: Number(m[2]) + Number(m[4]) / 2, y: Number(m[3]) + Number(m[5]) / 2, r: Number(m[5]) / 2 }));
     expect(centres).toHaveLength(3);
     for (const c of centres) expect(c.y + c.r).toBeLessThan(top);
     // b's spot is left of a's at this turn; c has no spot and follows the one before it.

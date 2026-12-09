@@ -1,9 +1,11 @@
-// Plastic's grade dots, floated above a wall: a filled circle in the hold colour with the grade inside, one per
+// Plastic's grade dots, drawn as squircle pills (owner, 2026-12-09): a soft-cornered pill in the hold colour with the
+// grade inside, one per
 // climb, left to right in the order the climbs stand along the wall. They sit above the wall's top edge, never on
 // it, and never on each other: when one row can't hold them, a second row goes above it (every other dot moves up,
 // so each dot stays near its climb). With a climb picked, its dot stays bright and the rest fade, as in Plastic's
 // Location view. `WallDots` draws them inside the wall's SVG, in its units (WallView3D and GymFloorMap use it);
 // `GradeDots` is the same dots as a plain row, for anywhere outside a drawing.
+import { useId } from 'react';
 import { inkOn } from './Swatch';
 
 /** A climb as its dot: hold colours and grade label. */
@@ -16,22 +18,28 @@ export type DotArea = { left: number; right: number; bottom: number };
 
 export type PlacedDot = { id: string; x: number; y: number; row: number };
 
-/** The space between two dots, as a share of the diameter. */
+/** A pill's width as a share of its height (`size` is always the height). Wide enough for "V10" and "10a". */
+export const PILL_W = 1.6;
+/** A pill's corner radius as a share of its height: soft squircle corners, short of a full round end. */
+const CORNER = 0.38;
+/** The space between two pills, as a share of the height. */
 const GAP = 0.12;
-/** The space between the wall and the first row, as a share of the diameter. */
+/** The space between the wall and the first row, as a share of the height. */
 const LIFT = 0.35;
 
-/** The distance from one dot's centre to the next. */
-export const pitchOf = (size: number) => size * (1 + GAP);
+/** The distance from one pill's centre to the next in a row. */
+export const pitchOf = (size: number) => size * (PILL_W + GAP);
+/** The distance from one row's centre line to the next. */
+export const rowPitchOf = (size: number) => size * (1 + GAP);
 
-/** How many dots one row of this width holds (at least one). */
-export const perRow = (width: number, size: number) => Math.max(1, Math.floor((width - size) / pitchOf(size)) + 1);
+/** How many pills one row of this width holds (at least one). */
+export const perRow = (width: number, size: number) => Math.max(1, Math.floor((width - size * PILL_W) / pitchOf(size)) + 1);
 
 /** How many rows `count` dots need across this width. */
 export const rowsFor = (count: number, width: number, size: number) => (count === 0 ? 0 : Math.ceil(count / perRow(width, size)));
 
 /** The height the rows take above the wall's top edge, lift included. */
-export const dotsHeight = (rows: number, size: number) => (rows === 0 ? 0 : size * LIFT + size + (rows - 1) * pitchOf(size));
+export const dotsHeight = (rows: number, size: number) => (rows === 0 ? 0 : size * LIFT + size + (rows - 1) * rowPitchOf(size));
 
 /**
  * Each dot's centre. Dots are ordered by their spot's x (a dot with no spot keeps its place after the one before it, or
@@ -41,8 +49,9 @@ export const dotsHeight = (rows: number, size: number) => (rows === 0 ? 0 : size
 export function layoutDots(dots: readonly Pick<WallDot, 'id' | 'x'>[], area: DotArea, size: number): PlacedDot[] {
   if (dots.length === 0) return [];
   const r = size / 2;
-  const lo = area.left + r;
-  const hi = Math.max(lo, area.right - r);
+  const half = (size * PILL_W) / 2;
+  const lo = area.left + half;
+  const hi = Math.max(lo, area.right - half);
   const pitch = pitchOf(size);
   const rows = rowsFor(dots.length, area.right - area.left, size);
 
@@ -61,7 +70,7 @@ export function layoutDots(dots: readonly Pick<WallDot, 'id' | 'x'>[], area: Dot
     // Forward: no dot left of the area or closer than a pitch to the one before. Back: none past the right edge.
     for (let j = 0; j < xs.length; j++) xs[j] = Math.max(xs[j]!, lo, j > 0 ? xs[j - 1]! + pitch : lo);
     for (let j = xs.length - 1; j >= 0; j--) xs[j] = Math.min(xs[j]!, j < xs.length - 1 ? xs[j + 1]! - pitch : hi);
-    const y = area.bottom - size * LIFT - r - row * pitch;
+    const y = area.bottom - size * LIFT - r - row * rowPitchOf(size);
     mine.forEach((m, j) => out.push({ id: m.d.id, x: xs[j]!, y, row }));
   }
   return out;
@@ -76,12 +85,17 @@ type WallDotsProps = {
   onSelect?: (id: string) => void;
 };
 
-/** One dot: the colour (split on the diagonal for a two-colour hold) with the grade in the ink that reads on it. */
+/** One pill: the colour (split on the diagonal for a two-colour hold) with the grade in the ink that reads on it. */
 export function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void }) {
-  const r = size / 2;
+  const clip = useId();
+  const w = size * PILL_W;
+  const h = size;
+  const rx = h * CORNER;
+  const left = x - w / 2;
+  const top = y - h / 2;
   const text = shortLabel(dot.label);
-  const font = size * (text.length > 3 ? 0.32 : 0.42);
-  const k = r * Math.SQRT1_2;
+  const font = h * (text.length > 3 ? 0.42 : 0.54);
+  const ring = size * 0.14;
   return (
     <g
       data-dot={dot.id}
@@ -91,14 +105,21 @@ export function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: GradeDo
       className={onSelect ? 'cursor-pointer' : undefined}
     >
       <title>{dot.label}</title>
-      {/* A pitch-wide target round each dot, so a tap between two dots still lands on one. */}
-      {onSelect && <circle cx={x} cy={y} r={r * (1 + GAP)} fill="transparent" />}
-      <circle cx={x} cy={y} r={r} fill={dot.hex} stroke="var(--color-fg)" strokeOpacity={0.3} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-      {dot.hex2 && <path d={`M${x + k} ${y - k}A${r} ${r} 0 0 1 ${x - k} ${y + k}Z`} fill={dot.hex2} />}
+      {/* A target a gap wider all round, so a tap between two pills still lands on one. */}
+      {onSelect && <rect x={left - (h * GAP) / 2} y={top - (h * GAP) / 2} width={w + h * GAP} height={h + h * GAP} fill="transparent" />}
+      <rect data-pill x={left} y={top} width={w} height={h} rx={rx} fill={dot.hex} stroke="var(--color-fg)" strokeOpacity={0.3} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      {dot.hex2 && (
+        <>
+          <clipPath id={clip}>
+            <rect x={left} y={top} width={w} height={h} rx={rx} />
+          </clipPath>
+          <path d={`M${left + w} ${top}L${left + w} ${top + h}L${left} ${top + h}Z`} fill={dot.hex2} clipPath={`url(#${clip})`} />
+        </>
+      )}
       <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={inkOn(dot.hex, dot.hex2)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {text}
       </text>
-      {on && <circle data-selected cx={x} cy={y} r={r + size * 0.12} fill="none" stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+      {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
     </g>
   );
 }
@@ -134,7 +155,7 @@ export function GradeDots({ dots, focusId, onPick }: { dots: GradeDot[]; focusId
         const dot = (
           <span
             aria-hidden="true"
-            className={`inline-flex size-7 items-center justify-center rounded-full border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[9px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-indigo ring-offset-1 ring-offset-bg' : ''}`}
+            className={`inline-flex h-6 w-10 items-center justify-center rounded-[9px] border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[10px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-indigo ring-offset-1 ring-offset-bg' : ''}`}
             style={{ background: d.hex2 ? `linear-gradient(135deg, ${d.hex} 50%, ${d.hex2} 50%)` : d.hex, color: inkOn(d.hex, d.hex2) }}
           >
             {text}
@@ -143,7 +164,7 @@ export function GradeDots({ dots, focusId, onPick }: { dots: GradeDot[]; focusId
         return (
           <li key={d.id} data-dot={d.id} data-faded={faded || undefined} className={faded ? 'opacity-30' : undefined}>
             {onPick ? (
-              <button type="button" onClick={() => onPick(d.id)} aria-label={d.label} aria-pressed={d.id === focusId} className="inline-flex size-11 items-center justify-center rounded-full">
+              <button type="button" onClick={() => onPick(d.id)} aria-label={d.label} aria-pressed={d.id === focusId} className="inline-flex h-11 min-w-11 items-center justify-center rounded-[12px]">
                 {dot}
               </button>
             ) : (

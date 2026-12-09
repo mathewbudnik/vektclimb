@@ -58,8 +58,8 @@ describe('GymFloorMap', () => {
     const html = map({ selectedWallId: 'a' });
     const proj = projector({ angle: PLASTIC_ANGLE });
     const centre = (id: string) => {
-      const m = html.match(new RegExp(`data-dot="${id}"[^>]*>.*?<circle cx="([-\\d.e]+)" cy="([-\\d.e]+)" r="[-\\d.e]+" fill="#`));
-      return [Number(m![1]), Number(m![2])];
+      const m = html.match(new RegExp(`data-dot="${id}"[^>]*>.*?<rect data-pill="true" x="([-\\d.e]+)" y="([-\\d.e]+)" width="([-\\d.e]+)" height="([-\\d.e]+)"`));
+      return [Number(m![1]) + Number(m![3]) / 2, Number(m![2]) + Number(m![4]) / 2];
     };
     for (const [id, pin] of [['a1', [110, 112]], ['a2', [150, 112]]] as const) {
       const [x, y] = proj(pin[0], pin[1], 0);

@@ -51,8 +51,8 @@ function TurnIcon({ dir }: { dir: 1 | -1 }) {
 const WALL_HEIGHT = 40;
 const MARGIN = 14;
 
-/** A dot's diameter on screen, in CSS pixels: readable at phone width. */
-const DOT_PX = 24;
+/** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that): readable at phone width. */
+const DOT_PX = 22;
 
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
 

@@ -1,24 +1,25 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GradeDots, WallDots, dotsHeight, layoutDots, perRow, pitchOf, type PlacedDot } from './GradeDots';
+import { GradeDots, PILL_W, WallDots, dotsHeight, layoutDots, perRow, rowPitchOf, type PlacedDot } from './GradeDots';
 
 const SIZE = 20;
 const area = { left: 0, right: 200, bottom: 100 };
 
-/** No two dots overlap: same-row centres at least a diameter apart (rows are a pitch apart, so rows never touch). */
+/** No two pills overlap: in one row, centres at least a pill's width apart; across rows, at least its height. */
 function expectNoOverlap(placed: PlacedDot[], size: number) {
   for (let i = 0; i < placed.length; i++)
     for (let j = i + 1; j < placed.length; j++) {
       const a = placed[i]!;
       const b = placed[j]!;
-      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(size - 1e-9);
+      const apart = Math.abs(a.x - b.x) >= size * PILL_W - 1e-9 || Math.abs(a.y - b.y) >= size - 1e-9;
+      expect(apart).toBe(true);
     }
 }
 
 function expectInside(placed: PlacedDot[], size: number, a = area) {
   for (const p of placed) {
-    expect(p.x - size / 2).toBeGreaterThanOrEqual(a.left - 1e-9);
-    expect(p.x + size / 2).toBeLessThanOrEqual(a.right + 1e-9);
+    expect(p.x - (size * PILL_W) / 2).toBeGreaterThanOrEqual(a.left - 1e-9);
+    expect(p.x + (size * PILL_W) / 2).toBeLessThanOrEqual(a.right + 1e-9);
     // Above the wall's top edge, never on it.
     expect(p.y + size / 2).toBeLessThan(a.bottom);
   }
@@ -78,7 +79,7 @@ describe('layoutDots', () => {
     // The second row sits a pitch above the first.
     const y0 = placed.find((p) => p.row === 0)!.y;
     const y1 = placed.find((p) => p.row === 1)!.y;
-    expect(y0 - y1).toBeCloseTo(pitchOf(SIZE));
+    expect(y0 - y1).toBeCloseTo(rowPitchOf(SIZE));
     // Every other dot goes up, so each row still reads left to right.
     for (const row of [0, 1]) {
       const xs = placed.filter((p) => p.row === row).map((p) => p.x);

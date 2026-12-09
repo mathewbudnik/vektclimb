@@ -51,8 +51,8 @@ export const PLASTIC_ANGLE = DEFAULT_ANGLE - 2 * SNAP;
 
 const WALL_HEIGHT = 40;
 const MARGIN = 20;
-/** A dot's diameter on screen, in CSS pixels. */
-const DOT_PX = 22;
+/** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that). */
+const DOT_PX = 20;
 const DAY = 86_400_000;
 
 /** A label's height on screen, in pixels, for its name plus 0 to 2 lines under it. */
