@@ -77,7 +77,7 @@ type WallDotsProps = {
 };
 
 /** One dot: the colour (split on the diagonal for a two-colour hold) with the grade in the ink that reads on it. */
-function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void }) {
+export function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void }) {
   const r = size / 2;
   const text = shortLabel(dot.label);
   const font = size * (text.length > 3 ? 0.32 : 0.42);
