@@ -1,15 +1,84 @@
 // /setter: sign in with an emailed code, then pick a gym. Only people a gym's admin has added get past this screen.
 import { Link, Navigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { pill } from '../design/pill';
-import { ApiError, sendEmailCode, signInWithCode } from '../session';
+import { ApiError, devSignIn, sendEmailCode, signInWithCode, useProviders } from '../session';
 import { useSetterMe } from './api';
 import { Note, SetterShell, primary } from './SetterShell';
 
 const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
 
+const TEST_ACCOUNTS = [
+  { email: 'sam.setter@vekt.test', label: 'Sam (admin)' },
+  { email: 'jo.setter@vekt.test', label: 'Jo (setter)' },
+];
+
+/** Local test servers only: sign in by email, no code. */
+function DevSignInForm() {
+  const qc = useQueryClient();
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Test server: sign straight in as the first test account (the admin); the buttons below switch accounts.
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current) return;
+    auto.current = true;
+    void go(TEST_ACCOUNTS[0]!.email);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const go = async (address: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await devSignIn(address.trim());
+      await qc.invalidateQueries({ queryKey: ['setter'] });
+    } catch {
+      setError('That email didn’t work. Check it and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex max-w-[400px] flex-col gap-4 px-4 py-8">
+      <p className="text-[15px] text-fg-muted">Test server: no code needed.</p>
+      <div className="flex flex-col gap-2">
+        {TEST_ACCOUNTS.map((a) => (
+          <button key={a.email} type="button" className={primary} disabled={busy} onClick={() => go(a.email)}>
+            Sign in as {a.label}
+          </button>
+        ))}
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void go(email);
+        }}
+        className="flex flex-col gap-3"
+      >
+        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          Or another email
+          <input className={field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <button type="submit" className={pill} disabled={busy || !email.includes('@')}>
+          Sign in
+        </button>
+      </form>
+      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function SignInForm() {
+  const providers = useProviders();
+  if (providers.data?.devSignIn) return <DevSignInForm />;
+  return <CodeSignInForm />;
+}
+
+function CodeSignInForm() {
   const qc = useQueryClient();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');

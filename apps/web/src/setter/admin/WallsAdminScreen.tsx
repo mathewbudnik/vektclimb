@@ -56,7 +56,7 @@ function RenameSheet({ slug, wall, onDone, onClose }: { slug: string; wall: Admi
   return (
     <Sheet label={`Rename ${wall.shown}`} onClose={onClose}>
       <h2 className="text-[17px] font-semibold">Rename {wall.shown}</h2>
-      <p className="text-[15px] text-fg-muted">The setter app shows the new name, except Today’s board, the plan and What’s due, which still say “{wallLabel(slug, wall.name)}” for now. Climbers keep seeing “{wallLabel(slug, wall.name)}” on the map.</p>
+      <p className="text-[15px] text-fg-muted">The setter app shows the new name, except Today’s board, the plan and Home, which still say “{wallLabel(slug, wall.name)}” for now. Climbers keep seeing “{wallLabel(slug, wall.name)}” on the map.</p>
       <label className="flex flex-col gap-1 text-[15px] font-semibold">
         Name
         <input className={input} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -112,7 +112,7 @@ export function WallsAdminScreen() {
   const move = (i: number, by: -1 | 1) => run(() => reorderWalls(slug, moved(list, i, by).map((w) => w.id)));
   const retire = (w: AdminWall) => {
     const what = w.climbsUp > 0 ? `Its ${nClimbs(w.climbsUp)} come off the climber map and the set is banked. ` : '';
-    if (!window.confirm(`Retire ${w.shown}? ${what}It leaves Targets, the calendar and the task wall list. What’s due and the plan still list it for now. You can bring it back.`)) return;
+    if (!window.confirm(`Retire ${w.shown}? ${what}It leaves Targets, the calendar and the task wall list. Home and the plan still list it for now. You can bring it back.`)) return;
     void run(() => retireWall(w.id, w.climbsUp));
   };
   const remove = (w: AdminWall) => {
@@ -162,7 +162,7 @@ export function WallsAdminScreen() {
             {w.retiredAt == null && (
               <label className="flex min-h-11 items-center gap-3 pl-11 text-[15px] lg:pl-0">
                 <input type="checkbox" role="switch" className="size-5 accent-fg" checked={w.rotationWeeks === 0} disabled={busy} onChange={(e) => void run(() => setSlowWall(w, e.target.checked))} />
-                Slow wall: leave out of what’s due
+                Slow wall: no rotation, no age colour
               </label>
             )}
           </li>

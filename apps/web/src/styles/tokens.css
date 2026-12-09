@@ -49,7 +49,7 @@
   --age-orange-tint: color-mix(in srgb, #FF6C2F 14%, var(--bg));
   --age-red-text: var(--ink-vermilion-text);
   --age-red-tint: color-mix(in srgb, var(--red) 14%, var(--bg));
-  /* The small dot on a phone's What's due row: brighter, so orange and red stay apart at 10 px (both 3:1 or more on white). */
+  /* The small dot on a Home row: brighter, so orange and red stay apart at 10 px (both 3:1 or more on white). */
   --age-orange-dot: #E8590C;
   --age-red-dot: #D7263D;
 }

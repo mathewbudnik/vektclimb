@@ -72,12 +72,12 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
     <div className="grid grid-cols-[3rem_1fr] gap-x-3 gap-y-2 lg:grid-cols-[3rem_minmax(8rem,1fr)_14rem_6rem_6rem_6rem_5rem_auto] lg:items-end">
       <div className="row-span-4 flex flex-col gap-1 lg:row-span-1">
         <input aria-label="Colour" type="color" className="h-11 w-12 rounded-lg border border-hair-strong bg-bg" value={d.hex} onChange={(e) => setD({ ...d, hex: e.target.value })} />
-        <label className="flex items-center gap-1 text-[11px] text-fg-muted">
-          <input type="checkbox" checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
+        <label className="flex min-h-11 items-center gap-1.5 text-[13px] text-fg-muted">
+          <input type="checkbox" className="size-5" checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
           2nd
         </label>
         {d.hex2 != null && (
-          <input aria-label="Second colour" type="color" className="h-8 w-12 rounded-lg border border-hair-strong bg-bg" value={d.hex2} onChange={(e) => setD({ ...d, hex2: e.target.value })} />
+          <input aria-label="Second colour" type="color" className="h-11 w-12 rounded-lg border border-hair-strong bg-bg" value={d.hex2} onChange={(e) => setD({ ...d, hex2: e.target.value })} />
         )}
       </div>
       <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">

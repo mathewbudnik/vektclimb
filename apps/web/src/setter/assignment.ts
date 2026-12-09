@@ -1,0 +1,43 @@
+// Pure helpers for the Assignment page: which days the date list holds, how a day reads, and which zone tabs a day has.
+// Days are YYYY-MM-DD in the gym's zone.
+import type { Assignment } from '@vekt/shared';
+import { dayLabel } from './calendar';
+
+/** Plastic's date list shows five days, and five more for each "Load more". */
+export const DAYS_PER_PAGE = 5;
+
+/** The date list: days a set went up or was planned, before today, newest first. Today has its own row at the top. */
+export const pastSetDays = (dates: string[], today: string): string[] =>
+  [...new Set(dates)].filter((d) => d < today).sort().reverse();
+
+/** How a day reads on the page and in the list: "Today", "Thu 3 Dec", or with the year when it isn't this year. */
+export const dayTitle = (date: string, today: string): string =>
+  date === today ? 'Today' : dayLabel(date, date.slice(0, 4) === today.slice(0, 4) ? 'weekday' : 'long');
+
+export const emptyLine = (date: string, today: string): string => (date === today ? 'No sets today.' : `No sets on ${dayTitle(date, today)}.`);
+
+export type ZoneTab = Assignment['sets'][number];
+
+const RANK = { pending: 0, current: 1, past: 2 } as const;
+
+/** One tab per wall, in the gym's wall order. A wall with two sets on the same day shows the planned one, else the one up now. */
+export function zoneTabs(sets: ZoneTab[]): ZoneTab[] {
+  const byWall = new Map<string, ZoneTab>();
+  for (const row of sets) {
+    const had = byWall.get(row.wall.id);
+    if (!had || RANK[row.set.status] < RANK[had.set.status]) byWall.set(row.wall.id, row);
+  }
+  return [...byWall.values()];
+}
+
+/** The open tab: the wall in `?zone=`, else the first. */
+export const shownTab = (tabs: ZoneTab[], zone: string | undefined): ZoneTab | null => tabs.find((t) => t.wall.id === zone) ?? tabs[0] ?? null;
+
+/** What the zone page takes as its set: nothing for the set up now (any id would make it read as a past set), else the id. */
+export const setParam = (set: ZoneTab['set']): string | undefined => (set.status === 'current' ? undefined : set.id);
+
+/** The day the planning board opens on from a shown day: that day when it is still to come, else today. */
+export const boardDay = (date: string, today: string): string => (date > today ? date : today);
+
+export const tabClass = (on: boolean) =>
+  `flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-[15px] font-semibold ${on ? 'border-indigo text-fg' : 'border-transparent text-fg-muted'}`;

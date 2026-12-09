@@ -1,12 +1,12 @@
 // /setter/$gym/tasks: the crew's one list of jobs (strip, wash holds, inspect, other). Anyone on the crew can add,
-// assign, edit and tick a task; overdue ones lead and say how many days late.
+// assign, edit and tick a task. Tasks with a day are listed by that day, the date shown plainly.
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { SetterGym, SetterTask, SetterTasks, TaskBody, TaskKind } from '@vekt/shared';
 import { KEYS, SetterError, TASK_KINDS, call, myStaffId, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
-import { dueText, taskOrder } from './calendar';
-import { chipTall, Field, input, select } from './fields';
+import { taskDayText, taskOrder } from './calendar';
+import { Choice, chipTall, Field, input, select } from './fields';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
 
@@ -20,15 +20,7 @@ const bodyOf = (d: Draft): TaskBody => ({ kind: d.kind, title: d.title.trim(), w
 function TaskFields({ g, draft, set }: { g: SetterGym; draft: Draft; set: (d: Draft) => void }) {
   return (
     <>
-      <Field label="Kind">
-        <select className={select} value={draft.kind} onChange={(e) => set({ ...draft, kind: e.target.value as TaskKind })}>
-          {TASK_KINDS.map((k) => (
-            <option key={k.kind} value={k.kind}>
-              {k.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Choice label="Kind" value={draft.kind} options={TASK_KINDS.map((k) => ({ value: k.kind, label: k.label }))} onChange={(v) => set({ ...draft, kind: v as TaskKind })} />
       <Field label="Task">
         <input className={input} value={draft.title} maxLength={80} placeholder="Strip the old purple set" onChange={(e) => set({ ...draft, title: e.target.value })} />
       </Field>
@@ -42,19 +34,10 @@ function TaskFields({ g, draft, set }: { g: SetterGym; draft: Draft; set: (d: Dr
           ))}
         </select>
       </Field>
-      <Field label="Due day">
+      <Field label="Day">
         <input className={input} type="date" value={draft.dueDay} onChange={(e) => set({ ...draft, dueDay: e.target.value })} />
       </Field>
-      <Field label="Who">
-        <select className={select} value={draft.assignee} onChange={(e) => set({ ...draft, assignee: e.target.value })}>
-          <option value="">Anyone</option>
-          {g.staff.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <Choice label="Who" value={draft.assignee} options={[{ value: '', label: 'Anyone' }, ...g.staff.map((s) => ({ value: s.id, label: s.name }))]} onChange={(v) => set({ ...draft, assignee: v })} />
     </>
   );
 }
@@ -157,7 +140,6 @@ type RowProps = { task: SetterTask; today: string; pending: boolean; nameOf: (id
 
 function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
   const done = task.doneAt != null;
-  const due = dueText(task.dueDay, today);
   const who = nameOf(task.assignee);
   const meta = [kindName(task.kind), task.wallName, who].filter(Boolean).join(' · ');
   return (
@@ -175,7 +157,7 @@ function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
         <span className={`truncate text-[15px] font-semibold ${done ? 'text-fg-muted line-through' : ''}`}>{task.title}</span>
         <span className="truncate text-[13px] text-fg-muted">{done ? `${meta} · ticked by ${nameOf(task.doneBy) ?? 'someone'}` : meta}</span>
       </button>
-      {!done && <span className={`shrink-0 pl-3 text-[13px] ${due.over ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{due.text}</span>}
+      {!done && <span className="shrink-0 pl-3 text-[13px] text-fg-muted">{taskDayText(task.dueDay, today)}</span>}
     </li>
   );
 }
@@ -213,7 +195,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
     if (pendingIds.has(t.id)) return;
     const done = t.doneAt == null;
     const patch = (fields: Pick<SetterTask, 'doneAt' | 'doneBy'>) =>
-      qc.setQueryData<SetterTasks>(key, (old) => old && { ...old, tasks: taskOrder(old.tasks.map((x) => (x.id === t.id ? { ...x, ...fields } : x)), today) });
+      qc.setQueryData<SetterTasks>(key, (old) => old && { ...old, tasks: taskOrder(old.tasks.map((x) => (x.id === t.id ? { ...x, ...fields } : x))) });
     await qc.cancelQueries({ queryKey: key });
     setPendingIds((s) => new Set(s).add(t.id));
     setFailed(false);
@@ -237,8 +219,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
   const shown = data.tasks.filter((t) => (filter === 'all' ? true : filter === 'mine' ? t.assignee === myId : t.kind === filter));
   const open = shown.filter((t) => t.doneAt == null);
   const done = shown.filter((t) => t.doneAt != null);
-  const overdue = open.filter((t) => t.dueDay != null && t.dueDay < today);
-  const dated = open.filter((t) => t.dueDay != null && t.dueDay >= today);
+  const dated = open.filter((t) => t.dueDay != null);
   const undated = open.filter((t) => t.dueDay == null);
   const row = { today, nameOf, pendingIds, tick: (t: SetterTask) => void tick(t), edit: setEditing };
   const chips: { id: Filter; label: string }[] = [{ id: 'all', label: 'All' }, ...(myId ? [{ id: 'mine' as Filter, label: 'Mine' }] : []), ...TASK_KINDS.map((k) => ({ id: k.kind as Filter, label: k.label }))];
@@ -248,7 +229,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
       <AddTask g={g} />
       <div className="flex gap-2 overflow-x-auto px-4 pt-4 lg:px-8" role="group" aria-label="Filter tasks">
         {chips.map((c) => (
-          <button key={c.id} type="button" className={`${chipTall} shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
+          <button key={c.id} type="button" className={`${chipTall} min-w-11 shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
             {c.label}
           </button>
         ))}
@@ -257,8 +238,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
       {open.length === 0 && done.length === 0 && <Note>{filter === 'all' ? 'No tasks yet. Add the first one above.' : 'No tasks match this filter.'}</Note>}
       {open.length === 0 && done.length > 0 && <Note>Nothing open.</Note>}
       <div className="lg:max-w-[720px]">
-        <Group title="Overdue" tasks={overdue} {...row} />
-        <Group title="Coming up" tasks={dated} {...row} />
+        <Group title="By day" tasks={dated} {...row} />
         <Group title="No date" tasks={undated} {...row} />
         {done.length > 0 && (
           <section aria-label="Done" className="pb-8">

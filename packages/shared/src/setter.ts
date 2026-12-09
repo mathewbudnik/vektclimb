@@ -8,7 +8,7 @@ import { ropeGradeLabel, type WallKind } from './setterRopes';
 const Pt = z.tuple([z.number(), z.number()]);
 
 export const SETTER_STATUS = { NOT_SET: 1, COMPLETE: 5, CHECKED_OFF: 6, CUT_SHORT: 7 } as const;
-/** Plastic's names for 2–4 aren't known; they show as numbers until someone looks them up. */
+/** Every stored status, for reading history. Plastic's names for 2–4 aren't known; they show as numbers. Pickers offer OFFERED_STATUSES only. */
 export const STATUS_NAMES: Record<number, string> = {
   1: 'Not set',
   2: 'Status 2',
@@ -18,6 +18,8 @@ export const STATUS_NAMES: Record<number, string> = {
   6: 'Checked off',
   7: 'Cut short',
 };
+/** What the app offers since round 4 (owner: "not set, complete, and then a button to publish"). */
+export const OFFERED_STATUSES: readonly number[] = [SETTER_STATUS.NOT_SET, SETTER_STATUS.COMPLETE];
 
 /** The tags a setter can put on a climb: VEKT's 18 skills, which climbers' DNA also reads. */
 export const SETTER_TAGS = [...DNA_SKILLS.terrain, ...DNA_SKILLS.holds, ...DNA_SKILLS.movement] as string[];
@@ -243,7 +245,7 @@ export const gradeLabelOf = (grade: number | null, kind: WallKind): string =>
   kind === 'rope' ? ropeGradeLabel(grade) : grade == null ? 'V?' : `V${grade}`;
 
 export const WarningSchema = z.object({
-  kind: z.enum(['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'style-cluster']),
+  kind: z.enum(['duplicate', 'same-colour-neighbour', 'family-neighbour', 'clash-neighbour', 'hand-repeat', 'hand-bunched', 'bad-remainder', 'grade-neighbour', 'duplicate-far', 'style-cluster']),
   slotIds: z.array(z.string()),
   staffIds: z.array(z.string()),
   text: z.string(),

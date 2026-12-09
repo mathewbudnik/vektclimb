@@ -1,6 +1,6 @@
 // Setter sets reaching the climber map: publishing a set through the same lifecycle the Plastic sync uses
 // (endSetAndBank, then startNewSet), and putting one climb live on a set that is already up.
-import { anchorFraction, gradeLabelOf, pointAlong } from '@vekt/shared';
+import { anchorFraction, gradeLabelOf, pointAlong, publishCheck, type PublishProblem } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank, startNewSet, type NewClimb } from '../sets/lifecycle';
 import { CLIMB_COLS, type ClimbRow } from './dto';
@@ -54,20 +54,40 @@ export function anchorPin(wall: WallRope | null, line: Pt[], anchor: number | nu
 export const gameGrade = (grade: number | null, wall: WallRope | null): { label: string; numeric: number | null } =>
   wall?.kind === 'rope' ? { label: gradeLabelOf(grade, 'rope'), numeric: null } : { label: gradeLabelOf(grade, 'boulder'), numeric: grade };
 
+/** Where a climb goes on the map without being spread: the spot it was given, else its anchor's place on a rope wall. */
+export const spotOf = (c: Pick<ClimbRow, 'pin_x' | 'pin_y' | 'anchor' | 'stretch' | 'pos'>, rope: WallRope | null, line: Pt[]): Pt | null =>
+  c.pin_x != null && c.pin_y != null ? [c.pin_x, c.pin_y] : anchorPin(rope, line, anchorOf(rope, c));
+
+/** Why a climb can't go live (empty = it can). Every publish path reads readiness through this one function. */
+export const problemsOf = (c: ClimbRow, rope: WallRope | null, line: Pt[]): PublishProblem[] =>
+  publishCheck({ status: c.status, grade: c.grade, colorId: c.color_id, pin: spotOf(c, rope, line) });
+
+export type PublishOutcome = { published: number; heldBack: { climbId: string; problems: PublishProblem[] }[] };
+
 /**
  * Put a pending (or fresh) setter set up on its wall: the wall's live set, if any, is banked; a new live set opens
  * with this set's climbs; the setter set that was current becomes past. Climbs without a spot are spread along the
  * wall's line, and the spot is saved on the setter climb too. Climbs go up in wall order (stretch, place, then slots never
  * placed by creation), which is also their order along the line. With `finishedOnly`, only climbs at status 5 and up go
  * up, and the rest are deleted from the set in the same batch that makes it current, so a publish that fails deletes nothing.
+ *
+ * With `keepUnready` (publishing a day, round 4): only climbs that pass the publish check go up; the rest stay in the
+ * set, not deleted and with no live climb, and are returned in `heldBack` so their holders can be told. The climbs that
+ * go up have their version bumped, so a save made from before the publish is refused. A set with nothing ready is left
+ * exactly as it is: still planned, and whatever is up on the wall stays up.
  */
 /** `extra` rides in the last batch, the one that makes the set current: track B's notices that the wall went live. */
-export async function publishSet(env: Env, setId: string, at: number, opts: { finishedOnly?: boolean; extra?: D1PreparedStatement[] } = {}): Promise<void> {
+export async function publishSet(
+  env: Env,
+  setId: string,
+  at: number,
+  opts: { finishedOnly?: boolean; keepUnready?: boolean; extra?: D1PreparedStatement[] } = {},
+): Promise<PublishOutcome> {
   const db = env.DB;
   const set = await db.prepare('SELECT id, wall_id, set_date FROM setter_sets WHERE id = ?').bind(setId).first<{ id: string; wall_id: string; set_date: number }>();
   if (!set) throw new Error(`unknown setter set ${setId}`);
   const wall = (await wallOf(db, set.wall_id))!;
-  const { results: climbs } = await db
+  const { results: all } = await db
     .prepare(
       `SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL${opts.finishedOnly ? ' AND status >= 5' : ''}
        ORDER BY stretch IS NULL, stretch, pos, created_at, id`,
@@ -77,11 +97,14 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
   const line = JSON.parse(wall.polyline_json) as Pt[];
   // On a rope wall a route's spot is its anchor's place along the line; only a route with no anchor is spread.
   const rope = await wallRope(db, set.wall_id);
+  const heldBack = opts.keepUnready ? all.map((c) => ({ climbId: c.id, problems: problemsOf(c, rope, line) })).filter((h) => h.problems.length > 0) : [];
+  const held = new Set(heldBack.map((h) => h.climbId));
+  const climbs = all.filter((c) => !held.has(c.id));
+  if (opts.keepUnready && climbs.length === 0) return { published: 0, heldBack };
   const withAnchor = climbs.map((c) => ({ ...c, anchor: anchorOf(rope, c) }));
-  const spotOf = (c: (typeof withAnchor)[number]): Pt | null => (c.pin_x != null && c.pin_y != null ? [c.pin_x, c.pin_y] : anchorPin(rope, line, c.anchor));
-  const fill = spread(line.length ? line : [labelPoint(wall)], withAnchor.filter((c) => !spotOf(c)).length);
+  const fill = spread(line.length ? line : [labelPoint(wall)], withAnchor.filter((c) => !spotOf(c, rope, line)).length);
   let next = 0;
-  const placed = withAnchor.map((c) => ({ ...c, pin: spotOf(c) ?? fill[next++]! }));
+  const placed = withAnchor.map((c) => ({ ...c, pin: spotOf(c, rope, line) ?? fill[next++]! }));
 
   const news: NewClimb[] = [];
   for (const [i, c] of placed.entries()) {
@@ -118,12 +141,14 @@ export async function publishSet(env: Env, setId: string, at: number, opts: { fi
       db
         .prepare(
           `UPDATE setter_climbs SET pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ?,
-             live_climb_id = (SELECT id FROM climbs WHERE set_id = ? AND source_id = ?) WHERE id = ?`,
+             live_climb_id = (SELECT id FROM climbs WHERE set_id = ? AND source_id = ?),
+             version = version + ?, updated_at = coalesce(?, updated_at) WHERE id = ?`,
         )
-        .bind(c.pin[0], c.pin[1], set.set_date, c.anchor, liveSetId, c.id, c.id),
+        .bind(c.pin[0], c.pin[1], set.set_date, c.anchor, liveSetId, c.id, opts.keepUnready ? 1 : 0, opts.keepUnready ? at : null, c.id),
     ),
     ...(opts.extra ?? []),
   ]);
+  return { published: placed.length, heldBack };
 }
 
 /** Put one setter climb of a current set on the live set, after its last climb. Returns false when the set isn't up. */

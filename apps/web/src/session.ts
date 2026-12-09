@@ -67,6 +67,9 @@ export async function post(url: string, body: unknown): Promise<unknown> {
   return json;
 }
 
+/** Local test servers only: sign in by email with no code. */
+export const devSignIn = (email: string) => post('/api/auth/dev', { email });
+
 export const previewSignIn = (key: string, name: string) => post('/api/auth/preview', { key, name });
 
 /** Remembers the gym the player climbs at, for their notifications. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueLabel } from './due';
+import { ageLabel } from './due';
 
 const wall = (over: Partial<{ daysLeft: number | null; ageDays: number | null; rotationWeeks: number; limitWeeks: number; setDate: number | null }>) => ({
   id: 'w',
@@ -15,28 +15,18 @@ const wall = (over: Partial<{ daysLeft: number | null; ageDays: number | null; r
   ...over,
 });
 
-// On an 8-week wall a set `age` days old has 56 - age days left.
-const aged = (age: number) => wall({ ageDays: age, daysLeft: 56 - age });
-
-describe('dueLabel', () => {
-  it('nothing up: no colour', () => expect(dueLabel(wall({ setDate: null, ageDays: null, daysLeft: null }))).toEqual({ text: 'Nothing up', tone: 'none' }));
-  it('no rotation', () => expect(dueLabel(wall({ rotationWeeks: 0, daysLeft: null }))).toEqual({ text: 'No rotation', tone: 'none' }));
-  it('muted while under half the rotation', () => {
-    expect(dueLabel(aged(3))).toEqual({ text: '53 days left', tone: 'ok' });
-    expect(dueLabel(aged(27))).toEqual({ text: '29 days left', tone: 'ok' });
+describe('ageLabel', () => {
+  it('nothing up', () => expect(ageLabel(wall({ setDate: null, ageDays: null, daysLeft: null }))).toEqual({ text: 'Nothing up', tone: 'muted' }));
+  it('a slow wall says its age and that it has no rotation', () => expect(ageLabel(wall({ rotationWeeks: 0, ageDays: 70, daysLeft: null }))).toEqual({ text: '10 weeks up, no rotation', tone: 'muted' }));
+  it('says how long the set has been up, muted while fresh', () => {
+    expect(ageLabel(wall({ ageDays: 3 }))).toEqual({ text: '3 days up', tone: 'muted' });
+    expect(ageLabel(wall({ ageDays: 27 }))).toEqual({ text: '3 weeks up', tone: 'muted' });
   });
-  it('bold from half the rotation (the chip is orange)', () => {
-    expect(dueLabel(aged(28))).toEqual({ text: '28 days left', tone: 'soon' });
-    expect(dueLabel(aged(55))).toEqual({ text: '1 day left', tone: 'soon' });
+  it('bold once the age colour shows', () => {
+    expect(ageLabel(wall({ ageDays: 28 }))).toEqual({ text: '4 weeks up', tone: 'strong' });
+    expect(ageLabel(wall({ ageDays: 65 }))).toEqual({ text: '9 weeks up', tone: 'strong' });
   });
-  it('red from the rotation', () => {
-    expect(dueLabel(aged(56))).toEqual({ text: 'Due today', tone: 'over' });
-    expect(dueLabel(aged(57))).toEqual({ text: '1 day over', tone: 'over' });
-    expect(dueLabel(aged(65))).toEqual({ text: '9 days over', tone: 'over' });
-  });
-  it('a rope wall stays orange past its aim and turns red at its limit', () => {
-    const rope = (age: number) => wall({ ageDays: age, rotationWeeks: 12, limitWeeks: 16, daysLeft: 84 - age });
-    expect(dueLabel(rope(90))).toEqual({ text: '6 days over', tone: 'soon' });
-    expect(dueLabel(rope(112))).toEqual({ text: '28 days over', tone: 'over' });
+  it('never words a deadline', () => {
+    for (const ageDays of [0, 30, 56, 57, 120]) expect(ageLabel(wall({ ageDays })).text).not.toMatch(/due|over|left|late/i);
   });
 });

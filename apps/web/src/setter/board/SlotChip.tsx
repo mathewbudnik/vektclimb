@@ -1,8 +1,7 @@
-// One slot on the board: grade on top with a small swatch, a tick once it is complete, a "!" when a warning names it;
+// One slot on the board: Plastic's mark (a circle in the hold colour with the grade inside), a tick once it is complete, a "!" when a warning or note names it;
 // under it the colour's name and its style once tagged ("orange · crimp"), so colour is never the only signal.
 import { SETTER_STATUS, type SetterClimb, type SetterColor, type WallKind } from '@vekt/shared';
-import { gradeLabel } from '../grades';
-import { Swatch } from '../Swatch';
+import { GradeDot } from '../Swatch';
 import { tagLabel } from '../tags';
 import { isFiltering, keeps, useBoardFilter } from './filter';
 
@@ -25,8 +24,7 @@ export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'b
   const body = (
     <>
       <span className="flex items-center gap-1">
-        <Swatch color={color} small />
-        <span className="text-[15px] font-semibold tabular-nums">{gradeLabel(climb.grade, kind)}</span>
+        <GradeDot color={color} grade={climb.grade} kind={kind} />
         {finished && <span className="text-[13px] font-semibold" role="img" aria-label="Complete">✓</span>}
         {warned && <span className="text-[15px] font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
       </span>

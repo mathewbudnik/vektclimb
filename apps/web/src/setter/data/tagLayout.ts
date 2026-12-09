@@ -1,7 +1,7 @@
 // A printed climb tag as data. The owner's definition is "not a hard definition yet": by default a tag shows the grade
 // (large), a wide band in the hold colour with the colour's name written on it, the QR and the wall line. Setters, date
 // set, style and gem are optional. Changing what a tag shows is a change here (and in TAG_FIELDS_OPTIONAL).
-import { gradeLabelOf, tagLink, type SetterClimb, type SetterColor, type TagLayout, type TagPaper, type TagSettings } from '@vekt/shared';
+import { gradeLabelOf, tagLink, type SetterClimb, type SetterColor, type TagLayout, type TagPaper, type TagSettings, type WallKind } from '@vekt/shared';
 import { tagLabel } from '../tags';
 
 /** A tag's size in millimetres, and how large its grade prints. */
@@ -49,11 +49,12 @@ type Context = {
   colors: SetterColor[];
   staffNames: Map<string, string>;
   setDate: number;
+  kind?: WallKind; // a rope wall prints 5.x; boulder when left out
 };
 
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-/** One climb's tag. Every wall prints V grades on this branch; a rope wall's 5.x goes through `gradeLabelOf` once walls carry a kind. */
+/** One climb's tag: V grades on a boulder wall, 5.x on a rope wall. */
 export function tagContent(climb: SetterClimb, ctx: Context, settings: TagSettings): TagContent {
   const color = ctx.colors.find((k) => k.id === climb.colorId);
   const f = settings.fields;
@@ -64,7 +65,7 @@ export function tagContent(climb: SetterClimb, ctx: Context, settings: TagSettin
   if (f.gem && climb.gem) extras.push({ key: 'gem', text: 'Gem' });
   return {
     id: climb.id,
-    grade: gradeLabelOf(climb.grade, 'boulder'),
+    grade: gradeLabelOf(climb.grade, ctx.kind ?? 'boulder'),
     colorName: color?.name ?? 'No colour',
     hex: color?.hex ?? null,
     hex2: color?.hex2 ?? null,

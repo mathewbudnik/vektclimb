@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { editOf } from './api';
-import { doneEdit, heldBy, isDirty, statusEdit, tagNotice } from './entry';
+import { doneEdit, heldBy, isDirty, spotOf, statusEdit, tagNotice } from './entry';
 import { tagLabel } from './tags';
 
 const climb: SetterClimb = {
@@ -23,6 +23,16 @@ describe('doneEdit', () => {
     expect(doneEdit({ ...climb, status: 6 }, { pin: null, tags: [] }).status).toBe(6);
     expect(doneEdit({ ...climb, status: 7 }, { pin: null, tags: [] }).status).toBe(7);
     expect(doneEdit({ ...climb, status: 5 }, { pin: null, tags: [] }).status).toBe(5);
+  });
+  it('done keeps the computed spot', () => {
+    // nothing tapped in the sheet: Done sends the spot the climb has, the one the app worked out
+    expect(doneEdit(climb, { pin: spotOf(climb, null), tags: climb.tags }).pin).toEqual([1, 2]);
+    // moved left or right while the sheet was open: the climb re-read carries its new spot, and that is what goes
+    const moved = { ...climb, pos: 2, pin: [8, 2] as [number, number], version: 8 };
+    expect(doneEdit(moved, { pin: spotOf(moved, null), tags: moved.tags }).pin).toEqual([8, 2]);
+    // a tap in the sheet (under More) wins
+    expect(doneEdit(moved, { pin: spotOf(moved, [5, 6]), tags: moved.tags }).pin).toEqual([5, 6]);
+    expect(isDirty(moved, { pin: spotOf(moved, null), tags: moved.tags, more: {} })).toBe(false);
   });
   it('allows no spot at all', () => {
     expect(doneEdit(climb, { pin: null, tags: [] }).pin).toBeNull();

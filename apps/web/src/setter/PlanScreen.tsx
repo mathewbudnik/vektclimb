@@ -1,27 +1,33 @@
-// /setter/$gym/plan?date=: plan a setting day. Pick the walls being reset, fill a colour × grade grid for each, watch
-// the spread and the warnings change, save. Saving creates or edits each wall's pending set for that date.
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+// /setter/$gym/plan?date=: the planning board behind the Assignment page (AssignmentScreen, which "Plan a day" there
+// opens; the back arrow here returns to it). Step through the days; each wall being reset is a tab
+// (add walls by tapping them on the gym map), showing the wall in 3D over its colour × grade grid. The day's spread and
+// warnings fold up under the tabs; a warning opens its wall's tab. Save. Saving creates or edits each wall's pending set for that date.
+// Without ?date= this address is the Assignment page itself (the sidebar's Assignment link points here).
+import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { checkDay, ropeCheckInput, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
+import { checkDay, ropeCheckInput, type SetterColor, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym } from './api';
+import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterFloor, useSetterGym, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
 import { CountGrid } from './CountGrid';
-import { dueLabel, type DueTone } from './due';
-import { nClimbs } from './grades';
-import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, type Counts } from './plan';
+import { ageLabel } from './due';
+import { gradeLabel, nClimbs } from './grades';
+import { GymFloorMap } from './GymFloorMap';
+import { WallView3D } from './WallView3D';
+import { openingAngle } from '../map/camera';
+import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
+import { tabClass } from './assignment';
 import { Note, SetterShell, primary } from './SetterShell';
+import { ViewSwitch } from './fields';
 import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
 
-const input = 'min-h-11 rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
-const TONE: Record<DueTone, string> = { over: 'font-semibold text-ink-vermilion-text', soon: 'font-semibold', ok: 'text-fg-muted', none: 'text-fg-muted' };
 
 type DayWall = SetterDay['walls'][number];
 
-function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: SetterDay; due: SetterDue; date: string; onReload: () => Promise<void> }) {
+function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym; day: SetterDay; due: SetterDue; date: string; today: string; onReload: () => Promise<void> }) {
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   // The plan is made against the day as it was when the grid filled; its rev goes with the save, so a change by
@@ -34,6 +40,10 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; reload?: boolean } | null>(null);
   const [reloading, setReloading] = useState(false);
+  // The tab shown: a picked wall's id, or 'add' for the map. A day with walls already planned opens on the first.
+  const [tab, setTab] = useState<string>(() => Object.keys(counts).find((id) => counts[id]) ?? 'add');
+  const floor = useSetterFloor(g.slug).data;
+  const [pickBy, setPickBy] = useState<'map' | 'list'>('map');
 
   const dayWall = new Map(day.walls.map((w) => [w.id, w]));
   const dueOf = new Map(due.walls.map((w) => [w.id, w]));
@@ -67,9 +77,9 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
     const { [w.id]: was, ...rest } = counts;
     setCounts(was ? rest : { ...counts, [w.id]: prefillOf(w) });
   };
-  const scrollTo = (slotIds: string[]) => {
+  const openWarning = (slotIds: string[]) => {
     const wallId = slotIds.map((id) => wallOfSlot.get(id)).find((id) => id && counts[id]);
-    document.getElementById(`plan-wall-${wallId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (wallId) setTab(wallId);
   };
 
   const payload = Object.entries(plan).map(([wallId, distribution]) => ({ wallId, distribution }));
@@ -101,56 +111,164 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
     setReloading(false);
   };
 
+  const floorWall = new Map((floor?.walls ?? []).map((w) => [w.id, w]));
+  // A wall's tab that was removed falls back to the first picked wall, or the map.
+  const shown = tab === 'add' || counts[tab] ? tab : (pickedIds[0] ?? 'add');
+  const tapWall = (id: string) => {
+    const w = dayWall.get(id);
+    if (!w || w.set?.status === 'current') return;
+    toggle(w);
+  };
+  const stepDay = (n: number) => {
+    const d = new Date(`${date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    const to = d.toISOString().slice(0, 10);
+    if (dirty) setLeaveTo(to);
+    else goTo(to);
+  };
+  const sw = shown === 'add' ? null : dayWall.get(shown);
+  const fw = shown === 'add' ? undefined : floorWall.get(shown);
+  const dueRow = shown === 'add' ? undefined : dueOf.get(shown);
+
   return (
-    <>
-      <div className="flex flex-col gap-6 px-4 py-5 lg:max-w-[980px] lg:px-8">
-        <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-60">
-          Date
-          <input className={input} type="date" value={date} onChange={(e) => e.target.value && (dirty ? setLeaveTo(e.target.value) : goTo(e.target.value))} />
+    <div className="flex min-h-full flex-col">
+      <div className="flex items-center gap-1 border-b border-hair px-2 py-2 lg:px-6">
+        <button type="button" className="grid size-11 place-items-center text-[22px]" aria-label="Day before" onClick={() => stepDay(-1)}>‹</button>
+        <label className="relative flex min-h-11 flex-1 cursor-pointer items-center justify-center text-[17px] font-semibold">
+          {date === today ? `Today, ${dayLabel(date, 'weekday')}` : dayLabel(date, 'weekday')}
+          <input
+            type="date"
+            aria-label="Pick a day"
+            className="absolute inset-0 opacity-0"
+            value={date}
+            onChange={(e) => e.target.value && (dirty ? setLeaveTo(e.target.value) : goTo(e.target.value))}
+          />
         </label>
+        <button type="button" className="grid size-11 place-items-center text-[22px]" aria-label="Day after" onClick={() => stepDay(1)}>›</button>
+      </div>
 
-        {leaveTo && (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-hair p-3" role="alert">
-            <p className="text-[15px] font-semibold">Leave this day? Your changes aren’t saved.</p>
-            <div className="ml-auto flex gap-2">
-              <button type="button" className={pill} onClick={() => setLeaveTo(null)}>Stay</button>
-              <button type="button" className={pill} onClick={() => goTo(leaveTo)}>Leave</button>
-            </div>
+      {leaveTo && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3" role="alert">
+          <p className="text-[15px] font-semibold">Leave this day? Your changes aren’t saved.</p>
+          <div className="ml-auto flex gap-2">
+            <button type="button" className={pill} onClick={() => setLeaveTo(null)}>Stay</button>
+            <button type="button" className={pill} onClick={() => goTo(leaveTo)}>Leave</button>
           </div>
-        )}
+        </div>
+      )}
 
-        <section aria-label="Walls">
-          <p className="mb-2 text-[15px] font-semibold">Walls being reset</p>
-          <ul className="divide-y divide-hair border-y border-hair">
-            {order.map((id) => {
-              const w = dayWall.get(id);
-              if (!w) return null;
-              const live = w.set?.status === 'current';
-              const d = dueOf.get(id);
-              const label = live ? { text: 'Live today', tone: 'none' as DueTone } : d ? dueLabel(d) : null;
-              return (
-                <li key={id}>
-                  <label className={`flex min-h-12 items-center gap-3 py-2 ${live ? '' : 'cursor-pointer'}`}>
-                    {live ? <span className="size-5 shrink-0" aria-hidden="true" /> : <input type="checkbox" className="size-5 shrink-0 accent-fg" checked={!!counts[id]} onChange={() => toggle(w)} />}
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[15px] font-semibold">{w.name}</span>
-                      {w.otherPending && <span className="text-[13px] text-fg-muted">Planned for {dayLabel(dayOfMs(w.otherPending.setDate), 'weekday')}: saving moves it to this day</span>}
-                      {removed.includes(id) && <span className="text-[13px] font-semibold text-ink-vermilion-text">Saving removes its plan for this day</span>}
-                    </span>
-                    {label && <span className={`shrink-0 text-[14px] ${TONE[label.tone]}`}>{label.text}</span>}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
+      <div role="tablist" aria-label="Walls being reset" className="flex overflow-x-auto border-b border-hair px-2 lg:px-6">
+        {pickedIds.map((id) => (
+          <button key={id} type="button" role="tab" aria-selected={shown === id} className={tabClass(shown === id)} onClick={() => setTab(id)}>
+            {wallLabel(g.slug, dayWall.get(id)!.name)}
+            <span className="text-[13px] font-normal tabular-nums text-fg-muted">{totalOf(counts[id]!)}</span>
+          </button>
+        ))}
+        <button type="button" role="tab" aria-selected={shown === 'add'} className={tabClass(shown === 'add')} onClick={() => setTab('add')}>
+          + Walls
+        </button>
+      </div>
+
+      {shown === 'add' ? (
+        <section aria-label="Pick walls" className="flex flex-1 flex-col">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 lg:px-8">
+            <div className="w-44">
+              <ViewSwitch label="Pick walls on" value={pickBy} options={[{ value: 'map', label: 'Map' }, { value: 'list', label: 'List' }]} onChange={setPickBy} />
+            </div>
+            <p className="min-w-0 flex-1 text-[15px] text-fg-muted">Pick the walls being reset on this day.</p>
+          </div>
+          {pickBy === 'list' ? (
+            <ul className="border-t border-hair">
+              {order.map((id) => {
+                const w = dayWall.get(id);
+                if (!w) return null;
+                const locked = w.set?.status === 'current';
+                const age = dueOf.get(id);
+                return (
+                  <li key={id} className="border-b border-hair">
+                    <label className={`flex min-h-14 items-center gap-3 px-4 lg:px-8 ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
+                      <input type="checkbox" aria-label={wallLabel(g.slug, w.name)} className="size-6 shrink-0 accent-[var(--color-indigo)]" checked={Boolean(counts[id])} disabled={locked} onChange={() => toggle(w)} />
+                      <span className="min-w-0 flex-1 text-[17px] font-semibold">{wallLabel(g.slug, w.name)}</span>
+                      <span className="text-[14px] text-fg-muted">{locked ? 'Set today' : age ? ageLabel(age).text : 'Nothing up'}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : floor ? (
+            <GymFloorMap
+              floor={floor}
+              colors={new Map(day.colors.map((c) => [c.id, c as SetterColor]))}
+              label={(wallId, grade) => gradeLabel(grade, kindOf(ropes, wallId))}
+              nameOf={(name) => wallLabel(g.slug, name)}
+              angle={openingAngle(g.slug)}
+              picked={new Set(pickedIds)}
+              chips={false}
+              onWall={tapWall}
+              className="min-h-[300px] flex-1"
+            />
+          ) : (
+            <Note>Loading the map…</Note>
+          )}
+          {pickedIds.length > 0 && (
+            <div className="px-4 py-3 lg:px-8">
+              <button type="button" className={primary} onClick={() => setTab(pickedIds[0]!)}>
+                Fill in {pickedIds.length === 1 ? 'the wall' : `the ${pickedIds.length} walls`}
+              </button>
+            </div>
+          )}
         </section>
+      ) : (
+        sw && (
+          <section key={shown} id={`plan-wall-${shown}`} aria-label={sw.name} className="flex flex-col gap-3 pb-4">
+            {fw && (
+              <WallView3D
+                polyline={fw.polyline}
+                zone={fw.zone}
+                pads={[]}
+                parts={fw.parts}
+                angle={openingAngle(g.slug)}
+                compact
+                climbs={fw.climbs.map((c) => {
+                  const k = day.colors.find((x) => x.id === c.colorId);
+                  return { id: c.id, pin: c.pin, hex: k?.hex ?? '#888888', hex2: k?.hex2 ?? null, label: gradeLabel(c.grade, kindOf(ropes, shown)) };
+                })}
+              />
+            )}
+            <div className="flex items-start justify-between gap-3 px-4 lg:px-8">
+              <div className="min-w-0">
+                <h2 className="text-[17px] font-semibold">{wallLabel(g.slug, sw.name)}</h2>
+                <p className="text-[13px] text-fg-muted">
+                  {[dueRow ? ageLabel(dueRow).text : null, sw.set?.status === 'pending' ? 'Planned for this day' : sw.otherPending ? `Planned for ${dayLabel(dayOfMs(sw.otherPending.setDate), 'weekday')}: saving moves it here` : 'Filled from the climbs up now'].filter(Boolean).join(' · ')}
+                </p>
+                {removed.includes(shown) && <p className="text-[13px] font-semibold text-ink-vermilion-text">Saving removes its plan for this day</p>}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <button type="button" className={pill} onClick={() => setCounts({ ...counts, [shown]: {} })}>Clear</button>
+                <button type="button" className={pill} onClick={() => toggle(sw)}>Remove</button>
+              </div>
+            </div>
+            <div className="px-4 lg:px-8">
+              <CountGrid colors={day.colors} counts={counts[shown]!} maxGrade={day.maxGrade} kind={kindOf(ropes, shown)} onChange={(next) => setCounts({ ...counts, [shown]: next })} />
+              {targetsFor(sw.targets, null) && (
+                <div className="mt-2 flex flex-col gap-1">
+                  <p className="text-[13px] text-fg-muted">This wall has its own spread.</p>
+                  <GapLines targets={sw.targets} planned={spread({ [shown]: toDistribution(counts[shown]!) })} />
+                </div>
+              )}
+            </div>
+          </section>
+        )
+      )}
 
-        {pickedIds.length > 0 && (
-          <section aria-label="The day so far" className="flex flex-col gap-4">
-            <p className="text-[15px]">
-              <span className="font-semibold tabular-nums">{nClimbs(total)}</span>
-              <span className="text-fg-muted"> on {pickedIds.length} {pickedIds.length === 1 ? 'wall' : 'walls'}</span>
-            </p>
+      {pickedIds.length > 0 && (
+        <details className="border-t border-hair px-4 py-3 lg:px-8">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+            <span className="font-semibold">The day:</span>
+            <span className="tabular-nums">{nClimbs(total)} on {pickedIds.length} {pickedIds.length === 1 ? 'wall' : 'walls'}</span>
+            {warnings.length > 0 && <span className="font-semibold text-ink-vermilion-text">· {warnings.length} {warnings.length === 1 ? 'warning' : 'warnings'}</span>}
+          </summary>
+          <div className="flex flex-col gap-4 pt-3 lg:max-w-[980px]">
             <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} kind={ropeDay ? 'rope' : 'boulder'} />
             {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
             {warnings.length === 0 ? (
@@ -159,42 +277,18 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
               <ul className="flex flex-col gap-2" aria-label="Warnings">
                 {warnings.map((w) => (
                   <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
-                    <button type="button" onClick={() => scrollTo(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text">
+                    <button type="button" onClick={() => openWarning(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text">
                       {w.text}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
-        )}
+          </div>
+        </details>
+      )}
 
-        {pickedIds.map((id) => {
-          const w = dayWall.get(id)!;
-          return (
-            <section key={id} id={`plan-wall-${id}`} aria-label={w.name} className="scroll-mt-4">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h2 className="text-[17px] font-semibold">{w.name}</h2>
-                <button type="button" className={pill} onClick={() => setCounts({ ...counts, [id]: {} })}>
-                  Clear
-                </button>
-              </div>
-              <p className="mb-2 text-[13px] text-fg-muted">
-                {w.set?.status === 'pending' ? 'Planned for this day.' : w.set ? 'Up now, set on this day. Saving plans a new set.' : w.otherPending ? 'Filled from its planned set; saving moves that set here.' : 'Filled from the climbs up now.'}
-              </p>
-              <CountGrid colors={day.colors} counts={counts[id]!} maxGrade={day.maxGrade} kind={kindOf(ropes, id)} onChange={(next) => setCounts({ ...counts, [id]: next })} />
-              {targetsFor(w.targets, null) && (
-                <div className="mt-2 flex flex-col gap-1">
-                  <p className="text-[13px] text-fg-muted">This wall has its own spread.</p>
-                  <GapLines targets={w.targets} planned={spread({ [id]: toDistribution(counts[id]!) })} />
-                </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
-
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-hair bg-bg px-4 py-3 lg:px-8">
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 border-t border-hair bg-bg px-4 py-3 lg:px-8">
         {removedNames.length > 0 && <p className="w-full text-[15px]">Removes the plan for {removedNames.join(' and ')}</p>}
         {error && (
           <div className="flex w-full flex-wrap items-center gap-3" role="alert">
@@ -206,12 +300,15 @@ function PlanBody({ g, day: loaded, due, date, onReload }: { g: SetterGym; day: 
             )}
           </div>
         )}
+        <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date }} className={pill}>
+          Board
+        </Link>
         <p className="text-[15px] font-semibold tabular-nums">{nClimbs(total)}</p>
         <button type="button" className={`${primary} ml-auto`} disabled={busy || (payload.length === 0 && removed.length === 0)} onClick={save}>
           Save plan
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -220,7 +317,7 @@ export function PlanScreen() {
   const { date: picked } = useSearch({ strict: false }) as { date?: string };
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
-  const date = picked ?? due.data?.today ?? '';
+  const date = picked ?? '';
   const day = useSetterDay(slug, date, { poll: false });
   // Bumped by Reload: the grid starts again from the day as the server now has it.
   const [gen, setGen] = useState(0);
@@ -229,16 +326,18 @@ export function PlanScreen() {
     setGen((n) => n + 1);
   };
   const title = 'Plan a day';
-  if (gym.isPending || due.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const back = { to: `/setter/${slug}/assignment`, label: 'Assignment' };
+  if (!picked) return <Navigate to="/setter/$gym/assignment" params={{ gym: slug }} replace />;
+  if (gym.isPending || due.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title} back={back}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the What’s due page.</Note></SetterShell>;
-  if (due.data && day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
-  if (!due.data || !day.data) return <SetterShell gym={shell} title={title}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
+  if (due.data && day.isPending) return <SetterShell gym={shell} title={title} back={back}><Note>Loading…</Note></SetterShell>;
+  if (!due.data || !day.data) return <SetterShell gym={shell} title={title} back={back}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
-      <PlanBody key={`${date}:${gen}`} g={g} day={day.data} due={due.data} date={date} onReload={reload} />
+    <SetterShell gym={shell} title={title} back={back}>
+      <PlanBody key={`${date}:${gen}`} g={g} day={day.data} due={due.data} date={date} today={due.data.today} onReload={reload} />
     </SetterShell>
   );
 }

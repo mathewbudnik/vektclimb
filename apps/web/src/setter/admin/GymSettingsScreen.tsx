@@ -56,13 +56,13 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
       </label>
       {zoneMoved && (
         <p className="rounded-lg border border-hair-strong p-3 text-[15px]" role="note">
-          Changing the timezone moves which day existing sets fall on: a set made at 11 pm can land on the day before or after. Plans, the calendar and What’s due all follow the new zone.
+          Changing the timezone moves which day existing sets fall on: a set made at 11 pm can land on the day before or after. Plans, the calendar and Home all follow the new zone.
         </p>
       )}
       <label className="flex flex-col gap-1 text-[15px] font-semibold">
         Default rotation, in weeks
         <input className={`${input} w-32`} type="number" inputMode="numeric" min={1} max={104} required value={s.staleWeeks} onChange={(e) => setS({ ...s, staleWeeks: Number(e.target.value) })} />
-        <span className="text-[13px] font-normal text-fg-muted">A wall is due for a reset after this long, unless it has its own rotation in Targets.</span>
+        <span className="text-[13px] font-normal text-fg-muted">How long a wall usually stays up, unless it has its own rotation in Targets. Sets turn orange at half of it and red at all of it.</span>
       </label>
       {note && <p className={`text-[15px] ${note.ok ? '' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
       <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !s.name.trim()}>

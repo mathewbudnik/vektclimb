@@ -63,6 +63,8 @@ export const enabled = (env: Env) => ({
   preview: Boolean(env.PREVIEW_LOGIN_KEY) && env.ENVIRONMENT !== 'production',
   apple: Boolean(env.APPLE_CLIENT_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY && env.APPLE_APP_BUNDLE_ID),
   emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || env.ENVIRONMENT !== 'production',
+  // Local test servers only (ENVIRONMENT "development"): sign in by email with no code.
+  devSignIn: env.ENVIRONMENT === 'development',
 });
 
 /** AUTH_URL when set (wrangler.jsonc: the public URL; .dev.vars: the dev server); else the request's origin (tests). */
@@ -104,6 +106,17 @@ const previewPlugin = {
         const session = await adapter.createSession(user.id);
         await setSessionCookie(ctx, { session, user });
         return ctx.json({ userId: user.id, created: !found });
+      },
+    ),
+    devSession: createAuthEndpoint.serverOnly(
+      { method: 'POST', body: z.object({ email: z.string() }) },
+      async (ctx) => {
+        const adapter = ctx.context.internalAdapter;
+        const found = await adapter.findUserByEmail(ctx.body.email);
+        const user = found?.user ?? (await adapter.createUser({ email: ctx.body.email, name: '', emailVerified: true }, { method: 'dev' }));
+        const session = await adapter.createSession(user.id);
+        await setSessionCookie(ctx, { session, user });
+        return ctx.json({ userId: user.id });
       },
     ),
   },
@@ -481,6 +494,21 @@ export async function previewLogin(c: C) {
     .prepare('INSERT INTO players (id, display_name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING')
     .bind(response.userId, name.data)
     .run();
+  for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
+  const token = headers.get('set-auth-token');
+  if (token) c.header('set-auth-token', token);
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true });
+}
+
+const DevBody = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
+
+/** POST /api/auth/dev {email}: sign in with no code. 404 unless ENVIRONMENT is "development" (local test servers). */
+export async function devSignIn(c: C) {
+  if (!enabled(c.env).devSignIn) return c.json({ error: 'not_found' }, 404);
+  const body = DevBody.safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: 'invalid', field: 'email' }, 400);
+  const { headers } = await getAuth(c).api.devSession({ body: { email: body.data.email }, headers: c.req.raw.headers, returnHeaders: true });
   for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
   const token = headers.get('set-auth-token');
   if (token) c.header('set-auth-token', token);

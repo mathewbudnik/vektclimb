@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterTask } from '@vekt/shared';
-import { dayLabel, dayOfMs, daysLate, dueText, monthGrid, monthOf, shiftMonth, taskOrder } from './calendar';
+import { dayLabel, dayOfMs, monthGrid, monthOf, shiftMonth, taskDayText, taskOrder } from './calendar';
 
 const task = (id: string, over: Partial<SetterTask> = {}): SetterTask => ({
   id,
@@ -46,7 +46,7 @@ describe('month helpers', () => {
 
 describe('taskOrder', () => {
   const today = '2026-12-07';
-  it('puts overdue first by lateness, then by due day, then no date, then done last', () => {
+  it('lists open tasks by day, earliest first, then no date, then done last', () => {
     const list = [
       task('done', { doneAt: 5, dueDay: '2026-12-01' }),
       task('nodate'),
@@ -55,31 +55,21 @@ describe('taskOrder', () => {
       task('late5', { dueDay: '2026-12-02' }),
       task('todayTask', { dueDay: today }),
     ];
-    expect(taskOrder(list, today).map((t) => t.id)).toEqual(['late5', 'late1', 'todayTask', 'later', 'nodate', 'done']);
+    expect(taskOrder(list).map((t) => t.id)).toEqual(['late5', 'late1', 'todayTask', 'later', 'nodate', 'done']);
   });
   it('lists the most recently ticked done task first and does not change its input', () => {
     const list = [task('a', { doneAt: 1 }), task('b', { doneAt: 9 })];
-    expect(taskOrder(list, today).map((t) => t.id)).toEqual(['b', 'a']);
+    expect(taskOrder(list).map((t) => t.id)).toEqual(['b', 'a']);
     expect(list.map((t) => t.id)).toEqual(['a', 'b']);
   });
 });
 
-describe('daysLate', () => {
-  it('counts whole days before today, in the gym day', () => {
-    expect(daysLate('2026-12-04', '2026-12-07')).toBe(3);
-    expect(daysLate('2026-12-07', '2026-12-07')).toBe(0);
-    expect(daysLate('2026-12-09', '2026-12-07')).toBe(0);
-    expect(daysLate(null, '2026-12-07')).toBe(0);
-  });
-});
-
-describe('dueText', () => {
-  it('says how late, today, a later day, or no date', () => {
-    expect(dueText('2026-12-04', '2026-12-07')).toEqual({ text: '3 days late', over: true });
-    expect(dueText('2026-12-06', '2026-12-07')).toEqual({ text: '1 day late', over: true });
-    expect(dueText('2026-12-07', '2026-12-07')).toEqual({ text: 'Today', over: false });
-    expect(dueText('2026-12-12', '2026-12-07')).toEqual({ text: 'Due 12 Dec', over: false });
-    expect(dueText(null, '2026-12-07')).toEqual({ text: 'No date', over: false });
+describe('taskDayText', () => {
+  it('gives the date plainly, past or not, Today, or no date', () => {
+    expect(taskDayText('2026-12-04', '2026-12-07')).toBe('4 Dec');
+    expect(taskDayText('2026-12-07', '2026-12-07')).toBe('Today');
+    expect(taskDayText('2026-12-12', '2026-12-07')).toBe('12 Dec');
+    expect(taskDayText(null, '2026-12-07')).toBe('No date');
   });
   it('writes a day short, with its weekday, or in full', () => {
     expect(dayLabel('2026-12-07')).toBe('7 Dec');
@@ -119,9 +109,9 @@ describe('taskOrder against the server rule', () => {
   ].map((t, i) => ({ ...t, createdAt: i }));
   it('gives the server order, ties included, from the server order or a shuffled list', () => {
     const expected = serverOrder(list).map((t) => t.id);
-    expect(taskOrder(serverOrder(list), today).map((t) => t.id)).toEqual(expected);
+    expect(taskOrder(serverOrder(list)).map((t) => t.id)).toEqual(expected);
     expect(expected).toEqual(['o5', 'o1', 'o2', 't1', 'f1', 'u1', 'u2', 'd2', 'd3', 'd1']);
     const noTies = list.filter((t) => t.id !== 'o2' && t.id !== 'u2');
-    expect(taskOrder([...noTies].reverse(), today).map((t) => t.id)).toEqual(serverOrder(noTies).map((t) => t.id));
+    expect(taskOrder([...noTies].reverse()).map((t) => t.id)).toEqual(serverOrder(noTies).map((t) => t.id));
   });
 });

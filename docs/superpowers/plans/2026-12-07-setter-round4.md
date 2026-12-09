@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Base: `origin/main` **after** the round 3 R + B pull request (`claude/setter-r3-live-effb89`) is merged. Nothing in this round starts before that.
+- Base: `claude/setter-r4-seams` (main at d59a3f62 plus the Step 0 slots), or `origin/main` once that branch is merged.
 - Migrations: main ends at 0047; round 3's spares 0048–0054 stay reserved. Round 4 uses **0055 (track P)** only; 0056 is its spare. Local only; no remote migration without the owner's yes.
 - Owner's words on look: "It still should look like a modern sleek app... I also don't want a ton of random text." Warnings and marks are short; icons and colour carry most of it.
 - Owner's goal, the test for every screen: "Every user should know what's going where. They should know who's next to them... the colors that they're eligible to pick... grades." Information, not guardrails: nothing in this round blocks a pick; only Publish refuses.
@@ -34,18 +34,18 @@
 
 ## Step 0: slots (one small commit, before any track)
 
-Made by the coordinating session on `claude/setter-r4-seams` from main, merged first. No behaviour change. Each slot renders a stub that returns null; `apps/web/src/setter/seams.test.tsx` asserts each renders nothing and the owning track updates that line.
+Made by the coordinating session on `claude/setter-r4-seams` from main (round 3 and this plan are in main since PRs #54 and #57). **Done 2026-12-07.** Each track branches from `claude/setter-r4-seams` until it is merged, then from main. No behaviour change. Each slot renders a stub that returns null; `apps/web/src/setter/seams.test.tsx` asserts each renders nothing and the owning track updates that line.
 
 | Slot (component, file) | Placed in | Props | Owner |
 |---|---|---|---|
-| `publishing/PublishDayButton` | `BoardScreen.tsx`, header, right of the date | `{ slug: string; date: string; day: SetterDay }` | P |
-| `publishing/FixListLink` | `GymScreen.tsx`, the Today card | `{ slug: string; date: string }` | P |
+| `publishing/PublishDayButton` | `BoardScreen.tsx`, header, its own line under the date and warning count | `{ slug: string; date: string; day: SetterDay }` | P |
+| `publishing/FixListLink` | `GymScreen.tsx`, right under the Today card (the card is one link, so the slot sits beside it, not inside) | `{ slug: string; date: string }` | P |
 | `sections/SectionStrip` | `board/WallBoard.tsx`, under each boulder wall's heading, above the stretch cards | `{ slug: string; wall: SetterDay['walls'][number]; me: string; admin: boolean; onClaim: (stretch: number) => void }` | S |
-| `swaps/SwapButton` | `EntrySheet.tsx`, the slot-controls row after Release | `{ slug: string; climb: SetterClimb; date: string; onDone: () => void }` | W |
+| `swaps/SwapButton` | `EntrySheet.tsx`, its own line under the Move and Release row, only on a climb you hold | `{ slug: string; climb: SetterClimb; onDone: () => void }` (the day comes from the climb's set) | W |
 
-- [ ] Add the four stubs and their slots; update `seams.test.tsx`.
-- [ ] Run `npm test --workspaces --if-present` and the three typechecks: all green, counts unchanged except the seams test.
-- [ ] Commit: `chore(setter): round 4 slots (publish day, fix list, sections, swap)`.
+- [x] Add the four stubs and their slots; update `seams.test.tsx`.
+- [x] Run `npm test --workspaces --if-present` and the three typechecks: all green, counts unchanged except the seams test.
+- [x] Commit: `chore(setter): round 4 slots (publish day, fix list, sections, swap)`.
 
 ## Four tracks
 
@@ -94,13 +94,13 @@ Owner's notes 9, 11, 12. "It should say not set, complete, and then a button to 
 
 ### Tasks (the track's own plan breaks these down)
 
-- [ ] **P1 Statuses:** test `offered statuses are Not set and Complete`; migration test `pending set statuses 2–4 become 1 and 6 becomes 5; past sets untouched`; pickers switched. Commit.
-- [ ] **P2 publishCheck:** tests for each problem, `a retired colour is still a colour`, `style is not required`. Commit.
-- [ ] **P3 Per-wall publish uses the check:** test `per-wall publish refuses a climb without a grade and names it`. Commit.
-- [ ] **P4 Keep unready climbs:** tests in `setter-publish.test.ts`: `keepUnready publishes the ready climbs and leaves the others in the set with no live climb`, `a set with nothing ready stays planned`, `finished-only mode still deletes, as before`. Commit.
-- [ ] **P5 Publish day:** tests `publish day publishes every wall set that day in one call`, `publish day ignores climbs that are not Complete and bumps the versions it publishes`, `a forgotten climb's holder and each admin get an unpublished notice naming it and why; the publisher is not told about their own`, `publish check names a climb whose colour is retired`, `setter gets 403 on publish day`, `a second publish of the same day publishes nothing and says so`. Commit.
-- [ ] **P6 Publish one climb later:** tests `the holder publishes a forgotten climb once it is Complete and graded, and it joins the live set`, `refused while it still fails the check, naming why`, `someone who doesn't hold it gets 403`. Commit.
-- [ ] **P7 Screens:** Publish day (one confirm naming the walls and the climb count; afterwards what went live and any climb that didn't, with why), the fix list with **Publish this climb** on a fixed row, "N not published" on the Today card. Browser check at 390 px and desktop, light and dark, with one climb missing a grade and one not Complete; follow the notice from the bell to the climb, fix it and publish it. Commit with screenshots.
+- [x] **P1 Statuses:** test `offered statuses are Not set and Complete`; migration test `pending set statuses 2–4 become 1 and 6 becomes 5; past sets untouched`; pickers switched. Commit.
+- [x] **P2 publishCheck:** tests for each problem, `a retired colour is still a colour`, `style is not required`. Commit.
+- [x] **P3 Per-wall publish uses the check:** test `per-wall publish refuses a climb without a grade and names it`. Commit.
+- [x] **P4 Keep unready climbs:** tests in `setter-publish.test.ts`: `keepUnready publishes the ready climbs and leaves the others in the set with no live climb`, `a set with nothing ready stays planned`, `finished-only mode still deletes, as before`. Commit.
+- [x] **P5 Publish day:** tests `publish day publishes every wall set that day in one call`, `publish day ignores climbs that are not Complete and bumps the versions it publishes`, `a forgotten climb's holder and each admin get an unpublished notice naming it and why; the publisher is not told about their own`, `publish check names a climb whose colour is retired`, `setter gets 403 on publish day`, `a second publish of the same day publishes nothing and says so`. Commit.
+- [x] **P6 Publish one climb later:** tests `the holder publishes a forgotten climb once it is Complete and graded, and it joins the live set`, `refused while it still fails the check, naming why`, `someone who doesn't hold it gets 403`. Commit.
+- [x] **P7 Screens:** Publish day (one confirm naming the walls and the climb count; afterwards what went live and any climb that didn't, with why), the fix list with **Publish this climb** on a fixed row, "N not published" on the Today card. Browser check at 390 px and desktop, light and dark, with one climb missing a grade and one not Complete; follow the notice from the bell to the climb, fix it and publish it. Commit with screenshots.
 
 ---
 
@@ -134,10 +134,10 @@ Owner's notes 2 and 3. "First thing that we do in a day is the setters pick a se
 
 ### Tasks
 
-- [ ] **S1 Geometry:** tests `sections cover the line end to end in order`, `places climbs of a short last stretch inside that stretch`, `no two places in one wall share a spot`, `a closed outline uses its first half`. Commit.
-- [ ] **S2 Worker writes the spot:** tests `taking a slot gives the climb its section spot`, `moving a climb moves its spot`, `a spot the setter tapped is kept`, `releasing a climb back to the pool clears a computed spot`. Commit.
-- [ ] **S3 Section strip:** the strip on the board (open, taken with initials, yours outlined; tap open to claim; admin sees Assign as today). Test that it renders one piece per stretch and the initials. Commit.
-- [ ] **S4 Entry sheet:** no required tap; computed dot shown, and Done sends it unchanged (test in `entry.test.ts`: `done keeps the computed spot`); rope heading in 5.x. Browser check at 390 px and desktop, light and dark, two setters claiming from the strip in two contexts. Commit with screenshots.
+- [x] **S1 Geometry:** tests `sections cover the line end to end in order`, `places climbs of a short last stretch inside that stretch`, `no two places in one wall share a spot`, `a closed outline uses its first half`. Commit.
+- [x] **S2 Worker writes the spot:** tests `taking a slot gives the climb its section spot`, `moving a climb moves its spot`, `a spot the setter tapped is kept`, `releasing a climb back to the pool clears a computed spot`. Commit.
+- [x] **S3 Section strip:** the strip on the board (open, taken with initials, yours outlined; tap open to claim; admin sees Assign as today). Test that it renders one piece per stretch and the initials. Commit.
+- [x] **S4 Entry sheet:** no required tap; computed dot shown, and Done sends it unchanged (test in `entry.test.ts`: `done keeps the computed spot`); rope heading in 5.x. Browser check at 390 px and desktop, light and dark, two setters claiming from the strip in two contexts. Commit with screenshots. **Open:** the second setter was driven with curl, not a second browser context; the rope 5.x heading and the desktop dark sheet were not opened in a browser.
 
 ---
 
@@ -167,10 +167,18 @@ Owner's notes 1, 7, 8. "Hey, there's someone next to you that has a V5 as well."
 
 ### Tasks
 
-- [ ] **K1 Distance duplicate:** tests `same pair 14 places apart warns`, `same pair 15 places apart is a far note`, `counts distance across the walls of one structure`, `live climbs count in their wall's order`, existing duplicate tests still pass (update the ones that assumed "anywhere on the structure"). Commit.
-- [ ] **K2 Grade neighbour:** tests `same grade next door across a stretch boundary`, `across two walls of one structure`, `not on a rope wall's same anchor` (rope rules stay round 3's). Commit.
-- [ ] **K3 Pool sheet order and marks; chips and Hands show the new kinds; board total leaves mild kinds out.** Tests in `board.test.ts`. Browser check at 390 px and desktop, light and dark, with a neighbour holding the same grade and a far duplicate. Commit with screenshots.
-- [ ] **K4 Colour icons:** `GradeDot` (test: text is dark on yellow and light on purple, by contrast, not by name; two colours split), used on chips, pool rows and Hands; colour bar on wall-list rows. Compare side by side with the two reference pictures at 390 px. Commit with screenshots.
+- [x] **K1 Distance duplicate:** tests `same pair 14 places apart warns`, `same pair 15 places apart is a far note`, `counts distance across the walls of one structure`, `live climbs count in their wall's order`, existing duplicate tests still pass (update the ones that assumed "anywhere on the structure"). Commit.
+- [x] **K2 Grade neighbour:** tests `same grade next door across a stretch boundary`, `across two walls of one structure`, `not on a rope wall's same anchor` (rope rules stay round 3's). Commit.
+- [x] **K3 Pool sheet order and marks; chips and Hands show the new kinds; board total leaves mild kinds out.** Tests in `board.test.ts`. Browser check at 390 px and desktop, light and dark, with a neighbour holding the same grade and a far duplicate. Commit with screenshots.
+- [x] **K4 Colour icons:** `GradeDot` (test: text is dark on yellow and light on purple, by contrast, not by name; two colours split), used on chips, pool rows and Hands; colour bar on wall-list rows. Compare side by side with the two reference pictures at 390 px. Commit with screenshots.
+- Track K as built (2026-12-07, branch `claude/setter-r4-checks-7ff73f`), where the plan was silent:
+  - A pool slot and a live climb have no known place, so each counts as anywhere on its wall; a wall is as long as the climbs it holds. Same pairs joined by a chain of near pairs are one `duplicate`; when the pair also sits 15 or more places away, one `duplicate-far` names them all.
+  - `grade-neighbour` is skipped inside one stretch (already a hand repeat), for the same colour (already a duplicate) and on rope walls.
+  - `wouldWarn` lists a `duplicate` that names the picked slot once placed when it also names a placed or live climb (a twin still in the pool could go anywhere), and drops a `duplicate-far` for a pair the board already named.
+  - `SetterDaySchema`'s warning kinds in `packages/shared/src/setter.ts` gained the two new kinds (one line; the board could not parse them otherwise).
+  - Ink on a circle is white where white reaches 3:1 contrast, dark otherwise: dark on Silver Street's yellow, orange and pink.
+  - Left for whoever owns `BoardScreen.tsx` and `WallBoard.tsx`: a same-grade note uses the same red "!" and red list text as a warning, because chips only receive `warned: boolean`. A quieter mark needs a second prop there.
+  - Screenshots: `docs/screenshots/setter-r4/checks/`. The 390 px ones were taken with Playwright; the built-in browser pane's phone emulation widened the page once the stretch row loaded.
 
 ---
 

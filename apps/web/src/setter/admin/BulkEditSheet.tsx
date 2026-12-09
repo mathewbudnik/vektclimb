@@ -1,9 +1,9 @@
 // Edit the climbs picked on the wall screen in one go: status, colour, grade, setters and date set. Fields left on "Leave
 // as is" don't change. All or none: if someone saved one of the climbs meanwhile, nothing is written.
 import { useState } from 'react';
-import { STATUS_NAMES, type EditMany, type SetterColor, type SetterStaff } from '@vekt/shared';
-import { chip, fromDay, select } from '../fields';
-import { GRADES, gradeLabel, nClimbs } from '../grades';
+import { STATUS_NAMES, type EditMany, type SetterColor, type SetterStaff, type WallKind } from '@vekt/shared';
+import { Choice, chip, fromDay, select } from '../fields';
+import { gradeLabel, gradesFor, nClimbs } from '../grades';
 import { primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 
@@ -21,9 +21,9 @@ export function changeOf(f: { status: string; color: string; grade: string; sett
   return Object.keys(c).length ? c : null;
 }
 
-type Props = { count: number; planned: boolean; colors: SetterColor[]; staff: SetterStaff[]; busy: boolean; error: string | null; onApply: (c: Change) => void; onClose: () => void };
+type Props = { count: number; planned: boolean; colors: SetterColor[]; staff: SetterStaff[]; busy: boolean; error: string | null; onApply: (c: Change) => void; onClose: () => void; kind?: WallKind };
 
-export function BulkEditSheet({ count, planned, colors, staff, busy, error, onApply, onClose }: Props) {
+export function BulkEditSheet({ count, planned, colors, staff, busy, error, onApply, onClose, kind = 'boulder' }: Props) {
   const [status, setStatus] = useState(KEEP);
   const [color, setColor] = useState(KEEP);
   const [grade, setGrade] = useState(KEEP);
@@ -35,33 +35,24 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
     <Sheet label="Edit climbs" onClose={onClose}>
       <h2 className="text-[17px] font-semibold">Edit {nClimbs(count)}</h2>
       <p className="text-[15px] text-fg-muted">Only the fields you change are saved, on every picked climb.</p>
-      <label className={label}>
-        Status
-        <select className={select} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value={KEEP}>Leave as is</option>
-          {Object.entries(STATUS_NAMES).map(([n, name]) => <option key={n} value={n}>{name}</option>)}
-        </select>
-      </label>
+      <Choice label="Status" value={status} options={[{ value: KEEP, label: 'Leave as is' }, ...Object.entries(STATUS_NAMES).map(([n, name]) => ({ value: n, label: name }))]} onChange={setStatus} />
       {planned ? (
         <p className="text-[13px] text-fg-muted">Colour and grade come from the day’s plan in a planned set, so they aren’t here.</p>
       ) : (
         <>
-          <label className={label}>
-            Colour
-            <select className={select} value={color} onChange={(e) => setColor(e.target.value)}>
-              <option value={KEEP}>Leave as is</option>
-              {colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              <option value="none">No colour</option>
-            </select>
-          </label>
-          <label className={label}>
-            Grade
-            <select className={select} value={grade} onChange={(e) => setGrade(e.target.value)}>
-              <option value={KEEP}>Leave as is</option>
-              {GRADES.map((g) => <option key={g} value={String(g)}>{gradeLabel(g)}</option>)}
-              <option value="none">No grade</option>
-            </select>
-          </label>
+          <Choice
+            label="Colour"
+            value={color}
+            options={[{ value: KEEP, label: 'Leave as is' }, ...colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 })), { value: 'none', label: 'No colour' }]}
+            onChange={setColor}
+          />
+          <Choice
+            label="Grade"
+            scroll
+            value={grade}
+            options={[{ value: KEEP, label: 'Leave as is' }, ...gradesFor(kind).map((g) => ({ value: String(g), label: gradeLabel(g, kind) })), { value: 'none', label: 'No grade' }]}
+            onChange={setGrade}
+          />
         </>
       )}
       <fieldset className="flex flex-col gap-2">

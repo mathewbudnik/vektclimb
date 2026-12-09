@@ -1,13 +1,12 @@
-// /setter/$gym/calendar?month=YYYY-MM: a month of planned resets, who is off and tasks due. Tap a day for its panel.
+// /setter/$gym/calendar?month=YYYY-MM: a month of what's planned: setting days, who is off and tasks. Tap a day for its panel.
 // The calendar only reads; planning a day still happens on the Plan screen.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import type { SetterCalendar, SetterGym, SetterTask } from '@vekt/shared';
 import { call, myStaffId, useCalendar, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
-import { dayLabel, dueText, monthGrid, monthOf, shiftMonth } from './calendar';
+import { dayLabel, monthGrid, monthOf, shiftMonth } from './calendar';
 import { nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
-import { AgeChip } from './age/AgeChip';
 
 type CalDay = SetterCalendar['days'][number];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -19,12 +18,10 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
   const sets = info?.sets.length ?? 0;
   const off = info?.off.length ?? 0;
   const tasks = info?.tasks ?? 0;
-  const due = info?.dueWalls.length ?? 0;
   const said = [
     sets > 0 && `${sets} ${sets === 1 ? 'wall' : 'walls'} being set`,
-    due > 0 && `${due} ${due === 1 ? 'wall' : 'walls'} due`,
     off > 0 && `${off} off`,
-    tasks > 0 && `${tasks} ${tasks === 1 ? 'task' : 'tasks'} due`,
+    tasks > 0 && `${tasks} ${tasks === 1 ? 'task' : 'tasks'}`,
   ].filter(Boolean).join(', ');
   return (
     <button
@@ -43,9 +40,8 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
           {sets > MAX_DOTS && <span className="text-[10px] font-semibold leading-none">+{sets - MAX_DOTS}</span>}
         </span>
       )}
-      {(due > 0 || off > 0 || tasks > 0) && (
+      {(off > 0 || tasks > 0) && (
         <span className="flex flex-wrap items-center justify-center gap-1 text-[10px] font-semibold leading-none text-fg-muted lg:justify-start" aria-hidden="true">
-          {due > 0 && <span className="text-ink-vermilion-text">due</span>}
           {off > 0 && <span className="rounded-sm border border-hair-strong px-0.5">off</span>}
           {tasks > 0 && <span className="rounded-sm bg-tile px-1 py-0.5 text-fg">{tasks}</span>}
         </span>
@@ -83,7 +79,7 @@ function OffToggle({ slug, staffId, day, name, off, label }: { slug: string; sta
 
 const Heading = ({ children }: { children: string }) => <h3 className="text-[15px] font-semibold">{children}</h3>;
 
-function DayPanel({ g, day, info, names, myId, tasks, tasksFailed, todayDay }: { g: SetterGym; day: string; info: CalDay | undefined; names: Record<string, string>; myId: string | undefined; tasks: SetterTask[]; tasksFailed: boolean; todayDay: string }) {
+function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: SetterGym; day: string; info: CalDay | undefined; names: Record<string, string>; myId: string | undefined; tasks: SetterTask[]; tasksFailed: boolean }) {
   const staffName = new Map(g.staff.map((s) => [s.id, s.name]));
   const nameOf = (id: string) => staffName.get(id) ?? names[id] ?? 'Someone';
   const offIds = info?.off ?? [];
@@ -107,20 +103,6 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed, todayDay }: {
               </li>
             ))}
           </ul>
-        )}
-        {(info?.dueWalls.length ?? 0) > 0 && (
-          <p className="text-[15px]">
-            <span className="font-semibold">Due: </span>
-            {info!.dueWalls.map((w, i) => (
-              <span key={w.id}>
-                {i > 0 && ', '}
-                <Link to="/setter/$gym/wall/$wall" params={{ gym: g.slug, wall: w.id }} className="underline underline-offset-2">
-                  {w.name}
-                </Link>
-                <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="calendar" />
-              </span>
-            ))}
-          </p>
         )}
         {sets.length > 0 ? (
           <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date: day }} className={linkPill}>
@@ -150,22 +132,18 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed, todayDay }: {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Heading>Tasks due</Heading>
+        <Heading>Tasks</Heading>
         {tasksFailed ? (
           <p className="text-[15px] text-ink-vermilion-text" role="alert">The tasks didn’t load. Reload and try again.</p>
         ) : tasks.length === 0 ? (
-          <p className="text-[15px] text-fg-muted">No tasks due.</p>
+          <p className="text-[15px] text-fg-muted">No tasks on this day.</p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {tasks.map((t) => {
-              const due = dueText(t.dueDay, todayDay);
-              return (
-                <li key={t.id} className="flex items-baseline justify-between gap-3 text-[15px]">
-                  <span className="min-w-0 truncate font-semibold">{t.title}</span>
-                  {due.over && <span className="shrink-0 text-[13px] font-semibold text-ink-vermilion-text">{due.text}</span>}
-                </li>
-              );
-            })}
+            {tasks.map((t) => (
+              <li key={t.id} className="text-[15px]">
+                <span className="block min-w-0 truncate font-semibold">{t.title}</span>
+              </li>
+            ))}
           </ul>
         )}
         <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold underline">
@@ -224,7 +202,7 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
       </div>
       {cal.data && !cal.isFetching && cal.data.days.length === 0 && <p className="px-4 pt-3 text-[15px] text-fg-muted lg:px-8">Nothing is planned in this month.</p>}
       {selected ? (
-        <DayPanel g={g} day={selected} info={byDay.get(selected)} names={calData?.names ?? {}} myId={myId} tasks={(tasks.data?.tasks ?? []).filter((t) => t.dueDay === selected)} tasksFailed={tasks.isError} todayDay={todayDay} />
+        <DayPanel g={g} day={selected} info={byDay.get(selected)} names={calData?.names ?? {}} myId={myId} tasks={(tasks.data?.tasks ?? []).filter((t) => t.dueDay === selected)} tasksFailed={tasks.isError} />
       ) : (
         <p className="px-4 py-5 text-[15px] text-fg-muted lg:px-8">Tap a day to see what’s on it.</p>
       )}

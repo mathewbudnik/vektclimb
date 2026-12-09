@@ -114,7 +114,7 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
               </label>
             </div>
             {turnoverOk ? (
-              <p className="text-[13px] text-fg-muted">A rope wall is due at the aim and over at the limit. A wall with its own rotation on Targets keeps it.</p>
+              <p className="text-[13px] text-fg-muted">A rope set turns orange at half the aim and red at the limit. A wall with its own rotation on Targets keeps it.</p>
             ) : (
               <p className="text-[15px] text-ink-vermilion-text">The limit has to be the aim or later.</p>
             )}

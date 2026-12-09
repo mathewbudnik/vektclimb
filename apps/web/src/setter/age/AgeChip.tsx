@@ -25,7 +25,7 @@ export function AgeChip({ ageDays, rotationWeeks, limitWeeks = rotationWeeks, wh
   const slow = !(rotationWeeks > 0);
   const tone = ageTone(ageDays, rotationWeeks, limitWeeks);
   if (!slow && tone === 'none') return null;
-  // A What's due row already says "N days up" under the wall name and "No rotation" for a slow wall.
+  // A home row already says the age and "no rotation" for a slow wall.
   if (slow && where === 'due') return null;
   const standing = slow ? 'no rotation' : ageStanding(ageDays, rotationWeeks, limitWeeks);
   const aimed = pastAim(ageDays, rotationWeeks, limitWeeks);
@@ -33,22 +33,17 @@ export function AgeChip({ ageDays, rotationWeeks, limitWeeks = rotationWeeks, wh
   const said = `${ageWords(ageDays)}, ${standing}`;
   const look = slow ? 'slow' : (tone as 'orange' | 'red');
   if (where === 'due' && look !== 'slow') {
-    // The row also holds the due label and an Edit button, so on a phone the chip shrinks to its colour dot to
-    // leave the wall name room; from 640 px it is the full chip.
+    // The home row already says "9 weeks up" beside it, so there the chip is only its colour dot.
     return (
       <span data-age={look} data-where={where} title={said} className="inline-flex shrink-0 items-center">
-        <span aria-hidden className={`size-2.5 rounded-full sm:hidden ${DOT[look]}`} />
-        {/* `hidden` on its own wrapper: on the chip itself CHIP's inline-flex wins and the chip showed on phones too */}
-        <span aria-hidden className="hidden sm:inline-flex">
-          <span className={`${CHIP} ${STYLE[look]}`}>{words}</span>
-        </span>
+        <span aria-hidden className={`size-2.5 rounded-full ${DOT[look]}`} />
         <span className="sr-only">{said}</span>
       </span>
     );
   }
   return (
     <>
-      {/* A space before the chip where the host lays it out inline (the board heading, the calendar's due list); flex hosts drop it. */}{' '}
+      {/* A space before the chip where the host lays it out inline (the board heading); flex hosts drop it. */}{' '}
       <span data-age={look} data-where={where} title={said} className={`${CHIP} ${STYLE[look]}`}>
         {words}
         {!aimed && <span className="sr-only">, {standing}</span>}

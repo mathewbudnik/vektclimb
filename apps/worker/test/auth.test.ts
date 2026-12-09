@@ -59,6 +59,22 @@ describe('GET /api/me', () => {
   });
 });
 
+describe('POST /api/auth/dev', () => {
+  it('is 404 outside ENVIRONMENT development', async () => {
+    for (const ENVIRONMENT of ['production', 'preview']) {
+      const res = await post('/api/auth/dev', { email: 'sam.setter@vekt.test' }, {}, { ...env, ENVIRONMENT });
+      expect(res.status).toBe(404);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
+  });
+
+  it('signs in with no code in development', async () => {
+    const res = await post('/api/auth/dev', { email: 'Sam.Setter@vekt.test' }, {}, { ...env, ENVIRONMENT: 'development' });
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().join(';')).toContain('session_token');
+  });
+});
+
 describe('POST /api/auth/preview', () => {
   it('rejects the wrong key with 403', async () => {
     const res = await post('/api/auth/preview', { key: 'b'.repeat(32), name: 'Test Climber' });
@@ -156,7 +172,7 @@ describe('Origin check', () => {
 describe('GET /api/auth/providers', () => {
   it('reports google, magic link and Apple off; preview and the emailed code on', async () => {
     const res = await app.request(`${ORIGIN}/api/auth/providers`, {}, env);
-    expect(ProvidersSchema.parse(await res.json())).toEqual({ google: false, magicLink: false, preview: true, apple: false, emailOtp: true });
+    expect(ProvidersSchema.parse(await res.json())).toEqual({ google: false, magicLink: false, preview: true, apple: false, emailOtp: true, devSignIn: false });
   });
 
   it('reports preview off in production', async () => {

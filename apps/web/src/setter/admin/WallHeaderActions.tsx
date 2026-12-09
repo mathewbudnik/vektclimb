@@ -1,18 +1,25 @@
-// The wall screen's set header (track A): "Add one climb" for the set shown, and for admins "Delete this plan" or "Delete
-// this set" behind a typed confirm.
+// The wall screen's set header (track A), Plastic-shaped since 2026-12-08: the + icon is "Add one climb" for the set
+// shown and opens Plastic's colour-and-grade dialog, and for admins the ⋮ sheet ends with "Delete this plan" or "Delete this set" behind a typed confirm.
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { DELETE_WORD, type SetterRole, type SetterSet, type SetterWall } from '@vekt/shared';
-import { SetterError, call, useSetterGym } from '../api';
+import { AddClimbDialog } from '../AddClimbDialog';
+import { SetterError, useSetterGym } from '../api';
 import { deleteSet, wallLabel } from '../apiAdmin';
 import { input } from '../fields';
 import { nClimbs } from '../grades';
 import { primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
+import { ZoneIcon } from '../zone/icons';
 
-type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void };
+/**
+ * `part`: 'add' is the header's + icon; 'delete' is the red last row of the ⋮ sheet. Pass `onDelete` when the row sits in
+ * a sheet that closes on tap: the screen then opens `DeleteSheet` itself, so the confirm outlives the menu.
+ */
+type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void; part?: 'add' | 'delete'; onDelete?: () => void };
 
-const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
+const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-tile disabled:opacity-40';
+const menuRow = 'flex min-h-12 w-full items-center gap-4 px-5 text-left text-[16px] font-semibold text-ink-vermilion-text hover:bg-tile';
 
 /** What deleting does to this set, in words, for the confirm. */
 export function deleteWords(set: SetterSet, wallName: string): { title: string; body: string } {
@@ -27,7 +34,7 @@ export function deleteWords(set: SetterSet, wallName: string): { title: string; 
   return { title: 'Delete this set', body: `The past set “${set.name}” is marked deleted. Nothing changes on the climber map.` };
 }
 
-function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet; wallName: string; onDone: () => void; onClose: () => void }) {
+export function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet; wallName: string; onDone: () => void; onClose: () => void }) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,41 +74,40 @@ function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet; wallN
   );
 }
 
-export function WallHeaderActions({ slug, role, wall, set, refresh }: Props) {
+export function WallHeaderActions({ slug, role, wall, set, refresh, part, onDelete }: Props) {
   const gym = useSetterGym(slug);
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   if (!gym.data?.runByVekt || !set) return null;
   const name = wallLabel(slug, wall.name);
 
-  const addOne = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const made = await call<{ id: string }>('POST', '/climbs', { setId: set.id, colorId: null, grade: null });
-      refresh();
-      void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: made.id } });
-    } catch {
-      setError('That climb didn’t add. Try again.');
-      setBusy(false);
-    }
-  };
-
   return (
     <>
-      {set.status !== 'past' && (
-        <button type="button" className={pill} disabled={busy} onClick={() => void addOne()}>
-          Add one climb
+      {part !== 'delete' && set.status !== 'past' && (
+        <button type="button" className={iconButton} aria-label="Add one climb" title="Add one climb" onClick={() => setAdding(true)}>
+          <ZoneIcon name="add" className="size-6" />
         </button>
       )}
-      {role === 'admin' && (
-        <button type="button" className={`${pill} text-ink-vermilion-text`} onClick={() => setDeleting(true)}>
+      {part !== 'add' && role === 'admin' && (
+        <button type="button" className={menuRow} onClick={() => (onDelete ? onDelete() : setDeleting(true))}>
+          <ZoneIcon name="delete" className="size-5 shrink-0" />
           {set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
         </button>
       )}
-      {error && <span className="text-[13px] text-ink-vermilion-text" role="alert">{error}</span>}
+      {adding && (
+        <AddClimbDialog
+          slug={slug}
+          wallId={wall.id}
+          setId={set.id}
+          onClose={() => setAdding(false)}
+          onDone={(climb) => {
+            setAdding(false);
+            refresh();
+            void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb } });
+          }}
+        />
+      )}
       {deleting && (
         <DeleteSheet
           set={set}
