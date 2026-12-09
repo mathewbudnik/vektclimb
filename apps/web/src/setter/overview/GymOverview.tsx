@@ -7,23 +7,24 @@ import { gymStats, type KindStats } from './stats';
 import { ColourChart, GradeChart } from './StatsCharts';
 import { WallCard, type OverviewWall } from './WallCard';
 
-const heading = 'px-4 text-[13px] font-semibold uppercase tracking-wide text-fg-muted lg:px-8';
+const heading = 'px-4 text-[17px] font-semibold lg:px-8';
 const KIND_NAME: Record<WallKind, string> = { boulder: 'Boulders', rope: 'Routes' };
 
-function KindBlock({ stats, named }: { stats: KindStats; named: boolean }) {
+function KindBlock({ stats }: { stats: KindStats }) {
   return (
-    <div className="mx-4 flex flex-col gap-4 rounded-xl border border-hair p-4 sm:flex-row sm:items-center sm:gap-6 lg:mx-8" data-kind={stats.kind}>
-      <p className="flex shrink-0 flex-col sm:w-24 sm:text-center">
-        {named && <span className="text-[13px] font-semibold text-fg-muted">{KIND_NAME[stats.kind]}</span>}
-        <span className="text-[34px] font-semibold leading-none tabular-nums">{stats.total}</span>
-        <span className="text-[15px] text-fg-muted">{stats.total === 1 ? 'Climb' : 'Climbs'}</span>
+    <div className="mx-4 flex flex-col gap-4 border-t border-hair pt-4 lg:mx-8" data-kind={stats.kind}>
+      <p className="flex items-baseline gap-2">
+        <span className="text-[15px] font-semibold">{KIND_NAME[stats.kind]}</span>
+        <span className="text-[15px] tabular-nums text-fg-muted">
+          {stats.total} {stats.total === 1 ? 'climb' : 'climbs'}
+        </span>
       </p>
-      {/* Side by side, as Plastic has them, only where both charts fit; under each other before that. */}
-      <div className="flex min-w-0 flex-1 flex-col gap-4 xl:flex-row xl:gap-8">
-        <div className="min-w-0 xl:flex-1">
+      {/* Side by side where both fit; under each other before that. */}
+      <div className="flex min-w-0 flex-col gap-6 xl:flex-row xl:items-end xl:gap-12">
+        <div className="min-w-0 xl:flex-[3]">
           <GradeChart bars={stats.bars} kind={stats.kind} />
         </div>
-        <div className="min-w-0 xl:flex-1">
+        <div className="min-w-0 xl:flex-[2]">
           <ColourChart colours={stats.colours} />
         </div>
       </div>
@@ -46,7 +47,7 @@ type Props = {
 
 export function GymOverview({ slug, walls, floor, floorFailed = false, colors, kindOf, onEdit }: Props) {
   const stats = floor ? gymStats(floor, colors, kindOf) : [];
-  const lineOf = new Map((floor?.walls ?? []).map((w) => [w.id, w.polyline]));
+  const lineOf = new Map((floor?.walls ?? []).map((w) => [w.id, w]));
   return (
     <>
       <section aria-labelledby="overview-stats" className="mt-6 flex flex-col gap-3">
@@ -58,14 +59,14 @@ export function GymOverview({ slug, walls, floor, floorFailed = false, colors, k
           <Note>{walls.some((w) => w.climbs > 0) ? 'The charts count climbs set in VEKT, and none of those are up.' : 'No climbs are up.'}</Note>
         )}
         {stats.map((s) => (
-          <KindBlock key={s.kind} stats={s} named={stats.length > 1} />
+          <KindBlock key={s.kind} stats={s} />
         ))}
       </section>
       <section aria-labelledby="overview-walls" className="mt-6 flex flex-col gap-3 pb-8">
         <h2 id="overview-walls" className={heading}>Walls</h2>
         <ul className="grid grid-cols-1 gap-3 px-4 sm:grid-cols-2 lg:px-8 xl:grid-cols-3 2xl:grid-cols-4">
           {walls.map((w) => (
-            <WallCard key={w.id} slug={slug} wall={w} polyline={lineOf.get(w.id) ?? []} onEdit={onEdit && (() => onEdit(w))} />
+            <WallCard key={w.id} slug={slug} wall={w} polyline={lineOf.get(w.id)?.polyline ?? []} parts={lineOf.get(w.id)?.parts} onEdit={onEdit && (() => onEdit(w))} />
           ))}
         </ul>
       </section>

@@ -152,18 +152,6 @@ function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue
   );
 }
 
-function TasksLine({ slug }: { slug: string }) {
-  const tasks = useTasks(slug, true);
-  if (!tasks.data || tasks.data.tasks.length === 0) return null;
-  const open = tasks.data.tasks.length;
-  return (
-    <Link to="/setter/$gym/tasks" params={{ gym: slug }} className="mx-4 mt-3 flex min-h-11 items-center justify-between rounded-xl border border-hair px-4 text-[15px] lg:mx-8">
-      <span className="font-semibold">{open} open {open === 1 ? 'task' : 'tasks'}</span>
-      <span aria-hidden="true" className="text-fg-muted">›</span>
-    </Link>
-  );
-}
-
 const barLabel = 'text-[13px] font-semibold text-fg-muted';
 
 /** Plastic's bar over the cards: the wall filter with × to clear it, Sort with Asc, Hide Completed, and the count. */
@@ -291,20 +279,32 @@ function WallCards({ g, wallId, kind, onClear }: { g: SetterGym; wallId: string;
   );
 }
 
-/** The Gym overview's links to the gym-wide screens Plastic keeps under Gym. */
+/**
+ * The Gym overview's links to the gym-wide screens Plastic keeps under Gym, as one plain list (rows and hairlines, as
+ * Strava lists settings), with the open tasks first when there are any.
+ */
 function GymLinks({ slug }: { slug: string }) {
+  const tasks = useTasks(slug, true);
+  const open = tasks.data?.tasks.length ?? 0;
   const links = [
+    ...(open > 0 ? [{ to: `/setter/${slug}/tasks`, label: 'Open tasks', count: open }] : []),
     { to: `/setter/${slug}/calendar`, label: 'Calendar' },
     { to: `/setter/${slug}/reports`, label: 'Reports' },
     { to: `/setter/${slug}/manage`, label: 'Settings' },
   ];
   return (
-    <nav aria-label="Gym" className="mx-4 mt-4 flex flex-wrap gap-2 lg:mx-8">
-      {links.map((l) => (
-        <Link key={l.to} to={l.to} className="inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold">
-          {l.label}
-        </Link>
-      ))}
+    <nav aria-label="Gym" className="mx-4 mt-4 overflow-hidden rounded-xl border border-hair lg:mx-8">
+      <ul className="divide-y divide-hair">
+        {links.map((l) => (
+          <li key={l.to}>
+            <Link to={l.to} className="flex min-h-12 items-center gap-3 px-4 text-[15px] hover:bg-tile">
+              <span className="flex-1">{l.label}</span>
+              {'count' in l && <span className="min-w-6 rounded-full bg-tile px-2 text-center text-[13px] font-semibold tabular-nums">{l.count}</span>}
+              <RemixIcon name="caretDown" className="size-4 -rotate-90 text-fg-muted" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }
@@ -377,7 +377,6 @@ export function GymScreen() {
             {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
             {due.data?.day && <TodayCard slug={g.slug} today={due.data.day} />}
             {due.data?.day && <FixListLink slug={g.slug} date={due.data.day.date} />}
-            {due.data && <TasksLine slug={g.slug} />}
             {due.data && (
               <GymOverview slug={g.slug} walls={due.data.walls} floor={floor.data} floorFailed={floor.isError} colors={g.colors} kindOf={(id) => kindOf(ropes.data, id)} onEdit={g.role === 'admin' ? setEditing : undefined} />
             )}
