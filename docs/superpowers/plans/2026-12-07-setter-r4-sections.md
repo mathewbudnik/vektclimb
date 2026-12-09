@@ -28,10 +28,21 @@ Screenshots in `docs/screenshots/setter-r4/sections/`.
 - Desktop light: claimed Geo 21 left from the strip, took a climb, opened its sheet. Desktop dark: board strip.
 - Console: no errors from these page loads.
 
+Second pass, 2026-12-08 (Playwright, two browser contexts at 390 px, light; shots 10 to 16):
+
+- Jo claimed Geo 21's right piece from her strip; Sam's untouched screen showed "JP" on it 3.3 s later.
+- Jo claimed Geo 20's middle piece; Sam tapped the same piece on his strip before it caught up. The worker answered 409 and Sam's screen said "Jo Park took that stretch a moment ago.", then showed Jo on the piece.
+- Console: Jo's clean; Sam's has the browser's own line for that 409 and nothing else.
+
+Added the same day:
+
+- A plan save (`PUT /gyms/:slug/day/:date`) and a wall settings save (`PUT /walls/:id/settings`) now call `placeHeld`, so held spots are right at once.
+- `isSectionSpot` also recognises a spot worked out under another stretch size (1 to 12), so a size change moves worked-out spots and keeps tapped ones.
+- A re-placed spot is written as the newest write in its set, so the wall's rev always moves.
+
 Not verified:
 
-- The second setter was driven with curl against the worker, not a second browser context.
-- The 5.x heading on a rope wall was not opened in a browser.
+- The 5.x heading on a rope wall was not opened in a browser, and no test fails if it goes back to V.
 - Desktop dark entry sheet was not opened.
 - Dividing the wall: not confirmed that the day's plan was saved through Plan a day in the browser during this check.
-- A stretch-size change (a wall or gym setting) has no test. `isSectionSpot` uses the current size, so spots worked out under the old size may read as hand-tapped and stay put.
+- A climb whose place number is past a smaller new stretch size (place 4 when the size drops to 3) is not handled specially: it gets the spot the numbers give, which lies in the next piece.

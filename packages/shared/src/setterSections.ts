@@ -93,15 +93,21 @@ export function placeInSections(line: Pt[], stretches: number, stretchSize: numb
 
 /** The most stretches a wall is checked for when asking whether a spot was worked out (a plan holds far fewer). */
 const MAX_STRETCHES = 120;
+/** The largest stretch size a wall can have (the wall settings' limit). */
+const MAX_STRETCH_SIZE = 12;
 
 /**
- * True when `pin` is the spot the app works out for this place under some stretch count. A wall's count changes when its
- * plan does, so a spot written earlier may be from another count; a spot a setter tapped matches none.
+ * True when `pin` is the spot the app works out for this place under some stretch count and stretch size. A wall's count
+ * changes when its plan does and its size when its settings do, so a spot written earlier may be from another count or
+ * size; a spot a setter tapped matches none. `stretchSize`, the wall's size now, is tried first.
  */
 export function isSectionSpot(line: Pt[], stretchSize: number, stretch: number, pos: number, pin: Pt): boolean {
-  for (let n = stretch + 1; n <= MAX_STRETCHES; n++) {
-    const p = placeInSections(line, n, stretchSize, stretch, pos);
-    if (p[0] === pin[0] && p[1] === pin[1]) return true;
+  const sizes = [stretchSize, ...Array.from({ length: MAX_STRETCH_SIZE }, (_, i) => i + 1).filter((z) => z !== stretchSize && z > pos)];
+  for (const size of sizes) {
+    for (let n = stretch + 1; n <= MAX_STRETCHES; n++) {
+      const p = placeInSections(line, n, size, stretch, pos);
+      if (p[0] === pin[0] && p[1] === pin[1]) return true;
+    }
   }
   return false;
 }
