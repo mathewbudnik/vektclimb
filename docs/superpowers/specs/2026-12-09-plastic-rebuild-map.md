@@ -295,8 +295,8 @@ Anything at 5 or higher counts as done: it fills the progress bar, Hide Complete
 |---|---|
 | **Full Reset** form: Name ("Dec 9 Set"), Set Date, an optional competition, **Set Immediately** (on by default), Setter Notes | **Match** (`ResetScreen.tsx`): new set, set now or keep pending |
 | **Fill-in** form: Set Date, plus the set to add to (any of the last 10) | **Differs**: VEKT fills the pending or current set only |
-| Counts grid: tap a colour swatch to get one − / + counter per grade for that colour. Plastic doesn't show a full grid. Use Current Set Counts, Clear All, Reset Colors (moves every count onto one colour such as "Unassigned"). | **Differs**: VEKT shows a full colour × grade grid (`CountGrid.tsx`). Missing: "Use Current Set Counts" and "Reset Colors". |
-| **Projected Stats**, worked out in the browser: | **Part**: VEKT's Plan screen shows the spread and warnings. The reset screen's projections were not compared with this row. |
+| Counts grid: tap a colour swatch to get one − / + counter per grade for that colour. Plastic doesn't show a full grid. Use Current Set Counts, Clear All, Reset Colors (moves every count onto one colour such as "Unassigned"). | **Differs**: VEKT shows a full colour × grade grid (`CountGrid.tsx`). Clear all, Use current set counts and Reset colours **Match** (reset parity, 2026-12-09). VEKT has no "selected colour", so Reset colours has its own colour picker; it starts on "Unassigned" when the gym has it, else the first colour, as Plastic does. Unpainted climbs can't be planned, so Use current set counts leaves them out. |
+| **Projected Stats**, worked out in the browser: | **Match** (`resetStats.ts`, checked against Plastic's Zone 6 on 2026-12-09: wall 6, gym 297; empty grid 291; Reset Colors then +1 V3 gives wall 7, gym 298). Targets **differ**: VEKT's are weights, so a grade's target is its share of the projected total (`expected`), and the verdict uses Plastic's thresholds on that. |
 | • the wall's chart with wall targets | |
 | • Show Previous Set, at 30 % | |
 | • the gym's chart with this wall's old set taken out (full reset) or kept in (fill-in) | |
@@ -498,7 +498,7 @@ Each PR is about half a day, phone-first, and checked in the browser at 390 px a
 | | • VEKT's 18 skills become the built-in set | | |
 | 5 | **RIC 1–5**, only if a gym that uses RIC moves to VEKT; otherwise drop it | `S/setter.ts`, `ClimbRows` | Owner decides |
 | 6 | **Zone page polish**: progress bar; status and grade filters; Location/Tags prompts after a status change; Solo/Collab setter picker | `W/WallScreen.tsx`, `zone/*`, `ClimbRows` | Matches §5.1 rows marked Missing |
-| 7 | **Reset parity**: "Use Current Set Counts", "Reset Colors", projected wall and gym charts with targets and Show Previous Set | `W/ResetScreen.tsx`, `CountGrid.tsx` | Same numbers as Plastic's Projected Stats for the same counts |
+| 7 | **Reset parity** (done 2026-12-09, branch `claude/setter-reset-parity-b099fd`): "Use Current Set Counts", "Reset Colors", projected wall and gym charts with targets and Show Previous Set | `W/ResetScreen.tsx`, `CountGrid.tsx` | Same numbers as Plastic's Projected Stats for the same counts |
 | 8 | **Comments & ratings row** (read only), from VEKT's ascents, scouts and reactions: stars only if VEKT adds ratings; consensus grade and soft/solid/hard now | `ClimbRows`, `A/feedback.ts` | The row shows on a climb with ascents |
 | 9 | **Map filter and map ⋮**: grade range, date set, age, walls, setters, tags, gem, benchmark; strip by colour or tag across the walls in the filter | `W/GymScreen.tsx`, `zone/zoneList.ts` | Filters narrow the cards and dots |
 | 10 | **Climber view parity**: separate hide-grade days for boulders and ropes | `A/climberView.ts`, a migration | Matches §5.8 |
