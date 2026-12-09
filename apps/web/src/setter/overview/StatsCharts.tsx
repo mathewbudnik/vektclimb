@@ -36,9 +36,10 @@ export function GradeChart({ bars, kind }: { bars: GradeBar[]; kind: WallKind })
           <div key={b.grade ?? 'none'} className={`flex h-full flex-1 flex-col items-center justify-end gap-1 ${kind === 'rope' ? 'min-w-6' : 'min-w-4'}`}>
             <span className="text-[12px] font-semibold tabular-nums">{b.total || ''}</span>
             {/* The gym's first colour sits at the bottom of the bar, as in Plastic's chart. */}
-            <div className="flex w-full flex-col-reverse" style={{ height: `${px(b.total, max)}px` }}>
+            {/* One hairline round the whole bar, not each colour: a single climb is under 3 px tall and must stay its colour. */}
+            <div className={`flex w-full flex-col-reverse ${b.total ? 'border border-hair-strong' : ''}`} style={{ height: `${px(b.total, max)}px` }}>
               {b.parts.map((p) => (
-                <Block key={p.paint.key} paint={p.paint} height={(px(b.total, max) * p.count) / b.total} title={`${gradeLabelOf(b.grade, kind)} ${p.paint.name}: ${p.count}`} />
+                <div key={p.paint.key} data-colour={p.paint.key} title={`${gradeLabelOf(b.grade, kind)} ${p.paint.name}: ${p.count}`} className={`w-full ${p.paint.hex == null ? 'bg-tile' : ''}`} style={{ flexGrow: p.count, flexBasis: 0, background: fill(p.paint) }} />
               ))}
             </div>
             <div className="h-px w-full bg-hair-strong" />

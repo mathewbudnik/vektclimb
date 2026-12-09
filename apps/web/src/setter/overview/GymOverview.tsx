@@ -53,7 +53,10 @@ export function GymOverview({ slug, walls, floor, floorFailed = false, colors, k
         <h2 id="overview-stats" className={heading}>Stats</h2>
         {!floor && !floorFailed && <Note>Loading the stats…</Note>}
         {floorFailed && <Note>The stats didn’t load. Reload and try again.</Note>}
-        {floor && stats.length === 0 && <Note>No climbs are up.</Note>}
+        {floor && stats.length === 0 && (
+          // A gym whose climbs still come from Plastic has none in the map's read, while its cards still count them.
+          <Note>{walls.some((w) => w.climbs > 0) ? 'The charts count climbs set in VEKT, and none of those are up.' : 'No climbs are up.'}</Note>
+        )}
         {stats.map((s) => (
           <KindBlock key={s.kind} stats={s} named={stats.length > 1} />
         ))}

@@ -137,6 +137,12 @@ describe('GymOverview', () => {
   });
   it('shows the cards while the stats load, and says when nothing is up', async () => {
     expect(await render(<GymOverview slug="sst" walls={walls} floor={undefined} colors={COLORS} kindOf={boulder} />)).toContain('Loading the stats…');
-    expect(await render(<GymOverview slug="sst" walls={walls} floor={floorOf()} colors={COLORS} kindOf={boulder} />)).toContain('No climbs are up.');
+    const empty = walls.map((w) => ({ ...w, climbs: 0 }));
+    expect(await render(<GymOverview slug="sst" walls={empty} floor={floorOf()} colors={COLORS} kindOf={boulder} />)).toContain('No climbs are up.');
+  });
+  it('does not say nothing is up when the cards count climbs the map’s read lacks (a gym still on Plastic)', async () => {
+    const html = await render(<GymOverview slug="sst" walls={walls} floor={floorOf()} colors={COLORS} kindOf={boulder} />);
+    expect(html).not.toContain('No climbs are up.');
+    expect(html).toContain('The charts count climbs set in VEKT, and none of those are up.');
   });
 });
