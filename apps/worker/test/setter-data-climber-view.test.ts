@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClimberViewReadSchema, DEFAULT_TAG_SETTINGS, gradesHidden } from '@vekt/shared';
 import { gymBySlug, loadGymPayload } from '../src/routes/gym';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { DatabaseSync } from 'node:sqlite';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const API = '/api/setter/gyms/sst';
 const DAY_MS = 86_400_000;
@@ -21,18 +25,22 @@ const put = (path: string, body: unknown, as = cookie) => f.call('PUT', `${API}/
 const get = async (as = cookie) => (await f.call('GET', `${API}/climber-view`, undefined, as)).json();
 
 describe('climber view settings', () => {
-  it('reads as all off for a gym with no setter_gyms row, and an admin saves both', async () => {
+  it('reads as all off for a gym with no setter_gyms row, and an admin saves boulders, ropes and setter names', async () => {
     const r = await get();
-    expect(ClimberViewReadSchema.parse(r)).toEqual({ view: { hideGradesDays: 0, hideSetters: false }, tags: DEFAULT_TAG_SETTINGS });
-    const saved = await (await put('climber-view', { hideGradesDays: 7, hideSetters: true })).json();
-    expect(saved.view).toEqual({ hideGradesDays: 7, hideSetters: true });
-    expect(f.db.prepare('select hide_grades_days, hide_setters from setter_gyms where gym_id = ?').get('sst')).toEqual({ hide_grades_days: 7, hide_setters: 1 });
+    expect(ClimberViewReadSchema.parse(r)).toEqual({ view: { hideGradesDays: 0, hideGradesDaysRope: 0, hideSetters: false }, tags: DEFAULT_TAG_SETTINGS });
+    const saved = await (await put('climber-view', { hideGradesDays: 7, hideGradesDaysRope: 14, hideSetters: true })).json();
+    expect(saved.view).toEqual({ hideGradesDays: 7, hideGradesDaysRope: 14, hideSetters: true });
+    expect(f.db.prepare('select hide_grades_days, hide_grades_days_rope, hide_setters from setter_gyms where gym_id = ?').get('sst')).toEqual({
+      hide_grades_days: 7,
+      hide_grades_days_rope: 14,
+      hide_setters: 1,
+    });
   });
 
   it('refuses a setter changing what climbers see, but lets them save the tag choice', async () => {
     const s = await f.signIn('Sam');
     f.addStaff(s.email, 'setter');
-    expect((await put('climber-view', { hideGradesDays: 3, hideSetters: false }, s.cookie)).status).toBe(403);
+    expect((await put('climber-view', { hideGradesDays: 3, hideGradesDaysRope: 3, hideSetters: false }, s.cookie)).status).toBe(403);
     const tags = { ...DEFAULT_TAG_SETTINGS, fields: { ...DEFAULT_TAG_SETTINGS.fields, dateSet: true }, layout: 'small' };
     const res = await put('tag-settings', tags, s.cookie);
     expect(res.status).toBe(200);
@@ -40,15 +48,17 @@ describe('climber view settings', () => {
   });
 
   it('refuses out-of-range values', async () => {
-    expect((await put('climber-view', { hideGradesDays: -2, hideSetters: false })).status).toBe(400);
-    expect((await put('climber-view', { hideGradesDays: 61, hideSetters: false })).status).toBe(400);
+    expect((await put('climber-view', { hideGradesDays: -2, hideGradesDaysRope: 0, hideSetters: false })).status).toBe(400);
+    expect((await put('climber-view', { hideGradesDays: 61, hideGradesDaysRope: 0, hideSetters: false })).status).toBe(400);
+    expect((await put('climber-view', { hideGradesDays: 0, hideGradesDaysRope: -2, hideSetters: false })).status).toBe(400);
+    expect((await put('climber-view', { hideGradesDays: 0, hideGradesDaysRope: 61, hideSetters: false })).status).toBe(400);
     expect((await put('tag-settings', { ...DEFAULT_TAG_SETTINGS, layout: 'huge' })).status).toBe(400);
   });
 
   it('never prints setter names while the gym hides them, whatever the saved tag choice says', async () => {
     await put('tag-settings', { ...DEFAULT_TAG_SETTINGS, fields: { ...DEFAULT_TAG_SETTINGS.fields, setters: true } });
     expect((await get()).tags.fields.setters).toBe(true);
-    await put('climber-view', { hideGradesDays: 0, hideSetters: true });
+    await put('climber-view', { hideGradesDays: 0, hideGradesDaysRope: 0, hideSetters: true });
     expect((await get()).tags.fields.setters).toBe(false);
   });
 });
@@ -83,7 +93,7 @@ describe('the climber map with grades hidden', () => {
 
   it('with "hide for 7 days", a set shows no grade on its first seven days and shows it on the eighth', async () => {
     seedLiveSet();
-    await put('climber-view', { hideGradesDays: 7, hideSetters: false });
+    await put('climber-view', { hideGradesDays: 7, hideGradesDaysRope: 7, hideSetters: false });
     const hidden = { grade: 'V?', gradeNumeric: null };
     // The day it went up, and late on day 7 (6 whole days later, 23:00 Houston).
     expect((await mapAt(UP + 60_000))['c-new']).toEqual(hidden);
@@ -96,15 +106,57 @@ describe('the climber map with grades hidden', () => {
 
   it('"always" hides every set, and off shows every grade', async () => {
     seedLiveSet();
-    await put('climber-view', { hideGradesDays: -1, hideSetters: false });
+    await put('climber-view', { hideGradesDays: -1, hideGradesDaysRope: -1, hideSetters: false });
     const always = await mapAt(UP + 90 * DAY_MS);
     expect(always['c-old']).toEqual({ grade: 'V?', gradeNumeric: null });
-    await put('climber-view', { hideGradesDays: 0, hideSetters: false });
+    await put('climber-view', { hideGradesDays: 0, hideGradesDaysRope: 0, hideSetters: false });
     expect((await mapAt(UP + 60_000))['c-new']).toEqual({ grade: 'V4', gradeNumeric: 4 });
   });
 
   it('serves the map with grades when the gym has no setting', async () => {
     seedLiveSet();
     expect((await mapAt(UP + 60_000))['c-new']).toEqual({ grade: 'V4', gradeNumeric: 4 });
+  });
+
+  it('hides a new boulder and a new rope for their own number of days', async () => {
+    seedLiveSet();
+    f.db.exec(`update walls set kind = 'rope' where id = 'w2'`);
+    f.db.prepare('update sets set status = ?, started_at = ? where id = ?').run('fresh', UP, 'old');
+    await put('climber-view', { hideGradesDays: 7, hideGradesDaysRope: 3, hideSetters: false });
+    // Day 4 (3 whole days later, noon in Houston): the rope's three days are over, the boulder's seven are not.
+    const day4 = await mapAt(UP + 3 * DAY_MS + 2 * 3_600_000);
+    expect(day4['c-new']).toEqual({ grade: 'V?', gradeNumeric: null });
+    expect(day4['c-old']).toEqual({ grade: 'V2', gradeNumeric: 2 });
+    // Swapped: now the rope is hidden and reads as an ungraded route, and the boulder shows.
+    await put('climber-view', { hideGradesDays: 3, hideGradesDaysRope: 7, hideSetters: false });
+    const swapped = await mapAt(UP + 3 * DAY_MS + 2 * 3_600_000);
+    expect(swapped['c-new']).toEqual({ grade: 'V4', gradeNumeric: 4 });
+    expect(swapped['c-old']).toEqual({ grade: '5.?', gradeNumeric: null });
+  });
+
+  it('takes a wall\'s kind from the setter app when it sets one', async () => {
+    seedLiveSet();
+    f.db.prepare('insert into setter_walls (wall_id, kind) values (?, ?)').run('w1', 'rope');
+    await put('climber-view', { hideGradesDays: 0, hideGradesDaysRope: 7, hideSetters: false });
+    expect((await mapAt(UP + 60_000))['c-new']).toEqual({ grade: '5.?', gradeNumeric: null });
+  });
+});
+
+describe('migration 0057', () => {
+  it('carries a gym\'s single hide-grade setting over to both boulders and ropes', () => {
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
+    const files = readdirSync(dir).filter((n) => n.endsWith('.sql')).sort();
+    const at = files.findIndex((n) => n.startsWith('0057_'));
+    expect(at).toBeGreaterThan(0);
+    const db = new DatabaseSync(':memory:');
+    const run = (n: string) => db.exec(readFileSync(join(dir, n), 'utf8').replaceAll('--> statement-breakpoint', ''));
+    files.slice(0, at).forEach(run);
+    db.exec('PRAGMA foreign_keys = OFF'); // two bare setter_gyms rows, no gyms needed
+    db.exec(`insert into setter_gyms (gym_id, hide_grades_days) values ('g1', 7), ('g2', -1)`);
+    run(files[at]!);
+    expect(db.prepare('select gym_id, hide_grades_days, hide_grades_days_rope from setter_gyms order by gym_id').all()).toEqual([
+      { gym_id: 'g1', hide_grades_days: 7, hide_grades_days_rope: 7 },
+      { gym_id: 'g2', hide_grades_days: -1, hide_grades_days_rope: -1 },
+    ]);
   });
 });

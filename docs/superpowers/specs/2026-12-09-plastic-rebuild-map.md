@@ -389,7 +389,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • built as a PDF in the browser, tiled on A4 | | |
 | • the QR opens the climb in KAYA | | |
 | • wall placards: one page per wall, with a QR to the wall | | |
-| **KAYA settings**: | `container/Settings/RedpointSettingsView.jsx` | **Match** for hiding grades and setters (`data/ClimberViewSettings.tsx`). **Missing**: separate rope and boulder settings, and the gym info menu. |
+| **KAYA settings**: | `container/Settings/RedpointSettingsView.jsx` | **Match** for hiding grades and setters (`data/ClimberViewSettings.tsx`), with Boulders and Ropes set separately (migration 0057). VEKT keeps its own encoding (0 shows, −1 hides always) and caps at 60 days, not 365. **Missing**: the gym info menu. |
 | • hide grades per climb type: −1 always shows, 0 hides forever, N hides for N days (1–365) | | |
 | • hide setters | | |
 | • private gym with a code (staff only) | | |

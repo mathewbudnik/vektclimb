@@ -88,11 +88,14 @@ describe('wording and links', () => {
     expect(csvHref('sst', 'climbs.csv', { filter: 'harder', sort: 'grade', dir: 'desc' })).toBe('/api/setter/gyms/sst/export/climbs.csv?filter=harder&sort=grade&dir=desc');
     expect(csvHref('sst', 'feedback.csv', { mine: undefined })).toBe('/api/setter/gyms/sst/export/feedback.csv');
   });
-  it('says what climbers see for each hide setting', () => {
-    expect(hideGradesLine(0)).toBe('Climbers see every grade as soon as a set is up.');
-    expect(hideGradesLine(7)).toBe('On the climber map, a new set\'s climbs are listed as ungraded for its first 7 days, then its grades from day 8.');
-    expect(hideGradesLine(1)).toContain('first day, then its grades from day 2');
-    expect(hideGradesLine(-1)).toContain('never see grades');
+  it('says what climbers see for each hide setting, for boulders and for ropes', () => {
+    expect(hideGradesLine(0, 'boulder')).toBe('Climbers see every boulder grade as soon as a set is up.');
+    expect(hideGradesLine(7, 'boulder')).toBe('On the climber map, a new set\'s boulders are listed as ungraded for its first 7 days, then their grades from day 8.');
+    expect(hideGradesLine(1, 'boulder')).toContain('first day, then their grades from day 2');
+    expect(hideGradesLine(-1, 'boulder')).toBe('Climbers never see boulder grades on the map. Every boulder is listed as ungraded.');
+    expect(hideGradesLine(0, 'rope')).toBe('Climbers see every route grade as soon as a set is up.');
+    expect(hideGradesLine(14, 'rope')).toBe('On the climber map, a new set\'s routes are listed as ungraded for its first 14 days, then their grades from day 15.');
+    expect(hideGradesLine(-1, 'rope')).toBe('Climbers never see route grades on the map. Every route is listed as ungraded.');
   });
   it('reads the climbers\' grade against the set grade', () => {
     expect(leanLine({ grade: 3, consensus: 4, votes: { harder: 2, asSet: 1, easier: 0 } })).toBe('Climbers say V4: harder (3 votes)');

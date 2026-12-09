@@ -8,12 +8,15 @@ import { SetterReportClimbsSchema, SetterReportSettersSchema } from './setter';
 
 /** Hide grades on a new set: 0 = off, N = the first N days of a set, -1 = always. */
 export const HIDE_GRADES_ALWAYS = -1;
+const hideDays = z.number().int().min(-1).max(60);
+/** Boulders (`hideGradesDays`) and ropes (`hideGradesDaysRope`) each have their own setting, as in Plastic. */
 export const ClimberViewSchema = z.object({
-  hideGradesDays: z.number().int().min(-1).max(60),
+  hideGradesDays: hideDays,
+  hideGradesDaysRope: hideDays,
   hideSetters: z.boolean(),
 });
 export type ClimberView = z.infer<typeof ClimberViewSchema>;
-export const DEFAULT_CLIMBER_VIEW: ClimberView = { hideGradesDays: 0, hideSetters: false };
+export const DEFAULT_CLIMBER_VIEW: ClimberView = { hideGradesDays: 0, hideGradesDaysRope: 0, hideSetters: false };
 
 /**
  * Whether climbers see a set's grades yet. `daysUp` is whole days in the gym's zone since the set went up (0 on the day
