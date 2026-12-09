@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
-import { ListBar, SelectBar, ZoneMenu } from './ZoneParts';
-import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, menuItems, sortClimbs, toggleId } from './zoneList';
+import { FilterSheet, ListBar, ProgressBar, SelectBar, ZoneMenu } from './ZoneParts';
+import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, menuItems, setProgress, sortClimbs, toggleId } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 5, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
 const noop = () => undefined;
@@ -78,6 +78,14 @@ describe('the list bar', () => {
     expect(filterLabel({ ...NO_FILTER, colorIds: ['blue'], tags: ['x'] })).toBe('2 filters on');
   });
 
+  it('filters by grade and by status, exact values, alongside the other groups', () => {
+    expect(filterClimbs(climbs, { ...NO_FILTER, grades: [1, 5] }).map((c) => c.id)).toEqual(['a', 'b']);
+    expect(filterClimbs(climbs, { ...NO_FILTER, statuses: [1] }).map((c) => c.id)).toEqual(['b']);
+    expect(filterClimbs(climbs, { ...NO_FILTER, statuses: [5], colorIds: ['blue'], grades: [3] }).map((c) => c.id)).toEqual(['c']);
+    expect(filterClimbs([climb('n', { grade: null })], { ...NO_FILTER, grades: [3] })).toHaveLength(0);
+    expect(filterLabel({ ...NO_FILTER, grades: [1, 2], statuses: [5] })).toBe('3 filters on');
+  });
+
   it('Hide Completed keeps only the climbs short of Complete', () => {
     expect(hideCompleted(climbs, true).map((c) => c.id)).toEqual(['b']);
     expect(hideCompleted(climbs, false)).toHaveLength(3);
@@ -91,4 +99,33 @@ describe('the list bar', () => {
     expect(html).toMatch(/>17<\/span> Climbs/);
     expect(html).toContain('Asc');
   });
+
+  it('the filter sheet offers Grade and Status before Colour, Setter and Tag, as Plastic orders them', () => {
+    const html = renderToStaticMarkup(
+      <FilterSheet filter={{ ...NO_FILTER, grades: [3] }} onChange={noop} onClose={noop} grades={[{ value: 1, label: 'V1' }, { value: 3, label: 'V3' }]} statuses={[{ value: 1, label: 'Not set' }, { value: 5, label: 'Complete' }]} colorIds={[]} colors={new Map()} setters={[{ id: 's1', name: 'Sam' }]} tags={[]} />,
+    );
+    expect(html.indexOf('Grade')).toBeLessThan(html.indexOf('Status'));
+    expect(html.indexOf('Status')).toBeLessThan(html.indexOf('Setter'));
+    expect(html).toMatch(/aria-pressed="true"[^>]*>V3</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>V1</);
+    expect(html).toContain('Not set');
+  });
+});
+
+describe('the progress bar', () => {
+  it('counts climbs at Complete or past it, out of every climb in the set', () => {
+    expect(setProgress([climb('a', { status: 1 }), climb('b', { status: 5 }), climb('c', { status: 6 }), climb('d', { status: 7 })])).toEqual({ done: 3, total: 4 });
+    expect(setProgress([])).toEqual({ done: 0, total: 0 });
+  });
+
+  it('fills to the share done and says it in words', () => {
+    const html = renderToStaticMarkup(<ProgressBar done={3} total={4} />);
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-valuenow="3"');
+    expect(html).toContain('aria-valuemax="4"');
+    expect(html).toContain('aria-label="3 of 4 climbs complete"');
+    expect(html).toContain('width:75%');
+  });
+
+  it('shows nothing for a set with no climbs', () => expect(renderToStaticMarkup(<ProgressBar done={0} total={0} />)).toBe(''));
 });
