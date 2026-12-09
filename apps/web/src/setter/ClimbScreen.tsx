@@ -1,18 +1,16 @@
-// /setter/$gym/climb/$climb: every field of one climb, like Plastic's climb editor. The spot is set by tapping the
-// wall in 3D, as the climber map draws it. A save carries the version it started from; if someone else saved first, nothing is overwritten.
+// /setter/$gym/climb/$climb: every field of one climb, laid out as Plastic's climb dialog (Date set, status, ⋮, ×, then
+// one row per field: ClimbRows). The Location row opens the wall in 3D with this climb's dot bright; a tap moves the spot. A save carries the version it started from; if someone else saved first, nothing is overwritten.
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { type ClimbEdit, type SetterClimb } from '@vekt/shared';
+import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { notYoursLine, statusChoices } from './wallList';
 import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
-import { Choice, Field, Scale, chip, fromDay, input, toDay } from './fields';
-import { gradeLabel, gradesFor } from './grades';
+import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { Note, SetterShell, primary } from './SetterShell';
-import { StyleChips } from './StyleChips';
 import { openingAngle } from '../map/camera';
-import { WallView3D } from './WallView3D';
+import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { RouteFields } from './ropes/RouteFields';
 import { ClimbMedia } from './media/ClimbMedia';
 
@@ -75,7 +73,6 @@ export function ClimbScreen() {
   // A rope wall's routes read 5.x and pick from the route scale.
   const color = colors.find((x) => x.id === edit.colorId);
   const set = <K extends keyof ClimbEdit>(k: K, v: ClimbEdit[K]) => setEdit({ ...edit, [k]: v });
-  const toggle = (k: 'setterIds', v: string) => set(k, edit[k].includes(v) ? edit[k].filter((x) => x !== v) : [...edit[k], v]);
   const sameSet = [wall.data?.current, wall.data?.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
   // A climb in a planned set takes its colour and grade from the day's plan; while the wall loads that isn't known, so they wait.
@@ -145,109 +142,33 @@ export function ClimbScreen() {
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-6">
-        <section aria-label="Spot on the wall">
-          {wall.data ? (
-            <WallView3D
-              polyline={wall.data.polyline}
-              zone={wall.data.zone}
-              pads={wall.data.pads}
-              parts={wall.data.parts}
-              angle={openingAngle(slug)}
-              selectedId={c.id}
-              climbs={[
-                ...others.map((x) => {
-                  const xc = colors.find((k) => k.id === x.colorId);
-                  return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };
-                }),
-                { id: c.id, pin: edit.pin, hex: color?.hex ?? '#888888', hex2: color?.hex2 ?? null, label: gradeLabel(edit.grade, kind) },
-              ]}
-              onPick={c.stripped ? undefined : (pt) => set('pin', pt)}
-            />
-          ) : (
-            <Note>Loading the wall…</Note>
-          )}
-          <p className="px-4 pt-2 text-[13px] text-fg-muted lg:px-0">
-            {edit.pin ? 'Tap the wall or the floor to move this climb’s spot.' : 'Tap the wall or the floor where this climb starts.'}
-          </p>
-        </section>
-
-        <div className="flex flex-col gap-5 px-4 py-5 lg:px-0 lg:py-0">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
-              <Choice
-                label="Colour"
-                disabled={planned}
-                describedBy={planned ? 'planned-hint' : undefined}
-                value={edit.colorId ?? ''}
-                options={[...colors.map((k) => ({ value: k.id, label: k.name, hex: k.hex, hex2: k.hex2 })), { value: '', label: 'None' }]}
-                onChange={(v) => set('colorId', v || null)}
-              />
-            </div>
-            <div className="col-span-2">
-              <Choice
-                label="Grade"
-                scroll
-                disabled={planned}
-                describedBy={planned ? 'planned-hint' : undefined}
-                value={edit.grade == null ? '' : String(edit.grade)}
-                options={[...gradesFor(kind).map((n) => ({ value: String(n), label: gradeLabel(n, kind) })), { value: '', label: gradeLabel(null, kind) }]}
-                onChange={(v) => set('grade', v === '' ? null : Number(v))}
-              />
-            </div>
-            {planned && wall.data && (
-              <p id="planned-hint" className="col-span-2 -mt-1 text-[13px] text-fg-muted">
-                Change it in Plan a day.
-              </p>
-            )}
-            <div className="col-span-2">
-              <Choice label="Status" value={String(edit.status)} options={statusChoices(c.status).map((o) => ({ value: String(o.status), label: o.name }))} onChange={(v) => set('status', Number(v))} />
-            </div>
-            <Field label="Date set">
-              <input className={input} type="date" value={toDay(edit.dateSet)} onChange={(e) => set('dateSet', fromDay(e.target.value))} />
-            </Field>
-          </div>
-          <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={c.stripped} onSaved={() => void refresh()} />
-
-          <fieldset className="flex flex-col gap-2">
-            <legend className="pb-1 text-[15px] font-semibold">Setters</legend>
-            <div className="flex flex-wrap gap-2">
-              {g.staff.map((s) => (
-                <button key={s.id} type="button" className={chip} aria-pressed={edit.setterIds.includes(s.id)} onClick={() => toggle('setterIds', s.id)}>
-                  {s.name}
-                </button>
-              ))}
-              {g.staff.length === 0 && <span className="text-[15px] text-fg-muted">No setters added yet.</span>}
-            </div>
-          </fieldset>
-
-          <StyleChips value={edit.tags} onChange={(tags) => set('tags', tags)} />
-
-          <div className="flex flex-wrap gap-x-6 gap-y-4">
-            <Scale label="Risk" value={edit.risk} onChange={(n) => set('risk', n)} />
-            <Scale label="Intensity" value={edit.intensity} onChange={(n) => set('intensity', n)} />
-            <Scale label="Complexity" value={edit.complexity} onChange={(n) => set('complexity', n)} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Name">
-              <input className={input} maxLength={60} value={edit.name ?? ''} onChange={(e) => set('name', e.target.value || null)} />
-            </Field>
-            <Field label="Points">
-              <input className={input} inputMode="numeric" value={edit.points ?? ''} onChange={(e) => set('points', e.target.value === '' ? null : Math.min(10000, Number(e.target.value.replace(/\D/g, ''))))} />
-            </Field>
-          </div>
-
-          <div className="flex gap-2">
-            <button type="button" className={chip} aria-pressed={edit.gem} onClick={() => set('gem', !edit.gem)}>Gem</button>
-            <button type="button" className={chip} aria-pressed={edit.benchmark} onClick={() => set('benchmark', !edit.benchmark)}>Benchmark</button>
-          </div>
-
-          <Field label="Notes">
-            <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={edit.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />
-          </Field>
-          <ClimbMedia slug={slug} climb={c} readOnly={c.stripped} />
-        </div>
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-5 py-3 lg:py-6">
+        <ClimbTop
+          dateSet={edit.dateSet}
+          onDate={c.stripped ? undefined : (ms) => set('dateSet', ms)}
+          status={{ value: edit.status, name: STATUS_NAMES[edit.status] ?? `Status ${edit.status}` }}
+          statusChoices={c.stripped ? undefined : statusChoices(c.status)}
+          onStatus={(n) => set('status', n)}
+          menu={[{ label: 'Load the latest version', disabled: dirty, onClick: () => void reload() }]}
+          onClose={() => void navigate({ to: wallTo })}
+        />
+        <ClimbRows
+          climbId={c.id}
+          value={edit}
+          set={(k, v) => setEdit({ ...edit, [k]: v })}
+          colors={colors}
+          staff={g.staff}
+          kind={kind}
+          readOnly={c.stripped}
+          planned={planned}
+          wall={wall.data ? { polyline: wall.data.polyline, zone: wall.data.zone, pads: wall.data.pads, parts: wall.data.parts, angle: openingAngle(slug) } : null}
+          others={others.map((x) => {
+            const xc = colors.find((k) => k.id === x.colorId);
+            return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };
+          })}
+          media={<ClimbMedia slug={slug} climb={c} readOnly={c.stripped} />}
+        />
+        <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={c.stripped} onSaved={() => void refresh()} />
       </div>
     </SetterShell>
   );
