@@ -74,6 +74,10 @@ describe('setterCards', () => {
     expect(cards[0]!.topColour).toBe('Red');
   });
 
+  it('a setter no longer on the staff list reads Former staff', () => {
+    expect(setterCards([climb('a', { setterIds: ['gone'] })], staff, COLORS)[0]!.name).toBe('Former staff');
+  });
+
   it('climbs with no setter get their own card, last', () => {
     const cards = setterCards([climb('a', { setterIds: ['s1'] }), climb('b'), climb('c'), climb('d')], staff, COLORS);
     expect(cards.map((c) => [c.name, c.count])).toEqual([['Ana', 1], ['No setter yet', 3]]);
@@ -88,12 +92,12 @@ describe('tagCounts', () => {
   const climbs = [climb('a', { tags: ['holds-crimp', 'movement-drop-knee'] }), climb('b', { tags: ['holds-crimp'] }), climb('c', { tags: ['terrain-slab'] }), climb('d')];
 
   it('counts each tag, most used first, with its group', () => {
-    expect(tagCounts(climbs).rows.map((r) => [r.group, r.label, r.count])).toEqual([['holds', 'crimp', 2], ['movement', 'drop knee', 1], ['terrain', 'slab', 1]]);
+    expect(tagCounts(climbs).rows.map((r) => [r.group, r.label, r.count])).toEqual([['holds', 'crimp', 2], ['terrain', 'slab', 1], ['movement', 'drop knee', 1]]);
   });
 
   it('lists the groups in use and the climbs with no tag', () => {
     const t = tagCounts(climbs);
-    expect(t.groups).toEqual(['holds', 'movement', 'terrain']);
+    expect(t.groups).toEqual(['terrain', 'holds', 'movement']); // the tag sheet's order
     expect(t.untagged).toBe(1);
   });
 });
@@ -151,6 +155,7 @@ describe('the Tags tab', () => {
     const html = renderToStaticMarkup(<TagsView counts={t} group="all" onGroup={noop} />);
     expect(html).toContain('crimp');
     expect(html).toContain('slab');
+    expect(html).toContain('capitalize'); // "heel hook" reads "Heel Hook", as on the tag sheet
     expect(html).toMatch(/aria-pressed="true"[^>]*>All</);
     expect(html).toContain('Holds');
   });

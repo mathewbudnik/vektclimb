@@ -1,9 +1,10 @@
 // The Tags tab: how many of this set's climbs carry each tag, most used first, with a group picker as Plastic's tag
 // charts have. The tags are the climbs' own skills for now; gym tags replace them when that table lands.
-import { pill } from '../../design/pill';
 import type { TagCounts } from './tabData';
 
 const GROUP_NAME: Record<string, string> = { terrain: 'Terrain', holds: 'Holds', movement: 'Movement' };
+// The tag sheet's chip, so a picked group looks like a picked tag.
+const chip = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 const groupName = (g: string) => GROUP_NAME[g] ?? g.charAt(0).toUpperCase() + g.slice(1);
 
 export function TagsView({ counts, group, onGroup }: { counts: TagCounts; group: string; onGroup: (group: string) => void }) {
@@ -14,7 +15,7 @@ export function TagsView({ counts, group, onGroup }: { counts: TagCounts; group:
     <div className="flex flex-col gap-3 px-4 pb-2 lg:px-0">
       <div className="flex flex-wrap gap-2" aria-label="Tag group">
         {['all', ...counts.groups].map((g) => (
-          <button key={g} type="button" className={`${pill} ${g === group ? 'bg-fg text-bg' : ''}`} aria-pressed={g === group} onClick={() => onGroup(g)}>
+          <button key={g} type="button" className={chip} aria-pressed={g === group} onClick={() => onGroup(g)}>
             {g === 'all' ? 'All' : groupName(g)}
           </button>
         ))}
@@ -22,7 +23,7 @@ export function TagsView({ counts, group, onGroup }: { counts: TagCounts; group:
       <ul className="flex flex-col gap-2" aria-label="Climbs per tag">
         {rows.map((r) => (
           <li key={r.tag} className="grid grid-cols-[7.5rem_1fr_2rem] items-center gap-3">
-            <span className="truncate text-[14px]">{r.label}</span>
+            <span className="truncate text-[14px] capitalize">{r.label}</span>
             <span className="h-1.5 overflow-hidden rounded-full bg-tile" aria-hidden="true">
               <span className="block h-full rounded-full bg-fg" style={{ width: `${(r.count / max) * 100}%` }} />
             </span>

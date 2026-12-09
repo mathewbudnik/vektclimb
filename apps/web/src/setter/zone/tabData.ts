@@ -64,7 +64,7 @@ export function setterCards(climbs: SetterClimb[], staff: Map<string, string>, c
     const colour = most(mine.flatMap((c) => (c.colorId ? [c.colorId] : [])));
     return {
       id,
-      name: id === null ? 'No setter yet' : (staff.get(id) ?? 'Unknown'),
+      name: id === null ? 'No setter yet' : (staff.get(id) ?? 'Former staff'),
       count: mine.length,
       gems: mine.filter((c) => c.gem).length,
       spread,
@@ -78,6 +78,11 @@ export function setterCards(climbs: SetterClimb[], staff: Map<string, string>, c
 export type TagRow = { tag: string; group: string; label: string; count: number };
 export type TagCounts = { rows: TagRow[]; groups: string[]; untagged: number };
 
+// The tag sheet's group order; any other group follows, A to Z.
+const GROUP_ORDER = ['terrain', 'holds', 'movement'];
+const groupRank = (g: string) => (GROUP_ORDER.includes(g) ? GROUP_ORDER.indexOf(g) : GROUP_ORDER.length);
+const byGroup = (a: string, b: string) => groupRank(a) - groupRank(b) || a.localeCompare(b);
+
 /** How many climbs carry each tag, most used first; the groups in use; and how many climbs have no tag. A tag's group is
  *  the word before its first dash ("holds-crimp" is in holds). */
 export function tagCounts(climbs: SetterClimb[]): TagCounts {
@@ -85,6 +90,6 @@ export function tagCounts(climbs: SetterClimb[]): TagCounts {
   for (const c of climbs) for (const t of new Set(c.tags)) n.set(t, (n.get(t) ?? 0) + 1);
   const rows = [...n]
     .map(([tag, count]) => ({ tag, group: tag.split('-')[0] ?? tag, label: tagLabel(tag) || tag, count }))
-    .sort((a, b) => b.count - a.count || a.group.localeCompare(b.group) || a.label.localeCompare(b.label));
-  return { rows, groups: [...new Set(rows.map((r) => r.group))].sort(), untagged: climbs.filter((c) => c.tags.length === 0).length };
+    .sort((a, b) => b.count - a.count || byGroup(a.group, b.group) || a.label.localeCompare(b.label));
+  return { rows, groups: [...new Set(rows.map((r) => r.group))].sort(byGroup), untagged: climbs.filter((c) => c.tags.length === 0).length };
 }
