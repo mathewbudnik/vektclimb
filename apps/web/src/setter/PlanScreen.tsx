@@ -1,7 +1,9 @@
-// /setter/$gym/plan?date=: Assignment, laid out like Plastic's. Step through the days; each wall being reset is a tab
+// /setter/$gym/plan?date=: the planning board behind the Assignment page (AssignmentScreen, which "Plan a day" there
+// opens; the back arrow here returns to it). Step through the days; each wall being reset is a tab
 // (add walls by tapping them on the gym map), showing the wall in 3D over its colour × grade grid. The day's spread and
 // warnings fold up under the tabs; a warning opens its wall's tab. Save. Saving creates or edits each wall's pending set for that date.
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+// Without ?date= this address is the Assignment page itself (the sidebar's Assignment link points here).
+import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { checkDay, ropeCheckInput, type SetterColor, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
 import { pill } from '../design/pill';
@@ -15,6 +17,7 @@ import { GymFloorMap } from './GymFloorMap';
 import { WallView3D } from './WallView3D';
 import { openingAngle } from '../map/camera';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
+import { tabClass } from './assignment';
 import { Note, SetterShell, primary } from './SetterShell';
 import { ViewSwitch } from './fields';
 import { joinNames } from './wallList';
@@ -123,8 +126,6 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
     if (dirty) setLeaveTo(to);
     else goTo(to);
   };
-  const tabClass = (on: boolean) =>
-    `flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-[15px] font-semibold ${on ? 'border-indigo text-fg' : 'border-transparent text-fg-muted'}`;
   const sw = shown === 'add' ? null : dayWall.get(shown);
   const fw = shown === 'add' ? undefined : floorWall.get(shown);
   const dueRow = shown === 'add' ? undefined : dueOf.get(shown);
@@ -316,7 +317,7 @@ export function PlanScreen() {
   const { date: picked } = useSearch({ strict: false }) as { date?: string };
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);
-  const date = picked ?? due.data?.today ?? '';
+  const date = picked ?? '';
   const day = useSetterDay(slug, date, { poll: false });
   // Bumped by Reload: the grid starts again from the day as the server now has it.
   const [gen, setGen] = useState(0);
@@ -324,16 +325,18 @@ export function PlanScreen() {
     await day.refetch();
     setGen((n) => n + 1);
   };
-  const title = 'Assignment';
-  if (gym.isPending || due.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const title = 'Plan a day';
+  const back = { to: `/setter/${slug}/assignment`, label: 'Assignment' };
+  if (!picked) return <Navigate to="/setter/$gym/assignment" params={{ gym: slug }} replace />;
+  if (gym.isPending || due.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title} back={back}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
-  if (due.data && day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
-  if (!due.data || !day.data) return <SetterShell gym={shell} title={title}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!g.runByVekt) return <SetterShell gym={shell} title={title} back={back}><Note>This gym’s climbs still come from Plastic. An admin can move it to VEKT on the Home page.</Note></SetterShell>;
+  if (due.data && day.isPending) return <SetterShell gym={shell} title={title} back={back}><Note>Loading…</Note></SetterShell>;
+  if (!due.data || !day.data) return <SetterShell gym={shell} title={title} back={back}><Note>The day didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell gym={shell} title={title} back={back}>
       <PlanBody key={`${date}:${gen}`} g={g} day={day.data} due={due.data} date={date} today={due.data.today} onReload={reload} />
     </SetterShell>
   );
