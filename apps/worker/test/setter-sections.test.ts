@@ -161,18 +161,51 @@ describe('a plan that changes after stretches were claimed', () => {
   });
 
   it('a re-placed spot moves the day and wall revs, so phones polling pick it up, but not the climb\'s version', async () => {
-    await claim(0, ana);
-    await take(slots[0]!, 0, 0, ana);
-    await plan(7);
+    await claim(1, ana);
+    await take(slots[0]!, 1, 0, ana);
+    // the wall's cut changes behind the routes' backs, so nothing has re-placed the spot yet
+    f.db.exec(`insert into setter_walls (wall_id, stretch_size) values ('w1', 3) on conflict(wall_id) do update set stretch_size = 3`);
     const rev = async () => [(await (await f.call('GET', `${API}/gyms/sst/day/${DATE}`, undefined, ownerCookie)).json()).rev, (await (await f.call('GET', `${API}/walls/w1?set=${setId}`, undefined, ownerCookie)).json()).rev];
     const before = await rev();
+    expect(pin(slots[0]!)).toEqual(placeInSections(LINE, 3, 4, 1, 0));
     const version = (await climbOf(slots[0]!)).version;
-    await claim(1, ben); // nothing of ana's is touched, but her climb's spot is worked out again for two stretches
-    expect(pin(slots[0]!)).toEqual(placeInSections(LINE, 2, 4, 0, 0));
+    await claim(0, ben); // nothing of ana's is touched, but her climb's spot is worked out again for four stretches of three
+    expect(pin(slots[0]!)).toEqual(placeInSections(LINE, 4, 3, 1, 0));
     expect((await climbOf(slots[0]!)).version).toBe(version);
     const after = await rev();
     expect(after[0]).not.toBe(before[0]);
     expect(after[1]).not.toBe(before[1]);
+  });
+
+  it('saving the plan puts held spots right at once, before anyone does anything else on the wall', async () => {
+    await claim(0, ana);
+    await take(slots[0]!, 0, 0, ana);
+    await tap(slots[0]!, [12.3, 4], ana);
+    await claim(1, ben);
+    await take(slots[4]!, 1, 2, ben);
+    const w = await plan(7);
+    expect(pin(slots[4]!)).toEqual(placeInSections(LINE, 2, 4, 1, 2));
+    expect(w.set.climbs.find((c: SetterClimb) => c.id === slots[4]).pin).toEqual(placeInSections(LINE, 2, 4, 1, 2));
+    expect(pin(slots[0]!)).toEqual([12.3, 4]); // the tap stays
+  });
+
+  it('changing the wall\'s stretch size re-places held spots for the new size, and keeps a tapped one', async () => {
+    await claim(0, ana);
+    await claim(1, ben);
+    await take(slots[0]!, 0, 1, ana);
+    await take(slots[1]!, 0, 2, ana);
+    await take(slots[4]!, 1, 0, ben);
+    await tap(slots[1]!, [44.4, 6], ana);
+    const res = await f.call('PUT', `${API}/walls/w1/settings`, { rotationWeeks: null, stretchSize: 3 }, ownerCookie);
+    expect(res.status).toBe(200);
+    // twelve climbs in threes: four stretches
+    expect(pin(slots[0]!)).toEqual(placeInSections(LINE, 4, 3, 0, 1));
+    expect(pin(slots[4]!)).toEqual(placeInSections(LINE, 4, 3, 1, 0));
+    expect(pin(slots[1]!)).toEqual([44.4, 6]);
+    // and a later take still lands on the new grid
+    await take(slots[5]!, 1, 1, ben);
+    expect(pin(slots[5]!)).toEqual(placeInSections(LINE, 4, 3, 1, 1));
+    expect(pin(slots[0]!)).toEqual(placeInSections(LINE, 4, 3, 0, 1));
   });
 
   it('a stretch still held past the end keeps its own piece until it is released', async () => {

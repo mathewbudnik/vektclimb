@@ -13,7 +13,7 @@ import { gymRopeTurnover, ropeChecks, rotationOf } from './ropes';
 import { listStaff } from './staff';
 import { unreadOf } from './notices';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
-import { shortDay } from './claims';
+import { placeHeld, shortDay } from './claims';
 import { afterResponse, boardLink, holderDrafts, noticeInserts, pushNotices, type NoticeDraft } from './notify';
 import { gymTargets, stampOf } from './targets';
 
@@ -360,6 +360,11 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       }
       throw e;
     }
+  }
+  // A wall with more or fewer climbs has more or fewer stretches: climbs already held get their spots for the new count now.
+  for (const w of plan.walls) {
+    const set = pending.find((p) => p.wall_id === w.wallId);
+    if (set) await placeHeld(db, set.id, set.wall_id);
   }
   return c.json(await withUnread(db, await loadDay(db, gym, date, me.staffId), me.staffId));
 });

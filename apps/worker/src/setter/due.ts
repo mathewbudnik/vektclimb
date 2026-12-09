@@ -7,6 +7,7 @@ import { localDay } from './assignment';
 import { daysBetween } from './days';
 import { readTargets } from './targets';
 import { wallOf } from './wall';
+import { placeHeld } from './claims';
 import { unreadOf } from './notices';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { toWallRope, type WallRope, type WallRopeRow } from './ropes';
@@ -170,5 +171,8 @@ dueRoutes.put('/walls/:id/settings', async (c) => {
     )
     .bind(wall.id, s.rotationWeeks, s.stretchSize, s.gradeTargets ? JSON.stringify(s.gradeTargets) : null, s.gradeTargets === undefined ? 0 : 1)
     .run();
+  // A new stretch size cuts the wall differently: climbs held in its pending set get their spots for it now.
+  const pending = await c.env.DB.prepare("SELECT id FROM setter_sets WHERE wall_id = ? AND status = 'pending'").bind(wall.id).first<{ id: string }>();
+  if (pending) await placeHeld(c.env.DB, pending.id, wall.id);
   return c.json(s);
 });

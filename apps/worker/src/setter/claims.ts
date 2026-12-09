@@ -109,7 +109,8 @@ async function sectionsFor(db: D1Database, setId: string, wallId: string): Promi
  * gets one; a spot the app worked out under another stretch count (the plan changed since) is worked out again; a spot a
  * setter tapped is left where it is. Run after each claim, take, move and release, and safe to run at any time: track P
  * or a plan save may call it before reading spots. Versions don't move, so nobody's open sheet is refused over it; the
- * write time does, so the day and wall reads (whose rev carries the newest write) hand the new spots to everyone polling.
+ * write time does, past every other write in the set, so the day and wall reads (whose rev carries the newest write) hand the
+ * new spots to everyone polling.
  */
 export async function placeHeld(db: D1Database, setId: string, wallId: string): Promise<void> {
   const s = await sectionsFor(db, setId, wallId);
@@ -128,10 +129,10 @@ export async function placeHeld(db: D1Database, setId: string, wallId: string): 
     return [
       db
         .prepare(
-          `UPDATE setter_climbs SET pin_x = ?, pin_y = ?, updated_at = max(updated_at + 1, ?)
+          `UPDATE setter_climbs SET pin_x = ?, pin_y = ?, updated_at = max((SELECT max(updated_at) FROM setter_climbs WHERE set_id = ?) + 1, ?)
            WHERE id = ? AND stretch = ? AND pos = ? AND pin_x IS ? AND pin_y IS ? AND EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'pending')`,
         )
-        .bind(want[0], want[1], at, c.id, c.stretch, c.pos, c.pin_x, c.pin_y, setId),
+        .bind(want[0], want[1], setId, at, c.id, c.stretch, c.pos, c.pin_x, c.pin_y, setId),
     ];
   });
   if (writes.length) await db.batch(writes);
