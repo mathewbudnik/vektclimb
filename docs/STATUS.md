@@ -1,11 +1,11 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-07.
+Last updated: 2026-12-08.
 
 ## Live now
 
-vektclimb.com runs `main` at `133585f8` (worker version `453bf073`, a second deploy of the same commit right after `5be34e8b`), deployed 2026-12-07. Remote migrations up to 0047 are applied (0042 is held for the setter history import).
+vektclimb.com runs `main` at `290284fd` (worker version `53cc73a6`), deployed 2026-12-08. Remote migrations up to 0047, plus 0055, are applied (0042 is held for the setter history import).
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
@@ -35,6 +35,7 @@ vektclimb.com runs `main` at `133585f8` (worker version `453bf073`, a second dep
 - **Accent colour kept (owner, 2026-12-06):** electric indigo `#6F00FF` stays after the Grape, Send green and no-accent boards. Findings and a token-rename plan in `docs/superpowers/specs/2026-12-06-accent-colour-decision.md`.
 - **Test account removed (2026-12-07):** the demo "Smoke Log Tester" held live Silver Street territory; it was purged through the worker's own purge (deleted_at backdated), and territory rebuilt. The crown reads "Crown open".
 - **Setter tool (PRs #30, #31, #51, #52, #54):** `/setter`, a phone-first Plastic replacement for setters. Rounds 1 to 3: due list, walls and stretches, colour families, claims, grade targets, tasks, admin, ropes with anchors and set-age colours (none under 4 weeks, orange 4–8, red 8+), media, notifications, and what climbers see. Migrations 0035–0041 and 0043–0047 applied 2026-12-07. Checked live signed out only (sign-in screen). Setters sign in with the emailed code, which is still off on the live site (`emailOtp:false`, email sending on hold), so nobody can sign in to it live yet.
+- **Setter tool, Plastic baseline and round 4 (PRs #58–#66, deployed 2026-12-08):** the setter app laid out like Plastic. The map shows 3D walls with grades above them and VEKT wall names, and a wall page lists its climbs left to right. + adds a climb, and there are Assignment and Gym overview pages. Round 4 adds wall sections, two statuses (Not set, Complete) with Publish day, duplicate and neighbour checks, grade and colour swaps, rope 5.x grades, and plain wall ages with no "due" wording. The cleanup pass (#66) added quieter charts, 3D walls on the wall cards, and one Gym list. Migration 0055 (planned climbs moved to the two statuses) was applied 2026-12-08. Checked live signed out only; setter sign-in is still off.
 - **Climber fixes (PR #53):** the reload guard reloads once more 5 s later if the first reload is also stale, and + Try / Undo work offline (queued in IndexedDB `vekt-tries`, sent in order when back online).
 - **e2e (PR #27):** the signed-in mock answers climbs, projects and progress, and the theme checks use the pass colours. `log-anywhere`, `crew-map` and `multi-gym-fixes` hard-code `localhost:4173`, so run them on the default port.
 
@@ -42,12 +43,12 @@ vektclimb.com runs `main` at `133585f8` (worker version `453bf073`, a second dep
 
 | Work | Branch | State |
 |---|---|---|
-| Setter tool round 4: the owner's picking flow (gap list from the track B session, 2026-12-07) | none yet | Not started. |
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
 
 ## Next
 
+- Setter tool: the owner goes through the Plastic baseline and picks what to change. The setter-side branches #58–#66 are merged and can be deleted.
 - Setter sign-in on the live site needs emailed codes turned on (on hold under the no-paid-services rule); then add the first setter and check the signed-in screens on a phone.
 - Rope walls still show V grades in the log sheet (`EntrySheet`) and climb screen.
 - Reload guard's second retry: it can only be seen on the next deploy (pages from before 2026-12-07's deploy still run the old guard). On that deploy, check a stale tab recovers on its own.
