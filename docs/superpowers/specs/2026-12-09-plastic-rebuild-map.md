@@ -42,9 +42,10 @@ What's new here: those notes worked from names in the minified bundle and from l
    - reset, publish and Assignment
    - settings and reports
 4. **A live check in the owner's signed-in Chrome, read only.** I opened Gym, a zone page and each of its tabs (Map, Wall, Gym, Setters, Tags, Photo), then Assignment and Map.
-   - Opening a zone page runs about 17 read queries.
+   - Opening a zone page sends about 17 GraphQL requests. Their bodies weren't visible; the code chunks it loaded (`getWallBySlug`, `getWallSet`, `getWallSetsForWall`, `getDistributionForWallset`, `getPlacardSettings`, `getGrades`) show they are reads.
    - I stayed on Silver Street on purpose. Opening another gym's page silently saves it as the user's default gym (`updateUserDefaultGym`, see §9).
-   - No HAR was saved, and no token was read or recorded.
+   - No HAR was saved, no REA browser capture was run, and no token was read or recorded.
+   - The four readers' full notes, with line numbers, are in the shared side-session notes folder under `plastic-rebuild-map-findings/`.
 5. **VEKT's side** was read from `origin/main` at `e9fcc87f`: routes, worker handlers and migrations. `STATUS.md` was not used as evidence.
 
 **Limits.**
@@ -260,8 +261,8 @@ Rows in order:
 
 | Plastic | VEKT |
 |---|---|
-| The rows above | **Match** for rows 1–8 and 11–14 (`climb/ClimbRows.tsx`); RIC is placed last by the owner's choice |
-| RIC scored **1–5** | **Wrong**: VEKT stores 0–3 (`ClimbEditSchema`). Pick one scale before setters compare the two apps. |
+| The rows above | **Match** for rows 1–7 and 11–14 (`climb/ClimbRows.tsx`); RIC is placed last by the owner's choice |
+| RIC scored **1–5**, shown only when the gym turns RIC on | **Differs**: VEKT stores 0–3 (`ClimbEditSchema`). RIC looks switched off at Silver Street: the live zone page had no RIC tab and the cards had no RIC button. So this only matters if a gym uses RIC. |
 | Tags: built-in groups plus the gym's own tags with icons | **Differs**: VEKT has a fixed list of 18 VEKT skills, with no groups and no gym tags |
 | Comments & ratings row | **Missing**: VEKT has no climber comments or star ratings yet; Reports → Feedback stands in |
 | Competition categories | **Missing** (fine; no comps yet) |
@@ -295,7 +296,7 @@ Anything at 5 or higher counts as done: it fills the progress bar, Hide Complete
 | **Full Reset** form: Name ("Dec 9 Set"), Set Date, an optional competition, **Set Immediately** (on by default), Setter Notes | **Match** (`ResetScreen.tsx`): new set, set now or keep pending |
 | **Fill-in** form: Set Date, plus the set to add to (any of the last 10) | **Differs**: VEKT fills the pending or current set only |
 | Counts grid: tap a colour swatch to get one − / + counter per grade for that colour. Plastic doesn't show a full grid. Use Current Set Counts, Clear All, Reset Colors (moves every count onto one colour such as "Unassigned"). | **Differs**: VEKT shows a full colour × grade grid (`CountGrid.tsx`). Missing: "Use Current Set Counts" and "Reset Colors". |
-| **Projected Stats**, worked out in the browser: | **Part**: VEKT's Plan screen shows the spread and warnings. The reset screen's projections need checking against this row. |
+| **Projected Stats**, worked out in the browser: | **Part**: VEKT's Plan screen shows the spread and warnings. The reset screen's projections were not compared with this row. |
 | • the wall's chart with wall targets | |
 | • Show Previous Set, at 30 % | |
 | • the gym's chart with this wall's old set taken out (full reset) or kept in (fill-in) | |
@@ -332,7 +333,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • `lanes` = "x1,y1,x2,y2" segments | | |
 | • each set keeps its own copy | | |
 | A climb's `location` is "x,y" in that frame. It's saved unrounded and cut to whole numbers when read. No location means no dot. OK without a tap saves "0,0" (a bug). | `util.js`, `LocationModal` | **Differs**: `pin_x` / `pin_y` are floor points in gym-plan coordinates. The sync already turns Plastic's `location` into these (`plastic/place.ts`). |
-| A dot is a 19 px circle in the colour, with the second colour as its ring and the grade inside ("5." dropped). Text is white on dark colours (luma ≤ 179). Selected: a pink ring. While placing a climb, the others fade to 30 %. | `component/Wall/WallMapMarker.jsx`, `index-11950.css` | **Differs**, by the owner's choice: dots float above the wall, left to right (`GradeDots.tsx`) |
+| A dot is a 19 px circle in the colour, with the second colour as its ring and the grade inside ("5." dropped). Text is white on dark colours (luma ≤ 179). Selected: a pink ring. While placing a climb, the others fade to 30 %. | `component/Wall/WallMapMarker.jsx`, `index-11950.css` | **Differs** on the wall page: dots float above the wall, left to right (`GradeDots.tsx`, owner 2026-12-08). **In flight** on the gym map: branch `claude/setter-map-dots-at-spots` (session `setter-dots-card`, 2 commits, unpushed) moves map marks to each climb's own spot, as Plastic does, and makes them squircle pills. |
 | Dots go exactly where the setter taps. No snapping, no handling of overlaps. Anchors aren't tied to a position. | `ClickBox.jsx`, `WallMap.jsx` | **Differs**: VEKT places a dot on the wall face or the floor, auto-places climbs held in a stretch, and spreads unplaced climbs at publish |
 | Gym map: | `component/GymMap/GymMap.jsx`, `MapTransformer.jsx` | **Match** for labels and age (`GymFloorMap.tsx`); **Differs** in being 3D |
 | • layers ("sectors") of 1000 × 600 with an optional photo | | |
@@ -378,7 +379,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • one Save replaces the whole list | | |
 | **Custom circuits** (a second grouping, not hold colour) | `CircuitCustomSettingsView.jsx` | **Missing**. Momentum doesn't appear to use them (only colour circuits showed live). Confirm with the owner. |
 | **Tags**: the gym's own tags, each with a name, colour and one of 24 icons; one Save replaces the list | `container/Settings/TagSettings.jsx` | **Missing**: VEKT's tag list is fixed (`SETTER_TAGS`) |
-| **Targets**: | `container/Settings/GradeTargetSettingsView.jsx` | **Match** (`TargetsScreen.tsx`); check that VEKT uses the same thresholds |
+| **Targets**: | `container/Settings/GradeTargetSettingsView.jsx` | **Match** for the screens (`TargetsScreen.tsx`). The warning and alert thresholds were not compared. |
 | • gym chart with a Grade \| Target table | | |
 | • a Walls dropdown for each wall's targets | | |
 | • warning past ±15 %, alert past ±30 % | | |
@@ -412,7 +413,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | **Export Setting Data**: | `container/Gym/GymView.jsx` | **Match** (`export/setting.csv`) |
 | • CSV of the current set or a date range, one gym or several | | |
 | • REST `/api/gym/export`; columns: **server** | | |
-| **Gym overview**: | same | **Match** (`overview/GymOverview.tsx`); check the sort order |
+| **Gym overview**: | same | **Match** for the sections (`overview/GymOverview.tsx`). The wall-card sort order was not compared. |
 | • stats and tags tabs | | |
 | • the KAYA strip | | |
 | • RIC section | | |
@@ -442,13 +443,15 @@ This is worked out from the client code. It wasn't reproduced live, because that
 6. **Typed notes get wiped.** Any live update from someone else on the wall resets notes typed in the last 10 s.
 7. **Name saves on every keystroke,** each time as a full-climb write.
 
-**VEKT already avoids 1–4:**
+**VEKT already avoids 1–3:**
 
 - version-checked climb saves (409 when stale)
 - stretch and climb claims, kept unique by database keys
 - an atomic bulk edit
 
-Keep all of these through the rebuild. "Faithful" means the screens and flows, not these bugs. Two follow-ups:
+Whether VEKT's select mode can act on climbs hidden by a filter (item 4) was not checked.
+
+Keep all of these through the rebuild. "Faithful" means the screens and flows, not these bugs.
 
 - **A gap still open:** VEKT polls every 4–10 s instead of pushing updates. An open climb page can go stale and then hit 409. Make sure a 409 shows the setter the fresh climb with their change re-applied, not just an error.
 
@@ -459,14 +462,13 @@ Keep all of these through the rebuild. "Faithful" means the screens and flows, n
    - VEKT's `ClimbEditSchema` has no `wallId` either.
    - This is the crew's biggest ask, and the first thing to add beyond Plastic.
 2. **Zone page tabs.** Wall, Gym, Setters, Tags and Photo are how setters check the spread while they set. VEKT has the data but not the tabs.
-3. **Setters page in the wrong place.** In Plastic, the sidebar's Setters opens setter stats. In VEKT it opens user management.
-4. **RIC scale.** VEKT uses 0–3; Plastic uses 1–5.
-5. **Tags.**
+3. **Setters page in the wrong place.** In Plastic, the sidebar's Setters opens setter stats. On `main`, VEKT's opens user management. A fix is already built on branch `claude/setter-setters-page-e1fa8e` (3 commits, unpushed; note `plastic-baseline-setters-page.md`). It waits on the owner's review, not on new work.
+4. **Tags.**
    - No gym tags, no tag groups and no icons.
    - The live gym has about 30 custom tags (Crimps, Slopers, Two-handed Start, League Boulder, Zero-G 2025 …) next to Plastic's Movement, Grip and Footwork groups.
    - VEKT's fixed 18 VEKT skills can't hold "League Boulder" or "Zero-G 2025".
-6. **Comments & ratings on a climb.** Missing, and setters read it in Plastic.
-7. **Smaller gaps:**
+5. **Comments & ratings on a climb.** Missing, and setters read it in Plastic.
+6. **Smaller gaps:**
    - the progress bar
    - the auto-prompts after a status change
    - "Use Current Set Counts" / "Reset Colors" on reset
@@ -476,9 +478,10 @@ Keep all of these through the rebuild. "Faithful" means the screens and flows, n
    - status and grade filters on the zone page
    - rope-specific hide-grade days
    - the KAYA gym menu
-8. **Admin-only gaps:**
+7. **Admin-only gaps:**
    - Wall-shape editing and the map editor are missing. Plastic staff do these, not gym staff.
    - Automated email reports are missing and blocked on email sending.
+8. **RIC scale** (only if a gym turns RIC on). VEKT uses 0–3; Plastic uses 1–5.
 
 ## 8. Build order (small PRs, one session each)
 
@@ -488,12 +491,12 @@ Each PR is about half a day, phone-first, and checked in the browser at 390 px a
 |---|---|---|---|
 | 1 | **Move a climb to another wall.** A Wall row in the climb dialog moves a climb within today's sets. | `S/setter.ts` (`wallId` on the edit), `A/climbs.ts`, `W/climb/ClimbRows.tsx` | A climb on Hummingbird 13 moves to 12 and keeps its setter, status and tags. Its pin is cleared for re-placing. Version-checked. |
 | 2 | **Zone page tabs**: Map · Wall · Gym · Setters · Tags · Photo, the chosen tab remembered. | `W/WallScreen.tsx`, a new `W/zone/ZoneTabs.tsx`, reusing `SpreadChart`, `overview/*`, `media/SetPhotos` | Each tab shows what §5.1 lists, from existing reads |
-| 3 | **Setters page** like Plastic's `/setters/:gym`: one card per setter. The sidebar's Setters opens it; user management moves under Manage. | `W/SetterShell.tsx`, a new `W/SettersScreen.tsx`, `A/reports.ts` (reuse) | The sidebar matches Plastic's, and the cards show the §5.8 stats |
+| 3 | **Setters page**: already built on `claude/setter-setters-page-e1fa8e`. Review it and open its PR, adding the stats it lacks if wanted (gems per colour, rating). | that branch | The owner approves the branch |
 | 4 | **Gym tags**: | a migration (`setter_tags`), `A/` tags routes, `W/TagsScreen.tsx`, `ClimbRows` | A gym can add "League Boulder" and pick it on a climb |
 | | • a tags table with type groups (General, Movement, Grip, Footwork, Style, Custom), colour and icon | | |
 | | • the dialog's Tags row is grouped | | |
 | | • VEKT's 18 skills become the built-in set | | |
-| 5 | **RIC 1–5** to match Plastic, with a migration that maps 0–3 → 1–4 | `S/setter.ts`, a migration, `ClimbRows` | Same numbers as Plastic for imported climbs |
+| 5 | **RIC 1–5**, only if a gym that uses RIC moves to VEKT; otherwise drop it | `S/setter.ts`, `ClimbRows` | Owner decides |
 | 6 | **Zone page polish**: progress bar; status and grade filters; Location/Tags prompts after a status change; Solo/Collab setter picker | `W/WallScreen.tsx`, `zone/*`, `ClimbRows` | Matches §5.1 rows marked Missing |
 | 7 | **Reset parity**: "Use Current Set Counts", "Reset Colors", projected wall and gym charts with targets and Show Previous Set | `W/ResetScreen.tsx`, `CountGrid.tsx` | Same numbers as Plastic's Projected Stats for the same counts |
 | 8 | **Comments & ratings row** (read only), from VEKT's ascents, scouts and reactions: stars only if VEKT adds ratings; consensus grade and soft/solid/hard now | `ClimbRows`, `A/feedback.ts` | The row shows on a climb with ascents |
@@ -503,6 +506,8 @@ Each PR is about half a day, phone-first, and checked in the browser at 390 px a
 | Later | Wall-shape editor, map editor, automated reports (needs email), the KAYA gym menu, contacts, news posts | | Owner decides |
 
 Order notes:
+
+- **In flight, don't collide:** `setter-dots-card` (`claude/setter-map-dots-at-spots`) touches `GymFloorMap.tsx`, `WallView3D.tsx` and `GradeDots.tsx`. PRs 2, 6 and 9 touch `WallScreen.tsx` and `GymScreen.tsx`, so start them after that branch lands. The zone-page, climb-dialog and map-page baseline branches have no commits beyond `main`.
 
 - 1 comes first because the crew asked for it and nobody else is touching that code.
 - 2 and 3 are the biggest "this doesn't feel like Plastic" gaps.
@@ -531,3 +536,161 @@ Order notes:
 - What the automated report emails contain.
 
 None of these block the build order above. Where a PR needs one, it should look in the live app (read only, default gym only) or ask the owner.
+
+## Appendix A. GraphQL operations in scope (build 11950)
+
+From Plastic's `graphql/` folder: 191 operations, 122 of them in scope. Each line gives the name, its arguments, and the fragment it returns. Left out: challenges, competitions, outdoor and guidebook, billing, and destination roles. VEKT must never send a mutation to Plastic; these are recorded only to rebuild the same actions in VEKT.
+
+### Queries
+- `circuitsForCompetition` ($competition_id: ID!) → CircuitFields
+- `circuitsForGym` ($gym_id: ID!, $climb_type_id: ID) → CircuitFields
+- `circuitsForWallSet` ($wall_set_id: ID!) → CircuitFields
+- `circuitCustomsForGym` ($gym_id: ID!, $climb_type_id: ID) → CircuitCustomFields
+- `circuitCustomsForWallSet` ($wall_set_id: ID!) → CircuitCustomFields
+- `commentsForClimb` ($climb_id: ID!, $offset: Int!, $count: Int!)
+- `commentsForGyms` ($gym_ids: [ID]!, $offset: Int!, $count: Int!)
+- `allClimbStatuses` ()
+- `allClimbTypes` ()
+- `contactsForGym` ($gym_id: ID!, $offset: Int!, $count: Int!) → ContactFields
+- `engagementStatsDistributionForGymAscents` ($gym_ids: [ID]!) → EngagementStatsDistributionFields
+- `engagementStatsDistributionForGymLoggers` ($gym_ids: [ID]!) → EngagementStatsDistributionFields
+- `engagementStatsDistributionForGymSessions` ($gym_ids: [ID]!) → EngagementStatsDistributionFields
+- `engagementStatsDistributionForGymVideos` ($gym_ids: [ID]!) → EngagementStatsDistributionFields
+- `engagementStatsDistributionForGymViewership` ($gym_ids: [ID]!) → EngagementStatsDistributionFields
+- `allGenders` ()
+- `genderStatsDistributionForGymAscentUsers` ($gym_ids: [ID]!, $climb_type_id: ID!) → GenderStatsDistributionFields
+- `genderStatsDistributionForGymAscents` ($gym_ids: [ID]!, $climb_type_id: ID!) → GenderStatsDistributionFields
+- `allGrades` ($climb_type_id: ID, $grade_type_id: ID, $embed_auth: String, $show_hidden_grades: Boolean)
+- `gradeTargets` ($gym_id: ID!) → GradeTargetFields
+- `wallGradeTargets` ($wall_id: ID!) → GradeTargetFields
+- `wallGradeTargetsForGym` ($gym_id: ID!) → GradeTargetFields
+- `gym` ($id: ID, $embed_auth: String) → GymFields
+- `gymBySlug` ($slug: String!) → GymFields
+- `gymSetDates` ($id: ID!, $offset: Int!, $count: Int!)
+- `gymsForChallenge` ($challenge_id: ID!)
+- `gymsForSetter` ($user_id: ID!)
+- `gymsForUser` ()
+- `placardSettings` ($gym_id: ID!) → PlacardSettingsFields
+- `checkGymMapEmbedAuth` ($gym_id: ID!, $referrer: String!)
+- `gymMap` ($gym_id: ID, $embed_auth: String) → GymMapFields
+- `gymMetaCategories` ()
+- `gymMetaItems` ($gym_id: ID!)
+- `gymMetaTypes` ()
+- `gymNewsPosts` ($gym_id: ID!, $offset: Int, $count: Int) → GymNewsPostFields
+- `userActivityForClimbsGymCurrent` ($gym_id: ID!, $climb_type_id: ID) → GymUserActivityFields
+- `userActivityForGym` ($gym_id: ID!, $climb_type_id: ID, $date_start: DateTime, $date_end: DateTime) → GymUserActivityFields
+- `userActivityForSettersGym` ($ids: [ID], $gym_id: ID!, $climb_type_id: ID) → GymUserActivityFields
+- `userActivityForSettersGymCurrent` ($gym_id: ID!, $climb_type_id: ID) → GymUserActivityFields
+- `userActivityForWalls` ($gym_id: ID!, $climb_type_id: ID) → GymUserActivityFields
+- `circuitsLink` ()
+- `ricLink` ()
+- `terms` ()
+- `singleReport` ($gym_id: ID!, $climb_type_id: ID!, $start_date: DateTime!, $end_date: DateTime!) → SingleReportFields
+- `reportConfigsForUser` ($gym_id: ID!, $offset: Int!, $count: Int!) → ReportConfigFields
+- `runsForReportConfig` ($id: ID!, $offset: Int!, $count: Int!) → ReportRunFields
+- `allRoles` ()
+- `userRole` ($gym_id: ID!)
+- `userRolesForGym` ($gym_id: ID!)
+- `isSuper` ()
+- `settersForGym` ($gym_id: ID!) → SetterFields
+- `settersForWallSet` ($wall_set_id: ID!) → SetterFields
+- `distributionForGymSetters` ($gym_id: ID!, $climb_type_id: ID!) → SetterStatsFields
+- `distributionForGymSettersCurrent` ($gym_id: ID!, $climb_type_id: ID!) → SetterStatsFields
+- `distributionForWallSetSetters` ($wall_set_id: ID!) → SetterStatsFields
+- `distributionForGymCurrent` ($gym_id: ID!, $climb_type_id: ID!, $filter_lead: Int) → StatsDistributionFields
+- `distributionForGymCurrent` ($gym_id: ID!, $climb_type_id: ID!, $hide_color_ids: [ID]) → StatsDistributionFields
+- `distributionForGymUser` ($gym_id: ID!, $climb_type_id: ID!, $user_id: ID!) → StatsDistributionFields
+- `distributionForWallSet` ($wall_set_id: ID!, $filter_lead: Int) → StatsDistributionFields
+- `allTags` () → TagFields
+- `tags` ($gym_id: ID!, $include_global: Boolean) → TagFields
+- `tagDistributionForGymCurrent` ($gym_id: ID!, $climb_type_id: ID!) → TagStatsDistributionFields
+- `tagDistributionForWallSet` ($wall_set_id: ID!) → TagStatsDistributionFields
+- `user` () → UserFields
+- `userBySlug` ($slug: String!) → UserFields
+- `userSearch` ($term: String!)
+- `userStats` ($user_id: ID!)
+- `wallBySlug` ($gym_id: ID!, $slug: String!) → WallFields
+- `wallsForDate` ($gym_id: ID!, $date: DateTime!) → WallFields
+- `wallsForGym` ($gym_id: ID, $embed_auth: String) → WallFields
+- `wallsForGym` ($gym_id: ID, $embed_auth: String) → WallFullFields
+- `wallGroupNameSearch` ($gym_id: ID!, $term: String, $climb_type_id: ID!)
+- `wallset` ($id: ID!) → WallSetFields
+- `wallsetsForDate` ($gym_id: ID!, $date: DateTime!) → WallSetFields
+- `wallsetsForWall` ($wall_id: ID!, $offset: Int!, $count: Int!) → WallSetFields
+### Mutations
+- `updateCircuitsForGym` ($gym_id: ID!, $circuits: [CircuitInput]!) → CircuitFields
+- `updateCircuitCustomsForGym` ($gym_id: ID!, $circuit_customs: [CircuitCustomInput]!) → CircuitCustomFields
+- `createClimb` ($wall_set_id: ID!, $grade_id: ID!, $circuit_id: ID!, $circuit_custom_id: ID, $anchor: Int) → ClimbFields
+- `deleteClimb` ($id: ID!) → ClimbFields
+- `deleteMultipleClimbs` ($ids: [ID]!) → ClimbFields
+- `updateClimb` ($id: ID!, $grade_id: ID!, $circuit_id: ID!, $circuit_custom_id: ID, $climb_status_id: ID!, $setter_ids: [ID]!, $competition_category_ids: [ID]!, $tag_ids: [ID]!, $risk: Int!, $intensity: Int!, $complexity: Int!, $notes: String, $location: String, $gem: Boolean, $lead: Boolean, $stripped: Boolean, $date_set: DateTime, $photo_url: String, $video_url: String, $anchor: Int, $points: Int, $name: String, $is_benchmark: Boolean) → ClimbFields
+- `updateMultipleClimbs` ($ids: [ID]!, $grade_id: ID, $circuit_id: ID, $circuit_custom_id: ID, $climb_status_id: ID, $setter_ids: [ID], $competition_category_ids: [ID], $tag_ids: [ID], $risk: Int, $intensity: Int, $complexity: Int, $gem: Boolean, $lead: Boolean, $stripped: Boolean, $date_set: DateTime, $anchor: Int, $points: Int, $is_benchmark: Boolean) → ClimbFields
+- `createContact` ($fname: String!, $lname: String!, $email: String!, $role: String!, $gym_ids: [ID]!) → ContactFields
+- `deleteContact` ($id: ID!) → ContactFields
+- `updateContact` ($id: ID!, $role: String!, $gym_ids: [ID]!) → ContactFields
+- `updateGradeTargets` ($gym_id: ID!, $grade_targets: [GradeTargetInput]!)
+- `updateGradeTargetsForWalls` ($gym_id: ID!, $wall_grade_targets: [WallGradeTargetsInput]!) → GradeTargetFields
+- `createGym` ($name: String!, $website: String!, $nickname: String, $subscription_plan_id: ID, $climb_type_ids: [ID]!, $circuit_climb_type_ids: [ID]!, $circuit_custom_climb_type_ids: [ID]!, $ric_climb_type_ids: [ID]!, $french_climb_type_ids: [ID]!, $uiaa_climb_type_ids: [ID]!, $us_indoor_climb_type_ids: [ID]!, $terms_accepted: Boolean!, $terms_kv_id: ID!, $date_tz: String, $address: String, $city: String, $postal_code: String, $region: String, $country: String, $is_official: Boolean, $member_size: Int) → GymFields
+- `deleteGym` ($id: ID!) → GymFields
+- `editGym` ($id: ID!, $name: String!, $website: String!, $nickname: String, $photo_url: String, $climb_types: [GymClimbTypeInput]!, $date_tz: String, $address: String, $city: String, $postal_code: String, $region: String, $country: String, $banner_photo_url: String, $is_official: Boolean, $report_embed_url: String, $is_assignments_enabled: Boolean, $is_set_date_enabled: Boolean, $is_custom_tags_enabled: Boolean, $is_gym_map_enabled: Boolean, $is_challenges_enabled: Boolean, $is_setting_reports_enabled: Boolean, $is_engagement_reports_enabled: Boolean, $is_data_export_enabled: Boolean, $member_size: Int,) → GymFields
+- `updatePlacardSettings` ($gym_id: ID!, $layout_type_id: ID, $logo_enabled: Boolean, $color_enabled: Boolean, $gem_enabled: Boolean, $notes_enabled: Boolean, $setters_enabled: Boolean, $date_enabled: Boolean, $tags_enabled: Boolean, $border_enabled: Boolean) → PlacardSettingsFields
+- `updateRedpointSettings` ($gym_id: ID!, $rp_private: Boolean!, $rp_access_code: String, $rp_hide_grade_days: Int, $rp_hide_grade_days_routes: Int, $rp_hide_setters: Boolean) → GymFields
+- `updateGymMap` ($gym_id: ID!, $layers: [GymMapLayerInput]!) → GymMapFields
+- `updateGymMetaItems` ($gym_id: ID!, $newItems: [GymMetaItemInput], $deletedItems: [ID])
+- `createGymNewsPost` ($gym_ids: [ID]!, $text: String!) → GymNewsPostFields
+- `deleteGymNewsPost` ($id: ID!) → GymNewsPostFields
+- `createReportConfig` ($name: String!, $gym_ids: [ID]!, $report_type_id: ID!, $contact_ids: [ID]!) → ReportConfigFields
+- `deleteReportConfig` ($id: ID!) → ReportConfigFields
+- `updateReportConfig` ($id: ID!, $name: String!, $gym_ids: [ID]!, $cadence_id: ID!, $contact_ids: [ID]!) → ReportConfigFields
+- `updateUserRoles` ($gym_id: ID!, $user_roles: [UserRoleInput])
+- `updateTags` ($gym_id: ID!, $tags: [TagInput]!) → TagFields
+- `createUser` ($email: String!, $password: String!, $fname: String!, $lname: String!, $nickname: String, $terms_accepted: Boolean!, $terms_kv_id: ID!) → UserFields
+- `deleteUser` ($id: ID!) → UserFields
+- `updateUser` ($email: String!, $password: String, $newPassword: String, $fname: String!, $lname: String!, $nickname: String, $photo_url: String, $bio: String) → UserFields
+- `updateUserDefaultGym` ($gym_slug: String!)
+- `createWall` ($gym_id: ID!, $name: String!, $climb_type_id: ID!, $canvas_points: String, $lanes: String, $height: Int, $width: Int, $anchor_start: Int, $anchor_end: Int) → WallFields
+- `deleteWall` ($id: ID!) → WallFields
+- `updateWall` ($id: ID!, $name: String!, $wall_set_id: ID, $canvas_points: String, $bg_canvas_points: String, $lanes: String, $height: Int, $width: Int, $anchor_start: Int, $anchor_end: Int, $group_name: String) → WallFields
+- `addToWallSet` ($wall_set_id: ID!, $date: DateTime, $distribution: [WallSetResetCircuit]!, $use_circuit_custom: Boolean) → WallSetFields
+- `createWallSet` ($name: String!, $wall_id: ID!, $competition_id: ID, $competition_round_id: ID, $set_immediately: Boolean!, $date: DateTime, $notes: String, $distribution: [WallSetResetCircuit]!, $use_circuit_custom: Boolean) → WallSetFields
+- `deleteWallSet` ($id: ID!) → WallSetFields
+- `stripByAnchors` ($wall_set_id: ID!, $anchors: [Int]) → WallSetFields
+- `stripByColors` ($wall_set_id: ID!, $circuit_ids: [ID]) → WallSetFields
+- `stripByTags` ($wall_set_id: ID!, $tag_ids: [ID]) → WallSetFields
+- `updateWallSetNotes` ($id: ID!, $notes: String)
+- `updateWallSetPhoto` ($id: ID!, $photo_url: String)
+### Subscriptions
+- `climbAdded` ($wall_set_id: ID!) → ClimbFields
+- `climbDeleted` ($wall_set_id: ID!) → ClimbFields
+- `climbUpdated` ($wall_set_id: ID!) → ClimbFields
+- `gymUpdated` ($gym_id: ID!) → ClimbFields
+- `wallSetCreated` ($wall_id: ID!) → WallSetFields
+- `wallSetUpdated` ($wall_set_id: ID!) → WallSetFields
+
+## Appendix B. Fragment fields
+
+Fragments that §4 does not already list in full.
+
+- **CircuitFields** on Circuit: id name color color_secondary grades { id name grade_type_id } grade_start_id grade_end_id climb_type_id gym_id competition_id
+- **CircuitCustomFields** on CircuitCustom: id name color color_secondary grades { id name grade_type_id } grade_start_id grade_end_id climb_type_id gym_id
+- **ClimbFields** on Climb: id grade_id circuit_id circuit_custom_id climb_status_id climb_type_id risk intensity complexity notes location gem lead anchor stripped photo_url thumbnail_url video_url video_thumbnail_url date_set setter_ids competition_category_ids tag_ids wall_set_id wall_id points name is_benchmark optimistic @client
+- **ClimbBasicFields** on Climb: id name grade_id climb_type_id risk intensity complexity notes location gem lead anchor stripped photo_url thumbnail_url video_url video_thumbnail_url date_set points
+- **ContactFields** on Contact: id fname lname email role gym_ids
+- **EngagementStatsDistributionFields** on EngagementStatsDistribution: gym_id gym_name total_count data { count date }
+- **GenderStatsDistributionFields** on GenderStatsDistribution: data { name total_count male_count female_count nonbinary_count undisclosed_count }
+- **GradeTargetFields** on GradeTarget: id grade_id target
+- **GymFields** on Gym: id name website nickname slug photo_url thumbnail_url subscription_plan { id name } created_by date_created climb_types { id name grade_type_id stale_climb_threshold } circuit_climb_type_ids circuit_custom_climb_type_ids ric_climb_type_ids french_climb_type_ids uiaa_climb_type_ids us_indoor_climb_type_ids user_payment_id next_billing_date last_bill_paid trial_end subscription_status rp_enabled rp_private rp_access_code rp_hide_grade_days rp_hide_grade_days_routes rp_hide_setters billing_status trial_end_date delinquent_date date_tz rp_challenges_enabled address city postal_code region country banner_photo_url is_official report_embed_url ascent_count is_assignments_enabled is_set_date_enabled is_custom_tags_enabled is_gym_map_enabled is_challenges_enabled is_setting_reports_enabled is_engagement_reports_enabled is_data_export_enabled qbo_customer_id member_size
+- **GymMapFields** on GymMap: id layers { id climb_type_id name height width walls { id wall_id posX posY scaleX scaleY rotate gym_map_layer_id } photo_url }
+- **GymUserActivityFields** on GymUserActivity: id entity_primary_id viewer_count logger_count ascent_count avg_rating video_count video_coverage comment_count avg_grade_ordering avg_grade_stiffness
+- **PlacardSettingsFields** on PlacardSettings: id gym_id layout_type_id logo_enabled color_enabled gem_enabled notes_enabled setters_enabled date_enabled tags_enabled border_enabled
+- **ReportConfigFields** on ReportConfig: id name gym_ids report_type_id contacts { ...ContactFields }
+- **ReportRunFields** on ReportRun: id html date_created
+- **SetterFields** on Setter: id fname lname nickname photo_url thumbnail_url slug
+- **SetterStatsFields** on SetterStats: id setter { ...SetterFields } stats { ...StatsDistributionFields }
+- **SingleReportFields** on SingleReport: id gym_id climb_type_id start_date end_date start_stats { ...StatsDistributionFields } end_stats { ...StatsDistributionFields } total_climbs total_walls_set avg_setters_per_set avg_climbs_per_setter most_set_grade_id most_set_color_id, setters { id gym_id setter_id climb_type_id name start_date end_date total_climbs total_walls_set total_dates_set total_gems avg_climbs_per_set most_set_grade_id most_set_color_id }
+- **StatsDistributionFields** on StatsDistribution: id climb_count grades { id grade_id grade_name colors { id color_id color color_secondary color_name climb_count } circuit_customs { id color_id color color_secondary color_name climb_count } climb_count target risk intensity complexity risky_count intense_count complex_count varied_count ordering gems } colors { id color_id color color_secondary color_name climb_count risk intensity complexity risky_count intense_count complex_count varied_count gems } circuit_customs { id color_id color color_secondary color_name climb_count risk intensity complexity risky_count intense_count complex_count varied_count gems } risk intensity complexity risky_count intense_count complex_count varied_count gems
+- **TagFields** on Tag: id name color icon tag_type_id
+- **TagStatsDistributionFields** on TagStatsDistribution: id grades { id grade_id grade_name tags { id tag_id tag_name tag_color tag_icon climb_count } climb_count } colors { id color_id color color_secondary color_name tags { id tag_id tag_name tag_color tag_icon climb_count } climb_count } climb_count
+- **WallFields** on Wall: id name gym_id climb_type_id wall_set_id slug current_set_count current_set_date newest_climb_date oldest_climb_date wall_map { id canvas_points bg_canvas_points lanes height width } anchor_start anchor_end anchors group_name
+- **WallFullFields** on Wall: ...WallFields wall_set { ...WallSetFields }
+- **WallSetFields** on WallSet: id name wall_id competition_id competition_round_id date_created notes photo_url thumbnail_url wall_map { id canvas_points bg_canvas_points lanes height width } climbs { ...ClimbFields }
