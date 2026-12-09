@@ -2,20 +2,26 @@
 // and select mode's picks. The screen only wires these to buttons.
 import { SETTER_STATUS, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
 
-export type Sort = 'grade' | 'colour' | 'status' | 'date';
+export type Sort = 'wall' | 'grade' | 'colour' | 'status' | 'date';
 export type Dir = 'asc' | 'desc';
+/** One list for the wall page and the cards under the map, so Sort offers the same choices on both. */
 export const SORTS: { id: Sort; label: string }[] = [
+  { id: 'wall', label: 'Left to right' },
   { id: 'grade', label: 'Grade' },
   { id: 'colour', label: 'Colour' },
   { id: 'status', label: 'Status' },
   { id: 'date', label: 'Date set' },
 ];
 
+/** Where a climb sits along the wall: its slot, else its pin, else last. */
+export const leftToRight = (c: SetterClimb): number => c.pos ?? c.pin?.[0] ?? Number.POSITIVE_INFINITY;
+
 const byGrade = (a: SetterClimb, b: SetterClimb) => (a.grade ?? 99) - (b.grade ?? 99);
 
 /** The climbs in the bar's order. Ties fall back to grade, then id, so the list never shuffles between reads. */
 export function sortClimbs(climbs: SetterClimb[], sort: Sort, dir: Dir, colors: Map<string, Pick<SetterColor, 'sort'>>): SetterClimb[] {
   const key: Record<Sort, (a: SetterClimb, b: SetterClimb) => number> = {
+    wall: (a, b) => leftToRight(a) - leftToRight(b) || 0,
     grade: byGrade,
     colour: (a, b) => (colors.get(a.colorId ?? '')?.sort ?? 99) - (colors.get(b.colorId ?? '')?.sort ?? 99),
     status: (a, b) => a.status - b.status,

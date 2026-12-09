@@ -59,8 +59,6 @@ const DAY = 86_400_000;
 
 /** A label's height on screen, in pixels, for its name plus 0 to 2 lines under it. */
 const labelHeight = (lines: number) => 17 + (lines - 1) * 11;
-/** The tallest label: name, date and age. */
-const LABEL_H = labelHeight(3);
 
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -130,8 +128,8 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   }, []);
   const u = vb[2] / px;
 
-  // The picked wall's dots: centred over the wall, as wide as the wall (or ROW_MAX dots, if the wall is shorter), above
-  // the wall and its label, and kept inside the view, so a wall at the edge doesn't push them off the screen. Their size
+  // The picked wall's dots: centred over the wall, as wide as the wall (or ROW_MAX dots, if the wall is shorter), right
+  // on top of the wall with its label lifted above them (so the dots never read as a neighbour's), and kept inside the view, so a wall at the edge doesn't push them off the screen. Their size
   // is in screen pixels, so they read the same at any zoom.
   const selected = chips && selectedWallId ? floor.walls.find((w) => w.id === selectedWallId) : undefined;
   const selectedLabel = selected ? labels.find((l) => l.wall.id === selected.id) : undefined;
@@ -150,8 +148,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     // Into the view, but never so far that the block stops overlapping its wall (a wall panned off screen keeps its dots).
     const inView = Math.min(viewR - width / 2, Math.max(viewL + width / 2, (x0 + x1) / 2));
     const mid = Math.min(x1 + width / 2 - dotSize, Math.max(x0 - width / 2 + dotSize, inView));
-    const labelTop = selectedLabel ? selectedLabel.at[1] - LABEL_H * u : Infinity;
-    const bottom = Math.min(...pts.map((p) => p[1]), labelTop);
+    const bottom = Math.min(...pts.map((p) => p[1])) - 4 * u;
     const area = { left: mid - width / 2, right: mid + width / 2, bottom };
     const height = dotsHeight(rowsFor(n, width, dotSize), dotSize);
     const dots: WallDot[] = selected.climbs.map((c) => {
@@ -168,11 +165,13 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     const hits = (b: Box) => taken.some((t) => b[0] < t[0] + t[2] && t[0] < b[0] + b[2] && b[1] < t[1] + t[3] && t[1] < b[1] + b[3]);
     const out: { wall: Wall; at: Pt; lines: number }[] = [];
     const ordered = selectedLabel ? [selectedLabel, ...labels.filter((l) => l !== selectedLabel)] : labels;
-    for (const l of ordered) {
+    for (const raw of ordered) {
+      // The picked wall's label sits on top of its dots.
+      const l = raw === selectedLabel && dotsBlock ? { ...raw, at: [dotsBlock.box[0] + dotsBlock.box[2] / 2, dotsBlock.box[1] - 2 * u] as Pt } : raw;
       const most = l.wall.setDate == null ? 2 : 3;
       const w = (Math.max(nameOf(l.wall.name).length * 7, most === 3 ? 82 : 0) + 6) * u;
       const boxFor = (lines: number): Box => [l.at[0] - w / 2, l.at[1] - labelHeight(lines) * u, w, labelHeight(lines) * u];
-      const picked = l === selectedLabel;
+      const picked = raw === selectedLabel;
       let lines = most;
       while (lines > 1 && !picked && hits(boxFor(lines))) lines--;
       if (!picked && hits(boxFor(lines))) continue;

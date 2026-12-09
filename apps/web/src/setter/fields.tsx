@@ -7,7 +7,12 @@ export const chip = 'min-h-11 rounded-full border border-hair-strong px-3 text-[
 /** The same chip at a thumb-sized 44 px, for the entry sheet. */
 export const chipTall = chip.replace('min-h-9', 'min-h-11');
 
-export const toDay = (ms: number | null) => (ms == null ? '' : new Date(ms).toISOString().slice(0, 10));
+/** The day on this device's calendar, for a date input. A climb made at 8 pm in Houston is that day, not tomorrow's UTC day. */
+export const toDay = (ms: number | null) => {
+  if (ms == null) return '';
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 export const fromDay = (s: string) => (s ? Date.parse(`${s}T12:00:00Z`) : null);
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {

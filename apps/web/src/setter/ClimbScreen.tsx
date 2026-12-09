@@ -1,5 +1,6 @@
 // /setter/$gym/climb/$climb: every field of one climb, laid out as Plastic's climb dialog (Date set, status, ⋮, ×, then
 // one row per field: ClimbRows). The Location row opens the wall in 3D with this climb's dot bright; a tap moves the spot. A save carries the version it started from; if someone else saved first, nothing is overwritten.
+import { PLASTIC_ANGLE } from './GymFloorMap';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
@@ -9,7 +10,6 @@ import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSe
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { Note, SetterShell, primary } from './SetterShell';
-import { openingAngle } from '../map/camera';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { RouteFields } from './ropes/RouteFields';
 import { ClimbMedia } from './media/ClimbMedia';
@@ -161,7 +161,7 @@ export function ClimbScreen() {
           kind={kind}
           readOnly={c.stripped}
           planned={planned}
-          wall={wall.data ? { polyline: wall.data.polyline, zone: wall.data.zone, pads: wall.data.pads, parts: wall.data.parts, angle: openingAngle(slug) } : null}
+          wall={wall.data ? { polyline: wall.data.polyline, zone: wall.data.zone, pads: wall.data.pads, parts: wall.data.parts, angle: PLASTIC_ANGLE } : null}
           others={others.map((x) => {
             const xc = colors.find((k) => k.id === x.colorId);
             return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };

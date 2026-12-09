@@ -65,6 +65,8 @@ describe('the list bar', () => {
   it('sorts by colour with grade inside a colour, and by date set', () => {
     expect(sortClimbs(climbs, 'colour', 'asc', colors).map((c) => c.id)).toEqual(['b', 'c', 'a']);
     expect(sortClimbs(climbs, 'date', 'desc', colors).map((c) => c.id)[0]).toBe('c');
+    const placed = [climb('x', { pos: 2 }), climb('y', { pos: null, pin: null }), climb('z', { pos: 0 })];
+    expect(sortClimbs(placed, 'wall', 'asc', colors).map((c) => c.id)).toEqual(['z', 'x', 'y']);
   });
 
   it('filters by colour, setter and tag, every group at once', () => {

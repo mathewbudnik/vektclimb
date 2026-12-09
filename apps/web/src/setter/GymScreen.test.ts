@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { cardOrder, tapWall } from './GymScreen';
+import { SORTS } from './zone/zoneList';
 
 describe('tapping a wall on the map', () => {
   it('picks a wall on the first tap', () => expect(tapWall(null, 'w11')).toEqual({ kind: 'select', wallId: 'w11' }));
@@ -45,6 +46,10 @@ describe('the cards under the map', () => {
   it('sorts by date set and by colour name, ties in wall order', () => {
     expect(ids(cardOrder(climbs, 'date', true, false, name))).toEqual(['b', 'c', 'a']);
     expect(ids(cardOrder(climbs, 'colour', true, false, name))).toEqual(['b', 'a', 'c']);
+  });
+  it('offers the wall page\'s sort list, status included', () => {
+    expect(SORTS.map((s) => s.label)).toEqual(['Left to right', 'Grade', 'Colour', 'Status', 'Date set']);
+    expect(ids(cardOrder(climbs, 'status', true, false, name))).toHaveLength(3);
   });
   it('Hide Completed leaves out Complete and later', () => expect(ids(cardOrder(climbs, 'wall', true, true, name))).toEqual(['b', 'c']));
 });

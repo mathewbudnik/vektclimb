@@ -5,13 +5,13 @@
 import { useRef, useState } from 'react';
 import { SetterClimbSchema, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { openingAngle } from '../map/camera';
 import { call, editOf, saveClimb, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { useWallKind } from './apiRopes';
 import { ColourGradePicker } from './climb/ColourGradePicker';
 import { gradeLabel } from './grades';
 import { primary } from './SetterShell';
 import { Sheet } from './Sheet';
+import { PLASTIC_ANGLE } from './GymFloorMap';
 import { WallView3D } from './WallView3D';
 
 type Props = { slug: string; wallId: string; setId: string | null; onDone: (climbId: string) => void; onClose: () => void };
@@ -122,7 +122,7 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
             zone={wall.data.zone}
             pads={wall.data.pads}
             parts={wall.data.parts}
-            angle={openingAngle(slug)}
+            angle={PLASTIC_ANGLE}
             focusClimbId={made.id}
             climbs={[...others, dotOf(made, pin)]}
             onPick={setPin}

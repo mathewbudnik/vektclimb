@@ -20,20 +20,13 @@ import { Sheet } from './Sheet';
 import { AgeChip } from './age/AgeChip';
 import { FixListLink } from './publishing/FixListLink';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
+import { SORTS, leftToRight, type Sort } from './zone/zoneList';
 
 /** What a tap on a wall does, as on Plastic's map: the first tap picks the wall, a second tap on the picked wall opens it. */
 export const tapWall = (selected: string | null | undefined, tapped: string): { kind: 'select' | 'open'; wallId: string } =>
   selected === tapped ? { kind: 'open', wallId: tapped } : { kind: 'select', wallId: tapped };
 
-export type CardSort = 'wall' | 'date' | 'grade' | 'colour';
-export const CARD_SORTS: { value: CardSort; label: string }[] = [
-  { value: 'wall', label: 'Left to right' },
-  { value: 'date', label: 'Date set' },
-  { value: 'grade', label: 'Grade' },
-  { value: 'colour', label: 'Colour' },
-];
-
-const leftToRight = (c: SetterClimb) => c.pos ?? c.pin?.[0] ?? Number.POSITIVE_INFINITY;
+export type CardSort = Sort;
 
 /**
  * The cards under the map, in the bar's order: stripped climbs never (the map leaves them off too), finished ones only
@@ -46,6 +39,7 @@ export function cardOrder(climbs: SetterClimb[], sort: CardSort, asc: boolean, h
     if (sort === 'date') return c.dateSet ?? last;
     if (sort === 'grade') return c.grade ?? last;
     if (sort === 'colour') return colourName(c.colorId);
+    if (sort === 'status') return c.status;
     return leftToRight(c);
   };
   const dir = asc ? 1 : -1;
@@ -231,8 +225,8 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
       <span className="flex items-center gap-1">
         <label className="sr-only" htmlFor="card-sort">Sort</label>
         <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-lg border border-hair bg-bg px-2 text-[14px]">
-          {CARD_SORTS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
+          {SORTS.map((o) => (
+            <option key={o.id} value={o.id}>{o.label}</option>
           ))}
         </select>
         <button type="button" onClick={onAsc} aria-label={asc ? 'Ascending, tap for descending' : 'Descending, tap for ascending'} className="min-h-11 rounded-lg px-2 text-[14px] font-semibold">

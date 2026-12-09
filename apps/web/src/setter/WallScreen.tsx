@@ -70,7 +70,7 @@ export function WallScreen() {
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
   const me = useSetterMe();
-  const [sort, setSort] = useState<Sort>('grade');
+  const [sort, setSort] = useState<Sort>('wall');
   const [dir, setDir] = useState<Dir>('asc');
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   const [filtering, setFiltering] = useState(false);
