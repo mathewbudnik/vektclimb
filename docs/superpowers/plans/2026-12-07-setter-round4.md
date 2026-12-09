@@ -137,7 +137,7 @@ Owner's notes 2 and 3. "First thing that we do in a day is the setters pick a se
 - [x] **S1 Geometry:** tests `sections cover the line end to end in order`, `places climbs of a short last stretch inside that stretch`, `no two places in one wall share a spot`, `a closed outline uses its first half`. Commit.
 - [x] **S2 Worker writes the spot:** tests `taking a slot gives the climb its section spot`, `moving a climb moves its spot`, `a spot the setter tapped is kept`, `releasing a climb back to the pool clears a computed spot`. Commit.
 - [x] **S3 Section strip:** the strip on the board (open, taken with initials, yours outlined; tap open to claim; admin sees Assign as today). Test that it renders one piece per stretch and the initials. Commit.
-- [x] **S4 Entry sheet:** no required tap; computed dot shown, and Done sends it unchanged (test in `entry.test.ts`: `done keeps the computed spot`); rope heading in 5.x. Browser check at 390 px and desktop, light and dark, two setters claiming from the strip in two contexts. Commit with screenshots. **Open:** the second setter was driven with curl, not a second browser context; the rope 5.x heading and the desktop dark sheet were not opened in a browser.
+- [x] **S4 Entry sheet:** no required tap; computed dot shown, and Done sends it unchanged (test in `entry.test.ts`: `done keeps the computed spot`); rope heading in 5.x. Browser check at 390 px and desktop, light and dark, two setters claiming from the strip in two contexts. Commit with screenshots. Two setters checked in two Playwright browser contexts at 390 px on 2026-12-08 (shots 10 to 16). **Open:** the rope 5.x heading and the desktop dark sheet were not opened in a browser.
 
 ---
 
