@@ -11,7 +11,7 @@ import { Swatch } from '../Swatch';
 import { tagLabel } from '../tags';
 import { nClimbs } from '../grades';
 import { ZoneIcon, type ZoneIconName } from './icons';
-import { SORTS, filterLabel, type Dir, type Filter, type MenuId, type MenuItem, type Sort } from './zoneList';
+import { NO_FILTER, SORTS, filterCount, filterLabel, type Dir, type Filter, type MenuId, type MenuItem, type Sort } from './zoneList';
 
 /** A 44px round icon button for the header row. */
 export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more'; label: string; onClick: () => void; pressed?: boolean; disabled?: boolean }) {
@@ -96,7 +96,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
     <div className="grid grid-cols-2 border-y border-hair text-[14px] sm:grid-cols-4 sm:divide-x sm:divide-hair">
       <button type="button" className={`${cell} font-semibold`} onClick={p.onFilter} aria-label={`Filter: ${filterLabel(p.filter)}`}>
         <ZoneIcon name="filter" className="size-5 shrink-0" />
-        <span className={p.filter.colorIds.length + p.filter.setterIds.length + p.filter.tags.length ? 'text-indigo' : ''}>{filterLabel(p.filter)}</span>
+        <span className={filterCount(p.filter) ? 'text-indigo' : ''}>{filterLabel(p.filter)}</span>
       </button>
       <div className={cell}>
         <label className="sr-only" htmlFor="zone-sort">
@@ -152,9 +152,18 @@ const TagChips = ({ tags, on, toggle }: { tags: string[]; on: string[]; toggle: 
     </button>
   ));
 
-/** Filter by colour, setter and tag: the colours, setters and tags this set uses. */
-export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; onClose: () => void; colorIds: string[]; colors: Map<string, SetterColor>; setters: { id: string; name: string }[]; tags: string[] }) {
-  const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+type Choice = { value: number; label: string };
+
+const NumberChips = ({ choices, on, toggle }: { choices: Choice[]; on: number[]; toggle: (v: number) => void }) =>
+  choices.map((c) => (
+    <button key={c.value} type="button" className={chip} aria-pressed={on.includes(c.value)} onClick={() => toggle(c.value)}>
+      {c.label}
+    </button>
+  ));
+
+/** Plastic's filter: grade, status, colour, setter, then tag, each listing only what this set uses. */
+export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; onClose: () => void; grades: Choice[]; statuses: Choice[]; colorIds: string[]; colors: Map<string, SetterColor>; setters: { id: string; name: string }[]; tags: string[] }) {
+  const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const f = p.filter;
   return (
     <Sheet
@@ -162,7 +171,7 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
       onClose={p.onClose}
       footer={
         <div className="flex gap-2">
-          <button type="button" className={pill} onClick={() => p.onChange({ colorIds: [], setterIds: [], tags: [] })}>
+          <button type="button" className={pill} onClick={() => p.onChange(NO_FILTER)}>
             Clear
           </button>
           <button type="button" className={`${primary} flex-1`} onClick={p.onClose}>
@@ -172,6 +181,16 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
       }
     >
       <h2 className="text-[17px] font-semibold">Filter</h2>
+      {p.grades.length > 0 && (
+        <Group label="Grade">
+          <NumberChips choices={p.grades} on={f.grades} toggle={(g) => p.onChange({ ...f, grades: flip(f.grades, g) })} />
+        </Group>
+      )}
+      {p.statuses.length > 0 && (
+        <Group label="Status">
+          <NumberChips choices={p.statuses} on={f.statuses} toggle={(s) => p.onChange({ ...f, statuses: flip(f.statuses, s) })} />
+        </Group>
+      )}
       {p.colorIds.length > 0 && (
         <Group label="Colour">
           <ColourChips ids={p.colorIds} colors={p.colors} on={f.colorIds} toggle={(id) => p.onChange({ ...f, colorIds: flip(f.colorIds, id) })} />
@@ -192,6 +211,17 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
         </Group>
       )}
     </Sheet>
+  );
+}
+
+/** Plastic's bar along the top of the page: how much of the set is Complete. Nothing for an empty set. */
+export function ProgressBar({ done, total }: { done: number; total: number }) {
+  if (total === 0) return null;
+  const label = `${done} of ${total} climbs complete`;
+  return (
+    <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={label} title={label} className="h-1.5 w-full overflow-hidden bg-tile lg:rounded-full">
+      <div className="h-full bg-indigo transition-[width]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+    </div>
   );
 }
 
