@@ -75,6 +75,26 @@ describe('the charts', () => {
     expect(html).toContain('>10a<');
     expect(html).not.toContain('V7');
   });
+  it('draws a previous set at 30 % behind the bars, and over them when stacked', () => {
+    const [now] = gymStats(floorOf(fw('a', [['red', 3]])), COLORS, boulder);
+    const [old] = gymStats(floorOf(fw('b', [['black', 3], ['black', 12]])), COLORS, boulder);
+    const behind = renderToStaticMarkup(<GradeChart bars={now!.bars} ghost={old!.bars} kind="boulder" />);
+    expect(behind).toContain('data-ghost="behind"');
+    expect(behind).toContain('opacity:0.3');
+    expect(behind).toContain('>V12<'); // a grade only the previous set has still gets its column
+    const stacked = renderToStaticMarkup(<GradeChart bars={now!.bars} ghost={old!.bars} stackGhost kind="boulder" />);
+    expect(stacked).toContain('data-ghost="stacked"');
+    expect(stacked).not.toContain('data-ghost="behind"');
+    expect(stacked).toContain('V3 2'); // the stacked total is the column's count
+  });
+  it('marks each target with Plastic’s verdict, and leaves the chart as it was without targets', () => {
+    const [s] = gymStats(floorOf(fw('a', [['red', 3], ['red', 3], ['red', 4]])), COLORS, boulder);
+    const html = renderToStaticMarkup(<GradeChart bars={s!.bars} kind="boulder" targets={{ 3: 2, 4: 3, 5: 1 }} />);
+    expect(html).toContain('title="V3 on target (2 of 2)"');
+    expect(html).toContain('title="V4 off target (1 of 3)"');
+    expect(html).toContain('title="V5 off target (0 of 1)"');
+    expect(renderToStaticMarkup(<GradeChart bars={s!.bars} kind="boulder" />)).not.toContain('target (');
+  });
   it('the colour chart shows a count under each colour’s name', () => {
     const [s] = gymStats(floorOf(fw('a', [['red', 2], ['red', 3], ['black', 2]])), COLORS, boulder);
     const html = renderToStaticMarkup(<ColourChart colours={s!.colours} />);
