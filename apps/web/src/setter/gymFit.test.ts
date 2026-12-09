@@ -68,16 +68,6 @@ describe('openingView', () => {
     expect(wide).toBeGreaterThan((size.w - 2 * FIT_MARGIN) * 0.95);
   });
 
-  it('keeps room over a picked wall for its dots, where the gym alone would fill the height', () => {
-    const size = { w: 1040, h: 483 };
-    const arch = byId.get(floor.walls.find((w) => w.name === 'Arch')!.id)!;
-    const roomOver = (view: Box) => ((arch.at[1] - view[1]) * size.w) / view[2];
-    expect(roomOver(openingView(geom, labels, size))).toBeLessThan(120);
-    const view = openingView(geom, labels, size, [{ at: arch.at, px: 120 }]);
-    expect(roomOver(view)).toBeGreaterThanOrEqual(120 + FIT_MARGIN - 0.01);
-    expect(inside(geom, view, (FIT_MARGIN - 0.01) * (view[2] / size.w))).toBe(true);
-  });
-
   it('names most walls on a 390 px phone, losing date and age lines before a name', () => {
     const { placed } = shownIn({ w: 390, h: 726 });
     // 11 of the 25 were named before the names went first.

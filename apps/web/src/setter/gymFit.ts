@@ -6,8 +6,6 @@ export type Box = [number, number, number, number];
 /** A wall's label: where its foot sits in plan units, how long its name is, and how many lines it has when there is room (name, date, age). */
 export type Label = { id: string; at: Pt; chars: number; most: 2 | 3; /** Always shown in full where it is (the picked wall's). */ fixed?: boolean };
 export type Placed = { id: string; at: Pt; lines: number };
-/** Room kept clear above a plan point, in pixels: the picked wall's dots, with its label on top of them. */
-export type Above = { at: Pt; px: number };
 
 /** Pixels kept clear between the gym with its labels and the edge of the map area when it opens. */
 export const FIT_MARGIN = 8;
@@ -34,10 +32,10 @@ export const inset = (view: Box, widthPx: number, margin = FIT_MARGIN): Box => {
 
 /**
  * The view that shows the whole gym and every label in full inside a `size` pixel area, `margin` pixels clear on each
- * side, and the room `above` asks for. `geom` is the box around the walls and floor in plan units. The view has the
+ * side. `geom` is the box around the walls and floor in plan units. The view has the
  * area's own shape, so one plan unit is the same number of pixels across and down.
  */
-export function fitBox(geom: Box, labels: Label[], size: { w: number; h: number }, above: Above[] = [], margin = FIT_MARGIN): Box {
+export function fitBox(geom: Box, labels: Label[], size: { w: number; h: number }, margin = FIT_MARGIN): Box {
   const w = Math.max(1, size.w - 2 * margin);
   const h = Math.max(1, size.h - 2 * margin);
   // The gym with its labels at `s` pixels to a plan unit, in pixels.
@@ -53,7 +51,6 @@ export function fitBox(geom: Box, labels: Label[], size: { w: number; h: number 
       t = Math.min(t, lb.at[1] * s - labelHeight(lb.most));
       b = Math.max(b, lb.at[1] * s);
     }
-    for (const a of above) t = Math.min(t, a.at[1] * s - a.px);
     return { l, r, t, b };
   };
   // Start where the walls alone fit and step down until the labels fit too.
@@ -116,10 +113,9 @@ export function placeLabels(labels: Label[], u: number, taken: Box[] = [], withi
 /**
  * How the map opens: the whole gym with its labels inside the map area. Fitted twice: first with room for every
  * label, then again for the labels that found a place, so no room is kept at an edge for a label that isn't shown.
- * With a wall picked, `above` keeps room over it for its dots.
  */
-export function openingView(geom: Box, labels: Label[], size: { w: number; h: number }, above: Above[] = []): Box {
-  const first = fitBox(geom, labels, size, above);
+export function openingView(geom: Box, labels: Label[], size: { w: number; h: number }): Box {
+  const first = fitBox(geom, labels, size);
   const shown = new Set(placeLabels(labels, first[2] / size.w, [], inset(first, size.w)).map((p) => p.id));
-  return fitBox(geom, labels.filter((l) => shown.has(l.id)), size, above);
+  return fitBox(geom, labels.filter((l) => shown.has(l.id)), size);
 }
