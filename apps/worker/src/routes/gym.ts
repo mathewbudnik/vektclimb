@@ -1,7 +1,7 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
 import { buildIsoPrism, isoProject, joinSeams, type IsoWall, type Pt } from '@vekt/geometry';
-import { SCOUT_CAP, GymSlugSchema, PadsSchema, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
+import { SCOUT_CAP, GymSlugSchema, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
 import { getAuth } from '../auth';
 import { weekOf } from '@vekt/engine';
 import { ensureBounties } from '../bounties';
@@ -48,6 +48,7 @@ type ClimbRow = {
   consensus_styles_json: string | null;
   scout_locked_at: number | null;
   set_started_at: number;
+  wall_kind: string;
 };
 
 export const gymBySlug = (db: D1Database, slug: string) =>
@@ -63,6 +64,9 @@ const WALLS_SQL = `
   WHERE w.gym_id = ?
   ORDER BY w.display_order`;
 
+/** Anything but a rope wall counts as a boulder wall, as in the setter app. */
+const kindOf = (k: string): WallKind => (k === 'rope' ? 'rope' : 'boulder');
+
 const CLIMBS_SQL = `
   SELECT c.id, s.wall_id, c.set_id, c.grade_label, c.grade_numeric, c.hold_color, c.hold_color2,
          c.spatial_index, c.is_feature, c.pin_x, c.pin_y,
@@ -71,8 +75,10 @@ const CLIMBS_SQL = `
                    AND EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
               THEN NULL ELSE c.fa_name END AS fa_name,
          (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) AS scouts,
-         c.consensus_grade, c.consensus_styles_json, c.scout_locked_at, s.started_at AS set_started_at
-  FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+         c.consensus_grade, c.consensus_styles_json, c.scout_locked_at, s.started_at AS set_started_at,
+         -- The wall's kind as the setter app has it (ropes.ts): a hidden grade follows the boulder or the rope setting.
+         coalesce(sw.kind, w.kind) AS wall_kind
+  FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id LEFT JOIN setter_walls sw ON sw.wall_id = w.id
   WHERE w.gym_id = ?1 AND s.status != 'archived' AND c.removed_at IS NULL
   ORDER BY s.wall_id, c.spatial_index`;
 
@@ -278,7 +284,9 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
           id: c.id,
           wallId: c.wall_id,
           setId: c.set_id,
-          ...(gradeHidden?.(c.set_started_at) ? { grade: 'V?', gradeNumeric: null } : { grade: c.grade_label, gradeNumeric: c.grade_numeric }),
+          ...(gradeHidden?.(c.set_started_at, kindOf(c.wall_kind))
+            ? { grade: gradeLabelOf(null, kindOf(c.wall_kind)), gradeNumeric: null }
+            : { grade: c.grade_label, gradeNumeric: c.grade_numeric }),
           holdColor: c.hold_color,
           holdColor2: c.hold_color2,
           spatialIndex: c.spatial_index,

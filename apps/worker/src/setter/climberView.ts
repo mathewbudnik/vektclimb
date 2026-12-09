@@ -1,7 +1,8 @@
-// Setter round 3, track C: what climbers see. Two gym settings (hide grades on new sets for N days, hide setter names)
+// Setter round 3, track C: what climbers see. Gym settings (hide grades on new sets for N days, one for boulders and one
+// for ropes; hide setter names)
 // and the gym's saved choice of what a printed tag shows. The climber map's climb read calls `hiddenGradeSets`.
 import { Hono } from 'hono';
-import { ClimberViewSchema, gradesHidden, tagSettingsOf, TagSettingsSchema, type ClimberView, type ClimberViewRead } from '@vekt/shared';
+import { ClimberViewSchema, gradesHidden, tagSettingsOf, TagSettingsSchema, type ClimberView, type ClimberViewRead, type WallKind } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, gymOf, requireStaff } from './access';
 import { localDay } from './assignment';
@@ -9,12 +10,12 @@ import { daysBetween } from './days';
 
 export const climberViewRoutes = new Hono<{ Bindings: Env }>();
 
-type Row = { hide_grades_days: number; hide_setters: number; tag_fields_json: string | null };
+type Row = { hide_grades_days: number; hide_grades_days_rope: number; hide_setters: number; tag_fields_json: string | null };
 
 /** A gym's settings; a gym with no setter_gyms row has everything off. */
 async function readView(db: D1Database, gymId: string): Promise<ClimberViewRead> {
-  const r = await db.prepare('SELECT hide_grades_days, hide_setters, tag_fields_json FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<Row>();
-  const view: ClimberView = { hideGradesDays: r?.hide_grades_days ?? 0, hideSetters: r?.hide_setters === 1 };
+  const r = await db.prepare('SELECT hide_grades_days, hide_grades_days_rope, hide_setters, tag_fields_json FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<Row>();
+  const view: ClimberView = { hideGradesDays: r?.hide_grades_days ?? 0, hideGradesDaysRope: r?.hide_grades_days_rope ?? 0, hideSetters: r?.hide_setters === 1 };
   return { view, tags: tagSettingsOf(r?.tag_fields_json ?? null, view.hideSetters) };
 }
 
@@ -32,10 +33,11 @@ climberViewRoutes.put('/gyms/:slug/climber-view', async (c) => {
   const v = await body(c, ClimberViewSchema);
   await c.env.DB
     .prepare(
-      `INSERT INTO setter_gyms (gym_id, hide_grades_days, hide_setters) VALUES (?, ?, ?)
-       ON CONFLICT (gym_id) DO UPDATE SET hide_grades_days = excluded.hide_grades_days, hide_setters = excluded.hide_setters`,
+      `INSERT INTO setter_gyms (gym_id, hide_grades_days, hide_grades_days_rope, hide_setters) VALUES (?, ?, ?, ?)
+       ON CONFLICT (gym_id) DO UPDATE SET hide_grades_days = excluded.hide_grades_days,
+         hide_grades_days_rope = excluded.hide_grades_days_rope, hide_setters = excluded.hide_setters`,
     )
-    .bind(gym.id, v.hideGradesDays, v.hideSetters ? 1 : 0)
+    .bind(gym.id, v.hideGradesDays, v.hideGradesDaysRope, v.hideSetters ? 1 : 0)
     .run();
   return c.json(await readView(c.env.DB, gym.id));
 });
@@ -62,23 +64,28 @@ export async function hidesSetters(db: D1Database, gymId: string): Promise<boole
 }
 
 /**
- * For the climber map's climb read: a test for whether a live set's grades are hidden right now. A set's age is whole
- * days in the gym's zone since it went up (`sets.started_at`); with "7 days" a set is hidden on its first seven days and
- * shown from the eighth. Null when the gym hides nothing, so the map does no work.
+ * For the climber map's climb read: a test for whether a live climb's grade is hidden right now, by its wall's kind
+ * (a rope wall uses the gym's rope setting, every other wall the boulder one). A set's age is whole days in the gym's
+ * zone since it went up (`sets.started_at`); with "7 days" a set is hidden on its first seven days and shown from the
+ * eighth. Null when the gym hides nothing, so the map does no work.
  */
-export async function hiddenGradeSets(db: D1Database, gymId: string, now: number): Promise<((setStartedAt: number) => boolean) | null> {
-  let r: { hide_grades_days: number; timezone: string } | null;
+export async function hiddenGradeSets(
+  db: D1Database,
+  gymId: string,
+  now: number,
+): Promise<((setStartedAt: number, kind: WallKind) => boolean) | null> {
+  let r: { hide_grades_days: number; hide_grades_days_rope: number; timezone: string } | null;
   try {
     r = await db
-      .prepare('SELECT sg.hide_grades_days, g.timezone FROM setter_gyms sg JOIN gyms g ON g.id = sg.gym_id WHERE sg.gym_id = ?')
+      .prepare('SELECT sg.hide_grades_days, sg.hide_grades_days_rope, g.timezone FROM setter_gyms sg JOIN gyms g ON g.id = sg.gym_id WHERE sg.gym_id = ?')
       .bind(gymId)
-      .first<{ hide_grades_days: number; timezone: string }>();
+      .first<{ hide_grades_days: number; hide_grades_days_rope: number; timezone: string }>();
   } catch (err) {
-    console.error(`hidden grades unreadable for gym ${gymId}`, err); // the map still loads, with grades (0047 not applied?)
+    console.error(`hidden grades unreadable for gym ${gymId}`, err); // the map still loads, with grades (0057 not applied?)
     return null;
   }
-  if (!r || r.hide_grades_days === 0) return null;
-  const days = r.hide_grades_days;
-  const today = localDay(now, r.timezone);
-  return (startedAt) => gradesHidden(days, daysBetween(localDay(startedAt, r.timezone), today));
+  if (!r || (r.hide_grades_days === 0 && r.hide_grades_days_rope === 0)) return null;
+  const { hide_grades_days: boulder, hide_grades_days_rope: rope, timezone } = r;
+  const today = localDay(now, timezone);
+  return (startedAt, kind) => gradesHidden(kind === 'rope' ? rope : boulder, daysBetween(localDay(startedAt, timezone), today));
 }

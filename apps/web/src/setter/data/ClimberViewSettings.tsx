@@ -1,10 +1,10 @@
-// /setter/$gym/climber-view (admins): what climbers see. Hide grades on a new set for its first days (or always), and
-// hide setter names. Setter names are not shown to climbers anywhere yet; the switch keeps them off printed tags and any
-// climber screen that shows them later.
+// /setter/$gym/climber-view (admins): what climbers see. Hide grades on a new set for its first days (or always), set
+// separately for boulders and for ropes as in Plastic, and hide setter names. Setter names are not shown to climbers
+// anywhere yet; the switch keeps them off printed tags and any climber screen that shows them later.
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { HIDE_GRADES_ALWAYS, type ClimberView } from '@vekt/shared';
+import { HIDE_GRADES_ALWAYS, type ClimberView, type WallKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
 import { chipTall, input } from '../fields';
@@ -12,24 +12,56 @@ import { Note, SetterShell, primary } from '../SetterShell';
 
 type Mode = 'off' | 'days' | 'always';
 const modeOf = (days: number): Mode => (days === HIDE_GRADES_ALWAYS ? 'always' : days > 0 ? 'days' : 'off');
+const NOUN: Record<WallKind, { one: string; many: string }> = { boulder: { one: 'boulder', many: 'boulders' }, rope: { one: 'route', many: 'routes' } };
 
-/** The sentence under the setting, saying what climbers will see. */
-export function hideGradesLine(days: number): string {
-  if (days === HIDE_GRADES_ALWAYS) return 'Climbers never see grades on the map. Every climb is listed as ungraded.';
-  if (days <= 0) return 'Climbers see every grade as soon as a set is up.';
-  return `On the climber map, a new set's climbs are listed as ungraded for its first ${days === 1 ? 'day' : `${days} days`}, then its grades from day ${days + 1}.`;
+/** The sentence under a setting, saying what climbers will see for that kind of climb. */
+export function hideGradesLine(days: number, kind: WallKind): string {
+  const { one, many } = NOUN[kind];
+  if (days === HIDE_GRADES_ALWAYS) return `Climbers never see ${one} grades on the map. Every ${one} is listed as ungraded.`;
+  if (days <= 0) return `Climbers see every ${one} grade as soon as a set is up.`;
+  return `On the climber map, a new set's ${many} are listed as ungraded for its first ${days === 1 ? 'day' : `${days} days`}, then their grades from day ${days + 1}.`;
+}
+
+/** One kind's choice: show, hide for some days, or always hide. */
+function useHide(start: number) {
+  const [mode, setMode] = useState<Mode>(modeOf(start));
+  const [days, setDays] = useState(start > 0 ? start : 7);
+  const value = mode === 'always' ? HIDE_GRADES_ALWAYS : mode === 'days' ? days : 0;
+  const valid = mode !== 'days' || (Number.isInteger(days) && days >= 1 && days <= 60);
+  return { mode, setMode, days, setDays, value, valid };
+}
+
+function HideGrades({ kind, label, hide }: { kind: WallKind; label: string; hide: ReturnType<typeof useHide> }) {
+  const { mode, setMode, days, setDays, value, valid } = hide;
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="text-[15px] font-semibold">{label}</h3>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={`Hide ${NOUN[kind].one} grades`}>
+        <button type="button" className={chipTall} aria-pressed={mode === 'off'} onClick={() => setMode('off')}>Show</button>
+        <button type="button" className={chipTall} aria-pressed={mode === 'days'} onClick={() => setMode('days')}>Hide for a few days</button>
+        <button type="button" className={chipTall} aria-pressed={mode === 'always'} onClick={() => setMode('always')}>Always hide</button>
+      </div>
+      {mode === 'days' && (
+        <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-[12rem]">
+          Days
+          <input type="number" inputMode="numeric" min={1} max={60} className={input} value={Number.isNaN(days) ? '' : days} onChange={(e) => setDays(e.target.valueAsNumber)} />
+        </label>
+      )}
+      <p className="text-[15px] text-fg-muted">{valid ? hideGradesLine(value, kind) : 'Pick 1 to 60 days.'}</p>
+    </div>
+  );
 }
 
 function Form({ slug, start }: { slug: string; start: ClimberView }) {
   const qc = useQueryClient();
-  const [mode, setMode] = useState<Mode>(modeOf(start.hideGradesDays));
-  const [days, setDays] = useState(start.hideGradesDays > 0 ? start.hideGradesDays : 7);
+  const boulders = useHide(start.hideGradesDays);
+  const ropes = useHide(start.hideGradesDaysRope);
   const [hideSetters, setHideSetters] = useState(start.hideSetters);
   const [saved, setSaved] = useState(start);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const next: ClimberView = { hideGradesDays: mode === 'always' ? HIDE_GRADES_ALWAYS : mode === 'days' ? days : 0, hideSetters };
-  const validDays = mode !== 'days' || (Number.isInteger(days) && days >= 1 && days <= 60);
+  const next: ClimberView = { hideGradesDays: boulders.value, hideGradesDaysRope: ropes.value, hideSetters };
+  const valid = boulders.valid && ropes.valid;
   const dirty = JSON.stringify(next) !== JSON.stringify(saved);
 
   const submit = async (e: FormEvent) => {
@@ -50,20 +82,10 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6 px-4 py-5 lg:max-w-xl lg:px-8">
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-5">
         <legend className="mb-1 text-[17px] font-semibold">Grades on new sets</legend>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Hide grades">
-          <button type="button" className={chipTall} aria-pressed={mode === 'off'} onClick={() => setMode('off')}>Show</button>
-          <button type="button" className={chipTall} aria-pressed={mode === 'days'} onClick={() => setMode('days')}>Hide for a few days</button>
-          <button type="button" className={chipTall} aria-pressed={mode === 'always'} onClick={() => setMode('always')}>Always hide</button>
-        </div>
-        {mode === 'days' && (
-          <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-[12rem]">
-            Days
-            <input type="number" inputMode="numeric" min={1} max={60} className={input} value={Number.isNaN(days) ? '' : days} onChange={(e) => setDays(e.target.valueAsNumber)} />
-          </label>
-        )}
-        <p className="text-[15px] text-fg-muted">{validDays ? hideGradesLine(next.hideGradesDays) : 'Pick 1 to 60 days.'}</p>
+        <HideGrades kind="boulder" label="Boulders" hide={boulders} />
+        <HideGrades kind="rope" label="Ropes" hide={ropes} />
         <p className="text-[14px] text-fg-muted">Setters still see every grade. Points for a send still follow the set grade.</p>
       </fieldset>
       <fieldset className="flex flex-col gap-3">
@@ -74,7 +96,7 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
         </label>
         <p className="text-[14px] text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
       </fieldset>
-      <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !validDays}>
+      <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !valid}>
         Save
       </button>
       {note && (
