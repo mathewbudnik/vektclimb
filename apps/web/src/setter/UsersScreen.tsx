@@ -1,5 +1,5 @@
 // /setter/$gym/users: the gym's setting team, like Plastic's Settings → Users. Admins add people by email; there is
-// no sign-up, so nobody else can get in.
+// no sign-up, so nobody else can get in. Reached from the Setters page's "Add or remove setters"; the back arrow returns there.
 import { useParams } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import type { SetterRole } from '@vekt/shared';
@@ -30,7 +30,8 @@ export function UsersScreen() {
   if (gym.isError || !gym.data) return <SetterShell title="Users"><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  if (g.role !== 'admin') return <SetterShell gym={shell} title="Users"><Note>Only admins can change the team.</Note></SetterShell>;
+  const back = { to: `/setter/${g.slug}/setters`, label: 'Back to Setters' };
+  if (g.role !== 'admin') return <SetterShell gym={shell} title="Users" back={back}><Note>Only admins can change the team.</Note></SetterShell>;
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -69,7 +70,7 @@ export function UsersScreen() {
   };
 
   return (
-    <SetterShell gym={shell} title="Users">
+    <SetterShell gym={shell} title="Users" back={back}>
       <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-hair px-4 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
         <label className="flex flex-col gap-1 text-[15px] font-semibold">
           Email

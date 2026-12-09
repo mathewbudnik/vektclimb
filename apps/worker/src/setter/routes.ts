@@ -23,6 +23,7 @@ import { adminRoutes } from './admin';
 import { dataRoutes } from './exports';
 import { publishDayRoutes } from './publishDay';
 import { swapRoutes } from './swaps';
+import { setterCardRoutes } from './setterCards';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -48,3 +49,4 @@ setterRoutes.route('/', mediaRoutes);
 setterRoutes.route('/', adminRoutes);
 setterRoutes.route('/', dataRoutes);
 setterRoutes.route('/', publishDayRoutes);
+setterRoutes.route('/', setterCardRoutes);
