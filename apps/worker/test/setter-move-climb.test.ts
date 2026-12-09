@@ -44,15 +44,15 @@ describe('walls a climb can move to', () => {
   it('lists the other walls set the same day, of the same kind', async () => {
     const res = await f.call('GET', '/api/setter/climbs/c13/walls', undefined, cookie);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([{ id: 'w2', name: 'Hummingbird 12' }]);
+    expect(await res.json()).toEqual({ walls: [{ id: 'w2', name: 'Hummingbird 12' }], logged: false });
   });
 
   it('lists planned walls for a climb in a planned set, and current ones for a current set', async () => {
     f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values
       ('p13', 'sst', 'w1', 'Plan', ${NOW + DAY}, 'pending', ${NOW}), ('p11', 'sst', 'w3', 'Plan', ${NOW + DAY}, 'pending', ${NOW})`);
     f.db.exec(`insert into setter_climbs (id, set_id, wall_id, grade, status, created_at, updated_at) values ('pc', 'p13', 'w1', 3, 1, ${NOW}, ${NOW})`);
-    expect(await (await f.call('GET', '/api/setter/climbs/pc/walls', undefined, cookie)).json()).toEqual([{ id: 'w3', name: 'Hummingbird 11' }]);
-    expect(await (await f.call('GET', '/api/setter/climbs/c13/walls', undefined, cookie)).json()).toEqual([{ id: 'w2', name: 'Hummingbird 12' }]);
+    expect((await (await f.call('GET', '/api/setter/climbs/pc/walls', undefined, cookie)).json()).walls).toEqual([{ id: 'w3', name: 'Hummingbird 11' }]);
+    expect((await (await f.call('GET', '/api/setter/climbs/c13/walls', undefined, cookie)).json()).walls).toEqual([{ id: 'w2', name: 'Hummingbird 12' }]);
   });
 
   it('is for staff only', async () => {
@@ -126,6 +126,21 @@ describe('moving a climb', () => {
     const res = await save('pc', edit(c, { wallId: 'w2' }));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ wallId: 'w2', setId: 'p12', setterIds: ['jul'], tags: ['holds-sloper'], claimedBy: null, stretch: null, pos: null });
+  });
+
+  it('a climb climbers have logged stays put: their sends are on its wall', async () => {
+    const u = await f.signIn('climber');
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
+      values ('a1', 'cl1', '${u.id}', 'live13', 'L13', 'w1', 'sst', 'vekt', 'CORE', ${NOW}, ${NOW}, 'verified', 1)`);
+    expect(await (await f.call('GET', '/api/setter/climbs/c13/walls', undefined, cookie)).json()).toEqual({ walls: [{ id: 'w2', name: 'Hummingbird 12' }], logged: true });
+    const c = await climb();
+    const res = await save('c13', edit(c, { wallId: 'w2' }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'logged' });
+    expect(row()).toMatchObject({ set_id: 's13', version: 3 });
+    expect(liveRow()).toMatchObject({ set_id: 'L13' });
+    // Other edits still go through.
+    expect((await save('c13', edit(c, { notes: 'x' }))).status).toBe(200);
   });
 
   it('a stripped climb can’t be moved', async () => {

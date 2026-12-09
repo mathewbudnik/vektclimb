@@ -29,7 +29,7 @@ export function ClimbScreen() {
   const moveWalls = useMoveWalls(climbId, !!climb.data && !climb.data.stripped);
   const [edit, setEdit] = useState<ClimbEdit | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<'reapplied' | 'planned_in_day' | 'not_yours' | 'wall_not_in_day' | 'failed' | null>(null);
+  const [problem, setProblem] = useState<'reapplied' | 'planned_in_day' | 'not_yours' | 'wall_not_in_day' | 'logged' | 'failed' | null>(null);
   const [refusal, setRefusal] = useState<string | undefined>();
 
   // The form fills once, from a copy fetched when the screen opened (never an older cached one). A background
@@ -102,7 +102,7 @@ export function ClimbScreen() {
           setBase(fresh);
           setProblem('reapplied');
         } else setProblem('failed');
-      } else setProblem(code === 'planned_in_day' || code === 'not_yours' || code === 'wall_not_in_day' ? code : 'failed');
+      } else setProblem(code === 'planned_in_day' || code === 'not_yours' || code === 'wall_not_in_day' || code === 'logged' ? code : 'failed');
     } finally {
       setBusy(false);
     }
@@ -151,6 +151,7 @@ export function ClimbScreen() {
           </button>
         </div>
       )}
+      {problem === 'logged' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">Climbers have logged this climb since you opened it, so it stays on its wall. If it’s on the wrong wall, strip it here and add it on the right one.</p>}
       {problem === 'wall_not_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That wall no longer has a set from the same day. Pick another wall.</p>}
       {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
       {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
@@ -188,7 +189,8 @@ export function ClimbScreen() {
                   wallId: edit.wallId ?? c.wallId,
                   // Names as climbers say them ("Zone 13" is Comp Wall 13), like the rest of the setter screens.
                   home: { id: c.wallId, name: wallLabel(slug, wall.data.name) },
-                  choices: moveWalls.isError ? [] : (moveWalls.data?.map((w) => ({ ...w, name: wallLabel(slug, w.name) })) ?? null),
+                  choices: moveWalls.isError ? [] : (moveWalls.data?.walls.map((w) => ({ ...w, name: wallLabel(slug, w.name) })) ?? null),
+                  logged: moveWalls.data?.logged,
                   // Back on its own wall it gets its spot back; on another wall the spot is cleared, to be placed after saving.
                   onWall: (id) => setEdit({ ...edit, wallId: id, pin: id === c.wallId ? (base?.pin ?? null) : null }),
                 }

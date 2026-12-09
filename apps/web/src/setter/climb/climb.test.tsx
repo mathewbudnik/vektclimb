@@ -190,6 +190,12 @@ describe('moving a climb to another wall', () => {
     expect(renderToStaticMarkup(WallChoices({ wallId: 'w13', home, choices: [], onWall: () => undefined, disabled: false }))).toContain('No other wall has a set from the same day.');
   });
 
+  it('a climb climbers have logged says why it stays and offers no other wall', () => {
+    const page = renderToStaticMarkup(WallChoices({ wallId: 'w13', home, choices, logged: true, onWall: () => undefined, disabled: false }));
+    expect(page).toContain('Climbers have logged this climb on Hummingbird 13');
+    expect(page).not.toContain('Hummingbird 12');
+  });
+
   it('once another wall is picked, Location says it is placed after saving, not on the old wall', () => {
     const page = rows({ value: { ...value, pin: null }, move: { wallId: 'w12', home, choices, onWall: () => undefined }, initiallyOpen: 'location' });
     expect(page).toMatch(/>Wall<\/span><span[^>]*>Hummingbird 12</);

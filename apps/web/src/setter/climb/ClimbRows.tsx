@@ -154,11 +154,13 @@ function CheckRow({ label, checked, onChange, disabled }: { label: string; check
 }
 
 /** The Wall row: the climb's own wall (`home`), the walls it can move to, and the one picked now (`wallId`). */
-export type WallMove = { wallId: string; home: MoveWall; choices: MoveWall[] | null; onWall: (id: string) => void };
+export type WallMove = { wallId: string; home: MoveWall; choices: MoveWall[] | null; logged?: boolean; onWall: (id: string) => void };
 
 /** The Wall row's choices: the climb's own wall first, then the walls set the same day. */
-export function WallChoices({ wallId, home, choices, onWall, disabled }: Omit<WallMove, 'choices'> & { choices: MoveWall[] | null; disabled: boolean }) {
+export function WallChoices({ wallId, home, choices, logged = false, onWall, disabled }: WallMove & { disabled: boolean }) {
   if (choices === null) return <p className="text-[15px] text-fg-muted">Loading the walls…</p>;
+  // Each send holds the wall it was logged on, so a logged climb moving would leave its sends behind.
+  if (logged) return <p className="text-[15px] text-fg-muted">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
@@ -247,7 +249,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
 
       {move && (
         <Row label="Wall" summary={movedTo?.name ?? move.home.name} open={open === 'wall'} onToggle={() => toggle('wall')}>
-          <WallChoices wallId={move.wallId} home={move.home} choices={move.choices} onWall={move.onWall} disabled={readOnly} />
+          <WallChoices {...move} disabled={readOnly} />
         </Row>
       )}
 

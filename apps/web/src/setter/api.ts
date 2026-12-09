@@ -20,7 +20,7 @@ import {
   type BulkTagResult,
   type GradeTargets,
   type ClimbEdit,
-  type MoveWall,
+  type MoveWalls,
   type SetterCalendar,
   type SetterClimb,
   type SetterDay,
@@ -159,7 +159,7 @@ export const useSetterClimb = (id: string) =>
 
 /** The walls a climb can move to: the gym's other walls with a set from the same day (the worker decides). */
 export const useMoveWalls = (id: string, enabled = true) =>
-  useQuery({ queryKey: KEYS.moveWalls(id), queryFn: () => call<MoveWall[]>('GET', `/climbs/${id}/walls`), enabled, retry: false });
+  useQuery({ queryKey: KEYS.moveWalls(id), queryFn: () => call<MoveWalls>('GET', `/climbs/${id}/walls`), enabled, retry: false });
 
 export const useSetDates = (slug: string) =>
   useQuery({ queryKey: KEYS.dates(slug), queryFn: () => call<string[]>('GET', `/gyms/${slug}/set-dates`), retry: false });

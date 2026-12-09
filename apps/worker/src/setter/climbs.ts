@@ -1,7 +1,7 @@
 // The climb editor: PUT /api/setter/climbs/:id. Every edit names the version it was made from, so two setters
 // saving the same climb can't silently overwrite each other (Plastic's worst bug, per the owner): the second gets 409.
 import { Hono } from 'hono';
-import { BulkTagSchema, ClimbEditSchema, EditManySchema, SETTER_TAGS, type BulkTagResult, type MoveWall } from '@vekt/shared';
+import { BulkTagSchema, ClimbEditSchema, EditManySchema, SETTER_TAGS, type BulkTagResult, type MoveWalls } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
@@ -55,6 +55,13 @@ export async function moveTargets(db: D1Database, row: ClimbWithGym): Promise<Mo
   return results
     .filter((s) => localDay(s.set_date, own.timezone) === day && kind(s.wall_id) === kind(row.wall_id) && (!row.live_climb_id || s.live_set_id))
     .map((s) => ({ wallId: s.wall_id, name: s.name, setId: s.id, liveSetId: s.live_set_id }));
+}
+
+/** A live climb climbers have logged stays on its wall: each send holds the wall and set it was logged on (territory). */
+const LOGGED_SQL = 'EXISTS (SELECT 1 FROM ascents WHERE climb_id = ?)';
+async function logged(db: D1Database, row: ClimbWithGym): Promise<boolean> {
+  if (!row.live_climb_id) return false;
+  return !!(await db.prepare(`SELECT ${LOGGED_SQL} AS x`).bind(row.live_climb_id).first<{ x: number }>())?.x;
 }
 
 /** What an edit changed, in the editor's words: "status, styles". Empty when nothing a setter would notice moved. */
@@ -181,7 +188,8 @@ climbRoutes.get('/climbs/:id/walls', async (c) => {
   const row = await climbWithGym(c.env.DB, c.req.param('id'));
   if (!row) return fail(c, 404, 'climb_not_found');
   await requireStaff(c, row.gym_id);
-  return c.json((await moveTargets(c.env.DB, row)).map((t): MoveWall => ({ id: t.wallId, name: t.name })));
+  const out: MoveWalls = { walls: (await moveTargets(c.env.DB, row)).map((t) => ({ id: t.wallId, name: t.name })), logged: await logged(c.env.DB, row) };
+  return c.json(out);
 });
 
 climbRoutes.put('/climbs/:id', async (c) => {
@@ -208,6 +216,7 @@ climbRoutes.put('/climbs/:id', async (c) => {
     if (row.stripped_at != null) return fail(c, 409, 'not_editable');
     move = (await moveTargets(db, row)).find((t) => t.wallId === e.wallId) ?? null;
     if (!move) return fail(c, 409, 'wall_not_in_day');
+    if (await logged(db, row)) return fail(c, 409, 'logged');
   }
   const pin = move ? null : e.pin;
   const next = {
@@ -224,11 +233,12 @@ climbRoutes.put('/climbs/:id', async (c) => {
          complexity = ?, notes = ?, name = ?, gem = ?, benchmark = ?, points = ?, pin_x = ?, pin_y = ?, date_set = ?,
          ${move ? 'set_id = ?, wall_id = ?, stretch = NULL, pos = NULL, claimed_by = NULL, claimed_at = NULL, anchor = NULL,' : ''}
          version = version + 1, updated_at = ?
-       WHERE id = ? AND version = ?`,
+       WHERE id = ? AND version = ?${move && row.live_climb_id ? ` AND NOT ${LOGGED_SQL}` : ''}`,
     )
     .bind(
       e.colorId, e.grade, e.status, JSON.stringify(setterIds), next.tags_json, e.risk, e.intensity, e.complexity, e.notes, e.name,
       e.gem ? 1 : 0, e.benchmark ? 1 : 0, e.points, next.pin_x, next.pin_y, e.dateSet, ...(move ? [move.setId, move.wallId] : []), Date.now(), id, e.version,
+      ...(move && row.live_climb_id ? [row.live_climb_id] : []),
     );
   // A live climb goes to the new wall's live set, after its last climb, at the wall's label until it is placed again
   // (the map needs a spot). Only if the save above landed: the new version on the new set (a version match alone could be
@@ -247,7 +257,11 @@ climbRoutes.put('/climbs/:id', async (c) => {
   }
   // The holder hears about it in the same batch, and only if this save is the one that landed.
   const drafts = await editedDraft(db, row, me.staffId, changedFields(row, e));
-  const notices = noticeInserts(db, row.gym_id, me.staffId, drafts, { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [id, e.version + 1] }, Date.now());
+  // A move's notice also checks the new set, so a refused move never tells the holder their climb moved.
+  const landed = move
+    ? { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ? AND set_id = ?)', args: [id, e.version + 1, move.setId] }
+    : { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [id, e.version + 1] };
+  const notices = noticeInserts(db, row.gym_id, me.staffId, drafts, landed, Date.now());
   statements.push(...notices.statements);
   const [res] = await db.batch(statements);
   if (res!.meta.changes === 0) return fail(c, 409, 'stale');

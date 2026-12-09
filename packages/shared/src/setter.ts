@@ -119,8 +119,9 @@ export const ClimbEditSchema = z.object({
   wallId: z.string().optional(),
 });
 export type ClimbEdit = z.infer<typeof ClimbEditSchema>;
-/** GET /climbs/:id/walls: the walls a climb can move to. */
+/** GET /climbs/:id/walls: the walls a climb can move to. `logged`: climbers have logged it on its wall, so it stays there. */
 export type MoveWall = { id: string; name: string };
+export type MoveWalls = { walls: MoveWall[]; logged: boolean };
 
 /** POST /climbs/tag: add and remove style tags on many climbs at once. */
 export const BulkTagSchema = z.object({
