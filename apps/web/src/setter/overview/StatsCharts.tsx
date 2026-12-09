@@ -4,6 +4,7 @@ import { gradeLabelOf, type WallKind } from '@vekt/shared';
 import type { Count, GradeBar, Paint } from './stats';
 
 const ROOM = 120; // the tallest bar, in pixels
+const FRAME = 52; // the count above a bar and the label under it
 
 const fill = (p: Paint): string | undefined => (p.hex == null ? undefined : p.hex2 ? `linear-gradient(135deg, ${p.hex} 50%, ${p.hex2} 50%)` : p.hex);
 /** A grade short enough to sit under a bar: "V4", and a route without its "5." ("10a", "In"). */
@@ -30,7 +31,7 @@ export function GradeChart({ bars, kind }: { bars: GradeBar[]; kind: WallKind })
   const said = bars.filter((b) => b.total > 0).map((b) => `${gradeLabelOf(b.grade, kind)} ${b.total}`).join(', ');
   return (
     <div className="overflow-x-auto">
-      <div className="flex items-end gap-1" style={{ height: `${ROOM + 40}px` }} role="img" aria-label={`Climbs per grade, split by hold colour: ${said}`}>
+      <div className="flex items-end gap-1" style={{ height: `${ROOM + FRAME}px` }} role="img" aria-label={`Climbs per grade, split by hold colour: ${said}`}>
         {bars.map((b) => (
           <div key={b.grade ?? 'none'} className={`flex h-full flex-1 flex-col items-center justify-end gap-1 ${kind === 'rope' ? 'min-w-6' : 'min-w-4'}`}>
             <span className="text-[12px] font-semibold tabular-nums">{b.total || ''}</span>
@@ -52,14 +53,15 @@ export function GradeChart({ bars, kind }: { bars: GradeBar[]; kind: WallKind })
 export function ColourChart({ colours }: { colours: Count[] }) {
   const max = Math.max(1, ...colours.map((c) => c.count));
   return (
-    <div className="overflow-x-auto">
-      <ul className="flex items-end gap-2" style={{ height: `${ROOM + 40}px` }} aria-label="Climbs per hold colour">
+    <div>
+      <ul className="flex items-end gap-1 sm:gap-2" style={{ height: `${ROOM + FRAME}px` }} aria-label="Climbs per hold colour">
         {colours.map((c) => (
-          <li key={c.paint.key} className="flex h-full min-w-11 flex-1 flex-col items-center justify-end gap-1">
+          <li key={c.paint.key} className="flex h-full min-w-0 max-w-20 flex-1 flex-col items-center justify-end gap-1">
             <span className="text-[12px] font-semibold tabular-nums">{c.count}</span>
             <Block paint={c.paint} height={px(c.count, max)} title={`${c.paint.name}: ${c.count}`} />
             <div className="h-px w-full bg-hair-strong" />
-            <span className="w-full truncate text-center text-[11px] text-fg-muted">{c.paint.name}</span>
+            {/* Every colour fits the width, so none hides off the side on a phone; a long name is cut short, as in Plastic. */}
+            <span className="w-full truncate text-center text-[10px] text-fg-muted sm:text-[11px]">{c.paint.name}</span>
           </li>
         ))}
       </ul>

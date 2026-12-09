@@ -12,17 +12,20 @@ const KIND_NAME: Record<WallKind, string> = { boulder: 'Boulders', rope: 'Routes
 
 function KindBlock({ stats, named }: { stats: KindStats; named: boolean }) {
   return (
-    <div className="mx-4 flex flex-col gap-4 rounded-xl border border-hair p-4 lg:mx-8 lg:flex-row lg:items-end lg:gap-8" data-kind={stats.kind}>
-      <p className="flex shrink-0 flex-col lg:w-28 lg:self-center lg:text-center">
+    <div className="mx-4 flex flex-col gap-4 rounded-xl border border-hair p-4 sm:flex-row sm:items-center sm:gap-6 lg:mx-8" data-kind={stats.kind}>
+      <p className="flex shrink-0 flex-col sm:w-24 sm:text-center">
         {named && <span className="text-[13px] font-semibold text-fg-muted">{KIND_NAME[stats.kind]}</span>}
         <span className="text-[34px] font-semibold leading-none tabular-nums">{stats.total}</span>
         <span className="text-[15px] text-fg-muted">{stats.total === 1 ? 'Climb' : 'Climbs'}</span>
       </p>
-      <div className="min-w-0 lg:flex-[3]">
-        <GradeChart bars={stats.bars} kind={stats.kind} />
-      </div>
-      <div className="min-w-0 lg:flex-[2]">
-        <ColourChart colours={stats.colours} />
+      {/* Side by side, as Plastic has them, only where both charts fit; under each other before that. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-4 xl:flex-row xl:gap-8">
+        <div className="min-w-0 xl:flex-1">
+          <GradeChart bars={stats.bars} kind={stats.kind} />
+        </div>
+        <div className="min-w-0 xl:flex-1">
+          <ColourChart colours={stats.colours} />
+        </div>
       </div>
     </div>
   );
