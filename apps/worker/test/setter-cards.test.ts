@@ -14,14 +14,14 @@ const setterSet = (id: string, wall = 'w1', over: { status?: string; deleted?: b
   f.db
     .prepare('insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at, deleted_at) values (?, ?, ?, ?, ?, ?, 0, ?)')
     .run(id, 'sst', wall, id, over.date ?? 1, over.status ?? 'past', over.deleted ? 1 : null);
-type SC = { set: string; wall?: string; grade?: number | null; color?: string | null; setters?: string[]; deleted?: boolean; stripped?: boolean };
+type SC = { set: string; wall?: string; grade?: number | null; color?: string | null; setters?: string[]; deleted?: boolean; stripped?: boolean; gem?: boolean };
 const climb = (o: SC) =>
   f.db
     .prepare(
       `insert into setter_climbs (id, set_id, wall_id, color_id, grade, setter_ids_json, tags_json, gem, stripped_at, deleted_at, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, '[]', 0, ?, ?, 0, 0)`,
+       values (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, 0, 0)`,
     )
-    .run(`sc${++seq}`, o.set, o.wall ?? 'w1', o.color ?? null, o.grade === undefined ? 3 : o.grade, JSON.stringify(o.setters ?? []), o.stripped ? 1 : null, o.deleted ? 1 : null);
+    .run(`sc${++seq}`, o.set, o.wall ?? 'w1', o.color ?? null, o.grade === undefined ? 3 : o.grade, JSON.stringify(o.setters ?? []), o.gem ? 1 : 0, o.stripped ? 1 : null, o.deleted ? 1 : null);
 /** The read, without the signed-in owner's own card (reading as the owner puts them on the team). */
 const read = async () => {
   const r = await (await f.call('GET', PATH, undefined, cookie)).json();
@@ -36,14 +36,14 @@ beforeEach(async () => {
 });
 
 describe('setters page read', () => {
-  it('counts each setter’s climbs by grade and colour, most climbs first, from sets years apart', async () => {
+  it('counts each setter’s climbs and gems by grade and colour, most climbs first, from sets years apart', async () => {
     staff('ana', 'Ana');
     staff('bo', 'Bo');
     f.db.exec("insert into setter_colors (id, gym_id, name, hex, sort) values ('red', 'sst', 'Red', '#ff0000', 0)");
     setterSet('old', 'w1', { date: 1 });
     setterSet('new', 'w2', { status: 'current', date: Date.now() });
     climb({ set: 'old', setters: ['ana', 'bo'], grade: 4, color: 'red' });
-    climb({ set: 'old', setters: ['ana'], grade: 4, color: 'red' });
+    climb({ set: 'old', setters: ['ana'], grade: 4, color: 'red', gem: true });
     climb({ set: 'new', wall: 'w2', setters: ['ana', 'ana'], grade: null });
     const r = await read();
     expect(r.setters).toEqual([
@@ -52,11 +52,11 @@ describe('setters page read', () => {
         name: 'Ana',
         onTeam: true,
         cells: [
-          { kind: 'boulder', grade: 4, colorId: 'red', count: 2 },
-          { kind: 'boulder', grade: null, colorId: null, count: 1 },
+          { kind: 'boulder', grade: 4, colorId: 'red', count: 2, gems: 1 },
+          { kind: 'boulder', grade: null, colorId: null, count: 1, gems: 0 },
         ],
       },
-      { staffId: 'bo', name: 'Bo', onTeam: true, cells: [{ kind: 'boulder', grade: 4, colorId: 'red', count: 1 }] },
+      { staffId: 'bo', name: 'Bo', onTeam: true, cells: [{ kind: 'boulder', grade: 4, colorId: 'red', count: 1, gems: 0 }] },
     ]);
   });
 
@@ -69,8 +69,8 @@ describe('setters page read', () => {
     climb({ set: 's2', wall: 'w2', setters: ['ana'], grade: 5 });
     const r = await read();
     expect(r.setters[0].cells).toEqual([
-      { kind: 'boulder', grade: 5, colorId: null, count: 1 },
-      { kind: 'rope', grade: 5, colorId: null, count: 1 },
+      { kind: 'boulder', grade: 5, colorId: null, count: 1, gems: 0 },
+      { kind: 'rope', grade: 5, colorId: null, count: 1, gems: 0 },
     ]);
   });
 
@@ -84,7 +84,7 @@ describe('setters page read', () => {
     climb({ set: 'gone', setters: ['ana'] });
     climb({ set: 'plan', setters: ['ana'] });
     const r = await read();
-    expect(r.setters).toEqual([{ staffId: 'ana', name: 'Ana', onTeam: true, cells: [{ kind: 'boulder', grade: 3, colorId: null, count: 1 }] }]);
+    expect(r.setters).toEqual([{ staffId: 'ana', name: 'Ana', onTeam: true, cells: [{ kind: 'boulder', grade: 3, colorId: null, count: 1, gems: 0 }] }]);
   });
 
   it('lists the team with no climbs, a removed setter only while credited, and no emails', async () => {
@@ -95,8 +95,8 @@ describe('setters page read', () => {
     climb({ set: 's1', setters: ['left', 'nobody'] });
     const r = await read();
     expect(r.setters).toEqual([
-      { staffId: 'nobody', name: 'Former setter', onTeam: false, cells: [{ kind: 'boulder', grade: 3, colorId: null, count: 1 }] },
-      { staffId: 'left', name: 'Left', onTeam: false, cells: [{ kind: 'boulder', grade: 3, colorId: null, count: 1 }] },
+      { staffId: 'nobody', name: 'Former setter', onTeam: false, cells: [{ kind: 'boulder', grade: 3, colorId: null, count: 1, gems: 0 }] },
+      { staffId: 'left', name: 'Left', onTeam: false, cells: [{ kind: 'boulder', grade: 3, colorId: null, count: 1, gems: 0 }] },
       { staffId: 'idle', name: 'Idle', onTeam: true, cells: [] },
     ]);
     expect(JSON.stringify(r)).not.toContain('@');
