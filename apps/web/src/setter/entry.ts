@@ -35,6 +35,12 @@ export const isDirty = (climb: SetterClimb, now: { pin: [number, number] | null;
   [...now.tags].sort().join() !== [...climb.tags].sort().join() ||
   Object.keys(now.more).length > 0;
 
+/** The sheet's unsaved rows after a swap or change: all kept, but for a colour or grade, which would hide the pair the swap just set. */
+export const afterSwap = (more: Partial<SetterClimb>): Partial<SetterClimb> => {
+  const { colorId: _colorId, grade: _grade, ...rest } = more;
+  return rest;
+};
+
 /** The line after a bulk tag, from the route's answer. */
 export const tagNotice = (res: { changed: string[]; skipped: { reason: string }[] }): string => {
   const count = (reason: string) => res.skipped.filter((s) => s.reason === reason).length;

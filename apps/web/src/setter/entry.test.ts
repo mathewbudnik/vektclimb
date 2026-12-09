@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { editOf } from './api';
-import { doneEdit, heldBy, isDirty, spotOf, statusEdit, tagNotice } from './entry';
+import { afterSwap, doneEdit, heldBy, isDirty, spotOf, statusEdit, tagNotice } from './entry';
 import { tagLabel } from './tags';
 
 const climb: SetterClimb = {
@@ -93,5 +93,19 @@ describe('statusEdit', () => {
     expect(statusEdit(climb, 5, 'me').setterIds).toEqual(['a', 'b']);
     expect(statusEdit(nobody, 6, 'me').setterIds).toEqual([]);
     expect(statusEdit(nobody, 5).setterIds).toEqual([]);
+  });
+});
+
+describe('afterSwap', () => {
+  it('keeps the unsaved rows, so the sheet stays dirty and Done still saves them', () => {
+    const more = { notes: 'left start is low', risk: 2 };
+    expect(afterSwap(more)).toEqual(more);
+    // The swap gave the climb a new grade and version; the unsaved note rides on top of them.
+    const swapped = { ...climb, grade: 6, version: 8 };
+    expect(isDirty(swapped, { pin: swapped.pin, tags: swapped.tags, more: afterSwap(more) })).toBe(true);
+    expect({ ...swapped, ...afterSwap(more) }).toMatchObject({ grade: 6, version: 8, notes: 'left start is low', risk: 2 });
+  });
+  it('drops an unsaved colour or grade, which would hide the pair the swap just set', () => {
+    expect(afterSwap({ grade: 4, colorId: 'col1', notes: 'x' })).toEqual({ notes: 'x' });
   });
 });
