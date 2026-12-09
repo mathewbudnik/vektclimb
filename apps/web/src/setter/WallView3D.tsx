@@ -1,10 +1,10 @@
-// One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb as Plastic's
-// grade dot floating above the wall's top edge, left to right in the order the climbs stand (WallDots). The picked
-// climb's dot stays bright with the rest faded, and a small mark on the floor shows its spot. A tap on a face sets the
-// spot at the foot of that face, on the side that was tapped; a tap on the floor sets it there. Turn buttons bring the
-// far side of the wall round.
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { WallDots, dotsHeight, rowsFor } from './GradeDots';
+// One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb as a grade pill
+// at its own spot on the wall's footprint, where Plastic's zone plan puts its dot (SpotPills); on the Arch, a climb on a
+// rib sits up on the rib, its roof (spotOnWall). The picked climb's pill stays bright with the rest faded. A climb with
+// no spot yet has no pill until it is placed. A tap on a face sets the spot at the foot of that face, on the side that
+// was tapped; a tap on the floor sets it there. Turn buttons bring the far side of the wall round.
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { SpotPills, spotOnWall } from './GradeDots';
 import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
 
@@ -51,8 +51,8 @@ function TurnIcon({ dir }: { dir: 1 | -1 }) {
 const WALL_HEIGHT = 40;
 const MARGIN = 14;
 
-/** A dot's diameter on screen, in CSS pixels: readable at phone width. */
-const DOT_PX = 24;
+/** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that): readable at phone width. */
+const DOT_PX = 20;
 
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
 
@@ -71,16 +71,19 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
   const selectedId = focusClimbId ?? selectedProp ?? undefined;
   const onSelect = onPickClimb ?? selectProp;
   const [turn, setTurn] = useState(angle);
-  // The drawing's size on screen, so the dots can be sized in pixels. Before it is measured (and in tests), a phone's.
+  // The drawing's size on screen, so the pills can be sized in pixels. Before it is measured (and in tests), a phone's.
   const frame = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<[number, number]>([390, compact ? 260 : 420]);
-  useEffect(() => {
+  // Measured before the first paint, so the pills don't flash at the wrong size.
+  useLayoutEffect(() => {
     const svg = frame.current?.querySelector('svg');
     if (!svg) return;
-    const ro = new ResizeObserver(() => {
+    const measure = () => {
       const r = svg.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) setScreen([r.width, r.height]);
-    });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(svg);
     return () => ro.disconnect();
   }, []);
@@ -91,23 +94,11 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
   const floor = (p: Pt): Pt => proj(p[0], p[1], 0);
 
   const placed = climbs.filter((c): c is DrawnClimb & { pin: Pt } => c.pin !== null);
-  const selected = placed.find((c) => c.id === selectedId);
   const items = [...faces].sort((a, b) => a.depth - b.depth);
 
-  const wallBox = boxOf([...faces.flatMap((f) => f.pts), ...(zone ?? []).map(floor), ...placed.map((c) => floor(c.pin))]);
-  // The dots go above the wall's top edge, across the drawing's width. Their size is set in screen pixels, which
-  // depends on the drawing's scale, which depends on the room the dots take: a few rounds settle it.
-  const top = faces.length ? Math.min(...faces.flatMap((f) => f.pts.map((p) => p[1]))) : wallBox[1];
-  const area = { left: wallBox[0], right: wallBox[0] + wallBox[2], bottom: top };
-  let dot = 0;
-  let box = wallBox;
-  for (let i = 0; i < 4; i++) {
-    const units = Math.max(box[2] / screen[0], box[3] / screen[1]);
-    dot = DOT_PX * units;
-    const above = dotsHeight(rowsFor(climbs.length, wallBox[2], dot), dot);
-    const y0 = Math.min(wallBox[1], top - above - dot * 0.3);
-    box = [wallBox[0], y0, wallBox[2], wallBox[1] + wallBox[3] - y0];
-  }
+  const box = boxOf([...faces.flatMap((f) => f.pts), ...(zone ?? []).map(floor), ...placed.map((c) => proj(...spotOnWall(c.pin, parts, WALL_HEIGHT)))]);
+  // Pills are sized in screen pixels, so they read the same however big the wall is drawn.
+  const dot = DOT_PX * Math.max(box[2] / screen[0], box[3] / screen[1]);
 
   const pick = (e: MouseEvent<SVGSVGElement>) => {
     if (!onPick) return;
@@ -150,21 +141,15 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
             <polygon points={poly(face.pts)} fill="none" stroke="var(--color-fg)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           </g>
         ))}
-        {/* The picked climb's spot on the floor stays on top, so it can be found even behind the wall. */}
-        {selected && (() => {
-          const at = floor(selected.pin);
-          return <circle data-spot={selected.id} cx={at[0]} cy={at[1]} r={dot * 0.22} fill={selected.hex} stroke="var(--color-indigo)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />;
-        })()}
-        {/* While placing a spot, a tap on a dot does nothing: the dots float above the wall, not on a place to put a climb. */}
-        <g onClick={onPick ? (e) => e.stopPropagation() : undefined}>
-          <WallDots
-            dots={climbs.map((c) => ({ id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x: c.pin ? floor(c.pin)[0] : null }))}
-            area={area}
-            size={dot}
-            selectedId={selectedId}
-            onSelect={onPick ? undefined : onSelect}
-          />
-        </g>
+        <SpotPills
+          dots={placed.map((c) => {
+            const [x, y] = proj(...spotOnWall(c.pin, parts, WALL_HEIGHT));
+            return { id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x, y };
+          })}
+          size={dot}
+          selectedId={selectedId}
+          onSelect={onPick ? undefined : onSelect}
+        />
       </svg>
       {/* Round icon buttons in the drawing's corner, as the map's zoom buttons sit, instead of a row of text pills. */}
       <div className="absolute bottom-3 right-3 flex gap-2">

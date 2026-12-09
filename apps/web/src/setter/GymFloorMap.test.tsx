@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterFloor } from '@vekt/shared';
-import { GymFloorMap, ageLine } from './GymFloorMap';
+import { projector } from '@vekt/geometry';
+import { GymFloorMap, PLASTIC_ANGLE, ageLine } from './GymFloorMap';
 import { ClimbCard, initialsOf } from './ClimbCard';
 
 const DAY = 86_400_000;
@@ -44,11 +45,34 @@ describe('GymFloorMap', () => {
     expect(map()).not.toContain('data-dot=');
   });
 
-  it('shows the picked wall’s dots, and only that wall’s', () => {
+  it('shows the picked wall’s placed climbs, and only that wall’s', () => {
     const html = map({ selectedWallId: 'a' });
-    expect(html.match(/data-dot=/g)).toHaveLength(3);
+    // a3 has no spot yet, so no dot (as on Plastic's map); its card still lists it.
+    expect(html.match(/data-dot=/g)).toHaveLength(2);
+    expect(html).not.toContain('data-dot="a3"');
     expect(html).not.toContain('data-dot="b1"');
     expect(html).toContain('data-picked-wall');
+  });
+
+  it('draws each dot at its climb’s own spot on the plan, as Plastic does', () => {
+    const html = map({ selectedWallId: 'a' });
+    const proj = projector({ angle: PLASTIC_ANGLE });
+    const centre = (id: string) => {
+      const m = html.match(new RegExp(`data-dot="${id}"[^>]*>.*?<rect data-pill="true" x="([-\\d.e]+)" y="([-\\d.e]+)" width="([-\\d.e]+)" height="([-\\d.e]+)"`));
+      return [Number(m![1]) + Number(m![3]) / 2, Number(m![2]) + Number(m![4]) / 2];
+    };
+    for (const [id, pin] of [['a1', [110, 112]], ['a2', [150, 112]]] as const) {
+      const [x, y] = proj(pin[0], pin[1], 0);
+      expect(centre(id)[0]).toBeCloseTo(x, 6);
+      expect(centre(id)[1]).toBeCloseTo(y, 6);
+    }
+  });
+
+  it('draws the picked climb last, bright, and fades the rest', () => {
+    const html = map({ selectedWallId: 'a', selectedClimbId: 'a1' });
+    expect(html.indexOf('data-dot="a1"')).toBeGreaterThan(html.indexOf('data-dot="a2"'));
+    expect(html).toMatch(/data-dot="a2" data-faded="true"/);
+    expect(html).toContain('data-selected');
   });
 
   it('labels each wall with its name, set date and age, with no deadline words', () => {

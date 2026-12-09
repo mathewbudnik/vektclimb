@@ -1,133 +1,75 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GradeDots, WallDots, dotsHeight, layoutDots, perRow, pitchOf, type PlacedDot } from './GradeDots';
+import { GradeDots, PILL_W, SpotPills, spotOnWall } from './GradeDots';
 
 const SIZE = 20;
-const area = { left: 0, right: 200, bottom: 100 };
 
-/** No two dots overlap: same-row centres at least a diameter apart (rows are a pitch apart, so rows never touch). */
-function expectNoOverlap(placed: PlacedDot[], size: number) {
-  for (let i = 0; i < placed.length; i++)
-    for (let j = i + 1; j < placed.length; j++) {
-      const a = placed[i]!;
-      const b = placed[j]!;
-      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(size - 1e-9);
-    }
-}
+/** Each pill's centre and size, read from its rect. */
+const pills = (html: string) =>
+  [...html.matchAll(/data-dot="(\w)"[^>]*>.*?<rect data-pill="true" x="([-\d.e]+)" y="([-\d.e]+)" width="([-\d.e]+)" height="([-\d.e]+)"/g)].map((m) => ({
+    id: m[1]!,
+    x: Number(m[2]) + Number(m[4]) / 2,
+    y: Number(m[3]) + Number(m[5]) / 2,
+    w: Number(m[4]),
+    h: Number(m[5]),
+  }));
 
-function expectInside(placed: PlacedDot[], size: number, a = area) {
-  for (const p of placed) {
-    expect(p.x - size / 2).toBeGreaterThanOrEqual(a.left - 1e-9);
-    expect(p.x + size / 2).toBeLessThanOrEqual(a.right + 1e-9);
-    // Above the wall's top edge, never on it.
-    expect(p.y + size / 2).toBeLessThan(a.bottom);
-  }
-}
-
-const dots = (xs: (number | null)[]) => xs.map((x, i) => ({ id: `c${i}`, x }));
-
-describe('layoutDots', () => {
-  it('places nothing for no climbs', () => {
-    expect(layoutDots([], area, SIZE)).toEqual([]);
-  });
-
-  it('puts a lone dot over its spot, in one row above the wall', () => {
-    const [p] = layoutDots(dots([80]), area, SIZE);
-    expect(p).toMatchObject({ id: 'c0', x: 80, row: 0 });
-    expect(p!.y + SIZE / 2).toBeLessThan(area.bottom);
-  });
-
-  it('keeps well-spaced dots over their spots, in one row', () => {
-    const placed = layoutDots(dots([20, 80, 150]), area, SIZE);
-    expect(placed.map((p) => p.x)).toEqual([20, 80, 150]);
-    expect(new Set(placed.map((p) => p.row))).toEqual(new Set([0]));
-  });
-
-  it('pushes apart dots whose spots are the same or close, without overlap, in left-to-right order', () => {
-    const placed = layoutDots(dots([100, 100, 101, 99, 100]), area, SIZE);
-    expectNoOverlap(placed, SIZE);
-    expectInside(placed, SIZE);
-    const xs = placed.map((p) => p.x);
-    expect([...xs].sort((a, b) => a - b)).toEqual(xs);
-  });
-
-  it('orders by spot, not by list order: the leftmost spot gets the leftmost dot', () => {
-    const placed = layoutDots(dots([150, 20, 80]), area, SIZE);
-    expect(placed.map((p) => p.id)).toEqual(['c1', 'c2', 'c0']);
-  });
-
-  it('keeps dots inside the area when spots crowd an edge', () => {
-    const placed = layoutDots(dots([0, 0, 1, 199, 200, 200]), area, SIZE);
-    expectNoOverlap(placed, SIZE);
-    expectInside(placed, SIZE);
-  });
-
-  it('places climbs with no spot yet after the dot before them', () => {
-    const placed = layoutDots(dots([null, 50, null, 150]), area, SIZE);
-    expect(placed.map((p) => p.id)).toEqual(['c0', 'c1', 'c2', 'c3']);
-    expectNoOverlap(placed, SIZE);
-    expectInside(placed, SIZE);
-  });
-
-  it('wraps into a second row above when one row can’t hold them all, with no overlaps', () => {
-    const n = perRow(area.right - area.left, SIZE) + 3;
-    const placed = layoutDots(dots(Array.from({ length: n }, () => 100)), area, SIZE);
-    expect(Math.max(...placed.map((p) => p.row))).toBe(1);
-    expectNoOverlap(placed, SIZE);
-    expectInside(placed, SIZE);
-    // The second row sits a pitch above the first.
-    const y0 = placed.find((p) => p.row === 0)!.y;
-    const y1 = placed.find((p) => p.row === 1)!.y;
-    expect(y0 - y1).toBeCloseTo(pitchOf(SIZE));
-    // Every other dot goes up, so each row still reads left to right.
-    for (const row of [0, 1]) {
-      const xs = placed.filter((p) => p.row === row).map((p) => p.x);
-      expect([...xs].sort((a, b) => a - b)).toEqual(xs);
-    }
-  });
-
-  it('adds as many rows as it takes on a narrow wall, and they fit in dotsHeight', () => {
-    const narrow = { left: 0, right: 50, bottom: 100 };
-    const placed = layoutDots(dots(Array.from({ length: 17 }, (_, i) => i * 3)), narrow, SIZE);
-    const rows = Math.max(...placed.map((p) => p.row)) + 1;
-    expect(rows).toBe(Math.ceil(17 / perRow(50, SIZE)));
-    expectNoOverlap(placed, SIZE);
-    expectInside(placed, SIZE, narrow);
-    const top = Math.min(...placed.map((p) => p.y - SIZE / 2));
-    expect(narrow.bottom - top).toBeCloseTo(dotsHeight(rows, SIZE));
-  });
-
-  it('fits exactly perRow dots in one row', () => {
-    const n = perRow(area.right - area.left, SIZE);
-    const placed = layoutDots(dots(Array.from({ length: n }, () => 0)), area, SIZE);
-    expect(new Set(placed.map((p) => p.row))).toEqual(new Set([0]));
-    expectNoOverlap(placed, SIZE);
-    expectInside(placed, SIZE);
-  });
-});
-
-describe('WallDots', () => {
+describe('SpotPills', () => {
   const climbs = [
-    { id: 'a', hex: '#7f0f7e', hex2: null, label: 'V4', x: 40 },
-    { id: 'b', hex: '#fffd38', hex2: '#000000', label: 'V10', x: 90 },
-    { id: 'c', hex: '#000000', hex2: null, label: '5.10a', x: 140 },
+    { id: 'a', hex: '#7f0f7e', hex2: null, label: 'V4', x: 40, y: 70 },
+    { id: 'b', hex: '#fffd38', hex2: '#000000', label: 'V10', x: 41, y: 72 },
+    { id: 'c', hex: '#000000', hex2: null, label: '5.10a', x: 140, y: 20 },
   ];
 
-  it('draws one round dot per climb with its grade, in the ink that reads on its colour', () => {
-    const html = renderToStaticMarkup(<svg><WallDots dots={climbs} area={area} size={SIZE} /></svg>);
-    expect(html.match(/data-dot=/g)).toHaveLength(3);
-    expect(html).toContain('>V4<');
-    expect(html).toContain('>10a<');
+  it('draws nothing for no climbs', () => {
+    expect(renderToStaticMarkup(<svg><SpotPills dots={[]} size={SIZE} /></svg>)).toBe('<svg></svg>');
+  });
+
+  it('puts each pill exactly on its spot, close ones overlapping as on Plastic, as a squircle pill', () => {
+    const html = renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} /></svg>);
+    expect(pills(html)).toEqual(climbs.map((c) => ({ id: c.id, x: c.x, y: c.y, w: SIZE * PILL_W, h: SIZE })));
+    expect(html).toMatch(/rx="[\d.]+"/);
+  });
+
+  it('writes the grade in the ink that reads on its colour, and drops "5." from a route grade', () => {
+    const html = renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} /></svg>);
     expect(html).toMatch(/fill="#ffffff"[^>]*>V4</);
     expect(html).toMatch(/fill="#121214"[^>]*>V10</);
+    expect(html).toContain('>10a<');
     expect(html).not.toContain('data-faded');
   });
 
-  it('keeps the picked climb bright and fades the rest', () => {
-    const html = renderToStaticMarkup(<svg><WallDots dots={climbs} area={area} size={SIZE} selectedId="b" /></svg>);
+  it('keeps the picked climb bright and on top, and fades the rest', () => {
+    const html = renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} selectedId="a" onSelect={() => {}} /></svg>);
     expect(html.match(/data-faded/g)).toHaveLength(2);
-    expect(html).toMatch(/data-dot="b" opacity="1"/);
     expect(html).toContain('data-selected');
+    expect(pills(html).map((p) => p.id)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('takes no taps without onSelect, so a tap reaches the drawing under it', () => {
+    expect(renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} /></svg>)).toContain('<g data-wall-dots="true" pointer-events="none">');
+    expect(renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} onSelect={() => {}} /></svg>)).toContain('<g data-wall-dots="true">');
+  });
+});
+
+describe('spotOnWall', () => {
+  const arch = [
+    { kind: 'block' as const, poly: [[0, 0], [10, 0], [10, 10], [0, 10]] as [number, number][] },
+    { kind: 'rib' as const, line: [[10, 5], [60, 5], [110, 5]] as [number, number][] },
+  ];
+
+  it('keeps a plain wall’s climb on the floor at its spot, as Plastic places it', () => {
+    expect(spotOnWall([12, 34], null, 40)).toEqual([12, 34, 0]);
+  });
+
+  it('keeps a climb on an Arch foot on the floor at its spot', () => {
+    expect(spotOnWall([4, 12], arch, 40)).toEqual([4, 12, 0]);
+  });
+
+  it('lifts a climb under an Arch rib up onto the rib, the roof', () => {
+    const [x, y, z] = spotOnWall([60, 9], arch, 40);
+    expect([x, y]).toEqual([60, 5]);
+    expect(z).toBeGreaterThan(20);
   });
 });
 

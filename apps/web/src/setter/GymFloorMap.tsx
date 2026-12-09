@@ -1,14 +1,14 @@
 // The whole gym in 3D, the way Plastic's Map page shows it and the climber map draws it: Plastic's traced floor, every
 // wall stood up, turned the way Plastic's plan is drawn so each wall sits where setters know it, and each wall labelled
 // as Plastic labels a zone: its name, the date its set went up, and how old that set is. No climbs show until a wall is
-// picked; then that wall's grade dots float above it (WallDots). Drag to move, pinch or the buttons to zoom, tap a
-// wall to pick it.
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+// picked; then each of that wall's climbs is a grade dot at its own spot, as on Plastic's map: the spot on the floor plan,
+// so close climbs overlap just as they do there. Drag to move, pinch or the buttons to zoom, tap a wall to pick it.
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
 import type { SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
-import { WallDots, dotsHeight, pitchOf, rowsFor, type WallDot } from './GradeDots';
+import { SpotPills, spotOnWall, type SpotDot } from './GradeDots';
 
 type Pt = [number, number];
 type Wall = SetterFloor['walls'][number];
@@ -29,7 +29,7 @@ type Props = {
   onWall: (id: string) => void;
   /** Walls drawn as picked (indigo). */
   picked?: ReadonlySet<string>;
-  /** The wall that's picked: it is tinted and its climbs' grade dots float above it. No wall, no dots. */
+  /** The wall that's picked: it is tinted and its climbs show as grade dots at their spots. No wall, no dots. */
   selectedWallId?: string | null;
   /** The climb that stands out among the picked wall's dots (the rest fade). */
   selectedClimbId?: string | null;
@@ -51,10 +51,8 @@ export const PLASTIC_ANGLE = DEFAULT_ANGLE - 2 * SNAP;
 
 const WALL_HEIGHT = 40;
 const MARGIN = 20;
-/** A dot's diameter on screen, in CSS pixels. */
-const DOT_PX = 22;
-/** Dots per row at most above a short wall, before a new row starts. */
-const ROW_MAX = 10;
+/** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that). */
+const DOT_PX = 20;
 const DAY = 86_400_000;
 
 /** A label's height on screen, in pixels, for its name plus 0 to 2 lines under it. */
@@ -117,61 +115,48 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   const vb = box ?? full;
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Pt>());
-  // Plan units per screen pixel, so names keep one size on screen at any zoom.
-  const [px, setPx] = useState(400);
-  useEffect(() => {
+  // Plan units per screen pixel, so names and dots keep one size on screen at any zoom. The drawing fits the box by
+  // whichever side is tighter (a short map, with a wall picked, fits by its height), so both sides count.
+  const [px, setPx] = useState<Pt>([400, 400]);
+  // Measured before the first paint, so names don't flash at the wrong size.
+  useLayoutEffect(() => {
     const el = svg.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setPx(el.getBoundingClientRect().width || 400));
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setPx([r.width || 400, r.height || 400]);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const u = vb[2] / px;
+  const u = Math.max(vb[2] / px[0], vb[3] / px[1]);
 
-  // The picked wall's dots: centred over the wall, as wide as the wall (or ROW_MAX dots, if the wall is shorter), right
-  // on top of the wall with its label lifted above them (so the dots never read as a neighbour's), and kept inside the view, so a wall at the edge doesn't push them off the screen. Their size
-  // is in screen pixels, so they read the same at any zoom.
+  // The picked wall's dots, each at its climb's spot on the plan (as Plastic draws them), sized in screen pixels so they
+  // read the same at any zoom. A climb with no spot yet has no dot; its card still lists it.
   const selected = chips && selectedWallId ? floor.walls.find((w) => w.id === selectedWallId) : undefined;
-  const selectedLabel = selected ? labels.find((l) => l.wall.id === selected.id) : undefined;
   const dotSize = DOT_PX * u;
-  const dotsBlock = (() => {
-    if (!selected || selected.climbs.length === 0) return null;
-    const pts = items.filter((it) => it.wall.id === selected.id).flatMap((it) => it.face.pts);
-    if (pts.length === 0) return null;
-    const xs = pts.map((p) => p[0]);
-    const x0 = Math.min(...xs);
-    const x1 = Math.max(...xs);
-    const n = selected.climbs.length;
-    const viewL = vb[0] + 6 * u;
-    const viewR = vb[0] + vb[2] - 6 * u;
-    const width = Math.min(Math.max(x1 - x0, dotSize + (Math.min(n, ROW_MAX) - 1) * pitchOf(dotSize)), viewR - viewL);
-    // Into the view, but never so far that the block stops overlapping its wall (a wall panned off screen keeps its dots).
-    const inView = Math.min(viewR - width / 2, Math.max(viewL + width / 2, (x0 + x1) / 2));
-    const mid = Math.min(x1 + width / 2 - dotSize, Math.max(x0 - width / 2 + dotSize, inView));
-    const bottom = Math.min(...pts.map((p) => p[1])) - 4 * u;
-    const area = { left: mid - width / 2, right: mid + width / 2, bottom };
-    const height = dotsHeight(rowsFor(n, width, dotSize), dotSize);
-    const dots: WallDot[] = selected.climbs.map((c) => {
-      const col = colors.get(c.colorId ?? '');
-      return { id: c.id, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected.id, c.grade), x: c.pin ? flat(c.pin)[0] : null };
-    });
-    return { area, dots, box: [area.left, bottom - height, width, height] as Box };
-  })();
+  const dots: SpotDot[] = (selected?.climbs ?? []).flatMap((c) => {
+    if (!c.pin) return [];
+    const col = colors.get(c.colorId ?? '');
+    const [x, y] = proj(...spotOnWall(c.pin, selected!.parts, WALL_HEIGHT));
+    return [{ id: c.id, x, y, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected!.id, c.grade) }];
+  });
 
   // Labels that would overlap one already placed are left off, the age line first, then the date: zooming in brings
-  // them back. The picked wall's label and dots go first, so they always show.
+  // them back. The picked wall's label goes first, so it always shows.
+  const selectedLabel = selected ? labels.find((l) => l.wall.id === selected.id) : undefined;
   const shownLabels = (() => {
-    const taken: Box[] = dotsBlock ? [dotsBlock.box] : [];
+    const taken: Box[] = [];
     const hits = (b: Box) => taken.some((t) => b[0] < t[0] + t[2] && t[0] < b[0] + b[2] && b[1] < t[1] + t[3] && t[1] < b[1] + b[3]);
     const out: { wall: Wall; at: Pt; lines: number }[] = [];
     const ordered = selectedLabel ? [selectedLabel, ...labels.filter((l) => l !== selectedLabel)] : labels;
-    for (const raw of ordered) {
-      // The picked wall's label sits on top of its dots.
-      const l = raw === selectedLabel && dotsBlock ? { ...raw, at: [dotsBlock.box[0] + dotsBlock.box[2] / 2, dotsBlock.box[1] - 2 * u] as Pt } : raw;
+    for (const l of ordered) {
       const most = l.wall.setDate == null ? 2 : 3;
       const w = (Math.max(nameOf(l.wall.name).length * 7, most === 3 ? 82 : 0) + 6) * u;
       const boxFor = (lines: number): Box => [l.at[0] - w / 2, l.at[1] - labelHeight(lines) * u, w, labelHeight(lines) * u];
-      const picked = raw === selectedLabel;
+      const picked = l === selectedLabel;
       let lines = most;
       while (lines > 1 && !picked && hits(boxFor(lines))) lines--;
       if (!picked && hits(boxFor(lines))) continue;
@@ -202,7 +187,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const prev = pointers.current.get(e.pointerId);
     if (!prev || !svg.current) return;
-    const scale = vb[2] / svg.current.getBoundingClientRect().width;
+    const scale = u;
     if (pointers.current.size === 1) {
       const dx = e.clientX - prev[0];
       const dy = e.clientY - prev[1];
@@ -286,7 +271,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
             </g>
           );
         })}
-        {dotsBlock && <WallDots dots={dotsBlock.dots} area={dotsBlock.area} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb} />}
+        <SpotPills dots={dots} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb} />
       </svg>
       <div className="absolute bottom-3 right-3 flex gap-2">
         <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom in">+</button>
