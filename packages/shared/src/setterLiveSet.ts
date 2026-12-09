@@ -2,7 +2,7 @@
 // set back up, which takes the set that's up now down.
 import { z } from 'zod';
 
-/** A set as the change-set sheet lists it: `climbs` is how many it puts up (not stripped, not deleted). */
+/** A set as the change-set sheet lists it: `climbs` is how many it puts up (were on the map, not stripped, not deleted). */
 export const LiveSetChoiceSchema = z.object({ id: z.string(), name: z.string(), setDate: z.number(), climbs: z.number().int() });
 export type LiveSetChoice = z.infer<typeof LiveSetChoiceSchema>;
 

@@ -106,9 +106,27 @@ describe('putting an older set back up', () => {
 
   it('refuses a set that is up now, planned, deleted, or on another wall', async () => {
     expect((await change(second, second)).status).toBe(409);
+    const planned = (await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Next', setDate: NOW, distribution: [{ colorId: colorId('#389867'), counts: { '3': 1 } }], setNow: false }, cookie)).json()).id;
+    expect((await change(planned, second)).status).toBe(404);
+    const elsewhere = (await (await f.call('POST', '/api/setter/walls/w2/sets', { name: 'W2', setDate: NOW, distribution: [{ colorId: colorId('#389867'), counts: { '3': 1 } }], setNow: true }, cookie)).json()).id;
+    f.db.exec(`update setter_sets set status = 'past' where id = '${elsewhere}'`);
+    expect((await change(elsewhere, second)).status).toBe(404);
     f.db.exec(`update setter_sets set deleted_at = ${NOW} where id = '${first}'`);
     expect((await change(first, second)).status).toBe(404);
     expect((await change('nope', second)).status).toBe(404);
+    expect(current()).toBe(second);
+  });
+
+  it('puts back only the climbs that were on the map: a climb held back from a publish stays off', async () => {
+    const held = (f.db.prepare('select id from setter_climbs where set_id = ? order by created_at limit 1').get(second) as { id: string }).id;
+    f.db.prepare('update setter_climbs set live_climb_id = null, grade = null where id = ?').run(held);
+    await change(first, second);
+    const choices = await (await f.call('GET', '/api/setter/walls/w1/live-set', undefined, cookie)).json();
+    expect(choices.past).toEqual([expect.objectContaining({ id: second, climbs: 2 })]);
+    expect((await change(second, first)).status).toBe(200);
+    const map = await (await f.call('GET', '/api/gyms/sst')).json();
+    expect(map.climbs.filter((c: { wallId: string }) => c.wallId === 'w1')).toHaveLength(2);
+    expect(f.db.prepare('select live_climb_id from setter_climbs where id = ?').get(held)).toEqual({ live_climb_id: null });
   });
 
   it('refuses a set with nothing left to put up', async () => {

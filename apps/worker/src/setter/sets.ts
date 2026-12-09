@@ -225,12 +225,13 @@ setRoutes.post('/climbs', async (c) => {
 
 // ---- changing the live set (wall settings, admins): put an older set back up ----
 
-/** The wall's set that's up and its older sets, each with how many climbs it puts up: the ones not stripped or deleted. */
+/** The wall's set that's up and its older sets, each with how many climbs it puts up: the ones that were on the map and
+ *  aren't stripped or deleted (a climb a publish held back never went up, so it stays off). */
 async function liveSetChoices(db: D1Database, wallId: string): Promise<LiveSetChoices> {
   const { results } = await db
     .prepare(
       `SELECT s.id, s.name, s.set_date, s.status,
-         (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = s.id AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL) AS climbs
+         (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = s.id AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL AND sc.live_climb_id IS NOT NULL) AS climbs
        FROM setter_sets s WHERE s.wall_id = ? AND s.deleted_at IS NULL AND s.status IN ('current', 'past') ORDER BY s.set_date DESC, s.created_at DESC`,
     )
     .bind(wallId)
@@ -266,6 +267,6 @@ setRoutes.post('/walls/:id/live-set', async (c) => {
   const target = choices.past.find((s) => s.id === b.setId);
   if (!target) return fail(c, 404, 'set_not_found');
   if (target.climbs === 0) return fail(c, 409, 'nothing_to_put_up');
-  await publishSet(c.env, target.id, Date.now(), { extra: [db.prepare('UPDATE setter_sets SET ended_at = NULL WHERE id = ?').bind(target.id)] });
+  await publishSet(c.env, target.id, Date.now(), { wasLive: true, extra: [db.prepare('UPDATE setter_sets SET ended_at = NULL WHERE id = ?').bind(target.id)] });
   return c.json(await liveSetChoices(db, wall.id));
 });
