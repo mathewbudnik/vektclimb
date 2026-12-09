@@ -1,9 +1,10 @@
 // The wall screen's set header (track A), Plastic-shaped since 2026-12-08: the + icon is "Add one climb" for the set
-// shown, and for admins the ⋮ sheet ends with "Delete this plan" or "Delete this set" behind a typed confirm.
+// shown and opens Plastic's colour-and-grade dialog, and for admins the ⋮ sheet ends with "Delete this plan" or "Delete this set" behind a typed confirm.
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { DELETE_WORD, type SetterRole, type SetterSet, type SetterWall } from '@vekt/shared';
-import { SetterError, call, useSetterGym } from '../api';
+import { AddClimbDialog } from '../AddClimbDialog';
+import { SetterError, useSetterGym } from '../api';
 import { deleteSet, wallLabel } from '../apiAdmin';
 import { input } from '../fields';
 import { nClimbs } from '../grades';
@@ -77,28 +78,14 @@ export function WallHeaderActions({ slug, role, wall, set, refresh, part, onDele
   const gym = useSetterGym(slug);
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   if (!gym.data?.runByVekt || !set) return null;
   const name = wallLabel(slug, wall.name);
-
-  const addOne = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const made = await call<{ id: string }>('POST', '/climbs', { setId: set.id, colorId: null, grade: null });
-      refresh();
-      void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: made.id } });
-    } catch {
-      setError('That climb didn’t add. Try again.');
-      setBusy(false);
-    }
-  };
 
   return (
     <>
       {part !== 'delete' && set.status !== 'past' && (
-        <button type="button" className={iconButton} aria-label="Add one climb" title="Add one climb" disabled={busy} onClick={() => void addOne()}>
+        <button type="button" className={iconButton} aria-label="Add one climb" title="Add one climb" onClick={() => setAdding(true)}>
           <ZoneIcon name="add" className="size-6" />
         </button>
       )}
@@ -108,7 +95,19 @@ export function WallHeaderActions({ slug, role, wall, set, refresh, part, onDele
           {set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
         </button>
       )}
-      {error && <span className="text-[13px] text-ink-vermilion-text" role="alert">{error}</span>}
+      {adding && (
+        <AddClimbDialog
+          slug={slug}
+          wallId={wall.id}
+          setId={set.id}
+          onClose={() => setAdding(false)}
+          onDone={(climb) => {
+            setAdding(false);
+            refresh();
+            void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb } });
+          }}
+        />
+      )}
       {deleting && (
         <DeleteSheet
           set={set}
