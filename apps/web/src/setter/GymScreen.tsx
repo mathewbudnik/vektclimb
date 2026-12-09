@@ -1,7 +1,7 @@
 // /setter/$gym: Plastic's Map page. The gym map fills the screen; the first tap on a wall picks it (its grade dots float
 // above it, and its climbs show as cards under the map, behind a Filter / Sort / Hide Completed bar); a second tap on the
 // same wall opens its page. The bar over the map holds Plastic's map filter, which narrows the walls drawn as picked, the
-// dots and the cards, and stays on until it's cleared; its ⋮ strips by colour or tag across the walls the filter names.
+// dots and the cards, and stays on until it's cleared; its ⋮ strips by colour or tag across the walls the filter covers.
 // With `?view=list` it is the Gym overview: today's setting day, then the gym's stats and a card
 // per wall (overview/GymOverview), oldest against its rotation first. Admins set a wall's rotation and stretch size from its card.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -388,18 +388,21 @@ export function GymScreen() {
     .sort((a, b) => a.name.localeCompare(b.name));
   const filterTags = withPicked(allClimbs.flatMap((c) => c.tags ?? []), filter.tags);
   const kinds = [...new Set((floor.data?.walls ?? []).map((w) => kindOf(ropes.data, w.id)))];
-  // Strip from the map covers the walls the filter names, or every wall when it names none.
-  const stripScope =
-    filter.wallIds.length === 0
-      ? 'every wall'
-      : filter.wallIds.length === 1
-        ? wallLabel(g.slug, g.walls.find((w) => w.id === filter.wallIds[0])?.name ?? '')
-        : `the ${filter.wallIds.length} walls in the filter`;
-  const inScope = (floor.data?.walls ?? []).filter((w) => filter.wallIds.length === 0 || filter.wallIds.includes(w.id)).flatMap((w) => w.climbs);
+  // Strip from the map covers the walls the filter covers (the tinted ones), or every wall while the filter is off.
+  const covered = narrowed ? coveredWalls(narrowed, filter) : undefined;
+  const coveredIds = covered ? [...covered] : [];
+  const stripScope = !covered
+    ? 'every wall'
+    : coveredIds.length === 0
+      ? 'the walls the filter covers (none right now)'
+      : coveredIds.length === 1
+      ? wallLabel(g.slug, g.walls.find((w) => w.id === coveredIds[0])?.name ?? '')
+      : `the ${coveredIds.length} walls the filter covers`;
+  const inScope = (floor.data?.walls ?? []).filter((w) => !covered || covered.has(w.id)).flatMap((w) => w.climbs);
   const colorById = new Map(g.colors.map((c) => [c.id, c]));
   const stripColorIds = [...new Set(inScope.map((c) => c.colorId).filter((x): x is string => !!x))].sort((a, b) => (colorById.get(a)?.sort ?? 99) - (colorById.get(b)?.sort ?? 99));
   const stripTags = [...new Set(inScope.flatMap((c) => c.tags ?? []))].sort();
-  const targets = stripBy && floor.data ? stripTargets(floor.data, filter.wallIds, stripBy.by, stripBy.picked) : { ids: [], walls: 0 };
+  const targets = stripBy && floor.data ? stripTargets(floor.data, covered, stripBy.by, stripBy.picked) : { ids: [], walls: 0 };
   const strip = async () => {
     const n = targets.ids.length;
     if (!window.confirm(`Strip ${n} climb${n === 1 ? '' : 's'} on ${targets.walls} wall${targets.walls === 1 ? '' : 's'}? They come off the climber map.`)) return;
@@ -445,7 +448,7 @@ export function GymScreen() {
             {narrowed && (
               <GymFloorMap
                 floor={narrowed}
-                picked={coveredWalls(narrowed, filter)}
+                picked={covered}
                 colors={new Map(g.colors.map((c) => [c.id, c]))}
                 label={(wallId, grade) => gradeLabel(grade, kindOf(ropes.data, wallId))}
                 nameOf={(name) => wallLabel(g.slug, name)}

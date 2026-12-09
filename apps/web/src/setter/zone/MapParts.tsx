@@ -152,7 +152,7 @@ export function MapFilterSheet(p: {
   );
 }
 
-/** The map's ⋮: Strip by colours or by tags, over the walls the filter names (every wall when it names none). */
+/** The map's ⋮: Strip by colours or by tags, over the walls the filter covers (every wall while it's off). */
 export function MapMenu({ scope, onPick, onClose }: { scope: string; onPick: (by: 'colour' | 'tag') => void; onClose: () => void }) {
   const row = 'flex min-h-12 w-full items-center gap-4 px-5 text-left text-[16px] font-semibold hover:bg-tile';
   return (

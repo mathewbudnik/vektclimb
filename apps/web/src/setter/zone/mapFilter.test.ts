@@ -124,15 +124,24 @@ describe('narrowing the floor for the map', () => {
 });
 
 describe('strip from the map', () => {
-  it("strips every climb of the picked colours on the filter's walls, gym-wide when no wall is picked", () => {
-    expect(stripTargets(floor, [], 'colour', ['y'])).toEqual({ ids: ['a', 'c', 'd'], walls: 2 });
-    expect(stripTargets(floor, ['w2'], 'colour', ['y', 'p'])).toEqual({ ids: ['d', 'e'], walls: 1 });
+  it('strips every climb of the picked colours on every wall while the filter is off', () => {
+    expect(stripTargets(floor, undefined, 'colour', ['y'])).toEqual({ ids: ['a', 'c', 'd'], walls: 2 });
+  });
+  it("strips only on the walls the filter covers, every climb of the colour there", () => {
+    expect(stripTargets(floor, new Set(['w2']), 'colour', ['y', 'p'])).toEqual({ ids: ['d', 'e'], walls: 1 });
+    // gem covers w1 only; its non-gem yellow climb c goes too, since strip works on the wall
+    const gem = on({ gem: true });
+    expect(stripTargets(floor, coveredWalls(narrowFloor(floor, gem, ctx), gem), 'colour', ['y'])).toEqual({ ids: ['a', 'c'], walls: 1 });
+  });
+  it('a filter that covers no wall strips nothing, never the whole gym', () => {
+    const none = on({ setterIds: ['nobody'] });
+    expect(stripTargets(floor, coveredWalls(narrowFloor(floor, none, ctx), none), 'colour', ['y'])).toEqual({ ids: [], walls: 0 });
   });
   it('strips by tag when the climb has any picked tag', () => {
-    expect(stripTargets(floor, [], 'tag', ['holds-crimp'])).toEqual({ ids: ['e'], walls: 1 });
-    expect(stripTargets(floor, [], 'tag', ['dyno'])).toEqual({ ids: ['a', 'e'], walls: 2 });
+    expect(stripTargets(floor, undefined, 'tag', ['holds-crimp'])).toEqual({ ids: ['e'], walls: 1 });
+    expect(stripTargets(floor, undefined, 'tag', ['dyno'])).toEqual({ ids: ['a', 'e'], walls: 2 });
   });
-  it('picks nothing until something is picked', () => expect(stripTargets(floor, [], 'colour', [])).toEqual({ ids: [], walls: 0 }));
+  it('picks nothing until something is picked', () => expect(stripTargets(floor, undefined, 'colour', [])).toEqual({ ids: [], walls: 0 }));
   it('sends the ids in calls of at most 100', () => {
     const ids = Array.from({ length: 230 }, (_, i) => String(i));
     expect(chunked(ids, 100).map((c) => c.length)).toEqual([100, 100, 30]);

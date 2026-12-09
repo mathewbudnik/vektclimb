@@ -191,12 +191,13 @@ export function coveredWalls(narrowed: SetterFloor, f: MapFilter): Set<string> |
 }
 
 /**
- * The map ⋮'s Strip by colours / by tags: every climb up on the walls the filter names (every wall when it names none)
- * that has a picked colour, or any picked tag. The same list gives the count shown and the ids sent, so they agree.
+ * The map ⋮'s Strip by colours / by tags: every climb up on the walls the filter covers (the tinted ones; every wall
+ * while the filter is off, so `walls` undefined) that has a picked colour, or any picked tag. A filter that covers no
+ * wall strips nothing. The same list gives the count shown and the ids sent, so they agree.
  */
-export function stripTargets(floor: SetterFloor, wallIds: string[], by: 'colour' | 'tag', picked: string[]): { ids: string[]; walls: number } {
+export function stripTargets(floor: SetterFloor, walls: ReadonlySet<string> | undefined, by: 'colour' | 'tag', picked: string[]): { ids: string[]; walls: number } {
   const hit = (c: FloorClimb) => (by === 'colour' ? c.colorId !== null && picked.includes(c.colorId) : climbTags(c).some((t) => picked.includes(t)));
-  const per = floor.walls.filter((w) => wallIds.length === 0 || wallIds.includes(w.id)).map((w) => w.climbs.filter(hit).map((c) => c.id));
+  const per = floor.walls.filter((w) => !walls || walls.has(w.id)).map((w) => w.climbs.filter(hit).map((c) => c.id));
   return { ids: per.flat(), walls: per.filter((ids) => ids.length > 0).length };
 }
 
