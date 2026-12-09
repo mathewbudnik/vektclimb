@@ -1,11 +1,17 @@
 // The zone page's tabs (Plastic's Map · Wall · Gym · Setters · Tags · Photo): which tab is remembered, the numbers each
 // tab draws, and what each tab shows, including the plain line when it has nothing to draw.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SetterClimb, SetterColor } from '@vekt/shared';
 import { ZONE_TABS, readZoneTab, setterCards, tagCounts, wallStats, writeZoneTab } from './tabData';
 import { ZoneTabs } from './ZoneTabs';
-import { StatsView } from './StatsTab';
+import { GymTab, StatsView, WallTab } from './StatsTab';
+import { PhotoTab } from './PhotoTab';
+import { KEYS } from '../api';
+import { MEDIA_KEYS } from '../apiMedia';
+import { ropesKey } from '../apiRopes';
 import { SettersView } from './SettersTab';
 import { TagsView } from './TagsTab';
 
@@ -74,8 +80,8 @@ describe('setterCards', () => {
     expect(cards[0]!.topColour).toBe('Red');
   });
 
-  it('a setter no longer on the staff list reads Former staff', () => {
-    expect(setterCards([climb('a', { setterIds: ['gone'] })], staff, COLORS)[0]!.name).toBe('Former staff');
+  it('a setter no longer on the staff list reads Former setter, as the climb cards do', () => {
+    expect(setterCards([climb('a', { setterIds: ['gone'] })], staff, COLORS)[0]!.name).toBe('Former setter');
   });
 
   it('climbs with no setter get their own card, last', () => {
@@ -166,23 +172,54 @@ describe('the Tags tab', () => {
     expect(html).not.toContain('>slab<');
   });
 
+  it('a group this wall doesn’t use falls back to All', () => {
+    const html = renderToStaticMarkup(<TagsView counts={t} group="movement" onGroup={noop} />);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>All</);
+    expect(html).toContain('crimp');
+    expect(html).toContain('slab');
+  });
+
   it('a plain line when nothing is tagged', () => {
     expect(renderToStaticMarkup(<TagsView counts={tagCounts([climb('a')])} group="all" onGroup={noop} />)).toContain('No climb on this set has a tag yet.');
   });
 });
 
-describe('the Photo tab', () => {
-  it('says so when photos are off, instead of a blank panel', async () => {
-    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-    const { MEDIA_KEYS } = await import('../apiMedia');
-    const { PhotoTab } = await import('./PhotoTab');
+describe('the tabs that read', () => {
+  const qcWith = (data: [readonly unknown[], unknown][]) => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    qc.setQueryData(MEDIA_KEYS.status, false);
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <PhotoTab slug="sst" wall={{ id: 'w' } as never} set={{ id: 's1' } as never} role="setter" />
-      </QueryClientProvider>,
-    );
-    expect(html).toContain('Set photos aren’t switched on for this gym yet.');
+    for (const [k, v] of data) qc.setQueryData(k, v);
+    return qc;
+  };
+  const html = (qc: QueryClient, el: ReactElement) => renderToStaticMarkup(<QueryClientProvider client={qc}>{el}</QueryClientProvider>);
+  const fourV2 = ['a', 'b', 'c', 'd'].map((id) => climb(id, { grade: 2 }));
+
+  it('Wall uses the wall’s own targets over the gym’s', () => {
+    const targets = (own: Record<string, number> | null) => ({ gym: { '6': 1 }, staleWeeks: 8, walls: [{ id: 'w', name: 'Arch', targets: own, rotationWeeks: null, stretchSize: 4 }] });
+    const el = <WallTab slug="sst" wallId="w" climbs={fourV2} colors={COLORS} kind="boulder" />;
+    expect(html(qcWith([[KEYS.targets('sst'), targets({ '2': 1 })]]), el)).not.toContain('Against the targets');
+    expect(html(qcWith([[KEYS.targets('sst'), targets(null)]]), el)).toContain('4 over at V2');
+  });
+
+  it('Gym counts only climbs of this wall’s kind, and says when it’s loading', () => {
+    const wall = (id: string, grades: number[]) => ({ id, name: id, polyline: [], zone: null, labelAt: [0, 0], parts: null, setDate: 1, pending: false, climbs: grades.map((g, i) => ({ id: `${id}${i}`, colorId: 'red', grade: g, pin: null })) });
+    const floor = { floorLines: [], pads: [], walls: [wall('b', [1, 2, 3]), wall('r', [8])] };
+    const ropes = { walls: [{ id: 'r', kind: 'rope' }] };
+    const qc = qcWith([[KEYS.floor('sst'), floor], [ropesKey('sst'), ropes]]);
+    expect(html(qc, <GymTab slug="sst" colors={COLORS} kind="rope" />)).toMatch(/Routes in the gym.*1 climb</);
+    expect(html(qc, <GymTab slug="sst" colors={COLORS} kind="boulder" />)).toMatch(/Boulders in the gym.*3 climbs/);
+    expect(html(qcWith([]), <GymTab slug="sst" colors={COLORS} kind="boulder" />)).toContain('Loading the gym’s numbers…');
+  });
+
+  describe('Photo', () => {
+    const photo = { id: 'm1', kind: 'set_photo', climbId: null, setId: 's1', contentType: 'image/jpeg', width: 10, height: 10, durationS: null, createdAt: 0, url: '/p' };
+    const el = (set: unknown) => <PhotoTab slug="sst" wall={{ id: 'w' } as never} set={set as never} role="setter" />;
+    const on = (runByVekt: boolean, items: unknown[]) => qcWith([[MEDIA_KEYS.status, true], [MEDIA_KEYS.set('s1'), items], [KEYS.gym('sst'), { runByVekt }]]);
+
+    it('says so when photos are off, instead of a blank panel', () => {
+      expect(html(qcWith([[MEDIA_KEYS.status, false]]), el({ id: 's1' }))).toContain('Set photos aren’t switched on for this gym yet.');
+    });
+    it('says so on a wall with nothing up', () => expect(html(on(true, []), el(null))).toContain('Nothing is up on this wall.'));
+    it('says so on a gym Plastic runs with no photo', () => expect(html(on(false, []), el({ id: 's1' }))).toContain('No photo of this set.'));
+    it('shows the set’s photos', () => expect(html(on(true, [photo]), el({ id: 's1' }))).toContain('Photo 1 of the set'));
   });
 });

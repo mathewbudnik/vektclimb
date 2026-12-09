@@ -7,7 +7,9 @@ const GROUP_NAME: Record<string, string> = { terrain: 'Terrain', holds: 'Holds',
 const chip = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 const groupName = (g: string) => GROUP_NAME[g] ?? g.charAt(0).toUpperCase() + g.slice(1);
 
-export function TagsView({ counts, group, onGroup }: { counts: TagCounts; group: string; onGroup: (group: string) => void }) {
+export function TagsView({ counts, group: picked, onGroup }: { counts: TagCounts; group: string; onGroup: (group: string) => void }) {
+  // A group picked on another wall that this one doesn't use shows everything.
+  const group = counts.groups.includes(picked) ? picked : 'all';
   if (counts.rows.length === 0) return <p className="px-4 py-6 text-[15px] text-fg-muted lg:px-0">No climb on this set has a tag yet.</p>;
   const rows = group === 'all' ? counts.rows : counts.rows.filter((r) => r.group === group);
   const max = Math.max(1, ...rows.map((r) => r.count));

@@ -64,7 +64,7 @@ export function setterCards(climbs: SetterClimb[], staff: Map<string, string>, c
     const colour = most(mine.flatMap((c) => (c.colorId ? [c.colorId] : [])));
     return {
       id,
-      name: id === null ? 'No setter yet' : (staff.get(id) ?? 'Former staff'),
+      name: id === null ? 'No setter yet' : (staff.get(id) ?? 'Former setter'),
       count: mine.length,
       gems: mine.filter((c) => c.gem).length,
       spread,
