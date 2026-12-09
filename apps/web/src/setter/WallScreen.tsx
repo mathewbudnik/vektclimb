@@ -4,7 +4,7 @@
 // ones; publish a pending set; reset, fill in, print cards, strip by colours or tags from ⋮; tag, strip or delete picked
 // climbs in select mode.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterSet, type SetterWall } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
@@ -66,6 +66,15 @@ function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null;
 export function WallScreen() {
   const { gym: slug, wall: wallId } = useParams({ strict: false }) as { gym: string; wall: string };
   const { set } = useSearch({ strict: false }) as { set?: string };
+  return <ZonePage slug={slug} wallId={wallId} set={set} />;
+}
+
+const Bare = ({ children }: { children: ReactNode }) => <>{children}</>;
+
+/** The zone page itself. `embedded` is for the Assignment page, which shows one zone per tab inside its own frame: no
+ *  shell around it and no set picker (the tab's day already says which set). */
+export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string; wallId: string; set?: string; embedded?: boolean }) {
+  const Shell: typeof SetterShell = embedded ? Bare : SetterShell;
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
@@ -107,8 +116,8 @@ export function WallScreen() {
   const media = useSetMedia(shown?.id, mediaOn);
 
   const back = { to: `/setter/${slug}`, label: 'Map' };
-  if (gym.isPending || wall.isPending) return <SetterShell title="Wall" back={back}><Note>Loading…</Note></SetterShell>;
-  if (gym.isError || wall.isError || !gym.data || !wall.data) return <SetterShell title="Wall" back={back}><Note>This wall couldn’t be loaded.</Note></SetterShell>;
+  if (gym.isPending || wall.isPending) return <Shell title="Wall" back={back}><Note>Loading…</Note></Shell>;
+  if (gym.isError || wall.isError || !gym.data || !wall.data) return <Shell title="Wall" back={back}><Note>This wall couldn’t be loaded.</Note></Shell>;
 
   const g = gym.data;
   const w = wall.data;
@@ -229,7 +238,7 @@ export function WallScreen() {
 
   const named = shown && wallLabel(slug, setTitle(shown.name)) !== name;
   return (
-    <SetterShell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back}>
+    <Shell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back}>
       <div className="mx-auto max-w-6xl lg:px-8 lg:py-4">
         {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, +, refresh and ⋮. */}
         <div className="flex items-center gap-1 px-4 pt-2 lg:px-0">
@@ -256,7 +265,7 @@ export function WallScreen() {
           <IconButton icon="more" label="More" onClick={() => setMenuOpen(true)} />
         </div>
         <div className="flex flex-wrap items-center gap-2 px-4 pb-2 empty:hidden lg:px-0">
-          <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />
+          {!embedded && <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />}
           {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="wall" />}
         </div>
         {g.runByVekt && kind === 'pending' && !selecting && (
@@ -443,7 +452,7 @@ export function WallScreen() {
         />
       )}
       {tagging && <TagSheet count={picked.length} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
-    </SetterShell>
+    </Shell>
   );
 }
 
