@@ -1,10 +1,11 @@
 // Plastic's climb dialog as rows: the top line (Date set, a status button, ⋮, ×), then one row each for colour + grade,
-// Setter, Notes, Location, Media, Tags, Points, Benchmark, Gem and Name, in Plastic's order. A row opens in place, as
+// Setter, Notes, Location, Media, Tags, Points, Benchmark, Gem and Name, in Plastic's order. The climb page adds a Wall
+// row before Location (Plastic has none): it moves the climb to another wall set the same day. A row opens in place, as
 // Plastic's Location does. VEKT's own Risk, Intensity and Complexity sit last. The rows only show and report changes;
 // the entry sheet and the climb page each keep their own save. Plastic's Comments & ratings row is left out: VEKT has
 // no climber comments or star ratings yet.
 import { useState, type ReactNode } from 'react';
-import { SETTER_STATUS, type ClimbEdit, type SetterColor, type SetterStaff, type WallKind } from '@vekt/shared';
+import { SETTER_STATUS, type ClimbEdit, type MoveWall, type SetterColor, type SetterStaff, type WallKind } from '@vekt/shared';
 import type { Part } from '@vekt/geometry';
 import { RemixIcon } from '../../design/remixIcons';
 import { useMediaEnabled } from '../apiMedia';
@@ -152,6 +153,28 @@ function CheckRow({ label, checked, onChange, disabled }: { label: string; check
   );
 }
 
+/** The Wall row: the climb's own wall (`home`), the walls it can move to, and the one picked now (`wallId`). */
+export type WallMove = { wallId: string; home: MoveWall; choices: MoveWall[] | null; logged?: boolean; onWall: (id: string) => void };
+
+/** The Wall row's choices: the climb's own wall first, then the walls set the same day. */
+export function WallChoices({ wallId, home, choices, logged = false, onWall, disabled }: WallMove & { disabled: boolean }) {
+  if (choices === null) return <p className="text-[15px] text-fg-muted">Loading the walls…</p>;
+  // Each send holds the wall it was logged on, so a logged climb moving would leave its sends behind.
+  if (logged) return <p className="text-[15px] text-fg-muted">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {[home, ...choices].map((w) => (
+          <button key={w.id} type="button" className={chip} disabled={disabled} aria-pressed={w.id === wallId} onClick={() => onWall(w.id)}>
+            {w.name}
+          </button>
+        ))}
+      </div>
+      <p className="text-[13px] text-fg-muted">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
+    </div>
+  );
+}
+
 type Props = {
   climbId: string;
   value: RowFields;
@@ -169,16 +192,20 @@ type Props = {
   media: ReactNode;
   /** Which row starts open. */
   initiallyOpen?: RowName | null;
+  /** The Wall row; left out (the entry sheet) there is none. */
+  move?: WallMove;
 };
 
-export type RowName = 'colour' | 'setter' | 'notes' | 'location' | 'media' | 'tags' | 'points' | 'name';
+export type RowName = 'colour' | 'setter' | 'notes' | 'wall' | 'location' | 'media' | 'tags' | 'points' | 'name';
 
-export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnly, planned = false, wall, others, media, initiallyOpen = null }: Props) {
+export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnly, planned = false, wall, others, media, initiallyOpen = null, move }: Props) {
   const [open, setOpen] = useState<RowName | null>(initiallyOpen);
   const mediaOn = useMediaEnabled();
   const toggle = (r: RowName) => setOpen(open === r ? null : r);
   const color = colors.find((k) => k.id === v.colorId);
   const setters = v.setterIds.map((id) => staff.find((s) => s.id === id)?.name).filter(Boolean) as string[];
+  // Picked another wall: the drawing on hand is the old wall's, so the Location row waits for the save.
+  const movedTo = move && move.wallId !== move.home.id ? (move.choices?.find((w) => w.id === move.wallId) ?? { id: move.wallId, name: 'the new wall' }) : null;
 
   return (
     <div className="flex flex-col">
@@ -220,13 +247,21 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
         <textarea aria-label="Notes" className={`${input} min-h-24 py-2`} maxLength={500} disabled={readOnly} value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />
       </Row>
 
+      {move && (
+        <Row label="Wall" summary={movedTo?.name ?? move.home.name} open={open === 'wall'} onToggle={() => toggle('wall')}>
+          <WallChoices {...move} disabled={readOnly} />
+        </Row>
+      )}
+
       <Row
         label="Location"
         summary={v.pin ? <RemixIcon name="check" className="size-6 text-indigo" /> : 'Not placed'}
         open={open === 'location'}
         onToggle={() => toggle('location')}
       >
-        {wall ? (
+        {movedTo ? (
+          <p className="text-[15px] text-fg-muted">Place it on {movedTo.name} after saving.</p>
+        ) : wall ? (
           <div className="-mx-5">
             <WallView3D
               compact
@@ -243,7 +278,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
         ) : (
           <p className="text-[15px] text-fg-muted">Loading the wall…</p>
         )}
-        {!readOnly && <p className="text-[13px] text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb.' : 'Tap the wall or the floor where this climb starts.'}</p>}
+        {!readOnly && !movedTo && <p className="text-[13px] text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb.' : 'Tap the wall or the floor where this climb starts.'}</p>}
       </Row>
 
       {mediaOn && (

@@ -4,10 +4,11 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetterClimb, SetterColor, SetterGym, SetterStaff } from '@vekt/shared';
-import { KEYS } from '../api';
+import { KEYS, editOf } from '../api';
 import { MEDIA_KEYS } from '../apiMedia';
 import { AddClimbDialog, addClimb } from '../AddClimbDialog';
-import { ClimbRows, ClimbTop, type RowFields } from './ClimbRows';
+import { ClimbRows, ClimbTop, WallChoices, type RowFields } from './ClimbRows';
+import { reapply } from './reapply';
 import { ColourGradePicker, colourShort } from './ColourGradePicker';
 
 const color = (id: string, name: string, hex: string): SetterColor => ({ id, name, hex, hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'warm' });
@@ -153,5 +154,78 @@ describe('the climb sheet’s top line', () => {
     const page = renderToStaticMarkup(<ClimbTop dateSet={null} status={{ value: 1, name: 'Not set' }} menu={[]} onClose={() => undefined} />);
     expect(page).not.toContain('aria-label="More"');
     expect(page).toMatch(/<span[^>]*aria-label="Status: Not set"/);
+  });
+});
+
+describe('moving a climb to another wall', () => {
+  const value: RowFields = { colorId: 'red', grade: 1, setterIds: ['jul'], notes: null, pin: [3, 4], tags: [], points: null, benchmark: false, gem: false, name: null, risk: 0, intensity: 0, complexity: 0 };
+  const home = { id: 'w13', name: 'Hummingbird 13' };
+  const choices = [{ id: 'w12', name: 'Hummingbird 12' }];
+  const rows = (o: Partial<Parameters<typeof ClimbRows>[0]> = {}) =>
+    html(<ClimbRows climbId="c1" value={value} set={() => undefined} colors={colors} staff={staff} kind="boulder" readOnly={false} wall={null} others={[]} media={null} {...o} />);
+
+  it('a Wall row sits before Location and names the climb’s wall', () => {
+    const page = rows({ move: { wallId: 'w13', home, choices, onWall: () => undefined } });
+    const at = ['>Notes<', '>Wall<', '>Location<'].map((t) => page.indexOf(t));
+    expect(at.every((i) => i > -1)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(page).toMatch(/>Wall<\/span><span[^>]*>Hummingbird 13</);
+  });
+
+  it('the entry sheet, which passes no walls, has no Wall row', () => {
+    expect(rows()).not.toContain('>Wall<');
+  });
+
+  it('offers the climb’s own wall and the walls set the same day; a tap picks one', () => {
+    let picked = '';
+    const tree = WallChoices({ wallId: 'w13', home, choices, onWall: (id) => (picked = id), disabled: false });
+    const page = renderToStaticMarkup(tree);
+    expect(page).toMatch(/aria-pressed="true"[^>]*>Hummingbird 13</);
+    expect(page).toMatch(/aria-pressed="false"[^>]*>Hummingbird 12</);
+    buttons(tree).find((b) => textOf(b.props.children) === 'Hummingbird 12')!.props.onClick!();
+    expect(picked).toBe('w12');
+  });
+
+  it('says so when no other wall was set that day', () => {
+    expect(renderToStaticMarkup(WallChoices({ wallId: 'w13', home, choices: [], onWall: () => undefined, disabled: false }))).toContain('No other wall has a set from the same day.');
+  });
+
+  it('a climb climbers have logged says why it stays and offers no other wall', () => {
+    const page = renderToStaticMarkup(WallChoices({ wallId: 'w13', home, choices, logged: true, onWall: () => undefined, disabled: false }));
+    expect(page).toContain('Climbers have logged this climb on Hummingbird 13');
+    expect(page).not.toContain('Hummingbird 12');
+  });
+
+  it('once another wall is picked, Location says it is placed after saving, not on the old wall', () => {
+    const page = rows({ value: { ...value, pin: null }, move: { wallId: 'w12', home, choices, onWall: () => undefined }, initiallyOpen: 'location' });
+    expect(page).toMatch(/>Wall<\/span><span[^>]*>Hummingbird 12</);
+    expect(page).toContain('Place it on Hummingbird 12 after saving.');
+    expect(page).not.toContain('Loading the wall');
+  });
+});
+
+describe('a save someone else beat', () => {
+  const climb: SetterClimb = { id: 'c1', setId: 's13', wallId: 'w13', colorId: 'red', grade: 4, status: 5, setterIds: ['jul'], tags: ['holds-crimp'], risk: 0, intensity: 0, complexity: 0, notes: null, name: null, gem: false, benchmark: false, points: null, pin: [3, 4], dateSet: null, live: true, stripped: false, version: 3, claimedBy: null, stretch: null, pos: null };
+
+  it('the form fills from the climb, wall included', () => {
+    expect(editOf(climb)).toMatchObject({ wallId: 'w13', version: 3 });
+  });
+
+  it('keeps their save and puts the setter’s change back on top, at their version', () => {
+    const mine = { ...editOf(climb), wallId: 'w12', pin: null };
+    const theirs = { ...climb, notes: 'by the arete', version: 4 };
+    expect(reapply(climb, mine, theirs)).toEqual({ ...editOf(theirs), wallId: 'w12', pin: null });
+  });
+
+  it('a field both changed takes the setter’s value; fields only they changed keep theirs', () => {
+    const mine = { ...editOf(climb), grade: 6, gem: true };
+    const theirs = { ...climb, grade: 5, tags: [], version: 4 };
+    expect(reapply(climb, mine, theirs)).toMatchObject({ grade: 6, gem: true, tags: [], version: 4 });
+  });
+
+  it('a spot picked on a wall they moved the climb away from is dropped', () => {
+    const mine = { ...editOf(climb), pin: [9, 9] as [number, number] };
+    const theirs = { ...climb, wallId: 'w12', setId: 's12', pin: null, version: 4 };
+    expect(reapply(climb, mine, theirs)).toMatchObject({ wallId: 'w12', pin: null });
   });
 });
