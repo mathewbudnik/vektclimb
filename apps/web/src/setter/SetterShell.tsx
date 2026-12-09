@@ -110,7 +110,8 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
             <NavLink to={`/setter/${gym.slug}`} search={{ view: 'list' }} active={home && view === 'list'} onClick={onPick}>Gym</NavLink>
             <NavLink to={`/setter/${gym.slug}`} active={home && view !== 'list'} onClick={onPick}>Map</NavLink>
             <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Setters</NavLink>
-            <NavLink to={`/setter/${gym.slug}/plan`} onClick={onPick}>Assignment</NavLink>
+            {/* Assignment is the set-day list; the planning board behind it (/plan) counts as Assignment too. */}
+            <NavLink to={`/setter/${gym.slug}/assignment`} active={[`/setter/${gym.slug}/assignment`, `/setter/${gym.slug}/plan`].includes(pathname)} onClick={onPick}>Assignment</NavLink>
             <button type="button" aria-expanded={profile} onClick={() => setProfile((p) => !p)} className={`${navItem} justify-between ${profile ? 'text-fg' : 'text-fg-muted'}`}>
               Profile
               <span aria-hidden="true" className="text-[13px]">{profile ? '▴' : '▾'}</span>
