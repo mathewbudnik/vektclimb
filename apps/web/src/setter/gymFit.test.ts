@@ -81,7 +81,10 @@ describe('openingView', () => {
   it('names most walls on a 390 px phone, losing date and age lines before a name', () => {
     const { placed } = shownIn({ w: 390, h: 726 });
     // 11 of the 25 were named before the names went first.
-    expect(placed.length).toBeGreaterThanOrEqual(14);
+    expect(placed.length).toBeGreaterThanOrEqual(16);
+    // The walls at the left edge, whose labels the screen used to cut, keep their names.
+    const named = new Set(placed.map((p) => wallLabel('sst', floor.walls.find((w) => w.id === p.id)!.name)));
+    expect(named.has('Comp Wall 17') && named.has('Comp Wall 18')).toBe(true);
     expect(placed.some((p) => p.lines < byId.get(p.id)!.most)).toBe(true);
   });
 });

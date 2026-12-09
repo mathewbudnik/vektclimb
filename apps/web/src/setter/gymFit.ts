@@ -79,9 +79,10 @@ const NUDGES: Pt[] = [
 
 /**
  * Which labels show, with how many lines and where, so no label covers another or anything in `taken` (the picked
- * wall's dots). Names come first: every wall gets its name where there is room, moved a little when its own spot is
- * taken, and left off only when nowhere near is free (zooming in brings it back). Then each label, earlier ones
- * first, gets its date and age lines back while they cover nothing. Every label stays inside `within` (the opening
+ * wall's dots). Names come first, the ones nearest the view's side edges before the rest (they have the fewest places
+ * to go): every wall gets its name where there is room, moved a little when its own spot is taken, and left off only
+ * when nowhere near is free (zooming in brings it back). Then each label, in the same order, gets its date and age
+ * lines back while they cover nothing. Every label stays inside `within` (the opening
  * view less its margin), so none is cut by the edge of the screen when the map opens.
  */
 export function placeLabels(labels: Label[], u: number, taken: Box[] = [], within?: Box): Placed[] {
@@ -93,7 +94,8 @@ export function placeLabels(labels: Label[], u: number, taken: Box[] = [], withi
   const put = (label: Label, at: Pt, lines: number) => placed.push({ label, at, lines, box: labelBox(at, label.chars, lines, u) });
 
   for (const l of labels) if (l.fixed) put(l, l.at, l.most);
-  for (const l of labels) {
+  const edge = (l: Label) => (within ? Math.min(l.at[0] - within[0], within[0] + within[2] - l.at[0]) : 0);
+  for (const l of [...labels].sort((a, b) => edge(a) - edge(b))) {
     if (l.fixed) continue;
     const at = [l.at, ...NUDGES.map(([dx, dy]): Pt => [l.at[0] + dx * u, l.at[1] + dy * u])].find((p) => free(labelBox(p, l.chars, 1, u)));
     if (at) put(l, at, 1);
