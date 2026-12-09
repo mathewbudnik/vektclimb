@@ -5,6 +5,7 @@ import type { Count, GradeBar, Paint } from './stats';
 
 const ROOM = 120; // the tallest bar, in pixels
 const FRAME = 52; // the count above a bar and the label under it
+const STAGGER = 14; // on a phone, the second line the colour names alternate onto
 
 const fill = (p: Paint): string | undefined => (p.hex == null ? undefined : p.hex2 ? `linear-gradient(135deg, ${p.hex} 50%, ${p.hex2} 50%)` : p.hex);
 /** A grade short enough to sit under a bar: "V4", and a route without its "5." ("10a", "In"). */
@@ -55,14 +56,15 @@ export function ColourChart({ colours }: { colours: Count[] }) {
   const max = Math.max(1, ...colours.map((c) => c.count));
   return (
     <div>
-      <ul className="flex items-end gap-1 sm:gap-2" style={{ height: `${ROOM + FRAME}px` }} aria-label="Climbs per hold colour">
-        {colours.map((c) => (
+      <ul className="flex items-end gap-1 sm:gap-2" style={{ height: `${ROOM + FRAME + STAGGER}px` }} aria-label="Climbs per hold colour">
+        {colours.map((c, i) => (
           <li key={c.paint.key} className="flex h-full min-w-0 max-w-20 flex-1 flex-col items-center justify-end gap-1">
             <span className="text-[12px] font-semibold tabular-nums">{c.count}</span>
             <Block paint={c.paint} height={px(c.count, max)} title={`${c.paint.name}: ${c.count}`} />
             <div className="h-px w-full bg-hair-strong" />
-            {/* Every colour fits the width, so none hides off the side on a phone; a long name is cut short, as in Plastic. */}
-            <span className="w-full truncate text-center text-[10px] text-fg-muted sm:text-[11px]">{c.paint.name}</span>
+            {/* Every colour fits the width, so none hides off the side on a phone. Names are written in full: on a phone every
+                other one drops a line, so a long name like Orange can run past its bar without meeting its neighbours'. */}
+            <span className={`whitespace-nowrap text-center text-[10px] text-fg-muted sm:text-[11px] ${i % 2 ? 'max-sm:pt-3.5' : 'max-sm:pb-3.5'}`}>{c.paint.name}</span>
           </li>
         ))}
       </ul>

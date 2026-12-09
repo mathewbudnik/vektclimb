@@ -91,7 +91,7 @@ describe('WallCard', () => {
     expect(html).toContain('href="/setter/sst/wall/w1"');
     expect(html).toContain('data-outline');
     expect(html).toContain('data-age="red"');
-    expect(html).toContain('9 weeks up');
+    expect(html).toContain('9+ weeks old');
   });
   it('states the age as a fact: no due, overdue or days-left wording', async () => {
     const html = await render(<ul><WallCard slug="sst" wall={dw()} polyline={[]} /><WallCard slug="sst" wall={dw({ id: 'w2', ageDays: 30, daysLeft: 26 })} polyline={[]} /></ul>);
@@ -100,7 +100,7 @@ describe('WallCard', () => {
   });
   it('a fresh set is grey, and a wall with nothing up says so', async () => {
     const html = await render(<ul><WallCard slug="sst" wall={dw({ ageDays: 3 })} polyline={[]} /><WallCard slug="sst" wall={dw({ id: 'w2', setDate: null, ageDays: null, climbs: 0 })} polyline={[]} /></ul>);
-    expect(html).toContain('3 days up');
+    expect(html).toContain('3 days old');
     expect(html).toContain('Nothing up');
     expect(html).toContain('0 climbs');
     expect(html).not.toContain('data-age="red"');

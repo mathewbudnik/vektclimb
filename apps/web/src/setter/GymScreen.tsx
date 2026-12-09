@@ -13,7 +13,6 @@ import { ClimbCard } from './ClimbCard';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
-import { ViewSwitch } from './fields';
 import { Sheet } from './Sheet';
 import { GymOverview } from './overview/GymOverview';
 import { FixListLink } from './publishing/FixListLink';
@@ -327,7 +326,6 @@ export function GymScreen() {
   const shell = { slug: g.slug, name: g.name, role: g.role };
   // A wall picked on the map stays in the address, so coming back from a climb finds the same wall and cards.
   const selected = !list && picked && g.walls.some((w) => w.id === picked) ? picked : null;
-  const setView = (v: 'map' | 'list') => void navigate({ to: '/setter/$gym', params: { gym: g.slug }, search: v === 'list' ? { view: 'list' } : {}, replace: true });
   const select = (wallId: string | null) => void navigate({ to: '/setter/$gym', params: { gym: g.slug }, search: wallId ? { wall: wallId } : {}, replace: true });
   const onWall = (id: string) => {
     const tap = tapWall(selected, id);
@@ -345,16 +343,14 @@ export function GymScreen() {
           dragged up from them: the map itself takes every drag for panning. */}
       <div className={`flex flex-col ${list ? '' : selected ? 'h-[62dvh] min-h-[360px] lg:h-[68dvh]' : 'h-full'}`}>
         {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
-        <div className="flex items-center gap-3 border-b border-hair px-4 py-2 lg:px-8">
-          <div className="w-44">
-            <ViewSwitch label="Show" value={list ? 'list' : 'map'} options={[{ value: 'map', label: 'Map' }, { value: 'list', label: 'Walls' }]} onChange={setView} />
-          </div>
-          {g.runByVekt && (
+        {/* Gym and Map are the sidebar's own items, so no Map/Walls switch here. */}
+        {g.runByVekt && (
+          <div className="flex items-center gap-3 border-b border-hair px-4 py-2 lg:px-8">
             <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={`${primary} ml-auto`}>
               Plan a day
             </Link>
-          )}
-        </div>
+          </div>
+        )}
         {!list && (
           <>
             {floor.data && (

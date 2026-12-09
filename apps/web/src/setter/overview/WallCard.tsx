@@ -5,6 +5,7 @@ import { ageStanding, ageTone, type SetterDue } from '@vekt/shared';
 import { day, wallLabel } from '../api';
 import { dayOfMs } from '../calendar';
 import { ageLabel } from '../due';
+import { ageLine } from '../GymFloorMap';
 import { nClimbs } from '../grades';
 
 type Pt = [number, number];
@@ -41,7 +42,8 @@ export function WallCard({ slug, wall, polyline, onEdit }: { slug: string; wall:
           <span className="text-[15px]">{nClimbs(wall.climbs)}</span>
           {wall.setDate != null && <span className="text-[15px] text-fg-muted">Set {day(wall.setDate)}</span>}
           <span className={`text-[13px] ${AGE[tone]}`} data-age={tone} title={ageStanding(wall.ageDays, wall.rotationWeeks, wall.limitWeeks) ?? undefined}>
-            {ageLabel(wall).text}
+            {/* The map's wording ("9+ weeks old"), so a wall's age reads the same on its card and on the map. */}
+            {wall.ageDays == null ? ageLabel(wall).text : `${ageLine(0, wall.ageDays * 86_400_000)}${wall.rotationWeeks > 0 ? '' : ', no rotation'}`}
           </span>
         </span>
         <WallOutline polyline={polyline} />
