@@ -26,8 +26,9 @@ function Gems({ gems }: { gems: SetterStats['gems'] }) {
       {total === 0 && <span className="tabular-nums">0</span>}
       {gems.map((g) => (
         <span key={g.paint.key} className="inline-flex items-center gap-1.5 tabular-nums" title={`${g.paint.name}: ${g.count}`}>
-          <span aria-hidden="true" className={`size-2.5 ${dot} ${g.paint.hex == null ? 'bg-tile' : ''}`} style={{ background: fill(g.paint) }} />
-          <span className="sr-only">{g.paint.name}</span>
+          {/* The dot carries the colour's name itself: a visually hidden span here is positioned against the page, not the
+              scrolling list, and makes the whole page scroll. */}
+          <span role="img" aria-label={g.paint.name} className={`size-2.5 ${dot} ${g.paint.hex == null ? 'bg-tile' : ''}`} style={{ background: fill(g.paint) }} />
           {g.count}
         </span>
       ))}
