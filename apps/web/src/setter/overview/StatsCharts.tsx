@@ -1,0 +1,68 @@
+// The Gym overview's two charts, as Plastic draws them: climbs per grade with each bar split by hold colour, and climbs
+// per colour. Both are plain boxes sized in pixels, so they render the same on the server and need no chart library.
+import { gradeLabelOf, type WallKind } from '@vekt/shared';
+import type { Count, GradeBar, Paint } from './stats';
+
+const ROOM = 120; // the tallest bar, in pixels
+
+const fill = (p: Paint): string | undefined => (p.hex == null ? undefined : p.hex2 ? `linear-gradient(135deg, ${p.hex} 50%, ${p.hex2} 50%)` : p.hex);
+/** A grade short enough to sit under a bar: "V4", and a route without its "5." ("10a", "In"). */
+const short = (grade: number | null, kind: WallKind) => {
+  const label = gradeLabelOf(grade, kind);
+  return kind === 'rope' ? label.replace(/^5\./, '').replace('Intro', 'In') : label;
+};
+const px = (n: number, max: number) => (n === 0 ? 0 : Math.max(4, Math.round((n / max) * ROOM)));
+
+/** A block of one colour. The hairline keeps black and white holds apart from the page in both themes. */
+function Block({ paint, height, title }: { paint: Paint; height: number; title: string }) {
+  return (
+    <div
+      title={title}
+      data-colour={paint.key}
+      className={`w-full shrink-0 border border-hair-strong ${paint.hex == null ? 'bg-tile' : ''}`}
+      style={{ height: `${height}px`, background: fill(paint) }}
+    />
+  );
+}
+
+export function GradeChart({ bars, kind }: { bars: GradeBar[]; kind: WallKind }) {
+  const max = Math.max(1, ...bars.map((b) => b.total));
+  const said = bars.filter((b) => b.total > 0).map((b) => `${gradeLabelOf(b.grade, kind)} ${b.total}`).join(', ');
+  return (
+    <div className="overflow-x-auto">
+      <div className="flex items-end gap-1" style={{ height: `${ROOM + 40}px` }} role="img" aria-label={`Climbs per grade, split by hold colour: ${said}`}>
+        {bars.map((b) => (
+          <div key={b.grade ?? 'none'} className={`flex h-full flex-1 flex-col items-center justify-end gap-1 ${kind === 'rope' ? 'min-w-6' : 'min-w-4'}`}>
+            <span className="text-[12px] font-semibold tabular-nums">{b.total || ''}</span>
+            {/* The gym's first colour sits at the bottom of the bar, as in Plastic's chart. */}
+            <div className="flex w-full flex-col-reverse" style={{ height: `${px(b.total, max)}px` }}>
+              {b.parts.map((p) => (
+                <Block key={p.paint.key} paint={p.paint} height={(px(b.total, max) * p.count) / b.total} title={`${gradeLabelOf(b.grade, kind)} ${p.paint.name}: ${p.count}`} />
+              ))}
+            </div>
+            <div className="h-px w-full bg-hair-strong" />
+            <span className="whitespace-nowrap text-[11px] text-fg-muted">{short(b.grade, kind)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ColourChart({ colours }: { colours: Count[] }) {
+  const max = Math.max(1, ...colours.map((c) => c.count));
+  return (
+    <div className="overflow-x-auto">
+      <ul className="flex items-end gap-2" style={{ height: `${ROOM + 40}px` }} aria-label="Climbs per hold colour">
+        {colours.map((c) => (
+          <li key={c.paint.key} className="flex h-full min-w-11 flex-1 flex-col items-center justify-end gap-1">
+            <span className="text-[12px] font-semibold tabular-nums">{c.count}</span>
+            <Block paint={c.paint} height={px(c.count, max)} title={`${c.paint.name}: ${c.count}`} />
+            <div className="h-px w-full bg-hair-strong" />
+            <span className="w-full truncate text-center text-[11px] text-fg-muted">{c.paint.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

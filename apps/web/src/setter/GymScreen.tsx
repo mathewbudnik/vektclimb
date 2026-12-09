@@ -18,6 +18,7 @@ import { Note, SetterShell, primary } from './SetterShell';
 import { ViewSwitch } from './fields';
 import { Sheet } from './Sheet';
 import { AgeChip } from './age/AgeChip';
+import { GymOverview } from './overview/GymOverview';
 import { FixListLink } from './publishing/FixListLink';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
 
@@ -423,11 +424,7 @@ export function GymScreen() {
             {due.data?.day && <FixListLink slug={g.slug} date={due.data.day.date} />}
             {due.data && <TasksLine slug={g.slug} />}
             {due.data && (
-              <ul className="mt-2">
-                {due.data.walls.map((w) => (
-                  <DueRow key={w.id} slug={g.slug} w={w} admin={g.role === 'admin'} onEdit={() => setEditing(w)} />
-                ))}
-              </ul>
+              <GymOverview slug={g.slug} walls={due.data.walls} floor={floor.data} floorFailed={floor.isError} colors={g.colors} kindOf={(id) => kindOf(ropes.data, id)} onEdit={g.role === 'admin' ? setEditing : undefined} />
             )}
           </>
         )}
