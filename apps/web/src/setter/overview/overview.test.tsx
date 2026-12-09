@@ -7,7 +7,8 @@ import type { SetterColor, SetterDue, SetterFloor } from '@vekt/shared';
 import { GymOverview } from './GymOverview';
 import { gymStats } from './stats';
 import { ColourChart, GradeChart } from './StatsCharts';
-import { WallCard, WallOutline } from './WallCard';
+import { WallCard } from './WallCard';
+import { WallThumb } from '../WallThumb';
 
 const colour = (id: string, name: string, hex: string, hex2: string | null = null): SetterColor => ({ id, name, hex, hex2, gradeStart: null, gradeEnd: null, sort: 0, family: 'warm' }) as SetterColor;
 const COLORS = [colour('red', 'Red', '#e11d48'), colour('black', 'Black', '#111111'), colour('duo', 'Pink and white', '#ff66aa', '#ffffff')];
@@ -113,8 +114,10 @@ describe('WallCard', () => {
     expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*<button/);
   });
   it('draws no outline for a wall without a line, and a straight wall still gets a box', () => {
-    expect(renderToStaticMarkup(<WallOutline polyline={[[1, 1]]} />)).toBe('');
-    expect(renderToStaticMarkup(<WallOutline polyline={[[0, 5], [50, 5]]} />)).toContain('viewBox="-6 -1 62 13"');
+    expect(renderToStaticMarkup(<WallThumb polyline={[[1, 1]]} />)).toBe('');
+    const thumb = renderToStaticMarkup(<WallThumb polyline={[[0, 5], [50, 5]]} />);
+    expect(thumb).toContain('data-wall-thumb');
+    expect(thumb.match(/<polygon/g)!.length).toBeGreaterThanOrEqual(4);
   });
 });
 
@@ -124,10 +127,10 @@ describe('GymOverview', () => {
   it('shows the stats, then a card per wall in the order given', async () => {
     const html = await render(<GymOverview slug="sst" walls={walls} floor={floor} colors={COLORS} kindOf={boulder} />);
     expect(html.indexOf('Stats')).toBeLessThan(html.indexOf('Walls'));
-    expect(html).toContain('>3</span>');
+    expect(html.replace(/<!-- -->/g, '')).toContain('3 climbs');
     expect(html.indexOf('Hummingbird 11')).toBeLessThan(html.indexOf('Comp Wall 17'));
     expect(html.match(/data-outline/g)).toHaveLength(2);
-    expect(html).not.toContain('Boulders');
+    expect(html).toContain('Boulders');
   });
   it('names the kinds when the gym has boulders and routes', async () => {
     const html = await render(<GymOverview slug="katy" walls={walls} floor={floor} colors={COLORS} kindOf={(id) => (id === 'w2' ? 'rope' : 'boulder')} />);
