@@ -31,19 +31,21 @@ export function sortClimbs(climbs: SetterClimb[], sort: Sort, dir: Dir, colors: 
   return [...climbs].sort((a, b) => sign * (key[sort](a, b) || byGrade(a, b)) || (a.id < b.id ? -1 : 1));
 }
 
-export type Filter = { colorIds: string[]; setterIds: string[]; tags: string[] };
-export const NO_FILTER: Filter = { colorIds: [], setterIds: [], tags: [] };
+export type Filter = { grades: number[]; statuses: number[]; colorIds: string[]; setterIds: string[]; tags: string[] };
+export const NO_FILTER: Filter = { grades: [], statuses: [], colorIds: [], setterIds: [], tags: [] };
 
-/** A climb passes when it matches one of the picks in every group that has picks. */
+/** A climb passes when it matches one of the picks in every group that has picks. Grade and status match exactly, as Plastic's do. */
 export const filterClimbs = (climbs: SetterClimb[], f: Filter): SetterClimb[] =>
   climbs.filter(
     (c) =>
+      (f.grades.length === 0 || (c.grade !== null && f.grades.includes(c.grade))) &&
+      (f.statuses.length === 0 || f.statuses.includes(c.status)) &&
       (f.colorIds.length === 0 || (c.colorId !== null && f.colorIds.includes(c.colorId))) &&
       (f.setterIds.length === 0 || c.setterIds.some((id) => f.setterIds.includes(id))) &&
       (f.tags.length === 0 || c.tags.some((t) => f.tags.includes(t))),
   );
 
-export const filterCount = (f: Filter): number => f.colorIds.length + f.setterIds.length + f.tags.length;
+export const filterCount = (f: Filter): number => f.grades.length + f.statuses.length + f.colorIds.length + f.setterIds.length + f.tags.length;
 /** Plastic's wording: "Filter not set" until something is picked. */
 export const filterLabel = (f: Filter): string => {
   const n = filterCount(f);
@@ -52,6 +54,16 @@ export const filterLabel = (f: Filter): string => {
 
 /** With Hide Completed on, the climbs still short of Complete. */
 export const hideCompleted = (climbs: SetterClimb[], on: boolean): SetterClimb[] => (on ? climbs.filter((c) => c.status < SETTER_STATUS.COMPLETE) : climbs);
+
+/** What a filter group offers: the values this set uses plus any already picked, sorted, so a pick can always be undone. */
+export const withPicked = <T extends number | string>(used: T[], picked: T[]): T[] =>
+  [...new Set([...used, ...picked])].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
+
+/** Plastic's progress bar: climbs at Complete or past it (checked off, cut short), out of every climb in the set. */
+export const setProgress = (climbs: Pick<SetterClimb, 'status'>[]): { done: number; total: number } => ({
+  done: climbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).length,
+  total: climbs.length,
+});
 
 export const toggleId = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 

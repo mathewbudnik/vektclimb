@@ -1,6 +1,6 @@
-// /setter/$gym/wall/$wall: the zone page, laid out like Plastic's (2026-12-08 baseline). Top to bottom: the set date
-// with four icons (select, +, refresh, ⋮), Plastic's tabs (Map: the 3D wall with its grade dots; Wall, Gym, Setters,
-// Tags, Photo: zone/ZoneTabs), the set's notes, a bar (Filter, Sort + Asc/Desc, Hide Completed, N Climbs), then the
+// /setter/$gym/wall/$wall: the zone page, laid out like Plastic's (2026-12-08 baseline). Top to bottom: the progress bar
+// (how much of the set is Complete), the set date with four icons (select, +, refresh, ⋮), Plastic's tabs (Map: the 3D
+// wall with its grade dots; Wall, Gym, Setters, Tags, Photo: zone/ZoneTabs), the set's notes, a bar (Filter, Sort + Asc/Desc, Hide Completed, N Climbs), then the
 // climbs as cards. Switch between the current set, a pending one and past
 // ones; publish a pending set; reset, fill in, print cards, strip by colours or tags from ⋮; tag, strip or delete picked
 // climbs in select mode.
@@ -29,14 +29,14 @@ import { DeleteSheet, WallHeaderActions } from './admin/WallHeaderActions';
 import { WallSelectionActions } from './admin/WallSelectionActions';
 import { WallRopeControls } from './ropes/WallRopeControls';
 import { AgeChip } from './age/AgeChip';
-import { CardMenu, FilterSheet, IconButton, ListBar, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
+import { CardMenu, FilterSheet, IconButton, ListBar, ProgressBar, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
 import { ZoneTabs } from './zone/ZoneTabs';
 import { GymTab, WallTab } from './zone/StatsTab';
 import { SettersView } from './zone/SettersTab';
 import { TagsView } from './zone/TagsTab';
 import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
-import { NO_FILTER, filterClimbs, hideCompleted, menuItems, sortClimbs, toggleId, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
+import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
 
@@ -245,7 +245,12 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
   };
   const usedColors = [...new Set(climbs.map((c) => c.colorId).filter((x): x is string => !!x))];
   const usedTags = [...new Set(climbs.flatMap((c) => c.tags))].sort();
-  const usedSetters = [...new Set(climbs.flatMap((c) => c.setterIds))].map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
+  // Each filter group offers what this set uses plus anything already picked (a status just changed, or a pick carried
+  // over from another wall), so a picked chip never vanishes while it still filters. Strip lists only what's on the set.
+  const usedGrades = withPicked(climbs.map((c) => c.grade).filter((x): x is number => x !== null), filter.grades).map((v) => ({ value: v, label: gradeLabel(v, wallKind) }));
+  const usedStatuses = withPicked(climbs.map((c) => c.status), filter.statuses).map((v) => ({ value: v, label: STATUS_NAMES[v] ?? `Status ${v}` }));
+  const progress = setProgress(climbs);
+  const usedSetters = withPicked(climbs.flatMap((c) => c.setterIds), filter.setterIds).map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
   const climbTitle = (c: SetterClimb) => `${colors.get(c.colorId ?? '')?.name ?? 'No colour'} ${gradeLabel(c.grade, wallKind)}`;
   const menuFor = cardMenu ? climbs.find((c) => c.id === cardMenu) : undefined;
 
@@ -253,6 +258,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
   return (
     <Shell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back}>
       <div className="mx-auto max-w-6xl lg:px-8 lg:py-4">
+        <ProgressBar done={progress.done} total={progress.total} />
         {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, +, refresh and ⋮. */}
         <div className="flex items-center gap-1 px-4 pt-2 lg:px-0">
           <div className="mr-auto min-w-0 text-[13px] text-fg-muted">
@@ -425,7 +431,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           }}
         />
       )}
-      {filtering && <FilterSheet filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} colorIds={usedColors} colors={colors} setters={usedSetters} tags={usedTags} />}
+      {filtering && <FilterSheet filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} grades={usedGrades} statuses={usedStatuses} colorIds={[...new Set([...usedColors, ...filter.colorIds])]} colors={colors} setters={usedSetters} tags={withPicked(usedTags, filter.tags)} />}
       {stripBy && (
         <StripSheet
           by={stripBy.by}
