@@ -126,9 +126,9 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
   );
 }
 
-const chip = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-hair-strong px-3 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+export const chip = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-hair-strong px-3 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
+export function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="pb-1 text-[13px] font-semibold text-fg-muted">{label}</legend>
@@ -137,7 +137,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const ColourChips = ({ ids, colors, on, toggle }: { ids: string[]; colors: Map<string, SetterColor>; on: string[]; toggle: (id: string) => void }) =>
+export const ColourChips = ({ ids, colors, on, toggle }: { ids: string[]; colors: Map<string, SetterColor>; on: string[]; toggle: (id: string) => void }) =>
   ids.map((id) => (
     <button key={id} type="button" className={chip} aria-pressed={on.includes(id)} onClick={() => toggle(id)}>
       <Swatch color={colors.get(id)} />
@@ -145,7 +145,7 @@ const ColourChips = ({ ids, colors, on, toggle }: { ids: string[]; colors: Map<s
     </button>
   ));
 
-const TagChips = ({ tags, on, toggle }: { tags: string[]; on: string[]; toggle: (t: string) => void }) =>
+export const TagChips = ({ tags, on, toggle }: { tags: string[]; on: string[]; toggle: (t: string) => void }) =>
   tags.map((t) => (
     <button key={t} type="button" className={chip} aria-pressed={on.includes(t)} onClick={() => toggle(t)}>
       {tagLabel(t)}

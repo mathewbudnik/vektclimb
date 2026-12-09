@@ -1,4 +1,4 @@
-// The setter app's gym map: every wall's drawing, its current set's date and that set's climbs' spots, in one read.
+// The setter app's gym map: every wall's drawing, its current set's date, and that set's climbs (spot, plus what the map filter reads), in one read.
 import { Hono } from 'hono';
 import { PadsSchema, type SetterFloor } from '@vekt/shared';
 import type { Env } from '../index';
@@ -39,11 +39,14 @@ floorRoutes.get('/gyms/:slug/floor', async (c) => {
     ? (
         await db
           .prepare(
-            `SELECT id, set_id, color_id, grade, pin_x, pin_y FROM setter_climbs
+            `SELECT id, set_id, color_id, grade, pin_x, pin_y, date_set, setter_ids_json, tags_json, gem, benchmark FROM setter_climbs
              WHERE deleted_at IS NULL AND stripped_at IS NULL AND set_id IN (${setIds.map(() => '?').join(',')})`,
           )
           .bind(...setIds)
-          .all<{ id: string; set_id: string; color_id: string | null; grade: number | null; pin_x: number | null; pin_y: number | null }>()
+          .all<{
+            id: string; set_id: string; color_id: string | null; grade: number | null; pin_x: number | null; pin_y: number | null;
+            date_set: number | null; setter_ids_json: string; tags_json: string; gem: number; benchmark: number;
+          }>()
       ).results
     : [];
   const bySet = new Map<string, typeof climbs>();
@@ -73,6 +76,11 @@ floorRoutes.get('/gyms/:slug/floor', async (c) => {
         colorId: r.color_id,
         grade: r.grade,
         pin: r.pin_x != null && r.pin_y != null ? ([r.pin_x, r.pin_y] as Pt) : null,
+        dateSet: r.date_set,
+        setterIds: JSON.parse(r.setter_ids_json) as string[],
+        tags: JSON.parse(r.tags_json) as string[],
+        gem: r.gem === 1,
+        benchmark: r.benchmark === 1,
       })),
     })),
   };

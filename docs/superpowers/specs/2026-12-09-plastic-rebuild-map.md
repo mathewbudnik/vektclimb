@@ -341,8 +341,8 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • labels: name, oldest–newest climb date, and an age badge (amber from 0.8 of the threshold, red from the threshold) | | |
 | • wall shapes are **never** coloured by age | | |
 | Tapping a wall on the map **adds it to the filter**, and the cards narrow to it. On a phone (< 770 px), dots show only at 2× zoom or more. | `container/GymMap/GymMapView2.jsx` | **Differs**: first tap picks a wall, second tap opens it (baseline) |
-| Map ⋮: Print Climb Cards, Strip by Anchors/Colors/Tags (one call per set), Embed Map, Download Map (PDF, desktop only), Download Comments & Ratings (CSV) | same | **Missing**: strip from the map, the map PDF and the comments CSV |
-| Map filter: | `component/GymMap/GymMapFilterModal.jsx` | **Missing**: VEKT's map bar filters by colour, setter and tag only |
+| Map ⋮: Print Climb Cards, Strip by Anchors/Colors/Tags (one call per set), Embed Map, Download Map (PDF, desktop only), Download Comments & Ratings (CSV) | same | **Part** (PR 9): Strip by colours and by tags across the walls the filter covers, the ones tinted on the map (every wall while it's off). **Missing**: print from the map, strip by anchors, the map PDF and the comments CSV |
+| Map filter: | `component/GymMap/GymMapFilterModal.jsx` | **Part** (PR 9, `zone/zoneList.ts`): grade range (boulder and rope apart), date set, age per climb (labels not swapped), walls, setters, tags (must have all), benchmark, gem. Narrows the tinted walls, the dots and the cards; stays on per gym until cleared. **Missing**: colours, custom circuits, RIC, rating, ascents, comments, beta videos, grade accuracy, setter media, points, anchors, lead |
 | • grade range, colours, custom circuits, date set | | |
 | • staleness ("EXPIRED" and "EXPIRES SOON" are swapped in Plastic's code) | | |
 | • walls, setters, tags (must have all), RIC ranges | | |

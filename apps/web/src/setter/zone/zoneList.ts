@@ -1,6 +1,7 @@
 // Pure pieces of the zone (wall) page, Plastic's layout: what the ⋮ menu lists, the Filter / Sort / Hide Completed bar,
-// and select mode's picks. The screen only wires these to buttons.
-import { SETTER_STATUS, type SetterClimb, type SetterColor, type SetterSet } from '@vekt/shared';
+// and select mode's picks. The screen only wires these to buttons. The map page's filter and its ⋮ strip list are at
+// the end.
+import { SETTER_STATUS, type AgeTone, type SetterClimb, type SetterColor, type SetterFloor, type SetterSet, type WallKind } from '@vekt/shared';
 
 export type Sort = 'wall' | 'grade' | 'colour' | 'status' | 'date';
 export type Dir = 'asc' | 'desc';
@@ -84,4 +85,149 @@ export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; sh
   if (o.pending && o.kind === 'current') items.push({ id: 'planned', label: `Planned set: ${o.pending.name}` });
   if (o.shown) items.push({ id: 'editSet', label: 'Edit set' });
   return items;
+}
+
+// ---- The map page (Plastic's GymMapFilterModal and the map ⋮) ----
+
+/** A climb's tags as the filter and strip read them. Today these are the 18 skills; gym tags swap in here. */
+export const climbTags = (c: { tags?: string[] }): string[] => c.tags ?? [];
+
+/** Each climb's age against its wall's rotation: over half of it (past it included), or past it. */
+export type AgePick = 'half' | 'past';
+export const AGE_PICKS: { id: AgePick; label: string }[] = [
+  { id: 'half', label: 'Over half its rotation' },
+  { id: 'past', label: 'Past its rotation' },
+];
+
+/**
+ * Plastic's map filter, the parts VEKT has data for, in Plastic's order: grade range, date set, age, walls, setters, tags,
+ * benchmark, gem. Grades are a range per wall kind (boulder and rope grades are separate scales). Dates are local days,
+ * "YYYY-MM-DD", either end open. Walls and setters match any pick; tags must all be on the climb, as in Plastic.
+ */
+export type MapFilter = {
+  boulderGrades: [number, number] | null;
+  ropeGrades: [number, number] | null;
+  setFrom: string | null;
+  setTo: string | null;
+  ages: AgePick[];
+  wallIds: string[];
+  setterIds: string[];
+  tags: string[];
+  benchmark: boolean;
+  gem: boolean;
+};
+export const NO_MAP_FILTER: MapFilter = { boulderGrades: null, ropeGrades: null, setFrom: null, setTo: null, ages: [], wallIds: [], setterIds: [], tags: [], benchmark: false, gem: false };
+
+export type MapClimb = { wallId: string; grade: number | null; dateSet: number | null; setterIds: string[]; tags: string[]; gem: boolean; benchmark: boolean };
+export type MapContext = { kindOf: (wallId: string) => WallKind; ageToneOf: (wallId: string, ageDays: number) => AgeTone; now: number };
+
+const DAY_MS = 86_400_000;
+const dayStart = (ymd: string): number => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y!, m! - 1, d!).getTime();
+};
+
+export function passesMapFilter(c: MapClimb, f: MapFilter, ctx: MapContext): boolean {
+  const range = ctx.kindOf(c.wallId) === 'rope' ? f.ropeGrades : f.boulderGrades;
+  if (range && (c.grade === null || c.grade < range[0] || c.grade > range[1])) return false;
+  if ((f.setFrom || f.setTo || f.ages.length > 0) && c.dateSet === null) return false;
+  if (f.setFrom && c.dateSet! < dayStart(f.setFrom)) return false;
+  if (f.setTo && c.dateSet! >= dayStart(f.setTo) + DAY_MS) return false;
+  if (f.ages.length > 0) {
+    const tone = ctx.ageToneOf(c.wallId, Math.floor((ctx.now - c.dateSet!) / DAY_MS));
+    const fits = (a: AgePick) => (a === 'past' ? tone === 'red' : tone !== 'none');
+    if (!f.ages.some(fits)) return false;
+  }
+  if (f.wallIds.length > 0 && !f.wallIds.includes(c.wallId)) return false;
+  if (f.setterIds.length > 0 && !c.setterIds.some((id) => f.setterIds.includes(id))) return false;
+  if (f.tags.length > 0 && !f.tags.every((t) => climbTags(c).includes(t))) return false;
+  if (f.gem && !c.gem) return false;
+  if (f.benchmark && !c.benchmark) return false;
+  return true;
+}
+
+export const mapFilterCount = (f: MapFilter): number =>
+  (f.boulderGrades ? 1 : 0) +
+  (f.ropeGrades ? 1 : 0) +
+  (f.setFrom || f.setTo ? 1 : 0) +
+  f.ages.length +
+  f.wallIds.length +
+  f.setterIds.length +
+  f.tags.length +
+  (f.benchmark ? 1 : 0) +
+  (f.gem ? 1 : 0);
+
+export const mapFilterLabel = (f: MapFilter): string => {
+  const n = mapFilterCount(f);
+  return n === 0 ? 'Filter not set' : `${n} filter${n === 1 ? '' : 's'} on`;
+};
+
+type FloorWall = SetterFloor['walls'][number];
+type FloorClimb = FloorWall['climbs'][number];
+
+/** A floor climb as the filter reads it; with no date of its own it takes its wall's set date, as the cards show it. */
+export const mapClimbOf = (w: Pick<FloorWall, 'id' | 'setDate'>, c: FloorClimb): MapClimb => ({
+  wallId: w.id,
+  grade: c.grade,
+  dateSet: c.dateSet ?? w.setDate,
+  setterIds: c.setterIds ?? [],
+  tags: climbTags(c),
+  gem: c.gem ?? false,
+  benchmark: c.benchmark ?? false,
+});
+
+/** The floor with each wall's climbs narrowed to the filter. Every wall stays, so the map still draws them all. */
+export const narrowFloor = (floor: SetterFloor, f: MapFilter, ctx: MapContext): SetterFloor =>
+  mapFilterCount(f) === 0 ? floor : { ...floor, walls: floor.walls.map((w) => ({ ...w, climbs: w.climbs.filter((c) => passesMapFilter(mapClimbOf(w, c), f, ctx)) })) };
+
+/**
+ * The walls a filter covers, drawn as picked on the map: the walls it names, or with only climb filters on, the walls
+ * with a climb left. Undefined while the filter is off.
+ */
+export function coveredWalls(narrowed: SetterFloor, f: MapFilter): Set<string> | undefined {
+  if (mapFilterCount(f) === 0) return undefined;
+  const onlyWalls = mapFilterCount(f) === f.wallIds.length;
+  return new Set(narrowed.walls.filter((w) => (onlyWalls ? f.wallIds.includes(w.id) : w.climbs.length > 0)).map((w) => w.id));
+}
+
+/**
+ * The map ⋮'s Strip by colours / by tags: every climb up on the walls the filter covers (the tinted ones; every wall
+ * while the filter is off, so `walls` undefined) that has a picked colour, or any picked tag. A filter that covers no
+ * wall strips nothing. The same list gives the count shown and the ids sent, so they agree.
+ */
+export function stripTargets(floor: SetterFloor, walls: ReadonlySet<string> | undefined, by: 'colour' | 'tag', picked: string[]): { ids: string[]; walls: number } {
+  const hit = (c: FloorClimb) => (by === 'colour' ? c.colorId !== null && picked.includes(c.colorId) : climbTags(c).some((t) => picked.includes(t)));
+  const per = floor.walls.filter((w) => !walls || walls.has(w.id)).map((w) => w.climbs.filter(hit).map((c) => c.id));
+  return { ids: per.flat(), walls: per.filter((ids) => ids.length > 0).length };
+}
+
+/** The strip route takes at most 100 ids a call. */
+export const chunked = <T>(list: T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+const mapFilterKey = (slug: string) => `vekt.setter.mapFilter.${slug}`;
+const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+const range = (v: unknown): v is [number, number] | null => v === null || (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number'));
+const day = (v: unknown): v is string | null => v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v));
+
+/** The map filter stays on, per gym, until it is cleared: opening a climb and coming back finds it still set. */
+export function readMapFilter(slug: string): MapFilter {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(mapFilterKey(slug)) ?? 'null') as Record<string, unknown> | null;
+    if (!v) return NO_MAP_FILTER;
+    const ok =
+      range(v.boulderGrades) && range(v.ropeGrades) && day(v.setFrom) && day(v.setTo) && strings(v.ages) && strings(v.wallIds) &&
+      strings(v.setterIds) && strings(v.tags) && typeof v.benchmark === 'boolean' && typeof v.gem === 'boolean';
+    return ok ? ({ ...NO_MAP_FILTER, ...v } as MapFilter) : NO_MAP_FILTER;
+  } catch {
+    return NO_MAP_FILTER;
+  }
+}
+
+export function writeMapFilter(slug: string, f: MapFilter): void {
+  try {
+    if (mapFilterCount(f) === 0) sessionStorage.removeItem(mapFilterKey(slug));
+    else sessionStorage.setItem(mapFilterKey(slug), JSON.stringify(f));
+  } catch {
+    // private mode: the filter lasts until the page closes
+  }
 }
