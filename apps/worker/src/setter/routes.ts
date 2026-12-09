@@ -24,6 +24,7 @@ import { dataRoutes } from './exports';
 import { publishDayRoutes } from './publishDay';
 import { swapRoutes } from './swaps';
 import { setterCardRoutes } from './setterCards';
+import { tagRoutes } from './tags';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -31,6 +32,7 @@ setterRoutes.route('/', staffRoutes);
 setterRoutes.route('/', gymRoutes);
 setterRoutes.route('/', floorRoutes);
 setterRoutes.route('/', colorRoutes);
+setterRoutes.route('/', tagRoutes);
 setterRoutes.route('/', wallRoutes);
 setterRoutes.route('/', swapRoutes);
 setterRoutes.route('/', climbRoutes);
