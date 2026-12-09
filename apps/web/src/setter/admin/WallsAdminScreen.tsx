@@ -1,5 +1,5 @@
 // /setter/$gym/walls (admins): the gym's walls in their order. Rename, move up and down, retire and bring back, delete a
-// wall that was never set, and add a new one.
+// wall that was never set, add a new one, and change a wall's live set (put an older set back up).
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { AdminWall } from '@vekt/shared';
@@ -9,6 +9,7 @@ import { input } from '../fields';
 import { nClimbs } from '../grades';
 import { Note, SetterShell, primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
+import { ChangeLiveSetSheet, canChangeLiveSet } from './ChangeLiveSetSheet';
 
 const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
 const UP = 'M13 7.828V20h-2V7.828l-5.364 5.364-1.414-1.414L12 4l7.778 7.778-1.414 1.414L13 7.828z';
@@ -84,6 +85,7 @@ export function WallsAdminScreen() {
   const walls = useAdminWalls(slug, isAdmin);
   const refresh = useRefreshSetter();
   const [renaming, setRenaming] = useState<AdminWall | null>(null);
+  const [changing, setChanging] = useState<AdminWall | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,7 +133,7 @@ export function WallsAdminScreen() {
       <ol className="divide-y divide-hair" aria-label="Walls in order">
         {list.map((w, i) => (
           <li key={w.id} className={`flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:px-8`}>
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 lg:min-w-48">
               <div className="flex shrink-0 flex-col">
                 <button type="button" className="grid size-9 place-items-center rounded-full hover:bg-tile disabled:opacity-30" aria-label={`Move ${w.shown} up`} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
                   <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true"><path d={UP} /></svg>
@@ -150,6 +152,7 @@ export function WallsAdminScreen() {
             </div>
             <div className="flex flex-wrap gap-2 pl-11 lg:pl-0">
               <button type="button" className={pill} disabled={busy} onClick={() => setRenaming(w)}>Rename</button>
+              {canChangeLiveSet(w, vekt) && <button type="button" className={pill} disabled={busy} onClick={() => setChanging(w)}>Change live set</button>}
               {w.retiredAt == null ? (
                 vekt && <button type="button" className={pill} disabled={busy} onClick={() => retire(w)}>Retire</button>
               ) : (
@@ -169,6 +172,7 @@ export function WallsAdminScreen() {
         ))}
       </ol>
       {renaming && <RenameSheet slug={slug} wall={renaming} onDone={refresh} onClose={() => setRenaming(null)} />}
+      {changing && <ChangeLiveSetSheet wall={changing} onDone={refresh} onClose={() => setChanging(null)} />}
     </SetterShell>
   );
 }

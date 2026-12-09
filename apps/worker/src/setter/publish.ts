@@ -76,12 +76,15 @@ export type PublishOutcome = { published: number; heldBack: { climbId: string; p
  * go up have their version bumped, so a save made from before the publish is refused. A set with nothing ready is left
  * exactly as it is: still planned, and whatever is up on the wall stays up.
  */
-/** `extra` rides in the last batch, the one that makes the set current: track B's notices that the wall went live. */
+/**
+ * `extra` rides in the last batch, the one that makes the set current: track B's notices that the wall went live.
+ * `wasLive` (putting an older set back up) takes only the climbs that were on the climber map before.
+ */
 export async function publishSet(
   env: Env,
   setId: string,
   at: number,
-  opts: { finishedOnly?: boolean; keepUnready?: boolean; extra?: D1PreparedStatement[] } = {},
+  opts: { finishedOnly?: boolean; keepUnready?: boolean; wasLive?: boolean; extra?: D1PreparedStatement[] } = {},
 ): Promise<PublishOutcome> {
   const db = env.DB;
   const set = await db.prepare('SELECT id, wall_id, set_date FROM setter_sets WHERE id = ?').bind(setId).first<{ id: string; wall_id: string; set_date: number }>();
@@ -89,7 +92,7 @@ export async function publishSet(
   const wall = (await wallOf(db, set.wall_id))!;
   const { results: all } = await db
     .prepare(
-      `SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL${opts.finishedOnly ? ' AND status >= 5' : ''}
+      `SELECT ${CLIMB_COLS} FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL${opts.finishedOnly ? ' AND status >= 5' : ''}${opts.wasLive ? ' AND live_climb_id IS NOT NULL' : ''}
        ORDER BY stretch IS NULL, stretch, pos, created_at, id`,
     )
     .bind(setId)

@@ -5,6 +5,7 @@ import {
   AdminGymSettingsSchema,
   AdminWallsSchema,
   GymDrawingSchema,
+  LiveSetChoicesSchema,
   SetterClimbSchema,
   pieceName,
   type AdminGymSettings,
@@ -13,6 +14,7 @@ import {
   type EditMany,
   type GymDrawing,
   type GymSlug,
+  type LiveSetChoices,
   type SetterClimb,
 } from '@vekt/shared';
 import { z } from 'zod';
@@ -26,6 +28,7 @@ export const ADMIN_KEYS = {
   walls: (slug: string) => ['setter', 'admin', 'walls', slug] as const,
   drawing: (slug: string) => ['setter', 'admin', 'drawing', slug] as const,
   settings: (slug: string) => ['setter', 'admin', 'settings', slug] as const,
+  liveSet: (wallId: string) => ['setter', 'admin', 'live-set', wallId] as const,
 };
 
 export const useAdminWalls = (slug: string, enabled = true) =>
@@ -52,6 +55,14 @@ export const useGymSettings = (slug: string, enabled = true) =>
     enabled,
   });
 
+/** A wall's set that's up and its older sets, for Change live set (admins). */
+export const useLiveSetChoices = (wallId: string) =>
+  useQuery({
+    queryKey: ADMIN_KEYS.liveSet(wallId),
+    queryFn: async (): Promise<LiveSetChoices> => LiveSetChoicesSchema.parse(await call('GET', `/walls/${wallId}/live-set`)),
+    retry: false,
+  });
+
 /** A slow wall has rotation 0 and is left out of what's due; turning it off goes back to the gym's rotation. */
 export const setSlowWall = (w: AdminWall, slow: boolean) => call('PUT', `/walls/${w.id}/settings`, { rotationWeeks: slow ? 0 : null, stretchSize: w.stretchSize });
 export const renameWall = (wallId: string, label: string | null) => call('PUT', `/walls/${wallId}/label`, { label });
@@ -62,6 +73,8 @@ export const deleteWall = (wallId: string) => call('DELETE', `/walls/${wallId}`)
 export const createWall = async (slug: string, name: string, line: [number, number][]) =>
   z.object({ id: z.string() }).parse(await call('POST', `/gyms/${slug}/admin/walls`, { name, line }));
 export const saveGymSettings = async (slug: string, s: AdminGymSettings) => AdminGymSettingsSchema.parse(await call('PUT', `/gyms/${slug}/admin/settings`, s));
+/** Put an older set back up; `expectCurrent` is the set the admin was told comes down. */
+export const changeLiveSet = (wallId: string, setId: string, expectCurrent: string | null) => call('POST', `/walls/${wallId}/live-set`, { setId, expectCurrent });
 export const deleteSet = (setId: string, confirm: string) => call('POST', `/sets/${setId}/delete`, { confirm });
 export const changeRole = (slug: string, staffId: string, role: 'admin' | 'setter') => call('PUT', `/gyms/${slug}/staff/${staffId}/role`, { role });
 export const editMany = async (body: EditMany): Promise<SetterClimb[]> =>
