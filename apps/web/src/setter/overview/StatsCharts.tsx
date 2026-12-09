@@ -7,7 +7,7 @@ import type { Count, GradeBar, Paint } from './stats';
 
 const ROOM = 112; // the tallest column, in pixels
 
-const fill = (p: Paint): string | undefined => (p.hex == null ? undefined : p.hex2 ? `linear-gradient(135deg, ${p.hex} 50%, ${p.hex2} 50%)` : p.hex);
+export const fill = (p: Paint): string | undefined => (p.hex == null ? undefined : p.hex2 ? `linear-gradient(135deg, ${p.hex} 50%, ${p.hex2} 50%)` : p.hex);
 /** A grade short enough to sit under a column: "V4", and a route without its "5." ("10a", "In"). */
 const short = (grade: number | null, kind: WallKind) => {
   const label = gradeLabelOf(grade, kind);

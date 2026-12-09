@@ -109,7 +109,8 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
           <div className="flex flex-col gap-1">
             <NavLink to={`/setter/${gym.slug}`} search={{ view: 'list' }} active={home && view === 'list'} onClick={onPick}>Gym</NavLink>
             <NavLink to={`/setter/${gym.slug}`} active={home && view !== 'list'} onClick={onPick}>Map</NavLink>
-            <NavLink to={`/setter/${gym.slug}/users`} onClick={onPick}>Setters</NavLink>
+            {/* The team form (/users) is reached from the Setters page, so it counts as Setters too. */}
+            <NavLink to={`/setter/${gym.slug}/setters`} active={[`/setter/${gym.slug}/setters`, `/setter/${gym.slug}/users`].includes(pathname)} onClick={onPick}>Setters</NavLink>
             {/* Assignment is the set-day list; the planning board behind it (/plan) counts as Assignment too. */}
             <NavLink to={`/setter/${gym.slug}/assignment`} active={[`/setter/${gym.slug}/assignment`, `/setter/${gym.slug}/plan`].includes(pathname)} onClick={onPick}>Assignment</NavLink>
             <button type="button" aria-expanded={profile} onClick={() => setProfile((p) => !p)} className={`${navItem} justify-between ${profile ? 'text-fg' : 'text-fg-muted'}`}>

@@ -27,7 +27,7 @@ const bump = (counts: Record<string, number>, key: string, by = 1) => void (coun
 const gradeKey = (grade: number | null) => (grade == null ? 'none' : String(grade));
 
 /** A JSON list of strings back as one; anything else reads as empty. */
-function strings(json: string | null): string[] {
+export function strings(json: string | null): string[] {
   try {
     const v: unknown = JSON.parse(json ?? '[]');
     return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : [];
