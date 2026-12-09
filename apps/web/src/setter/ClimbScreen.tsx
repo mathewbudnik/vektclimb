@@ -1,12 +1,16 @@
 // /setter/$gym/climb/$climb: every field of one climb, laid out as Plastic's climb dialog (Date set, status, ⋮, ×, then
-// one row per field: ClimbRows). The Location row opens the wall in 3D with this climb's dot bright; a tap moves the spot. A save carries the version it started from; if someone else saved first, nothing is overwritten.
+// one row per field: ClimbRows). The Location row opens the wall in 3D with this climb's dot bright; a tap moves the spot. The Wall
+// row moves the climb to another wall set the same day. A save carries the version it started from; if someone else saved first,
+// nothing of theirs is overwritten: their climb comes back with this setter's changes put on top, to check and save again.
 import { PLASTIC_ANGLE } from './GymFloorMap';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { notYoursLine, statusChoices } from './wallList';
-import { SetterError, editOf, saveClimb, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
+import { SetterError, editOf, saveClimb, useMoveWalls, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
+import { reapply } from './climb/reapply';
+import { wallLabel } from './apiAdmin';
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -22,9 +26,10 @@ export function ClimbScreen() {
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '', undefined);
   const kind = useWallKind(slug, climb.data?.wallId);
+  const moveWalls = useMoveWalls(climbId, !!climb.data && !climb.data.stripped);
   const [edit, setEdit] = useState<ClimbEdit | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<'stale' | 'planned_in_day' | 'not_yours' | 'failed' | null>(null);
+  const [problem, setProblem] = useState<'reapplied' | 'planned_in_day' | 'not_yours' | 'wall_not_in_day' | 'failed' | null>(null);
   const [refusal, setRefusal] = useState<string | undefined>();
 
   // The form fills once, from a copy fetched when the screen opened (never an older cached one). A background
@@ -83,13 +88,21 @@ export function ClimbScreen() {
     setBusy(true);
     setProblem(null);
     try {
-      await saveClimb(c.id, edit);
+      const saved = await saveClimb(c.id, edit);
       await refresh();
-      void navigate({ to: wallTo });
+      void navigate({ to: `/setter/${slug}/wall/${saved.wallId}` });
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       setRefusal(notYoursLine(e) ?? undefined);
-      setProblem(code === 'stale' || code === 'planned_in_day' || code === 'not_yours' ? code : 'failed');
+      if (code === 'stale') {
+        // Someone else saved first: show their climb with this setter's changes on top, to check and save again.
+        const fresh = (await climb.refetch()).data;
+        if (fresh && base) {
+          setEdit(reapply(base, edit, fresh));
+          setBase(fresh);
+          setProblem('reapplied');
+        } else setProblem('failed');
+      } else setProblem(code === 'planned_in_day' || code === 'not_yours' || code === 'wall_not_in_day' ? code : 'failed');
     } finally {
       setBusy(false);
     }
@@ -115,7 +128,7 @@ export function ClimbScreen() {
         </button>
       }
     >
-      {theirs && dirty && kept !== theirs.version && problem !== 'stale' && (
+      {theirs && dirty && kept !== theirs.version && problem !== 'reapplied' && (
         <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
           <p className="text-[15px] font-semibold">Someone else changed this climb.</p>
           <p className="text-[15px]">Load theirs to see it (your changes here are dropped), or keep editing. Saving over theirs will be refused, so nothing of theirs is lost.</p>
@@ -129,14 +142,16 @@ export function ClimbScreen() {
           </div>
         </div>
       )}
-      {problem === 'stale' && (
+      {problem === 'reapplied' && (
         <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
-          <p className="text-[15px]">Someone else saved this climb after you opened it. Your changes weren’t saved, so nothing of theirs was lost.</p>
+          <p className="text-[15px] font-semibold">Someone else saved this climb after you opened it.</p>
+          <p className="text-[15px]">This is their version with your changes put back on top. Check it and save again.</p>
           <button type="button" className={`${pill} self-start`} onClick={reload}>
-            Load their version
+            Drop my changes
           </button>
         </div>
       )}
+      {problem === 'wall_not_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That wall no longer has a set from the same day. Pick another wall.</p>}
       {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
       {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
@@ -167,6 +182,18 @@ export function ClimbScreen() {
             return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };
           })}
           media={<ClimbMedia slug={slug} climb={c} readOnly={c.stripped} />}
+          move={
+            wall.data
+              ? {
+                  wallId: edit.wallId ?? c.wallId,
+                  // Names as climbers say them ("Zone 13" is Comp Wall 13), like the rest of the setter screens.
+                  home: { id: c.wallId, name: wallLabel(slug, wall.data.name) },
+                  choices: moveWalls.isError ? [] : (moveWalls.data?.map((w) => ({ ...w, name: wallLabel(slug, w.name) })) ?? null),
+                  // Back on its own wall it gets its spot back; on another wall the spot is cleared, to be placed after saving.
+                  onWall: (id) => setEdit({ ...edit, wallId: id, pin: id === c.wallId ? (base?.pin ?? null) : null }),
+                }
+              : undefined
+          }
         />
         <RouteFields slug={slug} wallId={c.wallId} climb={c} readOnly={c.stripped} onSaved={() => void refresh()} />
       </div>

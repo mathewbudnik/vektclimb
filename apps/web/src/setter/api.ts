@@ -20,6 +20,7 @@ import {
   type BulkTagResult,
   type GradeTargets,
   type ClimbEdit,
+  type MoveWall,
   type SetterCalendar,
   type SetterClimb,
   type SetterDay,
@@ -68,6 +69,7 @@ export const KEYS = {
   floor: (slug: string) => ['setter', 'floor', slug] as const,
   wall: (id: string, set?: string) => ['setter', 'wall', id, set ?? 'current'] as const,
   climb: (id: string) => ['setter', 'climb', id] as const,
+  moveWalls: (id: string) => ['setter', 'climb', id, 'walls'] as const,
   dates: (slug: string) => ['setter', 'dates', slug] as const,
   targets: (slug: string) => ['setter', 'targets', slug] as const,
   assignment: (slug: string, date: string) => ['setter', 'assignment', slug, date] as const,
@@ -154,6 +156,10 @@ export function useSetterWall(id: string, set?: string, { poll = false }: { poll
 
 export const useSetterClimb = (id: string) =>
   useQuery({ queryKey: KEYS.climb(id), queryFn: async (): Promise<SetterClimb> => SetterClimbSchema.parse(await call('GET', `/climbs/${id}`)), retry: false });
+
+/** The walls a climb can move to: the gym's other walls with a set from the same day (the worker decides). */
+export const useMoveWalls = (id: string, enabled = true) =>
+  useQuery({ queryKey: KEYS.moveWalls(id), queryFn: () => call<MoveWall[]>('GET', `/climbs/${id}/walls`), enabled, retry: false });
 
 export const useSetDates = (slug: string) =>
   useQuery({ queryKey: KEYS.dates(slug), queryFn: () => call<string[]>('GET', `/gyms/${slug}/set-dates`), retry: false });
@@ -243,6 +249,7 @@ export const editOf = (c: SetterClimb): ClimbEdit => ({
   points: c.points,
   pin: c.pin,
   dateSet: c.dateSet,
+  wallId: c.wallId,
 });
 
 /** "12 Nov 2026" in the viewer's time zone. */

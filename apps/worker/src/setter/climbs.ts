@@ -1,7 +1,7 @@
 // The climb editor: PUT /api/setter/climbs/:id. Every edit names the version it was made from, so two setters
 // saving the same climb can't silently overwrite each other (Plastic's worst bug, per the owner): the second gets 409.
 import { Hono } from 'hono';
-import { BulkTagSchema, ClimbEditSchema, EditManySchema, SETTER_TAGS, type BulkTagResult } from '@vekt/shared';
+import { BulkTagSchema, ClimbEditSchema, EditManySchema, SETTER_TAGS, type BulkTagResult, type MoveWall } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
@@ -10,6 +10,9 @@ import { staffName } from './staff';
 import { localDay } from './assignment';
 import { climbText, shortDay } from './claims';
 import { afterResponse, boardLink, noticeInserts, pushNotices, wallFacts, type NoticeDraft } from './notify';
+import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
+import { gymWallRopes } from './ropes';
+import { labelPoint, wallOf } from './wall';
 
 export const climbRoutes = new Hono<{ Bindings: Env }>();
 
@@ -25,10 +28,40 @@ export async function climbWithGym(db: D1Database, id: string): Promise<ClimbWit
     .first<ClimbWithGym>();
 }
 
+type MoveTarget = { wallId: string; name: string; setId: string; liveSetId: string | null };
+
+/**
+ * Where a climb can move (crew notes 2026-12-09, item 1): the gym's other walls of the same kind (boulder or rope) with a
+ * set of the same status as the climb's (planned or up), set the same day in the gym's calendar. A live climb needs a
+ * wall whose set is on the map too. Stripped climbs and climbs of past sets stay where they are.
+ */
+export async function moveTargets(db: D1Database, row: ClimbWithGym): Promise<MoveTarget[]> {
+  if (row.stripped_at != null || row.set_status === 'past') return [];
+  const own = await db
+    .prepare('SELECT ss.set_date, g.timezone FROM setter_sets ss JOIN gyms g ON g.id = ss.gym_id WHERE ss.id = ?')
+    .bind(row.set_id)
+    .first<{ set_date: number; timezone: string }>();
+  if (!own) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT s.id, s.wall_id, s.set_date, s.live_set_id, ${WALL_NAME_SQL} AS name FROM setter_sets s JOIN walls w ON w.id = s.wall_id
+       WHERE s.gym_id = ? AND s.status = ? AND s.wall_id != ? AND s.deleted_at IS NULL AND ${NOT_RETIRED_SQL} ORDER BY w.display_order, name`,
+    )
+    .bind(row.gym_id, row.set_status, row.wall_id)
+    .all<{ id: string; wall_id: string; set_date: number; live_set_id: string | null; name: string }>();
+  const kinds = await gymWallRopes(db, row.gym_id);
+  const kind = (wallId: string) => kinds.get(wallId)?.kind ?? 'boulder';
+  const day = localDay(own.set_date, own.timezone);
+  return results
+    .filter((s) => localDay(s.set_date, own.timezone) === day && kind(s.wall_id) === kind(row.wall_id) && (!row.live_climb_id || s.live_set_id))
+    .map((s) => ({ wallId: s.wall_id, name: s.name, setId: s.id, liveSetId: s.live_set_id }));
+}
+
 /** What an edit changed, in the editor's words: "status, styles". Empty when nothing a setter would notice moved. */
-export function changedFields(row: ClimbRow, e: { status: number; tags: string[]; pin: [number, number] | null; setterIds: string[]; notes: string | null; name: string | null; risk: number; intensity: number; complexity: number; gem: boolean; benchmark: boolean; points: number | null; dateSet: number | null }): string[] {
+export function changedFields(row: ClimbRow, e: { wallId?: string; status: number; tags: string[]; pin: [number, number] | null; setterIds: string[]; notes: string | null; name: string | null; risk: number; intensity: number; complexity: number; gem: boolean; benchmark: boolean; points: number | null; dateSet: number | null }): string[] {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const out: string[] = [];
+  if (e.wallId && e.wallId !== row.wall_id) out.push('wall');
   if (row.status !== e.status) out.push('status');
   if (!same([row.pin_x, row.pin_y], [e.pin?.[0] ?? null, e.pin?.[1] ?? null])) out.push('spot');
   if (!same(JSON.parse(row.tags_json), e.tags)) out.push('styles');
@@ -143,6 +176,14 @@ climbRoutes.get('/climbs/:id', async (c) => {
   return c.json(toClimb(row));
 });
 
+climbRoutes.get('/climbs/:id/walls', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const row = await climbWithGym(c.env.DB, c.req.param('id'));
+  if (!row) return fail(c, 404, 'climb_not_found');
+  await requireStaff(c, row.gym_id);
+  return c.json((await moveTargets(c.env.DB, row)).map((t): MoveWall => ({ id: t.wallId, name: t.name })));
+});
+
 climbRoutes.put('/climbs/:id', async (c) => {
   const db = c.env.DB;
   const id = c.req.param('id');
@@ -160,29 +201,55 @@ climbRoutes.put('/climbs/:id', async (c) => {
     const ok = await db.prepare('SELECT 1 AS x FROM setter_colors WHERE id = ? AND gym_id = ?').bind(e.colorId, row.gym_id).first();
     if (!ok) return fail(c, 400, 'color_not_found');
   }
+  // A move takes the climb to that wall's set of the same day. Its spot, its place in a stretch, its claim and its
+  // anchor belong to the old wall, so they are left behind; setters, status, tags and the rest go with it.
+  let move: MoveTarget | null = null;
+  if (e.wallId && e.wallId !== row.wall_id) {
+    if (row.stripped_at != null) return fail(c, 409, 'not_editable');
+    move = (await moveTargets(db, row)).find((t) => t.wallId === e.wallId) ?? null;
+    if (!move) return fail(c, 409, 'wall_not_in_day');
+  }
+  const pin = move ? null : e.pin;
   const next = {
     live_climb_id: row.stripped_at == null ? row.live_climb_id : null,
     color_id: e.colorId,
     grade: e.grade,
-    pin_x: e.pin?.[0] ?? null,
-    pin_y: e.pin?.[1] ?? null,
+    pin_x: pin?.[0] ?? null,
+    pin_y: pin?.[1] ?? null,
     tags_json: JSON.stringify(e.tags),
   };
   const update = db
     .prepare(
       `UPDATE setter_climbs SET color_id = ?, grade = ?, status = ?, setter_ids_json = ?, tags_json = ?, risk = ?, intensity = ?,
          complexity = ?, notes = ?, name = ?, gem = ?, benchmark = ?, points = ?, pin_x = ?, pin_y = ?, date_set = ?,
+         ${move ? 'set_id = ?, wall_id = ?, stretch = NULL, pos = NULL, claimed_by = NULL, claimed_at = NULL, anchor = NULL,' : ''}
          version = version + 1, updated_at = ?
        WHERE id = ? AND version = ?`,
     )
     .bind(
       e.colorId, e.grade, e.status, JSON.stringify(setterIds), next.tags_json, e.risk, e.intensity, e.complexity, e.notes, e.name,
-      e.gem ? 1 : 0, e.benchmark ? 1 : 0, e.points, next.pin_x, next.pin_y, e.dateSet, Date.now(), id, e.version,
+      e.gem ? 1 : 0, e.benchmark ? 1 : 0, e.points, next.pin_x, next.pin_y, e.dateSet, ...(move ? [move.setId, move.wallId] : []), Date.now(), id, e.version,
     );
+  // A live climb goes to the new wall's live set, after its last climb, at the wall's label until it is placed again
+  // (the map needs a spot). Only if the save above landed: the new version on the new set (a version match alone could be
+  // someone else's save that beat this one).
+  const statements: D1PreparedStatement[] = [update];
+  if (move && next.live_climb_id && move.liveSetId) {
+    const at = labelPoint((await wallOf(db, move.wallId))!);
+    statements.push(
+      db
+        .prepare(
+          `UPDATE climbs SET set_id = ?, spatial_index = (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), pin_x = ?, pin_y = ?
+           WHERE id = ? AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ? AND set_id = ?)`,
+        )
+        .bind(move.liveSetId, move.liveSetId, at[0], at[1], next.live_climb_id, id, e.version + 1, move.setId),
+    );
+  }
   // The holder hears about it in the same batch, and only if this save is the one that landed.
   const drafts = await editedDraft(db, row, me.staffId, changedFields(row, e));
   const notices = noticeInserts(db, row.gym_id, me.staffId, drafts, { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [id, e.version + 1] }, Date.now());
-  const [res] = await db.batch([update, ...notices.statements]);
+  statements.push(...notices.statements);
+  const [res] = await db.batch(statements);
   if (res!.meta.changes === 0) return fail(c, 409, 'stale');
   afterResponse(c, pushNotices(c.env, notices.ids));
   // Only a save that went through reaches the live climb, and only while it is still the newest save: if another

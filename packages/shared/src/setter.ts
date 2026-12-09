@@ -115,8 +115,12 @@ export const ClimbEditSchema = z.object({
   points: z.number().int().min(0).max(10000).nullable(),
   pin: Pt.nullable(),
   dateSet: z.number().int().nullable(),
+  // Another wall moves the climb there (GET /climbs/:id/walls lists where it can go). Left out, or its own wall: no move.
+  wallId: z.string().optional(),
 });
 export type ClimbEdit = z.infer<typeof ClimbEditSchema>;
+/** GET /climbs/:id/walls: the walls a climb can move to. */
+export type MoveWall = { id: string; name: string };
 
 /** POST /climbs/tag: add and remove style tags on many climbs at once. */
 export const BulkTagSchema = z.object({
