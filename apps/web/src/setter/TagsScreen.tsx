@@ -2,7 +2,7 @@
 // groups; each has a colour and one of 24 icons. Built-ins keep their name and group; a gym tag can be removed.
 import { useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TAG_COLORS, TAG_ICONS, TAG_TYPES, TAG_TYPE_NAMES, type GymTagBody, type SetterTag, type TagType } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, useSetterGym } from './api';
@@ -22,7 +22,7 @@ const problemOf = (e: unknown): string => {
   return 'Didn’t save.';
 };
 
-function TagForm({ start, builtin = false, label, onSave, onCancel }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; onCancel: () => void }) {
+function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; onCancel: () => void; remove?: ReactNode }) {
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -98,6 +98,7 @@ function TagForm({ start, builtin = false, label, onSave, onCancel }: { start: G
         </button>
         {problem && <span className="text-[13px] text-ink-vermilion-text" role="alert">{problem}</span>}
       </div>
+      {remove && <div className="flex flex-wrap border-t border-hair pt-4">{remove}</div>}
     </div>
   );
 }
@@ -202,6 +203,7 @@ export function TagsScreen() {
                       builtin={t.builtin}
                       start={{ name: t.name, type: t.type, color: t.color, icon: t.icon }}
                       onCancel={() => setEditing(null)}
+                      remove={!t.builtin && <RemoveTag slug={slug} tag={t} onDone={reload} />}
                       onSave={async (b) => {
                         await call('PUT', `/gyms/${slug}/tags/${t.id}`, b);
                         await reload();
@@ -218,7 +220,6 @@ export function TagsScreen() {
                           Edit
                         </button>
                       )}
-                      {admin && !t.builtin && <RemoveTag slug={slug} tag={t} onDone={reload} />}
                     </div>
                   )}
                 </li>
