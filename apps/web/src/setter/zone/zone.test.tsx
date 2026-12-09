@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { FilterSheet, ListBar, ProgressBar, SelectBar, ZoneMenu } from './ZoneParts';
-import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, menuItems, setProgress, sortClimbs, toggleId } from './zoneList';
+import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 5, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
 const noop = () => undefined;
@@ -86,6 +86,12 @@ describe('the list bar', () => {
     expect(filterLabel({ ...NO_FILTER, grades: [1, 2], statuses: [5] })).toBe('3 filters on');
   });
 
+  it('a picked value stays in the sheet after the last climb with it changes, so it can be turned off', () => {
+    expect(withPicked([5], [1])).toEqual([1, 5]);
+    expect(withPicked([3, 1], [1])).toEqual([1, 3]);
+    expect(withPicked(['blue'], ['red'])).toEqual(['blue', 'red']);
+  });
+
   it('Hide Completed keeps only the climbs short of Complete', () => {
     expect(hideCompleted(climbs, true).map((c) => c.id)).toEqual(['b']);
     expect(hideCompleted(climbs, false)).toHaveLength(3);
@@ -100,12 +106,14 @@ describe('the list bar', () => {
     expect(html).toContain('Asc');
   });
 
-  it('the filter sheet offers Grade and Status before Colour, Setter and Tag, as Plastic orders them', () => {
+  it('the filter sheet lists Grade, Colour, Setter, Status as Plastic does, then Tag', () => {
     const html = renderToStaticMarkup(
-      <FilterSheet filter={{ ...NO_FILTER, grades: [3] }} onChange={noop} onClose={noop} grades={[{ value: 1, label: 'V1' }, { value: 3, label: 'V3' }]} statuses={[{ value: 1, label: 'Not set' }, { value: 5, label: 'Complete' }]} colorIds={[]} colors={new Map()} setters={[{ id: 's1', name: 'Sam' }]} tags={[]} />,
+      <FilterSheet filter={{ ...NO_FILTER, grades: [3] }} onChange={noop} onClose={noop} grades={[{ value: 1, label: 'V1' }, { value: 3, label: 'V3' }]} statuses={[{ value: 1, label: 'Not set' }, { value: 5, label: 'Complete' }]} colorIds={[]} colors={new Map()} setters={[{ id: 's1', name: 'Sam' }]} tags={['terrain-slab']} />,
     );
-    expect(html.indexOf('Grade')).toBeLessThan(html.indexOf('Status'));
-    expect(html.indexOf('Status')).toBeLessThan(html.indexOf('Setter'));
+    const at = (w: string) => html.indexOf(`>${w}</legend>`);
+    expect(at('Grade')).toBeLessThan(at('Setter'));
+    expect(at('Setter')).toBeLessThan(at('Status'));
+    expect(at('Status')).toBeLessThan(at('Tag'));
     expect(html).toMatch(/aria-pressed="true"[^>]*>V3</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>V1</);
     expect(html).toContain('Not set');

@@ -55,6 +55,10 @@ export const filterLabel = (f: Filter): string => {
 /** With Hide Completed on, the climbs still short of Complete. */
 export const hideCompleted = (climbs: SetterClimb[], on: boolean): SetterClimb[] => (on ? climbs.filter((c) => c.status < SETTER_STATUS.COMPLETE) : climbs);
 
+/** What a filter group offers: the values this set uses plus any already picked, sorted, so a pick can always be undone. */
+export const withPicked = <T extends number | string>(used: T[], picked: T[]): T[] =>
+  [...new Set([...used, ...picked])].sort((a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))));
+
 /** Plastic's progress bar: climbs at Complete or past it (checked off, cut short), out of every climb in the set. */
 export const setProgress = (climbs: Pick<SetterClimb, 'status'>[]): { done: number; total: number } => ({
   done: climbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).length,
