@@ -61,8 +61,11 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     getParentRoute: () => root,
     path: '/setter/$gym/assignment',
     component: AssignmentScreen,
-    validateSearch: (search: Record<string, unknown>): { date?: string } =>
-      typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
+    // `?date=` is the set day shown (today without it); `?zone=` is the wall whose tab is open (the first without it).
+    validateSearch: (search: Record<string, unknown>): { date?: string; zone?: string } => ({
+      ...(isDay(search.date) ? { date: search.date } : {}),
+      ...(typeof search.zone === 'string' && search.zone ? { zone: search.zone } : {}),
+    }),
   }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/tasks', component: TasksScreen }),
   createRoute({
