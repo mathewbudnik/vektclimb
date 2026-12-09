@@ -1,9 +1,11 @@
 // /setter/$gym: Plastic's Map page. The gym map fills the screen; the first tap on a wall picks it (its grade dots float
 // above it, and its climbs show as cards under the map, behind a Filter / Sort / Hide Completed bar); a second tap on the
-// same wall opens its page. With `?view=list` it is the Gym overview: today's setting day, then the gym's stats and a card
+// same wall opens its page. The bar over the map holds Plastic's map filter, which narrows the walls drawn as picked, the
+// dots and the cards, and stays on until it's cleared; its ⋮ strips by colour or tag across the walls the filter names.
+// With `?view=list` it is the Gym overview: today's setting day, then the gym's stats and a card
 // per wall (overview/GymOverview), oldest against its rotation first. Admins set a wall's rotation and stretch size from its card.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { STATUS_NAMES, ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
 import { call, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
@@ -17,7 +19,23 @@ import { Sheet } from './Sheet';
 import { GymOverview } from './overview/GymOverview';
 import { FixListLink } from './publishing/FixListLink';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
-import { SORTS, leftToRight, type Sort } from './zone/zoneList';
+import { MapBar, MapFilterSheet, MapMenu, MapStripSheet, MoreButton } from './zone/MapParts';
+import {
+  SORTS,
+  chunked,
+  coveredWalls,
+  leftToRight,
+  mapFilterCount,
+  narrowFloor,
+  passesMapFilter,
+  readMapFilter,
+  stripTargets,
+  withPicked,
+  writeMapFilter,
+  type MapContext,
+  type MapFilter,
+  type Sort,
+} from './zone/zoneList';
 
 /** What a tap on a wall does, as on Plastic's map: the first tap picks the wall, a second tap on the picked wall opens it. */
 export const tapWall = (selected: string | null | undefined, tapped: string): { kind: 'select' | 'open'; wallId: string } =>
@@ -209,7 +227,7 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
 }
 
 /** The picked wall's climbs (its set that's up) as Plastic's cards: one column on a phone, more on a wider screen. */
-function WallCards({ g, wallId, kind, onClear }: { g: SetterGym; wallId: string; kind: 'boulder' | 'rope'; onClear: () => void }) {
+function WallCards({ g, wallId, kind, onClear, filter, ctx }: { g: SetterGym; wallId: string; kind: 'boulder' | 'rope'; onClear: () => void; filter: MapFilter; ctx: MapContext }) {
   const navigate = useNavigate();
   const wall = useSetterWall(wallId);
   const mediaOn = useMediaEnabled();
@@ -221,7 +239,10 @@ function WallCards({ g, wallId, kind, onClear }: { g: SetterGym; wallId: string;
   const colors = new Map(g.colors.map((c) => [c.id, c]));
   const staff = new Map(g.staff.map((p) => [p.id, p]));
   const withMedia = new Set((media.data ?? []).map((m) => m.climbId).filter(Boolean));
-  const cards = set ? cardOrder(set.climbs, sort, asc, hide, (id) => (id ? colors.get(id)?.name ?? '' : '')) : [];
+  // The map filter narrows the cards just as it narrows the dots; a climb with no date reads as its set's date.
+  const filtering = mapFilterCount(filter) > 0;
+  const fits = (c: SetterClimb) => passesMapFilter({ ...c, wallId, dateSet: c.dateSet ?? set?.setDate ?? null }, filter, ctx);
+  const cards = set ? cardOrder(set.climbs.filter(fits), sort, asc, hide, (id) => (id ? colors.get(id)?.name ?? '' : '')) : [];
   const name = wallLabel(g.slug, g.walls.find((w) => w.id === wallId)?.name ?? wall.data?.name ?? '');
   const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } });
   return (
@@ -243,7 +264,7 @@ function WallCards({ g, wallId, kind, onClear }: { g: SetterGym; wallId: string;
       {wall.isPending && <Note>Loading the climbs…</Note>}
       {wall.isError && <Note>The climbs didn’t load. Reload and try again.</Note>}
       {wall.data && !set && <Note>Nothing is up on {name}.</Note>}
-      {set && cards.length === 0 && <Note>Every climb on {name} is complete.</Note>}
+      {set && cards.length === 0 && (filtering ? <Note>No climb on {name} fits the filter.</Note> : <Note>Every climb on {name} is complete.</Note>)}
       {cards.length > 0 && (
         <ul className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-2 lg:px-8 xl:grid-cols-3">
           {cards.map((c) => {
@@ -318,6 +339,30 @@ export function GymScreen() {
   const ropes = useSetterRopes(slug);
   const navigate = useNavigate();
   const { view, wall: picked } = useSearch({ strict: false }) as { view?: string; wall?: string };
+  const [filter, setFilterRaw] = useState<MapFilter>(() => readMapFilter(slug));
+  const setFilter = (f: MapFilter) => {
+    writeMapFilter(slug, f);
+    setFilterRaw(f);
+  };
+  const [filtering, setFiltering] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [stripBy, setStripBy] = useState<{ by: 'colour' | 'tag'; picked: string[] } | null>(null);
+  const [stripping, setStripping] = useState(false);
+  const [stripFailed, setStripFailed] = useState(false);
+  const refresh = useRefreshSetter();
+  const dueWalls = due.data?.walls;
+  const ctx: MapContext = useMemo(() => {
+    const dueOf = new Map((dueWalls ?? []).map((w) => [w.id, w]));
+    return {
+      kindOf: (wallId) => kindOf(ropes.data, wallId),
+      ageToneOf: (wallId, ageDays) => {
+        const w = dueOf.get(wallId);
+        return w ? ageTone(ageDays, w.rotationWeeks, w.limitWeeks) : 'none';
+      },
+      now: Date.now(),
+    };
+  }, [dueWalls, ropes.data]);
+  const narrowed = useMemo(() => (floor.data ? narrowFloor(floor.data, filter, ctx) : undefined), [floor.data, filter, ctx]);
   const list = view === 'list';
   const title = list ? 'Gym' : 'Map';
   if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
@@ -332,10 +377,43 @@ export function GymScreen() {
     if (tap.kind === 'open') void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: g.slug, wall: tap.wallId } });
     else select(tap.wallId);
   };
-  const dueOf = new Map((due.data?.walls ?? []).map((w) => [w.id, w]));
-  const ageToneOf = (wallId: string, ageDays: number) => {
-    const w = dueOf.get(wallId);
-    return w ? ageTone(ageDays, w.rotationWeeks, w.limitWeeks) : 'none';
+  const ageToneOf = ctx.ageToneOf;
+  const filterOn = mapFilterCount(filter) > 0;
+  const shownClimbs = narrowed?.walls.reduce((n, w) => n + w.climbs.length, 0) ?? 0;
+  // What the filter sheet offers: every wall, and the setters and tags the gym's climbs use, plus anything picked.
+  const allClimbs = floor.data?.walls.flatMap((w) => w.climbs) ?? [];
+  const staffName = new Map(g.staff.map((p) => [p.id, p.name]));
+  const filterSetters = withPicked(allClimbs.flatMap((c) => c.setterIds ?? []), filter.setterIds)
+    .map((id) => ({ id, name: staffName.get(id) ?? 'Unknown' }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const filterTags = withPicked(allClimbs.flatMap((c) => c.tags ?? []), filter.tags);
+  const kinds = [...new Set((floor.data?.walls ?? []).map((w) => kindOf(ropes.data, w.id)))];
+  // Strip from the map covers the walls the filter names, or every wall when it names none.
+  const stripScope =
+    filter.wallIds.length === 0
+      ? 'every wall'
+      : filter.wallIds.length === 1
+        ? wallLabel(g.slug, g.walls.find((w) => w.id === filter.wallIds[0])?.name ?? '')
+        : `the ${filter.wallIds.length} walls in the filter`;
+  const inScope = (floor.data?.walls ?? []).filter((w) => filter.wallIds.length === 0 || filter.wallIds.includes(w.id)).flatMap((w) => w.climbs);
+  const colorById = new Map(g.colors.map((c) => [c.id, c]));
+  const stripColorIds = [...new Set(inScope.map((c) => c.colorId).filter((x): x is string => !!x))].sort((a, b) => (colorById.get(a)?.sort ?? 99) - (colorById.get(b)?.sort ?? 99));
+  const stripTags = [...new Set(inScope.flatMap((c) => c.tags ?? []))].sort();
+  const targets = stripBy && floor.data ? stripTargets(floor.data, filter.wallIds, stripBy.by, stripBy.picked) : { ids: [], walls: 0 };
+  const strip = async () => {
+    const n = targets.ids.length;
+    if (!window.confirm(`Strip ${n} climb${n === 1 ? '' : 's'} on ${targets.walls} wall${targets.walls === 1 ? '' : 's'}? They come off the climber map.`)) return;
+    setStripping(true);
+    setStripFailed(false);
+    try {
+      for (const ids of chunked(targets.ids, 100)) await call('POST', '/climbs/strip', { ids });
+      setStripBy(null);
+    } catch {
+      setStripFailed(true);
+    } finally {
+      setStripping(false);
+      await refresh();
+    }
   };
   return (
     <SetterShell gym={shell} title={title}>
@@ -344,18 +422,30 @@ export function GymScreen() {
       <div className={`flex flex-col ${list ? '' : selected ? 'h-[62dvh] min-h-[360px] lg:h-[68dvh]' : 'h-full'}`}>
         {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
         {/* Gym and Map are the sidebar's own items, so no Map/Walls switch here. */}
-        {g.runByVekt && (
-          <div className="flex items-center gap-3 border-b border-hair px-4 py-2 lg:px-8">
-            <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={`${primary} ml-auto`}>
-              Plan a day
-            </Link>
-          </div>
+        {!list && floor.data ? (
+          <MapBar filter={filter} count={shownClimbs} onFilter={() => setFiltering(true)}>
+            {g.runByVekt && (
+              <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={primary}>
+                Plan a day
+              </Link>
+            )}
+            {g.runByVekt && <MoreButton onClick={() => setMenuOpen(true)} />}
+          </MapBar>
+        ) : (
+          g.runByVekt && (
+            <div className="flex items-center gap-3 border-b border-hair px-4 py-2 lg:px-8">
+              <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={`${primary} ml-auto`}>
+                Plan a day
+              </Link>
+            </div>
+          )
         )}
         {!list && (
           <>
-            {floor.data && (
+            {narrowed && (
               <GymFloorMap
-                floor={floor.data}
+                floor={narrowed}
+                picked={coveredWalls(narrowed, filter)}
                 colors={new Map(g.colors.map((c) => [c.id, c]))}
                 label={(wallId, grade) => gradeLabel(grade, kindOf(ropes.data, wallId))}
                 nameOf={(name) => wallLabel(g.slug, name)}
@@ -383,7 +473,46 @@ export function GymScreen() {
           </>
         )}
       </div>
-      {selected && <WallCards key={selected} g={g} wallId={selected} kind={kindOf(ropes.data, selected)} onClear={() => select(null)} />}
+      {selected && <WallCards key={selected} g={g} wallId={selected} kind={kindOf(ropes.data, selected)} onClear={() => select(null)} filter={filter} ctx={ctx} />}
+      {filtering && (
+        <MapFilterSheet
+          filter={filter}
+          onChange={setFilter}
+          onClose={() => setFiltering(false)}
+          kinds={kinds}
+          walls={g.walls.map((w) => ({ id: w.id, name: wallLabel(g.slug, w.name) }))}
+          setters={filterSetters}
+          tags={filterTags}
+        />
+      )}
+      {menuOpen && (
+        <MapMenu
+          scope={stripScope}
+          onPick={(by) => {
+            setMenuOpen(false);
+            setStripFailed(false);
+            setStripBy({ by, picked: [] });
+          }}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
+      {stripBy && (
+        <MapStripSheet
+          by={stripBy.by}
+          scope={stripScope}
+          picked={stripBy.picked}
+          onToggle={(v) => setStripBy({ ...stripBy, picked: stripBy.picked.includes(v) ? stripBy.picked.filter((x) => x !== v) : [...stripBy.picked, v] })}
+          count={targets.ids.length}
+          walls={targets.walls}
+          busy={stripping}
+          failed={stripFailed}
+          onStrip={() => void strip()}
+          onClose={() => setStripBy(null)}
+          colorIds={stripColorIds}
+          colors={colorById}
+          tags={stripTags}
+        />
+      )}
       {editing && <SettingsSheet slug={g.slug} wall={editing} gymDefault={g.staleWeeks} onClose={() => setEditing(null)} />}
     </SetterShell>
   );

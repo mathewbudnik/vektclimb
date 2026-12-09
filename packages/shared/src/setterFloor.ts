@@ -21,7 +21,20 @@ export const SetterFloorSchema = z.object({
       setDate: z.number().nullable(),
       /** A set is planned for this wall. */
       pending: z.boolean(),
-      climbs: z.array(z.object({ id: z.string(), colorId: z.string().nullable(), grade: z.number().nullable(), pin: Pt.nullable() })),
+      climbs: z.array(
+        z.object({
+          id: z.string(),
+          colorId: z.string().nullable(),
+          grade: z.number().nullable(),
+          pin: Pt.nullable(),
+          // What the map filter narrows by. Optional so older payloads and test floors still read.
+          dateSet: z.number().nullable().optional(),
+          setterIds: z.array(z.string()).optional(),
+          tags: z.array(z.string()).optional(),
+          gem: z.boolean().optional(),
+          benchmark: z.boolean().optional(),
+        }),
+      ),
     }),
   ),
 });
