@@ -1,23 +1,21 @@
 // /setter/$gym: Plastic's Map page. The gym map fills the screen; the first tap on a wall picks it (its grade dots float
 // above it, and its climbs show as cards under the map, behind a Filter / Sort / Hide Completed bar); a second tap on the
-// same wall opens its page. With `?view=list` it is the Gym overview: today's setting day, then every wall with how long
-// its set has been up, oldest against its rotation first. Admins set each wall's rotation and stretch size from the row.
+// same wall opens its page. With `?view=list` it is the Gym overview: today's setting day, then the gym's stats and a card
+// per wall (overview/GymOverview), oldest against its rotation first. Admins set a wall's rotation and stretch size from its card.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { STATUS_NAMES, ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
-import { call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
+import { call, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { ClimbCard } from './ClimbCard';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
-import { dayOfMs } from './calendar';
-import { ageLabel, type AgeTone } from './due';
 import { Note, SetterShell, primary } from './SetterShell';
 import { ViewSwitch } from './fields';
 import { Sheet } from './Sheet';
-import { AgeChip } from './age/AgeChip';
+import { GymOverview } from './overview/GymOverview';
 import { FixListLink } from './publishing/FixListLink';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
 import { SORTS, leftToRight, type Sort } from './zone/zoneList';
@@ -83,8 +81,6 @@ function Adopt({ slug, name }: { slug: string; name: string }) {
 }
 
 type DueWall = SetterDue['walls'][number];
-
-const TONE: Record<AgeTone, string> = { strong: 'font-semibold text-fg', muted: 'text-fg-muted' };
 
 const field = 'min-h-11 w-full rounded-lg border border-hair bg-bg px-3 text-[15px] tabular-nums';
 
@@ -166,36 +162,6 @@ function TasksLine({ slug }: { slug: string }) {
       <span className="font-semibold">{open} open {open === 1 ? 'task' : 'tasks'}</span>
       <span aria-hidden="true" className="text-fg-muted">›</span>
     </Link>
-  );
-}
-
-function DueRow({ slug, w, admin, onEdit }: { slug: string; w: DueWall; admin: boolean; onEdit: () => void }) {
-  const label = ageLabel(w);
-  return (
-    <li className="flex items-center border-b border-hair pr-4 lg:pr-8">
-      <div className="flex min-w-0 flex-1 flex-col py-2 pl-4 lg:pl-8">
-        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: w.id }} className="flex min-h-11 min-w-0 items-center gap-3">
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[15px] font-semibold">{wallLabel(slug, w.name)}</span>
-            <span className="text-[13px] text-fg-muted">
-              {w.setDate != null && `Set ${day(w.setDate)} · `}{w.climbs} {w.climbs === 1 ? 'climb' : 'climbs'}
-            </span>
-          </span>
-          <span className={`shrink-0 text-right text-[15px] ${TONE[label.tone]}`}>{label.text}</span>
-          <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="due" />
-        </Link>
-        {w.pendingDate != null && (
-          <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(w.pendingDate) }} className="inline-flex min-h-11 items-center self-start" aria-label={`Board for ${day(w.pendingDate)}`}>
-            <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Planned {day(w.pendingDate)}</span>
-          </Link>
-        )}
-      </div>
-      {admin && (
-        <button type="button" className="ml-2 min-h-11 shrink-0 rounded-full px-3 text-[13px] font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${wallLabel(slug, w.name)} settings`}>
-          Edit
-        </button>
-      )}
-    </li>
   );
 }
 
@@ -417,11 +383,7 @@ export function GymScreen() {
             {due.data?.day && <FixListLink slug={g.slug} date={due.data.day.date} />}
             {due.data && <TasksLine slug={g.slug} />}
             {due.data && (
-              <ul className="mt-2">
-                {due.data.walls.map((w) => (
-                  <DueRow key={w.id} slug={g.slug} w={w} admin={g.role === 'admin'} onEdit={() => setEditing(w)} />
-                ))}
-              </ul>
+              <GymOverview slug={g.slug} walls={due.data.walls} floor={floor.data} floorFailed={floor.isError} colors={g.colors} kindOf={(id) => kindOf(ropes.data, id)} onEdit={g.role === 'admin' ? setEditing : undefined} />
             )}
           </>
         )}
