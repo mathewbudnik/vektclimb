@@ -44,6 +44,7 @@ vektclimb.com runs `main` at `290284fd` (worker version `53cc73a6`), deployed 20
 | Work | Branch | State |
 |---|---|---|
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
+| Zone page polish (rebuild map PR 6): progress bar, grade and status filters | `claude/setter-zone-polish-a5071a` | Parts 1–2 committed, not pushed. The Solo/Collab setter picker and the Location/Tags prompts wait for setter-gym-tags to land, since both touch `ClimbRows.tsx`. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
 
 ## Next

@@ -36,7 +36,7 @@ import { SettersView } from './zone/SettersTab';
 import { TagsView } from './zone/TagsTab';
 import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
-import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
+import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
 
@@ -245,10 +245,12 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
   };
   const usedColors = [...new Set(climbs.map((c) => c.colorId).filter((x): x is string => !!x))];
   const usedTags = [...new Set(climbs.flatMap((c) => c.tags))].sort();
-  const usedGrades = [...new Set(climbs.map((c) => c.grade).filter((x): x is number => x !== null))].sort((a, b) => a - b).map((v) => ({ value: v, label: gradeLabel(v, wallKind) }));
-  const usedStatuses = [...new Set(climbs.map((c) => c.status))].sort((a, b) => a - b).map((v) => ({ value: v, label: STATUS_NAMES[v] ?? `Status ${v}` }));
+  // Each filter group offers what this set uses plus anything already picked (a status just changed, or a pick carried
+  // over from another wall), so a picked chip never vanishes while it still filters. Strip lists only what's on the set.
+  const usedGrades = withPicked(climbs.map((c) => c.grade).filter((x): x is number => x !== null), filter.grades).map((v) => ({ value: v, label: gradeLabel(v, wallKind) }));
+  const usedStatuses = withPicked(climbs.map((c) => c.status), filter.statuses).map((v) => ({ value: v, label: STATUS_NAMES[v] ?? `Status ${v}` }));
   const progress = setProgress(climbs);
-  const usedSetters = [...new Set(climbs.flatMap((c) => c.setterIds))].map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
+  const usedSetters = withPicked(climbs.flatMap((c) => c.setterIds), filter.setterIds).map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
   const climbTitle = (c: SetterClimb) => `${colors.get(c.colorId ?? '')?.name ?? 'No colour'} ${gradeLabel(c.grade, wallKind)}`;
   const menuFor = cardMenu ? climbs.find((c) => c.id === cardMenu) : undefined;
 
@@ -429,7 +431,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           }}
         />
       )}
-      {filtering && <FilterSheet filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} grades={usedGrades} statuses={usedStatuses} colorIds={usedColors} colors={colors} setters={usedSetters} tags={usedTags} />}
+      {filtering && <FilterSheet filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} grades={usedGrades} statuses={usedStatuses} colorIds={[...new Set([...usedColors, ...filter.colorIds])]} colors={colors} setters={usedSetters} tags={withPicked(usedTags, filter.tags)} />}
       {stripBy && (
         <StripSheet
           by={stripBy.by}

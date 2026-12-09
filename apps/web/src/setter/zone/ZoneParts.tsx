@@ -161,7 +161,7 @@ const NumberChips = ({ choices, on, toggle }: { choices: Choice[]; on: number[];
     </button>
   ));
 
-/** Plastic's filter: grade, status, colour, setter, then tag, each listing only what this set uses. */
+/** Plastic's filter order (grade, colour, setter, status), then VEKT's tag. Each lists what this set uses, plus anything already picked. */
 export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; onClose: () => void; grades: Choice[]; statuses: Choice[]; colorIds: string[]; colors: Map<string, SetterColor>; setters: { id: string; name: string }[]; tags: string[] }) {
   const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const f = p.filter;
@@ -186,11 +186,6 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
           <NumberChips choices={p.grades} on={f.grades} toggle={(g) => p.onChange({ ...f, grades: flip(f.grades, g) })} />
         </Group>
       )}
-      {p.statuses.length > 0 && (
-        <Group label="Status">
-          <NumberChips choices={p.statuses} on={f.statuses} toggle={(s) => p.onChange({ ...f, statuses: flip(f.statuses, s) })} />
-        </Group>
-      )}
       {p.colorIds.length > 0 && (
         <Group label="Colour">
           <ColourChips ids={p.colorIds} colors={p.colors} on={f.colorIds} toggle={(id) => p.onChange({ ...f, colorIds: flip(f.colorIds, id) })} />
@@ -203,6 +198,11 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
               {s.name}
             </button>
           ))}
+        </Group>
+      )}
+      {p.statuses.length > 0 && (
+        <Group label="Status">
+          <NumberChips choices={p.statuses} on={f.statuses} toggle={(s) => p.onChange({ ...f, statuses: flip(f.statuses, s) })} />
         </Group>
       )}
       {p.tags.length > 0 && (
