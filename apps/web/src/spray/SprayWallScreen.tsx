@@ -2,12 +2,13 @@
 // Game-free. `SprayWallView` is router-free (tests render it).
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayWallPage } from '@vekt/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { BackButton } from '../gympage/GymPageLoading';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
+import { PhotoViewer } from './PhotoViewer';
 import { angleLine } from './copy';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -37,16 +38,19 @@ function Photo({ page }: { page: SprayWallPage }) {
   const { wall, gym } = page;
   const photo = wall.photo;
   const { url, failed, retry } = usePhotoUrl(photo?.id ?? null);
+  const [zoomed, setZoomed] = useState(false);
   if (!photo) return page.canEdit ? <p className="px-4 py-6 text-[15px] text-fg-muted">No photo yet.</p> : null;
   if (url)
     return (
-      <img
-        data-spray-photo
-        src={url}
-        width={photo.width}
-        height={photo.height}
+      <PhotoViewer
+        photo={photo}
+        url={url}
         alt={`Photo of ${wall.name}, the ${wall.angleDeg}° spray wall at ${gym.name}`}
-        className="h-auto max-h-[70dvh] w-full bg-tile object-contain"
+        mode="view"
+        touch={zoomed ? 'none' : 'pan-y'}
+        onSettle={(v) => setZoomed(v.zoomed)}
+        className="w-full bg-tile"
+        style={{ aspectRatio: `${photo.width} / ${photo.height}`, maxHeight: '70dvh' }}
       />
     );
   if (failed)
@@ -73,7 +77,7 @@ function Loaded({ page, go }: { page: SprayWallPage; go: (href: string) => void 
       </p>
       <Photo page={page} />
       {!page.canEdit && <p className="px-4 pt-3 text-[13px] text-fg-muted">Problems for this wall aren't in the app yet.</p>}
-      {page.canEdit && <StaffPhotoPanel page={page} onRetired={() => go('/')} />}
+      {page.canEdit && <StaffPhotoPanel page={page} go={go} onRetired={() => go('/')} />}
     </article>
   );
 }

@@ -37,6 +37,7 @@ const ListsScreen = lazyRouteComponent(() => import('./lists/ListsScreen'), 'Lis
 const ListPage = lazyRouteComponent(() => import('./lists/ListPage'), 'ListPage');
 const GymPageScreen = lazyRouteComponent(() => import('./gympage/GymPage'), 'GymPageScreen');
 const SprayWallScreen = lazyRouteComponent(() => import('./spray/SprayWallScreen'), 'SprayWallScreen');
+const HoldEditorScreen = lazyRouteComponent(() => import('./spray/HoldEditor'), 'HoldEditorScreen');
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
@@ -230,6 +231,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: ListPage, pendingComponent: ListLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/gym/$slug', component: GymPageScreen, pendingComponent: GymPageLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId', component: SprayWallScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/holds', component: HoldEditorScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),

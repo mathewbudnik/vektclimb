@@ -52,6 +52,17 @@ describe('StaffPhotoPanel body', () => {
     expect(text(body({ page: p }))).toContain('It replaces the current photo.');
     expect(text(body({ page: p }))).toContain('Publish this photo');
   });
+  it('links to the hold editor only when the wall has a published photo', () => {
+    expect(body()).not.toContain('data-mark-holds');
+    const published = page({ wall: { ...page().wall, status: 'published', photo: { ...photo('c1'), version: 1 } } });
+    const h = body({ page: published });
+    const a = h.match(/<a[^>]*data-mark-holds[^>]*>/)?.[0] ?? '';
+    expect(a).toContain('href="/spray/w1/holds"');
+    expect(a).toContain('min-h-11');
+    expect(a).toContain('focus-visible:outline-offset-[-2px]');
+    expect(text(h)).toContain('Mark holds');
+    expect(body({ page: page({ draftPhoto: photo('d1') }) })).not.toContain('data-mark-holds');
+  });
   it('shows progress and every error line', () => {
     expect(body({ stage: 'preparing' })).toContain('role="status"');
     expect(text(body({ stage: 'preparing' }))).toContain('Preparing the photo');

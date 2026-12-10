@@ -1,12 +1,13 @@
 // The spray wall calls (/api/gyms/:slug/spray-walls, /api/spray/...). Online only. A 404 on a read is data ("not available");
 // a failed write throws ApiError(status, code) so the screens can word it (see copy.ts).
-import type { SprayPhoto, SprayWall, SprayWallList, SprayWallPage } from '@vekt/shared';
+import type { SprayHold, SprayHoldSet, SprayPhoto, SprayWall, SprayWallList, SprayWallPage } from '@vekt/shared';
 import { ApiError } from '../session';
 
 export { signedOut } from '../climber/api';
 
 export const sprayListKey = (slug: string) => ['spray', 'list', slug] as const;
 export const sprayWallKey = (id: string) => ['spray', 'wall', id] as const;
+export const sprayHoldsKey = (photoId: string) => ['spray', 'holds', photoId] as const;
 export const SPRAY_KEY = ['spray'] as const;
 
 const codeOf = (json: unknown): string => (typeof (json as { error?: unknown } | null)?.error === 'string' ? (json as { error: string }).error : 'failed');
@@ -99,4 +100,32 @@ export async function fetchSprayPhotoBlob(photoId: string): Promise<Blob> {
   const res = await fetch(`/api/spray/photos/${encodeURIComponent(photoId)}`, { credentials: 'same-origin' });
   if (!res.ok) return fail(res);
   return res.blob();
+}
+
+/** A refused hold save: the code plus what the worker says about it (which hold and why, or the version someone else saved). */
+export type HoldSaveError = ApiError & { index?: number; reason?: string; version?: number };
+
+/** null for "not available" (404): a draft photo, a retired wall and an unknown id all answer the same. */
+export async function fetchHolds(photoId: string): Promise<SprayHoldSet | null> {
+  const res = await fetch(`/api/spray/photos/${encodeURIComponent(photoId)}/holds`, { credentials: 'same-origin' });
+  if (res.status === 404) return null;
+  if (!res.ok) return fail(res);
+  const { SprayHoldSetSchema } = await import('@vekt/shared');
+  return SprayHoldSetSchema.parse(await res.json());
+}
+
+/** The whole set replaces the photo's holds. `baseVersion` is the version it was opened at (or the one someone else saved, to save over it). */
+export async function saveHolds(photoId: string, body: { baseVersion: number; holds: SprayHold[] }): Promise<SprayHoldSet> {
+  const res = await fetch(`/api/spray/photos/${encodeURIComponent(photoId)}/holds`, json('PUT', body));
+  if (!res.ok) {
+    const j: unknown = await res.json().catch(() => ({}));
+    const o = (typeof j === 'object' && j !== null ? j : {}) as Record<string, unknown>;
+    const err: HoldSaveError = new ApiError(res.status, codeOf(j));
+    if (typeof o.index === 'number') err.index = o.index;
+    if (typeof o.reason === 'string') err.reason = o.reason;
+    if (typeof o.version === 'number') err.version = o.version;
+    throw err;
+  }
+  const { SprayHoldSetSchema } = await import('@vekt/shared');
+  return SprayHoldSetSchema.parse(await res.json());
 }

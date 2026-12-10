@@ -63,10 +63,12 @@ type BodyProps = {
   onCancelRetire: () => void;
   onRetire: () => void;
   onEdit: () => void;
+  /** Opens the hold editor through the router; without it the link is a plain one. */
+  go?: (href: string) => void;
 };
 
 /** The panel's markup, with its state passed in so it can be rendered (and checked) as it is. */
-export function PanelBody({ page, stage, error, confirmRetire, draftUrl, onPick, onPublish, onAskRetire, onCancelRetire, onRetire, onEdit }: BodyProps) {
+export function PanelBody({ page, stage, error, confirmRetire, draftUrl, onPick, onPublish, onAskRetire, onCancelRetire, onRetire, onEdit, go }: BodyProps) {
   const busy = stage !== 'idle';
   const { wall, gym, draftPhoto } = page;
   const line = STAGE_LINE[stage];
@@ -93,6 +95,20 @@ export function PanelBody({ page, stage, error, confirmRetire, draftUrl, onPick,
       )}
       {error && <p role="alert" className="text-[15px]">{error}</p>}
       <div className="flex flex-col items-start">
+        {wall.photo && (
+          <a
+            href={`/spray/${encodeURIComponent(wall.id)}/holds`}
+            data-mark-holds
+            onClick={(e) => {
+              if (!go || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              go(`/spray/${encodeURIComponent(wall.id)}/holds`);
+            }}
+            className={`${TEXT_BUTTON} -ml-2`}
+          >
+            Mark holds
+          </a>
+        )}
         <button type="button" onClick={onEdit} className={`${TEXT_BUTTON} -ml-2`}>Edit name or angle</button>
         {confirmRetire ? (
           <div role="group" aria-label="Retire this wall" className="flex flex-col gap-1 pt-1">
@@ -111,7 +127,7 @@ export function PanelBody({ page, stage, error, confirmRetire, draftUrl, onPick,
 }
 
 /** `onRetired` runs once the wall is retired (the screen leaves it). */
-export function StaffPhotoPanel({ page, onRetired }: { page: SprayWallPage; onRetired: () => void }) {
+export function StaffPhotoPanel({ page, go, onRetired }: { page: SprayWallPage; go?: (href: string) => void; onRetired: () => void }) {
   const actions = useSprayActions();
   const draftUrl = usePhotoUrl(page.draftPhoto?.id ?? null);
   const [stage, setStage] = useState<Stage>('idle');
@@ -156,6 +172,7 @@ export function StaffPhotoPanel({ page, onRetired }: { page: SprayWallPage; onRe
         void actions.retired();
       })}
       onEdit={() => setEditing(true)}
+      go={go}
     />
   );
   return (

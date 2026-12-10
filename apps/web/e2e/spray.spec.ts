@@ -52,7 +52,7 @@ async function testJpeg(page: Page): Promise<Buffer> {
     });
     return c.toDataURL('image/jpeg', 0.9);
   });
-  return Buffer.from(dataUrl.split(',')[1], 'base64');
+  return Buffer.from(dataUrl.split(',')[1]!, 'base64');
 }
 
 test('climber: the gym sheet lists two walls steepest first, a wall opens its photo, no staff panel', async ({ page }) => {

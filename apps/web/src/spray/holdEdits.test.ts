@@ -1,0 +1,251 @@
+import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
+import { describe, expect, it } from 'vitest';
+import { UNDO_DEPTH, changeCount, edit, initEdit, isDirty, targetAt, type EditAction, type EditState } from './holdEdits';
+
+const photo: PhotoSize = { width: 2048, height: 1536 };
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const set = (holds: SprayHold[] = [], version = 0) => ({ photoId: 'p', width: photo.width, height: photo.height, version, editable: true, holds });
+const run = (s: EditState, ...as: EditAction[]) => as.reduce((acc, a) => edit(acc, a, photo), s);
+const place = (n: number, at: Pt = [0.5, 0.5]): EditAction => ({ type: 'place', at, id: id(n) });
+const square = (n: number, cx: number, cy: number, half = 0.02): SprayHold => ({
+  id: id(n),
+  points: [[cx - half, cy - half], [cx + half, cy - half], [cx + half, cy + half], [cx - half, cy + half]],
+});
+
+describe('place, undo, redo', () => {
+  it('place makes one selected, dirty hold; undo removes it; redo brings it back', () => {
+    const s0 = initEdit(set());
+    const s1 = run(s0, place(1));
+    expect(s1.holds).toHaveLength(1);
+    expect(s1.holds[0]!.id).toBe(id(1));
+    expect(s1.holds[0]!.points).toHaveLength(8);
+    expect(s1.selected).toBe(id(1));
+    expect(isDirty(s1)).toBe(true);
+    expect(changeCount(s1)).toBe(1);
+    const s2 = run(s1, { type: 'undo' });
+    expect(s2.holds).toHaveLength(0);
+    expect(isDirty(s2)).toBe(false);
+    expect(s2.selected).toBeNull();
+    const s3 = run(s2, { type: 'redo' });
+    expect(s3.holds).toEqual(s1.holds);
+    expect(isDirty(s3)).toBe(true);
+  });
+  it('undo and redo with nothing to do return the same state object', () => {
+    const s = initEdit(set());
+    expect(edit(s, { type: 'undo' }, photo)).toBe(s);
+    expect(edit(s, { type: 'redo' }, photo)).toBe(s);
+  });
+  it('a new edit after undo drops the redo stack', () => {
+    const s = run(initEdit(set()), place(1), { type: 'undo' }, place(2));
+    expect(s.future).toHaveLength(0);
+  });
+  it('101 placements keep 100 undo steps', () => {
+    let s = initEdit(set());
+    for (let i = 0; i < 101; i++) s = run(s, place(i + 1, [0.02 + (i % 25) * 0.038, 0.05 + Math.floor(i / 25) * 0.2]));
+    expect(s.holds).toHaveLength(101);
+    expect(s.past).toHaveLength(UNDO_DEPTH);
+    expect(UNDO_DEPTH).toBe(100);
+  });
+  it('refuses a hold with an id already in the set', () => {
+    const s = run(initEdit(set()), place(1));
+    expect(edit(s, place(1, [0.2, 0.2]), photo)).toBe(s);
+  });
+});
+
+describe('the ring', () => {
+  it('near a corner is clamped into 0..1 and still a valid hold', () => {
+    for (const at of [[0, 0], [1, 1], [0, 1], [1, 0], [0.001, 0.5]] as Pt[]) {
+      const s = run(initEdit(set()), place(1, at));
+      expect(s.holds).toHaveLength(1);
+      for (const [x, y] of s.holds[0]!.points) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x).toBeLessThanOrEqual(1);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+  it('is round in pixels on a 2048x320 photo', () => {
+    const wide: PhotoSize = { width: 2048, height: 320 };
+    const s = edit(initEdit({ ...set(), width: 2048, height: 320 }), place(1), wide);
+    const px = s.holds[0]!.points.map((p) => toPx(p, wide));
+    const cx = px.reduce((a, p) => a + p[0], 0) / px.length;
+    const cy = px.reduce((a, p) => a + p[1], 0) / px.length;
+    const radii = px.map((p) => Math.hypot(p[0] - cx, p[1] - cy));
+    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.5);
+  });
+  it('the next hold is sized like the last one resized', () => {
+    const s1 = run(initEdit(set()), place(1), { type: 'scale', factor: 1.2 }, { type: 'scale', factor: 1.2 });
+    expect(s1.lastRadiusPx).toBeGreaterThan(initEdit(set()).lastRadiusPx * 1.3);
+    const s2 = run(s1, place(2, [0.2, 0.2]));
+    const area1 = polygonAreaPx(s2.holds[0]!.points, photo);
+    const area2 = polygonAreaPx(s2.holds[1]!.points, photo);
+    expect(Math.abs(area1 - area2) / area1).toBeLessThan(0.05);
+  });
+  it('the first hold uses 2% of the short side', () => {
+    expect(initEdit(set()).lastRadiusPx).toBeCloseTo(0.02 * 1536, 9);
+  });
+});
+
+describe('points', () => {
+  const start = () => run(initEdit(set([square(1, 0.5, 0.5)])), { type: 'select', id: id(1) });
+  it('movePoint is one undo step and keeps the shape', () => {
+    const s = run(start(), { type: 'movePoint', id: id(1), index: 2, to: [0.55, 0.56] });
+    expect(s.holds[0]!.points[2]).toEqual([0.55, 0.56]);
+    expect(s.past).toHaveLength(1);
+  });
+  it('a drag that would cross is refused: same state object, no undo step', () => {
+    const s = start();
+    const bad = edit(s, { type: 'movePoint', id: id(1), index: 2, to: [0.52, 0.47] }, photo);
+    expect(bad).toBe(s);
+    expect(bad.past).toHaveLength(0);
+  });
+  it('movePoint rounds to 4 decimals and clamps into 0..1', () => {
+    const s = run(initEdit(set([square(1, 0.97, 0.5)])), { type: 'movePoint', id: id(1), index: 1, to: [1.4, 0.480012345] });
+    expect(s.holds[0]!.points[1]).toEqual([1, 0.48]);
+  });
+  it('addPoint puts a point at the middle of the edge and selects it', () => {
+    const s = run(start(), { type: 'addPoint', id: id(1), afterIndex: 0 });
+    expect(s.holds[0]!.points).toHaveLength(5);
+    expect(s.holds[0]!.points[1]).toEqual([0.5, 0.48]);
+    expect(s.point).toBe(1);
+  });
+  it('addPoint stops at 24 points', () => {
+    let s = start();
+    for (let i = 0; i < 30; i++) s = run(s, { type: 'addPoint', id: id(1), afterIndex: 0 });
+    expect(s.holds[0]!.points.length).toBeLessThanOrEqual(24);
+  });
+  it('removePoint needs a selected point and never goes below 3', () => {
+    let s = start();
+    expect(edit(s, { type: 'removePoint' }, photo)).toBe(s);
+    s = run(s, { type: 'selectPoint', index: 1 }, { type: 'removePoint' });
+    expect(s.holds[0]!.points).toHaveLength(3);
+    expect(s.point).toBeNull();
+    const again = run(s, { type: 'selectPoint', index: 0 });
+    expect(edit(again, { type: 'removePoint' }, photo)).toBe(again);
+  });
+  it('selecting is not an undo step', () => {
+    const s = run(initEdit(set([square(1, 0.5, 0.5)])), { type: 'select', id: id(1) }, { type: 'selectPoint', index: 2 });
+    expect(s.past).toHaveLength(0);
+    expect(isDirty(s)).toBe(false);
+    expect(s.point).toBe(2);
+  });
+  it('selecting another hold clears the selected point', () => {
+    const s = run(initEdit(set([square(1, 0.3, 0.5), square(2, 0.7, 0.5)])), { type: 'select', id: id(1) }, { type: 'selectPoint', index: 2 }, { type: 'select', id: id(2) });
+    expect(s.selected).toBe(id(2));
+    expect(s.point).toBeNull();
+  });
+});
+
+describe('move, scale, delete', () => {
+  it('moveHold shifts every point and is one undo step', () => {
+    const s = run(initEdit(set([square(1, 0.5, 0.5)])), { type: 'moveHold', id: id(1), dx: 0.1, dy: -0.05 });
+    expect(s.holds[0]!.points[0]).toEqual([0.58, 0.43]);
+    expect(s.past).toHaveLength(1);
+  });
+  it('moveHold that moves nothing is refused', () => {
+    const s = initEdit(set([square(1, 0.5, 0.5)]));
+    expect(edit(s, { type: 'moveHold', id: id(1), dx: 0, dy: 0 }, photo)).toBe(s);
+  });
+  it('Bigger stops at 10% of the photo', () => {
+    let s = run(initEdit(set()), place(1));
+    for (let i = 0; i < 80; i++) s = run(s, { type: 'scale', factor: 1.2 });
+    const area = polygonAreaPx(s.holds[0]!.points, photo);
+    expect(area).toBeLessThanOrEqual(0.1 * photo.width * photo.height);
+    expect(area).toBeGreaterThan(0.02 * photo.width * photo.height);
+    expect(edit(s, { type: 'scale', factor: 1.2 }, photo)).toBe(s);
+  });
+  it('Smaller stops at the minimum area', () => {
+    let s = run(initEdit(set()), place(1));
+    for (let i = 0; i < 80; i++) s = run(s, { type: 'scale', factor: 1 / 1.2 });
+    const area = polygonAreaPx(s.holds[0]!.points, photo);
+    expect(area).toBeGreaterThanOrEqual(SPRAY_HOLD_MIN_AREA_PX);
+    expect(edit(s, { type: 'scale', factor: 1 / 1.2 }, photo)).toBe(s);
+  });
+  it('scale without a selected hold is refused', () => {
+    const s = initEdit(set([square(1, 0.5, 0.5)]));
+    expect(edit(s, { type: 'scale', factor: 1.2 }, photo)).toBe(s);
+  });
+  it('delete then undo restores the same id', () => {
+    const s0 = initEdit(set([square(1, 0.3, 0.5), square(2, 0.7, 0.5)]));
+    const s1 = run(s0, { type: 'select', id: id(2) }, { type: 'delete' });
+    expect(s1.holds.map((h) => h.id)).toEqual([id(1)]);
+    expect(s1.selected).toBeNull();
+    expect(changeCount(s1)).toBe(1);
+    const s2 = run(s1, { type: 'undo' });
+    expect(s2.holds.map((h) => h.id)).toEqual([id(1), id(2)]);
+    expect(isDirty(s2)).toBe(false);
+  });
+  it('delete with nothing selected is refused', () => {
+    const s = initEdit(set([square(1, 0.5, 0.5)]));
+    expect(edit(s, { type: 'delete' }, photo)).toBe(s);
+  });
+});
+
+describe('saved, load, restore', () => {
+  it('markSaved clears dirty but keeps the stacks; undo after it is dirty again', () => {
+    const s1 = run(initEdit(set([], 4)), place(1));
+    const saved = run(s1, { type: 'markSaved', version: 5 });
+    expect(isDirty(saved)).toBe(false);
+    expect(saved.version).toBe(5);
+    expect(saved.past).toHaveLength(1);
+    expect(changeCount(saved)).toBe(0);
+    const undone = run(saved, { type: 'undo' });
+    expect(isDirty(undone)).toBe(true);
+    expect(changeCount(undone)).toBe(1);
+  });
+  it('load starts again from their set, with no undo history', () => {
+    const s = run(initEdit(set()), place(1));
+    const loaded = run(s, { type: 'load', set: set([square(9, 0.4, 0.4)], 7) });
+    expect(loaded.holds.map((h) => h.id)).toEqual([id(9)]);
+    expect(loaded.version).toBe(7);
+    expect(loaded.past).toHaveLength(0);
+    expect(isDirty(loaded)).toBe(false);
+  });
+  it('restore swaps in the backup as one undo step and is dirty', () => {
+    const s = run(initEdit(set([square(1, 0.5, 0.5)])), { type: 'restore', holds: [square(1, 0.5, 0.5), square(2, 0.2, 0.2)] });
+    expect(s.holds).toHaveLength(2);
+    expect(isDirty(s)).toBe(true);
+    expect(run(s, { type: 'undo' }).holds).toHaveLength(1);
+  });
+  it('changeCount counts added, changed and removed holds against the saved set', () => {
+    const s0 = initEdit(set([square(1, 0.2, 0.2), square(2, 0.5, 0.5), square(3, 0.8, 0.8)]));
+    const s = run(s0, place(4, [0.5, 0.2]), { type: 'moveHold', id: id(1), dx: 0.05, dy: 0 }, { type: 'select', id: id(3) }, { type: 'delete' });
+    expect(changeCount(s)).toBe(3);
+  });
+});
+
+describe('targetAt', () => {
+  const holds = [square(1, 0.5, 0.5, 0.05)];
+  const k = 0.5; // 22 screen px = 44 photo px
+  const px = (p: Pt): Pt => [p[0] / photo.width, p[1] / photo.height];
+  it('on empty photo is empty', () => {
+    expect(targetAt(holds, null, [0.1, 0.1], k, photo)).toEqual({ kind: 'empty' });
+  });
+  it('on a hold body is that hold, with whether it is selected', () => {
+    expect(targetAt(holds, null, [0.5, 0.5], k, photo)).toEqual({ kind: 'hold', id: id(1), selected: false });
+    expect(targetAt(holds, id(1), [0.5, 0.5], k, photo)).toEqual({ kind: 'hold', id: id(1), selected: true });
+  });
+  it('a selected hold hands out its point handles first, within 22 screen px', () => {
+    const corner = toPx(holds[0]!.points[1]!, photo);
+    const near = px([corner[0] + 30, corner[1]]);
+    expect(targetAt(holds, id(1), near, k, photo)).toEqual({ kind: 'point', id: id(1), index: 1 });
+    const far = px([corner[0] + 60, corner[1] - 60]);
+    expect(targetAt(holds, id(1), far, k, photo).kind).not.toBe('point');
+  });
+  it('no handles for an unselected hold', () => {
+    const corner = toPx(holds[0]!.points[1]!, photo);
+    expect(targetAt(holds, null, px([corner[0] + 5, corner[1] - 5]), k, photo)).toMatchObject({ kind: 'hold' });
+  });
+  it('the middle of an edge hands out a mid handle', () => {
+    const a = toPx(holds[0]!.points[0]!, photo);
+    const b = toPx(holds[0]!.points[1]!, photo);
+    expect(targetAt(holds, id(1), px([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), k, photo)).toEqual({ kind: 'mid', id: id(1), index: 0 });
+  });
+  it('the tolerance is in screen pixels: zoomed in it is smaller on the photo', () => {
+    const corner = toPx(holds[0]!.points[1]!, photo);
+    const p = px([corner[0] + 30, corner[1]]);
+    expect(targetAt(holds, id(1), p, 0.5, photo).kind).toBe('point');
+    expect(targetAt(holds, id(1), p, 3, photo).kind).not.toBe('point');
+  });
+});

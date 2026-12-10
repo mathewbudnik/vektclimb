@@ -94,9 +94,23 @@ describe('SprayWallView', () => {
     expect(img).toContain('src="blob:abc"');
     expect(img).toContain('width="2048"');
     expect(img).toContain('height="1536"');
-    expect(img).toContain('alt="Photo of 40° wall, the 40° spray wall at Momentum Silver Street"');
+    const viewer = h.match(/<div[^>]*role="application"[^>]*>/)?.[0] ?? '';
+    expect(viewer).toContain('aria-label="Photo of 40° wall, the 40° spray wall at Momentum Silver Street"');
+    expect(viewer).toContain('touch-pan-y');
+    expect(viewer).not.toContain('touch-none');
+    expect(viewer).toContain('aspect-ratio:2048 / 1536');
+    for (const name of ['Zoom in', 'Zoom out', 'Fit']) expect(h).toContain(`aria-label="${name}"`);
     expect(t).toContain("Problems for this wall aren't in the app yet.");
     expect(h).not.toContain('For staff');
+  });
+  it('the zoom buttons are 44 px with inset focus rings', () => {
+    const buttons = html().match(/<button[^>]*aria-label="(?:Zoom in|Zoom out|Fit)"[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(3);
+    for (const b of buttons) {
+      expect(b).toContain('min-h-11');
+      expect(b).toContain('min-w-11');
+      expect(b).toContain('focus-visible:outline-offset-[-2px]');
+    }
   });
   it('shows a loading box with the photo ratio, then a failure with Try again', () => {
     photoUrl = { url: null, failed: false, retry: noop };
