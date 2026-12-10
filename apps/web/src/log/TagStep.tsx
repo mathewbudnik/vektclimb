@@ -86,7 +86,6 @@ function useClimbsToTag(run: TickRun, accepted: LogAccepted[] | null, userId: st
   return { order, target, server, own };
 }
 
-/** `accepted` null: the send is queued offline. Needs a signed-in player, whose tags these are. */
 /** The scout step's XP line; with the game off there is no XP to show. */
 export function ScoutResultLine({ paid, gameOn }: { paid: number; gameOn: boolean }) {
   if (!gameOn) return null;
@@ -97,6 +96,7 @@ export function ScoutResultLine({ paid, gameOn }: { paid: number; gameOn: boolea
   );
 }
 
+/** `accepted` null: the send is queued offline. Needs a signed-in player, whose tags these are. */
 export function TagStep({ run, accepted, userId, onDone }: { run: TickRun; accepted: LogAccepted[] | null; userId: string; onDone: () => void }) {
   const gameOn = useGameOn();
   const { order, target, server, own } = useClimbsToTag(run, accepted, userId);
