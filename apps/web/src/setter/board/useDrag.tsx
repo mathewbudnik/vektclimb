@@ -40,7 +40,7 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
   useEffect(() => () => stop.current(), []);
   const swallowClick = () => {
     justDragged.current = true;
-    setTimeout(() => (justDragged.current = false), 80);
+    setTimeout(() => (justDragged.current = false), 400); // a slow machine can deliver the click late; a new press clears it sooner
   };
 
   const bind = (src: DragSource): DragHandlers => ({
@@ -55,6 +55,7 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
     },
     onPointerDown: (e) => {
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      justDragged.current = false;
       stop.current();
       const el = e.currentTarget;
       const { pointerId, pointerType, clientX: x0, clientY: y0 } = e;
