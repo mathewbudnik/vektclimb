@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultWeeks, expectedOf, labelLift, targetsFor, targetsOf } from './targets';
+import type { SetterDay } from '@vekt/shared';
+import { defaultWeeks, expectedOf, labelLift, spreadOf, standingOf, targetsFor, targetsOf } from './targets';
 
 describe('targetsOf', () => {
   it('keeps positive weights, clamped to 99', () => {
@@ -53,5 +54,22 @@ describe('defaultWeeks', () => {
   });
   it('refuses anything else', () => {
     for (const bad of ['', '0', '521', '2.5', 'six', '-3']) expect(defaultWeeks(bad)).toBeNull();
+  });
+});
+
+describe('standingOf', () => {
+  const live = (...grades: (number | null)[]) => grades.map((grade, i) => ({ id: `c${i}`, colorId: null, grade }));
+  const day = { walls: [{ id: 'a', live: live(3, 3, 4, null) }, { id: 'b', live: live(5) }, { id: 'rope', live: live(6, 7) }] } as unknown as Pick<SetterDay, 'walls'>;
+  it('counts the boulder walls’ live climbs by grade and skips no-grade climbs', () => {
+    expect(standingOf(day, (id) => (id === 'rope' ? 'rope' : 'boulder'))).toEqual({ '3': 2, '4': 1, '5': 1 });
+  });
+  it('is empty when nothing is up', () => {
+    expect(standingOf({ walls: [] } as unknown as Pick<SetterDay, 'walls'>, () => 'boulder')).toEqual({});
+  });
+});
+
+describe('spreadOf', () => {
+  it('uses the standing counts as weights, capped at 99', () => {
+    expect(spreadOf({ '2': 5, '4': 140, '6': 99 })).toEqual({ '2': 5, '4': 99, '6': 99 });
   });
 });

@@ -1,6 +1,6 @@
 // The numbers behind the targets: a stepper form's weights to a stored spread, which spread applies to a wall, and
 // what it expects of a plan.
-import { expected, type GradeTargets } from '@vekt/shared';
+import { expected, type GradeTargets, type SetterDay, type WallKind } from '@vekt/shared';
 
 const hasWeight = (t: GradeTargets | null | undefined): t is GradeTargets => !!t && Object.values(t).some((w) => w > 0);
 
@@ -27,3 +27,17 @@ export function defaultWeeks(text: string): number | null {
   const n = Number(text.trim());
   return text.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 520 ? n : null;
 }
+
+/** The climbs up now per grade ("0".."17"): every boulder wall's live climbs at their VEKT grade. No-grade climbs and rope walls are left out. */
+export function standingOf(day: Pick<SetterDay, 'walls'>, kindOf: (wallId: string) => WallKind): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const w of day.walls) {
+    if (kindOf(w.id) === 'rope') continue;
+    for (const c of w.live) if (c.grade != null) out[c.grade] = (out[c.grade] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** A form's weights from the climbs up now ("Use today’s spread"): each grade's count, capped at 99. */
+export const spreadOf = (standing: Record<string, number>): Record<string, number> =>
+  Object.fromEntries(Object.entries(standing).map(([g, n]) => [g, Math.min(99, n)]));
