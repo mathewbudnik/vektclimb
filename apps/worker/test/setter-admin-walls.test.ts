@@ -256,6 +256,16 @@ describe('wall line', () => {
     expect(f.db.prepare("select pin_x, pin_y from setter_climbs where id = 'pc'").get()).toEqual({ pin_x: 450, pin_y: 355 });
   });
 
+  it('carries the pins of a past set too, so putting it back up lands on the moved wall', async () => {
+    const id = await made();
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('old', 'sst', '${id}', 'Old', 1, 'past', 0)`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, status, pin_x, pin_y, created_at, updated_at) values ('oc', 'old', '${id}', 1, 350, 305, 0, 0)`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, status, pin_x, pin_y, deleted_at, created_at, updated_at) values ('dc', 'old', '${id}', 1, 350, 305, 5, 0, 0)`);
+    expect((await putLine(id, [[400, 350], [500, 350]])).status).toBe(200);
+    expect(f.db.prepare("select pin_x, pin_y from setter_climbs where id = 'oc'").get()).toEqual({ pin_x: 450, pin_y: 355 });
+    expect(f.db.prepare("select pin_x, pin_y from setter_climbs where id = 'dc'").get()).toEqual({ pin_x: 350, pin_y: 305 });
+  });
+
   it('refuses another gym’s wall', async () => {
     addMemorial(f.db);
     const s = await f.signIn('sam');

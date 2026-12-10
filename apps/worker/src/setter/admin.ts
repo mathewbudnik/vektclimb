@@ -375,11 +375,12 @@ adminRoutes.put('/walls/:id/line', async (c) => {
   const { results: pins } = await db
     .prepare(
       `SELECT c.id, c.pin_x, c.pin_y, c.live_climb_id, c.version FROM setter_climbs c JOIN setter_sets s ON s.id = c.set_id
-       WHERE s.wall_id = ? AND s.status IN ('current', 'pending') AND c.deleted_at IS NULL AND c.pin_x IS NOT NULL AND c.pin_y IS NOT NULL`,
+       WHERE s.wall_id = ? AND c.deleted_at IS NULL AND c.pin_x IS NOT NULL AND c.pin_y IS NOT NULL`,
     )
     .bind(w.id)
     .all<{ id: string; pin_x: number; pin_y: number; live_climb_id: string | null; version: number }>();
   const at = Date.now();
+  // Known limit: a planned set's spots may no longer match its stretch spots (isSectionSpot) after a carry.
   const moves = pins.flatMap((p) => {
     const [x, y] = carryPin(was, face, [p.pin_x, p.pin_y]);
     return [
@@ -400,10 +401,11 @@ adminRoutes.put('/walls/:id/line', async (c) => {
         : []),
     ];
   });
-  await db.batch([
+  const done = await db.batch([
     db.prepare('UPDATE walls SET polyline_json = ?, iso_geometry_json = ?, label_at_json = ? WHERE id = ? AND source_id IS NULL').bind(JSON.stringify(outline), JSON.stringify(iso), JSON.stringify(labelAt), w.id),
     ...moves,
   ]);
+  if (done[0]!.meta.changes === 0) return fail(c, 404, 'not_found');
   return c.json({ ok: true, moved: pins.length });
 });
 

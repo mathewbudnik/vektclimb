@@ -19,8 +19,17 @@ describe('carryPin', () => {
     near(p, [49, 0]);
   });
 
-  it('clamps a pin past the end to the end', () => {
-    near(carryPin(line, [[0, 0], [0, 100]], [150, 0]), [0, 100]);
+  it('keeps a pin past the end the same distance beyond the end', () => {
+    // 50 past the end of a 100-long line; the new line is 200 long and runs down, so it lands 50 below its end
+    near(carryPin(line, [[0, 0], [0, 200]], [150, 0]), [0, 250]);
+    near(carryPin(line, [[0, 0], [0, 200]], [-20, 3]), [-3, -20]);
+  });
+
+  it('returns a pin past the end after a 90 and then a -90 turn', () => {
+    const there = turnLine(line, 90);
+    const back = turnLine(there, -90);
+    const pin: LinePt = [130, 4];
+    near(carryPin(there, back, carryPin(line, there, pin)), pin);
   });
 
   it('puts the pin at the same share along a bent line', () => {
@@ -48,6 +57,13 @@ describe('moveLine and turnLine', () => {
     near(t[0]!, [50, -50]);
     near(t[1]!, [50, 50]);
     expect(midpoint(line)).toEqual([50, 0]);
+  });
+});
+
+describe('lines with fewer than two points', () => {
+  it('are returned as they are', () => {
+    expect(turnLine([], 90)).toEqual([]);
+    expect(moveLine([[1, 1]], 5, 5)).toEqual([[1, 1]]);
   });
 });
 
