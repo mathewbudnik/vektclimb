@@ -1,19 +1,16 @@
 // /setter/$gym/tags: the gym's climb tags, like Plastic's Settings → Tags. The 18 built-ins plus the gym's own, in
 // groups; each has a colour and one of 24 icons. Built-ins keep their name and group; a gym tag can be removed.
 import { useParams } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { TAG_COLORS, TAG_ICONS, TAG_TYPES, TAG_TYPE_NAMES, type GymTagBody, type SetterTag, type TagType } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, useSetterGym } from './api';
 import { Note, SetterShell, primary } from './SetterShell';
+import { useGymTags } from './apiTags';
 import { TagBadge, TagIconSvg } from './TagBadge';
 import { groupTags } from './tags';
 
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px] outline-none focus:border-fg disabled:opacity-60';
-
-export const useGymTags = (slug: string) =>
-  useQuery({ queryKey: ['setter', 'tags', slug], queryFn: () => call<SetterTag[]>('GET', `/gyms/${slug}/tags`), retry: false });
 
 const problemOf = (e: unknown): string => {
   const code = e instanceof SetterError ? e.code : '';
