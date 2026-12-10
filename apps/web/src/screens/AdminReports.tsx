@@ -25,7 +25,7 @@ const REASON: Record<ReportReason | ClimbReportReason | MissingClimbReason, stri
   wrong_info: 'Wrong grade or colour',
   missing_climb: 'Not in the app',
 };
-const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video', climb: 'Climb', climb_comment: 'Climb comment', list: 'List name', gym_post: 'Gym post', missing_climb: 'Missing climb' };
+const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video', climb: 'Climb', climb_comment: 'Climb comment', list: 'List name', gym_post: 'Gym post', missing_climb: 'Missing climb', spray_problem: 'Spray problem' };
 const ACTIONS: { id: AdminAction; label: string }[] = [
   { id: 'keep', label: 'Keep' },
   { id: 'remove', label: 'Remove' },

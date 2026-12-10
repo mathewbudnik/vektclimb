@@ -19,7 +19,7 @@ const OWN_TABLES = [
   'ascent_voids', // before 'ascents': a void row names a send, and both go in the same batch in this order
   'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'export_requests', 'kaya_links',
   'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'gym_follows',
-  'imported_sends', 'logbook_imports',
+  'imported_sends', 'logbook_imports', 'spray_problem_saves',
 ] as const;
 
 export async function purgeDeleted(env: Env, now: number): Promise<{ purged: number }> {
@@ -126,6 +126,16 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     ),
     q('DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE owner_id = ?1)', id),
     q('DELETE FROM lists WHERE owner_id = ?1', id),
+    // Their spray problems: drafts and deleted ones go with their holds, reports and holds; a published one stays, anonymous.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(
+        `DELETE FROM ${t} WHERE target_type = 'spray_problem' AND target_id IN (SELECT id FROM spray_problems WHERE setter_id = ?1 AND (status = 'draft' OR deleted_at IS NOT NULL))`,
+        id,
+      ),
+    ),
+    q(`DELETE FROM spray_problem_holds WHERE problem_id IN (SELECT id FROM spray_problems WHERE setter_id = ?1 AND (status = 'draft' OR deleted_at IS NOT NULL))`, id),
+    q(`DELETE FROM spray_problems WHERE setter_id = ?1 AND (status = 'draft' OR deleted_at IS NOT NULL)`, id),
+    q('UPDATE spray_problems SET setter_id = NULL WHERE setter_id = ?', id),
     // Reports and holds on their clips go before the clips do.
     ...(beta
       ? ['reports', 'moderation_holds'].map((t) =>

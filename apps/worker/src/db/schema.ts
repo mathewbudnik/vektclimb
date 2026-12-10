@@ -816,6 +816,61 @@ export const sprayHoldSaves = sqliteTable(
   (t) => [index('spray_hold_saves_gym_idx').on(t.gymId, t.createdAt), index('spray_hold_saves_photo_idx').on(t.photoId, t.createdAt)],
 );
 
+/** A problem on a spray wall (S3), set on one photo. `setterId` is NULL after the purge. `status` is checked in the app; rows are soft-deleted. */
+export const sprayProblems = sqliteTable(
+  'spray_problems',
+  {
+    id: text('id').primaryKey(),
+    wallId: text('wall_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    photoId: text('photo_id').notNull(),
+    setterId: text('setter_id'),
+    name: text('name').notNull(),
+    grade: integer('grade'),
+    footRule: text('foot_rule').notNull(),
+    footRuleText: text('foot_rule_text'),
+    description: text('description'),
+    tags: text('tags').notNull().default('[]'),
+    status: text('status').notNull().default('draft'),
+    version: integer('version').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    publishedAt: integer('published_at'),
+    deletedAt: integer('deleted_at'),
+    hiddenAt: integer('hidden_at'),
+    hiddenByStaff: text('hidden_by_staff'),
+  },
+  (t) => [
+    index('spray_problems_photo_idx').on(t.photoId, t.status, t.deletedAt, t.publishedAt),
+    index('spray_problems_setter_idx').on(t.setterId, t.wallId, t.status),
+    index('spray_problems_wall_idx').on(t.wallId, t.publishedAt),
+  ],
+);
+
+/** One hold a spray problem uses, with its one role (S3). `holdId` is a `spray_holds.id`, never hard-deleted. */
+export const sprayProblemHolds = sqliteTable(
+  'spray_problem_holds',
+  {
+    problemId: text('problem_id').notNull(),
+    holdId: text('hold_id').notNull(),
+    role: text('role').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.problemId, t.holdId] }), index('spray_problem_holds_hold_idx').on(t.holdId)],
+);
+
+/** One create, edit, delete or hide of a spray problem (S3): the rate limits and the token a write's statements are guarded on. */
+export const sprayProblemSaves = sqliteTable(
+  'spray_problem_saves',
+  {
+    id: text('id').primaryKey(),
+    problemId: text('problem_id').notNull(),
+    userId: text('user_id').notNull(),
+    kind: text('kind').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('spray_problem_saves_user_idx').on(t.userId, t.kind, t.createdAt)],
+);
+
 /** A climber follows a gym (K21): its new sets push like the home gym's. At most 20 per player. */
 export const gymFollows = sqliteTable(
   'gym_follows',

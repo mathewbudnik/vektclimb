@@ -20,7 +20,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, private_account, created_at, terms_version, terms_accepted_at, height_cm, reach_cm, invited_at, checklist_hidden_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -70,6 +70,12 @@ exportRoutes.get('/', async (c) => {
     // K24: climbs imported from a CSV. The row key and import id are bookkeeping, not the player's data.
     q('SELECT id, day, at, grade_label AS gradeLabel, grade_numeric AS gradeNumeric, flash, stars, note, created_at AS createdAt FROM imported_sends WHERE user_id = ? ORDER BY day, id'),
     q('SELECT id, created_at AS createdAt, rows_added AS rowsAdded, rows_skipped AS rowsSkipped, removed_at AS removedAt FROM logbook_imports WHERE user_id = ? ORDER BY created_at, id'),
+    // S3: problems they set, deleted ones too. The holds are the gym's data, so only their ids and roles; no other player's id.
+    q(`SELECT k.id, g.slug AS gymSlug, w.name AS wall, k.name, k.grade, k.foot_rule AS footRule, k.foot_rule_text AS footRuleText, k.description, k.tags,
+              k.status, k.created_at AS createdAt, k.published_at AS publishedAt, k.updated_at AS updatedAt, k.deleted_at AS deletedAt, k.hidden_at AS hiddenAt
+       FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN gyms g ON g.id = k.gym_id WHERE k.setter_id = ? ORDER BY k.created_at, k.id`),
+    q(`SELECT ph.problem_id AS problemId, ph.hold_id AS holdId, ph.role FROM spray_problem_holds ph JOIN spray_problems k ON k.id = ph.problem_id
+       WHERE k.setter_id = ? ORDER BY ph.problem_id, CASE ph.role WHEN 'start' THEN 0 WHEN 'hand' THEN 1 WHEN 'foot' THEN 2 ELSE 3 END, ph.hold_id`),
   ]);
 
   const day = new Date(now).toISOString().slice(0, 10);
@@ -116,6 +122,17 @@ exportRoutes.get('/', async (c) => {
         missingClimbReports: named(missingClimbReports.results),
         importedSends: importedSends.results,
         logbookImports: logbookImports.results,
+        sprayProblems: (sprayProblems.results as { id: string; footRule: string; footRuleText: string | null; tags: string; hiddenAt: number | null }[]).map(
+          ({ footRule, footRuleText, tags, hiddenAt, ...k }) => ({
+            ...k,
+            footRule: { key: footRule, text: footRuleText },
+            tags: JSON.parse(tags) as string[],
+            hidden: hiddenAt !== null,
+            holds: (sprayProblemHolds.results as { problemId: string; holdId: string; role: string }[])
+              .filter((h) => h.problemId === k.id)
+              .map(({ holdId, role }) => ({ holdId, role })),
+          }),
+        ),
         lists: (lists.results as { id: string; name: string; isPublic: number; createdAt: number; updatedAt: number }[]).map(({ isPublic, ...l }) => ({
           ...l,
           public: isPublic === 1,

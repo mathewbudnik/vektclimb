@@ -33,6 +33,14 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     const l = await openList(db, viewerId, id, Date.now());
     return l && { owner: l.ownerId, named: true };
   }
+  // A draft is the setter's alone, so anyone else reporting one finds nothing.
+  if (type === 'spray_problem' && viewerId) {
+    const row = await db
+      .prepare("SELECT setter_id AS owner, 1 AS named FROM spray_problems WHERE id = ?1 AND deleted_at IS NULL AND (status = 'published' OR setter_id = ?2)")
+      .bind(id, viewerId)
+      .first<{ owner: string | null; named: number }>();
+    return row && { owner: row.owner, named: true };
+  }
   const sql = {
     player: 'SELECT id AS owner, 1 AS named FROM players WHERE id = ?',
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
@@ -43,6 +51,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
     list: 'SELECT owner_id AS owner, 1 AS named FROM lists WHERE id = ?',
     gym_post: 'SELECT author_id AS owner, 1 AS named FROM gym_posts WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
+    spray_problem: 'SELECT setter_id AS owner, 1 AS named FROM spray_problems WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     missing_climb: 'SELECT NULL AS owner, 1 AS named FROM walls WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
@@ -54,7 +63,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'spray_problem' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -175,6 +184,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
     list: 'SELECT name AS label FROM lists WHERE id = ? AND deleted_at IS NULL',
     gym_post: 'SELECT body AS label FROM gym_posts WHERE id = ? AND deleted_at IS NULL',
+    spray_problem: "SELECT name || CASE WHEN description IS NULL THEN '' ELSE ' · ' || substr(description, 1, 80) END AS label FROM spray_problems WHERE id = ?",
     clip: '', // read below: it needs the hold colour's name
     climb: '', // read below: grade, hold colour and wall
     missing_climb: '', // read below: the wall and its gym
@@ -293,6 +303,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
         gym_post: () => q("UPDATE gym_posts SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         list: () => q("UPDATE lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, targetId),
+        spray_problem: () => q("UPDATE spray_problems SET deleted_at = ?, description = NULL, name = 'Removed problem', updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, now, targetId),
       }[targetType](),
     );
   }

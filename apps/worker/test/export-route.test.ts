@@ -268,4 +268,34 @@ describe('export route', () => {
     expect(body.logbookImports).toEqual([{ id: 'li1', createdAt: NOW - HOUR, rowsAdded: 1, rowsSkipped: 0, removedAt: null }]);
     for (const leak of ['key-mine', 'key-theirs', 'theirs', 'li2']) expect(text).not.toContain(leak);
   });
+  it('has the spray problems you set, deleted ones too, with hold ids and roles and nothing of anyone else (S3)', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    f.db.exec(`insert into spray_holds (id, photo_id, wall_id, points, created_at, updated_at) values ('sh1', 'sp1', 'sw1', '[[0.1,0.1],[0.2,0.1],[0.2,0.2]]', 1, 1), ('sh2', 'sp1', 'sw1', '[[0.5,0.5],[0.6,0.5],[0.6,0.6]]', 1, 1)`);
+    const row = (id: string, owner: string, o: { status?: string; deletedAt?: number | null; hiddenAt?: number | null; at: number }) => {
+      f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, grade, foot_rule, foot_rule_text, description, tags, status, created_at, updated_at, published_at, deleted_at, hidden_at)
+        values ('${id}', 'sw1', 'sst', 'sp1', '${owner}', 'Line ${id}', 3, ${id === 'k3' ? "'custom', 'Smears only'" : "'marked', null"}, ${id === 'k1' ? "'Slopey'" : 'null'}, '["terrain-slab"]',
+        '${o.status ?? 'published'}', ${o.at}, ${o.at + 1}, ${o.status === 'draft' ? 'null' : o.at}, ${o.deletedAt ?? 'null'}, ${o.hiddenAt ?? 'null'})`);
+      f.db.exec(`insert into spray_problem_holds (problem_id, hold_id, role) values ('${id}', 'sh1', 'start'), ('${id}', 'sh2', 'finish')`);
+    };
+    row('k1', me.id, { at: 10 });
+    row('k2', me.id, { at: 20, status: 'draft' });
+    row('k3', me.id, { at: 30, deletedAt: 40, hiddenAt: 35 });
+    row('k4', other.id, { at: 50 });
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { sprayProblems: Record<string, unknown>[] };
+    expect(body.sprayProblems.map((p) => p.id)).toEqual(['k1', 'k2', 'k3']);
+    expect(body.sprayProblems[0]).toEqual({
+      id: 'k1', gymSlug: 'sst', wall: 'Spray A', name: 'Line k1', grade: 3, footRule: { key: 'marked', text: null }, description: 'Slopey', tags: ['terrain-slab'],
+      status: 'published', createdAt: 10, publishedAt: 10, updatedAt: 11, deletedAt: null, hidden: false,
+      holds: [{ holdId: 'sh1', role: 'start' }, { holdId: 'sh2', role: 'finish' }],
+    });
+    expect(body.sprayProblems[1]).toMatchObject({ status: 'draft', publishedAt: null });
+    expect(body.sprayProblems[2]).toMatchObject({ deletedAt: 40, hidden: true, footRule: { key: 'custom', text: 'Smears only' } });
+    expect(text).not.toContain(other.id);
+    expect(text).not.toContain('k4');
+    expect(text).not.toContain('0.1,0.1'); // no outlines: they are the gym's data
+  });
 });

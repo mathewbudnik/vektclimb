@@ -896,3 +896,79 @@ describe('reporting a list', () => {
     expect(f.db.prepare("select count(*) n from reports where target_type = 'missing_climb' and created_at = ?").get(NOW)).toEqual({ n: 20 });
   });
 });
+
+describe('reporting a spray problem (S3)', () => {
+  /** A published wall with a current photo and two holds, a published problem pr (with a description) and a draft dr, both by `setter`. */
+  function seeded(setter: P) {
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    f.db.exec(`insert into spray_holds (id, photo_id, wall_id, points, created_at, updated_at) values
+      ('sh1', 'sp1', 'sw1', '[[0.1,0.1],[0.2,0.1],[0.2,0.2]]', 1, 1), ('sh2', 'sp1', 'sw1', '[[0.5,0.5],[0.6,0.5],[0.6,0.6]]', 1, 1)`);
+    for (const [id, status, desc] of [['pr', 'published', "'Sharp crimps, watch the heel'"], ['dr', 'draft', 'null']] as const) {
+      f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, description, foot_rule, status, created_at, updated_at, published_at)
+        values ('${id}', 'sw1', 'sst', 'sp1', '${setter.id}', 'Test line', ${desc}, 'marked', '${status}', 1, 1, ${status === 'published' ? 1 : 'null'})`);
+      f.db.exec(`insert into spray_problem_holds (problem_id, hold_id, role) values ('${id}', 'sh1', 'start'), ('${id}', 'sh2', 'finish')`);
+    }
+  }
+  const view = async (p: P, id: string) => (await call('GET', `/api/spray/problems/${id}`, undefined, p.cookie)).status;
+
+  it('a report is accepted, the reporter stops seeing it, the setter cannot report their own', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    const other = await player('Other');
+    seeded(setter);
+    const res = await report(q, 'spray_problem', 'pr', { reason: 'spam' });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ ok: true });
+    expect(await view(q, 'pr')).toBe(404);
+    expect(await view(other, 'pr')).toBe(200);
+    expect(await json(await call('GET', '/api/reports/mine', undefined, q.cookie))).toEqual({ items: [{ targetType: 'spray_problem', targetId: 'pr' }] });
+    const own = await report(setter, 'spray_problem', 'pr');
+    expect(own.status).toBe(400);
+    expect(await json(own)).toEqual({ error: 'self' });
+  });
+
+  it('three reporters hold it: gone for a stranger, still there for its setter', async () => {
+    const setter = await player('Sam');
+    const other = await player('Other');
+    seeded(setter);
+    await threeReports('spray_problem', 'pr');
+    expect(held('spray_problem', 'pr').n).toBe(1);
+    expect(await view(other, 'pr')).toBe(404);
+    expect(await view(setter, 'pr')).toBe(200);
+  });
+
+  it('a draft that the reporter cannot see is not found', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    seeded(setter);
+    const res = await report(q, 'spray_problem', 'dr');
+    expect(res.status).toBe(404);
+    expect(await json(res)).toEqual({ error: 'target_not_found' });
+    expect((await report(q, 'spray_problem', 'nope')).status).toBe(404);
+  });
+
+  it('the owner sees name and description, and remove wipes both and hides it from everyone', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    const boss = await owner(await player('Boss'));
+    seeded(setter);
+    await threeReports('spray_problem', 'pr');
+    expect((await adminList(boss)).items[0]).toMatchObject({ targetType: 'spray_problem', targetId: 'pr', label: 'Test line · Sharp crimps, watch the heel', held: true });
+    expect((await resolve(boss, 'spray_problem', 'pr', 'remove')).status).toBe(200);
+    const row = f.db.prepare("select name, description, deleted_at is not null as gone from spray_problems where id = 'pr'").get();
+    expect(row).toEqual({ name: 'Removed problem', description: null, gone: 1 });
+    expect(await view(q, 'pr')).toBe(404);
+    expect(await view(setter, 'pr')).toBe(404);
+  });
+
+  it('suspend7 suspends the setter', async () => {
+    const setter = await player('Sam');
+    const boss = await owner(await player('Boss'));
+    seeded(setter);
+    await threeReports('spray_problem', 'pr');
+    expect((await resolve(boss, 'spray_problem', 'pr', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(setter.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(NOW);
+  });
+});
