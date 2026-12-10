@@ -58,6 +58,7 @@ describe('inboxItems', () => {
       values ('c1', 's1', 1, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0), ('mc1', 'ms1', 1, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
     f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
       values ('a1', 'ca1', 'sam', 'mc1', 'ms1', 'memorial-w1', 'memorial', 'vekt', 1, 'CORE', ${NOW - 2 * HOUR}, ${NOW - 2 * HOUR}, 'verified', 1)`);
+    f.db.exec(`insert into new_set_ready (set_id, ready_at) values ('s1', ${NOW - 3 * HOUR}), ('ms1', ${NOW - 5 * HOUR})`);
     lost(me.id, 'ana', NOW - 4 * HOUR, 'memorial', 'memorial-w1');
     lost(me.id, null, NOW - 6 * HOUR);
     week(me.id, 'sst', NOW - 9 * DAY, 0, 'up', 3);
@@ -101,11 +102,14 @@ describe('inboxItems', () => {
     lost(me.id, 'ana', NOW - HOUR);
     lost(me.id, null, NOW - 2 * HOUR, 'memorial', 'memorial-w1');
     f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 3 * HOUR})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('c1', 's1', 1, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+    f.db.exec(`insert into new_set_ready (set_id, ready_at) values ('s1', ${NOW - 3 * HOUR})`);
     const got = (await items(me.id, 'sst', 'selected')).map((i) => [i.kind, i.gymSlug, i.wallId, i.hasTaker, i.title]);
     expect(got).toEqual([
       ['wall_taken', 'sst', 'w1', true, 'Ana took The Arch'],
       ['wall_taken', 'memorial', 'memorial-w1', false, 'You lost Memorial Wall at Memorial City'],
-      ['new_set', 'sst', null, false, 'New set on The Arch'],
+      ['new_set', 'sst', 'w1', false, 'New set on The Arch at Silver Street'],
     ]);
   });
 

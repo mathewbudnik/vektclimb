@@ -48,6 +48,8 @@ const lost = (user: string, prev: string | null, at: number) =>
     values ('e${++seq}', 'sst', 'w1:BASE', 'w1', 'wall', 'BASE', 'lost', '${user}', ${prev ? `'${prev}'` : 'null'}, ${at})`);
 const set = (id: string, at: number) =>
   f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('${id}', 'w1', 'turf', ${at})`);
+/** The tick that first saw the set complete; its push hour is the next full hour. */
+const ready = (setId: string, at: number) => f.db.exec(`insert into new_set_ready (set_id, ready_at) values ('${setId}', ${at})`);
 const climb = (setId: string, over: { locked?: boolean } = {}) => {
   const id = `c${++seq}`;
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature, scout_locked_at)
@@ -84,19 +86,20 @@ describe('inbox route', () => {
     lost(me.id, 'ana', NOW - 4 * HOUR);
     set('s1', NOW - 3 * HOUR);
     for (let i = 0; i < 3; i++) climb('s1');
-    climb('s1', { locked: true }); // locked climbs are not left to scout
+    climb('s1', { locked: true }); // a locked climb is still a climb on the wall
     week(me.id, NOW - 9 * DAY, 0, 'up', 3); // closed 2 days ago
     const sc = climb('s1');
-    send('sam', sc, NOW - 2 * HOUR, { flash: true });
+    send('sam', sc, NOW - HOUR, { flash: true });
+    ready('s1', NOW - 3 * HOUR + 60_000); // pushes at the next full hour, NOW - 2h
     const { items } = await inbox(me.cookie);
     expect(items.map((i) => [i.kind, i.title, i.detail])).toEqual([
       ['crew_send', 'Sam flashed V4 Purple on The Arch', null],
-      ['new_set', 'New set on The Arch', '4 climbs to scout'],
+      ['new_set', 'New set on The Arch at Silver Street', '5 climbs'],
       ['wall_taken', 'Ana took The Arch', null],
       ['league_week', 'Week ended: you finished 3rd', 'Promoted to Silver'],
     ]);
     // A tap opens where the push would: the taken wall, the gym's map, the league; a crew send has nowhere better.
-    expect(items.map((i) => i.href)).toEqual([undefined, '/?gym=sst', '/?gym=sst&wall=w1', '/stack?gym=sst']);
+    expect(items.map((i) => i.href)).toEqual([undefined, '/?gym=sst&wall=w1', '/?gym=sst&wall=w1', '/stack?gym=sst']);
   });
 
   it('says "You lost" when nobody took the wall, and a plain send is "sent"', async () => {
@@ -109,24 +112,27 @@ describe('inbox route', () => {
     expect(items.map((i) => i.title)).toEqual(['You lost The Arch', 'Sam sent V4 Purple on The Arch']);
   });
 
-  it('leaves out a set with nothing to scout line, other players, your own sends, held sends and old items', async () => {
+  it('leaves out a set with no climbs, other players, your own sends, held sends and old items', async () => {
     const me = await player('Mat');
     addPlayer(f.db, 'sam', 'Sam');
     addPlayer(f.db, 'ana', 'Ana');
     addPlayer(f.db, 'zed', 'Zed'); // not in my crew
     crew(me.id, 'sam');
-    set('s1', NOW - HOUR); // no climbs: no scout line
+    set('s1', NOW - HOUR);
+    set('empty', NOW - HOUR); // no climbs: nothing to push
+    ready('empty', NOW - HOUR);
     set('old', NOW - 15 * DAY);
     lost('ana', me.id, NOW - HOUR); // someone else's loss
     lost(me.id, 'ana', NOW - 15 * DAY);
     week(me.id, NOW - 30 * DAY, 1, 'stay', 2);
     const c1 = climb('s1');
+    ready('s1', NOW - HOUR);
     send(me.id, c1, NOW - HOUR);
     send('zed', c1, NOW - HOUR);
     send('sam', c1, NOW - HOUR, { holdUntil: NOW + HOUR });
     send('sam', c1, NOW - 15 * DAY);
     const { items } = await inbox(me.cookie);
-    expect(items.map((i) => [i.kind, i.detail])).toEqual([['new_set', '1 climb to scout']]);
+    expect(items.map((i) => [i.kind, i.detail])).toEqual([['new_set', '1 climb']]);
   });
 
   it('leaves out a set that has already ended (a newer set replaced it)', async () => {
@@ -134,8 +140,12 @@ describe('inbox route', () => {
     set('gone', NOW - 3 * DAY);
     f.db.exec(`update sets set ended_at = ${NOW - HOUR}, status = 'archived' where id = 'gone'`);
     set('live', NOW - HOUR);
+    climb('gone');
+    climb('live');
+    ready('gone', NOW - 3 * DAY);
+    ready('live', NOW - HOUR);
     const { items } = await inbox(me.cookie);
-    expect(items.map((i) => i.id)).toEqual(['set:live']);
+    expect(items.map((i) => i.id)).toEqual(['newset:w1:2026-11-25']);
   });
 
   it('an open league week (no result) and its stay/down wording', async () => {
@@ -222,7 +232,12 @@ describe('inbox route', () => {
     f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
       values ('em1', 'memorial', 'memorial-w1:BASE', 'memorial-w1', 'wall', 'BASE', 'lost', '${me.id}', 'ana', ${NOW - 4 * HOUR})`);
     ascent('am2', 'sam', 'mc2', NOW - 2 * HOUR);
-    set('s1', NOW - 5 * HOUR); // sst: the default gym, titles stay plain
+    set('s1', NOW - 5 * HOUR); // sst: the default gym
+    climb('s1');
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('mc3', 'ms2', 3, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+    ready('s1', NOW - 5 * HOUR);
+    ready('ms2', NOW - 3 * HOUR);
 
     const titles = async (q = '') => {
       const res = await call('GET', `/api/me/inbox${q}`, me.cookie);
@@ -231,15 +246,15 @@ describe('inbox route', () => {
     };
     expect(await titles()).toEqual([
       'Sam sent V4 Purple on Memorial Wall at Memorial City',
-      'New set on Memorial Wall',
+      'New set on Memorial Wall at Memorial City',
       'Ana took Memorial Wall at Memorial City',
-      'New set on The Arch',
+      'New set on The Arch at Silver Street',
     ]);
     expect(await titles('?gym=memorial')).toEqual([
       'Sam sent V4 Purple on Memorial Wall',
-      'New set on Memorial Wall',
+      'New set on Memorial Wall at Memorial City',
       'Ana took Memorial Wall',
-      'New set on The Arch',
+      'New set on The Arch at Silver Street',
     ]);
   });
 
@@ -247,6 +262,9 @@ describe('inbox route', () => {
     addMemorial(f.db);
     const me = await player('Mat');
     f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms3', 'memorial-w1', 'turf', ${NOW - 3 * HOUR})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('mc4', 'ms3', 1, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+    ready('ms3', NOW - 3 * HOUR);
     const kinds = async () => InboxSchema.parse(await (await call('GET', '/api/me/inbox', me.cookie)).json()).items.map((i) => i.kind);
     expect(await kinds()).not.toContain('new_set');
     f.db.exec(`update players set home_gym_id = 'memorial' where id = '${me.id}'`);
@@ -258,6 +276,9 @@ describe('inbox route', () => {
       ('gym-uuid-2', 'memorial', 'Memorial City', 'America/Chicago', 29.78, -95.55, '{}', '${JSON.stringify(DEFAULT_CONFIG)}')`);
     f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('mw1', 'gym-uuid-2', 'Memorial Wall', '[]', '{}', 0)`);
     f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('ms9', 'mw1', 'turf', ${NOW - 3 * HOUR})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('mc9', 'ms9', 1, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+    ready('ms9', NOW - 3 * HOUR);
     const me = await player('Mat');
     const kinds = async () => InboxSchema.parse(await (await call('GET', '/api/me/inbox', me.cookie)).json()).items.map((i) => i.kind);
     expect(await kinds()).not.toContain('new_set');

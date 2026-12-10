@@ -853,3 +853,11 @@ export const betaClips = sqliteTable(
     index('beta_clips_climb_idx').on(t.climbId, t.createdAt),
   ],
 );
+
+// ---------- new-set push (0069) ----------
+
+/** K15: the tick that first saw a live set complete and dated on its publish day. Never updated; pins its push hour. No player ids. */
+export const newSetReady = sqliteTable('new_set_ready', {
+  setId: text('set_id').primaryKey().references(() => sets.id),
+  readyAt: integer('ready_at').notNull(),
+});

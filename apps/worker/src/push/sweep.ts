@@ -5,6 +5,7 @@ import type { Env } from '../index';
 import { allUnitNames, inboxItems, type SourcedItem } from '../inbox/items';
 import { apnsConfig, sendApns } from './apns';
 import { composePushes, isQuiet, isSocial } from './compose';
+import { canBeReady } from './newSetDue';
 import { sendPush, type PushSub } from './webpush';
 
 const MINUTE = 60_000;
@@ -13,6 +14,11 @@ const LOOKBACK_MS = 2 * DAY;
 const SENT_KEEP_MS = 14 * DAY;
 /** Longer than any throttle window (60 minutes, one local day). */
 const THROTTLE_KEEP_MS = 2 * DAY;
+/** At most one new-set push per player per hour, across gyms (push_throttle key `newset`). */
+const NEW_SET_THROTTLE_MS = 60 * MINUTE;
+/** A new-set item due longer ago than this is claimed, not pushed: no backlog after a deploy or a cron outage. */
+const NEW_SET_FRESH_MS = 3 * 60 * MINUTE;
+const NEW_SET_KEY = 'newset';
 const WALL_THROTTLE_MS = 60 * MINUTE;
 /** A take's nudge waits this long after the player's last wall push; the cron groups what came meanwhile. */
 const NUDGE_QUIET_MS = 10 * MINUTE;
@@ -40,11 +46,13 @@ type PlayerRow = {
   push_follow: number;
   push_friend_grade: number;
   push_baseline_at: number | null;
+  suspended_until: number | null;
 };
 
 /** Players with a device: a browser, or an iOS app once APNs is set up (without it, native tokens wait unswept). */
 const playersSql = (env: Env) => `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
-         p.push_quiet, p.push_comment, p.push_reply, p.push_respect, p.push_follow, p.push_friend_grade, p.push_baseline_at
+         p.push_quiet, p.push_comment, p.push_reply, p.push_respect, p.push_follow, p.push_friend_grade, p.push_baseline_at,
+         p.suspended_until
   FROM players p LEFT JOIN gyms g ON g.slug = p.home_gym_id
   WHERE p.deleted_at IS NULL AND (EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)${
     apnsConfig(env) ? ' OR EXISTS (SELECT 1 FROM native_push_tokens n WHERE n.player_id = p.id)' : ''
@@ -52,13 +60,40 @@ const playersSql = (env: Env) => `SELECT p.id, p.home_gym_id, g.timezone, p.push
 
 /** `sent` counts pushes that reached at least one of the player's devices. */
 export async function pushSweep(env: Env, now: number): Promise<{ players: number; sent: number }> {
+  await markReady(env.DB, now);
   const { results: players } = await env.DB.prepare(`${playersSql(env)} ORDER BY p.id`).all<PlayerRow>();
   const sent = await sweepPlayers(env, players, now);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM push_sent WHERE at < ?').bind(now - SENT_KEEP_MS),
     env.DB.prepare('DELETE FROM push_throttle WHERE at < ?').bind(now - THROTTLE_KEEP_MS),
+    env.DB.prepare('DELETE FROM new_set_ready WHERE ready_at < ?').bind(now - SENT_KEEP_MS),
   ]);
   return { players: players.length, sent };
+}
+
+type ReadyRow = { id: string; started_at: number; set_date: number | null; tz: string; pending: number };
+
+/**
+ * K15: records the first tick that sees a live set complete (no held-back setter climb) and dated on its publish day.
+ * The record is never rewritten, so a wall tagged or fixed later cannot move its push hour. INSERT OR IGNORE keeps
+ * overlapping ticks harmless.
+ */
+async function markReady(db: D1Database, now: number): Promise<void> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.id, s.started_at, ss.set_date, g.timezone AS tz,
+         (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = ss.id AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL AND sc.live_climb_id IS NULL) AS pending
+       FROM sets s JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
+       LEFT JOIN setter_sets ss ON ss.live_set_id = s.id AND ss.status = 'current'
+       WHERE s.ended_at IS NULL AND s.status != 'archived' AND s.started_at > ?1 - 2 * 86400000
+         AND NOT EXISTS (SELECT 1 FROM new_set_ready r WHERE r.set_id = s.id)
+         AND EXISTS (SELECT 1 FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL)`,
+    )
+    .bind(now)
+    .all<ReadyRow>();
+  const done = results.filter((r) => canBeReady({ startedAt: r.started_at, setDate: r.set_date, pending: r.pending, timeZone: r.tz }));
+  if (done.length === 0) return;
+  await db.batch(done.map((r) => db.prepare('INSERT OR IGNORE INTO new_set_ready (set_id, ready_at) VALUES (?, ?)').bind(r.id, now)));
 }
 
 /**
@@ -102,9 +137,6 @@ const newestPerActor = (items: SourcedItem[]): SourcedItem[] => {
     return true;
   });
 };
-
-const localDay = (now: number, timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 
 /** Items come newest first, so the first take of each wall is its newest; older takes of it are dropped. */
 const newestPerWall = (items: SourcedItem[]): SourcedItem[] => {
@@ -162,21 +194,27 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   // instead of being skipped. Every other kind that comes due in quiet hours is skipped (spec).
   const unsent = items.filter((i) => !already.has(sentKey(i)) && !(quiet && i.kind === 'league_week'));
   if (unsent.length === 0) return 0;
-  // Claimed, not just recorded: an item is this sweep's only if its insert landed, so the cron and a
-  // take's nudge running at once never both send it.
-  const claims = await db.batch(record(unsent));
-  const fresh = unsent.filter((_, n) => claims[n]!.meta.changes === 1);
-  if (fresh.length === 0) return 0;
-
   const { results: throttleRows } = await db.prepare('SELECT key, at FROM push_throttle WHERE user_id = ?').bind(player.id).all<{ key: string; at: number }>();
   const lastPushed = new Map(throttleRows.map((r) => [r.key, r.at]));
-  const throttleKey = (i: SourcedItem) => (i.kind === 'wall_taken' ? `wall:${i.wallId}` : `set:${i.gymSlug}:${localDay(now, timeZone)}`);
+  // One new-set push per hour: a capped player's new-set items are left unclaimed and go together at the first sweep after it.
+  const newSetCapped = (lastPushed.get(NEW_SET_KEY) ?? -Infinity) > now - NEW_SET_THROTTLE_MS;
+  const claimable = newSetCapped ? unsent.filter((i) => i.kind !== 'new_set') : unsent;
+  if (claimable.length === 0) return 0;
+  // Claimed, not just recorded: an item is this sweep's only if its insert landed, so the cron and a
+  // take's nudge running at once never both send it.
+  const claims = await db.batch(record(claimable));
+  const fresh = claimable.filter((_, n) => claims[n]!.meta.changes === 1);
+  if (fresh.length === 0) return 0;
+
+  const myGyms = new Set([player.home_gym_id ?? DEFAULT_GYM]);
+  const suspendedNow = (player.suspended_until ?? 0) > now;
+  const throttleKey = (i: SourcedItem) => `wall:${i.wallId}`;
   const due = fresh.filter((i) => {
     switch (i.kind) {
       case 'wall_taken':
         return player.push_wall_taken === 1 && i.hasTaker && (lastPushed.get(throttleKey(i)) ?? -Infinity) <= now - WALL_THROTTLE_MS;
       case 'new_set':
-        return player.push_new_set === 1 && i.gymSlug === player.home_gym_id && !lastPushed.has(throttleKey(i));
+        return player.push_new_set === 1 && !suspendedNow && myGyms.has(i.gymSlug) && i.at > now - NEW_SET_FRESH_MS;
       case 'league_week':
         return player.push_league === 1;
       case 'crew_send':
@@ -225,7 +263,8 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
     delivered++;
     const inPush = wanted.filter((i) => push.ids.includes(i.id));
     const keys = new Set([
-      ...inPush.filter((i) => i.kind === 'wall_taken' || i.kind === 'new_set').map(throttleKey),
+      ...inPush.filter((i) => i.kind === 'wall_taken').map(throttleKey),
+      ...(inPush.some((i) => i.kind === 'new_set') ? [NEW_SET_KEY] : []),
       ...inPush.filter((i) => isSocial(i.kind)).map((i) => `from:${i.actorId}`),
     ]);
     for (const key of keys) {

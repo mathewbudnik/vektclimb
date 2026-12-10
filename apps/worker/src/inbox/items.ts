@@ -3,13 +3,14 @@
 // so a push always reads exactly like its inbox row.
 // Lost walls, new sets, crew sends and bounty payouts span every gym; league weeks follow `leagueGyms`;
 // "bounties are up" is the home gym only.
-import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, parseSessionId, pieceName, sessionId, theIfNamed, type InboxItem, type SocialKind } from '@vekt/shared';
+import { DEFAULT_GYM, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, parseSessionId, pieceName, sessionId, theIfNamed, type InboxItem, type SocialKind } from '@vekt/shared';
 import { weekOf, type Tier } from '@vekt/engine';
 import { visibleGradeEvents } from '../feed/milestones';
 import { gameOn } from '../game';
 import { HIDDEN_NAME, namesSeenBy } from '../names';
 import { unitNames } from '../routes/crew';
 import { milestoneAuthor } from '../routes/feedReactions';
+import { newSetDue } from '../push/newSetDue';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
 const DAY_MS = 86_400_000;
@@ -48,7 +49,7 @@ const ordinal = (n: number) => {
 };
 
 export type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
-type SetRow = { id: string; wall: string; at: number; open: number; slug: string };
+type SetRow = { id: string; wall_id: string; wall: string; slug: string; tz: string; started_at: number; set_date: number | null; ready_at: number | null; climbs: number };
 type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null; slug: string; tz: string };
 type SendRow = { id: string; who_id: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
 type PaidRow = { week_start: number; slug: string; xp: number; n: number; wall_id: string; at: number };
@@ -278,17 +279,23 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
 
   const [lost, sets, league, sends, paid, up, units, socialData] = await Promise.all([
     lostRows(db, playerId, since, limit),
+    // New sets: only walls whose push time (newSetDue) has come. `since` is widened by a day because a set that
+    // started just before it can fall due inside the window.
     db
       .prepare(
-        `SELECT s.id, w.name AS wall, s.started_at AS at, g.slug AS slug,
-           (SELECT count(*) FROM climbs c
-            WHERE c.set_id = s.id AND c.removed_at IS NULL AND c.scout_locked_at IS NULL
-              AND (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) < ?
-              AND NOT EXISTS (SELECT 1 FROM climb_scouts mine WHERE mine.climb_id = c.id AND mine.user_id = ?)) AS open
+        `SELECT s.id, w.id AS wall_id, w.name AS wall, g.slug AS slug, g.timezone AS tz, s.started_at,
+           ss.set_date, r.ready_at,
+           (SELECT count(*) FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL) AS climbs
          FROM sets s JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
-         WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ? UNION SELECT id FROM gyms WHERE slug = COALESCE((SELECT home_gym_id FROM players WHERE id = ?), ?)) AND s.ended_at IS NULL AND s.started_at > ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT ?`,
+         LEFT JOIN setter_sets ss ON ss.live_set_id = s.id AND ss.status = 'current'
+         LEFT JOIN new_set_ready r ON r.set_id = s.id
+         WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ?1
+                            UNION SELECT id FROM gyms WHERE slug = COALESCE((SELECT home_gym_id FROM players WHERE id = ?1), ?2))
+           AND s.ended_at IS NULL AND s.status != 'archived' AND s.started_at > ?3 AND s.started_at <= ?4
+           AND EXISTS (SELECT 1 FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL)
+         ORDER BY s.started_at DESC LIMIT ?5`,
       )
-      .bind(SCOUT_CAP, playerId, playerId, playerId, DEFAULT_GYM, since, now, limit)
+      .bind(playerId, DEFAULT_GYM, since - DAY_MS, now, limit)
       .all<SetRow>(),
     // A week row closes 7 days after it starts; only rows closed inside the window count.
     db
@@ -353,6 +360,10 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
   const plain = { wallId: null, hasTaker: false };
   // Sets and sends carry the stored wall name; climbers read Plastic's "Zone 15" as "Comp Wall 15".
   for (const r of [...sets.results, ...sends.results]) if (isGymSlug(r.slug)) r.wall = pieceName(r.slug, r.wall);
+  const dueSets = sets.results.flatMap((r) => {
+    const due = newSetDue({ startedAt: r.started_at, setDate: r.set_date, readyAt: r.ready_at, timeZone: r.tz });
+    return due && due.due > since && due.due <= now ? [{ ...r, ...due }] : [];
+  });
   const items: SourcedItem[] = [
     ...lost.results.flatMap((r): SourcedItem[] => {
       const wall = units.get(r.unit);
@@ -371,15 +382,16 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         ...(tier.success ? { tier: tier.data } : {}),
       }];
     }),
-    ...sets.results.map((r): SourcedItem => ({
-      id: `set:${r.id}`,
+    ...dueSets.map((r): SourcedItem => ({
+      id: `newset:${r.wall_id}:${r.day}`,
       kind: 'new_set',
-      at: r.at,
-      title: `New set on ${theIfNamed(r.wall)}`,
-      detail: r.open > 0 ? `${r.open} ${r.open === 1 ? 'climb' : 'climbs'} to scout` : null,
+      at: r.due,
+      title: `New set on ${theIfNamed(r.wall)}${isGymSlug(r.slug) ? ` at ${gymInfo(r.slug).name}` : ''}`,
+      detail: `${r.climbs} ${r.climbs === 1 ? 'climb' : 'climbs'}`,
       wall: r.wall,
       gymSlug: r.slug,
-      ...plain,
+      wallId: r.wall_id,
+      hasTaker: false,
     })),
     ...league.results.map((r): SourcedItem => {
       const to = divisionMeta(r.floor + (r.result === 'up' ? 1 : r.result === 'down' ? -1 : 0)).name;

@@ -15,10 +15,17 @@ export const isSocial = (kind: InboxItem['kind']): boolean => (SOCIAL_KINDS as r
 const QUIET_FROM_HOUR = 22;
 const QUIET_UNTIL_HOUR = 8;
 
-const bodyOf = (kind: InboxItem['kind'], items: SourcedItem[], gymName: string): string => {
+/** Gym names in first-seen order: "A", "A and B", "A, B and C". */
+const joinNames = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+const bodyOf = (kind: InboxItem['kind'], items: SourcedItem[], gymNames: Map<string, string>): string => {
   const first = items[0]!;
+  const nameOf = (slug: string) => gymNames.get(slug) ?? slug;
+  if (kind === 'new_set') {
+    if (items.length === 1) return first.detail ? `${first.title}: ${first.detail}` : first.title;
+    return `${items.length} new sets at ${joinNames([...new Set(items.map((i) => nameOf(i.gymSlug)))])}`;
+  }
   if (items.length === 1) return (kind === 'league_week' || kind === 'bounty_paid') && first.detail ? `${first.title} · ${first.detail}` : first.title;
-  if (kind === 'new_set') return `${items.length} new sets at ${gymName}`;
   return `${first.title} and ${items.length - 1} more`;
 };
 
@@ -28,6 +35,11 @@ export const urlOf = (kind: InboxItem['kind'], gymSlug: string, group: SourcedIt
   if (kind === 'crew_send') return '/inbox';
   if (kind === 'league_week') return `/stack?gym=${gymSlug}`;
   const wallId = group[0]!.wallId;
+  if (kind === 'new_set') {
+    if (new Set(group.map((i) => i.gymSlug)).size > 1) return '/inbox';
+    if (group.length === 1 && wallId) return `/?gym=${gymSlug}&wall=${encodeURIComponent(wallId)}`;
+    return `/?gym=${gymSlug}`;
+  }
   if (kind === 'wall_taken' && group.length === 1 && wallId) return `/?gym=${gymSlug}&wall=${encodeURIComponent(wallId)}`;
   return `/?gym=${gymSlug}`;
 };
@@ -38,13 +50,13 @@ export const composePushes = (items: SourcedItem[], ctx: { gymNames: Map<string,
   for (const item of items) byKind.set(item.kind, [...(byKind.get(item.kind) ?? []), item]);
   return [...byKind].map(([kind, group]) => {
     const gymSlug = group[0]!.gymSlug;
-    const perGym = kind !== 'wall_taken' && kind !== 'crew_send' && !isSocial(kind);
+    const perGym = kind !== 'wall_taken' && kind !== 'new_set' && kind !== 'crew_send' && !isSocial(kind);
     return {
       kind,
       ids: group.map((i) => i.id),
       payload: {
         title: 'VEKT',
-        body: bodyOf(kind, group, ctx.gymNames.get(gymSlug) ?? gymSlug),
+        body: bodyOf(kind, group, ctx.gymNames),
         url: urlOf(kind, gymSlug, group),
         tag: perGym ? `${kind}:${gymSlug}` : kind,
       },

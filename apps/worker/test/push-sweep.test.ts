@@ -187,21 +187,31 @@ describe('pushSweep', () => {
     climb('mc0', 'old');
     ascent('a0', 'me', 'mc0', 'old', 'memorial-w1', 'memorial', NOW - 30 * DAY);
     newSet('ms1', 'memorial-w1', NOW - 2 * MIN);
+    climb('mc1', 'ms1');
     newSet('s1', 'w1', NOW - 2 * MIN);
+    climb('c1', 's1');
     newSet('s2', 'w2', NOW - MIN);
+    climb('c2', 's2');
     await pushSweep(f.env, NOW);
-    expect(sendPush.mock.calls.map(([, , p]) => [p.body, p.url, p.tag])).toEqual([['2 new sets at Silver Street', '/?gym=sst', 'new_set:sst']]);
+    expect(sendPush.mock.calls.map(([, , p]) => [p.body, p.url, p.tag])).toEqual([['2 new sets at Silver Street', '/?gym=sst', 'new_set']]);
 
-    // At most one new-set push per gym per local day.
-    newSet('s3', 'w1', NOW + HOUR);
+    // A third wall waits for its own full hour.
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('w3', 'sst', 'Slab', '[]', '{}', 9)`);
+    newSet('s3', 'w3', NOW + HOUR);
+    climb('c3', 's3');
     await pushSweep(f.env, NOW + HOUR + MIN);
     expect(sendPush).toHaveBeenCalledOnce();
+    await pushSweep(f.env, NOW + 2 * HOUR);
+    expect(bodies().slice(1)).toEqual(['New set on Slab at Silver Street: 1 climb']);
+  });
 
-    // No home gym: no new-set pushes at all.
-    f.db.exec(`update players set home_gym_id = null where id = 'me'`);
-    newSet('s4', 'w2', NOW + 2 * DAY);
-    await pushSweep(f.env, NOW + 2 * DAY + MIN);
-    expect(sendPush).toHaveBeenCalledOnce();
+  it('a new-set push writes one hourly key, across gyms and walls', async () => {
+    subscribe('me');
+    baselined('me');
+    newSet('s1', 'w1', NOW - 2 * MIN);
+    climb('c1', 's1');
+    await pushSweep(f.env, NOW);
+    expect(f.db.prepare(`select key, at from push_throttle where user_id = 'me'`).all()).toEqual([{ key: 'newset', at: NOW }]);
   });
 
   describe('bounties', () => {
@@ -409,7 +419,11 @@ describe('pushSweep', () => {
     expect(f.db.prepare(`select item_id from push_sent where item_id not like '%lost:%'`).all()).toEqual([]);
 
     await pushSweep(f.env, NOW + MIN);
-    expect(bodies().slice(1).sort()).toEqual(['New set on Cave', 'Sam sent V4 Purple on Cave'].sort());
+    expect(bodies().slice(1)).toEqual(['Sam sent V4 Purple on Cave']);
+
+    // The wall is complete at that sweep; its push goes at the next full hour.
+    await pushSweep(f.env, NOW + HOUR);
+    expect(bodies().slice(2)).toEqual(['New set on Cave at Silver Street: 1 climb']);
   });
 });
 

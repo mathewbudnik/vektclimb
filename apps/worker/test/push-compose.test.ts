@@ -37,17 +37,40 @@ describe('composePushes', () => {
     expect(composePushes(items, { gymNames })[0]!.payload.url).toBe('/?gym=sst&wall=a%20b%26c');
   });
 
-  it('two new sets at one gym read "2 new sets at Silver Street"', () => {
-    const items = [
-      item({ id: 'set:1', kind: 'new_set', title: 'New set on The Arch' }),
-      item({ id: 'set:2', kind: 'new_set', title: 'New set on Cave' }),
-    ];
-    expect(composePushes(items, { gymNames })).toEqual([{
-      kind: 'new_set',
-      ids: ['set:1', 'set:2'],
-      payload: { title: 'VEKT', body: '2 new sets at Silver Street', url: '/?gym=sst', tag: 'new_set:sst' },
-    }]);
-    expect(composePushes(items.slice(0, 1), { gymNames })[0]!.payload.body).toBe('New set on The Arch');
+  describe('new sets (K15)', () => {
+    const arch = item({ id: 'newset:w1:d', kind: 'new_set', title: 'New set on The Arch at Silver Street', detail: '12 climbs', wallId: 'w1', wall: 'The Arch' });
+    const cave = item({ id: 'newset:w2:d', kind: 'new_set', title: 'New set on Cave at Silver Street', detail: '5 climbs', wallId: 'w2' });
+    const memorial = item({ id: 'newset:m1:d', kind: 'new_set', title: 'New set on Memorial Wall at Memorial City', detail: '3 climbs', wallId: 'm1', gymSlug: 'memorial' });
+
+    it('one new set reads "<title>: <detail>" and opens that wall', () => {
+      expect(composePushes([arch], { gymNames })[0]!.payload).toEqual({
+        title: 'VEKT',
+        body: 'New set on The Arch at Silver Street: 12 climbs',
+        url: '/?gym=sst&wall=w1',
+        tag: 'new_set',
+      });
+    });
+
+    it('two new sets at one gym read "2 new sets at Silver Street" and open the gym map', () => {
+      expect(composePushes([arch, cave], { gymNames })).toEqual([{
+        kind: 'new_set',
+        ids: ['newset:w1:d', 'newset:w2:d'],
+        payload: { title: 'VEKT', body: '2 new sets at Silver Street', url: '/?gym=sst', tag: 'new_set' },
+      }]);
+    });
+
+    it('new sets at two gyms are one push naming both, opening the inbox', () => {
+      const both = composePushes([arch, memorial, cave], { gymNames });
+      expect(both).toHaveLength(1);
+      expect(both[0]!.payload).toEqual({ title: 'VEKT', body: '3 new sets at Silver Street and Memorial City', url: '/inbox', tag: 'new_set' });
+    });
+
+    it('three gyms join with commas and a final "and"; a wall id is encoded', () => {
+      const katy = item({ id: 'newset:k1:d', kind: 'new_set', title: 'x', detail: '1 climb', wallId: 'k1', gymSlug: 'katy' });
+      const names = new Map([...gymNames, ['katy', 'Katy']]);
+      expect(composePushes([arch, memorial, katy], { gymNames: names })[0]!.payload.body).toBe('3 new sets at Silver Street, Memorial City and Katy');
+      expect(composePushes([{ ...arch, wallId: 'a b' }], { gymNames })[0]!.payload.url).toBe('/?gym=sst&wall=a%20b');
+    });
   });
 
   it('a bounty payout reads "<title> · <detail>"; new bounties read their title; both per gym, opening the map', () => {
