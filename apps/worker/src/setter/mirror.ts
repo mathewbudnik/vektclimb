@@ -1,4 +1,5 @@
 // Keeps a live climb (the climbs row the climber map reads) in step with its setter climb.
+import { isBuiltinKey } from '@vekt/shared';
 import { gameGrade } from './publish';
 import { wallRope } from './ropes';
 
@@ -31,5 +32,5 @@ export async function mirrorStatement(
          pin_x = coalesce(?, pin_x), pin_y = coalesce(?, pin_y), style_tags_json = ?
        WHERE id = ?${onlyAt ? ' AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)' : ''}`,
     )
-    .bind(grade.label, grade.numeric, hex, hex2 ?? hex, c.pin_x, c.pin_y, c.tags_json, c.live_climb_id, ...(onlyAt ? [onlyAt.id, onlyAt.version] : []));
+    .bind(grade.label, grade.numeric, hex, hex2 ?? hex, c.pin_x, c.pin_y, JSON.stringify((JSON.parse(c.tags_json) as string[]).filter(isBuiltinKey)), c.live_climb_id, ...(onlyAt ? [onlyAt.id, onlyAt.version] : []));
 }

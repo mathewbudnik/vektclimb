@@ -1,6 +1,6 @@
 // Setter sets reaching the climber map: publishing a set through the same lifecycle the Plastic sync uses
 // (endSetAndBank, then startNewSet), and putting one climb live on a set that is already up.
-import { anchorFraction, gradeLabelOf, pointAlong, publishCheck, type PublishProblem } from '@vekt/shared';
+import { anchorFraction, gradeLabelOf, isBuiltinKey, pointAlong, publishCheck, type PublishProblem } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank, startNewSet, type NewClimb } from '../sets/lifecycle';
 import { CLIMB_COLS, type ClimbRow } from './dto';
@@ -123,7 +123,7 @@ export async function publishSet(
       holdColor: hex,
       holdColor2: hex2 ?? hex,
       setAt: c.date_set ?? set.set_date,
-      styleTags: JSON.parse(c.tags_json) as string[],
+      styleTags: (JSON.parse(c.tags_json) as string[]).filter(isBuiltinKey),
     });
   }
 
@@ -181,7 +181,7 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
            hold_color, hold_color2, set_at, style_tags_json, is_feature)
          VALUES (?, ?, ?, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), ?, ?, ?, ?, 'setter', ?, ?, ?, ?, 0)`,
       )
-      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], grade.label, grade.numeric, hex, hex2 ?? hex, c.date_set ?? at, c.tags_json),
+      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], grade.label, grade.numeric, hex, hex2 ?? hex, c.date_set ?? at, JSON.stringify((JSON.parse(c.tags_json) as string[]).filter(isBuiltinKey))),
     db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ? WHERE id = ?').bind(id, pin[0], pin[1], at, anchor, c.id),
   ]);
   return true;

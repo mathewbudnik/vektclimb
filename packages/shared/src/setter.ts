@@ -24,6 +24,8 @@ export const OFFERED_STATUSES: readonly number[] = [SETTER_STATUS.NOT_SET, SETTE
 /** The tags a setter can put on a climb: VEKT's 18 skills, which climbers' DNA also reads. */
 export const SETTER_TAGS = [...DNA_SKILLS.terrain, ...DNA_SKILLS.holds, ...DNA_SKILLS.movement] as string[];
 const Tag = z.string().refine((t) => SETTER_TAGS.includes(t), 'unknown tag');
+/** What a climb stores: a skill id or a gym tag key (`tag-…`). The worker checks it against the gym's live tags. */
+const TagKey = z.string().min(1).max(60);
 
 /** The highest stored grade on either scale: V17 on a boulder wall, 5.14d on a rope wall (setterRopes.ts). */
 export const MAX_GRADE = 26;
@@ -104,7 +106,7 @@ export const ClimbEditSchema = z.object({
   grade: Grade,
   status: z.number().int().min(1).max(7),
   setterIds: z.array(z.string()).max(10),
-  tags: z.array(Tag).max(18),
+  tags: z.array(TagKey).max(30),
   risk: z.number().int().min(0).max(3),
   intensity: z.number().int().min(0).max(3),
   complexity: z.number().int().min(0).max(3),
@@ -126,8 +128,8 @@ export type MoveWalls = { walls: MoveWall[]; logged: boolean };
 /** POST /climbs/tag: add and remove style tags on many climbs at once. */
 export const BulkTagSchema = z.object({
   ids: z.array(z.string()).min(1).max(200),
-  add: z.array(Tag).max(18).default([]),
-  remove: z.array(Tag).max(18).default([]),
+  add: z.array(TagKey).max(30).default([]),
+  remove: z.array(TagKey).max(30).default([]),
 });
 export type BulkTag = z.infer<typeof BulkTagSchema>;
 export type BulkTagResult = { changed: string[]; skipped: { id: string; reason: 'not_yours' | 'not_found' | 'stale' }[] };
@@ -197,7 +199,7 @@ export const PublishSchema = z.object({ finishedOnly: z.boolean().optional() });
 export const StripSchema = z.union([
   z.object({ ids: z.array(z.string()).min(1).max(100) }),
   z.object({ setId: z.string(), colorIds: z.array(z.string()).min(1) }),
-  z.object({ setId: z.string(), tags: z.array(Tag).min(1) }),
+  z.object({ setId: z.string(), tags: z.array(TagKey).min(1) }),
 ]);
 
 export const AssignmentSchema = z.object({
