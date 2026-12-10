@@ -325,11 +325,14 @@ describe('the Comments & ratings row', () => {
     expect(page).toContain('Comments &amp; ratings');
     expect(page).toContain('4 sends');
     expect(page).toContain('9 tries');
-    expect(page).toContain('V4');
-    expect(page).toContain('Soft 1');
-    expect(page).toContain('Solid 2');
-    expect(page).toContain('Hard 0');
+    expect(page).toContain('Easier 1 · As set 2 · Harder 0');
     expect(page).toContain('3 reactions');
+    expect(page).not.toMatch(/Soft|Solid|Hard /);
+  });
+
+  it('words the lean as Reports does', () => {
+    expect(show([entry])).toContain('Climbers say V4: as set (3 votes)');
+    expect(show([{ ...entry, consensus: null, votes: { easier: 0, asSet: 0, harder: 2 } }])).toContain('Climbers lean harder (2 votes)');
   });
 
   it('says so when the climb has no live climb yet', () => {
@@ -339,7 +342,7 @@ describe('the Comments & ratings row', () => {
   it('says so when a live climb has nothing logged', () => {
     const page = show([{ ...entry, sends: 0, tries: 0, consensus: null, votes: { easier: 0, asSet: 0, harder: 0 }, reactions: {} }]);
     expect(page).toContain('No sends or grade votes yet.');
-    expect(page).not.toContain('Soft');
+    expect(page).not.toContain('Easier');
   });
 
   it('is a row on the climb sheet, after Name and before the scales, only when given', () => {

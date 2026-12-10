@@ -1,9 +1,9 @@
 // The climb page's Comments & ratings row, read-only: what climbers already give on the live climb (VEKT has no climber
 // comments or star ratings). Counts only, from the gym feedback list, which holds live climbs only: a setter climb with
 // no entry is not published yet.
-import { feedbackLean, type FeedbackClimb } from '@vekt/shared';
+import type { FeedbackClimb } from '@vekt/shared';
 import { useFeedback } from '../apiData';
-import { gradeLabel } from '../grades';
+import { leanLine } from '../data/FeedbackTab';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const muted = 'text-[15px] text-fg-muted';
@@ -11,15 +11,13 @@ const muted = 'text-[15px] text-fg-muted';
 function Counts({ c }: { c: FeedbackClimb }) {
   const { easier, asSet, harder } = c.votes;
   const reactions = Object.values(c.reactions).reduce((a, b) => a + b, 0);
-  const lean = feedbackLean(c);
-  const line = [plural(c.sends, 'send'), plural(c.tries, 'try', 'tries'), c.consensus != null ? `Climbers say ${gradeLabel(c.consensus)}` : null, reactions ? plural(reactions, 'reaction') : null].filter(Boolean).join(' · ');
+  const line = [plural(c.sends, 'send'), plural(c.tries, 'try', 'tries'), reactions ? plural(reactions, 'reaction') : null].filter(Boolean).join(' · ');
+  // the vote words and the lean line are Reports → Feedback's
   return (
     <div className="flex flex-col gap-1 text-[15px]">
       <p>{line}</p>
-      <p className="text-fg-muted">
-        Soft {easier} · Solid {asSet} · Hard {harder}
-        {lean ? `: ${lean}` : ''}
-      </p>
+      <p className="text-fg-muted">Easier {easier} · As set {asSet} · Harder {harder}</p>
+      <p className="text-fg-muted">{leanLine(c)}</p>
     </div>
   );
 }
