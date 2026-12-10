@@ -206,7 +206,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   const fresh = claimable.filter((_, n) => claims[n]!.meta.changes === 1);
   if (fresh.length === 0) return 0;
 
-  const myGyms = new Set([player.home_gym_id ?? DEFAULT_GYM]);
+  const myGyms = new Set(player.home_gym_id ? [player.home_gym_id] : []);
   const suspendedNow = (player.suspended_until ?? 0) > now;
   const throttleKey = (i: SourcedItem) => `wall:${i.wallId}`;
   const due = fresh.filter((i) => {

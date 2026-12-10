@@ -205,6 +205,16 @@ describe('pushSweep', () => {
     expect(bodies().slice(1)).toEqual(['New set on Slab at Silver Street: 1 climb']);
   });
 
+  it('a player with no home gym gets no new-set push (no default gym)', async () => {
+    subscribe('me');
+    baselined('me');
+    f.db.exec(`update players set home_gym_id = null where id = 'me'`);
+    newSet('s1', 'w1', NOW - 2 * MIN);
+    climb('c1', 's1');
+    await pushSweep(f.env, NOW);
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
   it('a new-set push writes one hourly key, across gyms and walls', async () => {
     subscribe('me');
     baselined('me');
