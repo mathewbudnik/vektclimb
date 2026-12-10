@@ -43,4 +43,5 @@ CREATE TABLE `spray_problem_saves` (
 	`kind` text NOT NULL,
 	`created_at` integer NOT NULL
 );--> statement-breakpoint
-CREATE INDEX `spray_problem_saves_user_idx` ON `spray_problem_saves` (`user_id`, `kind`, `created_at`);
+CREATE INDEX `spray_problem_saves_user_idx` ON `spray_problem_saves` (`user_id`, `kind`, `created_at`);--> statement-breakpoint
+CREATE INDEX `spray_problem_saves_user_time_idx` ON `spray_problem_saves` (`user_id`, `created_at`);

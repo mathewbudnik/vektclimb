@@ -962,6 +962,36 @@ describe('reporting a spray problem (S3)', () => {
     expect(await view(setter, 'pr')).toBe(404);
   });
 
+  it('a reporter who cannot see the problem finds nothing: blocked, hidden, retired wall, discarded photo', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    seeded(setter);
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${q.id}', '${setter.id}', 1)`);
+    expect(await json(await report(q, 'spray_problem', 'pr'))).toEqual({ error: 'target_not_found' });
+    f.db.exec('delete from blocks');
+    f.db.exec("update spray_problems set hidden_at = 1 where id = 'pr'");
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(404);
+    f.db.exec("update spray_problems set hidden_at = null where id = 'pr'");
+    f.db.exec("update spray_walls set status = 'retired' where id = 'sw1'");
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(404);
+    f.db.exec("update spray_walls set status = 'published' where id = 'sw1'");
+    f.db.exec('update spray_wall_photos set discarded_at = 1');
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(404);
+    f.db.exec('update spray_wall_photos set discarded_at = null');
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(200);
+  });
+
+  it('a custom foot rule shows in the owner label and is wiped on remove', async () => {
+    const setter = await player('Sam');
+    const boss = await owner(await player('Boss'));
+    seeded(setter);
+    f.db.exec("update spray_problems set foot_rule = 'custom', foot_rule_text = 'Smears only' where id = 'pr'");
+    await threeReports('spray_problem', 'pr');
+    expect((await adminList(boss)).items[0]!.label).toBe('Test line · Sharp crimps, watch the heel · Smears only');
+    expect((await resolve(boss, 'spray_problem', 'pr', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select foot_rule, foot_rule_text from spray_problems where id = 'pr'").get()).toEqual({ foot_rule: 'marked', foot_rule_text: null });
+  });
+
   it('suspend7 suspends the setter', async () => {
     const setter = await player('Sam');
     const boss = await owner(await player('Boss'));

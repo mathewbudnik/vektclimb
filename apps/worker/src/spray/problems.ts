@@ -325,7 +325,8 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
     if (why.taken) {
       if (why.owner === player.id && why.on_wall === wall.id) {
         const stored = await problemFor(c, body.id, player.id);
-        return stored instanceof Response ? stored : c.json(toProblem(stored, await holdsOf(db, body.id), player.id, await setterOf(db, viewer, stored), stored.staff, now));
+        // Deleted (or otherwise gone from view): the id is spent.
+        return stored instanceof Response ? fail('id_taken', 409) : c.json(toProblem(stored, await holdsOf(db, body.id), player.id, await setterOf(db, viewer, stored), stored.staff, now));
       }
       return fail('id_taken', 409);
     }
@@ -544,10 +545,16 @@ sprayProblemRoutes.post('/problems/:id/hide', async (c) => {
   const id = c.req.param('id');
   if (!ID_SHAPE.test(id)) return fail('not_found', 404);
   const db = c.env.DB;
-  const target = await db.prepare('SELECT gym_id, status FROM spray_problems WHERE id = ? AND deleted_at IS NULL').bind(id).first<{ gym_id: string; status: string }>();
-  if (!target || target.status !== 'published') return fail('not_found', 404);
-  const staff = await staffAt(c, target.gym_id);
-  if (!staff) return fail('not_staff', 403);
+  // Staff first: whoever is not staff gets the same 403 for a missing, deleted, draft or published problem alike.
+  const target = await db
+    .prepare(
+      `SELECT k.gym_id, k.status, k.deleted_at, w.status AS wall_status FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id WHERE k.id = ?`,
+    )
+    .bind(id)
+    .first<{ gym_id: string; status: string; deleted_at: number | null; wall_status: string }>();
+  const staff = target ? await staffAt(c, target.gym_id) : null;
+  if (!target || !staff) return fail('not_staff', 403);
+  if (target.status !== 'published' || target.deleted_at !== null || target.wall_status === 'retired') return fail('not_found', 404);
   await refuseIfSuspended(c, player.id);
 
   const raw = await readJson(c, HIDE_BODY_MAX);

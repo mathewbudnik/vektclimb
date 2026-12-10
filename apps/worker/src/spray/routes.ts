@@ -40,7 +40,7 @@ export const SPRAY_UPLOADS_PER_HOUR = 10;
 type C = Context<{ Bindings: Env }>;
 
 export const fail = (error: string, status: 400 | 403 | 404 | 409 | 415 | 422 | 429, extra: Record<string, unknown> = {}) =>
-  Response.json({ error, ...extra }, { status, headers: { 'Cache-Control': NO_STORE } });
+  Response.json({ error, ...extra }, { status, headers: { 'Cache-Control': NO_STORE, Vary: 'Cookie' } });
 const notStaff = () => fail('not_staff', 403);
 const isUnique = (e: unknown) => /UNIQUE/i.test(e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? '')}` : String(e));
 

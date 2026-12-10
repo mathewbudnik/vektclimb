@@ -116,6 +116,41 @@ describe('text hygiene', () => {
   });
 });
 
+describe('text hygiene bypasses', () => {
+  const bad = (schema: { safeParse: (v: unknown) => { success: boolean } }, t: unknown) => expect(schema.safeParse(t).success, JSON.stringify(t)).toBe(false);
+  it('refuses invisible, control and separator characters in every text field', () => {
+    for (const ch of ['\u200b', '\u200c', '\u200d', '\u200e', '\u200f', '\u2060', '\u2064', '\ufeff', '\u202e', '\u2028', '\u2029', '\u0007', '\t', '\r']) {
+      bad(SprayProblemNameSchema, `a${ch}b`);
+      bad(SprayProblemDescSchema, `a${ch}b`);
+      bad(SprayProblemCreateSchema, body({ footRule: { key: 'custom', text: `a${ch}b` } }));
+    }
+    bad(SprayProblemNameSchema, 'a\nb');
+    expect(SprayProblemDescSchema.safeParse('a\nb').success).toBe(true);
+  });
+  it('wants a letter or number, and caps combining marks', () => {
+    for (const t of ['!!!', '❤️', '...']) {
+      bad(SprayProblemNameSchema, t);
+      bad(SprayProblemDescSchema, t);
+    }
+    expect(SprayProblemNameSchema.safeParse('V4!').success).toBe(true);
+    bad(SprayProblemNameSchema, 'a\u0301\u0302\u0303\u0304');
+    bad(SprayProblemDescSchema, 'a\u0301\u0302\u0303\u0304');
+    expect(SprayProblemNameSchema.safeParse('a\u0301\u0302\u0303').success).toBe(true);
+  });
+  it('counts code points, not UTF-16 units', () => {
+    expect(SprayProblemNameSchema.safeParse('𝐚'.repeat(40)).success).toBe(true);
+    bad(SprayProblemNameSchema, '𝐚'.repeat(41));
+    expect(SprayProblemCreateSchema.safeParse(body({ footRule: { key: 'custom', text: '𝐚'.repeat(30) } })).success).toBe(true);
+    bad(SprayProblemCreateSchema, body({ footRule: { key: 'custom', text: '𝐚'.repeat(31) } }));
+    expect(SprayProblemDescSchema.safeParse('𝐚'.repeat(500)).success).toBe(true);
+    bad(SprayProblemDescSchema, '𝐚'.repeat(501));
+  });
+  it('sees a link through width, joiners and combining marks', () => {
+    for (const t of ['ｈｔｔｐｓ：／／x.io', 'w\u034Fww.spam', 'ｗｗｗ．ｓｐａｍ', 'h\u200bttp://a', 'ftp:\u2060//a']) expect(hasLink(t), t).toBe(true);
+    expect(hasLink('V4.no')).toBe(false);
+  });
+});
+
 describe('patch body', () => {
   it('needs a baseVersion and at least one change', () => {
     expect(SprayProblemPatchSchema.safeParse({ baseVersion: 0 }).success).toBe(false);

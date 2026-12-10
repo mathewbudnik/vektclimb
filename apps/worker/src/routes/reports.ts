@@ -33,10 +33,17 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     const l = await openList(db, viewerId, id, Date.now());
     return l && { owner: l.ownerId, named: true };
   }
-  // A draft is the setter's alone, so anyone else reporting one finds nothing.
+  // Only someone who can open the problem can report it: the same rules as reading it (not deleted, published or their own,
+  // no block either way, not hidden, no open moderation hold, wall not retired, photo not discarded).
   if (type === 'spray_problem' && viewerId) {
     const row = await db
-      .prepare("SELECT setter_id AS owner, 1 AS named FROM spray_problems WHERE id = ?1 AND deleted_at IS NULL AND (status = 'published' OR setter_id = ?2)")
+      .prepare(
+        `SELECT k.setter_id AS owner, 1 AS named FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
+         WHERE k.id = ?1 AND k.deleted_at IS NULL AND w.status != 'retired' AND p.discarded_at IS NULL
+           AND (k.status = 'published' OR k.setter_id = ?2) AND (k.hidden_at IS NULL OR k.setter_id = ?2)
+           AND (k.setter_id IS NULL OR k.setter_id = ?2 OR k.setter_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2))
+           AND (k.setter_id = ?2 OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'spray_problem' AND h.target_id = k.id AND h.resolved_at IS NULL))`,
+      )
       .bind(id, viewerId)
       .first<{ owner: string | null; named: number }>();
     return row && { owner: row.owner, named: true };
@@ -184,7 +191,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
     list: 'SELECT name AS label FROM lists WHERE id = ? AND deleted_at IS NULL',
     gym_post: 'SELECT body AS label FROM gym_posts WHERE id = ? AND deleted_at IS NULL',
-    spray_problem: "SELECT name || CASE WHEN description IS NULL THEN '' ELSE ' · ' || substr(description, 1, 80) END AS label FROM spray_problems WHERE id = ?",
+    spray_problem: "SELECT name || CASE WHEN description IS NULL THEN '' ELSE ' · ' || substr(description, 1, 80) END || CASE WHEN foot_rule_text IS NULL THEN '' ELSE ' · ' || foot_rule_text END AS label FROM spray_problems WHERE id = ? AND deleted_at IS NULL",
     clip: '', // read below: it needs the hold colour's name
     climb: '', // read below: grade, hold colour and wall
     missing_climb: '', // read below: the wall and its gym
@@ -303,7 +310,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
         gym_post: () => q("UPDATE gym_posts SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         list: () => q("UPDATE lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, targetId),
-        spray_problem: () => q("UPDATE spray_problems SET deleted_at = ?, description = NULL, name = 'Removed problem', updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, now, targetId),
+        spray_problem: () => q("UPDATE spray_problems SET deleted_at = ?, description = NULL, foot_rule = 'marked', foot_rule_text = NULL, name = 'Removed problem', updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, now, targetId),
       }[targetType](),
     );
   }

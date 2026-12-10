@@ -868,7 +868,7 @@ export const sprayProblemSaves = sqliteTable(
     kind: text('kind').notNull(),
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [index('spray_problem_saves_user_idx').on(t.userId, t.kind, t.createdAt)],
+  (t) => [index('spray_problem_saves_user_idx').on(t.userId, t.kind, t.createdAt), index('spray_problem_saves_user_time_idx').on(t.userId, t.createdAt)],
 );
 
 /** A climber follows a gym (K21): its new sets push like the home gym's. At most 20 per player. */

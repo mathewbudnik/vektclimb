@@ -787,6 +787,54 @@ describe('edit, publish, delete, hide', () => {
   });
 });
 
+describe('fix wave 1', () => {
+  let x: World;
+  let pr: string;
+  beforeEach(async () => {
+    x = await world();
+    pr = (await create(x.P, x)).id;
+  });
+
+  it('hide answers every non-staff caller the same, whatever the problem is', async () => {
+    const dr = (await create(x.P, x, { status: 'draft' })).id;
+    const gone = (await create(x.P, x)).id;
+    await del(x.P, gone);
+    const blocked = (await create(x.Q, x)).id;
+    await f.call('POST', '/api/blocks', { userId: x.Q.id }, x.P.cookie);
+    const texts = [];
+    for (const id of [uuid(), dr, gone, pr, blocked]) {
+      const r = await hide(x.P, id);
+      expect(r.status).toBe(403);
+      expect(r.pulled).toBe(0);
+      texts.push(await r.text());
+    }
+    expect(new Set(texts).size).toBe(1);
+    // Staff of another gym too.
+    expect((await hide(x.M, pr)).status).toBe(403);
+  });
+  it('staff cannot hide on a retired wall, a draft or a deleted problem', async () => {
+    const dr = (await create(x.P, x, { status: 'draft' })).id;
+    expect((await hide(x.S, dr)).status).toBe(404);
+    expect((await hide(x.S, uuid())).status).toBe(403); // unknown reads like not being staff
+    await retire(x.S, x.w);
+    expect((await hide(x.S, pr)).status).toBe(404);
+  });
+  it('a retry of the id of one’s own deleted problem is 409 id_taken, and every refusal carries Vary: Cookie', async () => {
+    const b = body(x);
+    expect((await post(x.P, x.w, b)).status).toBe(201);
+    expect((await del(x.P, b.id as string)).status).toBe(204);
+    const r = await post(x.P, x.w, b);
+    expect(r.status).toBe(409);
+    expect((await r.json()).error).toBe('id_taken');
+    expect(r.res.headers.get('vary')).toContain('Cookie');
+    expect((await get(x.Q, uuid())).headers.get('vary')).toContain('Cookie');
+  });
+  it('indexes the save log by user and time for the caps', () => {
+    const idx = rowsOf("select sql from sqlite_master where type = 'index' and tbl_name = 'spray_problem_saves'").map((r) => String(r.sql));
+    expect(idx.some((q) => /\(`user_id`, `created_at`\)/.test(q))).toBe(true);
+  });
+});
+
 describe('statements per request', () => {
   it('stays within the budget for create, a 60-hold edit, a read with 60 holds and the list', async () => {
     const x = await world();

@@ -22,19 +22,29 @@ export const SPRAY_PROBLEM_MAX_BYTES = 32_768;
 export const SPRAY_FOOT_RULES = { marked: 'Marked feet only', any: 'Any feet', follow: 'Feet follow hands', none: 'No feet' } as const;
 export type FootRuleKey = keyof typeof SPRAY_FOOT_RULES | 'custom';
 
-/** A link to anywhere: a scheme separator or `www.`. Not a domain matcher, so grade-like text such as "V4.no" passes. */
-export const hasLink = (s: string): boolean => /:\/\/|www\./i.test(s);
+/**
+ * A link to anywhere: a scheme separator or `www.`. Not a domain matcher, so grade-like text such as "V4.no" passes. Looked at after
+ * NFKC (fullwidth `ｈｔｔｐｓ：／／` folds to ASCII) and with invisible and combining characters removed (`w͏ww.`).
+ */
+export const hasLink = (s: string): boolean => /:\/\/|www\./i.test(s.normalize('NFKC').replace(/[\p{Cf}\p{M}]/gu, ''));
 
-/** No control or format characters (zero-width, bidi), and at least one character that is not whitespace. */
-const visible = (s: string) => !/[\p{Cc}\p{Cf}]/u.test(s) && /[^\s]/u.test(s);
-export const SprayProblemNameSchema = z.string().trim().min(1).max(SPRAY_PROBLEM_NAME_MAX).refine(visible);
-const FootTextSchema = z.string().trim().min(1).max(SPRAY_FOOT_RULE_TEXT_MAX).refine(visible);
-/** CommentBodySchema's rule (no bidi controls, a visible character), with an empty text allowed and stored as null. */
+/** Length in code points, so one astral character counts once. */
+const cpLen = (s: string) => [...s].length;
+/** At least one letter or number, and no run of more than 3 combining marks. */
+const readable = (s: string) => /[\p{L}\p{N}]/u.test(s) && !/\p{M}{4,}/u.test(s);
+/** One line: no control, format (zero-width, bidi) or line and paragraph separator characters. */
+const oneLine = (s: string) => !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(s);
+/** As one line, but newlines stay. */
+const multiLine = (s: string) => !/[\p{Cf}\u2028\u2029]/u.test(s) && !/[^\P{Cc}\n]/u.test(s);
+const lineText = (max: number) => z.string().trim().min(1).refine((s) => cpLen(s) <= max).refine(oneLine).refine(readable);
+export const SprayProblemNameSchema = lineText(SPRAY_PROBLEM_NAME_MAX);
+const FootTextSchema = lineText(SPRAY_FOOT_RULE_TEXT_MAX);
+/** Empty becomes null; otherwise at most 500 code points, newlines allowed, a letter or number, no bidi or invisible characters. */
 export const SprayProblemDescSchema = z
   .string()
   .trim()
-  .max(SPRAY_PROBLEM_DESC_MAX)
-  .refine((b) => !/[‪-‮⁦-⁩]/.test(b) && (b === '' || /[^\s\p{Cf}\p{Cc}]/u.test(b)))
+  .refine((b) => cpLen(b) <= SPRAY_PROBLEM_DESC_MAX)
+  .refine((b) => b === '' || (multiLine(b) && readable(b)))
   .transform((b) => (b === '' ? null : b));
 
 const RoleSchema = z.enum(SPRAY_PROBLEM_ROLES);
