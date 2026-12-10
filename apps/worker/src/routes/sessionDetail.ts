@@ -148,6 +148,16 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
   ]);
   await fillGrades(db, player.id, [person], ctx.hidden, now);
 
+  // A note is the owner's alone: read only for their own page, never part of a shared send row.
+  const notes = new Map<string, string | null>();
+  if (own && group.climbs.length > 0) {
+    const ids = group.climbs.map((k) => k.ascentId);
+    const { results } = await db
+      .prepare(`SELECT id, note FROM ascents WHERE user_id = ? AND id IN (${ids.map(() => '?').join(',')})`)
+      .bind(player.id, ...ids)
+      .all<{ id: string; note: string | null }>();
+    for (const r of results) notes.set(r.id, r.note);
+  }
   const sorted = [...group.climbs].sort((a, b) => (b.gradeNum ?? -Infinity) - (a.gradeNum ?? -Infinity) || a.at - b.at);
   const minutes = visit ? Math.round((visit.last_seen - visit.first_seen) / 60_000) : null;
   const detail: SessionDetail = {
@@ -167,7 +177,7 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
     climbs: sorted.map((k) => ({
       ascentId: k.ascentId, climbId: climbIds.get(k.ascentId)!, clipId: clips.get(climbIds.get(k.ascentId)!) ?? null, at: k.at, grade: k.grade, hold: k.hold, holdHex: k.color, wall: k.wall, flash: k.flash, scored: k.scored, reason: k.reason,
       // Which try a send was is the climber's own business, like the tries behind it.
-      ...(own ? { sentOnTry: k.sentOnTry ?? null } : {}),
+      ...(own ? { sentOnTry: k.sentOnTry ?? null, note: notes.get(k.ascentId) ?? null } : {}),
     })),
     ...(own ? { tries } : {}),
     reactions: tallies.get(id) ?? emptyTally(),

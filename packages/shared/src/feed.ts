@@ -254,6 +254,8 @@ export const SessionDetailSchema = z.object({
       reason: z.enum(LOG_REASONS).nullable(),
       /** Which try this send was; the owner only, null when unknown. */
       sentOnTry: z.number().int().min(1).nullable().optional(),
+      /** The climber's private note on this send; the owner only, null when none. */
+      note: z.string().nullable().optional(),
     }),
   ),
   /** Tries counted that day at that gym; the owner only. */

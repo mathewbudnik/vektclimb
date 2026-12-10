@@ -259,6 +259,7 @@ export const ascents = sqliteTable(
     countsForTerritory: bool('counts_for_territory').notNull(),
     reason: text('reason'),
     triesBefore: integer('tries_before'),
+    note: text('note'), // 0058: the climber's private note on the send; UPDATE is allowed on it
   },
   (t) => [
     index('ascents_gym_set_idx').on(t.gymId, t.setId),

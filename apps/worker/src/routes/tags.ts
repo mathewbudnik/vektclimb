@@ -1,6 +1,6 @@
 // PUT /api/climbs/:id/tag and GET /api/me/tags: a climber tags a climb they sent with a terrain, hold and
 // movement skill. Whole-row writes, last one wins, no XP.
-import { DNA_SKILLS, MAX_TAG_CLIMBS, TagBodySchema, skillOf, type ClimbTag, type MyTags, type SkillsByStrand, type StyleId } from '@vekt/shared';
+import { DNA_SKILLS, MAX_TAG_CLIMBS, NoteBodySchema, TagBodySchema, skillOf, type ClimbTag, type MyTags, type SkillsByStrand, type StyleId } from '@vekt/shared';
 import { Hono } from 'hono';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
@@ -50,6 +50,21 @@ tagRoutes.put('/:id/tag', async (c) => {
 });
 
 export const tagsRoutes = new Hono<{ Bindings: Env }>();
+
+// PUT /api/me/sends/:clientId/note: the climber's private note on one of their own sends. Empty clears it.
+tagsRoutes.put('/sends/:clientId/note', async (c) => {
+  const player = await requirePlayer(c);
+  await refuseIfSuspended(c, player.id);
+  const parsed = NoteBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'note' }, 400);
+  c.header('Cache-Control', 'no-store');
+  const r = await c.env.DB
+    .prepare('UPDATE ascents SET note = ? WHERE client_id = ? AND user_id = ?')
+    .bind(parsed.data.note || null, c.req.param('clientId'), player.id)
+    .run();
+  if (r.meta.changes === 0) return c.json({ error: 'no_send' }, 404);
+  return c.json({ ok: true });
+});
 
 tagsRoutes.get('/tags', async (c) => {
   const player = await requirePlayer(c);

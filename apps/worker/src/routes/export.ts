@@ -23,7 +23,7 @@ exportRoutes.get('/', async (c) => {
       .first<{ display_name: string; birth_year: number | null; created_at: number; terms_version: string | null; terms_accepted_at: number | null }>(),
     q(`SELECT a.id, a.climb_id AS climbId, a.logged_at AS loggedAt, a.effective_at AS effectiveAt, a.source, a.is_flash AS isFlash,
               a.is_repeat AS isRepeat, a.tier_at_send AS tierAtSend, a.geo_status AS geoStatus, a.geo_json AS geoJson,
-              a.hold_until AS holdUntil, a.counts_for_territory AS countsForTerritory, a.reason,
+              a.hold_until AS holdUntil, a.counts_for_territory AS countsForTerritory, a.reason, a.note,
               c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall, w.gym_id AS gymId
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id
        WHERE a.user_id = ? ORDER BY a.logged_at, a.id`),

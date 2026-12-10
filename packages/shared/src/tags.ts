@@ -6,6 +6,11 @@ import type { StyleId } from './styles';
 
 const strandSkill = (strand: keyof typeof DNA_SKILLS) => z.enum(DNA_SKILLS[strand] as [StyleId, ...StyleId[]]).nullable();
 
+/** A private note on a send. Empty clears it. */
+export const NOTE_MAX = 500;
+export const NoteBodySchema = z.object({ note: z.string().trim().max(NOTE_MAX) });
+export type NoteBody = z.infer<typeof NoteBodySchema>;
+
 export const TagBodySchema = z.object({
   terrain: strandSkill('terrain'),
   hold: strandSkill('holds'),
