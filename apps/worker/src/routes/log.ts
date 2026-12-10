@@ -244,18 +244,18 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   // This player's earlier sends of these climbs (a climb belongs to one set):
   // - `scored`: a counting unique send exists, so a new one is a repeat (0 points).
-  // - `xpGiven`: a unique send exists at all, so its XP is already paid (once per climb per set).
-  // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb.
+  // - `xpGiven`: a unique send exists that could pay, so its XP is already paid (once per climb per set).
+  // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb; a game_off send paid no XP, so it doesn't either.
   const { results: priorRows } = await db
     .prepare(
-      `SELECT climb_id, max(counts_for_territory) AS counted FROM ascents
+      `SELECT climb_id, max(counts_for_territory) AS counted, max(reason IS NOT 'game_off') AS payable FROM ascents
        WHERE user_id = ? AND is_repeat = 0 AND climb_id IN (${placeholders(climbIds.length)})
        GROUP BY climb_id`,
     )
     .bind(userId, ...climbIds)
-    .all<{ climb_id: string; counted: number }>();
+    .all<{ climb_id: string; counted: number; payable: number }>();
   const scored = new Set(priorRows.filter((r) => r.counted === 1).map((r) => r.climb_id));
-  const xpGiven = new Set(priorRows.map((r) => r.climb_id));
+  const xpGiven = new Set(priorRows.filter((r) => r.payable === 1).map((r) => r.climb_id));
   const window = await placementSends(db, userId, gym.id, now, cfg);
 
   // 3. Hourly cap on new sends (replays above don't count against it).
@@ -402,15 +402,17 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   // 4. One D1 batch: the ascents, their XP and the new placement land together or not at all.
   const next = nextPlacement(window, before, now, cfg);
-  statements.push(
-    db
-      .prepare(
-        `INSERT INTO player_tiers (user_id, gym_id, tier, provisional, promoted_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (user_id, gym_id) DO UPDATE SET
-           tier = excluded.tier, provisional = excluded.provisional, promoted_at = excluded.promoted_at`,
-      )
-      .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
-  );
+  if (game) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO player_tiers (user_id, gym_id, tier, provisional, promoted_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (user_id, gym_id) DO UPDATE SET
+             tier = excluded.tier, provisional = excluded.provisional, promoted_at = excluded.promoted_at`,
+        )
+        .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
+    );
+  }
   await db.batch(statements);
   const tier = { tier: next.tier, provisional: next.provisional };
 

@@ -1050,6 +1050,24 @@ describe('POST /api/log: game off', () => {
     expect(progress.pyramid.all.rows.find((r) => r.grade === 1)?.sends).toBe(1);
   });
 
+  it('a game-off send writes no player_tiers row', async () => {
+    gameOffEnv('sst');
+    const { cookie, id } = await player();
+    await log(cookie, [send('v1')]);
+    expect(count('player_tiers where user_id = ?', id)).toBe(0);
+  });
+
+  it('a game-off send does not block the XP when the same climb is sent with the game on', async () => {
+    gameOffEnv('sst');
+    const { cookie, id } = await player();
+    await log(cookie, [send('v1')]);
+    expect(count('xp_ledger where user_id = ?', id)).toBe(0);
+    gameOffEnv('');
+    const body = await log(cookie, [send('v1')]);
+    expect(body.accepted[0]).toMatchObject({ xp: 10 });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(1);
+  });
+
   it('a game-on gym is unchanged', async () => {
     gameOffEnv('memorial');
     const { cookie } = await player();
