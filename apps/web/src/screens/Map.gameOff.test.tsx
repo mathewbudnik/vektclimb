@@ -17,9 +17,9 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('../gym/GymContext', () => ({ useGym: () => ({ slug: 'sst', info: { name: 'Silver Street' } }) }));
 vi.mock('../gym/GymPicker', () => ({ GymPicker: () => null }));
 vi.mock('../inbox/InboxBell', () => ({ InboxBell: () => null }));
-vi.mock('../log/CheckInStatus', () => ({ CheckInStatus: () => null }));
+vi.mock('../log/CheckInStatus', () => ({ CheckInStatus: () => <i data-checkin-status /> }));
 vi.mock('../replay/SinceLastVisit', () => ({ SinceLastVisit: () => <i data-since-last-visit /> }));
-vi.mock('../design/Frame', () => ({ Frame: ({ children }: { children: unknown }) => <div>{children as never}</div> }));
+vi.mock('../design/Frame', () => ({ Frame: ({ children, caption }: { children: unknown; caption?: unknown }) => <div>{caption as never}{children as never}</div> }));
 vi.mock('../session', () => ({ useMe: () => ({ data: { id: 'u1', crewId: null, profileComplete: true, tier: { tier: 'v3' } } }) }));
 vi.mock('../crew/useCrew', () => ({ useCrew: () => ({ data: undefined }) }));
 vi.mock('../sent/useSent', () => ({ useSent: () => ({ data: new Set(['c1']) }) }));
@@ -74,6 +74,7 @@ describe('MapScreen with the game off', () => {
     expect(html).not.toContain('data-map-hud');
     expect(html).not.toContain('data-crown-line');
     expect(html).not.toContain('data-since-last-visit');
+    expect(html).not.toContain('data-checkin-status');
     expect(html).toContain('data-view="individual"');
     expect(html).toContain('data-layers="0"');
     expect(html).toContain('data-flips="0"');
@@ -97,6 +98,7 @@ describe('MapScreen with the game off', () => {
     const html = shown();
     expect(html).toContain('data-map-view');
     expect(html).toContain('data-map-hud');
+    expect(html).toContain('data-checkin-status');
     expect(html).toContain('data-layers="1"');
     expect(html).toContain('data-territory="true"');
   });

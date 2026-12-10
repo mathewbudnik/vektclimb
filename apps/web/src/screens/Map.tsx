@@ -563,7 +563,7 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title={<GymPicker />} caption={<CheckInStatus compact />} action={<InboxBell />}>
+      <Frame title={<GymPicker />} caption={gameOn ? <CheckInStatus compact /> : undefined} action={<InboxBell />}>
         {body}
       </Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}
