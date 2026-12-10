@@ -93,7 +93,7 @@
 | Staff of gym A at gym B | 403 `not_staff` on every write to B's walls, including a wall id from B used through any route. Rights key on the wall's own `gym_id`, never on a slug the client sends. | Per-gym rights. | None. |
 | Upload format | `PUT /api/spray/walls/:id/photo`, the raw image as the body (not multipart), `Content-Type` one of `image/jpeg`, `image/webp`, `image/png` (`SPRAY_PHOTO_TYPES`), else 415 `unsupported_type` before reading. | Same shape as the setter media route; no multipart parser in the Worker. | None. |
 | Size cap | **Server cap 4 MiB** (`SPRAY_PHOTO_MAX_BYTES = 4_194_304`), enforced while streaming (`readImageBody`): a declared `Content-Length` over the cap is 413 before reading; a missing or lying length is cut off at the cap with the stream cancelled (413 `too_large`). An empty body is 400 `empty`. The browser aims for **1.5 MB** (`SPRAY_PHOTO_TARGET_BYTES`) at **2,048 px** on the long side (`SPRAY_PHOTO_MAX_SIDE`). Stored width and height must be 320 to 4,096 px per side (`SPRAY_PHOTO_MIN_SIDE`, `SPRAY_PHOTO_SERVER_MAX_SIDE`), else 422 `bad_size`. | KV allows 25 MiB per value and 1 GB per account; at ≤4 MiB, 2 walls × 3 gyms with a reset a month stays far under. 2,048 px is enough to draw holds on in S2. | A very dense wall might need 4 MiB at 2,048 px; the browser steps quality down before it gives up. |
-| Bytes check | `inspectImage` checks the magic bytes **and** the structure, without decoding: JPEG must start `FF D8 FF`, walk its segments to a SOF0/1/2 for the size, and **end with `FF D9`** with nothing after; PNG must start with its 8-byte signature, have `IHDR` first and `IEND` ending exactly at the end of the file; WebP must be `RIFF….WEBP` with the RIFF size equal to the file length minus 8, and a `VP8 `/`VP8L`/`VP8X` size. Anything else is 422 `not_image`. A sniffed type that differs from `Content-Type` is 415 `type_mismatch`. | Kills the "image plus appended HTML or ZIP" polyglot and wrong-label uploads. No decode means no decompression bomb on the server. | A camera file with trailing padding is refused; the app always re-encodes, so only hand-made uploads meet this. |
+| Bytes check | `inspectImage` checks the magic bytes **and** the structure, without decoding: JPEG must start `FF D8 FF`, walk its segments to a SOF0/1/2 for the size, then after SOS walk the scan data to the first real EOI (inside scan data `FF` is followed only by `00` or `D0`–`D7`), and that EOI must be the last two bytes of the file; PNG must start with its 8-byte signature, have `IHDR` first and `IEND` ending exactly at the end of the file; WebP must be `RIFF….WEBP` with the RIFF size equal to the file length minus 8, and a `VP8 `/`VP8L`/`VP8X` size. Anything else is 422 `not_image`. A sniffed type that differs from `Content-Type` is 415 `type_mismatch`. | Kills the "image plus appended HTML or ZIP" polyglot and wrong-label uploads. No decode means no decompression bomb on the server. | A camera file with trailing padding is refused; the app always re-encodes, so only hand-made uploads meet this. |
 | EXIF and GPS | **Stripped twice, failing closed.** The browser always re-encodes through a canvas to JPEG, which drops EXIF; if it can't decode the file it refuses (`photo.ts`), never falling back to the original. The server also splices out JPEG `APP1` (EXIF, XMP), `APP13` (IPTC) and `COM` segments and PNG `eXIf`, `tEXt`, `iTXt`, `zTXt` chunks before storing. A WebP with an `EXIF` or `XMP ` chunk is refused (422 `metadata`) because removing it means rewriting the header. | A phone photo carries the gym's GPS and the device. Some browsers add a small EXIF block to canvas output, so refusing all EXIF would break uploads; stripping can't. | A WebP from some desktop tool is refused; the app never sends WebP. |
 | Hostile content that passes | A JPEG with HTML in a segment the strip keeps is stored. It is harmless because the photo route sends the **stored, sniffed** `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Content-Disposition: inline`. | Header defence covers what structure checks can't. | None. |
 | People in photos | Upload and publish are staff only. Before Publish the screen says `Check the photo shows only the wall, with no one in it. Climbers at {gym} will see it once you publish.` Every read needs a signed-in 18+ player. No face detection or blurring. | A gym wall photo can catch a climber. Staff are the gym's own people and decide. | A photo with a person can be replaced by publishing a new one; the old one then shows only to staff in S6. Removing a published photo outright is not built (SQL plus a KV delete by the owner). |
@@ -164,7 +164,7 @@ Each item has a test in the owning task. A reviewer should read these first.
    - A 0-byte body → 400 `empty`.
    - `Content-Type: text/html` or `image/svg+xml` or `image/gif` → 415 `unsupported_type`, nothing read.
    - A PNG sent as `image/jpeg` → 415 `type_mismatch`.
-   - A valid JPEG with `<html>…` appended after `FF D9` → 422 `not_image`. A PNG with bytes after `IEND` → 422. A WebP whose RIFF size is wrong → 422. Random bytes → 422.
+   - A valid JPEG with `<html>…` appended after `FF D9` → 422 `not_image`. The same with `FF D9` added again after the HTML (re-terminated) → 422 `not_image`. A PNG with bytes after `IEND` → 422. A WebP whose RIFF size is wrong → 422. Random bytes → 422.
    - A JPEG with an `APP1` `Exif` segment holding a GPS tag and a `COM` segment → 201; the stored KV bytes contain neither `Exif\0\0` nor the comment text, and still start `FF D8` and end `FF D9`. A PNG with `tEXt` and `eXIf` → 201, stored without them. A WebP with an `EXIF` chunk → 422 `metadata`.
    - A JPEG 200×200 → 422 `bad_size`; 5000×300 → 422 `bad_size`.
    - A JPEG with an HTML string inside an `APP0` segment (kept) → 201, and the photo route answers it with the sniffed `Content-Type: image/jpeg`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`.
@@ -204,6 +204,7 @@ Each item has a test in the owning task. A reviewer should read these first.
 - An unknown slug is 404 `gym_not_found`; a bad slug is 400 `bad_slug`; a wall id longer than 64 or with `/` is 404 without a query.
 - Uploading to a retired wall → 404.
 - Discarding: upload twice; the first draft row has `discarded_at`, and its KV key is gone; the second is the draft.
+- A failing insert batch (stub `DB.batch` to throw once) leaves no KV key behind.
 - `inspectImage` unit cases: JPEG progressive (SOF2) size read; a JPEG with a segment length running past the end → `not_image`; PNG `IHDR` not first → `not_image`; WebP `VP8L` and `VP8X` sizes read.
 
 ---
@@ -261,7 +262,6 @@ Each item has a test in the owning task. A reviewer should read these first.
   	`bytes` integer NOT NULL,
   	`width` integer NOT NULL,
   	`height` integer NOT NULL,
-  	`sha256` text NOT NULL,
   	`created_by_staff` text,
   	`created_at` integer NOT NULL,
   	`published_at` integer,
@@ -312,7 +312,7 @@ Each item has a test in the owning task. A reviewer should read these first.
     | { ok: false; error: 'not_image' | 'metadata' };
   export function inspectImage(input: Uint8Array): Inspected;
   ```
-  - JPEG: `FF D8 FF` start. Walk markers from offset 2: each segment `FF xx` with a 2-byte big-endian length (markers `D0`–`D7`, `01` have none). Drop `E1` (APP1), `ED` (APP13) and `FE` (COM) segments into the output; keep the rest. Read height/width from `C0`, `C1` or `C2`. At `DA` (SOS) copy the rest of the file unchanged. The file must end with `FF D9` and the walk must never run past the end. No SOF before SOS → `not_image`.
+  - JPEG: `FF D8 FF` start. Walk markers from offset 2: each segment `FF xx` with a 2-byte big-endian length (markers `D0`–`D7`, `01` have none). Leave `E1` (APP1), `ED` (APP13) and `FE` (COM) segments out of the output; copy every other segment. Read height/width from `C0`, `C1` or `C2`. At `DA` (SOS) copy the rest unchanged, while walking the scan data: a `FF` followed by `00` or `D0`–`D7` is scan data, a `FF D9` is the end of the image and must be the file's last two bytes (anything after it, even data that ends in another `FF D9`, is `not_image`). The walk must never run past the end. No SOF before SOS → `not_image`.
   - PNG: 8-byte signature, then chunks (4-byte length, 4-byte type, data, 4-byte CRC). `IHDR` first (width, height at data offsets 0 and 4). Drop `eXIf`, `tEXt`, `iTXt`, `zTXt`. The `IEND` chunk must end exactly at the file's end.
   - WebP: `RIFF`, little-endian size = length − 8, `WEBP`. Chunks: `VP8 ` (size from the frame header at data offset 6: 14-bit width and height), `VP8L` (signature `0x2F`, 14-bit width−1 and height−1), `VP8X` (24-bit width−1 and height−1 at data offsets 4 and 7). Any `EXIF` or `XMP ` chunk → `metadata`. Not stripped.
   - Size limits (`bad_size`) are checked by the route, not here.
@@ -337,11 +337,11 @@ Each item has a test in the owning task. A reviewer should read these first.
     3. Rate pre-check: `SELECT count(*) FROM spray_wall_photos WHERE gym_id = ? AND created_at > ?` ≥ limit → 429.
     4. `readImageBody(c, SPRAY_PHOTO_MAX_BYTES)`.
     5. `inspectImage`; `not_image` → 422 `{ error: 'not_image' }`; `metadata` → 422 `{ error: 'metadata' }`; sniffed type ≠ header type → 415 `type_mismatch`; a side under 320 or over 4,096 → 422 `bad_size`.
-    6. `id = randomUUID()`, `key = spray/<gymId>/<wallId>/<id>.<ext>`, `sha256` of the stripped bytes; `BLOBS.put(key, stripped)`.
+    6. `id = randomUUID()`, `key = spray/<gymId>/<wallId>/<id>.<ext>`; `BLOBS.put(key, stripped)`.
     7. One `db.batch`:
        - the guarded insert (`INSERT … SELECT … WHERE (SELECT count(*) … created_at > ?) < ?`);
        - `UPDATE spray_wall_photos SET discarded_at = ? WHERE wall_id = ? AND published_at IS NULL AND discarded_at IS NULL AND id != ?1 AND EXISTS (SELECT 1 FROM spray_wall_photos WHERE id = ?1) RETURNING blob_key`.
-    8. Insert `changes === 0` → `BLOBS.delete(key)`, 429. Otherwise delete each returned old draft key (best effort), and answer 201 with the `SprayPhoto` (`version: null`).
+    8. If the batch throws, `BLOBS.delete(key)` and rethrow (no KV value without a row, as `setter/media.ts` `store` does). Insert `changes === 0` → `BLOBS.delete(key)`, 429. Otherwise delete each returned old draft key (best effort), and answer 201 with the `SprayPhoto` (`version: null`).
   - **`POST /api/spray/walls/:id/publish`**: player; wall (staff view); `staffAt` else 403; parse `SprayPublishSchema` else 400 `invalid`; suspension; one `db.batch`:
     ```sql
     UPDATE spray_wall_photos SET published_at = ?1,
@@ -445,7 +445,7 @@ Each item has a test in the owning task. A reviewer should read these first.
   - `GymSheet.test.tsx`: the `spray` node renders in both header branches when passed and not when absent; existing cases pass unchanged.
 - [ ] **Step 2: Run, confirm RED:** `npx vitest run --root apps/web src/spray src/map/GymSheet.test.tsx`.
 - [ ] **Step 3: Implement.** Then the web suite and `npm run typecheck`: green. `git diff --stat` shows nothing under `apps/web/src/setter/`, `apps/web/src/design/`, `map/GymMap.tsx` or `map/IsoWall.tsx`.
-- [ ] **Step 4: Check it in the browser** (CLAUDE.md verification rule): `preview_start` the local app (`dev`) with the local worker (`worker`, `--local`) and migration 0073 applied locally only, signed in as a local test player with a local `setter_staff` row at `sst`. Map → Walls → `Add a spray wall` → `/spray/<id>` → `Choose a photo` (any local JPEG of a wall, no people) → preview → `Publish this photo`. At 390 px and desktop; console clean. Screenshot at 390 px. Task 3 does the two-player done-when.
+- [ ] **Step 4: Check it in the browser** (CLAUDE.md verification rule): `preview_start` the local app (`dev`) with the local worker (`worker`, `--local`) and migration 0073 applied locally only, signed in as a local test player with a local `setter_staff` row at `sst`. Map → Walls → `Add a spray wall` → `/spray/<id>` → `Choose a photo` (any local JPEG of a wall, no people) → preview → `Publish this photo`. At 390 px and desktop; console clean. At 390 px, with the gym sheet open as staff with two walls (the longest `Spray walls` row), the Walls list below the header is still visible and scrolls. Screenshot at 390 px. Task 3 does the two-player done-when.
 - [ ] **Step 5: Commit** `feat(spray): spray wall screen, staff photo upload, gym sheet links (S1)`.
 
 ---
