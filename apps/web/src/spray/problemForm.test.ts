@@ -1,6 +1,6 @@
 import { SprayProblemCreateSchema, randomProblemName, type SprayProblem } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { form, formCreate, formDirty, formIssue, formPatch, initForm } from './problemForm';
+import { form, formCreate, formDirty, formIssue, formPatch, initForm, issueLine } from './problemForm';
 
 const H = '00000000-0000-4000-8000-000000000001';
 const U = '00000000-0000-4000-8000-0000000000aa';
@@ -47,16 +47,30 @@ describe('form reducer', () => {
 
 describe('formIssue and formCreate', () => {
   const ok = { ...initForm(null), name: 'Mine' };
-  it('names the first thing to fix', () => {
-    expect(formIssue(initForm(null))).toBe('name');
-    expect(formIssue({ ...ok, name: '   ' })).toBe('name');
-    expect(formIssue({ ...ok, footKey: 'custom', footText: '' })).toBe('foot');
+  it('names the first thing to fix, and what is wrong with it', () => {
+    expect(formIssue(initForm(null))).toBe('name_empty');
+    expect(formIssue({ ...ok, name: '   ' })).toBe('name_empty');
+    expect(formIssue({ ...ok, name: 'x'.repeat(41) })).toBe('name_long');
+    expect(formIssue({ ...ok, name: '\u200B\u200B' })).toBe('name_chars');
+    expect(formIssue({ ...ok, name: 'a\u202Eb' })).toBe('name_chars');
+    expect(formIssue({ ...ok, description: 'x'.repeat(501) })).toBe('description_long');
+    expect(formIssue({ ...ok, description: 'a\u202Eb' })).toBe('description_chars');
+    expect(formIssue({ ...ok, name: 'Zero\u200Dwidth joiner' })).toBeNull();
+    expect(formIssue({ ...ok, footKey: 'custom', footText: '' })).toBe('foot_empty');
+    expect(formIssue({ ...ok, footKey: 'custom', footText: 'x'.repeat(31) })).toBe('foot_long');
+    expect(formIssue({ ...ok, footKey: 'custom', footText: 'a\u0007b' })).toBe('foot_chars');
     expect(formIssue({ ...ok, name: 'see https://x.io' })).toBe('link');
     expect(formIssue({ ...ok, description: 'WWW.spam' })).toBe('link');
     expect(formIssue({ ...ok, footKey: 'custom', footText: 'ftp://a' })).toBe('link');
-    expect(formIssue({ ...ok, name: 'x'.repeat(41) })).toBe('name');
-    expect(formIssue({ ...ok, description: 'x'.repeat(501) })).toBe('description');
     expect(formIssue(ok)).toBeNull();
+  });
+  it('words each issue as the fix to make', () => {
+    const lines = (['name_empty', 'name_long', 'name_chars', 'description_long', 'description_chars', 'foot_empty', 'foot_long', 'foot_chars', 'link'] as const).map(issueLine);
+    expect(new Set(lines).size).toBe(9);
+    expect(issueLine('name_long')).toContain('40 characters');
+    expect(issueLine('name_chars')).toContain('hidden characters');
+    expect(issueLine('name_empty')).not.toContain('hidden');
+    expect(issueLine('link')).toBe("Links aren't allowed in problems.");
   });
   it('makes a body the worker accepts', () => {
     const body = formCreate({ ...ok, tags: ['holds-crimp'], description: '  hi  ' }, U, 'published', holds);

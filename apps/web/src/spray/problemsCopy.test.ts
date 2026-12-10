@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { droppedLine, hiddenLine, leavePrompt, noHolds, notYours, pickHelp, removedLine, roleProblem, roleSummary, roleSummaryText, saveError, stylesMax, notice, notPublished, LEGEND } from './problemsCopy';
+import { holdGoneNote, droppedLine, hiddenLine, leavePrompt, noHolds, notYours, pickHelp, removedLine, roleProblem, roleSummary, roleSummaryText, saveError, stylesMax, notice, notPublished, LEGEND } from './problemsCopy';
 
 const err = (code: string, extra: Record<string, unknown> = {}) => Object.assign(new Error(code), { code, ...extra });
 
@@ -11,6 +11,7 @@ describe('problemsCopy', () => {
     expect(notYours).toBe('You can only edit problems you set.');
     expect(hiddenLine).toBe('The gym hid this problem.');
     expect(stylesMax).toBe('3 styles at most.');
+    expect(holdGoneNote).toBe("A hold you picked was taken off the wall: it's been removed from your pick.");
     expect(notPublished).toBe("This wall isn't open for problems yet.");
     expect(LEGEND).toEqual(['Start', 'Hand', 'Foot', 'Finish']);
   });
@@ -53,9 +54,19 @@ describe('problemsCopy', () => {
     expect(saveError(err('rate_limited', { limit: 'hour' }))).toBe('Too many changes in the last hour. Try again later.');
     expect(saveError(err('rate_limited', { limit: 'photo' }))).toBe('This wall has 2,000 problems, the most it can hold.');
     expect(saveError(err('suspended'))).toBe("Your account can't set problems right now.");
-    expect(saveError(err('id_taken'))).toBe("Couldn't save. Check your connection and try again.");
+    expect(saveError(err('id_taken'))).toBe('This problem was already saved from another place. Open it from Your problems.');
     expect(saveError(new TypeError('x'))).toBe("Couldn't save. Check your connection and try again.");
-    expect(saveError(err('invalid', { reason: 'shape' }))).toBe("Couldn't save. Check your connection and try again.");
+    expect(saveError(err('invalid', { reason: 'shape' }))).toBe("That text can't be saved. Remove symbols or hidden characters.");
+    expect(saveError(err('invalid', { reason: 'shape', field: 'name' }))).toBe("The name can't be saved. Remove symbols or hidden characters.");
+    expect(saveError(err('unauthorized', { status: 401 }))).toBe('Sign in to set a problem.');
+    expect(saveError(err('failed', { status: 401 }))).toBe('Sign in to set a problem.');
+    expect(saveError(err('not_found', { status: 404 }))).toBe('This problem was removed.');
+    expect(saveError(err('failed', { status: 404 }))).toBe('This problem was removed.');
+    expect(saveError(err('too_large', { status: 413 }))).toBe('This problem is too big to save. Remove some holds or text.');
+    expect(saveError(err('not_staff', { status: 403 }))).toBe("Only this gym's staff can do that.");
+    // A server answer is never worded as a connection problem.
+    expect(saveError(err('failed', { status: 500 }))).not.toContain('connection');
+    expect(saveError(err('invalid', { reason: 'status' }))).not.toContain('connection');
   });
   it('uses no game words and no due wording', () => {
     const all = [pickHelp, leavePrompt, noHolds, notYours, hiddenLine, stylesMax, notPublished].join(' ');

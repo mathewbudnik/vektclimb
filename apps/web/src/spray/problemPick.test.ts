@@ -95,6 +95,21 @@ describe('pick: double-tap', () => {
   });
 });
 
+describe('pick: drop', () => {
+  it('removes the named holds, clears chosen if it was one, and leaves the rest', () => {
+    const s = run([{ type: 'active', role: 'start' }, tap(1, 0), { type: 'active', role: 'hand' }, tap(2, 1000), tap(3, 2000), { type: 'choose', id: id(2) }]);
+    const d = pick(s, { type: 'drop', ids: [id(2), id(9)] });
+    expect([...d.roles.keys()]).toEqual([id(1), id(3)]);
+    expect(d.chosen).toBeNull();
+    expect(d.last).toBeNull();
+  });
+  it('is the same state when nothing is named or none is picked', () => {
+    const s = run([tap(1, 0)]);
+    expect(pick(s, { type: 'drop', ids: [] })).toBe(s);
+    expect(pick(s, { type: 'drop', ids: [id(9)] })).toBe(s);
+  });
+});
+
 describe('pick: the picker and load', () => {
   it('choose and setRole work from the keyboard path, with the same limits', () => {
     let s = run([{ type: 'choose', id: id(7) }, { type: 'setRole', id: id(7), role: 'start' }]);

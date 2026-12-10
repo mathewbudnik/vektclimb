@@ -20,21 +20,24 @@ import {
   type SprayRole,
   type SprayWallPage,
 } from '@vekt/shared';
-import { useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
-import { Icon } from '../design/icons';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
+import { SprayBack } from './SprayBack';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
+import { CHIP } from './chipStyle';
 import { HoldPicker } from './HoldPicker';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { ProblemLayer, type ProblemHold } from './ProblemLayer';
-import { form, formCreate, formDirty, formIssue, formPatch, initForm, issueLine, type Form, type FormAction, type Issue } from './problemForm';
+import { form, formIssue, initForm, issueLine, type Form, type FormAction, type Issue } from './problemForm';
+import { clearBackup, readBackup, writeBackup, type Backup } from './problemBackup';
 import { initPick, loadDropped, pick, pickCounts, pickProblem, pickedHolds } from './problemPick';
+import { holdsChanged, isDirty, makeOnce, runSave, type SaveKind } from './problemSave';
 import { signedOut, type ProblemError } from './problemsApi';
-import { droppedLine, leavePrompt, noHolds, notPublished, notYours, notice, pickHelp, roleProblem, roleSummaryText, saveError, stylesMax } from './problemsCopy';
+import { droppedLine, holdGoneNote, leavePrompt, noHolds, notPublished, notYours, notice, pickHelp, roleProblem, roleSummaryText, saveError, stylesMax } from './problemsCopy';
 import { selectionOrder } from './holdEdits';
 import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -48,7 +51,6 @@ const noGuard: UseGuard = () => ({ blocked: false, proceed: () => {}, stay: () =
 
 const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const BTN = `${pill} px-4 ${RING}`;
-const CHIP = `vekt-press inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40 aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg ${RING}`;
 const HIT_PX = 22;
 const ROLE_ORDER: SprayRole[] = ['start', 'hand', 'foot', 'finish'];
 const ROLE_WORD: Record<SprayRole, string> = { start: 'Start', hand: 'Hand', foot: 'Foot', finish: 'Finish' };
@@ -91,6 +93,7 @@ export function ProblemSaveError({ error, onLoad, onKeep }: { error: unknown; on
   return (
     <div role="alert" className="flex flex-col items-start gap-1 border-b border-hair px-4 py-2">
       <p className="text-[15px] leading-[1.4]">{saveError(error)}</p>
+      {(error as { status?: unknown } | null)?.status === 401 && <p className="text-[15px] leading-[1.4]">Your problem is kept on this phone.</p>}
       {changed && (
         <div className="flex flex-wrap gap-2">
           <button type="button" data-load-saved onClick={onLoad} className={BTN}>Load the saved version</button>
@@ -254,35 +257,66 @@ type BodyProps = {
   go: (href: string) => void;
   useGuard: UseGuard;
   reload: () => Promise<SprayProblem | null>;
+  /** Fetch the wall's holds again: after a hold was refused as gone, and when the window comes back into focus. */
+  refreshLive: () => void;
 };
 
-const holdKey = (h: { h: string; r: SprayRole }) => `${h.h}:${h.r}`;
-const sameHolds = (a: { h: string; r: SprayRole }[], b: { h: string; r: SprayRole }[]): boolean => a.length === b.length && a.map(holdKey).sort().join() === b.map(holdKey).sort().join();
+/** A hold that is gone from the wall is dropped from the picks; this is what the rest of the picks look like without it. */
+const startState = (problem: SprayProblem | null, backup: Backup | null) =>
+  backup ? pick(initPick(), { type: 'load', holds: backup.picks.map((p) => ({ id: p.h, role: p.r, removed: false })) }) : problem ? pick(initPick(), { type: 'load', holds: problem.holds }) : initPick();
 
-function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, live, problem, go, useGuard, reload }: BodyProps) {
+function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, live, problem, go, useGuard, reload, refreshLive }: BodyProps) {
   const actions = useProblemActions();
   const photo = useMemo<PhotoSize>(() => ({ width: photoMeta.width, height: photoMeta.height }), [photoMeta.width, photoMeta.height]);
-  const [pk, dispatchPick] = useReducer(pick, problem, (p) => (p ? pick(initPick(), { type: 'load', holds: p.holds }) : initPick()));
-  const [f, dispatchForm] = useReducer(form, problem, initForm);
+  const scope = problem ? `edit:${problem.id}` : `new:${wallId}`;
+  const [backup] = useState(() => readBackup(scope));
+  const [pk, dispatchPick] = useReducer(pick, undefined, () => startState(problem, backup));
+  const [f, dispatchForm] = useReducer(form, undefined, () => backup?.form ?? initForm(problem));
+  // The picks as loaded, with holds already off the wall left out: only a change from these is a change to the holds.
+  const [initialPicks] = useState(() => pickedHolds(startState(problem, null)));
   const [step, setStep] = useState<Step>('holds');
   const [newId] = useState(() => crypto.randomUUID());
   const [k, setK] = useState(1);
   const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
+  const once = useRef(makeOnce()).current;
   const savedRef = useRef(false);
-  const lastKind = useRef<'draft' | 'publish' | 'changes'>('draft');
+  const lastKind = useRef<SaveKind>('draft');
   const [error, setError] = useState<unknown>(null);
   const [asking, setAsking] = useState(false);
+  const [goneNote, setGoneNote] = useState(false);
   const { url, failed, retry } = usePhotoUrl(photoMeta.id);
   const dropped = problem ? loadDropped(problem.holds) : 0;
   const canPickHolds = live !== null;
 
   const picked = pickedHolds(pk);
-  const holdsChanged = canPickHolds && (problem ? !sameHolds(picked, problem.holds.map((h) => ({ h: h.id, r: h.role }))) : picked.length > 0);
-  const dirty = problem ? holdsChanged || formDirty(f, problem) : picked.length > 0 || JSON.stringify(f) !== JSON.stringify(initForm(null));
+  const changedHolds = holdsChanged(picked, initialPicks, canPickHolds);
+  const dirty = isDirty({ problem, form: f, picked, initialPicks, canPick: canPickHolds });
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const guard = useGuard(() => dirtyRef.current && !savedRef.current);
+
+  // Work kept from a refused save (signed out) comes back once; it is cleared as soon as it is on screen.
+  useEffect(() => {
+    if (backup) clearBackup(scope);
+  }, [backup, scope]);
+
+  // The wall's holds can change while this is open (staff save the holds again): drop any picked hold that has gone, and say so.
+  useEffect(() => {
+    if (!live) return;
+    const ids = new Set(live.map((h) => h.id));
+    const gone = [...pk.roles.keys()].filter((id) => !ids.has(id));
+    if (gone.length === 0) return;
+    dispatchPick({ type: 'drop', ids: gone });
+    setGoneNote(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live]);
+
+  // Coming back to the window on the pick step looks at the wall again.
+  useEffect(() => {
+    if (step !== 'holds' || !canPickHolds) return;
+    window.addEventListener('focus', refreshLive);
+    return () => window.removeEventListener('focus', refreshLive);
+  }, [step, canPickHolds, refreshLive]);
 
   const order = useMemo(() => (live ? selectionOrder(live, photo) : []), [live, photo]);
   const pointsOf = useMemo(() => new Map((live ?? []).map((h) => [h.id, h.points] as const)), [live]);
@@ -293,7 +327,8 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       })
     : (problem?.holds ?? []);
   const counts = pickCounts(pk);
-  const holdsProblem = canPickHolds ? pickProblem(pk) : null;
+  // A problem opened for editing keeps its holds as they are until they are touched, so its name and details stay editable.
+  const holdsProblem = canPickHolds && (!problem || changedHolds) ? pickProblem(pk) : null;
   const issue = formIssue(f);
 
   const findTarget = (norm: readonly [number, number], scale: number) => {
@@ -308,30 +343,25 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
     return true;
   };
 
-  async function submit(kind: 'draft' | 'publish' | 'changes', baseVersion?: number) {
-    if (savingRef.current) return;
-    savingRef.current = true;
+  async function submit(kind: SaveKind, baseVersion?: number, overwrite?: boolean) {
     lastKind.current = kind;
-    setSaving(true);
-    setError(null);
-    try {
-      let saved: SprayProblem;
-      if (!problem) {
-        saved = await actions.create(wallId, formCreate(f, newId, kind === 'publish' ? 'published' : 'draft', picked));
-      } else {
-        const patch = formPatch(f, problem);
-        if (holdsChanged) Object.assign(patch, { holds: picked });
-        if (kind === 'publish' && problem.status === 'draft') Object.assign(patch, { status: 'published' as const });
-        saved = Object.keys(patch).length === 0 ? problem : await actions.patch(problem.id, { baseVersion: baseVersion ?? problem.version, ...patch });
+    await once(async () => {
+      setSaving(true);
+      setError(null);
+      try {
+        const saved = await runSave({ problem, form: f, picked, holdsChanged: changedHolds, kind, photoId: photoMeta.id, newId, wallId, baseVersion, overwrite }, actions);
+        savedRef.current = true;
+        clearBackup(scope);
+        go(`/spray/problem/${encodeURIComponent(saved.id)}`);
+      } catch (e) {
+        const o = e as { status?: unknown; code?: unknown; reason?: unknown };
+        if (o.status === 401) writeBackup(scope, { form: f, picks: picked });
+        if (o.code === 'not_current' || (o.code === 'invalid' && o.reason === 'hold_gone')) refreshLive();
+        setError(e);
+      } finally {
+        setSaving(false);
       }
-      savedRef.current = true;
-      go(`/spray/problem/${encodeURIComponent(saved.id)}`);
-    } catch (e) {
-      setError(e);
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
+    });
   }
 
   async function loadSaved() {
@@ -380,7 +410,13 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
 
   return (
     <div className="flex flex-col">
-      {guard.blocked && <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={guard.proceed} onNo={guard.stay} />}
+      {/* Fixed at the top of the scrolling screen, so the question is in view whatever step or scroll position it comes up at. */}
+      {guard.blocked && (
+        <div data-leave-prompt className="sticky top-0 z-20 bg-bg shadow-[0_1px_0_var(--hair)]">
+          <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={guard.proceed} onNo={guard.stay} />
+        </div>
+      )}
+      {backup && <p data-restored role="status" className="px-4 pt-3 text-[15px] leading-[1.4]">Your unsaved problem is back, as you left it.</p>}
       {step === 'holds' && (
         <div data-holds className="flex flex-col gap-3 pb-6">
           <StepLine step="holds" />
@@ -397,6 +433,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
               </div>
               <HoldPicker order={order} state={pk} dispatch={dispatchPick} />
               {dropped > 0 && <p className="px-4 text-[15px] leading-[1.4]">{droppedLine(dropped)}</p>}
+              {goneNote && <p data-gone-note role="status" className="px-4 text-[15px] leading-[1.4]">{holdGoneNote}</p>}
               <p data-reason className="px-4 text-[15px] leading-[1.4]">{pk.notice ? notice(pk.notice) : holdsProblem ? roleProblem(holdsProblem) : ''}</p>
             </>
           ) : (
@@ -419,7 +456,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
             (asking ? (
               <Ask name="load-saved" text="Load the saved version? Your changes on this phone will be lost." yes="Load the saved version" no="Cancel" onYes={() => void loadSaved()} onNo={() => setAsking(false)} />
             ) : (
-              <ProblemSaveError error={error} onLoad={() => setAsking(true)} onKeep={() => void submit(lastKind.current, (error as ProblemError).version)} />
+              <ProblemSaveError error={error} onLoad={() => setAsking(true)} onKeep={() => void submit(lastKind.current, (error as ProblemError).version, true)} />
             ))
           }
           onDraft={() => void submit('draft')}
@@ -443,7 +480,8 @@ function Loader({ source, go, useGuard, reload }: { source: Source; go: (href: s
   const needHolds = source.mode === 'new' || source.problem.canEditHolds;
   const q = useHolds(photoMeta.id, needHolds);
   const first = useRef<SprayHold[] | null>(null);
-  if (needHolds && q.data && !first.current) first.current = q.data.holds;
+  // The latest holds that loaded: a refetch replaces them (staff may have saved the wall again), and a failed one keeps the last good set.
+  if (needHolds && q.data) first.current = q.data.holds;
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
   const live = needHolds ? first.current : null;
 
@@ -485,6 +523,7 @@ function Loader({ source, go, useGuard, reload }: { source: Source; go: (href: s
       go={go}
       useGuard={useGuard}
       reload={reload}
+      refreshLive={() => void q.refetch()}
     />
   );
 }
@@ -576,26 +615,16 @@ function useLeaveGuard(isDirty: () => boolean): Guard {
   return b.status === 'blocked' ? { blocked: true, proceed: b.proceed, stay: b.reset } : { blocked: false, proceed: () => {}, stay: () => {} };
 }
 
-/** Back goes to the screen before when there is one in the app, else to `fallback`, through the router so the leave guard can stop it. */
-function SetterBack({ go, fallback }: { go: (href: string) => void; fallback: string }) {
-  const router = useRouter();
-  return (
-    <button type="button" aria-label="Back" onClick={() => (router.history.canGoBack() ? router.history.back() : go(fallback))} className="vekt-press grid size-11 place-items-center">
-      <Icon name="arrowLeft" className="size-6" />
-    </button>
-  );
-}
-
 export function ProblemNewScreen() {
   const router = useRouter();
   const { wallId } = useParams({ from: '/spray/$wallId/new' });
   const go = (href: string) => void router.navigate({ href });
-  return <ProblemSetterView wallId={wallId} go={go} back={<SetterBack go={go} fallback={`/spray/${encodeURIComponent(wallId)}`} />} useGuard={useLeaveGuard} />;
+  return <ProblemSetterView wallId={wallId} go={go} back={<SprayBack go={go} fallback={`/spray/${encodeURIComponent(wallId)}`} />} useGuard={useLeaveGuard} />;
 }
 
 export function ProblemEditScreen() {
   const router = useRouter();
   const { problemId } = useParams({ from: '/spray/problem/$problemId/edit' });
   const go = (href: string) => void router.navigate({ href });
-  return <ProblemSetterView problemId={problemId} go={go} back={<SetterBack go={go} fallback={`/spray/problem/${encodeURIComponent(problemId)}`} />} useGuard={useLeaveGuard} />;
+  return <ProblemSetterView problemId={problemId} go={go} back={<SprayBack go={go} fallback={`/spray/problem/${encodeURIComponent(problemId)}`} />} useGuard={useLeaveGuard} />;
 }

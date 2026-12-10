@@ -5,12 +5,12 @@ import { footRuleLabel, gradeLabelOf, roleCounts, type FootRuleKey, type SprayPr
 import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
-import { BackButton } from '../gympage/GymPageLoading';
 import { TEXT_BUTTON } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
+import { SprayBack } from './SprayBack';
 import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
 import { Legend, ProblemLayer } from './ProblemLayer';
@@ -258,5 +258,7 @@ export function ProblemViewScreen() {
   const router = useRouter();
   const { problemId } = useParams({ from: '/spray/problem/$problemId' });
   const go = (href: string) => void router.navigate({ href });
-  return <ProblemViewView problemId={problemId} go={go} back={<BackButton go={go} />} />;
+  // With no earlier screen in the app (a shared link), back goes to this problem's wall once it is known, else the map.
+  const wall = useProblem(problemId, false).data?.wall.id;
+  return <ProblemViewView problemId={problemId} go={go} back={<SprayBack go={go} fallback={wall ? `/spray/${encodeURIComponent(wall)}` : '/'} />} />;
 }

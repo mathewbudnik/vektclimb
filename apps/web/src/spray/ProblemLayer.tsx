@@ -5,6 +5,7 @@
 // Strokes are a black line under a coloured one, both non-scaling, so they read on any wall and keep their width when zoomed.
 import type { PhotoSize, Pt, SprayHold, SprayRole } from '@vekt/shared';
 import { useId } from 'react';
+import { HALO_DARK, HALO_LIGHT, DIM_OPACITY, ROLE_INK } from './problemInk';
 import { badgeAt, finishRing, tails } from './problemMarks';
 
 export type ProblemHold = { id: string; role: SprayRole; points: Pt[]; removed: boolean };
@@ -22,20 +23,20 @@ type Props = {
   chosen: string | null;
 };
 
-/** Second cue only. Brighter than the hold colour names they come from, so they read on a dimmed wall. */
-export const ROLE_INK: Record<SprayRole, string> = { start: '#4ade80', hand: '#ffffff', foot: '#22d3ee', finish: '#f472b6' };
-const DIM_OPACITY = 0.55;
 const DASH = '6 4';
 
 const attr = (points: readonly Pt[], photo: PhotoSize) => points.map((p) => `${(p[0] * photo.width).toFixed(1)},${(p[1] * photo.height).toFixed(1)}`).join(' ');
 
+/** Three strokes, widest first: a light halo, a dark halo, then the ink, so the ink keeps its contrast on any wall. */
 function Outline({ points, photo, ink, width, fill, dashed }: { points: readonly Pt[]; photo: PhotoSize; ink: string; width: number; fill?: boolean; dashed?: boolean }) {
   const a = attr(points, photo);
   const dash = dashed ? { strokeDasharray: DASH } : {};
+  const common = { points: a, strokeLinejoin: 'round' as const, vectorEffect: 'non-scaling-stroke' as const, ...dash };
   return (
     <>
-      <polygon points={a} fill="none" stroke="black" strokeOpacity={0.45} strokeWidth={width + 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" {...dash} />
-      <polygon points={a} fill={fill ? ink : 'none'} {...(fill ? { fillOpacity: 0.45 } : {})} stroke={ink} strokeWidth={width} strokeLinejoin="round" vectorEffect="non-scaling-stroke" {...dash} />
+      <polygon {...common} fill="none" stroke={HALO_LIGHT} strokeWidth={width + 4} />
+      <polygon {...common} fill="none" stroke={HALO_DARK} strokeWidth={width + 2} />
+      <polygon {...common} fill={fill ? ink : 'none'} {...(fill ? { fillOpacity: 0.45 } : {})} stroke={ink} strokeWidth={width} />
     </>
   );
 }
@@ -84,6 +85,7 @@ export function ProblemLayer({ holds, allHolds, photo, k, dim, chosen }: Props) 
         const badge = h.role === 'start' || h.role === 'finish' ? badgeAt(h.points, photo, k) : null;
         return (
           <g key={h.id} data-hold={h.id} data-role={h.role} data-removed={h.removed ? 'true' : 'false'} {...chosenAttr(h.id)}>
+            {h.id === chosen && <polygon data-chosen-ring points={attr(h.points, photo)} fill="none" className="stroke-yours" strokeWidth={7} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
             <Outline points={h.points} photo={photo} ink={ink} width={h.role === 'foot' ? 1.5 : 2} fill={h.role === 'foot'} dashed={h.removed} />
             {h.role === 'finish' && (
               <g data-finish-ring>
@@ -93,8 +95,9 @@ export function ProblemLayer({ holds, allHolds, photo, k, dim, chosen }: Props) 
             {h.role === 'start' &&
               tails(h.points, photo, starts === 1 ? 2 : 1, k).map(([a, b], i) => (
                 <g key={i} data-tail>
-                  <line x1={a[0] * photo.width} y1={a[1] * photo.height} x2={b[0] * photo.width} y2={b[1] * photo.height} stroke="black" strokeOpacity={0.45} strokeWidth={5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                  <line x1={a[0] * photo.width} y1={a[1] * photo.height} x2={b[0] * photo.width} y2={b[1] * photo.height} stroke={ink} strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  {[[HALO_LIGHT, 7], [HALO_DARK, 5], [ink, 3]].map(([stroke, w]) => (
+                    <line key={stroke} x1={a[0] * photo.width} y1={a[1] * photo.height} x2={b[0] * photo.width} y2={b[1] * photo.height} stroke={stroke as string} strokeWidth={w as number} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  ))}
                 </g>
               ))}
             {badge && <Badge letter={h.role === 'start' ? 'S' : 'T'} at={badge} photo={photo} k={k} />}

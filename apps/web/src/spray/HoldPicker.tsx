@@ -2,10 +2,11 @@
 // chosen. It goes through the same reducer and limits as a tap. Visible, not hidden: picking is the main job of this screen.
 import type { SprayRole } from '@vekt/shared';
 import type { Dispatch } from 'react';
+import { CHIP, FOCUS_RING } from './chipStyle';
 import type { PickAction, PickState } from './problemPick';
 
-const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
-const BUTTON = `vekt-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-hair px-4 text-[15px] font-semibold disabled:opacity-40 aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg ${RING}`;
+const RING = FOCUS_RING;
+const BUTTON = CHIP;
 const ROLES: { role: SprayRole; label: string }[] = [
   { role: 'start', label: 'Start' },
   { role: 'hand', label: 'Hand' },

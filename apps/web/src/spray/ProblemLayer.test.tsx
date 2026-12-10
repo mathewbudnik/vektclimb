@@ -69,6 +69,32 @@ describe('ProblemLayer', () => {
   });
 });
 
+describe('ProblemLayer marks', () => {
+  it('a hand outline is three strokes: a light halo, a dark halo, then the ink', () => {
+    const h = render({ holds: [mk(2, 'hand')] });
+    const g = h.match(/<g[^>]*data-role="hand"[^>]*>.*?<\/g>/)![0];
+    const strokes = [...g.matchAll(/<polygon[^>]*stroke="([^"]+)"/g)].map((m) => m[1]);
+    expect(strokes).toEqual(['#ffffff', '#000000', '#ffffff']);
+    const widths = [...g.matchAll(/<polygon[^>]*stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(widths[0]).toBeGreaterThan(widths[1]!);
+    expect(widths[1]).toBeGreaterThan(widths[2]!);
+  });
+  it('a start tail has the same three strokes', () => {
+    const h = render({ holds: [mk(1, 'start'), mk(3, 'finish')] });
+    const tail = h.match(/<g data-tail="true">.*?<\/g>/)![0];
+    expect([...tail.matchAll(/<line[^>]*stroke="([^"]+)"/g)].map((m) => m[1])).toEqual(['#ffffff', '#000000', '#4ade80']);
+  });
+  it('dims at the ruled 45%', () => {
+    expect(render({ holds: [mk(2, 'hand')], dim: true }).match(/<rect[^>]*data-dim[^>]*>/)![0]).toContain('fill-opacity="0.45"');
+  });
+  it('a chosen hold that already has a role is drawn in the selected style too', () => {
+    const h = render({ chosen: id(2) });
+    expect(count(h, 'data-chosen-ring')).toBe(1);
+    expect(h.match(/<g[^>]*data-role="hand"[^>]*>.*?<\/g>/)![0]).toContain('data-chosen-ring');
+    expect(render()).not.toContain('data-chosen-ring');
+  });
+});
+
 describe('Legend', () => {
   it('draws the four marks with their words', () => {
     const h = renderToStaticMarkup(<Legend />);

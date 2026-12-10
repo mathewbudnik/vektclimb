@@ -1,11 +1,8 @@
 // The details of a problem as the setter types them: a pure reducer and the checks that run before anything is sent, so a refusal
 // reads as a fix to make and never as "check your connection".
 import {
-  SPRAY_FOOT_RULE_TEXT_MAX,
   SPRAY_PROBLEM_TAGS_MAX,
-  SprayProblemDescSchema,
-  SprayProblemNameSchema,
-  hasLink,
+  textProblem,
   randomProblemName,
   type FootRuleKey,
   type SprayProblem,
@@ -48,26 +45,37 @@ export function form(f: Form, a: FormAction): Form {
   }
 }
 
-export type Issue = 'name' | 'description' | 'foot' | 'link';
-const footWords = (f: Form): string => f.footText.trim();
+export type Issue = 'name_empty' | 'name_long' | 'name_chars' | 'description_long' | 'description_chars' | 'foot_empty' | 'foot_long' | 'foot_chars' | 'link';
 
-/** The first thing wrong with the details, or null. The same rules as the worker. */
+const KIND = { empty: 'empty', too_long: 'long', bidi: 'chars', control: 'chars', marks: 'chars', unreadable: 'chars', link: 'link' } as const;
+const issueOf = (field: 'name' | 'description' | 'foot', value: string): Issue | null => {
+  const r = textProblem(field === 'foot' ? 'footRule' : field, value);
+  if (r === null) return null;
+  const k = KIND[r];
+  return k === 'link' ? 'link' : (`${field}_${k}` as Issue);
+};
+
+/** The first thing wrong with the details, or null. Uses the worker's own text rules (`textProblem`), so the two agree. */
 export function formIssue(f: Form): Issue | null {
-  if (!SprayProblemNameSchema.safeParse(f.name).success) return 'name';
-  if (!SprayProblemDescSchema.safeParse(f.description).success) return 'description';
-  if (f.footKey === 'custom' && (footWords(f).length === 0 || footWords(f).length > SPRAY_FOOT_RULE_TEXT_MAX)) return 'foot';
-  if (hasLink(f.name) || hasLink(f.description) || (f.footKey === 'custom' && hasLink(f.footText))) return 'link';
-  return null;
+  const found = issueOf('name', f.name) ?? issueOf('description', f.description) ?? (f.footKey === 'custom' ? issueOf('foot', f.footText) : null);
+  if (found === 'link') return 'link';
+  return found;
 }
 
 export const issueLine = (i: Issue): string =>
   ({
-    name: 'Give it a name, 40 characters at most.',
-    description: 'The description can be 500 characters at most.',
-    foot: 'Write your foot rule in 30 characters or fewer.',
+    name_empty: 'Give it a name.',
+    name_long: 'The name is too long: 40 characters at most.',
+    name_chars: 'The name has symbols or hidden characters the app can\'t keep. Remove them.',
+    description_long: 'The description is too long: 500 characters at most.',
+    description_chars: 'The description has symbols or hidden characters the app can\'t keep. Remove them.',
+    foot_empty: 'Write your foot rule, or pick one of the others.',
+    foot_long: 'Your foot rule is too long: 30 characters at most.',
+    foot_chars: 'Your foot rule has symbols or hidden characters the app can\'t keep. Remove them.',
     link: "Links aren't allowed in problems.",
   })[i];
 
+const footWords = (f: Form): string => f.footText.trim();
 const footRuleOf = (f: Form): SprayProblemCreate['footRule'] => (f.footKey === 'custom' ? { key: 'custom', text: footWords(f) } : { key: f.footKey });
 const descriptionOf = (f: Form): string | null => (f.description.trim() === '' ? null : f.description.trim());
 

@@ -168,6 +168,26 @@ describe('ProblemSetterView holds step', () => {
     expect(t).toContain('Leave');
     expect(t).toContain('Stay');
   });
+  it('the leave prompt is pinned to the top of the screen', () => {
+    const h = html({ wallId: 'w1', useGuard: () => ({ blocked: true, proceed: noop, stay: noop }) });
+    const box = h.match(/<div[^>]*data-leave-prompt[^>]*>/)?.[0] ?? '';
+    expect(box).toContain('sticky');
+    expect(box).toContain('top-0');
+    expect(box).toContain('z-20');
+    expect(h.indexOf('data-leave-prompt')).toBeLessThan(h.indexOf('data-step'));
+  });
+  it('an edit whose only start hold was taken off the wall opens with Next enabled and says what was left out', () => {
+    problemQ = ready(problem({ holds: [hold(1, 'start', true), hold(2, 'hand'), hold(3, 'finish')] }));
+    const h = html({ problemId: 'p1' });
+    expect(h).not.toMatch(/<button[^>]*data-next[^>]*\sdisabled=""/);
+    const t = text(h);
+    expect(t).toContain('Start 0');
+    expect(t).toContain('1 hold was taken off the wall and has been left out.');
+    expect(t).not.toContain('Pick a start hold.');
+  });
+  it('a new problem still needs its roles', () => {
+    expect(html()).toMatch(/<button[^>]*data-next[^>]*\sdisabled=""/);
+  });
   it('every button has 44 px and an inset focus ring', () => {
     const buttons = html().match(/<button[^>]*>/g) ?? [];
     expect(buttons.length).toBeGreaterThan(8);
@@ -232,8 +252,8 @@ describe('DetailsStep', () => {
     expect(view()).toContain('maxLength="500"');
   });
   it('shows the first thing to fix, and Next is disabled until there is none', () => {
-    const bad = view({ issue: 'name' });
-    expect(text(bad)).toContain('Give it a name, 40 characters at most.');
+    const bad = view({ issue: 'name_empty' });
+    expect(text(bad)).toContain('Give it a name.');
     expect(bad).toMatch(/<button[^>]*data-next[^>]*\sdisabled=""/);
     expect(view()).not.toMatch(/<button[^>]*data-next[^>]*\sdisabled=""/);
     expect(view()).toContain('>Back<');
@@ -292,6 +312,14 @@ describe('ProblemSaveError', () => {
     expect(t).toContain('This problem was changed on another phone after you opened it.');
     expect(t).toContain('Load the saved version');
     expect(t).toContain('Save mine over it');
+  });
+  it('signed out says to sign in and that the work is kept', () => {
+    const t = text(view(err('unauthorized', { status: 401 })));
+    expect(t).toContain('Sign in to set a problem.');
+    expect(t).toContain('kept on this phone');
+  });
+  it('a removed problem has its own line, never a connection line', () => {
+    expect(text(view(err('not_found', { status: 404 })))).toContain('This problem was removed.');
   });
   it('anything else is one line', () => {
     const h = view(err('not_current'));

@@ -4,6 +4,7 @@ import type { Notice } from './problemPick';
 
 export const pickHelp = 'Tap a hold to give it the role you picked. Tap it again to remove it. Double-tap for a foot hold. Pinch or use the zoom buttons to zoom.';
 export const leavePrompt = "Leave without saving? This problem isn't saved yet.";
+export const holdGoneNote = "A hold you picked was taken off the wall: it's been removed from your pick.";
 export const noHolds = "This wall has no holds marked yet. Ask the gym's staff to mark them.";
 export const notYours = 'You can only edit problems you set.';
 export const hiddenLine = 'The gym hid this problem.';
@@ -46,10 +47,15 @@ export const droppedLine = (n: number): string => (n === 1 ? '1 hold was taken o
 
 const FIELDS: Record<string, string> = { name: 'name', description: 'description', footRule: 'foot rule' };
 const CONNECTION = "Couldn't save. Check your connection and try again.";
+export const SIGN_IN_LINE = 'Sign in to set a problem.';
+export const TEXT_CANT_SAVE = "That text can't be saved. Remove symbols or hidden characters.";
 
-/** A refused or failed write. The worker puts `reason`, `limit` and `field` beside the code. */
+/** A refused or failed write. The worker puts `reason`, `limit` and `field` beside the code; ApiError adds the status. */
 export function saveError(e: unknown): string {
-  const o = (typeof e === 'object' && e !== null ? e : {}) as { code?: unknown; reason?: unknown; limit?: unknown; field?: unknown };
+  const o = (typeof e === 'object' && e !== null ? e : {}) as { code?: unknown; status?: unknown; reason?: unknown; limit?: unknown; field?: unknown };
+  // No code and no status: the request never got an answer.
+  if (typeof o.code !== 'string' && typeof o.status !== 'number') return CONNECTION;
+  if (o.status === 401 || o.code === 'unauthorized' || o.code === 'profile_incomplete') return SIGN_IN_LINE;
   switch (o.code) {
     case 'problem_changed':
       return 'This problem was changed on another phone after you opened it.';
@@ -60,16 +66,25 @@ export function saveError(e: unknown): string {
     case 'invalid':
       if (o.reason === 'hold_gone') return 'A hold you picked was just taken off the wall. Check your holds and try again.';
       if (o.reason === 'link') return "Links aren't allowed in problems.";
-      return CONNECTION;
+      if (o.reason === 'shape') return typeof o.field === 'string' && FIELDS[o.field] ? `The ${FIELDS[o.field]} can't be saved. Remove symbols or hidden characters.` : TEXT_CANT_SAVE;
+      return "Couldn't save that change. Check your picks and details and try again.";
     case 'rate_limited':
       if (o.limit === 'day') return "You've set 20 problems today. Try again tomorrow.";
       if (o.limit === 'drafts') return 'You have 10 drafts on this wall. Publish or delete one first.';
       if (o.limit === 'hour') return 'Too many changes in the last hour. Try again later.';
       if (o.limit === 'photo') return 'This wall has 2,000 problems, the most it can hold.';
-      return CONNECTION;
+      return "Couldn't save. Try again in a moment.";
     case 'suspended':
       return "Your account can't set problems right now.";
+    case 'id_taken':
+      return 'This problem was already saved from another place. Open it from Your problems.';
+    case 'too_large':
+      return 'This problem is too big to save. Remove some holds or text.';
+    case 'not_staff':
+      return "Only this gym's staff can do that.";
+    case 'not_found':
+      return 'This problem was removed.';
     default:
-      return CONNECTION;
+      return o.status === 404 ? 'This problem was removed.' : o.status === 413 ? 'This problem is too big to save. Remove some holds or text.' : "Couldn't save. Try again in a moment.";
   }
 }

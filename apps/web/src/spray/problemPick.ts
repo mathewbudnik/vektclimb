@@ -28,6 +28,7 @@ export type PickAction =
   | { type: 'active'; role: SprayRole }
   | { type: 'choose'; id: string | null }
   | { type: 'setRole'; id: string; role: SprayRole | null }
+  | { type: 'drop'; ids: string[] }
   | { type: 'load'; holds: { id: string; role: SprayRole; removed: boolean }[] };
 
 export const initPick = (): PickState => ({ roles: new Map(), active: 'hand', chosen: null, last: null, notice: null });
@@ -60,6 +61,13 @@ export function pick(s: PickState, a: PickAction): PickState {
     case 'setRole': {
       const r = assign(s.roles, a.id, a.role);
       return 'notice' in r ? { ...s, last: null, notice: r.notice } : { ...s, roles: r.roles, last: null, notice: null };
+    }
+    case 'drop': {
+      const gone = a.ids.filter((i) => s.roles.has(i));
+      if (gone.length === 0) return s;
+      const roles = new Map(s.roles);
+      for (const i of gone) roles.delete(i);
+      return { ...s, roles, chosen: s.chosen !== null && gone.includes(s.chosen) ? null : s.chosen, last: null, notice: null };
     }
     case 'load': {
       const roles = new Map<string, SprayRole>();
