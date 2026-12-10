@@ -7,7 +7,7 @@ import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, is
 import { weekOf, type Tier } from '@vekt/engine';
 import { visibleGradeEvents } from '../feed/milestones';
 import { gameOn } from '../game';
-import { namesSeenBy } from '../names';
+import { HIDDEN_NAME, namesSeenBy } from '../names';
 import { unitNames } from '../routes/crew';
 import { milestoneAuthor } from '../routes/feedReactions';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
@@ -255,7 +255,7 @@ function socialItems(raw: SocialRaw, playerId: string, selectedGym: string, name
     at: r.at,
     title: `${names.get(r.follower_id)} followed you`,
     gymSlug: selectedGym,
-    url: '/feed',
+    url: names.get(r.follower_id) === HIDDEN_NAME ? '/feed' : `/climber/${encodeURIComponent(r.follower_id)}`,
     actorId: r.follower_id,
   }));
   const grades = raw.grades.map((r): SourcedItem => ({

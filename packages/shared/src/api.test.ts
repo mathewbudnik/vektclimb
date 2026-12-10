@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS, SOCIAL_KINDS, SOCIAL_PREF, INBOX_KINDS } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, ClimberProfileSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS, SOCIAL_KINDS, SOCIAL_PREF, INBOX_KINDS } from './api';
 import { EditAscentSchema } from './tags';
 
 const wall = {
@@ -225,5 +225,27 @@ describe('ReportSchema and climb comments', () => {
     expect(REPORT_TARGETS).toContain('climb_comment');
     expect(ReportSchema.safeParse({ targetType: 'climb_comment', targetId: 'k1', reason: 'harassment' }).success).toBe(true);
     expect(ReportSchema.safeParse({ targetType: 'climb_comment', targetId: 'k1', reason: 'loose_hold' }).success).toBe(false);
+  });
+});
+
+describe('climber page schemas (K10)', () => {
+  const pyr = { sends: 0, flashes: 0, hardest: null, rows: [] };
+  const base = { userId: 'u1', name: 'Bo', own: false, privateAccount: false, followable: true, following: false };
+  const climbing = { hardest: 5, hardestFlash: null, pyramid: { d30: pyr, d90: pyr, all: pyr }, sessions: [{ id: 'u1:sst:2026-11-18', gym: 'sst', day: '2026-11-18', sends: 2, flashes: 0, hardest: 'V5' }] };
+
+  it('MeSchema without privateAccount parses to false', () => {
+    const me = { id: 'u1', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'PRIME', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: 6, hardest: 7 } };
+    expect(MeSchema.parse(me).privateAccount).toBe(false);
+    expect(MeSchema.parse({ ...me, privateAccount: true }).privateAccount).toBe(true);
+  });
+
+  it('parses a private body (climbing null) and a shown one', () => {
+    expect(ClimberProfileSchema.parse({ ...base, privateAccount: true, climbing: null }).climbing).toBeNull();
+    expect(ClimberProfileSchema.parse({ ...base, climbing }).climbing?.sessions).toHaveLength(1);
+  });
+
+  it('strips an unknown extra key instead of rejecting', () => {
+    const parsed = ClimberProfileSchema.parse({ ...base, climbing, followers: 12 });
+    expect(parsed).not.toHaveProperty('followers');
   });
 });

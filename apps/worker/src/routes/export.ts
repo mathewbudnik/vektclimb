@@ -20,9 +20,9 @@ exportRoutes.get('/', async (c) => {
 
   const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments] = await Promise.all([
     db
-      .prepare('SELECT display_name, birth_year, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
+      .prepare('SELECT display_name, birth_year, private_account, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
       .bind(player.id)
-      .first<{ display_name: string; birth_year: number | null; created_at: number; terms_version: string | null; terms_accepted_at: number | null }>(),
+      .first<{ display_name: string; birth_year: number | null; private_account: number; created_at: number; terms_version: string | null; terms_accepted_at: number | null }>(),
     q(`SELECT a.id, a.climb_id AS climbId, a.logged_at AS loggedAt, a.effective_at AS effectiveAt, a.source, a.is_flash AS isFlash,
               a.is_repeat AS isRepeat, a.tier_at_send AS tierAtSend, a.geo_status AS geoStatus, a.geo_json AS geoJson,
               a.hold_until AS holdUntil, a.counts_for_territory AS countsForTerritory, a.reason, a.note,
@@ -70,6 +70,7 @@ exportRoutes.get('/', async (c) => {
         player: {
           displayName: me?.display_name ?? player.displayName,
           birthYear: me?.birth_year ?? null,
+          privateAccount: me?.private_account === 1,
           createdAt: me?.created_at ?? null,
           termsVersion: me?.terms_version ?? null,
           termsAcceptedAt: me?.terms_accepted_at ?? null,

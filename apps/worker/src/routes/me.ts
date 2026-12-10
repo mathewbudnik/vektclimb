@@ -51,10 +51,11 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
     db
-      .prepare('SELECT show_name, name_reset, suspended_until, ink, home_gym_id, terms_version FROM players WHERE id = ?')
+      .prepare('SELECT show_name, private_account, name_reset, suspended_until, ink, home_gym_id, terms_version FROM players WHERE id = ?')
       .bind(u.id)
       .first<{
         show_name: number;
+        private_account: number;
         name_reset: number;
         suspended_until: number | null;
         ink: string | null;
@@ -85,6 +86,7 @@ meRoutes.get('/', async (c) => {
     crewId: crew?.crew_id ?? null,
     ink: InkIdSchema.safeParse(privacy?.ink).data ?? null,
     showName: privacy?.show_name !== 0,
+    privateAccount: privacy?.private_account === 1,
     deletedAt: u.deletedAt,
     // Only asked for once the name can be saved: a suspended player keeps the generated name until then.
     nameReset: privacy?.name_reset === 1 && !(privacy.suspended_until != null && privacy.suspended_until > Date.now()),

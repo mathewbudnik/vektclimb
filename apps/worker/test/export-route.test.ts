@@ -64,6 +64,14 @@ describe('export route', () => {
     expect(body.xp.map((x) => x.xp)).toEqual([30]);
   });
 
+  it('has the private account switch', async () => {
+    const me = await player('Mat');
+    const get = async () => ((await (await call(me.cookie)).json()) as { player: { privateAccount: boolean } }).player.privateAccount;
+    expect(await get()).toBe(false);
+    f.db.exec(`update players set private_account = 1 where id = '${me.id}'`);
+    expect(await get()).toBe(true);
+  });
+
   it('has your visits as gym, day and first and last seen, and no coordinates', async () => {
     const me = await player('Mat');
     const other = await player('Zed');

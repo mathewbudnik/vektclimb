@@ -550,12 +550,12 @@ describe('social pushes (K9)', () => {
     expect(sendPush).not.toHaveBeenCalled();
   });
 
-  it('a follow opens the feed; the tap of a single Respect on a session opens it', async () => {
+  it('a follow opens the climber page; the tap of a single Respect on a session opens it', async () => {
     follow('sam', 'me', NOW - MIN);
     respect('ana', NOW - MIN);
     await pushSweep(f.env, NOW);
     expect(payloads().sort((a, b) => a.tag.localeCompare(b.tag))).toEqual([
-      { title: 'VEKT', body: 'Sam followed you', url: '/feed', tag: 'follow' },
+      { title: 'VEKT', body: 'Sam followed you', url: '/climber/sam', tag: 'follow' },
       { title: 'VEKT', body: 'Ana gave you Respect', url: SESSION_URL, tag: 'respect' },
     ].sort((a, b) => a.tag.localeCompare(b.tag)));
   });

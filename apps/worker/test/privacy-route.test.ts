@@ -61,6 +61,33 @@ describe('POST /api/me/privacy', () => {
     expect(await get()).toBe(false);
   });
 
+  it('privateAccount alone sets the column and GET /api/me reads it', async () => {
+    const me = await player('Mat');
+    const get = async () => ((await (await call('GET', '/api/me', undefined, me.cookie)).json()) as { privateAccount: boolean; showName: boolean });
+    expect(await get()).toMatchObject({ privateAccount: false, showName: true });
+    const res = await call('POST', '/api/me/privacy', { privateAccount: true }, me.cookie);
+    expect(res.status).toBe(200);
+    expect(f.db.prepare('select private_account p, show_name s from players where id = ?').get(me.id)).toEqual({ p: 1, s: 1 });
+    expect(await get()).toMatchObject({ privateAccount: true, showName: true });
+  });
+
+  it('showName and privateAccount in one body set both', async () => {
+    const me = await player('Mat');
+    expect((await call('POST', '/api/me/privacy', { showName: false, privateAccount: true }, me.cookie)).status).toBe(200);
+    expect(f.db.prepare('select private_account p, show_name s from players where id = ?').get(me.id)).toEqual({ p: 1, s: 0 });
+  });
+
+  it('400 on a bad privateAccount, field named; 400 on an empty body, field showName', async () => {
+    const me = await player('Mat');
+    const bad = await call('POST', '/api/me/privacy', { privateAccount: 'yes' }, me.cookie);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: 'invalid', field: 'privateAccount' });
+    const empty = await call('POST', '/api/me/privacy', {}, me.cookie);
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toEqual({ error: 'invalid', field: 'showName' });
+    expect(f.db.prepare('select private_account p from players where id = ?').get(me.id)).toEqual({ p: 0 });
+  });
+
   it('400 on a non-boolean showName', async () => {
     const me = await player('Mat');
     for (const body of [{ showName: 'no' }, {}, { showName: 0 }]) {

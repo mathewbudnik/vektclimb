@@ -133,6 +133,7 @@ export const players = sqliteTable('players', {
   inboxSeenAt: integer('inbox_seen_at'), // the notifications inbox was last opened; null = never
   homeGymId: text('home_gym_id'), // the gym the player said they climb at; null = not asked yet
   showName: bool('show_name').notNull().default(true), // false = others see "Climber" instead of the display name
+  privateAccount: integer('private_account').notNull().default(0), // 1 = other climbers see only the name on the climber page (0064)
   deletedAt: integer('deleted_at'), // null = active
   suspendedUntil: integer('suspended_until'), // null = not suspended
   nameReset: bool('name_reset').notNull().default(false), // the owner removed their name; ask for a new one

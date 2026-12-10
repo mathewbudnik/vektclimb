@@ -168,6 +168,13 @@ describe('purgeDeleted', () => {
     expect(rebuilds).toEqual(['sst']);
   });
 
+  it('a purged private account leaves no players row', async () => {
+    deleted('hush', 31);
+    f.db.exec(`update players set private_account = 1 where id = 'hush'`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(count('select count(*) n from players where id = ?', 'hush')).toBe(0);
+  });
+
   it('one rebuild per gym, however many players a run purges; a failed purge does not stop the rest', async () => {
     deleted('gone', 31);
     seedEverything('gone');

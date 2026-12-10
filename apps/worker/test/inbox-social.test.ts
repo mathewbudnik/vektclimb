@@ -366,7 +366,21 @@ describe('follow', () => {
     follow('me', 'ana'); // mine, not theirs
     const list = kind(await items(), 'follow');
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ id: 'follow:sam', title: 'Sam followed you', gymSlug: 'sst', url: '/feed', actorId: 'sam', detail: null });
+    expect(list[0]).toMatchObject({ id: 'follow:sam', title: 'Sam followed you', gymSlug: 'sst', url: '/climber/sam', actorId: 'sam', detail: null });
+  });
+
+  it('a hidden follower opens the feed, not a page that would 404', async () => {
+    f.db.exec(`update players set show_name = 0 where id = 'sam'`);
+    follow('sam', 'me');
+    follow('ana', 'me');
+    const urls = Object.fromEntries(kind(await items(), 'follow').map((i) => [i.actorId, i.url]));
+    expect(urls).toEqual({ sam: '/feed', ana: '/climber/ana' });
+  });
+
+  it('a follow of a private account still yields the item', async () => {
+    f.db.exec(`update players set private_account = 1 where id = 'me'`);
+    follow('sam', 'me');
+    expect(kind(await items(), 'follow').map((i) => i.id)).toEqual(['follow:sam']);
   });
 
   it('switch off', async () => {

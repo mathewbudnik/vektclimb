@@ -283,7 +283,7 @@ describe('inbox route', () => {
       const parsed = InboxSchema.parse(raw);
       expect(parsed.items.map((i) => [i.kind, i.title, i.href])).toEqual([
         ['comment', 'Sam commented on your session', `/session/${encodeURIComponent(`${me.id}:sst:2026-11-25`)}`],
-        ['follow', 'Sam followed you', '/feed'],
+        ['follow', 'Sam followed you', '/climber/sam'],
       ]);
       for (const i of raw.items) {
         expect(i).not.toHaveProperty('actorId');

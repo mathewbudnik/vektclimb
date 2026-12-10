@@ -272,6 +272,8 @@ export const MeSchema = z.object({
   ink: InkIdSchema.nullable().default(null),
   /** false = private mode: strangers see "A climber" instead of the display name. */
   showName: z.boolean().default(true),
+  /** true: other climbers see only the name on the climber page. */
+  privateAccount: z.boolean().default(false),
   /** Set while a deleted account can still be restored (30 days); the app then shows only the Restore screen. */
   deletedAt: z.number().int().nullable().default(null),
   /** The owner removed the name: the app asks for a new one ("Pick a new name."). False while suspended. */
@@ -720,6 +722,27 @@ export type Pyramid = z.infer<typeof PyramidSchema>;
 export type Best = z.infer<typeof BestSchema>;
 export type WeekRun = z.infer<typeof WeekRunSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
+
+// ---------- GET /api/climbers/:id (the climber page) ----------
+
+/** One session on a climber page: `id` is the session id (`sessionPath(id)` opens it); `hardest` the top grade label. */
+export const ClimberSessionSchema = z.object({
+  id: z.string(), gym: z.custom<GymSlug>(isGymSlug), day: z.string(),
+  sends: z.number().int(), flashes: z.number().int(), hardest: z.string().nullable(),
+});
+export const ClimberClimbingSchema = z.object({
+  hardest: z.number().int().nullable(), hardestFlash: z.number().int().nullable(),
+  pyramid: z.object({ d30: PyramidSchema, d90: PyramidSchema, all: PyramidSchema }),
+  sessions: z.array(ClimberSessionSchema),
+});
+/** GET /api/climbers/:id. `climbing` is null for someone else's private account. */
+export const ClimberProfileSchema = z.object({
+  userId: z.string(), name: z.string(), own: z.boolean(), privateAccount: z.boolean(),
+  followable: z.boolean(), following: z.boolean(), climbing: ClimberClimbingSchema.nullable(),
+});
+export type ClimberSession = z.infer<typeof ClimberSessionSchema>;
+export type ClimberClimbing = z.infer<typeof ClimberClimbingSchema>;
+export type ClimberProfile = z.infer<typeof ClimberProfileSchema>;
 
 // ---------- GET /api/me/weeks, PUT /api/me/goal ----------
 
