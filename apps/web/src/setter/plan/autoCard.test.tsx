@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetterColor, SetterDay } from '@vekt/shared';
 import type { DayWall } from '../board/board';
 import type { Counts } from '../plan';
-import { planFill, startsFromCurve } from '../autoPlan';
+import { daySpread, planFill, startsFromCurve } from '../autoPlan';
 import { AutoCard, afterLine, markOf, reasonLine } from './AutoCard';
 
 const TARGETS = { '0': 2, '1': 3, '2': 4, '3': 6, '4': 7, '5': 6, '6': 4, '7': 3, '8': 2 };
@@ -141,5 +141,22 @@ describe('a wall with a saved plan', () => {
     expect(markOf(onAnother, { red: { '4': 1 } })).toBe('Already planned');
     expect(markOf(onThisDay, { red: { '4': 2 } })).toBe('Edited');
     expect(markOf(wall({ id: '6' }), {})).toBe('Edited');
+  });
+});
+
+describe('daySpread (The day drawer)', () => {
+  const walls = [wall({ id: 'a', wallOrder: 1, live: [{ id: 'l', colorId: 'red', grade: 3 }] as DayWall['live'] }), wall({ id: 'b', wallOrder: 2 })];
+  const planned = { '4': 6 };
+
+  it('with a curve, compares the gym after the day, the same numbers as the card', () => {
+    const fill = planFill(day(walls), { b: {} }, new Set(['b']), { b: 6 }, () => false)!;
+    expect(daySpread(fill, planned, false)).toBe(fill.after);
+    expect(afterLine(TARGETS, daySpread(fill, planned, false))).toBe(afterLine(TARGETS, fill.after));
+  });
+
+  it('with no curve, or on a rope day, keeps the day’s own planned climbs', () => {
+    expect(daySpread(null, planned, false)).toBe(planned);
+    const fill = planFill(day(walls), { b: {} }, new Set(['b']), { b: 6 }, () => false)!;
+    expect(daySpread(fill, planned, true)).toBe(planned);
   });
 });

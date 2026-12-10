@@ -10,7 +10,7 @@ import { pill } from '../design/pill';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterFloor, useSetterGym, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
-import { hasWeight, planFill, sizeOf, startsFromCurve } from './autoPlan';
+import { daySpread, hasWeight, planFill, sizeOf, startsFromCurve } from './autoPlan';
 import { CountGrid } from './CountGrid';
 import { ageLabel } from './due';
 import { gradeLabel, nClimbs } from './grades';
@@ -80,6 +80,8 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   // Route and boulder grades don't share a chart: the day's chart is its boulders, or its routes when only rope walls are picked.
   const ropeDay = pickedIds.length > 0 && pickedIds.every((id) => kindOf(ropes, id) === 'rope');
   const planned = spread(Object.fromEntries(Object.entries(plan).filter(([id]) => (kindOf(ropes, id) === 'rope') === ropeDay)));
+  // With a curve, the drawer shows the gym after the day (standing plus planned), so it agrees with each card's last line.
+  const charted = daySpread(fill, planned, ropeDay);
   const dirty = JSON.stringify(counts) !== JSON.stringify(initial);
   const removedNames = removed.map((id) => dayWall.get(id)!.name);
 
@@ -340,8 +342,9 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             {warnings.length > 0 && <span className="font-semibold text-ink-vermilion-text">· {warnings.length} {warnings.length === 1 ? 'warning' : 'warnings'}</span>}
           </summary>
           <div className="flex flex-col gap-4 pt-3 lg:max-w-[980px]">
-            <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} kind={ropeDay ? 'rope' : 'boulder'} />
-            {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
+            {charted !== planned && <p className="text-[13px] text-fg-muted">The gym after this day, against its curve.</p>}
+            <SpreadChart planned={charted} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), charted)} kind={ropeDay ? 'rope' : 'boulder'} />
+            {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={charted} />}
             {warnings.length === 0 ? (
               <p className="text-[15px] text-fg-muted">No warnings.</p>
             ) : (

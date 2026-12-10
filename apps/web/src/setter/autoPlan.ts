@@ -164,3 +164,10 @@ export function planFill(
   const { counts, need, after } = autoPlan(boulders, filled, sizes, fixed);
   return { counts: { ...manual, ...counts }, need, after };
 }
+
+/**
+ * What "The day" drawer compares with the curve: with a curve (and a boulder day), the gym after the day, standing plus
+ * everything planned, the same `after` the cards use; otherwise the day's own planned climbs, as before.
+ */
+export const daySpread = (fill: { after: Record<string, number> } | null, planned: Record<string, number>, ropeDay: boolean): Record<string, number> =>
+  fill && !ropeDay ? fill.after : planned;
