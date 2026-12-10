@@ -27,6 +27,7 @@ import { useGameOn } from '../gym/useGameOn';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
+import { MissingClimbLink } from '../missing/MissingClimbLink';
 import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
@@ -986,6 +987,7 @@ function SheetContent({
             New set recap, {fmtDate(recap.endedAt)}
           </a>
         )}
+        <MissingClimbLink gym={slug} wallId={wall.id} wallName={wall.name} />
       </div>
 
       {wrongGym && (

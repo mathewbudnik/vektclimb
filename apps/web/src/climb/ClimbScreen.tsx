@@ -23,6 +23,7 @@ import { skillLabel } from '../log/tags';
 import { cachedFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { ListsGate } from '../lists/AddToList';
 import { useMe } from '../session';
+import { MissingClimbLink } from '../missing/MissingClimbLink';
 import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useNameFor } from '../safety/useNameFor';
@@ -286,6 +287,7 @@ function Body({ id }: { id: string }) {
       {p && <Details p={p} />}
       {p && <ClimbComments p={p} />}
       {p?.live ? <ReportGate id={p.id} /> : null}
+      {p && <MissingClimbLink gym={p.gymSlug} wallId={p.wallId} wallName={p.wallName} />}
     </article>
   );
 }

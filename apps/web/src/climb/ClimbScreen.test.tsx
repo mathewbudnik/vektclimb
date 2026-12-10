@@ -359,6 +359,21 @@ describe('back to the map', () => {
   });
 });
 
+describe('Report a missing climb on the page', () => {
+  it('sits after Report this climb on a live climb', () => {
+    const html = render();
+    expect(html).toContain('data-missing-climb');
+    expect(html.indexOf('data-climb-report')).toBeLessThan(html.indexOf('data-missing-climb'));
+  });
+  it('shows on a retired climb too, and not signed out', () => {
+    mockState = { kind: 'page', page: page({ live: false }) };
+    expect(render()).toContain('data-missing-climb');
+    mockState = { kind: 'page', page: page() };
+    mockSignedIn = false;
+    expect(render()).not.toContain('data-missing-climb');
+  });
+});
+
 describe('ReportSheet for a climb', () => {
   it('lists the five climb reasons in plain words and none of the person reasons', async () => {
     const { ReportSheet } = await import('../safety/ReportSheet');

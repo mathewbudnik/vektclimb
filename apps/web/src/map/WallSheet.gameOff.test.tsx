@@ -165,6 +165,20 @@ describe('WallSheet with the game off', () => {
   });
 });
 
+describe('WallSheet missing climb link', () => {
+  it('shows for a signed-in climber with a finished profile, game on or off, and not signed out', () => {
+    mockSignedIn = true;
+    for (const on of [false, true]) {
+      mockGameOn = on;
+      expect(shown()).toContain('data-missing-climb');
+    }
+    mockGameOn = false;
+    mockSignedIn = false;
+    expect(shown()).not.toContain('data-missing-climb');
+    mockSignedIn = true;
+  });
+});
+
 describe('WallSheet with a filter', () => {
   const some = climbs.filter((c) => c.id === 'c6' || c.id === 'c1');
   it('order grade: rows run easiest to hardest, ungraded last, ties by wall spot', () => {
