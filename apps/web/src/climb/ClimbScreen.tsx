@@ -29,6 +29,7 @@ import { ReportSheet } from '../safety/ReportSheet';
 import { useNameFor } from '../safety/useNameFor';
 import { useSent } from '../sent/useSent';
 import { ClimbComments } from './ClimbComments';
+import { ClimbTimer } from './ClimbTimer';
 import { RatingPanel } from './RatingPanel';
 import { climbPageKey, useClimbPage, type ClimbOffline } from './useClimbPage';
 
@@ -282,6 +283,7 @@ function Body({ id }: { id: string }) {
         <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
       ) : null}
       {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} /> : null}
+      {!p || p.live ? <ClimbTimer key={c.id} climbId={c.id} /> : null}
       {p?.live ? <ListsGate climbId={p.id} /> : null}
       {p && <RatingPanel p={p} />}
       {p && <Details p={p} />}

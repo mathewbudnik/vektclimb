@@ -189,6 +189,30 @@ describe('ClimbView', () => {
   });
 });
 
+describe('rest timer on the page', () => {
+  it('a live page shows the idle timer after the actions', () => {
+    const html = render();
+    expect(html).toContain('data-climb-timer');
+    expect(html).toContain('0:00');
+    expect(html).toContain('Start');
+    expect(html).toContain('Rest 3:00');
+    expect(html).not.toMatch(/NaN|Infinity/);
+    expect(html.indexOf('data-climb-actions')).toBeGreaterThan(-1);
+    expect(html.indexOf('Timer')).toBeGreaterThan(html.indexOf('data-climb-actions'));
+  });
+  it('a retired climb has no timer', () => {
+    mockState = { kind: 'page', page: page({ live: false }) };
+    expect(render()).not.toContain('data-climb-timer');
+  });
+  it('the offline state still shows it', () => {
+    mockState = {
+      kind: 'offline',
+      climb: { id: 'c1', gymSlug: 'sst', wallId: 'w1', wallName: 'Comp Wall 15', grade: 'V4', holdColor: '#f5d90a', holdColor2: null },
+    };
+    expect(render()).toContain('data-climb-timer');
+  });
+});
+
 describe('rating panel on the page', () => {
   const rated = { canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null };
   it('shows between the actions and the details when the viewer can rate', () => {
