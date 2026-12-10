@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { SpotPills, spotOnWall } from './GradeDots';
 import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
-import { snapToLine } from './zone/dotDrag';
+import { dragSpot } from './zone/dotDrag';
 import { useDotDrag } from './zone/useDotDrag';
 
 type Pt = [number, number];
@@ -103,7 +103,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
     const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
     const { pin } = tapOnParts(pieces, WALL_HEIGHT, view, [p.x, p.y]);
     const spot: Pt = [round1(pin[0]), round1(pin[1])];
-    return parts?.length ? spot : snapToLine(polyline, spot);
+    return parts?.length ? spot : dragSpot(polyline, [pin[0], pin[1]]);
   };
   const drag = useDotDrag({ spotAt, onDrop: (spot) => onPick?.(spot) });
   // The picked climb's dot can be dragged along the wall when the drawing takes a pick; it follows the finger until it is let go.
@@ -132,6 +132,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
         viewBox={box.join(' ')}
         className={`block ${compact ? 'h-[32dvh] max-h-[300px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-manipulation bg-tile ${onPick ? 'cursor-crosshair' : ''}`}
         onClick={pick}
+        onClickCapture={drag.handle.onClickCapture}
         role={onPick ? 'button' : 'img'}
         aria-label={onPick ? 'The wall in 3D: tap a face or the floor where the climb starts, or drag its dot along the wall' : 'The wall in 3D'}
         data-turn={Math.round((turn - angle) / SNAP)}
@@ -177,7 +178,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
             className="cursor-grab"
             style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
             onContextMenu={(e) => e.preventDefault()}
-            {...drag.handle}
+            onPointerDown={drag.handle.onPointerDown}
           />
         )}
       </svg>

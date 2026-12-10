@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { snapToLine } from './dotDrag';
+import { dragSpot, snapToLine } from './dotDrag';
 
 describe('snapToLine', () => {
   it('snaps a point beside a straight line to the foot of the perpendicular', () => {
@@ -18,5 +18,19 @@ describe('snapToLine', () => {
     expect(snapToLine([[0, 0], [10, 0]], [3, 0])).toEqual([3, 0]);
     expect(snapToLine([[2, 2]], [5, 5])).toEqual([2, 2]);
     expect(snapToLine([], [5, 5])).toEqual([5, 5]);
+  });
+});
+
+describe('dragSpot', () => {
+  const square: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  it('keeps the side a tap keeps: the foot on the line, TAP_OUT out toward the pointer', () => {
+    expect(dragSpot(square, [4, -3])).toEqual([4, -5]);
+    expect(dragSpot(square, [4, 3])).toEqual([4, 5]);
+  });
+  it('closes the ring, so a point near the closing edge snaps to it', () => {
+    expect(dragSpot(square, [-2, 6])).toEqual([-5, 6]);
+  });
+  it('puts a point already on the line on it', () => {
+    expect(dragSpot(square, [4, 0])).toEqual([4, 0]);
   });
 });
