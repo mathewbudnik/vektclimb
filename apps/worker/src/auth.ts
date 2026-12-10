@@ -340,7 +340,7 @@ export const nativeCors: MiddlewareHandler<{ Bindings: Env }> = async (c, next) 
   if (native && c.req.method === 'OPTIONS') {
     const res = new Response(null, { status: 204 });
     res.headers.set('Access-Control-Allow-Origin', origin);
-    res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.headers.set('Access-Control-Allow-Headers', 'authorization, content-type');
     res.headers.set('Access-Control-Max-Age', '600');
     res.headers.append('Vary', 'Origin');

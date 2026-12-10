@@ -5,7 +5,11 @@ import { MY_CLIMBS_KEY } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
 import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { SENT_KEY } from '../sent/useSent';
-import { ApiError } from '../session';
+import { CREW_KEY } from '../crew/useCrew';
+import { INBOX_KEY } from '../inbox/useInbox';
+import { DNA_KEY } from '../profile/dna/useDna';
+import { PROFILE_KEY } from '../profile/useProfile';
+import { ApiError, ME_KEY } from '../session';
 import type { LogWhen } from '../log/checkIn';
 import { SESSIONS_KEY } from './useSessions';
 import { WEEKS_KEY } from './useWeeks';
@@ -31,7 +35,7 @@ export async function editAscent(id: string, body: { day?: string; note?: string
 
 /** Everything that showed the send (or counted it) reloads, so nothing keeps the old one. */
 export async function refreshAfterAscentChange(qc: QueryClient): Promise<void> {
-  const keys: readonly (readonly string[])[] = [['session'], SESSIONS_KEY, WEEKS_KEY, PROGRESS_KEY, SENT_KEY, PROJECTS_KEY, [MY_CLIMBS_KEY], ['climb-page'], ['feed']];
+  const keys: readonly (readonly string[])[] = [['session'], SESSIONS_KEY, WEEKS_KEY, PROGRESS_KEY, SENT_KEY, PROJECTS_KEY, [MY_CLIMBS_KEY], ['climb-page'], ['feed'], DNA_KEY, PROFILE_KEY, ME_KEY, CREW_KEY, INBOX_KEY];
   await Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
 }
 
@@ -51,6 +55,7 @@ export const whenOf = (sessionDay: string, today: string): LogWhen => (sessionDa
 export function failureLine(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 429) return 'Too many deletes in the last hour. Try again later.';
+    if (e.status === 404) return 'This send is already gone. Refresh the page.';
     if (e.status === 409) return "The day can't be changed on this send.";
     if (e.status === 400 && e.code === 'bad_day') return "That day can't be used for this climb.";
   }

@@ -4,7 +4,7 @@
 // reason 'game_off') still counts here: the grade is a record of climbing, not territory.
 import type { GymConfig } from '@vekt/engine';
 import type { GradeBadge } from '@vekt/shared';
-import { NOT_VOID } from './voids';
+import { NOT_VOID, REPEAT_LIVE } from './voids';
 
 const DAY_MS = 86_400_000;
 
@@ -12,7 +12,7 @@ export async function gradeBadges(db: D1Database, gymId: string, userIds: string
   const out = new Map<string, GradeBadge>(userIds.map((id) => [id, { consistent: null, hardest: null }]));
   if (!userIds.length) return out;
   const counting = `FROM ascents a JOIN climbs c ON c.id = a.climb_id
-    WHERE a.gym_id = ? AND a.user_id IN (SELECT value FROM json_each(?)) AND a.is_repeat = 0 AND (a.counts_for_territory = 1 OR a.reason = 'game_off')
+    WHERE a.gym_id = ? AND a.user_id IN (SELECT value FROM json_each(?)) AND (a.is_repeat = 0 OR ${REPEAT_LIVE}) AND (a.counts_for_territory = 1 OR a.reason = 'game_off')
       AND c.grade_numeric IS NOT NULL AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}`;
   const ids = JSON.stringify(userIds);
   const [hardest, consistent] = await Promise.all([

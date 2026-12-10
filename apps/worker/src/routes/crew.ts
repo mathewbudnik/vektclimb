@@ -27,7 +27,7 @@ import { gymLeague } from '../league';
 import { forgetEverywhere, namesSeenBy, publicCrewNames } from '../names';
 import { isClean } from '../moderation';
 import { gymFromQuery } from './gymParam';
-import { NOT_VOID } from '../voids';
+import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -249,7 +249,7 @@ async function feedFor(db: D1Database, memberIds: string[], names: Map<string, s
       .prepare(
         `SELECT a.id, a.user_id, c.grade_label AS label, a.logged_at AS at, w.name AS wall, w.gym_id AS gym
          FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id
-         WHERE a.user_id IN (${ids}) AND a.source = 'vekt' AND a.is_repeat = 0 AND a.counts_for_territory = 1 AND ${NOT_VOID} AND a.logged_at > ?
+         WHERE a.user_id IN (${ids}) AND a.source = 'vekt' AND (a.is_repeat = 0 OR ${REPEAT_LIVE}) AND a.counts_for_territory = 1 AND ${NOT_VOID} AND a.logged_at > ?
          ORDER BY a.logged_at DESC LIMIT ?`,
       )
       .bind(...memberIds, since, FEED_MAX)

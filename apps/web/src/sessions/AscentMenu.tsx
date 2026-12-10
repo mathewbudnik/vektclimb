@@ -3,6 +3,7 @@
 // trigger (for the row) and the panel (under the row); `AscentMenu` is the two together.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SessionDetail } from '@vekt/shared';
+import { ApiError } from '../session';
 import { RemixIcon } from '../design/remixIcons';
 import { GYM_TZ } from '../feed/cards/parts';
 import { earliestDay, gymToday, type LogWhen } from '../log/checkIn';
@@ -12,7 +13,7 @@ import { deleteAscent, editAscent, editBody, failureLine, whenOf, type AscentCha
 import { deleteNote } from './sessionCopy';
 
 type Send = Pick<SessionDetail['climbs'][number], 'ascentId' | 'scored' | 'note' | 'canMoveDay'>;
-type Props = { c: Send; sessionDay: string; gameOn: boolean; onChanged: (change: AscentChange) => void };
+type Props = { c: Send; sessionDay: string; gameOn: boolean; onChanged: (change: AscentChange) => void; /** The server says the send is gone: the page reloads to match. */ onGone?: () => void };
 
 const ITEM = 'vekt-press flex min-h-[44px] w-full items-center rounded-lg px-3 py-2 text-left text-[15px] font-semibold hover:bg-fg/5';
 const LINK = 'vekt-press inline-flex min-h-[44px] items-center px-3 text-[15px] font-medium underline underline-offset-4';
@@ -75,7 +76,7 @@ export function EditPanel({ canMoveDay, sessionDay, savedNote, busy, error, onSa
 type Mode = 'closed' | 'menu' | 'confirm' | 'edit';
 
 /** The trigger goes in the row, the panel under it. */
-export function useAscentMenu({ c, sessionDay, gameOn, onChanged }: Props): { trigger: ReactNode; panel: ReactNode } {
+export function useAscentMenu({ c, sessionDay, gameOn, onChanged, onGone }: Props): { trigger: ReactNode; panel: ReactNode } {
   const [mode, setMode] = useState<Mode>('closed');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +113,7 @@ export function useAscentMenu({ c, sessionDay, gameOn, onChanged }: Props): { tr
       onChanged(await work());
       setMode('closed');
     } catch (e) {
+      if (e instanceof ApiError && e.status === 404) onGone?.();
       setError(failureLine(e));
     } finally {
       setBusy(false);

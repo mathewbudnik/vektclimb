@@ -69,8 +69,8 @@ function BackButton({ go }: { go: (href: string) => void }) {
 type Menu = { trigger: ReactNode; panel: ReactNode };
 
 /** One of your own sends: the row with its ⋯, and the confirm or Edit panel under it. */
-function OwnClimbRow({ c, detail, gameOn, onChanged }: { c: SessionDetail['climbs'][number]; detail: SessionDetail; gameOn: boolean; onChanged: (change: AscentChange) => void }) {
-  const menu = useAscentMenu({ c, sessionDay: detail.day, gameOn, onChanged });
+function OwnClimbRow({ c, detail, gameOn, onChanged, onGone }: { c: SessionDetail['climbs'][number]; detail: SessionDetail; gameOn: boolean; onChanged: (change: AscentChange) => void; onGone: () => void }) {
+  const menu = useAscentMenu({ c, sessionDay: detail.day, gameOn, onChanged, onGone });
   return <ClimbRow c={c} menu={menu} />;
 }
 
@@ -161,7 +161,7 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
               {n} {n === 1 ? 'climb' : 'climbs'}
             </h2>
             <ul data-session-climbs className="flex flex-col">
-              {detail.climbs.map((c) => (detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} /> : <ClimbRow key={c.ascentId} c={c} />))}
+              {detail.climbs.map((c) => (detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} onGone={() => void refreshAfterAscentChange(qc)} /> : <ClimbRow key={c.ascentId} c={c} />))}
             </ul>
           </section>
         </>

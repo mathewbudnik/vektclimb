@@ -23,6 +23,7 @@ import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
+import { NOT_VOID } from '../voids';
 import { gymFromQuery, type GymRow } from './gymParam';
 import { pushPrefsOf } from './push';
 
@@ -232,7 +233,7 @@ meRoutes.get('/profile', async (c) => {
                 (SELECT cs.styles_json FROM climb_scouts cs WHERE cs.climb_id = a.climb_id AND cs.user_id = a.user_id) AS own_vote
          FROM ascents a
          JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id
-         WHERE a.user_id = ? AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?)
+         WHERE a.user_id = ? AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}
          GROUP BY a.climb_id`,
       )
       .bind(u.id, Date.now())

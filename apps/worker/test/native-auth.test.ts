@@ -40,7 +40,7 @@ describe('CORS for the native app', () => {
     const res = await send('OPTIONS', '/api/log', { origin: NATIVE, 'access-control-request-method': 'POST' });
     expect(res.status).toBe(204);
     expect(res.headers.get('access-control-allow-origin')).toBe(NATIVE);
-    expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, PUT, DELETE, OPTIONS');
+    expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, PUT, PATCH, DELETE, OPTIONS');
     expect(res.headers.get('access-control-allow-headers')).toContain('authorization');
     expect(res.headers.get('vary')).toContain('Origin');
   });
@@ -123,6 +123,11 @@ describe('CORS edge cases', () => {
     const res = await send('GET', '/api/health');
     expect(res.headers.get('vary')).toContain('Origin');
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('preflight allows PATCH, for editing a send', async () => {
+    const res = await send('OPTIONS', '/api/me/ascents/a1', { origin: NATIVE, 'access-control-request-method': 'PATCH' });
+    expect(res.headers.get('access-control-allow-methods')).toContain('PATCH');
   });
 
   it('preflight is cacheable for 10 minutes', async () => {

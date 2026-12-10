@@ -954,6 +954,15 @@ describe('tries are frozen on the send', () => {
     expect(applied[0]).toEqual([expect.objectContaining({ isFlash: false })]);
   });
 
+  it('a repeat is stored as no flash, even when marked one', async () => {
+    const { cookie } = await player();
+    const first = send('v1');
+    await log(cookie, [first]);
+    const again = send('v1', { isFlash: true, isRepeat: true });
+    await log(cookie, [again]);
+    expect(ascent(again.clientId)).toMatchObject({ is_repeat: 1, is_flash: 0 });
+  });
+
   it('a flash with no tries returns sentOnTry 1', async () => {
     const { cookie } = await player();
     const s = send('v1', { isFlash: true });

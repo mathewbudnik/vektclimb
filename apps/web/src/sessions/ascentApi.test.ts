@@ -45,7 +45,7 @@ describe('refreshAfterAscentChange', () => {
     const spy = vi.spyOn(qc, 'invalidateQueries');
     await refreshAfterAscentChange(qc);
     const keys = spy.mock.calls.map((c) => (c[0] as { queryKey: readonly unknown[] }).queryKey);
-    for (const k of [['session'], ['sessions'], ['weeks'], ['progress'], ['sent'], ['projects'], ['my-climbs'], ['climb-page'], ['feed']]) expect(keys).toContainEqual(k);
+    for (const k of [['session'], ['sessions'], ['weeks'], ['progress'], ['sent'], ['projects'], ['my-climbs'], ['climb-page'], ['feed'], ['dna'], ['profile'], ['me'], ['crew'], ['inbox']]) expect(keys).toContainEqual(k);
   });
 });
 
@@ -70,6 +70,7 @@ describe('editBody', () => {
 describe('failureLine', () => {
   it('429 names the hourly limit, anything else is the connection line', () => {
     expect(failureLine(new ApiError(429, 'rate_limited'))).toBe('Too many deletes in the last hour. Try again later.');
+    expect(failureLine(new ApiError(404, 'no_send'))).toBe('This send is already gone. Refresh the page.');
     expect(failureLine(new ApiError(409, 'day_locked'))).toBe("The day can't be changed on this send.");
     expect(failureLine(new ApiError(400, 'bad_day'))).toBe("That day can't be used for this climb.");
     expect(failureLine(new ApiError(500, 'x'))).toBe("Couldn't save. Check your connection and try again.");

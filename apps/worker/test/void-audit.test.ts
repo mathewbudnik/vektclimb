@@ -15,7 +15,6 @@ const GAME_READERS = new Set([
   'gym-room.ts', // territory rebuild, hold release, bounty claims
   'placement.ts', // tier window (not recomputed down)
   'purge.ts', // account purge (removes ascent_voids first)
-  'inbox/items.ts', // also names ascent_voids; its gym list reads every row on purpose
   'routes/fa.ts', // first counting send is the FA holder
   'routes/gym.ts', // may this climber scout a climb they sent
   'routes/log.ts', // XP once per climb, dedupe, prior sends, hourly cap
@@ -24,7 +23,6 @@ const GAME_READERS = new Set([
   'routes/scout.ts', // scout rights
   'routes/ascents.ts', // the delete and edit routes themselves
   'routes/sessionDetail.ts', // owner note lookup by ids the filtered list already holds
-  'routes/tags.ts', // names NOT_VOID for the tag check; the note PUT skips voided rows itself
   'sets/fresh.ts', // fresh-set bar
   'sets/lifecycle.ts', // set close-out ledger
   'setter/climbs.ts', // a climb someone sent is not free to rewrite

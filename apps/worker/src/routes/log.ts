@@ -362,7 +362,8 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     // of what the client counted and the server's sum. Any try makes it no flash. Later sends carry no count.
     const firstSend = !isRepeat && !sentBefore.has(climb.id);
     const tries = firstSend ? Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id)) : null;
-    const isFlash = s.isFlash && !tries;
+    // A repeat is never a flash, so a deleted unique send can't leave a live "flash" behind it.
+    const isFlash = s.isFlash && !tries && !isRepeat;
 
     const id = crypto.randomUUID();
     statements.push(

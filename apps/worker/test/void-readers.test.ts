@@ -217,6 +217,33 @@ describe('history readers leave a voided send out', () => {
   });
 });
 
+describe('a re-log after a delete reads as the one send', () => {
+  it('the grade badge and the crew feed show a repeat whose unique send was deleted', async () => {
+    const ada = await player('Ada');
+    const bo = await player('Bo');
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', '${ada.id}', 0)`);
+    for (const id of [ada.id, bo.id]) f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${id}', 0)`);
+    const gone = send(ada.id, 'V9', 9, { voided: true });
+    send(ada.id, 'V9', 9, { climbId: gone.climbId, repeat: 1, at: NOW - 30 * 60_000 });
+    expect(((await get('/api/me', ada.cookie)) as { grade: { hardest: number | null } }).grade.hardest).toBe(9);
+    const crew = (await get('/api/crews/mine', bo.cookie)) as { feed: { label: string }[] };
+    expect(crew.feed.map((i) => i.label)).toEqual(['V9']);
+    const inbox = (await get('/api/me/inbox', bo.cookie)) as { items: { kind: string }[] };
+    expect(text(inbox.items.filter((i) => i.kind === 'crew_send'))).toContain('V9');
+  });
+});
+
+describe('the profile counts', () => {
+  it('styles leave out a voided send', async () => {
+    f.db.exec(`update gyms set config_json = json_set(config_json, '$.styles', json('{"byTag":{},"byWall":{"w1":"SLAB"}}'))`);
+    const ada = await player('Ada');
+    send(ada.id, 'V3', 3);
+    send(ada.id, 'V9', 9, { voided: true });
+    const p = (await get('/api/me/profile', ada.cookie)) as { styles: Record<string, number> };
+    expect(p.styles.SLAB).toBe(1);
+  });
+});
+
 describe('game and ledger readers still see a voided send', () => {
   it('placement, the territory rebuild and the unlock rows do not change', async () => {
     const ada = await player('Ada');

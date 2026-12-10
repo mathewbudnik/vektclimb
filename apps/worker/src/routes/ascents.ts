@@ -88,9 +88,10 @@ ascentRoutes.patch('/ascents/:id', async (c) => {
     if (localDay(send.effective_at, send.timezone) !== day) effectiveAt = moved;
   }
 
-  await db
-    .prepare('UPDATE ascents SET effective_at = ?, note = ? WHERE id = ? AND user_id = ?')
+  const updated = await db
+    .prepare('UPDATE ascents SET effective_at = ?, note = ? WHERE id = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM ascent_voids v WHERE v.ascent_id = ascents.id)')
     .bind(effectiveAt, note === undefined ? send.note : note || null, send.id, player.id)
     .run();
+  if (updated.meta.changes === 0) return c.json({ error: 'no_send' }, 404);
   return c.json({ ok: true, sessionId: sessionId(player.id, send.gym_slug as Parameters<typeof sessionId>[1], localDay(effectiveAt, send.timezone)) });
 });

@@ -280,6 +280,13 @@ describe('reactions', () => {
   const react = (p: P, targetId: string, targetType = 'ascent', kind = 'SEND') =>
     call('POST', '/api/reactions', { targetType, targetId, kind }, p.cookie);
 
+  it('a deleted send takes no reaction', async () => {
+    const { a } = await crewWithSend();
+    f.db.exec(`insert into ascent_voids (ascent_id, user_id, client_id, voided_at) select id, user_id, client_id, ${NOW} from ascents where id = 'as1'`);
+    expect((await react(a, 'as1')).status).toBe(404);
+    expect(f.db.prepare('select count(*) as n from reactions').get()).toEqual({ n: 0 });
+  });
+
   it('toggles: the same reaction twice puts it back', async () => {
     const { a } = await crewWithSend();
     expect(await json(await react(a, 'as1'))).toEqual({ on: true });
