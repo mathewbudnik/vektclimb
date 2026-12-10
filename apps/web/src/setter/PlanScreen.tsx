@@ -10,6 +10,7 @@ import { pill } from '../design/pill';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterFloor, useSetterGym, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
+import { planFill, sizeOf } from './autoPlan';
 import { CountGrid } from './CountGrid';
 import { ageLabel } from './due';
 import { gradeLabel, nClimbs } from './grades';
@@ -23,6 +24,7 @@ import { ViewSwitch } from './fields';
 import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
+import { AutoCard, MAX_CLIMBS, MIN_CLIMBS } from './plan/AutoCard';
 
 
 type DayWall = SetterDay['walls'][number];
@@ -33,24 +35,31 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   // The plan is made against the day as it was when the grid filled; its rev goes with the save, so a change by
   // someone else meanwhile is refused (409 stale) instead of overwritten. Reload refills everything from the latest.
   const [day] = useState(loaded);
-  // Walls already planned for this date start picked, filled from their pending set.
-  const [counts, setCounts] = useState<Record<string, Counts>>(() => Object.fromEntries(day.walls.filter((w) => w.set?.status === 'pending').map((w) => [w.id, prefillOf(w)])));
-  const [initial] = useState(counts);
+  // Walls already planned for this date start picked, filled from their pending set. `manual` holds every picked wall's
+  // hand-entered counts (prefilled); a zone in `auto` shows the gym's curve fill at `sizes` climbs instead.
+  const [manual, setManual] = useState<Record<string, Counts>>(() => Object.fromEntries(day.walls.filter((w) => w.set?.status === 'pending').map((w) => [w.id, prefillOf(w)])));
+  const [initial] = useState(manual);
+  const [auto, setAuto] = useState<ReadonlySet<string>>(() => new Set());
+  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const [gridOf, setGridOf] = useState<string | null>(null); // the auto card whose grid is open
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; reload?: boolean } | null>(null);
   const [reloading, setReloading] = useState(false);
   // The tab shown: a picked wall's id, or 'add' for the map. A day with walls already planned opens on the first.
-  const [tab, setTab] = useState<string>(() => Object.keys(counts).find((id) => counts[id]) ?? 'add');
+  const [tab, setTab] = useState<string>(() => Object.keys(manual).find((id) => manual[id]) ?? 'add');
   const floor = useSetterFloor(g.slug).data;
   const [pickBy, setPickBy] = useState<'map' | 'list'>('map');
 
   const dayWall = new Map(day.walls.map((w) => [w.id, w]));
   const dueOf = new Map(due.walls.map((w) => [w.id, w]));
   const order = [...due.walls.map((w) => w.id), ...day.walls.map((w) => w.id).filter((id) => !dueOf.has(id))];
-  const pickedIds = order.filter((id) => counts[id]);
+  const pickedIds = order.filter((id) => manual[id]);
 
   const ropes = useSetterRopes(g.slug).data; // rope walls (round 3): 5.x columns and anchor checks
+  // A gym with a curve fills its auto zones from it; rope walls and a gym with no curve keep the hand-entered counts.
+  const fill = useMemo(() => planFill(day, manual, auto, sizes, (id) => kindOf(ropes, id) === 'rope'), [day, manual, auto, sizes, ropes]);
+  const counts = fill?.counts ?? manual;
   const { plan, removed } = useMemo(() => planPayload(day, counts), [day, counts]);
   const slots = useMemo(() => planSlots(day, plan), [day, plan]);
   const warnings = useMemo(
@@ -74,8 +83,29 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   const removedNames = removed.map((id) => dayWall.get(id)!.name);
 
   const toggle = (w: DayWall) => {
-    const { [w.id]: was, ...rest } = counts;
-    setCounts(was ? rest : { ...counts, [w.id]: prefillOf(w) });
+    const { [w.id]: was, ...rest } = manual;
+    const fromCurve = !was && fill && kindOf(ropes, w.id) !== 'rope';
+    setManual(was ? rest : { ...manual, [w.id]: prefillOf(w) });
+    setAuto((a) => {
+      const next = new Set(a);
+      if (fromCurve) next.add(w.id);
+      else next.delete(w.id);
+      return next;
+    });
+    if (fromCurve) setSizes((s) => ({ ...s, [w.id]: s[w.id] ?? sizeOf(w) }));
+  };
+  // Any grid change makes the wall hand-entered: the curve no longer refills it.
+  const edit = (id: string, next: Counts) => {
+    setManual({ ...manual, [id]: next });
+    setAuto((a) => {
+      const rest = new Set(a);
+      rest.delete(id);
+      return rest;
+    });
+  };
+  const refill = (w: DayWall) => {
+    setSizes((s) => ({ ...s, [w.id]: s[w.id] ?? sizeOf(w) }));
+    setAuto((a) => new Set(a).add(w.id));
   };
   const openWarning = (slotIds: string[]) => {
     const wallId = slotIds.map((id) => wallOfSlot.get(id)).find((id) => id && counts[id]);
@@ -129,6 +159,10 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   const sw = shown === 'add' ? null : dayWall.get(shown);
   const fw = shown === 'add' ? undefined : floorWall.get(shown);
   const dueRow = shown === 'add' ? undefined : dueOf.get(shown);
+  const carded = Boolean(fill && sw && kindOf(ropes, shown) !== 'rope'); // the shown wall gets the curve's card
+  const grid = sw && (
+    <CountGrid colors={day.colors} counts={counts[shown]!} maxGrade={day.maxGrade} kind={kindOf(ropes, shown)} onChange={(next) => edit(shown, next)} />
+  );
 
   return (
     <div className="flex min-h-full flex-col">
@@ -244,12 +278,47 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
                 {removed.includes(shown) && <p className="text-[13px] font-semibold text-ink-vermilion-text">Saving removes its plan for this day</p>}
               </div>
               <div className="flex shrink-0 gap-2">
-                <button type="button" className={pill} onClick={() => setCounts({ ...counts, [shown]: {} })}>Clear</button>
+                {!carded && <button type="button" className={pill} onClick={() => edit(shown, {})}>Clear</button>}
                 <button type="button" className={pill} onClick={() => toggle(sw)}>Remove</button>
               </div>
             </div>
             <div className="px-4 lg:px-8">
-              <CountGrid colors={day.colors} counts={counts[shown]!} maxGrade={day.maxGrade} kind={kindOf(ropes, shown)} onChange={(next) => setCounts({ ...counts, [shown]: next })} />
+              {carded ? (
+                <AutoCard
+                  wall={{ ...sw, name: wallLabel(g.slug, sw.name) }}
+                  size={auto.has(shown) ? (sizes[shown] ?? 0) : totalOf(counts[shown]!)}
+                  onSize={(n) => setSizes({ ...sizes, [shown]: Math.min(MAX_CLIMBS, Math.max(MIN_CLIMBS, n)) })}
+                  counts={counts[shown]!}
+                  colors={day.colors}
+                  need={fill!.need}
+                  after={fill!.after}
+                  targets={day.targets}
+                  edited={!auto.has(shown)}
+                  onEdit={() => setGridOf(shown)}
+                  onRefill={() => refill(sw)}
+                  showGrid={gridOf === shown}
+                >
+                  <div className="flex flex-col gap-2">
+                    {grid}
+                    <div>
+                      <button type="button" className={pill} onClick={() => edit(shown, {})}>Clear</button>
+                    </div>
+                  </div>
+                </AutoCard>
+              ) : (
+                <>
+                  {!fill && kindOf(ropes, shown) !== 'rope' && (
+                    <p className="mb-2 text-[13px] text-fg-muted">
+                      No gym curve yet. Set one in{' '}
+                      <Link to="/setter/$gym/targets" params={{ gym: g.slug }} className="font-semibold text-fg underline">
+                        Targets
+                      </Link>
+                      .
+                    </p>
+                  )}
+                  {grid}
+                </>
+              )}
               {targetsFor(sw.targets, null) && (
                 <div className="mt-2 flex flex-col gap-1">
                   <p className="text-[13px] text-fg-muted">This wall has its own spread.</p>

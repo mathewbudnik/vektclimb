@@ -140,3 +140,23 @@ export function autoPlan(
 
   return { counts, need, after: standing };
 }
+
+/**
+ * Plan a day's counts: `manual` holds every picked wall (its entry for an auto zone is a placeholder). The boulder zones
+ * in `auto` are filled from the curve; every other picked boulder wall stands at its hand-entered counts. Rope walls stay
+ * as entered and out of the boulder curve. Null when the gym has no curve: the caller keeps `manual`.
+ */
+export function planFill(
+  day: SetterDay,
+  manual: Record<string, Counts>,
+  auto: ReadonlySet<string>,
+  sizes: Record<string, number>,
+  isRope: (wallId: string) => boolean,
+): { counts: Record<string, Counts>; need: Record<string, number>; after: Record<string, number> } | null {
+  if (!hasWeight(day.targets)) return null;
+  const boulders = { ...day, walls: day.walls.filter((w) => !isRope(w.id)) };
+  const filled = Object.keys(manual).filter((id) => auto.has(id) && !isRope(id));
+  const fixed = Object.fromEntries(Object.entries(manual).filter(([id]) => !auto.has(id) && !isRope(id)));
+  const { counts, need, after } = autoPlan(boulders, filled, sizes, fixed);
+  return { counts: { ...manual, ...counts }, need, after };
+}
