@@ -32,6 +32,9 @@ const ACTIONS: { id: AdminAction; label: string }[] = [
   { id: 'suspend_forever', label: 'Suspend for good' },
 ];
 
+/** A climb's condition is only read, so the one action is marking it seen. */
+const CLIMB_ACTIONS: { id: AdminAction; label: string }[] = [{ id: 'keep', label: 'Seen' }];
+
 const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 type Item = AdminReports['items'][number];
@@ -92,7 +95,7 @@ function ItemCard({ item }: { item: Item }) {
         </div>
       ) : (
         <div className="flex flex-wrap gap-x-5">
-          {ACTIONS.map((a) => (
+          {(item.targetType === 'climb' ? CLIMB_ACTIONS : ACTIONS).map((a) => (
             <button
               key={a.id}
               type="button"

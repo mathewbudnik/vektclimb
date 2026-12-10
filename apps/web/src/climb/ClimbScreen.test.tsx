@@ -275,5 +275,6 @@ describe('ReportSheet for a climb', () => {
     for (const t of ['Loose or spinning hold', 'Broken hold', 'Safety problem', 'Wrong grade or colour', 'Something else']) expect(html).toContain(t);
     expect(html).not.toContain('Harassment');
     expect(html.match(/data-reason=/g)).toHaveLength(5);
+    expect(html).toContain('Which hold? (optional)');
   });
 });

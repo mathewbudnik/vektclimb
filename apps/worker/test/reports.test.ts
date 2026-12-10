@@ -583,4 +583,12 @@ describe('reporting a beta clip', () => {
     expect((await resolve(own, 'climb', 'c1', 'keep')).status).toBe(200);
     expect((await adminList(own)).items).toHaveLength(0);
   });
+  it('a climb report can only be kept: remove and suspend are 400 and record nothing', async () => {
+    const a = await player('Ana');
+    const own = await owner(await player('Boss'));
+    await report(a, 'climb', 'c1', { reason: 'loose_hold' });
+    for (const action of ['remove', 'suspend7', 'suspend_forever']) expect((await resolve(own, 'climb', 'c1', action)).status).toBe(400);
+    expect(f.db.prepare('select count(*) n from moderation_holds where target_id = ?').get('c1')).toEqual({ n: 0 });
+    expect((await adminList(own)).items).toHaveLength(1);
+  });
 });

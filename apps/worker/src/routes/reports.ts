@@ -232,6 +232,8 @@ adminReportRoutes.post('/resolve', async (c) => {
   const parsed = AdminResolveSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
   const { targetType, targetId, action } = parsed.data;
+  // A climb's condition is read by the setting crew: there is nothing to remove and no one to suspend.
+  if (targetType === 'climb' && action !== 'keep') return c.json({ error: 'invalid', field: 'action' }, 400);
   const db = c.env.DB;
   const now = Date.now();
   const q = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
@@ -250,7 +252,6 @@ adminReportRoutes.post('/resolve', async (c) => {
         fa: () => q('UPDATE climbs SET fa_name = NULL WHERE id = ?', targetId),
         comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
-        climb: () => q('SELECT 1'), // unreachable: a climb report is only reviewed, never removed
       }[targetType](),
     );
   }

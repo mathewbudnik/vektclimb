@@ -1,6 +1,6 @@
 // The report sheet's content (spec C1 §4): pick a reason, add a note for "Something else", Send.
 // The thanks line never says what happens to the reported person; for a player it offers Block next.
-import { REPORT_NOTE_MAX, type ClimbReportReason, type Report, type ReportReason, type ReportTarget } from '@vekt/shared';
+import { REPORT_NOTE_MAX, type ClimbReportReason, type ReportReason, type ReportTarget } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError } from '../session';
@@ -24,6 +24,8 @@ const CLIMB_REASONS: { value: ClimbReportReason; label: string }[] = [
   { value: 'other', label: 'Something else' },
 ];
 
+const reasonsFor = (type: ReportTarget): { value: ReportReason | ClimbReportReason; label: string }[] => (type === 'climb' ? CLIMB_REASONS : PERSON_REASONS);
+
 export const SHEET_ROW = 'vekt-press flex min-h-[52px] w-full items-center border-t border-hair text-left text-[16px] font-medium';
 export const SHEET_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:no-underline disabled:opacity-40';
 
@@ -38,7 +40,8 @@ type Props = {
 
 export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
   const qc = useQueryClient();
-  const REASONS: { value: ReportReason | ClimbReportReason; label: string }[] = target.type === 'climb' ? CLIMB_REASONS : PERSON_REASONS;
+  const REASONS = reasonsFor(target.type);
+  const isClimb = target.type === 'climb';
   const [reason, setReason] = useState<ReportReason | ClimbReportReason | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,7 +66,12 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
     setError('');
     try {
       const text = note.trim();
-      await postReport({ targetType: target.type, targetId: target.id, reason, ...(reason === 'other' && text ? { note: text } : {}) } as Report);
+      const withNote = text && (isClimb || reason === 'other') ? { note: text } : {};
+      await postReport(
+        target.type === 'climb'
+          ? { targetType: 'climb', targetId: target.id, reason: reason as ClimbReportReason, ...withNote }
+          : { targetType: target.type, targetId: target.id, reason: reason as ReportReason, ...withNote },
+      );
       setSent(true);
       void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });
       onSent?.();
@@ -115,7 +123,7 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
           </button>
         ))}
       </div>
-      {reason === 'other' && (
+      {(isClimb || reason === 'other') && (
         <label className="flex flex-col gap-1">
           <textarea
             aria-label="Note"
@@ -123,7 +131,7 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
             maxLength={REPORT_NOTE_MAX}
             rows={3}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="What happened? (optional)"
+            placeholder={isClimb ? 'Which hold? (optional)' : 'What happened? (optional)'}
             className="w-full resize-none rounded-none border-0 border-b border-fg bg-transparent px-0 py-2 text-[16px] text-fg placeholder:text-fg-muted"
           />
           <span className="self-end text-[13px] text-fg-muted tabular-nums">

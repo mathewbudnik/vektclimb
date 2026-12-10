@@ -795,6 +795,11 @@ export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
 /** Reasons for a climb's condition; they apply only when the target is a climb. */
 export const CLIMB_REPORT_REASONS = ['loose_hold', 'broken_hold', 'safety', 'wrong_info', 'other'] as const;
+/** Every reason a report can carry ('other' is in both lists). */
+export const ANY_REPORT_REASONS = [...REPORT_REASONS, ...CLIMB_REPORT_REASONS.filter((r) => r !== 'other')] as [
+  (typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number],
+  ...((typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number])[],
+];
 export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip', 'climb'] as const;
 export const REPORT_NOTE_MAX = 200;
 
@@ -827,7 +832,7 @@ export const AdminReportsSchema = z.object({
       held: z.boolean(),
       /** A signed link to watch a reported clip; only on clip items, and only when the beta bucket is bound. */
       mediaUrl: z.string().optional(),
-      reports: z.array(z.object({ reason: z.enum([...REPORT_REASONS, 'loose_hold', 'broken_hold', 'safety', 'wrong_info']), note: z.string().nullable(), at: z.number() })),
+      reports: z.array(z.object({ reason: z.enum(ANY_REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
     }),
   ),
 });
