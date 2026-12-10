@@ -2,8 +2,8 @@
 // Setter, Notes, Location, Media, Tags, Points, Benchmark, Gem and Name, in Plastic's order. The climb page adds a Wall
 // row before Location (Plastic has none): it moves the climb to another wall set the same day. A row opens in place, as
 // Plastic's Location does. VEKT's own Risk, Intensity and Complexity sit last. The rows only show and report changes;
-// the entry sheet and the climb page each keep their own save. Plastic's Comments & ratings row is left out: VEKT has
-// no climber comments or star ratings yet.
+// the entry sheet and the climb page each keep their own save. Plastic's Comments & ratings row is the climb page's
+// read-only FeedbackRow (counts only: VEKT has no climber comments or star ratings), passed in as `feedback`.
 import { useState, type ReactNode } from 'react';
 import { SETTER_STATUS, type ClimbEdit, type MoveWall, type SetterColor, type SetterStaff, type SetterTag, type WallKind } from '@vekt/shared';
 import type { Part } from '@vekt/geometry';
@@ -223,6 +223,8 @@ type Props = {
   tags: SetterTag[];
   /** The Media row's content (photos and video); the row is left out while media is off. */
   media: ReactNode;
+  /** The Comments & ratings row, after Name; the entry sheet has none. */
+  feedback?: ReactNode;
   /** Which row starts open. */
   initiallyOpen?: RowName | null;
   /** The Wall row; left out (the entry sheet) there is none. */
@@ -231,7 +233,7 @@ type Props = {
 
 export type RowName = 'colour' | 'setter' | 'notes' | 'wall' | 'location' | 'media' | 'tags' | 'points' | 'name';
 
-export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnly, planned = false, wall, others, media, tags, initiallyOpen = null, move }: Props) {
+export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnly, planned = false, wall, others, media, feedback, tags, initiallyOpen = null, move }: Props) {
   const [open, setOpen] = useState<RowName | null>(initiallyOpen);
   // Two or more setters on the climb start the row on Collab, otherwise on Solo.
   const [setterMode, setSetterMode] = useState<SetterMode>(v.setterIds.length >= 2 ? 'collab' : 'solo');
@@ -329,6 +331,8 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
       <Row label="Name" summary={v.name ?? ''} open={open === 'name'} onToggle={() => toggle('name')}>
         <input aria-label="Name" className={input} maxLength={60} disabled={readOnly} value={v.name ?? ''} onChange={(e) => set('name', e.target.value || null)} />
       </Row>
+
+      {feedback}
 
       <div className="flex flex-wrap gap-x-6 gap-y-4 pt-4">
         <Scale tall label="Risk" value={v.risk} onChange={(n) => !readOnly && set('risk', n)} />

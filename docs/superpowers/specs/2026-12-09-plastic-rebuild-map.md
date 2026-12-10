@@ -264,7 +264,7 @@ Rows in order:
 | The rows above | **Match** for rows 1–7 and 11–14 (`climb/ClimbRows.tsx`); RIC is placed last by the owner's choice |
 | RIC scored **1–5**, shown only when the gym turns RIC on | **Differs**: VEKT stores 0–3 (`ClimbEditSchema`). RIC looks switched off at Silver Street: the live zone page had no RIC tab and the cards had no RIC button. So this only matters if a gym uses RIC. |
 | Tags: built-in groups plus the gym's own tags with icons | **Match** (PR 4): the gym's tags in Plastic's groups with their icons. VEKT's 18 skills are the built-ins. A key the gym doesn't have (a Plastic number, a removed tag) still shows on the climb and can be taken off |
-| Comments & ratings row | **Missing**: VEKT has no climber comments or star ratings yet; Reports → Feedback stands in |
+| Comments & ratings row | **Part**: a read-only row on the climb page (PR 8) with counts only: sends, tries, consensus grade and the easier / as set / harder votes. No stars or comments, which VEKT doesn't collect |
 | Competition categories | **Missing** (fine; no comps yet) |
 | Solo / Collab setter picker (opened from the avatar on the card): Solo saves on tap, Collab saves on OK | **Match** (PR 6): the card's avatar opens the climb page at the Setter row, with a Solo / Collab switch. VEKT keeps its Save button (§6) |
 | **No Save button. Every control saves itself:** | **Differs**: VEKT saves through a version-checked `PUT /climbs/:id`, which returns 409 when the climb is stale |
@@ -275,19 +275,22 @@ Rows in order:
 
 ### 5.3 Statuses
 
-The client knows these statuses:
+Plastic has seven statuses (zone page Filter → Status, checked read only at SST on 2026-12-09):
 
-- **1 Not set**
+- **1 Not Set**
+- **2 On the Wall**
+- **3 Work in Progress**
+- **4 Almost Complete**
 - **5 Complete**
-- **6 Checked off**
-- **7 Cut short**
+- **6 Checked Off**
+- **7 Cut Short**
 
 Anything at 5 or higher counts as done: it fills the progress bar, Hide Completed hides it, the card shows "Published to KAYA", and the map's "completed" filter includes it.
 
 **VEKT: Differs, by the owner's choice.**
 
 - VEKT stores 1–7 but offers only Not set and Complete, plus a Publish day button (round 4).
-- VEKT's labels "Status 2/3/4" for legacy values can stay, since Plastic itself never shows those values.
+- Plastic's status filter does list 2–4 by name, so VEKT's "Status 2/3/4" labels for legacy values should use Plastic's names. It's a small gap: every Zone 7 card seen at SST on 2026-12-09 read Checked Off.
 
 ### 5.4 Reset, fill-in, publish and strip (`container/Wall/WallResetView.jsx`)
 
@@ -413,7 +416,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | **Export Setting Data**: | `container/Gym/GymView.jsx` | **Match** (`export/setting.csv`) |
 | • CSV of the current set or a date range, one gym or several | | |
 | • REST `/api/gym/export`; columns: **server** | | |
-| **Gym overview**: | same | **Match** for the sections (`overview/GymOverview.tsx`). The wall-card sort order was not compared. |
+| **Gym overview**: | same | **Match** for the sections (`overview/GymOverview.tsx`). Sort order differs slightly. Plastic sorts the wall cards oldest set first (checked at SST, 2026-12-09). VEKT sorts by age against each wall's rotation, so the two orders match when every wall has the same rotation. |
 | • stats and tags tabs | | |
 | • the KAYA strip | | |
 | • RIC section | | |
@@ -467,7 +470,7 @@ Keep all of these through the rebuild. "Faithful" means the screens and flows, n
    - The gap it closed: VEKT had no gym tags, no tag groups and no icons.
    - The live gym has about 30 custom tags (Crimps, Slopers, Two-handed Start, League Boulder, Zero-G 2025 …) next to Plastic's Movement, Grip and Footwork groups.
    - VEKT's fixed 18 skills couldn't hold "League Boulder" or "Zero-G 2025". Each gym now has its own tags in Plastic's groups, with a colour and icon, next to the 18 built-ins.
-5. **Comments & ratings on a climb.** Missing, and setters read it in Plastic.
+5. **Comments & ratings on a climb.** Done in PR 8 as a read-only row of counts: sends, tries, consensus grade and the easier / as set / harder grade votes. VEKT has no stars or per-climb comments to show.
 6. **Smaller gaps:**
    - the progress bar
    - the auto-prompts after a status change
@@ -481,7 +484,7 @@ Keep all of these through the rebuild. "Faithful" means the screens and flows, n
 7. **Admin-only gaps:**
    - Wall-shape editing and the map editor are missing. Plastic staff do these, not gym staff.
    - Automated email reports are missing and blocked on email sending.
-8. **RIC scale** (only if a gym turns RIC on). VEKT uses 0–3; Plastic uses 1–5.
+8. **RIC scale** (only if a gym turns RIC on). VEKT uses 0–3; Plastic uses 1–5. **Dropped (2026-12-09):** RIC is off at SST: no RIC tab on the zone page and no RIC section in the map filter. The owner confirmed Momentum doesn't use RIC at any gym (2026-12-09).
 
 ## 8. Build order (small PRs, one session each)
 
@@ -496,7 +499,7 @@ Each PR is about half a day, phone-first, and checked in the browser at 390 px a
 | | • a tags table with type groups (General, Movement, Grip, Footwork, Style, Custom), colour and icon | | |
 | | • the dialog's Tags row is grouped | | |
 | | • VEKT's 18 skills become the built-in set | | |
-| 5 | **RIC 1–5**, only if a gym that uses RIC moves to VEKT; otherwise drop it | `S/setter.ts`, `ClimbRows` | Owner decides |
+| 5 | ~~**RIC 1–5**~~ **Dropped 2026-12-09:** RIC is off at SST (§7 item 8). The owner confirmed Momentum doesn't use RIC at any gym. | | |
 | 6 | **Zone page polish**: progress bar; status and grade filters; Location/Tags prompts after a status change; Solo/Collab setter picker | `W/WallScreen.tsx`, `zone/*`, `ClimbRows` | Matches §5.1 rows marked Missing |
 | 7 | **Reset parity** (done 2026-12-09, branch `claude/setter-reset-parity-b099fd`): "Use Current Set Counts", "Reset Colors", projected wall and gym charts with targets and Show Previous Set | `W/ResetScreen.tsx`, `CountGrid.tsx` | Same numbers as Plastic's Projected Stats for the same counts |
 | 8 | **Comments & ratings row** (read only), from VEKT's ascents, scouts and reactions: stars only if VEKT adds ratings; consensus grade and soft/solid/hard now | `ClimbRows`, `A/feedback.ts` | The row shows on a climb with ascents |
@@ -528,12 +531,25 @@ Order notes:
 
 ## 10. Still unknown (server side)
 
-- What a full reset or a publish does to the old set's climbs: are they marked stripped, or just stop counting?
-- How `gymSetDates`, `wallsForDate` and `wallsetsForDate` pick dates.
-- Whether the server refuses edits from view-only users.
-- Status names beyond "Checked Off", and role display names.
-- The built-in tag list and the CSV columns.
+Settled by looking at Plastic read only (SST, the default gym, 2026-12-09):
+
+- **Status names:** all seven are in §5.3.
+- **Built-in tags:** four groups.
+  - Grip: Crimp, Pocket, Jug, Sloper, Pinch, Volume, No Grips, Jam.
+  - Footwork: Edge, Smear, Heel, Toe Down, Cam, Bicycle, No Feet, Kneebar, Toe Hook.
+  - Movement: Lift, Yard, Compress, Layback, Offwidth, Mantel, Stem, Press, Jump, Coordination, Run, Lockoff, Rock Over.
+  - Style: Tension, Power, Techy, Enduro, Morpho.
+  - SST also has 25 custom tags of its own.
+- **`gymSetDates`:** lists the dates walls were set, newest first, 5 at a time with Load More. A day with no set shows "No Sets Available".
+
+Still unknown:
+
+- What a full reset or a publish does to the old set's climbs: are they marked stripped, or do they just stop counting? Can't be seen without a write.
+- How `wallsForDate` and `wallsetsForDate` pick walls.
+- Whether the server refuses edits from view-only users, and the role display names. The owner's account isn't an admin at SST, so there's no Settings or Users page to read, and a refusal would need a write.
+- The CSV columns. Seeing them needs a download.
 - What the automated report emails contain.
+- Memorial and Katy. Opening another gym saves it as the default gym, which is a write.
 
 None of these block the build order above. Where a PR needs one, it should look in the live app (read only, default gym only) or ask the owner.
 
