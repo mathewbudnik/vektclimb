@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ClimberProfile, Pyramid } from '@vekt/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { signedOut } from './api';
+import { ApiError } from '../session';
 import { ClimberView, FollowToggle, type ClimberState } from './ClimberScreen';
 
 vi.mock('./useClimber', () => ({ useClimber: () => ({ isPending: true }) }));
@@ -80,6 +82,10 @@ describe('ClimberView profile', () => {
     expect(html).toContain('>LK<');
   });
 
+  it('wraps the pyramid in data-progress so its colours resolve', () => {
+    expect(ready(profile())).toMatch(/data-progress[^>]*>.*data-pyramid/s);
+  });
+
   it('session rows link to the session page', () => {
     const html = ready(profile());
     expect(html).toMatch(/<a[^>]*href="\/session\/u-lena%3Asst%3A2026-12-01"[^>]*data-climber-session="u-lena:sst:2026-12-01"|<a[^>]*data-climber-session="u-lena:sst:2026-12-01"[^>]*href="\/session\/u-lena%3Asst%3A2026-12-01"/);
@@ -135,5 +141,14 @@ describe('FollowToggle', () => {
     );
     expect(text(html)).toContain('Follow');
     expect(html).not.toContain('aria-pressed="true"');
+  });
+});
+
+describe('signedOut', () => {
+  it('is true only for a 401', () => {
+    expect(signedOut(new ApiError(401, 'failed'))).toBe(true);
+    expect(signedOut(new ApiError(500, 'failed'))).toBe(false);
+    expect(signedOut(new Error('x'))).toBe(false);
+    expect(signedOut(undefined)).toBe(false);
   });
 });

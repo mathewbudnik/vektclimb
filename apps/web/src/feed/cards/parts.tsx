@@ -107,7 +107,8 @@ export function Header({ avatar, name, meta, right }: { avatar: ReactNode; name:
     <div className="flex items-center gap-3 px-4">
       {avatar}
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-semibold">{name}</span>
+        {/* Room around the name so a link's focus ring and 44 px hit area aren't clipped by the truncate. */}
+        <span className="-mx-0.5 -my-[11px] truncate px-0.5 py-[11px] text-[15px] font-semibold">{name}</span>
         <span className={`${quiet} truncate`}>{meta}</span>
       </div>
       {right}
@@ -137,7 +138,7 @@ export function PersonName({ person, you, go }: { person: FeedPerson; you: boole
       href={href}
       data-climber-link={person.userId}
       onClick={open(href, go)}
-      className="text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+      className="-my-[11px] inline-block max-w-full py-[11px] align-top text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
     >
       {person.name}
     </a>
@@ -149,7 +150,7 @@ export function PersonAvatarLink({ person, you, go, children }: { person: FeedPe
   if (!go || !opensPage(person, you)) return <>{children}</>;
   const href = climberPath(person.userId);
   return (
-    <a href={href} data-climber-link={person.userId} tabIndex={-1} aria-hidden="true" onClick={open(href, go)} className="shrink-0">
+    <a href={href} data-climber-link={person.userId} tabIndex={-1} aria-hidden="true" onClick={open(href, go)} className="relative shrink-0 after:absolute after:-inset-1.5 after:content-['']">
       {children}
     </a>
   );

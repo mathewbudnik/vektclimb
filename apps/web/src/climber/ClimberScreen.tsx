@@ -11,7 +11,7 @@ import { Avatar, Stats, gymName, pill, quiet, weekday } from '../feed/cards/part
 import { sessionPath } from '../feed/share';
 import { PyramidTabs } from '../profile/progress/ProgressSection';
 import { useMe } from '../session';
-import { climberKey } from './api';
+import { climberKey, signedOut } from './api';
 import { useClimber } from './useClimber';
 
 export type ClimberState = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; profile: ClimberProfile };
@@ -46,7 +46,7 @@ export function FollowToggle({ id, following }: { id: string; following: boolean
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <button type="button" data-follow={id} aria-pressed={on ? true : undefined} disabled={pending !== null} onClick={() => void toggle()} className={pill}>
+      <button type="button" data-follow={id} aria-pressed={on} disabled={pending !== null} onClick={() => void toggle()} className={pill}>
         {on ? 'Following' : 'Follow'}
       </button>
       {error && (
@@ -101,7 +101,7 @@ function Profile({ p, go }: { p: ClimberProfile; go: (href: string) => void }) {
           <Stats items={[['Hardest', grade(c.hardest)], ['Best flash', grade(c.hardestFlash)]]} />
           <section aria-label="Grade pyramid" className={section}>
             <h2 className="text-[15px] font-semibold">Grade pyramid</h2>
-            {c.pyramid.all.sends === 0 ? <p className="text-[15px] leading-[1.4]">No sends to show yet.</p> : <PyramidTabs pyramid={c.pyramid} />}
+            {c.pyramid.all.sends === 0 ? <p className="text-[15px] leading-[1.4]">No sends to show yet.</p> : <div data-progress className="flex flex-col gap-2"><PyramidTabs pyramid={c.pyramid} /></div>}
           </section>
           <section aria-label="Recent sessions" className={section}>
             <h2 className="text-[15px] font-semibold">Recent sessions</h2>
@@ -190,7 +190,7 @@ export function ClimberScreen() {
   const back = <BackButton go={go} />;
   const user = me.data ?? undefined;
 
-  if (!me.isPending && !me.isError && (!user || !user.profileComplete))
+  if ((!me.isPending && !me.isError && (!user || !user.profileComplete)) || signedOut(q.error))
     return (
       <Frame title="Climber" back={back}>
         <Quiet>

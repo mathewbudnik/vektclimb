@@ -16,6 +16,7 @@ import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
 import { CrewSettings } from '../settings/CrewSettings';
 import { FollowingSettings } from '../settings/FollowingSettings';
+import { climberKey } from '../climber/api';
 import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, postPrivateAccount, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
@@ -164,14 +165,20 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
   );
 }
 
-function PrivateAccountToggle({ privateAccount }: { privateAccount: boolean }) {
+function PrivateAccountToggle({ privateAccount, meId }: { privateAccount: boolean; meId: string }) {
+  const qc = useQueryClient();
+  // Your own climber page is cached for 30 s: refetch it so it shows the new setting.
+  const save = async (on: boolean) => {
+    await postPrivateAccount(on);
+    await qc.invalidateQueries({ queryKey: climberKey(meId) });
+  };
   return (
     <PrivacySwitch
       id="private-account-label"
       label="Private account"
       note="Others see only your name on your profile. Your sessions still show in the feed; to hide one, make that session private."
       value={privateAccount}
-      save={postPrivateAccount}
+      save={save}
     />
   );
 }
@@ -368,7 +375,7 @@ export function SettingsScreen() {
         </Section>
         <Section title="Privacy">
           <PrivacyToggle showName={me.data.showName} />
-          <PrivateAccountToggle privateAccount={me.data.privateAccount} />
+          <PrivateAccountToggle privateAccount={me.data.privateAccount} meId={me.data.id} />
           <BlockedList />
         </Section>
         <Section title="Notifications">
