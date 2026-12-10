@@ -1,5 +1,6 @@
 // /setter/$gym/tags: the gym's climb tags, like Plastic's Settings → Tags. The 18 built-ins plus the gym's own, in
 // groups; each has a colour and one of 24 icons. Built-ins keep their name and group; a gym tag can be removed.
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { TAG_COLORS, TAG_ICONS, TAG_TYPES, TAG_TYPE_NAMES, type GymTagBody, type SetterTag, type TagType } from '@vekt/shared';
@@ -7,7 +8,7 @@ import { pill } from '../design/pill';
 import { SetterError, call, useSetterGym } from './api';
 import { Note, SetterShell, primary } from './SetterShell';
 import { useGymTags } from './apiTags';
-import { TagBadge, TagIconSvg } from './TagBadge';
+import { TAG_COLOR_NAMES, TAG_ICON_NAMES, TagBadge, TagIconSvg } from './TagBadge';
 import { groupTags } from './tags';
 
 const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px] outline-none focus:border-fg disabled:opacity-60';
@@ -19,7 +20,18 @@ const problemOf = (e: unknown): string => {
   return 'Didn’t save.';
 };
 
-function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; onCancel: () => void; remove?: ReactNode }) {
+/** Why the gym didn't load: no access (403), or anything else, which is most often the connection. */
+export const gymLoadLine = (e: unknown): string =>
+  e instanceof SetterError && e.status === 403 ? 'You don’t have access to this gym.' : 'Couldn’t load this gym. Check your connection and try again.';
+
+/** A tag write answers the gym's whole list: it goes straight into the cache, then the list is re-read without
+ *  waiting, so a failed re-read never holds up the form. */
+export function putTags(qc: QueryClient, slug: string, list: SetterTag[]): void {
+  qc.setQueryData(['setter', 'tags', slug], list);
+  void qc.invalidateQueries({ queryKey: ['setter', 'tags', slug] });
+}
+
+export function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; onCancel: () => void; remove?: ReactNode }) {
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -58,7 +70,7 @@ function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { 
             <button
               key={c}
               type="button"
-              aria-label={`Colour ${c}`}
+              aria-label={TAG_COLOR_NAMES[c]}
               aria-pressed={d.color === c}
               onClick={() => setD({ ...d, color: c })}
               className="size-11 rounded-full border-2 border-transparent p-1 aria-pressed:border-fg"
@@ -76,7 +88,7 @@ function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { 
             <button
               key={icon}
               type="button"
-              aria-label={`Icon ${icon.replace('-', ' ')}`}
+              aria-label={TAG_ICON_NAMES[icon]}
               aria-pressed={d.icon === icon}
               onClick={() => setD({ ...d, icon })}
               className="flex min-h-11 items-center justify-center rounded-lg border border-transparent text-fg-muted aria-pressed:border-fg aria-pressed:bg-tile aria-pressed:text-fg"
@@ -101,7 +113,7 @@ function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { 
 }
 
 /** Remove a gym tag, asking in place first. */
-function RemoveTag({ slug, tag, onDone }: { slug: string; tag: SetterTag; onDone: () => Promise<unknown> }) {
+function RemoveTag({ slug, tag, onDone }: { slug: string; tag: SetterTag; onDone: (list: SetterTag[]) => void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -123,8 +135,7 @@ function RemoveTag({ slug, tag, onDone }: { slug: string; tag: SetterTag; onDone
             setBusy(true);
             setFailed(false);
             try {
-              await call('DELETE', `/gyms/${slug}/tags/${tag.id}`);
-              await onDone();
+              onDone(await call<SetterTag[]>('DELETE', `/gyms/${slug}/tags/${tag.id}`));
             } catch {
               setFailed(true);
               setBusy(false);
@@ -146,16 +157,29 @@ export function TagsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const gym = useSetterGym(slug);
   const tags = useGymTags(slug);
+  const qc = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const title = 'Tags';
 
   if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (gym.isError || !gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym.</Note></SetterShell>;
+  if (gym.isError || !gym.data)
+    return (
+      <SetterShell title={title}>
+        <Note>{gymLoadLine(gym.error)}</Note>
+        {!(gym.error instanceof SetterError && gym.error.status === 403) && (
+          <div className="px-4 lg:px-8">
+            <button type="button" className={pill} disabled={gym.isFetching} onClick={() => void gym.refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
+      </SetterShell>
+    );
   const g = gym.data;
   const admin = g.role === 'admin';
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  const reload = () => tags.refetch();
+  const saved = (list: SetterTag[]) => putTags(qc, slug, list);
 
   return (
     <SetterShell
@@ -179,8 +203,7 @@ export function TagsScreen() {
               start={{ name: '', type: 'custom', color: TAG_COLORS[0], icon: 'certificate' }}
               onCancel={() => setAdding(false)}
               onSave={async (b) => {
-                await call('POST', `/gyms/${slug}/tags`, b);
-                await reload();
+                saved(await call<SetterTag[]>('POST', `/gyms/${slug}/tags`, b));
                 setAdding(false);
               }}
             />
@@ -200,10 +223,9 @@ export function TagsScreen() {
                       builtin={t.builtin}
                       start={{ name: t.name, type: t.type, color: t.color, icon: t.icon }}
                       onCancel={() => setEditing(null)}
-                      remove={!t.builtin && <RemoveTag slug={slug} tag={t} onDone={reload} />}
+                      remove={!t.builtin && <RemoveTag slug={slug} tag={t} onDone={saved} />}
                       onSave={async (b) => {
-                        await call('PUT', `/gyms/${slug}/tags/${t.id}`, b);
-                        await reload();
+                        saved(await call<SetterTag[]>('PUT', `/gyms/${slug}/tags/${t.id}`, b));
                         setEditing(null);
                       }}
                     />

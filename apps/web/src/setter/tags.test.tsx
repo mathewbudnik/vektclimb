@@ -1,10 +1,15 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { TAG_ICONS, type SetterTag } from '@vekt/shared';
-import { TagBadge, TAG_ICON_PATHS } from './TagBadge';
+import { QueryClient } from '@tanstack/react-query';
+import { TAG_COLORS, TAG_ICONS, type SetterTag } from '@vekt/shared';
+import { TagBadge, TAG_COLOR_NAMES, TAG_ICON_NAMES, TAG_ICON_PATHS, badgeInk } from './TagBadge';
 import { StyleChips } from './StyleChips';
 import { groupTags, tagLabel, tagName } from './tags';
+import { gymTagsOptions } from './apiTags';
+import { TagForm, gymLoadLine, putTags } from './TagsScreen';
+import { printBlocked } from './data/CardsScreen';
+import { SetterError } from './api';
 
 describe('tagLabel', () => {
   it('drops the group', () => expect(tagLabel('movement-drop-knee')).toBe('drop knee'));
@@ -42,6 +47,7 @@ describe('tagName', () => {
   it('falls back to the skill words for a key the list doesn’t have yet', () => expect(tagName([], 'movement-drop-knee')).toBe('drop knee'));
   it('calls an unlisted gym tag key a Gym tag, not its id', () => expect(tagName([], 'tag-9f3a2c')).toBe('Gym tag'));
   it('calls an all-digit key a Plastic tag', () => expect(tagName(tags, '252')).toBe('Plastic tag 252'));
+  it('shows a key with no hyphen as it is, never blank (audit S5)', () => expect(tagName([], 'odd')).toBe('odd'));
 });
 
 describe('tag icons', () => {
@@ -52,6 +58,61 @@ describe('tag icons', () => {
     const html = renderToStaticMarkup(<TagBadge tag={{ color: '#aa2200', icon: 'star' }} />);
     expect(html).toContain('#aa2200');
     expect(html).toContain('aria-hidden="true"');
+  });
+  it('draws a dark icon on yellow and orange, white on red: whichever reads better against the fill (audit S9)', () => {
+    expect(badgeInk('#d9a400')).toBe('dark');
+    expect(badgeInk('#e07b24')).toBe('dark');
+    expect(badgeInk('#ffffff')).toBe('dark');
+    expect(badgeInk('#d14343')).toBe('white');
+    expect(badgeInk('#6e56cf')).toBe('white');
+    expect(renderToStaticMarkup(<TagBadge tag={{ color: '#d9a400', icon: 'star' }} />)).not.toContain('text-white');
+    expect(renderToStaticMarkup(<TagBadge tag={{ color: '#d14343', icon: 'star' }} />)).toContain('text-white');
+  });
+});
+
+describe('the tag form’s pickers (audit S10)', () => {
+  it('names every icon by what it shows and every swatch by its colour', () => {
+    for (const icon of TAG_ICONS) expect(TAG_ICON_NAMES[icon]).toMatch(/^[A-Z][a-z ]+$/);
+    for (const c of TAG_COLORS) expect(TAG_COLOR_NAMES[c]).toMatch(/^[A-Z][a-z]+$/);
+    expect(TAG_ICON_NAMES.bomb).toBe('Fire');
+    expect(TAG_ICON_NAMES.dove).toBe('Leaf');
+    expect(TAG_ICON_NAMES['hand-spock']).toBe('Thumbs up');
+    expect(TAG_COLOR_NAMES['#d14343']).toBe('Red');
+    expect(TAG_COLOR_NAMES['#d9a400']).toBe('Yellow');
+  });
+  it('labels the buttons with those names', () => {
+    const html = renderToStaticMarkup(<TagForm label="Add tag" start={{ name: '', type: 'custom', color: '#d14343', icon: 'certificate' }} onSave={async () => undefined} onCancel={noop} />);
+    expect(html).toContain('aria-label="Fire"');
+    expect(html).toContain('aria-label="Red"');
+    expect(html).not.toContain('aria-label="Icon');
+    expect(html).not.toContain('aria-label="Colour #');
+  });
+});
+
+describe('loading the gym’s tags', () => {
+  it('retries a failed read like every other setter read (audit S5)', () => {
+    expect(gymTagsOptions('sst')).not.toHaveProperty('retry');
+  });
+  it('holds Print until the tag names are in, and says why when they failed (audit S5)', () => {
+    expect(printBlocked({ isSuccess: false, isError: false })).toEqual({ blocked: true, line: null });
+    expect(printBlocked({ isSuccess: false, isError: true })).toEqual({ blocked: true, line: 'The gym’s tag names didn’t load, so Print is off. Reload the page to try again.' });
+    expect(printBlocked({ isSuccess: true, isError: false })).toEqual({ blocked: false, line: null });
+  });
+});
+
+describe('the Tags page', () => {
+  it('tells a 403 from a dropped connection (audit S14)', () => {
+    expect(gymLoadLine(new SetterError(403, 'not_staff'))).toBe('You don’t have access to this gym.');
+    expect(gymLoadLine(new TypeError('Failed to fetch'))).toBe('Couldn’t load this gym. Check your connection and try again.');
+    expect(gymLoadLine(new SetterError(500, 'http_500'))).toBe('Couldn’t load this gym. Check your connection and try again.');
+  });
+  it('puts a write’s answer in the cache and re-reads without waiting, so a failed re-read never leaves a button busy (audit S8)', () => {
+    const qc = new QueryClient();
+    const invalidate = vi.spyOn(qc, 'invalidateQueries').mockReturnValue(new Promise(() => undefined));
+    const list = [tag({ key: 'tag-1', name: 'League Boulder' })];
+    expect(putTags(qc, 'sst', list)).toBeUndefined();
+    expect(qc.getQueryData(['setter', 'tags', 'sst'])).toBe(list);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['setter', 'tags', 'sst'] });
   });
 });
 

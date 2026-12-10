@@ -1,7 +1,7 @@
 // A tag's icon on a disc of its colour. The icons are Plastic's 24, drawn with the nearest Remix Icon 4.3.0 line icon
 // (https://remixicon.com, Apache License 2.0). Placeholders until the art pass; where Remix had no match the fit is loose
 // (hand-lizard, hand-spock, dove, bomb).
-import type { SetterTag, TagIcon } from '@vekt/shared';
+import type { SetterTag, TAG_COLORS, TagIcon } from '@vekt/shared';
 
 export const TAG_ICON_PATHS: Record<TagIcon, string> = {
   // award-line
@@ -63,10 +63,66 @@ export function TagIconSvg({ icon, className = 'size-4' }: { icon: TagIcon; clas
   );
 }
 
-/** The icon in white on a disc of the tag's colour. Decorative: the tag's name sits beside it. */
+/** What each icon shows, for its button in the tag form (the keys are Plastic's Font Awesome names, the drawings Remix). */
+export const TAG_ICON_NAMES: Record<TagIcon, string> = {
+  certificate: 'Award',
+  ribbon: 'Medal',
+  circle: 'Circle',
+  heart: 'Heart',
+  bookmark: 'Bookmark',
+  star: 'Star',
+  'shoe-prints': 'Footprints',
+  child: 'Walking person',
+  'hand-lizard': 'Hand with a heart',
+  'hand-paper': 'Open hand',
+  'hand-rock': 'Boxing glove',
+  'hand-spock': 'Thumbs up',
+  'arrow-up': 'Arrow up',
+  'arrow-down': 'Arrow down',
+  dove: 'Leaf',
+  dumbbell: 'Weight',
+  brain: 'Brain',
+  bomb: 'Fire',
+  screwdriver: 'Tools',
+  'comment-dots': 'Speech bubble',
+  clock: 'Clock',
+  bug: 'Bug',
+  check: 'Check mark',
+  bolt: 'Lightning bolt',
+};
+
+/** The tag form's colour swatches by name. */
+export const TAG_COLOR_NAMES: Record<(typeof TAG_COLORS)[number], string> = {
+  '#d14343': 'Red',
+  '#e07b24': 'Orange',
+  '#d9a400': 'Yellow',
+  '#3c9a5f': 'Green',
+  '#2f7fd1': 'Blue',
+  '#6e56cf': 'Purple',
+  '#c2469b': 'Pink',
+  '#6b7280': 'Grey',
+};
+
+/** The icon colour that stands out more from the fill (WCAG contrast): white, or the near-black of dark pages. */
+const DARK_INK = '#121214';
+const luminance = (hex: string): number => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+export const badgeInk = (fill: string): 'white' | 'dark' => {
+  const l = luminance(fill);
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (luminance(DARK_INK) + 0.05) ? 'white' : 'dark';
+};
+
+/** The icon on a disc of the tag's colour, in white or near-black, whichever reads better on that colour. Decorative:
+ *  the tag's name sits beside it. */
 export function TagBadge({ tag, size = 'size-7' }: { tag: Pick<SetterTag, 'color' | 'icon'>; size?: string }) {
+  const dark = badgeInk(tag.color) === 'dark';
   return (
-    <span aria-hidden="true" className={`inline-flex ${size} shrink-0 items-center justify-center rounded-full text-white`} style={{ backgroundColor: tag.color }}>
+    <span aria-hidden="true" className={`inline-flex ${size} shrink-0 items-center justify-center rounded-full ${dark ? '' : 'text-white'}`} style={{ backgroundColor: tag.color, color: dark ? DARK_INK : undefined }}>
       <TagIconSvg icon={tag.icon} className="size-[60%]" />
     </span>
   );

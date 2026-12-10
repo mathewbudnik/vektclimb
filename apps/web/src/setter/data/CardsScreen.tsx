@@ -136,11 +136,19 @@ function usePreviewZoom(paperMm: number) {
   return { ref, zoom };
 }
 
+/** Print waits for the gym's tag names, so no card goes on the wall reading "Gym tag"; a failed read says so. */
+export const printBlocked = (q: { isSuccess: boolean; isError: boolean }): { blocked: boolean; line: string | null } => ({
+  blocked: !q.isSuccess,
+  line: q.isError ? 'The gym’s tag names didn’t load, so Print is off. Reload the page to try again.' : null,
+});
+
 function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which: 'current' | 'pending' }) {
   const gym = useSetterGym(slug);
   const wall = useSetterWall(wallId);
   const kind = useWallKind(slug, wallId);
-  const gymTags = useGymTags(slug).data ?? [];
+  const gymTagsQuery = useGymTags(slug);
+  const gymTags = useMemo(() => gymTagsQuery.data ?? [], [gymTagsQuery.data]);
+  const held = printBlocked(gymTagsQuery);
   const view = useClimberView(slug);
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -278,10 +286,11 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
               <p className="text-[15px]">
                 {tags.length} {tags.length === 1 ? 'tag' : 'tags'} on {sheetCount} {PAPER_MM[settings.paper].label} {sheetCount === 1 ? 'sheet' : 'sheets'}, {cols * rows} to a sheet.
               </p>
-              <button type="button" className={primary} disabled={tags.length === 0} onClick={() => window.print()}>
+              <button type="button" className={primary} disabled={tags.length === 0 || held.blocked} onClick={() => window.print()}>
                 Print tags
               </button>
             </div>
+            {held.line && <p className="text-[14px] text-ink-vermilion-text" role="alert">{held.line}</p>}
             <p className="text-[14px] text-fg-muted">Print at 100% scale (not “fit to page”). Cut along the corner marks. Each QR opens this wall on the VEKT map.</p>
             <div ref={ref} className="min-w-0">
               <div className="flex flex-col gap-4" style={{ zoom }}>
