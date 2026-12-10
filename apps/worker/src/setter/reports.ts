@@ -147,7 +147,7 @@ export async function liveClimbs(db: D1Database, gymId: string, now = Date.now()
     .prepare(
       `SELECT c.id, w.id AS wall_id, ${WALL_NAME_SQL} AS wall_name, c.grade_numeric, c.hold_color, c.hold_color2, c.set_at, s.started_at, c.style_tags_json, c.consensus_grade,
               sc.color_id AS sc_color_id, sc.grade AS sc_grade, sc.setter_ids_json AS sc_setters, sc.tags_json AS sc_tags, sc.id AS linked,
-              (SELECT count(DISTINCT a.user_id) FROM ascents a WHERE a.climb_id = c.id AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)) AS sends,
+              (SELECT count(DISTINCT a.user_id) FROM ascents a WHERE a.climb_id = c.id AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?)) AS sends,
               (SELECT coalesce(sum(t.tries), 0) FROM climb_tries t WHERE t.climb_id = c.id) AS tries
        FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
        LEFT JOIN setter_climbs sc ON sc.id = (SELECT x.id FROM setter_climbs x WHERE x.live_climb_id = c.id AND x.deleted_at IS NULL ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
@@ -279,7 +279,7 @@ export async function engagementReport(db: D1Database, gym: GymRef, now = Date.n
     db
       .prepare(
         `SELECT a.user_id, a.effective_at, c.grade_numeric FROM ascents a LEFT JOIN climbs c ON c.id = a.climb_id
-         WHERE a.gym_id = ? AND a.counts_for_territory = 1 AND a.effective_at >= ?`,
+         WHERE a.gym_id = ? AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND a.effective_at >= ?`,
       )
       .bind(gym.id, lo)
       .all<{ user_id: string; effective_at: number; grade_numeric: number | null }>(),

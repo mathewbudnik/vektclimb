@@ -41,9 +41,9 @@ const liveClimb = (id: string, o: LC) =>
     )
     .run(id, o.set, ++seq, o.grade === undefined ? 3 : o.grade, o.hex ?? '#ff0000', o.setAt === undefined ? Date.now() - 10 * DAY_MS : o.setAt, JSON.stringify(o.tags ?? []), o.removed ? 1 : null, o.consensus ?? null);
 const player = (id: string) => f.db.exec(`insert into players (id, display_name, birth_year) values ('${id}', '${id}', 1990)`);
-const send = (user: string, climb: string, over: { counts?: number; hold?: number | null } = {}, set = 'ls1', wall = 'w1') =>
-  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until)
-    values ('a${++seq}', 'ca${seq}', '${user}', '${climb}', '${set}', '${wall}', 'sst', 'vekt', 'CORE', 1, 1, 'verified', ${over.counts ?? 1}, ${over.hold ?? 'null'})`);
+const send = (user: string, climb: string, over: { counts?: number; hold?: number | null; reason?: string } = {}, set = 'ls1', wall = 'w1') =>
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until, reason)
+    values ('a${++seq}', 'ca${seq}', '${user}', '${climb}', '${set}', '${wall}', 'sst', 'vekt', 'CORE', 1, 1, 'verified', ${over.counts ?? 1}, ${over.hold ?? 'null'}, ${over.reason ? `'${over.reason}'` : 'null'})`);
 const tries = (user: string, climb: string, day: string, n: number) =>
   f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${user}', '${climb}', 'sst', '${day}', ${n}, 1)`);
 const runByVekt = () => f.db.exec("insert into setter_gyms (gym_id, run_by_vekt) values ('sst', 1)");
@@ -294,6 +294,16 @@ describe('climbs report', () => {
     send('p3', 'c', { hold: Date.now() + DAY_MS });
     send('p4', 'c', { hold: Date.now() - DAY_MS });
     expect((await json('climbs')).climbs[0].sends).toBe(2);
+  });
+
+  it('counts a send logged with the game off, but not one that missed for another reason', async () => {
+    liveSet('ls1');
+    liveClimb('c', { set: 'ls1' });
+    ['p1', 'p2', 'p3'].forEach(player);
+    send('p1', 'c', { counts: 0, reason: 'game_off' });
+    send('p2', 'c', { counts: 0, reason: 'outside_hours' });
+    send('p3', 'c', { counts: 0 });
+    expect((await json('climbs')).climbs[0].sends).toBe(1);
   });
 
   it('measures stiffness from the live grade while showing the setter grade', async () => {
