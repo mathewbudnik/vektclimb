@@ -47,12 +47,14 @@ type PlayerRow = {
   push_friend_grade: number;
   push_baseline_at: number | null;
   suspended_until: number | null;
+  /** JSON array of the gym slugs the player follows. */
+  followed: string;
 };
 
 /** Players with a device: a browser, or an iOS app once APNs is set up (without it, native tokens wait unswept). */
 const playersSql = (env: Env) => `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
          p.push_quiet, p.push_comment, p.push_reply, p.push_respect, p.push_follow, p.push_friend_grade, p.push_baseline_at,
-         p.suspended_until
+         p.suspended_until, (SELECT json_group_array(gym_slug) FROM gym_follows WHERE user_id = p.id) AS followed
   FROM players p LEFT JOIN gyms g ON g.slug = p.home_gym_id
   WHERE p.deleted_at IS NULL AND (EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)${
     apnsConfig(env) ? ' OR EXISTS (SELECT 1 FROM native_push_tokens n WHERE n.player_id = p.id)' : ''
@@ -206,7 +208,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   const fresh = claimable.filter((_, n) => claims[n]!.meta.changes === 1);
   if (fresh.length === 0) return 0;
 
-  const myGyms = new Set(player.home_gym_id ? [player.home_gym_id] : []);
+  const myGyms = new Set([...(player.home_gym_id ? [player.home_gym_id] : []), ...(JSON.parse(player.followed) as string[])]);
   const suspendedNow = (player.suspended_until ?? 0) > now;
   const throttleKey = (i: SourcedItem) => `wall:${i.wallId}`;
   const due = fresh.filter((i) => {

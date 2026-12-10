@@ -106,7 +106,7 @@ gymPageRoutes.get('/:slug/page', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
 
-  const [staff, hideSetters, hidden, staffNames, sets, postRows, fresh, freshTotal, classics] = await Promise.all([
+  const [staff, hideSetters, hidden, staffNames, sets, postRows, fresh, freshTotal, classics, mine] = await Promise.all([
     staffAt(c, gym.id),
     hidesSetters(db, gym.id),
     hiddenGradeSets(db, gym.id, now),
@@ -151,6 +151,13 @@ gymPageRoutes.get('/:slug/page', async (c) => {
       )
       .bind(gym.id, CLASSIC_MIN_RATERS, CLASSIC_MIN_STARS, CLASSICS_MAX, player.id)
       .all<ClimbRow>(),
+    db
+      .prepare(
+        `SELECT EXISTS (SELECT 1 FROM gym_follows WHERE user_id = ?1 AND gym_slug = ?2) AS following,
+                coalesce((SELECT home_gym_id = ?2 FROM players WHERE id = ?1), 0) AS home`,
+      )
+      .bind(player.id, gym.slug)
+      .first<{ following: number; home: number }>(),
   ]);
 
   const wallLabel = (name: string) => (isGymSlug(gym.slug) ? pieceName(gym.slug, name) : name);
@@ -184,8 +191,44 @@ gymPageRoutes.get('/:slug/page', async (c) => {
       newThisWeek: fresh.results.map(climbRow),
       newThisWeekTotal: freshTotal?.n ?? 0,
       classics: classics.results.map(climbRow),
+      following: mine?.following === 1,
+      home: mine?.home === 1,
     }),
   );
+});
+
+/** Follow caps per player: the 21st gym is refused. */
+export const GYM_FOLLOWS_MAX = 20;
+
+gymPageRoutes.put('/:slug/follow', async (c) => {
+  c.header('Cache-Control', NO_STORE);
+  c.header('Vary', 'Cookie');
+  const player = await requirePlayer(c);
+  const gym = await gymFor(c);
+  if (gym instanceof Response) return gym;
+  const db = c.env.DB;
+  const r = await db
+    .prepare(
+      `INSERT OR IGNORE INTO gym_follows (user_id, gym_slug, created_at)
+       SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM gym_follows WHERE user_id = ?1) < ?4`,
+    )
+    .bind(player.id, gym.slug, Date.now(), GYM_FOLLOWS_MAX)
+    .run();
+  if (r.meta.changes === 0) {
+    const had = await db.prepare('SELECT 1 AS n FROM gym_follows WHERE user_id = ? AND gym_slug = ?').bind(player.id, gym.slug).first();
+    if (!had) return c.json({ error: 'too_many' }, 409);
+  }
+  return c.json({ following: true });
+});
+
+gymPageRoutes.delete('/:slug/follow', async (c) => {
+  c.header('Cache-Control', NO_STORE);
+  c.header('Vary', 'Cookie');
+  const player = await requirePlayer(c);
+  const gym = await gymFor(c);
+  if (gym instanceof Response) return gym;
+  await c.env.DB.prepare('DELETE FROM gym_follows WHERE user_id = ? AND gym_slug = ?').bind(player.id, gym.slug).run();
+  return c.json({ following: false });
 });
 
 gymPageRoutes.post('/:slug/posts', async (c) => {

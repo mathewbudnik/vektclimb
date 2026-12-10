@@ -2,7 +2,8 @@
 // pushSweep runs at each tick time a test names, so markReady runs as the cron would.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pushSweep } from '../src/push/sweep';
-import { HOUR, addMemorial, addPlayer, fixture, type Fixture } from './sets-fixture';
+import { HOUR, addMemorial, addPlayer } from './sets-fixture';
+import { setterFixture, type SetterFixture } from './setter-fixture';
 
 const { sendPush } = vi.hoisted(() => ({ sendPush: vi.fn() }));
 vi.mock('../src/push/webpush', () => ({ sendPush }));
@@ -10,10 +11,10 @@ vi.mock('../src/push/webpush', () => ({ sendPush }));
 const MIN = 60_000;
 // 2026-11-25 is CST in Chicago (UTC-6).
 const chi = (h: number, m = 0, day = 25) => Date.UTC(2026, 10, day, h + 6, m);
-let f: Fixture;
+let f: SetterFixture;
 
 beforeEach(() => {
-  f = fixture();
+  f = setterFixture();
   addMemorial(f.db);
   sendPush.mockReset();
   sendPush.mockResolvedValue('ok');
@@ -266,5 +267,56 @@ describe('overlap and time zones (Review Focus 5)', () => {
     await tick(chi(22));
     expect(sendPush).not.toHaveBeenCalled();
     expect(claims()).toBe(1);
+  });
+});
+
+describe('following a gym (K21)', () => {
+  const MEMORIAL = { wall: 'memorial-w1', gym: 'memorial' };
+  const follow = async (name: string, verb: 'PUT' | 'DELETE' = 'PUT') => {
+    const s = await f.signIn(name);
+    expect((await f.call('POST', '/api/me/profile', { displayName: name, birthYear: 1990 }, s.cookie)).status).toBe(200);
+    return s;
+  };
+  const sam = async () => {
+    const s = await follow('Sam');
+    f.db.exec(`update players set home_gym_id = 'sst', push_baseline_at = 1 where id = '${s.id}'`);
+    subscribe(s.id);
+    return s;
+  };
+  const memorialPushes = () => pushes().filter((p) => String(p[0]).includes('Memorial'));
+
+  it('a follower of Memorial whose home is Silver Street gets its push; a non-follower does not; unfollowing stops it', async () => {
+    const s = await sam();
+    addPlayer(f.db, 'kim', 'Kim');
+    f.db.exec(`update players set home_gym_id = 'sst', push_baseline_at = 1 where id = 'kim'`);
+    subscribe('kim');
+    expect((await f.call('PUT', '/api/gyms/memorial/follow', undefined, s.cookie)).status).toBe(200);
+
+    publish('m1', chi(11, 10), MEMORIAL);
+    await tick(chi(11, 10));
+    await tick(chi(12));
+    expect(memorialPushes()).toEqual([['New set on Memorial Wall at Memorial City: 2 climbs', '/?gym=memorial&wall=memorial-w1', 'new_set']]);
+    expect(sendPush).toHaveBeenCalledOnce();
+    expect(sendPush.mock.calls[0]![1].endpoint).toContain(`/${s.id}/`);
+
+    expect((await f.call('DELETE', '/api/gyms/memorial/follow', undefined, s.cookie)).status).toBe(200);
+    sendPush.mockClear();
+    publish('m2', chi(11, 10, 26), MEMORIAL);
+    await tick(chi(11, 10, 26));
+    await tick(chi(12, 0, 26));
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
+  it('a player with no home gym who follows one gym gets that gym only', async () => {
+    const s = await follow('Pat');
+    f.db.exec(`update players set home_gym_id = null, push_baseline_at = 1 where id = '${s.id}'`);
+    subscribe(s.id);
+    await f.call('PUT', '/api/gyms/memorial/follow', undefined, s.cookie);
+    publish('s1', chi(11, 10));
+    publish('m1', chi(11, 10), MEMORIAL);
+    await tick(chi(11, 10));
+    await tick(chi(12));
+    const theirs = sendPush.mock.calls.filter(([, sub]) => sub.endpoint.includes(`/${s.id}/`)).map(([, , p]) => p.body);
+    expect(theirs).toEqual(['New set on Memorial Wall at Memorial City: 2 climbs']);
   });
 });

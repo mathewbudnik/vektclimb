@@ -618,3 +618,15 @@ describe('shape and privacy', () => {
 
 /** The number of statements one GET issues (see the commit body). */
 const MEASURED_STATEMENTS = 15;
+
+describe('following and home (K21)', () => {
+  it('following and home reflect the viewer', async () => {
+    const p = await player('Mat');
+    expect(await page(p, 'memorial')).toMatchObject({ following: false, home: false });
+    f.db.prepare('insert into gym_follows (user_id, gym_slug, created_at) values (?, ?, 1)').run(p.id, 'memorial');
+    expect(await page(p, 'memorial')).toMatchObject({ following: true, home: false });
+    f.db.prepare("update players set home_gym_id = 'sst' where id = ?").run(p.id);
+    expect(await page(p, 'sst')).toMatchObject({ following: false, home: true });
+    expect(await page(p, 'memorial')).toMatchObject({ following: true, home: false });
+  });
+});

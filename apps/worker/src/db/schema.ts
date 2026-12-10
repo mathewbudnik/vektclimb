@@ -688,6 +688,17 @@ export const gymPosts = sqliteTable(
   (t) => [index('gym_posts_gym_idx').on(t.gymId, t.createdAt), index('gym_posts_author_idx').on(t.authorId)],
 );
 
+/** A climber follows a gym (K21): its new sets push like the home gym's. At most 20 per player. */
+export const gymFollows = sqliteTable(
+  'gym_follows',
+  {
+    userId: text('user_id').notNull(),
+    gymSlug: text('gym_slug').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.gymSlug] })],
+);
+
 /** A comment on a climb (K8). `parentId` is reserved for replies; a deleted comment keeps its row with `body` wiped. */
 export const climbComments = sqliteTable(
   'climb_comments',

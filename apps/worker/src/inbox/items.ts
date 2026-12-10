@@ -290,7 +290,8 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
          LEFT JOIN setter_sets ss ON ss.live_set_id = s.id AND ss.status = 'current'
          LEFT JOIN new_set_ready r ON r.set_id = s.id
          WHERE w.gym_id IN (SELECT gym_id FROM ascents WHERE user_id = ?1
-                            UNION SELECT id FROM gyms WHERE slug = COALESCE((SELECT home_gym_id FROM players WHERE id = ?1), ?2))
+                            UNION SELECT id FROM gyms WHERE slug = COALESCE((SELECT home_gym_id FROM players WHERE id = ?1), ?2)
+                            UNION SELECT g2.id FROM gym_follows gf JOIN gyms g2 ON g2.slug = gf.gym_slug WHERE gf.user_id = ?1)
            AND s.ended_at IS NULL AND s.status != 'archived' AND s.started_at > ?3 AND s.started_at <= ?4
            AND EXISTS (SELECT 1 FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL)
          ORDER BY s.started_at DESC LIMIT ?5`,

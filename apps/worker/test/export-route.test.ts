@@ -120,6 +120,19 @@ describe('export route', () => {
     expect(text).not.toContain('their beta');
   });
 
+  it('has the gyms you follow, without any user id', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into gym_follows (user_id, gym_slug, created_at) values
+      ('${me.id}', 'memorial', ${NOW - 2 * HOUR}), ('${me.id}', 'sst', ${NOW - 3 * HOUR}), ('${other.id}', 'sst', ${NOW - HOUR})`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { gymFollows: unknown[] };
+    expect(body.gymFollows).toEqual([
+      { gymSlug: 'sst', createdAt: NOW - 3 * HOUR },
+      { gymSlug: 'memorial', createdAt: NOW - 2 * HOUR },
+    ]);
+  });
+
   it('has your live gym posts, not deleted ones or anyone else\'s', async () => {
     const me = await player('Mat');
     const other = await player('Zed');
