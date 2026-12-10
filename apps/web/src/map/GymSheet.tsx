@@ -95,6 +95,8 @@ type Props = {
   game?: boolean;
   /** Opens the gym's page; passed when signed in and online. */
   onGymPage?: () => void;
+  /** The gym's spray wall links (S1); rendered under the Gym page line. */
+  spray?: React.ReactNode;
 };
 
 type WallCount = { done: number; total: number };
@@ -248,7 +250,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, progressClimbs = shownClimbs, sent, signedIn = false, filtered = false, onClearFilter, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true, onGymPage }: Props & { reduced: boolean }) {
+function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, progressClimbs = shownClimbs, sent, signedIn = false, filtered = false, onClearFilter, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true, onGymPage, spray }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
@@ -267,6 +269,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
             </div>
           </div>
           {onGymPage && <button type="button" data-gym-page onClick={onGymPage} className={`${TEXT_ACTION} -ml-2`}>Gym page</button>}
+          {spray}
           <OfflineSlot>
             {offline && (
               <Enter reduced={reduced}>
@@ -327,6 +330,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
           </div>
         </div>
         {onGymPage && <button type="button" data-gym-page onClick={onGymPage} className={`${TEXT_ACTION} -ml-2`}>Gym page</button>}
+        {spray}
         <OfflineSlot>
           {offline && (
             <Enter reduced={reduced}>

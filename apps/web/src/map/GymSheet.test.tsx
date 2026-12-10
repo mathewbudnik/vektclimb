@@ -28,7 +28,7 @@ const crewMap: CrewMapDTO = {
 };
 const viewer = { userId: 'me', crewUserIds: new Set(['me']), sideId: 'cMine', crewed: true };
 
-const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapDTO | undefined = crewMap, gymPage = false) =>
+const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapDTO | undefined = crewMap, gymPage = false, spray = false) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <GymSheet
@@ -46,6 +46,7 @@ const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapD
         view={view}
         crewMap={cm}
         onGymPage={gymPage ? () => {} : undefined}
+        spray={spray ? <p data-spray-node>Spray row</p> : undefined}
       />
     </QueryClientProvider>,
   );
@@ -303,5 +304,14 @@ describe('GymSheet gym page link', () => {
     expect(plain(render(null, 'individual', crewMap, true))).toContain('Gym page');
     expect(render(null, 'crew')).not.toContain('data-gym-page');
     expect(render(null, 'individual')).not.toContain('data-gym-page');
+  });
+});
+
+describe('GymSheet spray row', () => {
+  it('renders the spray node in both header branches when passed, and not when absent', () => {
+    expect(render(null, 'crew', crewMap, true, true)).toContain('data-spray-node');
+    expect(render(null, 'individual', crewMap, true, true)).toContain('data-spray-node');
+    expect(render(null, 'crew')).not.toContain('data-spray-node');
+    expect(render(null, 'individual')).not.toContain('data-spray-node');
   });
 });

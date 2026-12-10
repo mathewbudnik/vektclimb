@@ -1,0 +1,136 @@
+// One spray wall (/spray/$wallId): its name, angle and photo, and for the gym's staff the panel to add and publish a photo.
+// Game-free. `SprayWallView` is router-free (tests render it).
+import { useParams, useRouter } from '@tanstack/react-router';
+import type { SprayWallPage } from '@vekt/shared';
+import type { ReactNode } from 'react';
+import { Frame } from '../design/Frame';
+import { BackButton } from '../gympage/GymPageLoading';
+import { TEXT_BUTTON } from '../lists/styles';
+import { useMe } from '../session';
+import { signedOut } from './api';
+import { angleLine } from './copy';
+import { StaffPhotoPanel } from './StaffPhotoPanel';
+import { usePhotoUrl } from './usePhotoUrl';
+import { useSprayWall } from './useSpray';
+
+/** A same-tab link that goes through the router on a plain click. */
+function A({ href, go, className, children, ...rest }: { href: string; go: (href: string) => void; className: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <a
+      href={href}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        go(href);
+      }}
+      className={className}
+      {...rest}
+    >
+      {children}
+    </a>
+  );
+}
+
+const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
+
+function Photo({ page }: { page: SprayWallPage }) {
+  const { wall, gym } = page;
+  const photo = wall.photo;
+  const { url, failed, retry } = usePhotoUrl(photo?.id ?? null);
+  if (!photo) return page.canEdit ? <p className="px-4 py-6 text-[15px] text-fg-muted">No photo yet.</p> : null;
+  if (url)
+    return (
+      <img
+        data-spray-photo
+        src={url}
+        width={photo.width}
+        height={photo.height}
+        alt={`Photo of ${wall.name}, the ${wall.angleDeg}° spray wall at ${gym.name}`}
+        className="h-auto max-h-[70dvh] w-full bg-tile object-contain"
+      />
+    );
+  if (failed)
+    return (
+      <Quiet>
+        <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
+        <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+      </Quiet>
+    );
+  return (
+    <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={{ aspectRatio: `${photo.width} / ${photo.height}`, maxHeight: '70dvh' }} aria-busy="true">
+      Loading the photo
+    </div>
+  );
+}
+
+function Loaded({ page, go }: { page: SprayWallPage; go: (href: string) => void }) {
+  const { wall, gym } = page;
+  return (
+    <article data-spray-wall-page={wall.id} className="flex flex-col pb-6">
+      <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
+        {angleLine(wall.angleDeg)} · {gym.name}
+        {page.canEdit && wall.status === 'draft' ? ' · Draft' : ''}
+      </p>
+      <Photo page={page} />
+      {!page.canEdit && <p className="px-4 pt-3 text-[13px] text-fg-muted">Problems for this wall aren't in the app yet.</p>}
+      {page.canEdit && <StaffPhotoPanel page={page} onRetired={() => go('/')} />}
+    </article>
+  );
+}
+
+/** The screen for one wall id. Router-free: links go through `go`, the back control comes in as `back`. */
+export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href: string) => void; back?: ReactNode }) {
+  const me = useMe();
+  const user = me.data ?? undefined;
+  const ok = user?.profileComplete === true;
+  const q = useSprayWall(wallId, ok);
+  const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
+
+  let body: ReactNode;
+  if ((!me.isPending && !me.isError && !ok) || signedOut(q.error))
+    body = (
+      <Quiet>
+        <p className="text-[17px] leading-[1.4]">Sign in to see this spray wall.</p>
+        <A href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</A>
+      </Quiet>
+    );
+  else if (offline)
+    body = (
+      <Quiet>
+        <p role="status" className="text-[17px] leading-[1.4]">You're offline. The spray wall needs a connection.</p>
+        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+      </Quiet>
+    );
+  else if (q.data === null)
+    body = (
+      <Quiet>
+        <p data-spray-missing className="text-[17px] leading-[1.4]">This spray wall isn't available.</p>
+        <A href="/" go={go} className={TEXT_BUTTON}>Back to the map</A>
+      </Quiet>
+    );
+  else if (me.isPending || q.isPending)
+    body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the spray wall</p></Quiet>;
+  else if (q.isError || me.isError || q.data === undefined)
+    body = (
+      <Quiet>
+        <p role="alert" className="text-[17px] font-semibold">Couldn't load the spray wall.</p>
+        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+      </Quiet>
+    );
+  else body = <Loaded page={q.data} go={go} />;
+
+  return (
+    <Frame title={q.data?.wall.name ?? 'Spray wall'} back={back}>
+      <div className="absolute inset-0 flex flex-col overflow-y-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
+      </div>
+    </Frame>
+  );
+}
+
+export function SprayWallScreen() {
+  const router = useRouter();
+  const { wallId } = useParams({ from: '/spray/$wallId' });
+  const go = (href: string) => void router.navigate({ href });
+  return <SprayWallView wallId={wallId} go={go} back={<BackButton go={go} />} />;
+}

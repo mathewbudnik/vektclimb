@@ -8,6 +8,7 @@ import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
+import { SprayWallLinks } from '../spray/SprayWallLinks';
 import { useGameOn } from '../gym/useGameOn';
 import { useGym } from '../gym/GymContext';
 import { GymNotFoundError, fetchGym, noRetryIfMissing } from '../gym/fetchGym';
@@ -555,6 +556,7 @@ export function MapScreen() {
               sent={sentForFilter}
               signedIn={signedIn}
               onGymPage={signedIn && !offline ? () => void navigate({ to: '/gym/$slug', params: { slug: payload.gym.slug } }) : undefined}
+              spray={signedIn && !offline ? <SprayWallLinks slug={payload.gym.slug} gymName={payload.gym.name} onOpen={(wallId) => void navigate({ to: '/spray/$wallId', params: { wallId } })} /> : undefined}
               onClearFilter={clearFilter}
               filtered={filterOn > 0}
               layerFor={(w) => layers.find((l) => l.unit === w.id)}
