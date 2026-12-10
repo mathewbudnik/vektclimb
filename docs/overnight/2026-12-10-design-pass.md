@@ -13,3 +13,4 @@ Branch `claude/design-pass-636b32`, local only, not pushed. Rules from the paren
 - TabBar.tsx will conflict with claude/kaya-climber-map-532c02; resolve by keeping its tabs filtering and my PILL/TAB classes.
 - 22 files on the kaya / setter-auto-pool branches were left out of the font-size codemod.
 - Setter climb cards: status pill is now green when Complete, grey otherwise (indigo reserved for primary action).
+- **Antigravity (`agy`) review did not run.** Auto mode denied it (it sends the diff and screenshots to an external Google service, asked for by another session, not the owner). Not retried. If you want it, approve it in this session. The chunk-1 diff is saved at /private/tmp/claude-501/s/922723104230/scratchpad/chunk1.diff.
