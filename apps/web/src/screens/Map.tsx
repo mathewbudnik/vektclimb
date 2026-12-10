@@ -72,7 +72,7 @@ export function MapScreen() {
   );
   const qc = useQueryClient();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
-  const live = useGymLive(slug);
+  const live = useGymLive(slug, { enabled: gameOn });
   const bundled = bundledFloorFor(slug);
   const me = useMe();
   const crew = useCrew(Boolean(me.data?.crewId));
@@ -324,7 +324,7 @@ export function MapScreen() {
   }, [payload]);
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
-  const offline = (gym.isError && !missing) || live.failed;
+  const offline = (gym.isError && !missing) || (gameOn && live.failed);
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
     if (offline) setZonesOpen(true);

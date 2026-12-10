@@ -63,9 +63,10 @@ const stateUrl = (slug: string) => `/api/gyms/${slug}/state`;
  */
 export function useGymLive(
   slug: string,
-  opts: { keepPolling?: boolean } = {},
+  opts: { keepPolling?: boolean; /** False: no socket and no polling (the territory game is off); the state stays empty. Default true. */ enabled?: boolean } = {},
 ): { layers: Map<string, LayerStateDTO>; flips: Map<string, number>; territory: TerritoryState | null; connected: boolean; lastUpdate: number; /** The last /state request failed (cleared by the next one that answers). */ failed: boolean; refetch: () => Promise<void> } {
   const keepPolling = opts.keepPolling ?? false;
+  const enabled = opts.enabled ?? true;
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [connected, setConnected] = useState(false);
   const [lastUpdate, setLastUpdate] = useState(0);
@@ -74,6 +75,7 @@ export function useGymLive(
   const refetch = useCallback(() => refetchRef.current(), []);
 
   useEffect(() => {
+    if (!enabled) return;
     let closed = false;
     let ws: WebSocket | null = null;
     let retry = 0;
@@ -184,7 +186,7 @@ export function useGymLive(
       stopPolling();
       ws?.close();
     };
-  }, [slug, keepPolling]);
+  }, [slug, keepPolling, enabled]);
 
   return { layers: live.layers, flips: live.flips, territory: live.territory, connected, lastUpdate, failed, refetch };
 }
