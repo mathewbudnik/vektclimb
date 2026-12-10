@@ -85,6 +85,16 @@ describe('export route', () => {
     expect(body.projects).toEqual([{ climbId: 'c1', createdAt: NOW - HOUR }]);
   });
 
+  it('has your ratings, and not anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at) values
+      ('${me.id}', 'c1', 4, null, ${NOW - 2 * HOUR}, ${NOW - HOUR}), ('${other.id}', 'c1', 1, -1, ${NOW - HOUR}, ${NOW - HOUR})`);
+    const body = (await (await call(me.cookie)).json()) as { ratings: unknown[] };
+    expect(body.ratings).toEqual([{ climbId: 'c1', stars: 4, gradeVote: null, createdAt: NOW - 2 * HOUR, updatedAt: NOW - HOUR }]);
+    expect(JSON.stringify(body)).not.toContain(other.id);
+  });
+
   it('has your weekly goals, and not anyone else\'s', async () => {
     const me = await player('Mat');
     const other = await player('Zed');

@@ -855,6 +855,36 @@ export type Report = z.infer<typeof ReportSchema>;
 export type MyReports = z.infer<typeof MyReportsSchema>;
 export type AdminReports = z.infer<typeof AdminReportsSchema>;
 
+/** K7: fewest climbers before the crowd's average or grade spread shows. Counted per part. */
+export const RATING_MIN_VOTES = 3;
+
+/** PUT /api/climbs/:id/rating: the climber's own stars and grade feel. Both null clears the row. */
+export const RatingBodySchema = z.object({
+  stars: z.number().int().min(1).max(5).nullable(),
+  /** -1 softer, 0 as set, 1 harder than the grade shown. */
+  gradeVote: z.union([z.literal(-1), z.literal(0), z.literal(1), z.null()]),
+});
+export type RatingBody = z.infer<typeof RatingBodySchema>;
+
+/**
+ * What the climb page shows of ratings. The crowd's numbers are here only for a part the viewer has voted on, and
+ * only from RATING_MIN_VOTES votes (`average` and the three counts are null below that, `votes` still says how many).
+ */
+export const ClimbRatingSchema = z.object({
+  /** A live (undeleted) send exists. */
+  canRate: z.boolean(),
+  /** False when the gym hides this set's grade. */
+  canVoteGrade: z.boolean(),
+  mine: z.object({ stars: z.number().int().nullable(), gradeVote: z.number().int().nullable() }).nullable(),
+  /** Null until the viewer has rated stars. */
+  stars: z.object({ votes: z.number().int(), average: z.number().nullable() }).nullable(),
+  /** Null until the viewer has voted the grade. */
+  grade: z
+    .object({ votes: z.number().int(), softer: z.number().int().nullable(), asSet: z.number().int().nullable(), harder: z.number().int().nullable() })
+    .nullable(),
+});
+export type ClimbRating = z.infer<typeof ClimbRatingSchema>;
+
 /** The climb page's read (K3): one live or retired climb, game-free. A hidden grade reads "V?" with a null number. */
 export const ClimbPageSchema = z.object({
   id: z.string(),
@@ -881,5 +911,7 @@ export const ClimbPageSchema = z.object({
   youProject: z.boolean(),
   /** False for a retired climb; the page still opens so old links work. */
   live: z.boolean(),
+  /** The viewer's ratings block (K7); null when signed out. */
+  rating: ClimbRatingSchema.nullable(),
 });
 export type ClimbPage = z.infer<typeof ClimbPageSchema>;

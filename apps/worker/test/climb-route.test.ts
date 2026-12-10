@@ -55,6 +55,14 @@ describe('climb page route', () => {
     });
   });
 
+  it('carries a rating block only for a signed-in viewer', async () => {
+    const me = await player('Mat');
+    expect((await page('c1')).rating).toBeNull();
+    expect((await page('c1', me.cookie)).rating).toEqual({ canRate: false, canVoteGrade: true, mine: null, stars: null, grade: null });
+    send(me.id);
+    expect((await page('c1', me.cookie)).rating).toMatchObject({ canRate: true });
+  });
+
   it('is game-free', async () => {
     const body = (await (await get('c1')).json()) as Record<string, unknown>;
     for (const k of ['xp', 'holder', 'holderId', 'bounty', 'bounties', 'scout', 'scouts', 'faName', 'faOpen', 'territory', 'canScout']) expect(body).not.toHaveProperty(k);

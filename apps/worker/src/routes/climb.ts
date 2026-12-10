@@ -9,6 +9,7 @@ import { heldIds, inChunks, marks, namesSeenBy } from '../names';
 import type { Env } from '../index';
 import { hiddenGradeSets, hidesSetters } from '../setter/climberView';
 import { WALL_NAME_SQL } from '../setter/admin';
+import { ratingFor } from '../ratings';
 import { localDay } from '../visits';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
@@ -111,15 +112,18 @@ climbPageRoutes.get('/:id', async (c) => {
   let youSent = false;
   let youProject = false;
   let recentSenders: ClimbPage['recentSenders'] = [];
+  let rating: ClimbPage['rating'] = null;
   if (viewer) {
-    const [mine, project, senders] = await Promise.all([
+    const [mine, project, senders, ratings] = await Promise.all([
       db.prepare(`SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND ${REAL_SEND} LIMIT 1`).bind(viewer, id, now).first(),
       db.prepare('SELECT 1 AS x FROM projects WHERE user_id = ? AND climb_id = ?').bind(viewer, id).first(),
       sendersFor(db, viewer, row, now),
+      ratingFor(db, { climbId: id, viewerId: viewer, gradeHidden: hidden }),
     ]);
     youSent = mine != null;
     youProject = project != null;
     recentSenders = senders;
+    rating = ratings;
   }
 
   const body: ClimbPage = {
@@ -142,6 +146,7 @@ climbPageRoutes.get('/:id', async (c) => {
     youSent,
     youProject,
     live: row.live === 1,
+    rating,
   };
   return c.json(ClimbPageSchema.parse(body));
 });

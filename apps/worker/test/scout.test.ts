@@ -143,6 +143,34 @@ const xpRows = (userId: string) =>
   db.prepare("select xp, kind from xp_ledger where user_id = ? and kind like 'scout%' order by kind").all(userId);
 const climbRow = () => db.prepare('select * from climbs where id = ?').get(CLIMB) as Record<string, unknown>;
 
+describe('a scout vote and the open grade vote (K7)', () => {
+  const gradeVote = (userId: string) =>
+    (db.prepare('select grade_vote g from climb_ratings where user_id = ? and climb_id = ?').get(userId, CLIMB) as { g: number | null } | undefined)?.g;
+
+  it('copies the grade answer when the climber has no open vote', async () => {
+    const p = await scoutable('Hana');
+    expect((await scout(p.cookie, CLIMB, vote(1))).status).toBe(200);
+    expect(gradeVote(p.id)).toBe(1);
+  });
+
+  it('keeps an open vote the climber already has', async () => {
+    const p = await scoutable('Ines');
+    db.exec(`insert into climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at) values ('${p.id}', '${CLIMB}', 3, -1, ${NOW}, ${NOW})`);
+    expect((await scout(p.cookie, CLIMB, vote(1))).status).toBe(200);
+    expect(gradeVote(p.id)).toBe(-1);
+  });
+
+  it('fills a stars-only row, and writes nothing for a null answer', async () => {
+    const p = await scoutable('Jun');
+    db.exec(`insert into climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at) values ('${p.id}', '${CLIMB}', 3, null, ${NOW}, ${NOW})`);
+    expect((await scout(p.cookie, CLIMB, vote(0))).status).toBe(200);
+    expect(gradeVote(p.id)).toBe(0);
+    const q = await scoutable('Kit');
+    expect((await scout(q.cookie, CLIMB, vote(null))).status).toBe(200);
+    expect(gradeVote(q.id)).toBeUndefined();
+  });
+});
+
 describe('POST /api/climbs/:id/scout: who can scout', () => {
   it('is 401 signed out, 400 on a bad vote, 404 on an unknown climb', async () => {
     expect((await scout(undefined, CLIMB, vote(0))).status).toBe(401);

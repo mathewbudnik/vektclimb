@@ -54,6 +54,7 @@ function seedEverything(id: string) {
   f.db.exec(`insert into log_requests (user_id, at) values ('${id}', ${t})`);
   f.db.exec(`insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values ('${id}', 'sst', '2026-11-24', ${t}, ${t})`);
   f.db.exec(`insert into climb_tags (user_id, climb_id, terrain, at) values ('${id}', 'c1', 'terrain-slab', ${t})`);
+  f.db.exec(`insert into climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at) values ('${id}', 'c1', 4, 1, ${t}, ${t})`);
   f.db.exec(`insert into climb_tries (user_id, climb_id, gym_id, day, tries, updated_at) values ('${id}', 'c1', 'sst', '2026-11-24', 3, ${t})`);
   f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${id}', 'c1', ${t})`);
   f.db.exec(`insert into weekly_goals (user_id, week_start, sessions, updated_at) values ('${id}', '2026-11-23', 3, ${t})`);
@@ -91,6 +92,7 @@ const ROWS_OF: Record<string, string> = {
   log_requests: 'select count(*) n from log_requests where user_id = ?',
   visits: 'select count(*) n from visits where user_id = ?',
   climb_tags: 'select count(*) n from climb_tags where user_id = ?',
+  climb_ratings: 'select count(*) n from climb_ratings where user_id = ?',
   climb_tries: 'select count(*) n from climb_tries where user_id = ?',
   projects: 'select count(*) n from projects where user_id = ?',
   weekly_goals: 'select count(*) n from weekly_goals where user_id = ?',

@@ -208,6 +208,24 @@ export const climbTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.climbId] }), index('climb_tags_climb_idx').on(t.climbId)],
 );
 
+/** One row per player and climb: stars and a grade feel (-1 softer, 0 as set, 1 harder), either may be null (0060). */
+export const climbRatings = sqliteTable(
+  'climb_ratings',
+  {
+    userId: text('user_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    stars: integer('stars'),
+    gradeVote: integer('grade_vote'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.climbId] }),
+    index('climb_ratings_climb_idx').on(t.climbId),
+    index('climb_ratings_user_idx').on(t.userId, t.updatedAt),
+  ],
+);
+
 /** Tries a player counted on a climb, one row per climb and gym-local day (0028). */
 export const climbTries = sqliteTable(
   'climb_tries',

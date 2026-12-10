@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES } from './api';
 import { EditAscentSchema } from './tags';
 
 const wall = {
@@ -182,5 +182,25 @@ describe('EditAscentSchema', () => {
     expect(EditAscentSchema.safeParse({ day: '2026-1-5' }).success).toBe(false);
     expect(EditAscentSchema.safeParse({ note: 'x'.repeat(501) }).success).toBe(false);
     expect(EditAscentSchema.safeParse({ note: 'x'.repeat(500) }).success).toBe(true);
+  });
+});
+
+describe('ratings schemas', () => {
+  it('RatingBodySchema takes 1 to 5 stars or null, and -1, 0, 1 or null', () => {
+    expect(RatingBodySchema.parse({ stars: 5, gradeVote: -1 })).toEqual({ stars: 5, gradeVote: -1 });
+    expect(RatingBodySchema.parse({ stars: null, gradeVote: null })).toEqual({ stars: null, gradeVote: null });
+    for (const bad of [{ stars: 0, gradeVote: null }, { stars: 6, gradeVote: null }, { stars: 2.5, gradeVote: null }, { stars: null, gradeVote: 2 }, { stars: '3', gradeVote: null }, { stars: 3 }, { gradeVote: 0 }]) {
+      expect(RatingBodySchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('ClimbRatingSchema carries the crowd only as nullable parts', () => {
+    expect(RATING_MIN_VOTES).toBe(3);
+    const base = { canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null };
+    expect(ClimbRatingSchema.parse(base)).toEqual(base);
+    const full = { ...base, mine: { stars: 4, gradeVote: null }, stars: { votes: 3, average: 4.3 }, grade: { votes: 2, softer: null, asSet: null, harder: null } };
+    expect(ClimbRatingSchema.parse(full)).toEqual(full);
+    expect(ClimbRatingSchema.safeParse({ ...base, canRate: undefined }).success).toBe(false);
+    expect(ClimbRatingSchema.safeParse({ ...base, stars: { votes: 3 } }).success).toBe(false);
   });
 });
