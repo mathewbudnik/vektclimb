@@ -67,6 +67,9 @@ export const howto = (game: boolean): Record<After, { head: string; body: string
         },
       };
 
+/** The sign-in step's line: the walls part belongs to the territory game. */
+export const signInLede = (game: boolean) => (game ? 'Sign in to log climbs and hold walls.' : 'Sign in to log climbs and keep your sessions.');
+
 /** The profile step's line about the name and birth year. */
 export const profileLede = (game: boolean) =>
   `${game ? 'Your name shows on walls you hold.' : 'Your name shows on your profile and sessions.'} We keep your birth year only, to check you’re 18 or older.`;
@@ -282,6 +285,7 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
 }
 
 function SignIn() {
+  const gameOn = useGameOn();
   const providers = useProviders();
   const refresh = useRefreshMe();
   const [key, setKey] = useState('');
@@ -328,7 +332,7 @@ function SignIn() {
   const showApple = methods.includes('apple');
   const showGoogle = methods.includes('google');
   return (
-    <Panel step="signin" head="Sign in" lede="Sign in to log climbs and hold walls.">
+    <Panel step="signin" head="Sign in" lede={signInLede(gameOn)}>
       {providers.isPending && <p className={label}>Checking sign-in</p>}
       {native && (showApple || showGoogle) && (
         <div className="flex max-w-[420px] flex-col gap-3 lg:max-w-none">

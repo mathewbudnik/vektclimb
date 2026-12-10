@@ -79,7 +79,7 @@ export function MapScreen() {
   const bundled = bundledFloorFor(slug);
   const me = useMe();
   const crew = useCrew(Boolean(me.data?.crewId));
-  const reported = useMyReports(Boolean(me.data));
+  const reported = useMyReports(me.data?.profileComplete === true);
   const sent = useSent(slug, Boolean(me.data));
   const viewer = useMemo(
     () => ({

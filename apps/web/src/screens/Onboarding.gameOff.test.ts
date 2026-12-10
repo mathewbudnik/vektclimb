@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { howto, profileLede } from './Onboarding';
+import { howto, profileLede, signInLede } from './Onboarding';
 
 const TERRITORY = /wall|take|hold|division|crew|bount|XP|score|swords/i;
 
@@ -15,6 +15,12 @@ describe('onboarding copy', () => {
     for (const p of [panels['howto-2'], panels['howto-3']]) expect(`${p.head} ${p.body}`).not.toMatch(TERRITORY);
     expect(profileLede(false)).not.toMatch(TERRITORY);
     expect(profileLede(false)).toContain('18 or older');
+  });
+
+  it('the sign-in line talks about walls only with the game on', () => {
+    expect(signInLede(true)).toContain('hold walls');
+    expect(signInLede(false)).not.toMatch(TERRITORY);
+    expect(signInLede(false)).toContain('Sign in');
   });
 
   it('keeps the first panel (logging sends) the same either way', () => {
