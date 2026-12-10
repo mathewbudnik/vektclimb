@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BulkTag, BulkTagResult, SetterClimb, SetterTag } from '@vekt/shared';
 import { ClimbCard } from '../ClimbCard';
 import { TagModeBar } from './TagModeBar';
-import { createTapper, hasTag, pickTag, revert, settle, type Pending } from './tagMode';
+import { createTapper, hasTag, pickTag, revert, settle, tagModeLabel, type Pending } from './tagMode';
 import { hideCompleted } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 1, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
@@ -29,11 +29,21 @@ describe('tag mode state', () => {
     expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a')).toBe(pending);
   });
 
-  it('settle drops a finished tap on the first read after it, even if the read disagrees', () => {
+  it('settle drops a finished tap on the first read sent after it, even if the read disagrees', () => {
     const pending: Pending = new Map([['c1', true]]);
     const finishedAt = (id: string) => (id === 'c1' ? 100 : undefined);
-    expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a', { readAt: 50, finishedAt }).has('c1')).toBe(true);
-    expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a', { readAt: 150, finishedAt }).size).toBe(0);
+    expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a', { sentAfter: 50, finishedAt }).has('c1')).toBe(true);
+    expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a', { sentAfter: 150, finishedAt }).size).toBe(0);
+  });
+
+  it('a read sent before the call landed but arriving after it keeps the tap; the next read drops it', () => {
+    // The call finishes at 100. Reads arrive at 80, 110 (sent before 100), 120. Each read was sent after the one before arrived.
+    const pending: Pending = new Map([['c1', true]]);
+    const finishedAt = (id: string) => (id === 'c1' ? 100 : undefined);
+    const stale = [{ id: 'c1', tags: [] }];
+    const afterRead110 = settle(pending, stale, 'tag-a', { sentAfter: 80, finishedAt });
+    expect(afterRead110.get('c1')).toBe(true);
+    expect(settle(afterRead110, stale, 'tag-a', { sentAfter: 110, finishedAt }).size).toBe(0);
   });
 
   it('picking the same tag again keeps the taps; another tag starts fresh', () => {
@@ -73,6 +83,12 @@ describe('a card in tag mode', () => {
     const html = renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} selectable onSelect={noop} selectLabel="League Boulder on V4 on Hummingbird 7" />);
     expect(html).toContain('aria-label="League Boulder on V4 on Hummingbird 7"');
     expect(html).not.toContain('aria-label="Select V4');
+  });
+
+  it('asks for a tag when none is picked', () => {
+    const card = { id: 'c1', grade: 'V4', hex: '#000', hex2: null, setAt: null, wallName: 'Hummingbird 7', setterName: null, hasTags: false, hasMedia: false, placed: false, statusLabel: 'Complete' };
+    expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} selectable onSelect={noop} selectLabel={tagModeLabel(null, [], 'V4 on Hummingbird 7')} />)).toContain('aria-label="Pick a tag first"');
+    expect(tagModeLabel('tag-a', [gymTag('tag-a', 'League Boulder')], 'V4 on Hummingbird 7')).toBe('League Boulder on V4 on Hummingbird 7');
   });
 });
 

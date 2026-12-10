@@ -5,7 +5,7 @@
 // ones; publish a pending set; reset, fill in, print cards, strip by colours or tags from ⋮; tag, strip or delete picked
 // climbs in select mode; in tag mode, pick one tag and tap the climbs that have it.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterSet, type SetterWall } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
@@ -38,8 +38,7 @@ import { TagsView } from './zone/TagsTab';
 import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
 import { TagModeBar } from './zone/TagModeBar';
-import { createTapper, hasTag, pickTag, revert, settle, type TagMode } from './zone/tagMode';
-import { tagName } from './tags';
+import { createTapper, hasTag, pickTag, revert, settle, tagModeLabel, type TagMode } from './zone/tagMode';
 import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
@@ -136,12 +135,17 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
   // One read of the set's media for every card's photo/video mark.
   const mediaOn = useMediaEnabled();
   const media = useSetMedia(shown?.id, mediaOn);
+  // When the read before this one arrived. Reads never overlap, so this read was sent after that moment: a call that
+  // finished before it is in this read.
+  const lastRead = useRef(0);
   useEffect(() => {
+    const sentAfter = lastRead.current;
+    lastRead.current = wall.dataUpdatedAt;
     // A climb with a call still on its way is left alone: a read from before the call would undo the tap.
     const read = (shown?.climbs ?? []).filter((c) => !c.stripped && !tapper.busy(c.id));
     setTagMode((m) => {
       if (!m?.tag) return m;
-      const pending = settle(m.pending, read, m.tag, { readAt: wall.dataUpdatedAt, finishedAt: tapper.finishedAt });
+      const pending = settle(m.pending, read, m.tag, { sentAfter, finishedAt: tapper.finishedAt });
       return pending === m.pending ? m : { ...m, pending };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on each read of the wall
@@ -453,7 +457,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   selectable={selecting || tagMode !== null}
                   selected={tagMode ? tagMode.tag !== null && hasTag(c, tagMode.tag, tagMode.pending) : picked.includes(c.id)}
                   onSelect={tagMode ? () => tapTag(c) : pick}
-                  selectLabel={tagMode?.tag ? `${tagName(gymTags, tagMode.tag)} on ${gradeLabel(c.grade, wallKind)} on ${name}` : undefined}
+                  selectLabel={tagMode ? tagModeLabel(tagMode.tag, gymTags, `${gradeLabel(c.grade, wallKind)} on ${name}`) : undefined}
                 />
               </li>
             );

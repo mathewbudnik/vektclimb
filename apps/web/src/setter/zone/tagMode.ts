@@ -1,7 +1,8 @@
 // Tag mode on the zone page: pick one tag, then tap every climb that has it. A tap shows at once (`pending`) and is sent
 // on its own; the wall keeps polling, and each read drops the taps the server now agrees with.
-import type { BulkTag, BulkTagResult } from '@vekt/shared';
+import type { BulkTag, BulkTagResult, SetterTag } from '@vekt/shared';
 import { tagNotice } from '../entry';
+import { tagName } from '../tags';
 
 /** Climb id → has the tag after the tap. */
 export type Pending = Map<string, boolean>;
@@ -10,13 +11,13 @@ type Tagged = { id: string; tags: string[] };
 
 export const hasTag = (climb: Tagged, tag: string, pending: Pending): boolean => pending.get(climb.id) ?? climb.tags.includes(tag);
 
-/** Drops the taps the server now agrees with, and any tap whose call finished before this read (`readAt`) even if the
- *  read disagrees: someone else changed the tag since, and the read is the truth. A climb missing from `climbs` keeps
- *  its entry. Same map when nothing drops. */
-export function settle(pending: Pending, climbs: Tagged[], tag: string, { readAt = 0, finishedAt = () => undefined }: { readAt?: number; finishedAt?: (id: string) => number | undefined } = {}): Pending {
+/** Drops the taps the server now agrees with, and any tap whose call finished before this read was sent (`sentAfter`:
+ *  a time the read is known to have been sent after) even if the read disagrees: someone else changed the tag since,
+ *  and the read is the truth. A climb missing from `climbs` keeps its entry. Same map when nothing drops. */
+export function settle(pending: Pending, climbs: Tagged[], tag: string, { sentAfter = 0, finishedAt = () => undefined }: { sentAfter?: number; finishedAt?: (id: string) => number | undefined } = {}): Pending {
   const done = (id: string) => {
     const at = finishedAt(id);
-    return at !== undefined && readAt > at;
+    return at !== undefined && sentAfter > at;
   };
   const agreed = climbs.filter((c) => pending.has(c.id) && (c.tags.includes(tag) === pending.get(c.id) || done(c.id))).map((c) => c.id);
   if (agreed.length === 0) return pending;
@@ -27,6 +28,9 @@ export function settle(pending: Pending, climbs: Tagged[], tag: string, { readAt
 
 /** Picking the tag already picked keeps its taps; another tag starts with none. */
 export const pickTag = (mode: TagMode, tag: string): TagMode => (mode.tag === tag ? mode : { tag, pending: new Map() });
+
+/** A card's checkbox label in tag mode; `climb` is "V4 on Hummingbird 7". */
+export const tagModeLabel = (tag: string | null, tags: SetterTag[], climb: string): string => (tag === null ? 'Pick a tag first' : `${tagName(tags, tag)} on ${climb}`);
 
 /** Undoes a failed tap: the card goes back to what the server says, unless a later tap has changed it since. */
 export function revert(pending: Pending, id: string, on: boolean): Pending {
