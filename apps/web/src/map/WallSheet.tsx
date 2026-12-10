@@ -41,7 +41,7 @@ import { PROJECTS_KEY } from '../projects/useProjects';
 import { rowMeta } from '../projects/copy';
 import { TryStrip } from '../projects/TryStrip';
 import { useSent } from '../sent/useSent';
-import { orderRows, type ClimbFilter } from '../filters/climbFilter';
+import { keepListed, orderRows, type ClimbFilter } from '../filters/climbFilter';
 
 export const PANEL_W = 440;
 export const SHEET_FRAC = 0.62;
@@ -80,6 +80,8 @@ type Props = {
   climbs: GymClimb[];
   /** The wall's whole list: the stand-in tier and twin numbers read it, so a filter never changes them. Defaults to `climbs`. */
   allClimbs?: GymClimb[];
+  /** The wall's climbs with every choice but Unsent applied: "n of m sent" reads these, so "Unsent only" never makes progress look like zero. Defaults to the shown list. */
+  progressClimbs?: GymClimb[];
   /** How many non-feature climbs the wall has before filtering. */
   allCount?: number;
   /** A filter is narrowing the list: the sheet says how many of the wall's climbs show, and offers to clear it. */
@@ -229,7 +231,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, allCount, filtered, order, onClearFilter, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, progressClimbs, allCount, filtered, order, onClearFilter, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
@@ -286,6 +288,7 @@ export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, allCount,
         timeZone={timeZone}
         climbs={climbs}
         allClimbs={allClimbs}
+        progressClimbs={progressClimbs}
         allCount={allCount}
         filtered={filtered}
         order={order}
@@ -409,9 +412,10 @@ function ClearFilters({ onClick }: { onClick?: () => void }) {
 function SheetContent({
   wall,
   timeZone,
-  climbs,
-  allClimbs = climbs,
-  allCount = climbs.filter((c) => !c.isFeature).length,
+  climbs: shownIn,
+  allClimbs = shownIn,
+  progressClimbs,
+  allCount = shownIn.filter((c) => !c.isFeature).length,
   filtered = false,
   order = 'wall',
   onClearFilter,
@@ -445,6 +449,12 @@ function SheetContent({
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
   const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
+  /**
+   * Climbs this sheet logged or restored marks for stay listed until it closes, even when a filter (Unsent only) would now
+   * drop them. The sheet is keyed by wall, so a new wall starts empty.
+   */
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const climbs = keepListed(shownIn, allClimbs, kept);
   const [result, setResult] = useState<LogResult | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
@@ -486,9 +496,13 @@ function SheetContent({
   // Signed in, marks kept from before sign-in come back once, if they are for this wall's climbs.
   useEffect(() => {
     if (!canLog) return;
-    const ids = new Set(climbs.map((c) => c.id));
-    const kept = Object.entries(pendingMarksFor(slug, wall.id)).filter(([id]) => ids.has(id));
-    if (kept.length > 0) setMarks(Object.fromEntries(kept));
+    // Any climb on the whole wall: one the filter hides is listed with its mark rather than dropped.
+    const ids = new Set(allClimbs.map((c) => c.id));
+    const restored = Object.entries(pendingMarksFor(slug, wall.id)).filter(([id]) => ids.has(id));
+    if (restored.length > 0) {
+      setMarks(Object.fromEntries(restored));
+      setKept((k) => new Set([...k, ...restored.map(([id]) => id)]));
+    }
     clearPendingMarks();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when logging becomes possible on this sheet
   }, [canLog]);
@@ -523,7 +537,10 @@ function SheetContent({
   // The game off: no tiers, one list of every climb in wall order (features keep their own list below).
   const plain = orderRows(climbs.filter((c) => !c.isFeature), order);
   const noMatch = filtered && plain.length === 0 && allCount > 0;
-  const sentCount = plain.filter((c) => canLog && sentIds?.has(c.id)).length;
+  // Progress ignores the Unsent choice; the list above still honours it.
+  const progress = progressClimbs ? keepListed(progressClimbs, allClimbs, kept).filter((c) => !c.isFeature) : plain;
+  const sentCount = progress.filter((c) => canLog && sentIds?.has(c.id)).length;
+  const tierOnWall = allClimbs.some((c) => !c.isFeature && tierOf(c.gradeNumeric, bands) === (standIn ?? tier));
   const anyTried = (gameOn ? [...mine, ...harder, ...(moreOpen ? more : [])] : plain).some((c) => triesOf(c.id) > 0);
   const holdBounty = gameOn ? bounties.find((b) => b.kind === 'hold') : undefined;
   const climbBounty = (id: string) => (gameOn ? bounties.find((b) => b.kind === 'climb' && b.climbId === id) : undefined);
@@ -594,6 +611,7 @@ function SheetContent({
     });
     setMarks({});
     setWhen('today');
+    setKept((k) => new Set([...k, ...picks.map((p) => p.climb.id)]));
     setDone((d) => new Map([...d, ...picks.map((p) => [p.climb.id, p.isFlash ? 'flash' : 'sent'] as const)]));
     setResult({ sends: picks.length, xp: 0, state: 'syncing' });
 
@@ -631,7 +649,8 @@ function SheetContent({
   }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  const count = Object.values(marks).filter((s) => s !== 'idle').length;
+  // The marks LOG will send: the listed climbs' marks, the same set onLog reads.
+  const count = climbs.filter((c) => (marks[c.id] ?? 'idle') !== 'idle').length;
   // Ask for the position at the first mark (not on opening the sheet), so the wrong-gym check at LOG reads it from the cache.
   const marked = count > 0;
   useEffect(() => {
@@ -662,7 +681,7 @@ function SheetContent({
         <div className="mt-1 max-w-[46ch]">
           {!gameOn && canLog && sentIds && !noMatch && (
             <p data-sent-count className="text-[15px] leading-[1.4] tabular-nums">
-              {sentCount} of {plain.length} sent
+              {sentCount} of {progress.length} sent
             </p>
           )}
           {filtered && (
@@ -915,7 +934,9 @@ function SheetContent({
           })}
         </ul>
             )}
-            {group.key === 'mine' && mine.length === 0 && <p className="mt-2 text-[15px] leading-[1.4]">No {tier} climbs on this wall right now.</p>}
+            {group.key === 'mine' && mine.length === 0 && (
+              <p className="mt-2 text-[15px] leading-[1.4]">{filtered && tierOnWall ? 'None match your filters' : `No ${tier} climbs on this wall right now.`}</p>
+            )}
           </Fragment>
         ))}
         {features.length > 0 && (

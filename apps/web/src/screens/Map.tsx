@@ -49,7 +49,7 @@ import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { useSent } from '../sent/useSent';
-import { activeCount, filterClimbs, NO_FILTER } from '../filters/climbFilter';
+import { activeCount, cleared, progressIds, shownIds } from '../filters/climbFilter';
 import { FilterButton, FilterSheet } from '../filters/FilterSheet';
 import { effectiveFilter, useClimbFilter } from '../filters/useClimbFilter';
 
@@ -324,14 +324,21 @@ export function MapScreen() {
   }, [filtersOpen]);
   const filterOn = activeCount(filter, Boolean(me.data));
   // Taken once per change of the filter or the climbs, not per climb.
-  const shown = useMemo(() => {
-    if (!payload || filterOn === 0) return undefined;
-    return new Set(filterClimbs(payload.climbs, filter, { sent: sent.data, now: Date.now() }).map((c) => c.id));
-  }, [payload, filter, filterOn, sent.data]);
+  // Signed out, the last player's sends narrow nothing: this one value feeds every place the filter is matched or counted.
+  const sentForFilter = signedIn ? sent.data : undefined;
+  const shown = useMemo(
+    () => (payload ? shownIds(payload.climbs, filter, { signedIn, sent: sentForFilter, now: Date.now() }) : undefined),
+    [payload, filter, signedIn, sentForFilter],
+  );
   // The same narrowing for the lists: the wall sheet and the walls list read these, so they agree with the chips.
   const shownClimbs = useMemo(() => (payload && shown ? payload.climbs.filter((c) => shown.has(c.id)) : payload?.climbs), [payload, shown]);
+  // Done/total counts ignore the Unsent choice (it only decides what is listed), so they never read as nothing topped.
+  const progressClimbs = useMemo(() => {
+    const ids = payload ? progressIds(payload.climbs, filter, { signedIn, sent: sentForFilter, now: Date.now() }) : undefined;
+    return payload && ids ? payload.climbs.filter((c) => ids.has(c.id)) : payload?.climbs;
+  }, [payload, filter, signedIn, sentForFilter]);
   // Clearing drops the narrowing choices and keeps how the climber likes rows ordered.
-  const clearFilter = useCallback(() => setFilter({ ...NO_FILTER, order: filter.order }), [setFilter, filter.order]);
+  const clearFilter = useCallback(() => setFilter(cleared(filter)), [setFilter, filter]);
   // One territory for the whole gym; older servers sent one per tier, and the first stands in.
   const territory = live.territory?.territory[0] ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
@@ -352,6 +359,7 @@ export function MapScreen() {
     if (!payload) return null;
     return { bands: payload.gym.config.tierBands, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
+  const progressByWall = useMemo(() => (progressClimbs && payload && progressClimbs !== payload.climbs ? climbsByWall(progressClimbs) : derived?.byWall), [progressClimbs, payload, derived]);
   const shownByWall = useMemo(() => (shownClimbs && shown ? climbsByWall(shownClimbs) : derived?.byWall), [shownClimbs, shown, derived]);
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
@@ -543,7 +551,8 @@ export function MapScreen() {
               bounties={gameOn ? myBounties : []}
               climbs={payload.climbs}
               shownClimbs={shownClimbs}
-              sent={signedIn ? sent.data : undefined}
+              progressClimbs={progressClimbs}
+              sent={sentForFilter}
               signedIn={signedIn}
               onClearFilter={clearFilter}
               filtered={filterOn > 0}
@@ -568,6 +577,7 @@ export function MapScreen() {
               timeZone={live.territory?.timeZone}
               climbs={shownByWall?.get(wall.id) ?? []}
               allClimbs={derived.byWall.get(wall.id) ?? []}
+              progressClimbs={progressByWall?.get(wall.id) ?? []}
               allCount={(derived.byWall.get(wall.id) ?? []).filter((c) => !c.isFeature).length}
               filtered={filterOn > 0}
               order={filter.order}
@@ -592,7 +602,7 @@ export function MapScreen() {
         </AnimatePresence>
         {!gameOn && tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
         <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} capture={capture} />}</AnimatePresence>
-        {filtersOpen && <FilterSheet filter={filter} base={storedFilter} climbs={payload.climbs} signedIn={signedIn} sent={sent.data} onChange={setFilter} onClose={() => setFiltersOpen(false)} />}
+        {filtersOpen && <FilterSheet filter={filter} base={storedFilter} climbs={payload.climbs} signedIn={signedIn} sent={sentForFilter} onChange={setFilter} onClose={() => setFiltersOpen(false)} />}
         {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">

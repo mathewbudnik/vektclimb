@@ -224,6 +224,27 @@ describe('WallSheet with a filter', () => {
     mockGameOn = true;
   });
 
+  it('game on: a filter that empties your tier group says none match, not that the wall has none', () => {
+    mockGameOn = true;
+    mockSignedIn = true;
+    const onlyHard = climbs.filter((c) => c.gradeNumeric === 5);
+    const filteredHtml = shown({ climbs: onlyHard, allClimbs: climbs, allCount: 8, filtered: true, onClearFilter: noop });
+    expect(filteredHtml).not.toContain('climbs on this wall right now');
+    expect(filteredHtml).toContain('None match your filters');
+    // Unfiltered, a tier with no climbs still says so.
+    expect(shown({ climbs: onlyHard, allClimbs: onlyHard, allCount: 2, filtered: false })).toContain('climbs on this wall right now');
+  });
+
+  it('Unsent only: "n of m sent" reads the progress climbs, while the list keeps the unsent ones', () => {
+    mockGameOn = false;
+    mockSignedIn = true;
+    // c2 is sent; the list shows c6 and c1 (unsent), progress is all three of the wall's matching climbs.
+    const html = shown({ climbs: some, progressClimbs: climbs.filter((c) => c.id === 'c2' || c.id === 'c6' || c.id === 'c1'), allCount: 14, filtered: true, onClearFilter: noop });
+    expect(html).toContain('1 of 3 sent');
+    expect(html).toContain('Showing 2 of 14 climbs');
+    expect(rowIds(html)).toEqual(['c6', 'c1']);
+  });
+
   it('game on: the stand-in tier reads the whole wall, not the filtered rows', () => {
     mockGameOn = true;
     mockSignedIn = true;

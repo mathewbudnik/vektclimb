@@ -4,7 +4,7 @@ import { STYLE_IDS, gradeLabelOf, holdName, type GymClimb, type StyleId } from '
 import { Segmented } from '../design/Segmented';
 import { skillLabel } from '../log/tags';
 import { ToolButton } from '../map/ToolButton';
-import { NO_FILTER, activeCount, filterClimbs, type ClimbFilter } from './climbFilter';
+import { activeCount, cleared, filterClimbs, type ClimbFilter } from './climbFilter';
 
 /** The map tool: names how many choices are on, and shows the count in a small badge. */
 export function FilterButton({ count, onClick }: { count: number; onClick(): void }) {
@@ -83,10 +83,11 @@ export function FilterSheet({ filter, base = filter, climbs, signedIn, sent, onC
     return [...seen];
   }, [real]);
   const tags = useMemo(() => [...new Set(real.flatMap((c) => c.tags))].filter(isStyle), [real]);
-  const count = useMemo(() => filterClimbs(real, filter, { sent, now: Date.now() }).length, [real, filter, sent]);
+  const count = useMemo(() => filterClimbs(real, filter, { sent: signedIn ? sent : undefined, now: Date.now() }).length, [real, filter, sent, signedIn]);
 
   const set = (over: Partial<ClimbFilter>) => onChange(changeFrom(base, over));
-  const idle = activeCount(filter, signedIn) === 0 && filter.order === 'wall';
+  // Clear drops the narrowing choices and keeps the order, as the "Clear filters" link does.
+  const idle = activeCount(filter, signedIn) === 0 && !filter.unsent;
   const gradeSelect = (label: string, value: number | null, pick: (n: number | null) => void) => (
     <label className="flex flex-1 flex-col gap-1 text-[13px] text-fg-muted">
       {label}
@@ -176,7 +177,7 @@ export function FilterSheet({ filter, base = filter, climbs, signedIn, sent, onC
         <Segmented label="Order on a wall" value={filter.order} options={ORDERS} onChange={(order) => set({ order })} />
 
         <div className="mt-6 flex gap-3">
-          <button type="button" disabled={idle} onClick={() => onChange(NO_FILTER)} className="vekt-press min-h-12 px-4 text-[15px] text-fg-muted disabled:opacity-40">
+          <button type="button" disabled={idle} onClick={() => onChange(cleared(filter))} className="vekt-press min-h-12 px-4 text-[15px] text-fg-muted disabled:opacity-40">
             Clear
           </button>
           <button type="button" onClick={onClose} className={`vekt-cta min-h-12 flex-1 text-[17px] ${count === 0 ? 'opacity-60' : ''}`}>

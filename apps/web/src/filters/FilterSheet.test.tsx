@@ -49,11 +49,11 @@ describe('FilterSheet', () => {
     expect(sheet({ filter: { ...NO_FILTER, gradeMin: 5 } })).toContain('Show 1 climb<');
     expect(sheet({ filter: { ...NO_FILTER, colors: ['Blue'], gradeMax: 1 } })).toContain('No climbs match');
   });
-  it('Clear is disabled with nothing set, enabled with a filter or an order', () => {
+  it('Clear is disabled with nothing narrowing, enabled with a filter; an order alone is kept, not cleared', () => {
     const clear = (h: string) => /<button[^>]*>Clear<\/button>/.exec(h)![0];
     expect(clear(sheet())).toContain('disabled=""');
     expect(clear(sheet({ filter: { ...NO_FILTER, newOnly: true } }))).not.toContain('disabled=""');
-    expect(clear(sheet({ filter: { ...NO_FILTER, order: 'grade' } }))).not.toContain('disabled=""');
+    expect(clear(sheet({ filter: { ...NO_FILTER, order: 'grade' } }))).toContain('disabled=""');
   });
   it('says nothing about the game', () => {
     expect(sheet()).not.toMatch(/xp|territory|tier|holder/i);

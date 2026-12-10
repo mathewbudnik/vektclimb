@@ -211,6 +211,20 @@ describe('GymSheet counts and the filter', () => {
     expect(row(h, 'w3')).not.toContain('None match');
   });
 
+  it('Unsent only: counts read progress climbs (the filter without Unsent), so they never read as nothing topped', () => {
+    // Unsent shows only b and d on w1; progress has all four, a and c sent.
+    const h = html({ shownClimbs: [climb('b', 'w1'), climb('d', 'w1')], progressClimbs: [climb('a', 'w1'), climb('b', 'w1'), climb('c', 'w1'), climb('d', 'w1')], sent: new Set(['a', 'c']), signedIn: true, filtered: true });
+    expect(row(h, 'w1')).toContain('2/4');
+    expect(h.replace(/<[^>]+>/g, ' ')).toContain('2 of 4 topped');
+  });
+
+  it('Unsent only: a wall with nothing unsent shown still reads None match, and the header "No climbs match" waits on the shown list', () => {
+    const h = html({ shownClimbs: [climb('b', 'w1')], progressClimbs: [climb('a', 'w1'), climb('b', 'w1'), climb('e', 'w2')], sent: new Set(['a', 'e']), signedIn: true, filtered: true });
+    expect(row(h, 'w2')).toContain('None match');
+    const none = html({ shownClimbs: [], progressClimbs: [climb('a', 'w1')], sent: new Set(['a']), signedIn: true, filtered: true, onClearFilter: () => {} });
+    expect(none.replace(/<[^>]+>/g, ' ')).toContain('No climbs match your filters');
+  });
+
   it('game words stay out of the new copy with the game off', () => {
     const h = html({ shownClimbs: shown, sent: new Set(['a']), filtered: true }).replace(/<[^>]+>/g, ' ');
     expect(h).not.toMatch(/\b(XP|territory|tier|holder)\b/i);

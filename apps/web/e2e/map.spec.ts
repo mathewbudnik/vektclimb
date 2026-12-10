@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { defaultInk, inkHex, pieceName, type GymPayload } from '@vekt/shared';
+import { defaultInk, holdName, inkHex, pieceName, type GymPayload } from '@vekt/shared';
 import { CREW, ME_IN_CREW, blendLayers, layer, mockCrew, mockMap } from './crew.fixture';
 import { areaLayers, crewMapState, mockAreas, regionIds, territoryState, wallsIn } from './areas.fixture';
 import { waitForMapReady } from './ready';
@@ -1918,4 +1918,45 @@ test.describe('the HUD with the check-in caption showing', () => {
     const row = (await status.locator('..').boundingBox())!;
     expect(row.height).toBeLessThanOrEqual(44.5);
   });
+});
+
+test('a colour filter narrows the wall sheet, survives a reload, and Clear filters brings the full list back', async ({ page }) => {
+  await mockCrew(page, ME_IN_CREW, CREW);
+  await mockAreas(page);
+  const wall = bigWall();
+  const climbs = gym.climbs.filter((c) => c.wallId === wall.id && !c.isFeature);
+  // A colour on this wall that is not every climb's colour, so the filter really narrows.
+  const names = [...new Set(climbs.map((c) => holdName(c.holdColor)))];
+  const color = names.find((n) => climbs.some((c) => holdName(c.holdColor) !== n))!;
+  expect(color).toBeTruthy();
+  const narrowed = climbs.filter((c) => [holdName(c.holdColor), c.holdColor2 === null ? null : holdName(c.holdColor2)].includes(color)).length;
+  expect(narrowed).toBeLessThan(climbs.length);
+
+  const openWall = async () => {
+    await page.locator(`[data-layer="base"] [data-wall-id="${wall.id}"]`).focus();
+    await page.keyboard.press('Enter');
+    return page.getByRole('dialog', { name: wall.name });
+  };
+
+  await page.goto('/');
+  await waitForMapReady(page);
+  await page.locator('[data-open-filters]').click();
+  const sheet = page.locator('[data-filter-sheet]');
+  await sheet.getByRole('button', { name: color, exact: true }).click();
+  await sheet.getByRole('button', { name: /^Show \d+ climbs?$/ }).click();
+  await expect(page.locator('[data-open-filters]')).toHaveAttribute('aria-label', 'Filters, 1 on');
+
+  let wallSheet = await openWall();
+  await expect(wallSheet.locator('[data-filter-line]')).toContainText(`Showing ${narrowed} of ${climbs.length} climbs`);
+
+  await page.reload();
+  await waitForMapReady(page);
+  await expect(page.locator('[data-open-filters]')).toHaveAttribute('aria-label', 'Filters, 1 on');
+  wallSheet = await openWall();
+  await expect(wallSheet.locator('[data-filter-line]')).toContainText(`Showing ${narrowed} of ${climbs.length} climbs`);
+
+  await wallSheet.locator('[data-clear-filters]').click();
+  await expect(wallSheet.locator('[data-filter-line]')).toHaveCount(0);
+  await wallSheet.getByRole('button', { name: 'Close wall' }).click();
+  await expect(page.locator('[data-open-filters]')).toHaveAttribute('aria-label', 'Filters');
 });

@@ -15,6 +15,9 @@ export type ClimbFilter = {
 
 export const NO_FILTER: ClimbFilter = { gradeMin: null, gradeMax: null, colors: [], unsent: false, newOnly: false, tags: [], order: 'wall' };
 
+/** Every narrowing choice dropped; how the climber likes rows ordered stays. */
+export const cleared = (f: ClimbFilter): ClimbFilter => ({ ...NO_FILTER, order: f.order });
+
 const NEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** How many narrowing choices are in use. "Unsent" needs a signed-in climber's sends. */
@@ -48,6 +51,28 @@ export function matches(c: GymClimb, f: ClimbFilter, ctx: FilterContext): boolea
 }
 
 export const filterClimbs = (climbs: GymClimb[], f: ClimbFilter, ctx: FilterContext): GymClimb[] => climbs.filter((c) => matches(c, f, ctx));
+
+export type ShownContext = { signedIn: boolean; sent: ReadonlySet<string> | undefined; now: number };
+
+/**
+ * The ids a filter lets through, or undefined when nothing narrows. Signed out, sends are never read: they belong to
+ * whoever was signed in before.
+ */
+export function shownIds(climbs: GymClimb[], f: ClimbFilter, ctx: ShownContext): ReadonlySet<string> | undefined {
+  if (activeCount(f, ctx.signedIn) === 0) return undefined;
+  return new Set(filterClimbs(climbs, f, { sent: ctx.signedIn ? ctx.sent : undefined, now: ctx.now }).map((c) => c.id));
+}
+
+/** The same, ignoring the Unsent choice: what done/total counts read, so "Unsent only" never makes progress look like zero. */
+export const progressIds = (climbs: GymClimb[], f: ClimbFilter, ctx: ShownContext): ReadonlySet<string> | undefined =>
+  shownIds(climbs, { ...f, unsent: false }, ctx);
+
+/** The shown climbs plus any in `kept` the filter dropped, in the wall's order: what a wall sheet lists while it is open. */
+export function keepListed(shown: GymClimb[], all: GymClimb[], kept: ReadonlySet<string>): GymClimb[] {
+  if (kept.size === 0) return shown;
+  const have = new Set(shown.map((c) => c.id));
+  return all.filter((c) => have.has(c.id) || kept.has(c.id));
+}
 
 export function orderRows(climbs: GymClimb[], order: ClimbFilter['order']): GymClimb[] {
   const bySpot = (a: GymClimb, b: GymClimb) => a.spatialIndex - b.spatialIndex;
@@ -104,7 +129,8 @@ export function writeFilter(gym: string, f: ClimbFilter): void {
 
 /** Drops colours and tags no current climb has, so a stale choice can't leave an empty map. */
 export function pruneFilter(f: ClimbFilter, climbs: GymClimb[]): ClimbFilter {
-  const colors = new Set(climbs.flatMap((c) => [holdName(c.holdColor), ...(c.holdColor2 === null ? [] : [holdName(c.holdColor2)])]));
-  const tags = new Set(climbs.flatMap((c) => c.tags));
+  const real = climbs.filter((c) => !c.isFeature);
+  const colors = new Set(real.flatMap((c) => [holdName(c.holdColor), ...(c.holdColor2 === null ? [] : [holdName(c.holdColor2)])]));
+  const tags = new Set(real.flatMap((c) => c.tags));
   return { ...f, colors: f.colors.filter((n) => colors.has(n)), tags: f.tags.filter((t) => tags.has(t)) };
 }

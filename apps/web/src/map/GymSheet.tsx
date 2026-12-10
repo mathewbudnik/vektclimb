@@ -64,6 +64,8 @@ type Props = {
   climbs?: GymClimb[];
   /** The climbs the climber's filter lets through (all of them when none is set); the counts read these. */
   shownClimbs?: GymClimb[];
+  /** What the done/total counts read: the climbs the filter leaves without its Unsent choice. Defaults to `shownClimbs`. */
+  progressClimbs?: GymClimb[];
   /** Climb ids the signed-in climber has sent; undefined signed out or while they load. */
   sent?: ReadonlySet<string>;
   /** Signed in: counts wait for `sent` to load instead of showing the signed-out wording first. */
@@ -108,6 +110,10 @@ function wallCounts(shown: GymClimb[], sent: ReadonlySet<string> | undefined): M
   return out;
 }
 
+/** Rows keep to the walls that have something shown, but read their done/total from the progress counts. */
+const withProgress = (shown: Map<string, WallCount>, progress: Map<string, WallCount>): Map<string, WallCount> =>
+  new Map([...shown].map(([id, n]) => [id, progress.get(id) ?? n]));
+
 const climbsText = (n: number) => `${n} ${n === 1 ? 'climb' : 'climbs'}`;
 
 type Sent = ReadonlySet<string> | undefined;
@@ -119,11 +125,10 @@ function countWords(done: number, total: number, sent: Sent, signedIn: boolean, 
 }
 
 /** Under the gym name: how many shown climbs the climber has topped, or just how many there are signed out. */
-function GymCount({ counts, sent, signedIn, filtered, onClearFilter }: { counts: Map<string, WallCount>; sent: Sent; signedIn: boolean; filtered: boolean; onClearFilter?: () => void }) {
-  const all = [...counts.values()];
-  const total = all.reduce((n, c) => n + c.total, 0);
-  if (total === 0 && !filtered) return null;
-  if (total === 0)
+function GymCount({ counts, progress, sent, signedIn, filtered, onClearFilter }: { counts: Map<string, WallCount>; progress: Map<string, WallCount>; sent: Sent; signedIn: boolean; filtered: boolean; onClearFilter?: () => void }) {
+  // Whether anything shows reads the shown counts; the words read the progress counts.
+  if (counts.size === 0 && !filtered) return null;
+  if (counts.size === 0)
     return (
       <div data-gym-count data-no-match className="flex flex-wrap items-center gap-x-3">
         <p className="text-[15px] leading-[1.4]">No climbs match your filters</p>
@@ -132,7 +137,8 @@ function GymCount({ counts, sent, signedIn, filtered, onClearFilter }: { counts:
         </button>
       </div>
     );
-  const text = countWords(all.reduce((n, c) => n + c.done, 0), total, sent, signedIn, 'topped');
+  const all = [...progress.values()];
+  const text = countWords(all.reduce((n, c) => n + c.done, 0), all.reduce((n, c) => n + c.total, 0), sent, signedIn, 'topped');
   if (text === null) return null;
   return (
     <p data-gym-count className="text-[15px] leading-[1.4] tabular-nums">
@@ -240,11 +246,12 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, sent, signedIn = false, filtered = false, onClearFilter, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
+function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, progressClimbs = shownClimbs, sent, signedIn = false, filtered = false, onClearFilter, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
-  const counts = wallCounts(shownClimbs, sent);
+  const progress = wallCounts(progressClimbs, sent);
+  const counts = withProgress(wallCounts(shownClimbs, sent), progress);
   // The Crew Map's gym sheet reads the whole-gym sections; an older payload without `crewMap` keeps the walls view.
   if (view === 'crew' && crewMap) {
     return (
@@ -266,7 +273,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
           </OfflineSlot>
           {offline ? null : (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-              <GymCount counts={counts} sent={sent} signedIn={signedIn} filtered={filtered} onClearFilter={onClearFilter} />
+              <GymCount counts={counts} progress={progress} sent={sent} signedIn={signedIn} filtered={filtered} onClearFilter={onClearFilter} />
               <p data-crew-header className="text-[15px] leading-[1.4] font-semibold tabular-nums">{crewHeader(crewMap, viewer.sideId ?? null, sides)}</p>
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
                 <Parts parts={crewGymLine(crewMap.gym, who, now, timeZone)} />
@@ -326,7 +333,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
         {offline ? null : (
           (territory || !game) && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-              <GymCount counts={counts} sent={sent} signedIn={signedIn} filtered={filtered} onClearFilter={onClearFilter} />
+              <GymCount counts={counts} progress={progress} sent={sent} signedIn={signedIn} filtered={filtered} onClearFilter={onClearFilter} />
               {territory && (
                 <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
                   {game && firstDay ? `${firstDay.month} starts today, so every piece is open. Send any climb to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
@@ -458,13 +465,14 @@ function SectionStats({ stats, section, who, viewerSide, sides }: { stats: Retur
   );
 }
 
-function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = climbs, sent, signedIn = false, filtered = false, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
+function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = climbs, progressClimbs = shownClimbs, sent, signedIn = false, filtered = false, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
   const nameFor = useNameFor();
   const area = territory?.areas.find((a) => a.regionId === areaId);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  const counts = wallCounts(shownClimbs, sent);
+  const progress = wallCounts(progressClimbs, sent);
+  const counts = withProgress(wallCounts(shownClimbs, sent), progress);
   const members = emptiedLast(walls.filter((w) => w.regionId === areaId), (w) => counts.has(w.id), filtered);
   // The Crew Map's section view; an older payload without `crewMap` falls back to the area view.
   const section = view === 'crew' ? crewMap?.sections.find((x) => x.regionId === areaId) : undefined;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { holdName, type GymClimb } from '@vekt/shared';
-import { NO_FILTER, activeCount, filterClimbs, matches, orderRows, pruneFilter, readFilter, writeFilter, type ClimbFilter } from './climbFilter';
+import { NO_FILTER, activeCount, cleared, filterClimbs, keepListed, matches, orderRows, progressIds, pruneFilter, readFilter, shownIds, writeFilter, type ClimbFilter } from './climbFilter';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 1_800_000_000_000;
@@ -151,5 +151,49 @@ describe('pruneFilter', () => {
     const list = [climb('a', { holdColor: RED, holdColor2: BLUE, tags: ['slab'] })];
     const f = withF({ colors: [holdName(BLUE), 'Nope'], tags: ['slab', 'gone'], gradeMin: 2, newOnly: true });
     expect(pruneFilter(f, list)).toEqual(withF({ colors: [holdName(BLUE)], tags: ['slab'], gradeMin: 2, newOnly: true }));
+  });
+});
+
+describe('pruneFilter with features', () => {
+  it('ignores feature climbs: a colour or tag only a feature has is dropped', () => {
+    const list = [climb('a', { holdColor: RED }), climb('f', { isFeature: true, holdColor: BLUE, tags: ['slab'] })];
+    const f = withF({ colors: [holdName(BLUE), holdName(RED)], tags: ['slab'] });
+    expect(pruneFilter(f, list)).toEqual(withF({ colors: [holdName(RED)], tags: [] }));
+  });
+});
+
+describe('shownIds and progressIds', () => {
+  const list = [climb('a', { holdColor: BLUE }), climb('b', { holdColor: BLUE }), climb('c', { holdColor: BLUE }), climb('d', { holdColor: RED })];
+  const f = withF({ colors: [holdName(BLUE)], unsent: true });
+  const sent = new Set(['a', 'd']);
+  it('signed out, a previous sign-in\'s sends never narrow anything', () => {
+    expect([...shownIds(list, f, { signedIn: false, sent, now: NOW })!]).toEqual(['a', 'b', 'c']);
+  });
+  it('signed in, unsent drops the sent ones', () => {
+    expect([...shownIds(list, f, { signedIn: true, sent, now: NOW })!]).toEqual(['b', 'c']);
+  });
+  it('is undefined when nothing narrows (unsent alone, signed out)', () => {
+    expect(shownIds(list, withF({ unsent: true }), { signedIn: false, sent, now: NOW })).toBeUndefined();
+  });
+  it('progress ignores the Unsent choice but keeps the others', () => {
+    expect([...progressIds(list, f, { signedIn: true, sent, now: NOW })!]).toEqual(['a', 'b', 'c']);
+    expect(progressIds(list, withF({ unsent: true }), { signedIn: true, sent, now: NOW })).toBeUndefined();
+  });
+});
+
+describe('keepListed', () => {
+  const all = [climb('a'), climb('b'), climb('c')];
+  it('adds kept climbs the filter dropped, in the wall\'s order', () => {
+    expect(ids(keepListed([all[1]!], all, new Set(['a'])))).toEqual(['a', 'b']);
+  });
+  it('returns the shown list untouched when nothing is kept', () => {
+    const shown = [all[1]!];
+    expect(keepListed(shown, all, new Set())).toBe(shown);
+  });
+});
+
+describe('cleared', () => {
+  it('drops the narrowing choices and keeps the order', () => {
+    expect(cleared(withF({ colors: ['Blue'], unsent: true, order: 'grade' }))).toEqual(withF({ order: 'grade' }));
   });
 });
