@@ -16,6 +16,16 @@ export function leftClimbs(climbs: GymClimb[], sent: ReadonlySet<string> | undef
 }
 
 /**
+ * The chips the filter leaves. `null` when the filter emptied a wall that had chips: it draws nothing,
+ * not the cleared check, which is for a wall whose climbs are all sent.
+ */
+export function narrowLeft(list: LeftClimb[], shown: ReadonlySet<string> | undefined): LeftClimb[] | null {
+  if (!shown) return list;
+  const kept = list.filter((c) => shown.has(c.id));
+  return kept.length === 0 && list.length > 0 ? null : kept;
+}
+
+/**
  * Each climb's spot on its placed wall: the wall's pins pair with its climbs in spatial order (the server builds them
  * so), whatever order the sort leaves the chips in.
  */

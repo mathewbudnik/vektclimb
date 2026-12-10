@@ -40,7 +40,7 @@ import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
 import { ClimbsLeft, type LeftMark } from './ClimbsLeft';
-import { leftClimbs, pinsById } from './leftClimbs';
+import { leftClimbs, narrowLeft, pinsById } from './leftClimbs';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
 import { sectionShare } from './sectionStats';
 import type { Sides } from './territoryCopy';
@@ -90,6 +90,8 @@ type Props = {
   keyExtra?: ReactNode;
   /** Climbs the viewer has sent: they come off the Individual Map's "left to send" chips. */
   sentIds?: ReadonlySet<string>;
+  /** The climbs the climber's filter leaves; chips for the rest are not drawn. Every climb when absent. */
+  shown?: ReadonlySet<string>;
   /** The after-log moment is on screen: the chips stay off the map behind it. */
   chipsOff?: boolean;
 };
@@ -299,7 +301,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, chipsOff = false }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
@@ -738,16 +740,19 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
       const [x, y] = toScreen(committed, w.iso.labelAnchor);
       const mid: Pt = [x, y + (w.prism.height * committed.k) / 2];
       const pins = pinsById(wallClimbs, w.iso.pins);
-      const chips = climbs.flatMap((c) => {
+      // After the pins are paired with the whole wall, so a kept chip stays on its own climb's spot.
+      const kept = narrowLeft(climbs, shown);
+      if (!kept) return [];
+      const chips = kept.flatMap((c) => {
         const pin = pins.get(c.id);
         const at = pin ? toScreen(committed, pin) : null;
         return at && onScreen(at) ? [{ ...c, at }] : [];
       });
       // A cleared piece shows its check while its middle is on screen; a piece whose chips are all off screen shows nothing.
-      if (climbs.length === 0 ? !onScreen(mid) : chips.length === 0) return [];
+      if (kept.length === 0 ? !onScreen(mid) : chips.length === 0) return [];
       return [{ wallId: w.id, at: mid, climbs: chips }];
     });
-  }, [tv, view, committed, turning, allWalls, byWall, sentIds, size, chipsOpen, chipsOff]);
+  }, [tv, view, committed, turning, allWalls, byWall, sentIds, shown, size, chipsOpen, chipsOff]);
 
   // Section badges (the Crew Map only), after the wall tags: each sits on its own section's floor, clear of every
   // other section's walls, and gives way to a tag. The Individual Map and the TV have none.

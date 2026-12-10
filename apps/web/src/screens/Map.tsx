@@ -49,6 +49,9 @@ import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { useSent } from '../sent/useSent';
+import { activeCount, filterClimbs } from '../filters/climbFilter';
+import { FilterButton, FilterSheet } from '../filters/FilterSheet';
+import { effectiveFilter, useClimbFilter } from '../filters/useClimbFilter';
 
 export { GymNotFoundError, fetchGym };
 
@@ -309,6 +312,16 @@ export function MapScreen() {
   }, [selected]);
 
   const payload = gym.data;
+  // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
+  const [storedFilter, setFilter] = useClimbFilter(slug);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filter = useMemo(() => effectiveFilter(storedFilter, payload?.climbs ?? []), [storedFilter, payload]);
+  const filterOn = activeCount(filter, Boolean(me.data));
+  // Taken once per change of the filter or the climbs, not per climb.
+  const shown = useMemo(() => {
+    if (!payload || filterOn === 0) return undefined;
+    return new Set(filterClimbs(payload.climbs, filter, { sent: sent.data, now: Date.now() }).map((c) => c.id));
+  }, [payload, filter, filterOn, sent.data]);
   // One territory for the whole gym; older servers sent one per tier, and the first stands in.
   const territory = live.territory?.territory[0] ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
@@ -454,11 +467,15 @@ export function MapScreen() {
           crewMap={gameOn ? live.territory?.crewMap : undefined}
           hudBottom={hudAway ? 0 : hudBottom}
           sentIds={sent.data}
+          shown={shown}
           chipsOff={Boolean(tick || payoff)}
           keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
-            !wall && !zonesOpen && (!gameOn || live.territory || offline) ? (
-              <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />
+            !wall && !zonesOpen ? (
+              <>
+                <FilterButton count={filterOn} onClick={() => setFiltersOpen(true)} />
+                {(!gameOn || live.territory || offline) && <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />}
+              </>
             ) : undefined
           }
         />
@@ -554,6 +571,7 @@ export function MapScreen() {
         </AnimatePresence>
         {!gameOn && tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
         <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} capture={capture} />}</AnimatePresence>
+        {filtersOpen && <FilterSheet filter={filter} climbs={payload.climbs} signedIn={signedIn} sent={sent.data} onChange={setFilter} onClose={() => setFiltersOpen(false)} />}
         {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
