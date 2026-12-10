@@ -11,6 +11,9 @@ import { feedRespectCache, sessionRespectCache, socialLine, toggleRespect } from
 import { shareSession } from './share';
 import { ShareNote } from './ShareNote';
 
+// These tests cover the game-on wording; useGameOn is false until a gym loads.
+vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
+
 const NOW = Date.UTC(2026, 11, 4, 20);
 
 beforeEach(() => {
@@ -56,9 +59,6 @@ const session = (over: Partial<SessionCardData> = {}): SessionCardData => ({
   comments: 0,
   ...over,
 });
-
-// These tests cover the game-on wording; useGameOn is false until a gym loads.
-vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
 
 const response = (over: Partial<FeedResponse> = {}): FeedResponse => ({ cards: [], nextBefore: null, caughtUp: false, suggestions: null, ...over });
 

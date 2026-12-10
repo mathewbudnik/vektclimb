@@ -11,6 +11,9 @@ import { fetchSessionDetail, idFromParam, sessionDetailKey } from './useSessionD
 import { ApiError, ME_KEY } from '../session';
 import { BETA_STATUS_KEY } from '../beta/useBeta';
 
+// These tests cover the game-on wording; useGameOn is false until a gym loads.
+vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
+
 const ID = 'u-lena:sst:2026-12-01';
 // Tue 1 Dec 2026, 6:12 PM in Houston (UTC-6).
 const START = Date.UTC(2026, 11, 2, 0, 12);
@@ -63,9 +66,6 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
   comments: [comment(), comment({ id: 'c2', author: person({ userId: 'u-me', name: 'Boodnik' }), body: 'Taking Geo 20 back tomorrow.', own: true })],
   ...over,
 });
-
-// These tests cover the game-on wording; useGameOn is false until a gym loads.
-vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
 
 /** Signed in as Boodnik (u-me), so the safety menus know who "you" are. */
 const client = () => {
