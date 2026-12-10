@@ -27,6 +27,7 @@ const StackScreen = lazyRouteComponent(() => import('./screens/Stack'), 'StackSc
 const FeedScreen = lazyRouteComponent(() => import('./screens/Feed'), 'FeedScreen');
 const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
 const SessionScreen = lazyRouteComponent(() => import('./sessions/SessionPage'), 'SessionScreen');
+const ClimbScreen = lazyRouteComponent(() => import('./climb/ClimbScreen'), 'ClimbScreen');
 const InboxScreen = lazyRouteComponent(() => import('./screens/Inbox'), 'InboxScreen');
 const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'SettingsScreen');
 const ProjectsScreen = lazyRouteComponent(() => import('./projects/ProjectsScreen'), 'ProjectsScreen');
@@ -214,6 +215,8 @@ const routeTree = rootRoute.addChildren([
     validateSearch: (search: Record<string, unknown>): { comment?: true } =>
       search.comment === true || search.comment === 1 || search.comment === '1' || search.comment === 'true' ? { comment: true } : {},
   }),
+  // One climb's page, opened from the wall sheet's rows.
+  createRoute({ getParentRoute: () => rootRoute, path: '/climb/$id', component: ClimbScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
