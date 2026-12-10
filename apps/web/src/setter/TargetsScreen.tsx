@@ -10,7 +10,7 @@ import { gradeLabel as gradeLabelBy } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
 import { GymCurve } from './GymCurve';
 import { SpreadChart } from './SpreadChart';
-import { defaultWeeks, spreadOf, standingOf, targetsOf } from './targets';
+import { defaultWeeks, spreadOf, standingNow, targetsOf, type Standing } from './targets';
 
 const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] tabular-nums outline-none focus:border-fg';
 const step = 'grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[20px] font-semibold disabled:opacity-40';
@@ -18,8 +18,6 @@ const step = 'grid size-11 shrink-0 place-items-center rounded-full border borde
 const PREVIEW = 40;
 
 type Weights = Record<string, number>;
-/** The boulders up now per grade; null while today's read is loading, 'failed' when it didn't load, 'plastic' when the gym's climbs still come from Plastic. */
-type Standing = Record<string, number> | null | 'failed' | 'plastic';
 const weightsOf = (t: GradeTargets | null): Weights => ({ ...(t ?? {}) });
 const same = (a: GradeTargets | null, b: GradeTargets | null) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
 
@@ -248,7 +246,7 @@ function CurveNow({ standing, targets }: { standing: Standing; targets: GradeTar
       {standing === 'plastic' ? (
         <p className="text-[15px] text-fg-muted">This gym’s climbs still come from Plastic, so the climbs up now show here once it moves to VEKT.</p>
       ) : standing === 'failed' ? (
-        <p className="text-[15px] text-fg-muted">The climbs up now didn’t load. Reload and try again.</p>
+        <p className="text-[15px] text-fg-muted">Couldn’t load the climbs up now.</p>
       ) : standing ? (
         <GymCurve standing={standing} targets={targets} />
       ) : (
@@ -267,8 +265,7 @@ export function TargetsScreen() {
   const due = useSetterDue(slug);
   const day = useSetterDay(slug, due.data?.today ?? '', { poll: false });
   const ropes = useSetterRopes(slug);
-  const standing: Standing =
-    gym.data && !gym.data.runByVekt ? 'plastic' : due.isError || day.isError ? 'failed' : day.data && !ropes.isPending ? standingOf(day.data, (id) => kindOf(ropes.data, id)) : null;
+  const standing = standingNow({ runByVekt: gym.data?.runByVekt ?? true, failed: due.isError || day.isError, day: day.data, ropes });
   const title = 'Targets';
   if (gym.isPending || targets.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;

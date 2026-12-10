@@ -1,6 +1,6 @@
 // The numbers behind the targets: a stepper form's weights to a stored spread, which spread applies to a wall, and
 // what it expects of a plan.
-import { expected, type GradeTargets, type SetterDay, type WallKind } from '@vekt/shared';
+import { expected, type GradeTargets, type SetterDay, type SetterRopes, type WallKind } from '@vekt/shared';
 
 const hasWeight = (t: GradeTargets | null | undefined): t is GradeTargets => !!t && Object.values(t).some((w) => w > 0);
 
@@ -41,3 +41,22 @@ export function standingOf(day: Pick<SetterDay, 'walls'>, kindOf: (wallId: strin
 /** A form's weights from the climbs up now ("Use today’s spread"): each grade's count, capped at 99. */
 export const spreadOf = (standing: Record<string, number>): Record<string, number> =>
   Object.fromEntries(Object.entries(standing).map(([g, n]) => [g, Math.min(99, n)]));
+
+/** The boulders up now per grade; null while loading, 'failed' when a read failed, 'plastic' when the gym's climbs still come from Plastic. */
+export type Standing = Record<string, number> | null | 'failed' | 'plastic';
+
+/**
+ * Standing for the Targets screen. It waits for the ropes read as well as the day read: without it every wall would
+ * count as a boulder wall, so a ropes error fails the same as a day error.
+ */
+export function standingNow({ runByVekt, failed, day, ropes }: {
+  runByVekt: boolean;
+  failed: boolean;
+  day: Pick<SetterDay, 'walls'> | undefined;
+  ropes: { isPending: boolean; isError: boolean; data: SetterRopes | undefined };
+}): Standing {
+  if (!runByVekt) return 'plastic';
+  if (failed || ropes.isError) return 'failed';
+  if (!day || ropes.isPending) return null;
+  return standingOf(day, (id) => ropes.data?.walls.find((w) => w.id === id)?.kind ?? 'boulder');
+}

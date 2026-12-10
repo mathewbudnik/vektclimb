@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterDay } from '@vekt/shared';
-import { defaultWeeks, expectedOf, labelLift, spreadOf, standingOf, targetsFor, targetsOf } from './targets';
+import { defaultWeeks, expectedOf, labelLift, spreadOf, standingNow, standingOf, targetsFor, targetsOf } from './targets';
 
 describe('targetsOf', () => {
   it('keeps positive weights, clamped to 99', () => {
@@ -71,5 +71,24 @@ describe('standingOf', () => {
 describe('spreadOf', () => {
   it('uses the standing counts as weights, capped at 99', () => {
     expect(spreadOf({ '2': 5, '4': 140, '6': 99 })).toEqual({ '2': 5, '4': 99, '6': 99 });
+  });
+});
+
+describe('standingNow', () => {
+  const day = { walls: [{ id: 'a', live: [{ id: 'c', colorId: null, grade: 3 }] }, { id: 'rope', live: [{ id: 'r', colorId: null, grade: 6 }] }] } as unknown as Pick<SetterDay, 'walls'>;
+  const ropes = { walls: [{ id: 'rope', kind: 'rope' }] } as never;
+  const ok = { runByVekt: true, failed: false, day, ropes: { isPending: false, isError: false, data: ropes } };
+  it('counts boulder walls once the ropes read is in', () => {
+    expect(standingNow(ok)).toEqual({ '3': 1 });
+  });
+  it('waits while the ropes read is pending', () => {
+    expect(standingNow({ ...ok, ropes: { isPending: true, isError: false, data: undefined } })).toBeNull();
+  });
+  it('fails when the ropes read errors, so rope climbs never count as boulders', () => {
+    expect(standingNow({ ...ok, ropes: { isPending: false, isError: true, data: undefined } })).toBe('failed');
+  });
+  it('fails when the day read fails, and says plastic for a Plastic-run gym', () => {
+    expect(standingNow({ ...ok, failed: true })).toBe('failed');
+    expect(standingNow({ ...ok, runByVekt: false })).toBe('plastic');
   });
 });
