@@ -201,7 +201,7 @@ describe('rating panel on the page', () => {
     expect(render()).not.toContain('data-climb-rating');
   });
   it('keeps the page game-free', () => {
-    mockState = { kind: 'page', page: page({ rating: { ...rated, mine: { stars: 4, gradeVote: 1 }, stars: { votes: 5, average: 4 }, grade: { votes: 5, softer: 1, asSet: 1, harder: 3 } } }) };
+    mockState = { kind: 'page', page: page({ rating: { ...rated, mine: { stars: 4, gradeVote: 1 }, stars: { average: 4, othersNeeded: 0 }, grade: { othersNeeded: 0, softer: 1, asSet: 1, harder: 3 } } }) };
     expect(render()).not.toMatch(/\bXP\b|territory|scout|holder|\btier\b/i);
   });
 });

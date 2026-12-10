@@ -118,7 +118,7 @@ climbPageRoutes.get('/:id', async (c) => {
       db.prepare(`SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND ${REAL_SEND} LIMIT 1`).bind(viewer, id, now).first(),
       db.prepare('SELECT 1 AS x FROM projects WHERE user_id = ? AND climb_id = ?').bind(viewer, id).first(),
       sendersFor(db, viewer, row, now),
-      ratingFor(db, { climbId: id, viewerId: viewer, gradeHidden: hidden }),
+      ratingFor(db, { climbId: id, viewerId: viewer, gradeHidden: hidden || row.grade_numeric == null }),
     ]);
     youSent = mine != null;
     youProject = project != null;

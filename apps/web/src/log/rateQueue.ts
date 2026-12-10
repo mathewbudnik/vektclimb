@@ -10,18 +10,19 @@ const STORE = 'ratings';
 /** A rating nobody could deliver in this long is dropped. */
 export const RATE_MAX_AGE_MS = 14 * 86_400_000;
 
-type Pending = { userId: string; climbId: string; stars: RatingBody['stars']; gradeVote: RatingBody['gradeVote']; at: number };
+/** `body` holds only the parts the climber touched; a part left out is never sent. */
+type Pending = { userId: string; climbId: string; body: RatingBody; at: number };
 
 interface RateDB extends DBSchema {
   ratings: { key: [string, string]; value: Pending };
 }
 
 export type RateQueue = {
-  /** Saves `userId`'s rating for `climbId`, replacing any pending one of theirs. */
+  /** Saves `userId`'s rating for `climbId`, merged over any pending one of theirs (a later part replaces an earlier one). */
   put(userId: string, climbId: string, rating: RatingBody): Promise<void>;
   /**
    * PUTs every pending rating of `userId`. A 2xx, a 400, a 404 and a 403 that is not `no_send` clear it. A 409
-   * `grade_hidden` retries once without the grade vote, then clears. A network error, a 5xx and a 429 keep it for
+   * `grade_hidden` retries once without the grade vote (nothing left to send: clears). A network error, a 5xx and a 429 keep it for
    * the next flush, as does a 403 `no_send` while the send is still queued here; once the send is gone from the
    * device queue (it will never arrive), or the rating is older than 14 days, it is dropped.
    * A call made during a run triggers one more run after it (calls coalesce).
@@ -39,6 +40,9 @@ type Options = {
   now?: () => number;
 };
 
+/** The parts of a body that are present: a key left out must not overwrite a queued one. */
+const definedParts = ({ stars, gradeVote }: RatingBody): RatingBody => ({ ...(stars !== undefined && { stars }), ...(gradeVote !== undefined && { gradeVote }) });
+
 export function createRateQueue(name = 'vekt-ratings', { isQueued = async () => true, now = Date.now }: Options = {}): RateQueue {
   let db: Promise<IDBPDatabase<RateDB>> | null = null;
   const open = () =>
@@ -50,11 +54,11 @@ export function createRateQueue(name = 'vekt-ratings', { isQueued = async () => 
 
   const rowsOf = async (userId: string) => (await (await open()).getAll(STORE)).filter((row) => row.userId === userId);
 
-  async function drop({ userId, climbId, stars, gradeVote, at }: Pending) {
+  async function drop({ userId, climbId, body, at }: Pending) {
     // Only clear the row we looked at: a newer put for this climb stays for the next flush.
     const tx = (await open()).transaction(STORE, 'readwrite');
     const current = await tx.store.get([userId, climbId]);
-    if (current && current.at === at && current.stars === stars && current.gradeVote === gradeVote) await tx.store.delete([userId, climbId]);
+    if (current && current.at === at && JSON.stringify(current.body) === JSON.stringify(body)) await tx.store.delete([userId, climbId]);
     await tx.done;
   }
 
@@ -79,10 +83,10 @@ export function createRateQueue(name = 'vekt-ratings', { isQueued = async () => 
   async function sendOne(row: Pending) {
     if (now() - row.at > RATE_MAX_AGE_MS) return drop(row);
     try {
-      let res = await put(row.climbId, { stars: row.stars, gradeVote: row.gradeVote });
+      let res = await put(row.climbId, row.body);
       if (res.status === 409 && (await errorOf(res.clone())) === 'grade_hidden') {
-        if (row.stars === null) return drop(row); // nothing left to send
-        res = await put(row.climbId, { stars: row.stars, gradeVote: null });
+        if (row.body.stars === undefined) return drop(row); // nothing left to send
+        res = await put(row.climbId, { stars: row.body.stars });
       }
       if (res.status === 409 || (await isFinal(res, row.climbId))) await drop(row);
     } catch {
@@ -104,12 +108,15 @@ export function createRateQueue(name = 'vekt-ratings', { isQueued = async () => 
         inFlight = null;
       }));
   return {
-    async put(userId, climbId, { stars, gradeVote }) {
-      await (await open()).put(STORE, { userId, climbId, stars, gradeVote, at: now() });
+    async put(userId, climbId, rating) {
+      const tx = (await open()).transaction(STORE, 'readwrite');
+      const before = await tx.store.get([userId, climbId]);
+      await tx.store.put({ userId, climbId, body: { ...before?.body, ...definedParts(rating) }, at: now() });
+      await tx.done;
     },
     async pending(userId) {
       try {
-        return Object.fromEntries((await rowsOf(userId)).map((row) => [row.climbId, { stars: row.stars, gradeVote: row.gradeVote }]));
+        return Object.fromEntries((await rowsOf(userId)).map((row) => [row.climbId, row.body]));
       } catch {
         return {}; // no IndexedDB: nothing is ever queued
       }

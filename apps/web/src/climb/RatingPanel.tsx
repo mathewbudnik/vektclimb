@@ -1,7 +1,7 @@
 // Stars and an open grade vote on the climb page (K7). Shown to a climber with a live send of this climb. The crowd's
 // numbers come from the server only after the viewer has answered that part, and only from 3 votes. Game-free.
 import type { ClimbPage, ClimbRating, RatingBody } from '@vekt/shared';
-import { useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { nextBody, optimisticMine, spreadLine, spreadRows, starsLine, type GradeVote } from './rating';
 import { useRating } from './useRating';
 
@@ -24,6 +24,8 @@ export function Star({ on }: { on: boolean }) {
 }
 
 const note = 'text-[13px] text-fg-muted tabular-nums';
+/** The line under the stars keeps its height, so the buttons below don't jump when it fills. */
+const starsNote = `${note} min-h-5`;
 
 /** The panel's markup; taps go through `onStars` / `onGrade`. `r.mine` is what shows as pressed. */
 export function RatingView({
@@ -44,10 +46,11 @@ export function RatingView({
   const starsText = starsLine(r.stars);
   const rows = spreadRows(r.grade);
   const gradeText = spreadLine(r.grade);
+  const headingId = useId();
   return (
-    <section data-climb-rating aria-label="Rate this climb" className="flex flex-col gap-5 px-4 pt-5">
+    <section data-climb-rating aria-labelledby={headingId} className="flex flex-col gap-5 px-4 pt-5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-[15px] font-semibold">Rate this climb</h2>
+        <h2 id={headingId} className="text-[15px] font-semibold">Rate this climb</h2>
         <div role="group" aria-label="Stars" className="flex">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
@@ -63,7 +66,7 @@ export function RatingView({
             </button>
           ))}
         </div>
-        {starsText && <p data-rating-stars-line className={note}>{starsText}</p>}
+        <p data-rating-stars-line className={starsNote}>{starsText}</p>
       </div>
       {r.canVoteGrade && (
         <div className="flex flex-col gap-2">
@@ -109,15 +112,13 @@ export function RatingView({
 export function RatingPanel({ p }: { p: ClimbPage }) {
   const { save, error } = useRating(p.id);
   const [pending, setPending] = useState<ClimbRating['mine'] | undefined>(undefined);
-  const latest = useRef(0);
   const r = p.rating;
   if (!r || !r.canRate) return null;
   const shown: ClimbRating = pending === undefined ? r : { ...r, mine: pending };
   const send = (body: RatingBody) => {
-    const id = ++latest.current;
-    setPending(optimisticMine(body)); // pressed at once; the server's answer replaces it, a failure rolls it back
-    void save(body).then(() => {
-      if (id === latest.current) setPending(undefined);
+    setPending(optimisticMine(shown.mine, body)); // pressed at once; the server's answer replaces it, a failure rolls it back
+    void save(body).then((done) => {
+      if (done !== null) setPending(undefined); // null: a newer tap took over and settles it
     });
   };
   return (

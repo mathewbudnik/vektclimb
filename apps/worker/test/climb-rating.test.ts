@@ -67,6 +67,49 @@ describe('PUT /api/climbs/:id/rating', () => {
     expect(rows()).toEqual([]);
   });
 
+  it('a key left out keeps the stored value, an explicit null clears just that part', async () => {
+    const me = await player('Mat');
+    send(me.id);
+    f.db.exec(`insert into climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at) values ('${me.id}', 'c1', null, 1, ${NOW - 5000}, ${NOW - 5000})`);
+    expect((await put('c1', { stars: 4 }, me.cookie)).status).toBe(200); // after a scout copy or a page vote: the grade vote stays
+    expect(rows(me.id)[0]).toMatchObject({ stars: 4, grade_vote: 1 });
+    expect((await put('c1', { gradeVote: -1 }, me.cookie)).status).toBe(200);
+    expect(rows(me.id)[0]).toMatchObject({ stars: 4, grade_vote: -1 });
+    expect((await put('c1', { gradeVote: null }, me.cookie)).status).toBe(200);
+    expect(rows(me.id)[0]).toMatchObject({ stars: 4, grade_vote: null });
+    expect((await put('c1', { stars: null }, me.cookie)).status).toBe(200);
+    expect(rows()).toEqual([]); // both ended null: the row is gone
+  });
+
+  it('a partial body on a new climb writes just that part', async () => {
+    const me = await player('Mat');
+    send(me.id);
+    expect((await put('c1', { gradeVote: 0 }, me.cookie)).status).toBe(200);
+    expect(rows(me.id)[0]).toMatchObject({ stars: null, grade_vote: 0 });
+  });
+
+  it('a stored grade vote on a climb whose grade is now hidden does not block a stars-only save', async () => {
+    const me = await player('Mat');
+    send(me.id);
+    f.db.exec(`insert into climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at) values ('${me.id}', 'c1', null, 1, ${NOW - 5000}, ${NOW - 5000})`);
+    f.db.exec(`insert into setter_gyms (gym_id, hide_grades_days, hide_grades_days_rope) values ('sst', 30, 30)`);
+    expect((await put('c1', { stars: 3 }, me.cookie)).status).toBe(200);
+    expect(rows(me.id)[0]).toMatchObject({ stars: 3, grade_vote: 1 });
+    expect((await put('c1', { gradeVote: 0 }, me.cookie)).status).toBe(409);
+  });
+
+  it('an ungraded climb refuses a grade vote and does not offer one', async () => {
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, is_feature) values ('u1', 's1', 30, 0, 0, 'V?', null, '#000', 0)`);
+    const me = await player('Mat');
+    send(me.id, 'u1');
+    const bad = await put('u1', { gradeVote: 1 }, me.cookie);
+    expect(bad.status).toBe(409);
+    expect(await bad.json()).toEqual({ error: 'grade_hidden' });
+    const ok = await put('u1', { stars: 4 }, me.cookie);
+    expect(ClimbRatingSchema.parse(await ok.json())).toMatchObject({ canVoteGrade: false });
+    expect((await rating('u1', me.cookie))?.canVoteGrade).toBe(false);
+  });
+
   it('refuses the signed out, a climber with no send, a deleted send, an unknown climb', async () => {
     const me = await player('Mat');
     expect((await put('c1', { stars: 3, gradeVote: null })).status).toBe(401);
@@ -82,7 +125,7 @@ describe('PUT /api/climbs/:id/rating', () => {
   it('refuses a body out of range', async () => {
     const me = await player('Mat');
     send(me.id);
-    for (const body of [{ stars: 6, gradeVote: null }, { stars: 0, gradeVote: null }, { stars: null, gradeVote: 2 }, { stars: 'a', gradeVote: null }, { stars: 3 }, null]) {
+    for (const body of [{ stars: 6, gradeVote: null }, { stars: 0, gradeVote: null }, { stars: null, gradeVote: 2 }, { stars: 'a', gradeVote: null }, null, {}]) {
       expect((await put('c1', body, me.cookie)).status).toBe(400);
     }
   });
@@ -147,19 +190,39 @@ describe('the rating block on the climb page', () => {
     expect(await rating('c1', me.cookie)).toEqual({ canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null });
   });
 
-  it('shows numbers at 3 votes and only counts below that', async () => {
+  it('shows numbers only once 3 OTHER climbers have voted that part, and never an exact count below that', async () => {
     const me = await player('Mat');
     send(me.id);
     voter('p1', 5, 1);
     await put('c1', { stars: 4, gradeVote: 0 }, me.cookie);
-    const two = await rating('c1', me.cookie);
-    expect(two?.stars).toEqual({ votes: 2, average: null });
-    expect(two?.grade).toEqual({ votes: 2, softer: null, asSet: null, harder: null });
+    const one = await rating('c1', me.cookie);
+    expect(one?.stars).toEqual({ average: null, othersNeeded: 2 });
+    expect(one?.grade).toEqual({ softer: null, asSet: null, harder: null, othersNeeded: 2 });
     voter('p2', 2, -1);
+    voter('p3', 3, 0);
     const three = await rating('c1', me.cookie);
-    expect(three?.stars).toEqual({ votes: 3, average: 3.7 });
-    expect(three?.grade).toEqual({ votes: 3, softer: 1, asSet: 1, harder: 1 });
+    expect(three?.stars).toEqual({ average: 3.5, othersNeeded: 0 });
+    expect(three?.grade).toEqual({ softer: 1, asSet: 2, harder: 1, othersNeeded: 0 });
     expect(three?.mine).toEqual({ stars: 4, gradeVote: 0 });
+  });
+
+  it('the raw text below the threshold carries no vote count', async () => {
+    const me = await player('Mat');
+    send(me.id);
+    voter('p1', 5, 1);
+    await put('c1', { stars: 4, gradeVote: 0 }, me.cookie);
+    const text = await getText('c1', me.cookie);
+    expect(text).not.toContain('"votes"');
+    expect(text).not.toContain('average":4');
+  });
+
+  it('the viewer does not count toward their own 3', async () => {
+    const me = await player('Mat');
+    send(me.id);
+    voter('p1', 5, 1);
+    voter('p2', 4, 0);
+    await put('c1', { stars: 3, gradeVote: 0 }, me.cookie);
+    expect((await rating('c1', me.cookie))?.stars).toEqual({ average: null, othersNeeded: 1 });
   });
 
   it('a viewer who rated stars but skipped the grade sees stars and not the spread; clearing the vote hides it again', async () => {
@@ -167,14 +230,25 @@ describe('the rating block on the climb page', () => {
     send(me.id);
     voter('p1', 5, 1);
     voter('p2', 4, 0);
+    voter('p3', 3, 1);
     await put('c1', { stars: 3, gradeVote: null }, me.cookie);
     const starsOnly = await rating('c1', me.cookie);
-    expect(starsOnly?.stars).toEqual({ votes: 3, average: 4 });
+    expect(starsOnly?.stars).toEqual({ average: 3.8, othersNeeded: 0 });
     expect(starsOnly?.grade).toBeNull();
-    await put('c1', { stars: 3, gradeVote: 1 }, me.cookie);
-    expect((await rating('c1', me.cookie))?.grade).toEqual({ votes: 3, softer: 0, asSet: 1, harder: 2 });
-    await put('c1', { stars: 3, gradeVote: null }, me.cookie);
+    await put('c1', { gradeVote: 1 }, me.cookie);
+    expect((await rating('c1', me.cookie))?.grade).toEqual({ softer: 0, asSet: 1, harder: 3, othersNeeded: 0 });
+    await put('c1', { gradeVote: null }, me.cookie);
     expect((await rating('c1', me.cookie))?.grade).toBeNull();
+  });
+
+  it('the PUT answer follows the same threshold', async () => {
+    const me = await player('Mat');
+    send(me.id);
+    voter('p1', 5, 1);
+    const res = await put('c1', { stars: 4, gradeVote: 0 }, me.cookie);
+    const text = await res.text();
+    expect(text).not.toContain('"votes"');
+    expect(ClimbRatingSchema.parse(JSON.parse(text)).stars).toEqual({ average: null, othersNeeded: 2 });
   });
 
   it('leaves out a voided send, a deleted player and a character; logging again counts again', async () => {
@@ -187,9 +261,9 @@ describe('the rating block on the climb page', () => {
     f.db.exec(`update players set deleted_at = ${NOW} where id = 'p2'`);
     f.db.exec(`update players set is_character = 1 where id = 'p3'`);
     voidSend(gone, 'p1');
-    expect((await rating('c1', me.cookie))?.stars).toEqual({ votes: 1, average: null });
+    expect((await rating('c1', me.cookie))?.stars).toEqual({ average: null, othersNeeded: 3 });
     send('p1');
-    expect((await rating('c1', me.cookie))?.stars).toEqual({ votes: 2, average: null });
+    expect((await rating('c1', me.cookie))?.stars).toEqual({ average: null, othersNeeded: 2 });
   });
 
   it('a viewer whose own send was deleted can not rate and has no row shown', async () => {
@@ -209,10 +283,11 @@ describe('the rating block on the climb page', () => {
     send(me.id);
     voter('p1', 5, 1);
     voter('p2', 5, 1);
+    voter('p3', 5, 1);
     await put('c1', { stars: 5, gradeVote: 0 }, me.cookie);
     f.db.exec(`insert into setter_gyms (gym_id, hide_grades_days, hide_grades_days_rope) values ('sst', 30, 30)`);
     const r = await rating('c1', me.cookie);
     expect(r).toMatchObject({ canVoteGrade: false, grade: null });
-    expect(r?.stars).toEqual({ votes: 3, average: 5 });
+    expect(r?.stars).toEqual({ average: 5, othersNeeded: 0 });
   });
 });

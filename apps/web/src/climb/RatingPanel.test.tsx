@@ -5,6 +5,7 @@ import type { ClimbPage, ClimbRating } from '@vekt/shared';
 
 const { RatingPanel, RatingView } = await import('./RatingPanel');
 const { withRating, putRating, SAVE_FAILED } = await import('./useRating');
+const { SHOWS_ONCE } = await import('./rating');
 const { climbPageKey } = await import('./useClimbPage');
 
 const rating = (over: Partial<ClimbRating> = {}): ClimbRating => ({
@@ -51,19 +52,28 @@ describe('RatingView', () => {
     const html = view(
       rating({
         mine: { stars: 4, gradeVote: 1 },
-        stars: { votes: 7, average: 4.2 },
-        grade: { votes: 7, softer: 1, asSet: 4, harder: 2 },
+        stars: { average: 4.2, othersNeeded: 0 },
+        grade: { othersNeeded: 0, softer: 1, asSet: 4, harder: 2 },
       }),
     );
-    expect(html).toContain('Average 4.2 from 7 climbers');
+    expect(html).toContain('Average 4.2');
     expect(html).toContain('Climbers&#x27; votes');
     expect(html).toContain('width:100%');
     expect(html).toContain('width:50%');
   });
-  it('says how many are in below 3', () => {
-    const html = view(rating({ mine: { stars: 4, gradeVote: 0 }, stars: { votes: 2, average: null }, grade: { votes: 2, softer: null, asSet: null, harder: null } }));
-    expect(html.match(/2 of 3 votes in/g)).toHaveLength(2);
+  it('says when the numbers show below 3 others, with no count', () => {
+    const html = view(rating({ mine: { stars: 4, gradeVote: 0 }, stars: { average: null, othersNeeded: 2 }, grade: { othersNeeded: 2, softer: null, asSet: null, harder: null } }));
+    expect(html.match(new RegExp(SHOWS_ONCE, 'g'))).toHaveLength(2);
+    expect(html).not.toContain('votes in');
     expect(html).not.toContain('Average');
+  });
+  it('reserves the count line height before and after a vote, and names the section by its one heading', () => {
+    for (const html of [view(rating()), view(rating({ mine: { stars: 4, gradeVote: null }, stars: { average: null, othersNeeded: 3 } }))]) {
+      expect(html).toMatch(/data-rating-stars-line[^>]*class="[^"]*min-h-5/);
+      expect(html).not.toContain('aria-label="Rate this climb"');
+      expect(html.match(/Rate this climb/g)).toHaveLength(1);
+      expect(html).toMatch(/aria-labelledby="([^"]+)"[\s\S]*id="\1"/);
+    }
   });
   it('hides the grade question when the grade is hidden', () => {
     const html = view(rating({ canVoteGrade: false }));
@@ -81,7 +91,7 @@ describe('RatingView', () => {
   });
   it('shows a save error as an alert', () => expect(view(rating(), SAVE_FAILED)).toContain('role="alert"'));
   it('uses no game words', () => {
-    const html = view(rating({ mine: { stars: 5, gradeVote: 1 }, stars: { votes: 5, average: 4 }, grade: { votes: 5, softer: 1, asSet: 1, harder: 3 } }));
+    const html = view(rating({ mine: { stars: 5, gradeVote: 1 }, stars: { average: 4, othersNeeded: 0 }, grade: { othersNeeded: 0, softer: 1, asSet: 1, harder: 3 } }));
     expect(html).not.toMatch(/XP|territory|scout|holder|tier|due/i);
   });
 });
@@ -97,10 +107,10 @@ describe('cache update and request', () => {
   it('PUTs the body and parses the answer; a refusal throws', async () => {
     const f = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => rating({ mine: { stars: 2, gradeVote: null } }) });
     vi.stubGlobal('fetch', f);
-    const out = await putRating('c1', { stars: 2, gradeVote: null });
+    const out = await putRating('c1', { stars: 2 });
     expect(out.mine?.stars).toBe(2);
     expect(f.mock.calls[0]?.[0]).toBe('/api/climbs/c1/rating');
-    expect(f.mock.calls[0]?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ stars: 2, gradeVote: null }) });
+    expect(f.mock.calls[0]?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ stars: 2 }) });
     f.mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ error: 'no_send' }) });
     await expect(putRating('c1', { stars: 2, gradeVote: null })).rejects.toThrow('no_send');
     vi.unstubAllGlobals();

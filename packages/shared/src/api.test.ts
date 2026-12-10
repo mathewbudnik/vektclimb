@@ -186,21 +186,25 @@ describe('EditAscentSchema', () => {
 });
 
 describe('ratings schemas', () => {
-  it('RatingBodySchema takes 1 to 5 stars or null, and -1, 0, 1 or null', () => {
+  it('RatingBodySchema takes 1 to 5 stars or null, and -1, 0, 1 or null; a part may be left out but not both', () => {
     expect(RatingBodySchema.parse({ stars: 5, gradeVote: -1 })).toEqual({ stars: 5, gradeVote: -1 });
     expect(RatingBodySchema.parse({ stars: null, gradeVote: null })).toEqual({ stars: null, gradeVote: null });
-    for (const bad of [{ stars: 0, gradeVote: null }, { stars: 6, gradeVote: null }, { stars: 2.5, gradeVote: null }, { stars: null, gradeVote: 2 }, { stars: '3', gradeVote: null }, { stars: 3 }, { gradeVote: 0 }]) {
+    expect(RatingBodySchema.parse({ stars: 3 })).toEqual({ stars: 3 });
+    expect(RatingBodySchema.parse({ gradeVote: 0 })).toEqual({ gradeVote: 0 });
+    expect(RatingBodySchema.parse({ gradeVote: null })).toEqual({ gradeVote: null });
+    for (const bad of [{}, { stars: 0 }, { stars: 6 }, { stars: 2.5 }, { gradeVote: 2 }, { stars: '3' }, { stars: undefined }]) {
       expect(RatingBodySchema.safeParse(bad).success).toBe(false);
     }
   });
 
-  it('ClimbRatingSchema carries the crowd only as nullable parts', () => {
+  it('ClimbRatingSchema carries the crowd only as nullable parts, with how many others are still needed and never a vote count', () => {
     expect(RATING_MIN_VOTES).toBe(3);
     const base = { canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null };
     expect(ClimbRatingSchema.parse(base)).toEqual(base);
-    const full = { ...base, mine: { stars: 4, gradeVote: null }, stars: { votes: 3, average: 4.3 }, grade: { votes: 2, softer: null, asSet: null, harder: null } };
+    const full = { ...base, mine: { stars: 4, gradeVote: null }, stars: { average: 4.3, othersNeeded: 0 }, grade: { softer: null, asSet: null, harder: null, othersNeeded: 2 } };
     expect(ClimbRatingSchema.parse(full)).toEqual(full);
     expect(ClimbRatingSchema.safeParse({ ...base, canRate: undefined }).success).toBe(false);
-    expect(ClimbRatingSchema.safeParse({ ...base, stars: { votes: 3 } }).success).toBe(false);
+    expect(ClimbRatingSchema.safeParse({ ...base, stars: { average: 3 } }).success).toBe(false);
+    expect(ClimbRatingSchema.parse({ ...base, stars: { average: null, othersNeeded: 1, votes: 2 } }).stars).toEqual({ average: null, othersNeeded: 1 });
   });
 });

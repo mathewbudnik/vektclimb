@@ -858,29 +858,35 @@ export type AdminReports = z.infer<typeof AdminReportsSchema>;
 /** K7: fewest climbers before the crowd's average or grade spread shows. Counted per part. */
 export const RATING_MIN_VOTES = 3;
 
-/** PUT /api/climbs/:id/rating: the climber's own stars and grade feel. Both null clears the row. */
-export const RatingBodySchema = z.object({
-  stars: z.number().int().min(1).max(5).nullable(),
-  /** -1 softer, 0 as set, 1 harder than the grade shown. */
-  gradeVote: z.union([z.literal(-1), z.literal(0), z.literal(1), z.null()]),
-});
+/**
+ * PUT /api/climbs/:id/rating: a partial update of the climber's own stars and grade feel. A key left out keeps the
+ * stored value; an explicit null clears that part; the row goes when both end up null. At least one key is needed.
+ */
+export const RatingBodySchema = z
+  .object({
+    stars: z.number().int().min(1).max(5).nullable().optional(),
+    /** -1 softer, 0 as set, 1 harder than the grade shown. */
+    gradeVote: z.union([z.literal(-1), z.literal(0), z.literal(1), z.null()]).optional(),
+  })
+  .refine((b) => b.stars !== undefined || b.gradeVote !== undefined, { message: 'nothing to change' });
 export type RatingBody = z.infer<typeof RatingBodySchema>;
 
 /**
  * What the climb page shows of ratings. The crowd's numbers are here only for a part the viewer has voted on, and
- * only from RATING_MIN_VOTES votes (`average` and the three counts are null below that, `votes` still says how many).
+ * only once RATING_MIN_VOTES OTHER climbers have voted that part. Below that there are no numbers and no vote count,
+ * only `othersNeeded` (how many more others it takes).
  */
 export const ClimbRatingSchema = z.object({
   /** A live (undeleted) send exists. */
   canRate: z.boolean(),
-  /** False when the gym hides this set's grade. */
+  /** False when the gym hides this set's grade, or the climb has no grade. */
   canVoteGrade: z.boolean(),
   mine: z.object({ stars: z.number().int().nullable(), gradeVote: z.number().int().nullable() }).nullable(),
   /** Null until the viewer has rated stars. */
-  stars: z.object({ votes: z.number().int(), average: z.number().nullable() }).nullable(),
+  stars: z.object({ average: z.number().nullable(), othersNeeded: z.number().int() }).nullable(),
   /** Null until the viewer has voted the grade. */
   grade: z
-    .object({ votes: z.number().int(), softer: z.number().int().nullable(), asSet: z.number().int().nullable(), harder: z.number().int().nullable() })
+    .object({ softer: z.number().int().nullable(), asSet: z.number().int().nullable(), harder: z.number().int().nullable(), othersNeeded: z.number().int() })
     .nullable(),
 });
 export type ClimbRating = z.infer<typeof ClimbRatingSchema>;

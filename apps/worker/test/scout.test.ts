@@ -171,6 +171,25 @@ describe('a scout vote and the open grade vote (K7)', () => {
   });
 });
 
+describe('the scout copy leaves closed grades alone (K7)', () => {
+  const gradeVote = (userId: string, climb: string) =>
+    (db.prepare('select grade_vote g from climb_ratings where user_id = ? and climb_id = ?').get(userId, climb) as { g: number | null } | undefined)?.g;
+
+  it('copies nothing on an ungraded climb', async () => {
+    const p = await scoutable('Lia', 'v3b');
+    db.exec("update climbs set grade_numeric = null, grade_label = 'V?' where id = 'v3b'"); // the grade went away after the send
+    expect((await scout(p.cookie, 'v3b', vote(1))).status).toBe(200);
+    expect(gradeVote(p.id, 'v3b')).toBeUndefined();
+  });
+
+  it('copies nothing while the gym hides this set\'s grade', async () => {
+    db.exec(`insert into setter_gyms (gym_id, hide_grades_days, hide_grades_days_rope) values ('sst', 30, 30)`);
+    const p = await scoutable('Mo');
+    expect((await scout(p.cookie, CLIMB, vote(1))).status).toBe(200);
+    expect(gradeVote(p.id, CLIMB)).toBeUndefined();
+  });
+});
+
 describe('POST /api/climbs/:id/scout: who can scout', () => {
   it('is 401 signed out, 400 on a bad vote, 404 on an unknown climb', async () => {
     expect((await scout(undefined, CLIMB, vote(0))).status).toBe(401);

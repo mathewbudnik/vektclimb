@@ -11,7 +11,7 @@ import type { TickRun } from './TickMoment';
 export type RateTarget = {
   climbId: string;
   grade: string;
-  /** `stars` when the scout step has just asked the grade of this climb (the server copies that answer), else both. */
+  /** `stars` when the scout step has just asked the grade of this climb (the server copies that answer), or the grade is unknown ("V?", "5.?": hidden or ungraded); else both. */
   kind: 'both' | 'stars';
 };
 
@@ -29,12 +29,21 @@ export function rateTarget(run: TickRun): RateTarget | null {
   }
   if (!pick) return null;
   const asked = accepted ? scoutTarget(accepted, sends) : null;
-  return { climbId: pick.climbId, grade: pick.grade, kind: asked?.climbId === pick.climbId ? 'stars' : 'both' };
+  return { climbId: pick.climbId, grade: pick.grade, kind: asked?.climbId === pick.climbId || pick.grade.includes('?') ? 'stars' : 'both' };
 }
 
 const BUTTON = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
-type Saved = RatingBody;
+type Saved = { stars: RatingBody['stars']; gradeVote: RatingBody['gradeVote'] };
+
+/** The body to send: only the parts the climber touched. Null when nothing was touched. */
+export function ratingBodyOf(touched: RatingBody, _saved: Saved | undefined): RatingBody | null {
+  const body: RatingBody = {
+    ...(touched.stars !== undefined && { stars: touched.stars }),
+    ...(touched.gradeVote !== undefined && { gradeVote: touched.gradeVote }),
+  };
+  return Object.keys(body).length === 0 ? null : body;
+}
 
 /** Writes the rating to the offline queue, then asks it to flush. False when the queue write failed (nothing was kept). */
 export async function saveRating(userId: string, climbId: string, rating: RatingBody, queue: Pick<typeof rateQueue, 'put' | 'flush'> = rateQueue): Promise<boolean> {
@@ -63,17 +72,18 @@ export function RateForm({
   onSave: (rating: RatingBody) => void;
   onCancel: () => void;
 }) {
-  const [stars, setStars] = useState<RatingBody['stars']>(initial?.stars ?? null);
-  const [vote, setVote] = useState<RatingBody['gradeVote']>(initial?.gradeVote ?? null);
-  const hadAnswer = initial !== undefined && (initial.stars !== null || initial.gradeVote !== null);
-  const canSave = stars !== null || vote !== null || hadAnswer; // an empty answer over a saved one clears it
+  const [stars, setStars] = useState<NonNullable<RatingBody['stars']> | null>(initial?.stars ?? null);
+  const [vote, setVote] = useState<NonNullable<RatingBody['gradeVote']> | null>(initial?.gradeVote ?? null);
+  const [touched, setTouched] = useState<RatingBody>({});
+  const canSave = ratingBodyOf(touched, initial) !== null; // untouched parts are never sent
   return (
     <form
       data-rate-form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSave) onSave({ stars, gradeVote: kind === 'stars' ? null : vote });
+        const body = ratingBodyOf(touched, initial);
+        if (body) onSave(body);
       }}
     >
       <div className="flex flex-col gap-1">
@@ -86,7 +96,11 @@ export function RateForm({
               data-star={n}
               aria-pressed={stars === n}
               aria-label={`${n} ${n === 1 ? 'star' : 'stars'}`}
-              onClick={() => setStars(stars === n ? null : (n as RatingBody['stars']))}
+              onClick={() => {
+                const next = stars === n ? null : n;
+                setStars(next);
+                setTouched((t) => ({ ...t, stars: next }));
+              }}
               className="vekt-press grid min-h-11 w-11 place-items-center"
             >
               <Star on={stars !== null && n <= stars} />
@@ -106,7 +120,11 @@ export function RateForm({
                 type="button"
                 data-grade-vote={o.vote}
                 aria-pressed={vote === o.vote}
-                onClick={() => setVote(vote === o.vote ? null : o.vote)}
+                onClick={() => {
+                  const next = vote === o.vote ? null : o.vote;
+                  setVote(next);
+                  setTouched((t) => ({ ...t, gradeVote: next }));
+                }}
                 className={`vekt-press min-h-11 rounded-full border px-3 text-[15px] font-semibold ${vote === o.vote ? 'border-fg bg-fg text-bg' : 'border-hair text-fg'}`}
               >
                 {o.label}
@@ -141,7 +159,8 @@ export function RateStep({ run, userId }: { run: TickRun; userId: string }) {
   if (!target) return null;
   const save = async (rating: RatingBody) => {
     if (await saveRating(userId, target.climbId, rating)) {
-      setSaved(rating.stars === null && rating.gradeVote === null ? undefined : rating);
+      const merged = { stars: saved?.stars ?? null, gradeVote: saved?.gradeVote ?? null, ...rating };
+      setSaved(merged.stars === null && merged.gradeVote === null ? undefined : merged);
       setFailed(false);
       setOpen(false);
     } else {

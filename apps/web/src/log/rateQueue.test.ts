@@ -78,14 +78,14 @@ describe('rate queue', () => {
     await q.put(A, 'c1', rating);
     await q.flush(A);
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(fetch.mock.calls[1]![1].body as string)).toEqual({ stars: 4, gradeVote: null });
+    expect(JSON.parse(fetch.mock.calls[1]![1].body as string)).toEqual({ stars: 4 });
     expect(await q.pending(A)).toEqual({});
   });
 
   it('on 409 grade_hidden with no stars, clears without a retry', async () => {
     const q = fresh();
     const fetch = stub(async () => answer(409, { error: 'grade_hidden' }));
-    await q.put(A, 'c1', { stars: null, gradeVote: 0 });
+    await q.put(A, 'c1', { gradeVote: 0 });
     await q.flush(A);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(await q.pending(A)).toEqual({});
@@ -103,27 +103,31 @@ describe('rate queue', () => {
     expect(await q.pending(B)).toEqual({});
   });
 
-  it('a newer put for the same climb replaces the older one', async () => {
+  it('merges queued partials per climb, later winning per part, and flushes the merged partial', async () => {
     const q = fresh();
     const fetch = stub(async () => answer(200));
-    await q.put(A, 'c1', { stars: 1, gradeVote: null });
-    await q.put(A, 'c1', { stars: 5, gradeVote: -1 });
+    await q.put(A, 'c1', { stars: 1 });
+    await q.put(A, 'c1', { gradeVote: -1 });
+    expect(await q.pending(A)).toEqual({ c1: { stars: 1, gradeVote: -1 } });
+    await q.put(A, 'c1', { stars: 5 });
+    await q.put(A, 'c2', { gradeVote: null });
     await q.flush(A);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(JSON.parse(fetch.mock.calls[0]![1].body as string)).toEqual({ stars: 5, gradeVote: -1 });
+    expect(JSON.parse(fetch.mock.calls[1]![1].body as string)).toEqual({ gradeVote: null }); // an untouched part is never sent
   });
 
   it('a put made while an older one is in flight survives that flush', async () => {
     const q = fresh();
     let release: () => void = () => {};
     const fetch = stub(() => new Promise<Response>((resolve) => (release = () => resolve(answer(200)))));
-    await q.put(A, 'c1', { stars: 1, gradeVote: null });
+    await q.put(A, 'c1', { stars: 1 });
     const flushing = q.flush(A);
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-    await q.put(A, 'c1', { stars: 5, gradeVote: null });
+    await q.put(A, 'c1', { stars: 5 });
     release();
     await flushing;
-    expect(await q.pending(A)).toEqual({ c1: { stars: 5, gradeVote: null } });
+    expect(await q.pending(A)).toEqual({ c1: { stars: 5 } });
   });
 
   it('drops a rating older than 14 days without sending it, and keeps one just under', async () => {

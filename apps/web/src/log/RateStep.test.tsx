@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { RateForm, RateStep, rateTarget, saveRating } from './RateStep';
+import { RateForm, RateStep, rateTarget, ratingBodyOf, saveRating } from './RateStep';
 import type { TickRun } from './TickMoment';
 
 const scoutable = (clientId: string, canScout = false) => ({ clientId, climbId: `climb-${clientId}`, grade: 'V3', holdName: 'Blue', canScout });
@@ -49,6 +49,21 @@ describe('the rate step after logging', () => {
     expect(html).not.toMatch(/\bdue\b/i);
   });
 
+  it('hides the grade pills on an ungraded or hidden-grade climb (V? / 5.?)', () => {
+    for (const grade of ['V?', '5.?']) {
+      const run = synced(['s1'], { ...base, scoutables: [{ ...scoutable('s1'), grade }, scoutable('s2')] } as TickRun);
+      expect(rateTarget(run)).toMatchObject({ grade, kind: 'stars' });
+    }
+    expect(rateTarget(synced(['s1']))?.kind).toBe('both');
+  });
+
+  it('sends only the parts the climber touched', () => {
+    expect(ratingBodyOf({ stars: 4 }, undefined)).toEqual({ stars: 4 });
+    expect(ratingBodyOf({ gradeVote: 0 }, { stars: 2, gradeVote: null })).toEqual({ gradeVote: 0 });
+    expect(ratingBodyOf({}, { stars: 2, gradeVote: null })).toBeNull();
+    expect(ratingBodyOf({ stars: null }, { stars: 2, gradeVote: 1 })).toEqual({ stars: null });
+  });
+
   it('the stars-only form has no grade pills', () => {
     const html = renderToStaticMarkup(<RateForm kind="stars" setGrade="V3" onSave={() => {}} onCancel={() => {}} />);
     expect(html).toContain('data-star');
@@ -69,11 +84,11 @@ describe('the rate step after logging', () => {
 
   it('saveRating is true once the queue holds it (and asks it to flush), false when the write fails', async () => {
     const ok = { put: vi.fn(async () => {}), flush: vi.fn(async () => {}) };
-    expect(await saveRating('u1', 'c1', { stars: 3, gradeVote: null }, ok)).toBe(true);
-    expect(ok.put).toHaveBeenCalledWith('u1', 'c1', { stars: 3, gradeVote: null });
+    expect(await saveRating('u1', 'c1', { stars: 3 }, ok)).toBe(true);
+    expect(ok.put).toHaveBeenCalledWith('u1', 'c1', { stars: 3 });
     expect(ok.flush).toHaveBeenCalledWith('u1');
     const bad = { put: vi.fn(async () => { throw new Error('no idb'); }), flush: vi.fn(async () => {}) };
-    expect(await saveRating('u1', 'c1', { stars: 3, gradeVote: null }, bad)).toBe(false);
+    expect(await saveRating('u1', 'c1', { stars: 3 }, bad)).toBe(false);
     expect(bad.flush).not.toHaveBeenCalled();
   });
 });

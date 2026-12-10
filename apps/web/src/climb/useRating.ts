@@ -2,11 +2,12 @@
 // climb page's cache, so the panel and the page update without a refetch. A failed save leaves the cache alone.
 import { useQueryClient } from '@tanstack/react-query';
 import { ClimbRatingSchema, type ClimbPage, type ClimbRating, type RatingBody } from '@vekt/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ApiError } from '../session';
+import { SAVE_FAILED, latestGate, saveErrorFor } from './rating';
 import { climbPageKey } from './useClimbPage';
 
-export const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
+export { SAVE_FAILED };
 
 export async function putRating(climbId: string, body: RatingBody): Promise<ClimbRating> {
   const res = await fetch(`/api/climbs/${encodeURIComponent(climbId)}/rating`, {
@@ -26,15 +27,19 @@ export const withRating = (page: ClimbPage | null | undefined, rating: ClimbRati
 export function useRating(climbId: string) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  /** Resolves true when saved. */
-  const save = async (body: RatingBody): Promise<boolean> => {
+  const gate = useRef(latestGate());
+  /** Resolves true when saved, false when it failed, null when a newer request has taken over (nothing written, no error). */
+  const save = async (body: RatingBody): Promise<boolean | null> => {
+    const id = gate.current.next();
     setError(null);
     try {
       const rating = await putRating(climbId, body);
+      if (!gate.current.isLatest(id)) return null;
       qc.setQueryData<ClimbPage | null>(climbPageKey(climbId), (old) => withRating(old, rating));
       return true;
-    } catch {
-      setError(SAVE_FAILED);
+    } catch (e) {
+      if (!gate.current.isLatest(id)) return null;
+      setError(saveErrorFor(e));
       return false;
     }
   };
