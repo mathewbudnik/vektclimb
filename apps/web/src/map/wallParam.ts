@@ -12,6 +12,11 @@ export function withoutWallParam(search: Record<string, unknown>): Record<string
   return rest;
 }
 
+/** A search object carrying the open wall, so the map's history entry reopens it when Back returns to it. */
+export function withWallParam(search: Record<string, unknown>, wall: string): Record<string, unknown> {
+  return { ...search, wall };
+}
+
 /** The tab bar's Log button opens the map at `?log=true`: the map asks where you climbed until you tap a piece. */
 export function logFromSearch(search: unknown): boolean {
   const log = (search as { log?: unknown } | null)?.log;

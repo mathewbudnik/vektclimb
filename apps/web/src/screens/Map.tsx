@@ -116,10 +116,12 @@ export function MapScreen() {
   const [heldWall, setHeldWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
   const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
-    if (!wallParam || !gym.data) return;
+    // The sheet already shows this wall (a chevron tap put the param there for Back): leave it until the sheet closes.
+    if (!wallParam || !gym.data || wallParam === selected) return;
     if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall({ gym: slug, wall: wallParam });
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `selected` only gates a param already shown
   }, [wallParam, gym.data, router, slug]);
   // Back from sign-in with marks made signed out: reopen their wall, where the sheet lights them again.
   const canLog = me.data?.profileComplete === true;
@@ -143,7 +145,12 @@ export function MapScreen() {
     setAreaState(id);
     if (id) setZonesOpen(true);
   }, []);
-  const close = useCallback(() => setSelected(null), []);
+  const close = useCallback(() => {
+    setSelected(null);
+    // A wall left in the URL for Back must not reopen a sheet closed by hand on reload.
+    const { pathname, search } = router.state.location;
+    if (wallFromSearch(search)) void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
+  }, [router]);
   // The tab bar's Log button: the map asks where you climbed until a piece is tapped or the ask is closed.
   const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
   const endLogging = useCallback(() => {

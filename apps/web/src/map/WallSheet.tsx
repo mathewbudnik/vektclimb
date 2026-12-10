@@ -1,6 +1,7 @@
 import { HIDDEN_GREY, TIERS, gymInfo, holdName, isCharacterId, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
+import { withWallParam } from './wallParam';
 import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
@@ -403,6 +404,12 @@ function SheetContent({
   titleId,
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
+  const router = useRouter();
+  /** Before leaving for a climb page, the map's history entry takes `?wall=` so Back reopens this sheet. */
+  const keepWallInHistory = () => {
+    const { pathname, search } = router.state.location;
+    router.history.replace(router.buildLocation({ to: pathname, search: withWallParam(search as Record<string, unknown>, wall.id) } as never).href);
+  };
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
   const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
@@ -797,6 +804,7 @@ function SheetContent({
                     to="/climb/$id"
                     params={{ id: c.id }}
                     state={{ from: 'map' } as never}
+                    onClick={keepWallInHistory}
                     data-climb-link
                     aria-label={`${name}, open climb page`}
                     className="vekt-press grid size-11 shrink-0 place-items-center text-fg-muted"
