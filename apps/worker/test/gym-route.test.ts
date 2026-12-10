@@ -72,7 +72,7 @@ describe('GET /api/gyms/:slug', () => {
     const id = 'sst-c2234295';
     const climb = async () =>
       GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json()).climbs.find((c) => c.id === id)!;
-    const reset = () => db.exec(`update climbs set set_at = null, style_tags_json = '[]', consensus_styles_json = '[]' where id = '${id}'`);
+    const reset = () => db.exec(`update climbs set set_at = null, style_tags_json = '[]', consensus_styles_json = '[]', scout_locked_at = null where id = '${id}'`);
 
     it('setAt is the climb\'s own set date, else its set\'s start', async () => {
       try {
@@ -89,7 +89,7 @@ describe('GET /api/gyms/:slug', () => {
     it('tags are the setter\'s tags then the crowd\'s styles, without repeats', async () => {
       try {
         db.exec(
-          `update climbs set style_tags_json = '["holds-crimp","movement-dyno"]', consensus_styles_json = '["movement-dyno","terrain-slab"]' where id = '${id}'`,
+          `update climbs set style_tags_json = '["holds-crimp","movement-dyno"]', consensus_styles_json = '["movement-dyno","terrain-slab"]', scout_locked_at = 1 where id = '${id}'`,
         );
         expect((await climb()).tags).toEqual(['holds-crimp', 'movement-dyno', 'terrain-slab']);
       } finally {
@@ -97,9 +97,18 @@ describe('GET /api/gyms/:slug', () => {
       }
     });
 
+    it('the crowd\'s styles stay out of tags until the scout locks', async () => {
+      try {
+        db.exec(`update climbs set style_tags_json = '["holds-crimp"]', consensus_styles_json = '["terrain-slab"]', scout_locked_at = null where id = '${id}'`);
+        expect((await climb()).tags).toEqual(['holds-crimp']);
+      } finally {
+        reset();
+      }
+    });
+
     it('unreadable JSON in either column leaves that part empty, not a 500', async () => {
       try {
-        db.exec(`update climbs set style_tags_json = 'not json', consensus_styles_json = '["terrain-slab"]' where id = '${id}'`);
+        db.exec(`update climbs set style_tags_json = 'not json', consensus_styles_json = '["terrain-slab"]', scout_locked_at = 1 where id = '${id}'`);
         expect((await climb()).tags).toEqual(['terrain-slab']);
         db.exec(`update climbs set style_tags_json = '["holds-crimp"]', consensus_styles_json = '{oops' where id = '${id}'`);
         expect((await climb()).tags).toEqual(['holds-crimp']);

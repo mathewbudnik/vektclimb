@@ -232,7 +232,7 @@ function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>>
     cap: SCOUT_CAP,
     lockedAt: c.scout_locked_at,
     consensusGrade: c.consensus_grade,
-    consensusStyles: locked ? (JSON.parse(c.consensus_styles_json ?? '[]') as string[]) : [],
+    consensusStyles: locked ? strings(c.consensus_styles_json) : [],
     youScouted,
     canScout: !!viewer && !locked && !youScouted && c.scouts < SCOUT_CAP && viewer.sent.has(c.id),
   };
@@ -306,7 +306,8 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
           isFeature: c.is_feature === 1,
           faName: c.fa_name,
           setAt: c.set_at ?? c.set_started_at,
-          tags: [...new Set([...strings(c.style_tags_json), ...strings(c.consensus_styles_json)])],
+          // The crowd's styles stay hidden until the scout locks, as in scoutOf.
+          tags: [...new Set([...strings(c.style_tags_json), ...(c.scout_locked_at !== null ? strings(c.consensus_styles_json) : [])])],
           scout: scoutOf(c, viewer),
         }),
       ),
