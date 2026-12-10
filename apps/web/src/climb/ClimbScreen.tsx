@@ -14,8 +14,7 @@ import { useGym } from '../gym/GymContext';
 import { LogResultLine, type LogResult } from '../map/WallSheet';
 import { shortDate } from '../map/territoryCopy';
 import { TryStrip } from '../projects/TryStrip';
-import { MY_CLIMBS_KEY, useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
-import { PROJECTS_KEY } from '../projects/useProjects';
+import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
 import { TagOnly, tagRunFor } from '../log/TagOnly';
 import type { TickRun } from '../log/TickMoment';
 import { skillLabel } from '../log/tags';
@@ -36,6 +35,10 @@ function Quiet({ children }: { children: ReactNode }) {
   return <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 }
 
+/** One dot, or two when the hold really has a second colour (the gym data repeats the first). */
+export const dotColours = (first: string, second: string | null): string[] =>
+  second && second.toLowerCase() !== first.toLowerCase() ? [first, second] : [first];
+
 type Facts = Pick<ClimbPage, 'id' | 'wallId' | 'wallName' | 'grade' | 'holdColor' | 'holdColor2'>;
 
 /** Colour dot(s), grade and hold name, then the wall. */
@@ -44,8 +47,9 @@ function Head({ c }: { c: Facts }) {
   return (
     <div data-climb-head className="flex items-center gap-3 px-4 pt-5">
       <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
-        <span data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: c.holdColor }} />
-        {c.holdColor2 && <span data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: c.holdColor2 }} />}
+        {dotColours(c.holdColor, c.holdColor2).map((hex) => (
+          <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: hex }} />
+        ))}
       </span>
       <div className="flex min-w-0 flex-col">
         <h2 className="truncate text-[22px] leading-tight font-semibold">{[c.grade, colour].filter(Boolean).join(' ')}</h2>
@@ -106,8 +110,6 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
       [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(tries > 0 ? { tries } : {}) }],
       cachedFix(),
     ).catch(() => ({ status: 'failed' }) as const);
-    void qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY, gym] });
-    void qc.invalidateQueries({ queryKey: PROJECTS_KEY });
     void qc.invalidateQueries({ queryKey: climbPageKey(c.id) });
     setResult(outcome.status === 'synced' ? { sends: 1, xp: 0, state: 'saved', outcome } : { sends: 1, xp: 0, state: outcome.status, outcome });
     const run: TickRun = {
@@ -125,39 +127,38 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
 
   return (
     <div data-climb-actions className="flex flex-col gap-2 px-4 pt-3">
-      {sent ? (
+      {sent && (
         <p className="flex items-center gap-1.5 text-[15px] font-semibold text-yours">
           <RemixIcon name="check" className="size-5" />
           <span data-climb-sent-mark>{done === 'flash' ? 'Flashed' : 'Sent'}</span>
         </p>
-      ) : (
-        <div className="flex items-center gap-2">
-          <button type="button" data-log-send disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void onLog(false)} className="vekt-cta h-11 px-5 text-[15px]">
-            Log send
+      )}
+      <div className="flex items-center gap-2">
+        {/* On a sent climb Log send logs a repeat, as the wall sheet does. */}
+        <button type="button" data-log-send disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void onLog(false)} className="vekt-cta h-11 px-5 text-[15px]">
+          Log send
+        </button>
+        {!sent && tries === 0 && (
+          <button type="button" data-log-flash disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void onLog(true)} className="vekt-chip px-3 text-[14px]">
+            <RemixIcon name="flash" className="size-4" />
+            <span>Flash</span>
           </button>
-          {tries === 0 && (
-            <button type="button" data-log-flash disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void onLog(true)} className="vekt-chip px-3 text-[14px]">
-              <RemixIcon name="flash" className="size-4" />
-              <span>Flash</span>
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
       {result && <LogResultLine result={result} gameOn={false} />}
-      {!sent && (
-        <div className="-ml-6">
-          <TryStrip
-            climbId={c.id}
-            name={name}
-            tries={tries}
-            project={state?.project ?? false}
-            hasProjects={hasProjects}
-            onTry={() => addTry.mutate({ climbId: c.id, delta: 1 })}
-            onUndo={() => addTry.mutate({ climbId: c.id, delta: -1 })}
-            onProject={(on) => toggleProject.mutate({ climbId: c.id, on })}
-          />
-        </div>
-      )}
+      {/* TryStrip indents its row (pl-6) for the wall sheet's grid; this page has no such grid, so pull it back. */}
+      <div className="-ml-6">
+        <TryStrip
+          climbId={c.id}
+          name={name}
+          tries={tries}
+          project={state?.project ?? false}
+          hasProjects={hasProjects}
+          onTry={() => addTry.mutate({ climbId: c.id, delta: 1 })}
+          onUndo={() => addTry.mutate({ climbId: c.id, delta: -1 })}
+          onProject={(on) => toggleProject.mutate({ climbId: c.id, on })}
+        />
+      </div>
       {tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
     </div>
   );
@@ -259,12 +260,9 @@ export function ClimbView({ id, back }: { id: string; back?: ReactNode }) {
 }
 
 /** Back goes to the map with this climb's wall open. */
-function BackButton({ go }: { go: (href: string) => void }) {
-  const { slug } = useGym();
-  const state = useClimbPage(useParams({ strict: false }).id as string);
-  const wall = state.kind === 'page' ? state.page : state.kind === 'offline' ? state.climb : null;
+function BackButton({ go, href }: { go: (href: string) => void; href: string }) {
   return (
-    <button type="button" aria-label="Back to the map" onClick={() => go(wall ? mapHref(wall.wallId, wall.gymSlug) : `/?gym=${slug}`)} className="vekt-press grid size-11 place-items-center">
+    <button type="button" aria-label="Back to the map" onClick={() => go(href)} className="vekt-press grid size-11 place-items-center">
       <RemixIcon className="size-6" name="arrowLeft" />
     </button>
   );
@@ -272,7 +270,10 @@ function BackButton({ go }: { go: (href: string) => void }) {
 
 export function ClimbScreen() {
   const router = useRouter();
+  const { slug } = useGym();
   const params = useParams({ strict: false }) as { id?: string };
   const go = (href: string) => void router.navigate({ href });
-  return <ClimbView id={params.id ?? ''} back={<BackButton go={go} />} />;
+  const state = useClimbPage(params.id ?? '');
+  const wall = state.kind === 'page' ? state.page : state.kind === 'offline' ? state.climb : null;
+  return <ClimbView id={params.id ?? ''} back={<BackButton go={go} href={wall ? mapHref(wall.wallId, wall.gymSlug) : `/?gym=${slug}`} />} />;
 }

@@ -38,7 +38,10 @@ vi.mock('../log/TagOnly', () => ({ TagOnly: () => <i data-tag-only />, tagRunFor
 vi.mock('./useClimbPage', async (orig) => ({ ...(await orig<typeof import('./useClimbPage')>()), useClimbPage: () => mockState }));
 
 const { ClimbView } = await import('./ClimbScreen');
-const { climbFromGymCache } = await import('./useClimbPage');
+const { climbFromGymCache, climbPageOptions, climbStateOf } = await import('./useClimbPage');
+const { dotColours } = await import('./ClimbScreen');
+const { QueryObserver } = await import('@tanstack/react-query');
+const { homeSearch, wallMayOpen } = await import('../map/wallParam');
 
 const page = (over: Partial<ClimbPage> = {}): ClimbPage => ({
   id: 'c1',
@@ -113,12 +116,27 @@ describe('ClimbView', () => {
     expect(html).toContain('Project');
   });
 
-  it('marks a climb you sent, and drops the first-try Flash once you have tries', () => {
+  it('marks a climb you sent, keeps Log send and Try for a repeat, and drops Flash', () => {
     mockState = { kind: 'page', page: page({ youSent: true }) };
-    expect(render()).toContain('data-climb-sent-mark');
-    mockState = { kind: 'page', page: page() };
+    const html = render();
+    expect(html).toContain('data-climb-sent-mark');
+    expect(html).toContain('data-log-send');
+    expect(html).toContain('data-try-strip');
+    expect(html).not.toContain('data-log-flash');
+  });
+
+  it('drops the first-try Flash once you have tries', () => {
     mockTries = 2;
-    expect(render()).not.toContain('data-log-flash');
+    const html = render();
+    expect(html).toContain('data-log-send');
+    expect(html).not.toContain('data-log-flash');
+  });
+
+  it('draws one dot when the second colour repeats the first', () => {
+    mockState = { kind: 'page', page: page({ holdColor: '#F5D90A', holdColor2: '#f5d90a' }) };
+    expect(render().match(/data-hold-dot/g)).toHaveLength(1);
+    mockState = { kind: 'page', page: page({ holdColor2: '#000000' }) };
+    expect(render().match(/data-hold-dot/g)).toHaveLength(2);
   });
 
   it('signed out says Sign in to log, with no actions', () => {
@@ -182,5 +200,54 @@ describe('climbFromGymCache', () => {
 
   it('is null when no cached gym has it', () => {
     expect(climbFromGymCache([gym('sst')], 'nope')).toBeNull();
+  });
+});
+
+describe('dotColours', () => {
+  it('is one colour unless the second differs', () => {
+    expect(dotColours('#fff', '#FFF')).toEqual(['#fff']);
+    expect(dotColours('#fff', null)).toEqual(['#fff']);
+    expect(dotColours('#fff', '#000')).toEqual(['#fff', '#000']);
+  });
+});
+
+describe('climbStateOf (offline)', () => {
+  const gymPayload = { gym: { slug: 'sst' }, walls: [{ id: 'w1', name: 'Comp Wall 15' }], climbs: [{ id: 'c1', wallId: 'w1', grade: 'V4', holdColor: '#f5d90a', holdColor2: null }] };
+  const run = async (cache: boolean) => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
+    const qc = new QueryClient();
+    if (cache) qc.setQueryData(['gym', 'sst'], gymPayload);
+    const obs = new QueryObserver(qc, climbPageOptions('c1'));
+    await obs.refetch();
+    return climbStateOf(obs.getCurrentResult(), qc, 'c1');
+  };
+
+  it('a failed request with a cached gym reads offline', async () => {
+    expect((await run(true)).kind).toBe('offline');
+  });
+
+  it('a failed request with no cache reads error', async () => {
+    expect((await run(false)).kind).toBe('error');
+  });
+
+  it('a paused request reads offline, not loading forever', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['gym', 'sst'], gymPayload);
+    const paused = { isPending: true, isError: false, data: undefined, fetchStatus: 'paused', refetch: async () => undefined };
+    expect(climbStateOf(paused as never, qc, 'c1').kind).toBe('offline');
+    expect(climbPageOptions('c1').networkMode).toBe('always');
+  });
+});
+
+describe('back to the map', () => {
+  it('the home route keeps ?wall= so the wall reopens', () => {
+    expect(homeSearch({ wall: 'w1', gym: 'sst', junk: 1 })).toEqual({ wall: 'w1' });
+    expect(homeSearch({ view: 'crew' })).toEqual({ view: 'crew' });
+  });
+
+  it('a held wall opens at once with the game off, after the replay with it on', () => {
+    expect(wallMayOpen(false, null, 'sst')).toBe(true);
+    expect(wallMayOpen(true, null, 'sst')).toBe(false);
+    expect(wallMayOpen(true, 'sst', 'sst')).toBe(true);
   });
 });

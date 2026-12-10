@@ -716,14 +716,12 @@ function SheetContent({
                 data-climb={c.id}
                 className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-hair py-1 pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--indigo)]' : ''}`}
               >
-                <div className="flex min-w-0 items-center">
-                {/* The colour dot opens the climb's page; the rest of the row still picks the climb. */}
-                <Link
-                  to="/climb/$id"
-                  params={{ id: c.id }}
-                  data-climb-link
-                  aria-label={`${name}, open climb page`}
-                  className="vekt-press flex min-h-[52px] w-8 shrink-0 items-center"
+                <button
+                  type="button"
+                  data-climb-row
+                  aria-pressed={picked === c.id}
+                  onClick={() => onPick(picked === c.id ? null : c.id)}
+                  className="vekt-press flex min-h-[52px] min-w-0 items-center gap-3 text-left"
                 >
                   <span
                     aria-hidden="true"
@@ -731,14 +729,6 @@ function SheetContent({
                     className="size-3 shrink-0 rounded-full ring-1 ring-fg/50"
                     style={{ backgroundColor: c.holdColor }}
                   />
-                </Link>
-                <button
-                  type="button"
-                  data-climb-row
-                  aria-pressed={picked === c.id}
-                  onClick={() => onPick(picked === c.id ? null : c.id)}
-                  className="vekt-press flex min-h-[52px] min-w-0 flex-1 items-center gap-3 text-left"
-                >
                   <span className="flex min-w-0 flex-col justify-center">
                     <span data-climb-grade className={`truncate text-[15px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
                       {looks}
@@ -794,7 +784,17 @@ function SheetContent({
                       .map((part, i) => (i === 0 ? part : <Fragment key={i}>{' · '}{part}</Fragment>))}
                   </span>
                 </button>
-                </div>
+                <span className="flex shrink-0 items-center">
+                {/* Opens the climb's page. A sibling of the row button, so the row still picks. */}
+                <Link
+                  to="/climb/$id"
+                  params={{ id: c.id }}
+                  data-climb-link
+                  aria-label={`${name}, open climb page`}
+                  className="vekt-press grid size-11 shrink-0 place-items-center text-fg-muted"
+                >
+                  <RemixIcon name="arrowRightS" className="size-5" />
+                </Link>
                 {saved && state === 'idle' ? (
                   <span data-climb-sent={saved} className="px-2 text-[13px] text-fg-muted">
                     {saved === 'flash' ? 'Flashed' : 'Sent'}
@@ -829,6 +829,7 @@ function SheetContent({
                     </button>
                   </span>
                 )}
+                </span>
                 {showStrip && (
                   <TryStrip
                     climbId={c.id}

@@ -1,6 +1,6 @@
 // One climb's page data (GET /api/climbs/:id). A 404 is data: the climb isn't there. When the request fails (no
 // signal), the page falls back to the climb as the cached gym payload ['gym', slug] has it, with no details.
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { ClimbPage, GymPayload } from '@vekt/shared';
 import { ApiError } from '../session';
 
@@ -46,13 +46,29 @@ export function climbFromGymCache(payloads: (GymPayload | undefined)[], id: stri
   return null;
 }
 
-export function useClimbPage(id: string): ClimbPageState {
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: climbPageKey(id), queryFn: () => fetchClimbPage(id), retry: false, staleTime: 15_000 });
-  if (q.isPending) return { kind: 'loading' };
-  if (q.isError) {
+/** `networkMode: 'always'`: offline the request fails at once (so the cached fallback shows) instead of pausing on "Loading". */
+export const climbPageOptions = (id: string) => ({
+  queryKey: climbPageKey(id),
+  queryFn: () => fetchClimbPage(id),
+  retry: false,
+  staleTime: 15_000,
+  networkMode: 'always' as const,
+});
+
+type Result = Pick<UseQueryResult<ClimbPage | null>, 'isPending' | 'isError' | 'fetchStatus'> & { data: ClimbPage | null | undefined; refetch: () => unknown };
+
+/** A failed or paused request reads offline when a cached gym has the climb; error when none does. */
+export function climbStateOf(q: Result, qc: QueryClient, id: string): ClimbPageState {
+  const offline = q.isError || (q.isPending && q.fetchStatus === 'paused');
+  if (offline) {
     const cached = climbFromGymCache(qc.getQueriesData<GymPayload>({ queryKey: ['gym'] }).map(([, data]) => data), id);
     return cached ? { kind: 'offline', climb: cached } : { kind: 'error', retry: () => void q.refetch() };
   }
-  return q.data === null ? { kind: 'missing' } : { kind: 'page', page: q.data };
+  if (q.isPending) return { kind: 'loading' };
+  return q.data == null ? { kind: 'missing' } : { kind: 'page', page: q.data };
+}
+
+export function useClimbPage(id: string): ClimbPageState {
+  const qc = useQueryClient();
+  return climbStateOf(useQuery(climbPageOptions(id)), qc, id);
 }

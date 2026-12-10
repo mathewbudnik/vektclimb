@@ -13,8 +13,7 @@ import { TabBar } from './design/TabBar';
 import { useResolvedTheme } from './design/themeMode';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
-import type { MapView } from './map/print';
-import { logFromSearch } from './map/wallParam';
+import { homeSearch } from './map/wallParam';
 import { MapScreen } from './screens/Map';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
@@ -190,10 +189,7 @@ const routeTree = rootRoute.addChildren([
     component: MapScreen,
     // `?view=individual` prints each climber's own ink and `?view=crew` the crews'; with neither, the remembered choice holds (Individual at first).
     // `?log=true` is the tab bar's Log button: the map asks where you climbed.
-    validateSearch: (search: Record<string, unknown>): { view?: MapView; log?: true } => ({
-      ...(search.view === 'individual' || search.view === 'crew' ? { view: search.view as MapView } : {}),
-      ...(logFromSearch(search) ? { log: true as const } : {}),
-    }),
+    validateSearch: homeSearch,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
   createRoute({

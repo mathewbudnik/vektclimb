@@ -26,7 +26,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
-import { logFromSearch, wallFromSearch, withoutLogParam, withoutWallParam } from '../map/wallParam';
+import { logFromSearch, wallFromSearch, wallMayOpen, withoutLogParam, withoutWallParam } from '../map/wallParam';
 import { pendingWall } from '../map/pendingMarks';
 import { countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
@@ -131,10 +131,10 @@ export function MapScreen() {
   useEffect(() => {
     if (!heldWall) return;
     if (heldWall.gym !== slug) return setHeldWall(null);
-    if (replayQuietFor !== slug) return;
+    if (!wallMayOpen(gameOn, replayQuietFor, slug)) return;
     setSelected(heldWall.wall);
     setHeldWall(null);
-  }, [heldWall, replayQuietFor, slug]);
+  }, [heldWall, replayQuietFor, slug, gameOn]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
   const [area, setAreaState] = useState<string | null>(null);
   // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
