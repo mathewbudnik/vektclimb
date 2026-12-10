@@ -4,8 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { putBodySize, SAVE_ERROR } from '../feed/checklistApi';
 import { ApiError, useRefreshMe } from '../session';
 
-const input =
-  'h-12 w-full rounded-none border-0 border-b border-hair-strong bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
+export const input =
+  'h-12 w-full rounded-none border-0 border-b border-hair-strong bg-transparent px-0 text-[17px] text-fg outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 
 export const HEIGHT_ERROR = 'Height is in centimetres, 100 to 250.';
 export const REACH_ERROR = 'Reach is in centimetres, 100 to 280.';

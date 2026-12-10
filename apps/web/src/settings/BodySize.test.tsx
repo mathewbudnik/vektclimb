@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BodySizeForm, HEIGHT_ERROR, parseCm, REACH_ERROR, saveBody } from './BodySize';
+import { BodySizeForm, HEIGHT_ERROR, input, parseCm, REACH_ERROR, saveBody } from './BodySize';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -88,5 +88,13 @@ describe('a failed save', () => {
     stub(400, { error: 'invalid', field: 'reachCm' });
     const r = await saveBody('182', '240');
     expect(r).toEqual({ ok: false, field: 'reach', message: REACH_ERROR });
+  });
+});
+
+describe('the input focus ring', () => {
+  it('uses outline-hidden, not outline-none, so the focus ring keeps a solid style', () => {
+    expect(input).toContain('outline-hidden');
+    expect(input).not.toContain('outline-none');
+    expect(input).toContain('focus-visible:outline-2');
   });
 });
