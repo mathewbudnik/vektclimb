@@ -1,0 +1,166 @@
+// /setter/$gym/gym-menu (admins): the gym info menu, KAYA's gym menu. A short list of items; each is a link, some text
+// or a submenu of links and text. Setters can't change it. Climbers don't see it in VEKT yet.
+import { useParams } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { MENU_KINDS, type GymMenu, type GymMenuEntry, type GymMenuItem, type GymMenuKind } from '@vekt/shared';
+import { useSetterGym } from '../api';
+import { moved } from '../apiAdmin';
+import { DATA_KEYS, saveGymMenu, useGymMenu } from '../apiData';
+import { chipTall, input } from '../fields';
+import { Note, SetterShell, primary } from '../SetterShell';
+
+type Body = GymMenuEntry['body'];
+type Kind = Body['type'] | 'submenu';
+
+const MAX_ITEMS = 10;
+const MAX_ENTRIES = 10;
+const KIND_LABEL: Record<Kind, string> = { link: 'Link', text: 'Text', submenu: 'Submenu' };
+
+const emptyBody = (type: Kind): GymMenuItem['body'] =>
+  type === 'link' ? { type, url: 'https://' } : type === 'text' ? { type, text: '' } : { type, items: [{ title: '', body: { type: 'link', url: 'https://' } }] };
+
+/** A new item of one of the five kinds, with its default title; a waiver starts as a link and the rest as text. */
+export function newItem(kind: GymMenuKind): GymMenuItem {
+  const title = MENU_KINDS.find((k) => k.kind === kind)!.title;
+  return { id: crypto.randomUUID(), kind, title, body: emptyBody(kind === 'waiver' ? 'link' : 'text') };
+}
+
+function BodyFields({ body, label, onChange, kinds }: { body: GymMenuItem['body']; label: string; onChange: (b: GymMenuItem['body']) => void; kinds: Kind[] }) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={`${label} type`}>
+        {kinds.map((k) => (
+          <button key={k} type="button" className={chipTall} aria-pressed={body.type === k} onClick={() => body.type !== k && onChange(emptyBody(k))}>
+            {KIND_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      {body.type === 'link' && (
+        <input type="url" className={input} aria-label={`${label} link`} placeholder="https://" value={body.url} onChange={(e) => onChange({ type: 'link', url: e.target.value })} />
+      )}
+      {body.type === 'text' && (
+        <textarea className={`${input} py-2`} rows={4} maxLength={2000} aria-label={`${label} text`} value={body.text} onChange={(e) => onChange({ type: 'text', text: e.target.value })} />
+      )}
+    </>
+  );
+}
+
+function Entries({ title, entries, onChange }: { title: string; entries: GymMenuEntry[]; onChange: (e: GymMenuEntry[]) => void }) {
+  const set = (i: number, e: GymMenuEntry) => onChange(entries.map((x, j) => (j === i ? e : x)));
+  return (
+    <ul className="flex flex-col gap-3 border-l border-hair pl-3">
+      {entries.map((e, i) => (
+        <li key={i} className="flex flex-col gap-2">
+          <input className={input} aria-label={`${title} entry ${i + 1} title`} placeholder="Title" maxLength={40} value={e.title} onChange={(ev) => set(i, { ...e, title: ev.target.value })} />
+          <BodyFields body={e.body} label={`${title} entry ${i + 1}`} kinds={['link', 'text']} onChange={(b) => set(i, { ...e, body: b as Body })} />
+          <button type="button" className={`${chipTall} self-start`} onClick={() => onChange(entries.filter((_, j) => j !== i))} disabled={entries.length <= 1}>
+            Remove entry
+          </button>
+        </li>
+      ))}
+      {entries.length < MAX_ENTRIES && (
+        <li>
+          <button type="button" className={chipTall} onClick={() => onChange([...entries, { title: '', body: { type: 'link', url: 'https://' } }])}>
+            Add an entry
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+const complete = (b: Body) => (b.type === 'link' ? /^https:\/\/\S+$/.test(b.url) : b.text.trim().length > 0);
+const itemOk = (it: GymMenuItem) =>
+  it.title.trim().length > 0 &&
+  (it.body.type === 'submenu' ? it.body.items.every((e) => e.title.trim().length > 0 && complete(e.body)) : complete(it.body));
+
+export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
+  const qc = useQueryClient();
+  const [items, setItems] = useState(start.items);
+  const [saved, setSaved] = useState(JSON.stringify(start.items));
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const dirty = JSON.stringify(items) !== saved;
+  const valid = items.every(itemOk);
+  const set = (i: number, it: GymMenuItem) => setItems(items.map((x, j) => (j === i ? it : x)));
+
+  const submit = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await saveGymMenu(slug, { items: items.map((it) => ({ ...it, title: it.title.trim() })) });
+      qc.setQueryData(DATA_KEYS.gymMenu(slug), r);
+      setItems(r.items);
+      setSaved(JSON.stringify(r.items));
+      setNote({ ok: true, text: 'Saved.' });
+    } catch {
+      setNote({ ok: false, text: 'That didn’t save. Check each link starts with https:// and try again.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-xl lg:px-8">
+      <p className="text-[14px] text-fg-muted">Climbers don’t see this menu in VEKT yet.</p>
+      {items.length === 0 && <p className="text-[15px] text-fg-muted">No menu items yet.</p>}
+      <ul className="flex flex-col gap-5">
+        {items.map((it, i) => (
+          <li key={it.id} className="flex flex-col gap-3 rounded-xl border border-hair p-3">
+            <input className={input} aria-label={`Item ${i + 1} title`} maxLength={40} value={it.title} onChange={(e) => set(i, { ...it, title: e.target.value })} />
+            <BodyFields body={it.body} label={it.title || `Item ${i + 1}`} kinds={['link', 'text', 'submenu']} onChange={(b) => set(i, { ...it, body: b })} />
+            {it.body.type === 'submenu' && (
+              <Entries title={it.title || `Item ${i + 1}`} entries={it.body.items} onChange={(e) => set(i, { ...it, body: { type: 'submenu', items: e } })} />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={chipTall} aria-label={`Move ${it.title} up`} disabled={i === 0} onClick={() => setItems(moved(items, i, -1))}>Up</button>
+              <button type="button" className={chipTall} aria-label={`Move ${it.title} down`} disabled={i === items.length - 1} onClick={() => setItems(moved(items, i, 1))}>Down</button>
+              <button type="button" className={chipTall} onClick={() => setItems(items.filter((_, j) => j !== i))}>Remove</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of item">
+          {MENU_KINDS.map((k) => (
+            <button key={k.kind} type="button" className={chipTall} onClick={() => { setItems([...items, newItem(k.kind)]); setAdding(false); }}>
+              {k.title}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button type="button" className={`${chipTall} self-start`} disabled={items.length >= MAX_ITEMS} onClick={() => setAdding(true)}>
+          Add an item
+        </button>
+      )}
+      <button type="button" className={`${primary} self-start`} disabled={busy || !dirty || !valid} onClick={submit}>
+        Save
+      </button>
+      {!valid && <p className="text-[14px] text-fg-muted">Every item needs a title, and each link needs an https:// address.</p>}
+      {note && (
+        <p className={`text-[15px] ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>
+          {note.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function GymMenuScreen() {
+  const { gym: slug } = useParams({ strict: false }) as { gym: string };
+  const gym = useSetterGym(slug);
+  const menu = useGymMenu(slug);
+  const title = 'Gym info menu';
+  if (gym.isPending || menu.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
+  if (gym.data.role !== 'admin') return <SetterShell gym={shell} title={title}><Note>Only admins can change the gym menu.</Note></SetterShell>;
+  if (!menu.data) return <SetterShell gym={shell} title={title}><Note>The menu didn’t load. Reload and try again.</Note></SetterShell>;
+  return (
+    <SetterShell gym={shell} title={title}>
+      <GymMenuForm slug={slug} start={menu.data} />
+    </SetterShell>
+  );
+}

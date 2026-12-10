@@ -2,12 +2,14 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   ClimberViewReadSchema,
+  GymMenuSchema,
   EngagementSchema,
   SetterFeedbackSchema,
   SetterReportClimbsPlusSchema,
   SetterReportSettersPlusSchema,
   type ClimberView,
   type ClimberViewRead,
+  type GymMenu,
   type Engagement,
   type SetterFeedback,
   type SetterReportClimbsPlus,
@@ -18,6 +20,7 @@ import { call } from './api';
 
 export const DATA_KEYS = {
   view: (slug: string) => ['setter', 'data', 'view', slug] as const,
+  gymMenu: (slug: string) => ['setter', 'data', 'gym-menu', slug] as const,
   feedback: (slug: string, mine: boolean) => ['setter', 'data', 'feedback', slug, mine] as const,
   engagement: (slug: string) => ['setter', 'data', 'engagement', slug] as const,
   climbs: (slug: string) => ['setter', 'data', 'climbs', slug] as const,
@@ -29,6 +32,11 @@ export const useClimberView = (slug: string) =>
 
 export const saveClimberView = async (slug: string, v: ClimberView) => ClimberViewReadSchema.parse(await call('PUT', `/gyms/${slug}/climber-view`, v));
 export const saveTagSettings = async (slug: string, t: TagSettings) => ClimberViewReadSchema.parse(await call('PUT', `/gyms/${slug}/tag-settings`, t));
+
+export const useGymMenu = (slug: string) =>
+  useQuery({ queryKey: DATA_KEYS.gymMenu(slug), queryFn: async (): Promise<GymMenu> => GymMenuSchema.parse(await call('GET', `/gyms/${slug}/gym-menu`)), retry: false });
+
+export const saveGymMenu = async (slug: string, menu: GymMenu) => GymMenuSchema.parse(await call('PUT', `/gyms/${slug}/gym-menu`, menu));
 
 export const useFeedback = (slug: string, mine: boolean) =>
   useQuery({

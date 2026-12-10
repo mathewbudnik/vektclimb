@@ -1,0 +1,39 @@
+// The gym info menu editor: empty state, a saved link, the always-on note, and the list helpers.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { GymMenuSchema, type GymMenu } from '@vekt/shared';
+import { GymMenuForm, newItem } from './GymMenuScreen';
+
+const show = (menu: GymMenu) =>
+  renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><GymMenuForm slug="sst" start={menu} /></QueryClientProvider>);
+
+describe('the gym menu screen', () => {
+  it('with no items says so and offers to add one', () => {
+    const page = show({ items: [] });
+    expect(page).toContain('No menu items yet.');
+    expect(page).toContain('Add an item');
+    expect(page).toContain('Climbers don’t see this menu in VEKT yet.');
+  });
+
+  it('with a link item shows its title and url, with Up, Down and Remove', () => {
+    const page = show({ items: [{ id: 'a', kind: 'waiver', title: 'Waiver', body: { type: 'link', url: 'https://example.com/waiver' } }] });
+    expect(page).toContain('value="Waiver"');
+    expect(page).toContain('https://example.com/waiver');
+    expect(page).toContain('Remove');
+    expect(page).toContain('Move Waiver up');
+    expect(page).toContain('Move Waiver down');
+    expect(page).not.toContain('No menu items yet.');
+    expect(page).toContain('Climbers don’t see this menu in VEKT yet.');
+  });
+
+  it('adds each kind with its default title and a body of the right type', () => {
+    for (const kind of ['hours', 'waiver', 'classes', 'membership', 'custom'] as const) {
+      const item = newItem(kind);
+      expect(item.kind).toBe(kind);
+      expect(item.id).toBeTruthy();
+      expect(GymMenuSchema.safeParse({ items: [{ ...item, body: item.body.type === 'text' ? { type: 'text', text: 'x' } : { type: 'link', url: 'https://example.com' } }] }).success).toBe(true);
+    }
+    expect(newItem('hours').title).toBe('Hours & Info');
+  });
+});
