@@ -13,6 +13,7 @@ import { reapply } from './climb/reapply';
 import { wallLabel } from './apiAdmin';
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
+import { useGymTags } from './apiTags';
 import { Note, SetterShell, primary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { RouteFields } from './ropes/RouteFields';
@@ -23,6 +24,7 @@ export function ClimbScreen() {
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
+  const gymTags = useGymTags(slug).data ?? [];
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '', undefined);
   const kind = useWallKind(slug, climb.data?.wallId);
@@ -174,6 +176,7 @@ export function ClimbScreen() {
           set={(k, v) => setEdit({ ...edit, [k]: v })}
           colors={colors}
           staff={g.staff}
+          tags={gymTags}
           kind={kind}
           readOnly={c.stripped}
           planned={planned}

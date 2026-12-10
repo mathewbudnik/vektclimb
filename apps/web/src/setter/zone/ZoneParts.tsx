@@ -2,19 +2,19 @@
 // top bar, the Filter / Sort / Hide Completed / N Climbs bar, and the sheets behind Filter and Strip by colours/tags.
 // They show state and report taps; WallScreen decides what a tap does.
 import type { ReactNode } from 'react';
-import type { SetterColor } from '@vekt/shared';
+import type { SetterColor, SetterTag } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { RemixIcon } from '../../design/remixIcons';
 import { primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { Swatch } from '../Swatch';
-import { tagLabel } from '../tags';
+import { tagName } from '../tags';
 import { nClimbs } from '../grades';
 import { ZoneIcon, type ZoneIconName } from './icons';
 import { NO_FILTER, SORTS, filterCount, filterLabel, type Dir, type Filter, type MenuId, type MenuItem, type Sort } from './zoneList';
 
 /** A 44px round icon button for the header row. */
-export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more'; label: string; onClick: () => void; pressed?: boolean; disabled?: boolean }) {
+export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more' | 'tag'; label: string; onClick: () => void; pressed?: boolean; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -25,7 +25,7 @@ export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: 
       onClick={onClick}
       className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-tile disabled:opacity-40 aria-pressed:bg-fg aria-pressed:text-bg"
     >
-      {icon === 'more' ? <RemixIcon name="moreVertical" className="size-6" /> : <ZoneIcon name={icon} className="size-6" />}
+      {icon === 'more' ? <RemixIcon name="moreVertical" className="size-6" /> : icon === 'tag' ? <RemixIcon name="tag" className="size-6" /> : <ZoneIcon name={icon} className="size-6" />}
     </button>
   );
 }
@@ -145,10 +145,10 @@ export const ColourChips = ({ ids, colors, on, toggle }: { ids: string[]; colors
     </button>
   ));
 
-export const TagChips = ({ tags, on, toggle }: { tags: string[]; on: string[]; toggle: (t: string) => void }) =>
+export const TagChips = ({ tags, gymTags, on, toggle }: { tags: string[]; gymTags: SetterTag[]; on: string[]; toggle: (t: string) => void }) =>
   tags.map((t) => (
     <button key={t} type="button" className={chip} aria-pressed={on.includes(t)} onClick={() => toggle(t)}>
-      {tagLabel(t)}
+      {tagName(gymTags, t)}
     </button>
   ));
 
@@ -162,7 +162,7 @@ const NumberChips = ({ choices, on, toggle }: { choices: Choice[]; on: number[];
   ));
 
 /** Plastic's filter order (grade, colour, setter, status), then VEKT's tag. Each lists what this set uses, plus anything already picked. */
-export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; onClose: () => void; grades: Choice[]; statuses: Choice[]; colorIds: string[]; colors: Map<string, SetterColor>; setters: { id: string; name: string }[]; tags: string[] }) {
+export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; onClose: () => void; grades: Choice[]; statuses: Choice[]; colorIds: string[]; colors: Map<string, SetterColor>; setters: { id: string; name: string }[]; tags: string[]; gymTags: SetterTag[] }) {
   const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const f = p.filter;
   return (
@@ -207,7 +207,7 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
       )}
       {p.tags.length > 0 && (
         <Group label="Tag">
-          <TagChips tags={p.tags} on={f.tags} toggle={(t) => p.onChange({ ...f, tags: flip(f.tags, t) })} />
+          <TagChips tags={p.tags} gymTags={p.gymTags} on={f.tags} toggle={(t) => p.onChange({ ...f, tags: flip(f.tags, t) })} />
         </Group>
       )}
     </Sheet>
@@ -226,7 +226,7 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
 }
 
 /** Strip by colours or by tags: pick some, then strip every climb that has one. */
-export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle: (v: string) => void; count: number; busy: boolean; onStrip: () => void; onClose: () => void; colorIds: string[]; colors: Map<string, SetterColor>; tags: string[] }) {
+export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle: (v: string) => void; count: number; busy: boolean; onStrip: () => void; onClose: () => void; colorIds: string[]; colors: Map<string, SetterColor>; tags: string[]; gymTags: SetterTag[] }) {
   const title = p.by === 'colour' ? 'Strip by colours' : 'Strip by tags';
   return (
     <Sheet
@@ -246,7 +246,7 @@ export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle
         </Group>
       ) : p.tags.length > 0 ? (
         <Group label="Tags">
-          <TagChips tags={p.tags} on={p.picked} toggle={p.onToggle} />
+          <TagChips tags={p.tags} gymTags={p.gymTags} on={p.picked} toggle={p.onToggle} />
         </Group>
       ) : (
         <p className="text-[15px]">No climb on this set has a tag.</p>

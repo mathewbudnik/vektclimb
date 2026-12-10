@@ -9,11 +9,12 @@ import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
+import { useGymTags } from './apiTags';
 import { SetterError, myStaffId, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall, wallLabel } from './api';
 import { sendOrQueue } from './live/offlineQueue';
 import { afterSwap, doneEdit, heldBy, isDirty, spotOf } from './entry';
 import { notYoursLine } from './wallList';
-import { gradeLabel } from './grades';
+import { climbName, gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { primary } from './SetterShell';
 import { Sheet } from './Sheet';
@@ -38,6 +39,7 @@ const MESSAGES: Record<Exclude<Problem, null>, string> = {
 export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
+  const gymTags = useGymTags(slug).data ?? [];
   const me = useSetterMe();
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '');
@@ -72,7 +74,6 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   }
   const g = gym.data;
   const c: SetterClimb = { ...climb.data, ...more };
-  const color = g.colors.find((k) => k.id === c.colorId);
   const pin = spotOf(c, tapped);
   const myId = myStaffId(me.data.email, g.staff);
   const pending = wall.data.pending?.id === c.setId;
@@ -99,7 +100,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         path: `/climbs/${c.id}`,
         body: doneEdit(c, { pin, tags }, myId),
         what: 'Done',
-        climb: `${color?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade, kind)} on ${wallLabel(slug, wall.data!.name)}`,
+        climb: climbName(c, new Map(g.colors.map((k) => [k.id, k])), kind, wallLabel(slug, wall.data!.name)),
         climbId: c.id,
         slug,
       });
@@ -194,6 +195,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         set={rowSet}
         colors={g.colors}
         staff={g.staff}
+        tags={gymTags}
         kind={kind}
         readOnly={!editable}
         planned={pending}

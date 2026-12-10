@@ -1,7 +1,7 @@
 // A rope wall on the board (round 3, track R): anchors left to right, each with its 1 or 2 route places, and each setter's
 // pair outlined across the anchor or the two anchors it covers. The pairs are round 2's stretches of two; claiming,
 // placing and releasing go through the same actions as a boulder wall's stretch cards.
-import type { AnchorLayout, SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
+import type { AnchorLayout, SetterClimb, SetterColor, SetterDay, SetterTag } from '@vekt/shared';
 import { anchorsOfPlaces, anchorsOfStretch, anchorsText } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { placed, type DayWall } from '../board/board';
@@ -16,6 +16,8 @@ type Props = {
   busy: boolean;
   warned: Set<string>;
   highlighted: Set<string>;
+  /** The gym's tags, to name each slot's style. */
+  tags: SetterTag[];
   onPlace: (stretch: number, pos: number) => void;
   onSlot: (climb: SetterClimb, mine: boolean) => void;
   onClaim: (n: number) => void;
@@ -25,7 +27,7 @@ type Props = {
 
 const COL = 88; // px per route place: two chips side by side under an anchor of two
 
-export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, highlighted, onPlace, onSlot, onClaim, onAssign, onRelease }: Props) {
+export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, highlighted, tags, onPlace, onSlot, onClaim, onAssign, onRelease }: Props) {
   const size = wall.stretchSize;
   const anchorAt = anchorsOfPlaces(layout);
   // Usually the plan fills the layout; a plan with more routes than places shows the extra ones past the last anchor.
@@ -62,7 +64,7 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
             ...row.map((c, pos) => (
               <div key={`p-${s.n}-${pos}`} className="relative z-10 p-1" style={{ gridRow: 2, gridColumn: col + pos }}>
                 {c ? (
-                  <SlotChip climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind="rope" onClick={() => onSlot(c, mine)} />
+                  <SlotChip climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind="rope" tags={tags} onClick={() => onSlot(c, mine)} />
                 ) : mine ? (
                   <button type="button" aria-label={`Place a route on ${anchorsText(anchorAt[s.n * size + pos] === undefined ? [] : [anchorAt[s.n * size + pos]!])}`} className="vekt-press min-h-12 w-full rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted" onClick={() => onPlace(s.n, pos)}>
                     +

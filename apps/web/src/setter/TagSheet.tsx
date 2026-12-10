@@ -1,11 +1,12 @@
-// Add or remove style tags on the climbs picked on the wall screen.
+// Add or remove the gym's tags on the climbs picked on the wall screen.
 import { useState } from 'react';
+import type { SetterTag } from '@vekt/shared';
 import { nClimbs } from './grades';
 import { primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { StyleChips } from './StyleChips';
 
-export function TagSheet({ count, busy, onApply, onClose }: { count: number; busy: boolean; onApply: (add: string[], remove: string[]) => void; onClose: () => void }) {
+export function TagSheet({ count, tags: gymTags, busy, onApply, onClose }: { count: number; tags: SetterTag[]; busy: boolean; onApply: (add: string[], remove: string[]) => void; onClose: () => void }) {
   const [mode, setMode] = useState<'add' | 'remove'>('add');
   const [tags, setTags] = useState<string[]>([]);
   return (
@@ -18,7 +19,7 @@ export function TagSheet({ count, busy, onApply, onClose }: { count: number; bus
           </button>
         ))}
       </div>
-      <StyleChips value={tags} onChange={setTags} />
+      <StyleChips tags={gymTags} value={tags} onChange={setTags} />
       <button type="button" className={primary} disabled={busy || tags.length === 0} onClick={() => onApply(mode === 'add' ? tags : [], mode === 'remove' ? tags : [])}>
         {mode === 'add' ? 'Add' : 'Remove'} {tags.length} {tags.length === 1 ? 'tag' : 'tags'}
       </button>

@@ -14,6 +14,7 @@ import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 import { AgeChip } from '../age/AgeChip';
 import { kindOf, layoutFor, useSetterRopes } from '../apiRopes';
+import { useGymTags } from '../apiTags';
 import { AnchorBoard } from '../ropes/AnchorBoard';
 import { SectionStrip } from '../sections/SectionStrip';
 
@@ -62,6 +63,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   const colors = new Map(day.colors.map((c) => [c.id, c]));
   // Rope walls (round 3): grades read 5.x, and a wall with anchors is drawn anchor by anchor.
   const ropes = useSetterRopes(slug).data;
+  const gymTags = useGymTags(slug).data ?? [];
   const kind = kindOf(ropes, wall.id);
   const layout = layoutFor(ropes, wall.id);
   const sheetOpen = pool !== null || finishing !== null || assigning !== null;
@@ -99,7 +101,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
         <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
         <div className="flex flex-wrap gap-2">
           {climbs.map((c) => (
-            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} />
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} tags={gymTags} />
           ))}
         </div>
       </section>
@@ -122,6 +124,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
       {!layout && kind !== 'rope' && <SectionStrip slug={slug} wall={wall} me={day.me} admin={admin} onClaim={(n) => void on.claim(wall, n)} />}
       {layout ? (
         <AnchorBoard
+          tags={gymTags}
           day={day}
           wall={wall}
           layout={layout}
@@ -156,6 +159,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                       warned={warned.has(c.id)}
                       highlighted={highlighted.has(c.id)}
                       kind={kind}
+                      tags={gymTags}
                       onClick={() => setFinishing(c.id)}
                     />
                   ) : mine ? (
@@ -193,7 +197,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
         <p className="text-[13px] font-semibold text-fg-muted">Pool · {left.length} left</p>
         <div className="flex flex-wrap gap-2">
           {left.map((c) => (
-            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} onClick={busy ? undefined : () => pickFromPool(c.id)} />
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} tags={gymTags} onClick={busy ? undefined : () => pickFromPool(c.id)} />
           ))}
         </div>
       </div>
@@ -207,6 +211,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           busy={busy}
           refusal={refusal}
           ropes={ropes}
+          tags={gymTags}
           onClose={() => setPool(null)}
           onTake={(id, tag) => {
             const climb = left.find((c) => c.id === id);

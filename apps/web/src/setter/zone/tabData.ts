@@ -1,8 +1,8 @@
 // The zone page's tabs, as Plastic has them (Map · Wall · Gym · Setters · Tags · Photo; RIC is off at Silver Street, so
 // left out): which tab is remembered, and the numbers the Wall, Setters and Tags tabs draw from the set's climbs.
-import type { SetterClimb, SetterColor, WallKind } from '@vekt/shared';
+import { TAG_TYPES, type SetterClimb, type SetterColor, type SetterTag, type WallKind } from '@vekt/shared';
 import { gymStats, type KindStats } from '../overview/stats';
-import { tagLabel } from '../tags';
+import { tagName } from '../tags';
 
 export const ZONE_TABS = [
   { id: 'map', label: 'Map' },
@@ -78,18 +78,20 @@ export function setterCards(climbs: SetterClimb[], staff: Map<string, string>, c
 export type TagRow = { tag: string; group: string; label: string; count: number };
 export type TagCounts = { rows: TagRow[]; groups: string[]; untagged: number };
 
-// The tag sheet's group order; any other group follows, A to Z.
-const GROUP_ORDER = ['terrain', 'holds', 'movement'];
-const groupRank = (g: string) => (GROUP_ORDER.includes(g) ? GROUP_ORDER.indexOf(g) : GROUP_ORDER.length);
-const byGroup = (a: string, b: string) => groupRank(a) - groupRank(b) || a.localeCompare(b);
+// Before the gym's tags load, a tag's group is the word before its first dash, in the old sheet's order (any other
+// group follows, A to Z). Once they have, it is the tag's own group, in Plastic's order.
+const GROUP_ORDER: string[] = ['terrain', 'holds', 'movement'];
+const groupRank = (order: readonly string[], g: string) => (order.includes(g) ? order.indexOf(g) : order.length);
 
-/** How many climbs carry each tag, most used first; the groups in use; and how many climbs have no tag. A tag's group is
- *  the word before its first dash ("holds-crimp" is in holds). */
-export function tagCounts(climbs: SetterClimb[]): TagCounts {
+/** How many climbs carry each tag, most used first; the groups in use; and how many climbs have no tag. */
+export function tagCounts(climbs: SetterClimb[], tags: SetterTag[] = []): TagCounts {
   const n = new Map<string, number>();
   for (const c of climbs) for (const t of new Set(c.tags)) n.set(t, (n.get(t) ?? 0) + 1);
+  const order = tags.length > 0 ? TAG_TYPES : GROUP_ORDER;
+  const byGroup = (a: string, b: string) => groupRank(order, a) - groupRank(order, b) || a.localeCompare(b);
+  const groupOf = (key: string) => (tags.length > 0 ? (tags.find((t) => t.key === key)?.type ?? 'custom') : (key.split('-')[0] ?? key));
   const rows = [...n]
-    .map(([tag, count]) => ({ tag, group: tag.split('-')[0] ?? tag, label: tagLabel(tag) || tag, count }))
+    .map(([tag, count]) => ({ tag, group: groupOf(tag), label: tagName(tags, tag) || tag, count }))
     .sort((a, b) => b.count - a.count || byGroup(a.group, b.group) || a.label.localeCompare(b.label));
   return { rows, groups: [...new Set(rows.map((r) => r.group))].sort(byGroup), untagged: climbs.filter((c) => c.tags.length === 0).length };
 }

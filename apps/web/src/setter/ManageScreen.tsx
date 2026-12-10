@@ -12,6 +12,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     rows: [
       { to: 'walls', label: 'Walls', admin: true },
       { to: 'colors', label: 'Colours' },
+      { to: 'tags', label: 'Tags' },
       { to: 'targets', label: 'Targets' },
       { to: 'settings', label: 'Gym settings', admin: true },
       { to: 'climber-view', label: 'What climbers see', admin: true },

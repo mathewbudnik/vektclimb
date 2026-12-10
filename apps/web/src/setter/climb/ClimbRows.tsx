@@ -5,14 +5,14 @@
 // the entry sheet and the climb page each keep their own save. Plastic's Comments & ratings row is left out: VEKT has
 // no climber comments or star ratings yet.
 import { useState, type ReactNode } from 'react';
-import { SETTER_STATUS, type ClimbEdit, type MoveWall, type SetterColor, type SetterStaff, type WallKind } from '@vekt/shared';
+import { SETTER_STATUS, type ClimbEdit, type MoveWall, type SetterColor, type SetterStaff, type SetterTag, type WallKind } from '@vekt/shared';
 import type { Part } from '@vekt/geometry';
 import { RemixIcon } from '../../design/remixIcons';
 import { useMediaEnabled } from '../apiMedia';
 import { Scale, fromDay, input, toDay, chip } from '../fields';
 import { gradeLabel } from '../grades';
 import { StyleChips } from '../StyleChips';
-import { tagLabel } from '../tags';
+import { tagName } from '../tags';
 import { ColorBar } from '../Swatch';
 import { WallView3D } from '../WallView3D';
 import { ColourGradePicker } from './ColourGradePicker';
@@ -188,6 +188,8 @@ type Props = {
   planned?: boolean;
   wall: WallDrawing | null;
   others: OtherClimb[];
+  /** The gym's tags: the Tags row's names and picker. */
+  tags: SetterTag[];
   /** The Media row's content (photos and video); the row is left out while media is off. */
   media: ReactNode;
   /** Which row starts open. */
@@ -198,7 +200,7 @@ type Props = {
 
 export type RowName = 'colour' | 'setter' | 'notes' | 'wall' | 'location' | 'media' | 'tags' | 'points' | 'name';
 
-export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnly, planned = false, wall, others, media, initiallyOpen = null, move }: Props) {
+export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnly, planned = false, wall, others, media, tags, initiallyOpen = null, move }: Props) {
   const [open, setOpen] = useState<RowName | null>(initiallyOpen);
   const mediaOn = useMediaEnabled();
   const toggle = (r: RowName) => setOpen(open === r ? null : r);
@@ -287,8 +289,8 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
         </Row>
       )}
 
-      <Row label="Tags" summary={v.tags.map(tagLabel).join(', ')} open={open === 'tags'} onToggle={() => toggle('tags')}>
-        <StyleChips value={v.tags} onChange={(tags) => set('tags', tags)} disabled={readOnly} />
+      <Row label="Tags" summary={v.tags.map((k) => tagName(tags, k)).join(', ')} open={open === 'tags'} onToggle={() => toggle('tags')}>
+        <StyleChips tags={tags} value={v.tags} onChange={(tags) => set('tags', tags)} disabled={readOnly} />
       </Row>
 
       <Row label="Points" summary={v.points ?? ''} open={open === 'points'} onToggle={() => toggle('points')}>

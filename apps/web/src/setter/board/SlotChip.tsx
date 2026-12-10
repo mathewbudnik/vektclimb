@@ -1,8 +1,8 @@
 // One slot on the board: Plastic's mark (a circle in the hold colour with the grade inside), a tick once it is complete, a "!" when a warning or note names it;
 // under it the colour's name and its style once tagged ("orange · crimp"), so colour is never the only signal.
-import { SETTER_STATUS, type SetterClimb, type SetterColor, type WallKind } from '@vekt/shared';
+import { SETTER_STATUS, type SetterClimb, type SetterColor, type SetterTag, type WallKind } from '@vekt/shared';
 import { GradeDot } from '../Swatch';
-import { tagLabel } from '../tags';
+import { tagName } from '../tags';
 import { isFiltering, keeps, useBoardFilter } from './filter';
 
 type Props = {
@@ -14,9 +14,11 @@ type Props = {
   onClick?: () => void;
   /** The wall's kind: a route's grade reads 5.x. */
   kind?: WallKind;
+  /** The gym's tags, to name the style. */
+  tags: SetterTag[];
 };
 
-export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder' }: Props) {
+export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder', tags }: Props) {
   const style = climb.tags.find((t) => !t.startsWith('terrain-'));
   const finished = climb.status === SETTER_STATUS.COMPLETE || climb.status === SETTER_STATUS.CHECKED_OFF;
   const filter = useBoardFilter();
@@ -28,7 +30,7 @@ export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'b
         {finished && <span className="text-[13px] font-semibold" role="img" aria-label="Complete">✓</span>}
         {warned && <span className="text-[15px] font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
       </span>
-      <span className="w-full truncate text-[12px] text-fg-muted">{[color?.name.toLowerCase() ?? 'no colour', style && tagLabel(style)].filter(Boolean).join(' · ')}</span>
+      <span className="w-full truncate text-[12px] text-fg-muted">{[color?.name.toLowerCase() ?? 'no colour', style && tagName(tags, style)].filter(Boolean).join(' · ')}</span>
       {climb.status === SETTER_STATUS.CUT_SHORT && <span className="text-[12px] font-semibold">cut short</span>}
     </>
   );

@@ -3,7 +3,8 @@
 // feedback per climb. Counts only; no climber names. Each tab is one entry in TABS; the history import adds its own there.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import { rollUp, type SetterColor, type SetterReportSettersPlus, type SetterReportSpread } from '@vekt/shared';
+import { rollUp, type SetterColor, type SetterReportSettersPlus, type SetterReportSpread, type SetterTag } from '@vekt/shared';
+import { useGymTags } from './apiTags';
 import { useSetterDue, useSetterGym, useSpreadReport, wallLabel } from './api';
 import { csvHref, useClimbsReportPlus, useSettersReportPlus } from './apiData';
 import { EngagementTab } from './data/EngagementTab';
@@ -14,7 +15,7 @@ import { input } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { Swatch } from './Swatch';
-import { tagLabel } from './tags';
+import { tagName } from './tags';
 import { expectedOf } from './targets';
 import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type SortKey } from './reports';
 import type { ReportClimbRow } from '@vekt/shared';
@@ -84,7 +85,7 @@ function RangePicker({ today, from, to, onChange }: { today: string; from: strin
   );
 }
 
-function SetterCard({ s }: { s: SetterReportSettersPlus['setters'][number] }) {
+function SetterCard({ s, tags }: { s: SetterReportSettersPlus['setters'][number]; tags: SetterTag[] }) {
   const styles = topStyles(s.styles);
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-hair p-4" aria-label={s.name}>
@@ -111,13 +112,14 @@ function SetterCard({ s }: { s: SetterReportSettersPlus['setters'][number] }) {
         </div>
       </div>
       <SpreadChart planned={s.grades} compact />
-      <p className="text-[14px] text-fg-muted">{styles.length ? styles.map(([tag, n]) => `${tagLabel(tag)} ${n}`).join(' · ') : 'No styles tagged'}</p>
+      <p className="text-[14px] text-fg-muted">{styles.length ? styles.map(([tag, n]) => `${tagName(tags, tag)} ${n}`).join(' · ') : 'No styles tagged'}</p>
     </li>
   );
 }
 
 function SettersTab({ slug, range, setRange }: { slug: string; range: { from: string; to: string } | null; setRange: (r: { from: string; to: string }) => void }) {
   const due = useSetterDue(slug);
+  const gymTags = useGymTags(slug).data ?? [];
   const today = due.data?.today;
   const shown = range ?? (today ? rangeOf('8w', today) : null);
   const valid = !!shown && shown.from <= shown.to && dayCount(shown.from, shown.to) <= MAX_DAYS;
@@ -142,7 +144,7 @@ function SettersTab({ slug, range, setRange }: { slug: string; range: { from: st
           </div>
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {report.data.setters.map((s) => (
-              <SetterCard key={s.staffId} s={s} />
+              <SetterCard key={s.staffId} s={s} tags={gymTags} />
             ))}
           </ul>
         </>
@@ -162,6 +164,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterColor[] }) {
   const report = useSpreadReport(slug);
+  const gymTags = useGymTags(slug).data ?? [];
   if (report.isPending) return <Note>Loading…</Note>;
   if (!report.data) return <p className="text-[15px] text-ink-vermilion-text" role="alert">The report didn’t load. Reload and try again.</p>;
   const r: SetterReportSpread = report.data;
@@ -195,7 +198,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
             {styles.map(([tag, n], i) => (
               <li key={tag} className="flex min-h-11 items-center gap-3 border-b border-hair text-[15px]">
                 <span className="w-5 text-[13px] tabular-nums text-fg-muted">{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate">{tagLabel(tag)}</span>
+                <span className="min-w-0 flex-1 truncate">{tagName(gymTags, tag)}</span>
                 <span className="font-semibold tabular-nums">{n}</span>
               </li>
             ))}

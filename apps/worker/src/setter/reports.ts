@@ -132,6 +132,7 @@ export type LiveRow = {
   sc_color_id: string | null;
   sc_grade: number | null;
   sc_setters: string | null;
+  sc_tags: string | null; // the setter climb's tags: skills and the gym's own
   linked: string | null; // the setter climb's id
   sends: number;
   tries: number;
@@ -145,7 +146,7 @@ export async function liveClimbs(db: D1Database, gymId: string, now = Date.now()
   const { results } = await db
     .prepare(
       `SELECT c.id, w.id AS wall_id, ${WALL_NAME_SQL} AS wall_name, c.grade_numeric, c.hold_color, c.hold_color2, c.set_at, s.started_at, c.style_tags_json, c.consensus_grade,
-              sc.color_id AS sc_color_id, sc.grade AS sc_grade, sc.setter_ids_json AS sc_setters, sc.id AS linked,
+              sc.color_id AS sc_color_id, sc.grade AS sc_grade, sc.setter_ids_json AS sc_setters, sc.tags_json AS sc_tags, sc.id AS linked,
               (SELECT count(DISTINCT a.user_id) FROM ascents a WHERE a.climb_id = c.id AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)) AS sends,
               (SELECT coalesce(sum(t.tries), 0) FROM climb_tries t WHERE t.climb_id = c.id) AS tries
        FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
@@ -161,6 +162,10 @@ export async function liveClimbs(db: D1Database, gymId: string, now = Date.now()
 
 export const gradeOf = (r: LiveRow) => (r.linked ? r.sc_grade : r.grade_numeric);
 
+/** A live climb's setter tags as stored keys: the setter climb's (gym tags included; the climber map holds only the
+ *  skills), else, for a climb with no setter climb (a gym still on Plastic), the climb's own. */
+export const setterTagsOf = (r: LiveRow): string[] => strings(r.linked ? r.sc_tags : r.style_tags_json);
+
 export async function colorsOf(db: D1Database, gymId: string) {
   const { results } = await db.prepare('SELECT id, name, hex, hex2 FROM setter_colors WHERE gym_id = ?').bind(gymId).all<{ id: string; name: string; hex: string; hex2: string | null }>();
   return new Map(results.map((r) => [r.id, r]));
@@ -175,7 +180,7 @@ export async function spreadReport(db: D1Database, gym: GymRef): Promise<SetterR
   for (const r of rows) {
     const g = gradeKey(gradeOf(r));
     bump(grades, g);
-    for (const t of strings(r.style_tags_json)) bump(styles, t);
+    for (const t of setterTagsOf(r)) bump(styles, t);
     const known = r.linked && r.sc_color_id ? colors.get(r.sc_color_id) : undefined;
     const hex = (known?.hex ?? r.hold_color).toLowerCase();
     const key = known ? known.id : hex;

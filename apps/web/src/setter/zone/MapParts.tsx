@@ -2,7 +2,7 @@
 // sheet (GymMapFilterModal: grade range, date set, age, walls, setters, tags, benchmark, gem), and the ⋮ sheet with
 // Strip by colours / by tags. They show state and report taps; GymScreen decides what a tap does.
 import type { ReactNode } from 'react';
-import type { SetterColor, WallKind } from '@vekt/shared';
+import type { SetterColor, SetterTag, WallKind } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { RemixIcon } from '../../design/remixIcons';
 import { primary } from '../SetterShell';
@@ -82,6 +82,7 @@ export function MapFilterSheet(p: {
   walls: { id: string; name: string }[];
   setters: { id: string; name: string }[];
   tags: string[];
+  gymTags: SetterTag[];
 }) {
   const f = p.filter;
   const set = (o: Partial<MapFilter>) => p.onChange({ ...f, ...o });
@@ -137,7 +138,7 @@ export function MapFilterSheet(p: {
       )}
       {p.tags.length > 0 && (
         <Group label="Tags (all of them)">
-          <TagChips tags={p.tags} on={f.tags} toggle={(t) => set({ tags: toggleId(f.tags, t) })} />
+          <TagChips tags={p.tags} gymTags={p.gymTags} on={f.tags} toggle={(t) => set({ tags: toggleId(f.tags, t) })} />
         </Group>
       )}
       <Group label="Marked">
@@ -195,6 +196,7 @@ export function MapStripSheet(p: {
   colorIds: string[];
   colors: Map<string, SetterColor>;
   tags: string[];
+  gymTags: SetterTag[];
 }) {
   const title = p.by === 'colour' ? 'Strip by colours' : 'Strip by tags';
   const none = p.by === 'colour' ? p.colorIds.length === 0 : p.tags.length === 0;
@@ -219,7 +221,7 @@ export function MapStripSheet(p: {
         </Group>
       ) : (
         <Group label="Tags">
-          <TagChips tags={p.tags} on={p.picked} toggle={p.onToggle} />
+          <TagChips tags={p.tags} gymTags={p.gymTags} on={p.picked} toggle={p.onToggle} />
         </Group>
       )}
       {p.failed && (

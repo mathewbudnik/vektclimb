@@ -3,6 +3,10 @@ import { MAX_BOULDER_GRADE, ROPE_GRADES, gradeLabelOf, type WallKind } from '@ve
 
 export const gradeLabel = (grade: number | null, kind: WallKind = 'boulder'): string => gradeLabelOf(grade, kind);
 
+/** How a line names one climb: "Red V4 on Hummingbird 7" (the colour as the colour list has it, left out when unknown). */
+export const climbName = (c: { colorId: string | null; grade: number | null }, colors: ReadonlyMap<string, { name: string }>, kind: WallKind, wallName: string): string =>
+  [colors.get(c.colorId ?? '')?.name, gradeLabel(c.grade, kind), 'on', wallName].filter(Boolean).join(' ');
+
 /** Every grade a climb can have, easiest first. */
 export const GRADES: number[] = Array.from({ length: MAX_BOULDER_GRADE + 1 }, (_, g) => g);
 

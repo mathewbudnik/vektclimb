@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { pieceName, type FeedbackClimb, type GymSlug, type SetterFeedback } from '@vekt/shared';
 import type { Env } from '../index';
 import { gymOf, requireStaff, type GymRef } from './access';
-import { colorsOf, gradeOf, liveClimbs } from './reports';
+import { colorsOf, gradeOf, liveClimbs, setterTagsOf } from './reports';
 
 export const feedbackRoutes = new Hono<{ Bindings: Env }>();
 
@@ -99,7 +99,7 @@ export async function feedbackReport(db: D1Database, gym: GymRef, viewer: string
       votes: voteBy.get(r.id) ?? { harder: 0, asSet: 0, easier: 0 },
       sends: r.sends,
       tries: r.tries,
-      setterTags: strings(r.style_tags_json),
+      setterTags: [...new Set(setterTagsOf(r))],
       climberStyles,
       reactions: reactBy.get(r.id) ?? {},
       setters: setterIds.flatMap((id) => names.get(id) ?? []),

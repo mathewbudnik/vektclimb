@@ -1,11 +1,13 @@
 // The climb editor: PUT /api/setter/climbs/:id. Every edit names the version it was made from, so two setters
 // saving the same climb can't silently overwrite each other (Plastic's worst bug, per the owner): the second gets 409.
 import { Hono } from 'hono';
-import { BulkTagSchema, ClimbEditSchema, EditManySchema, SETTER_TAGS, type BulkTagResult, type MoveWalls } from '@vekt/shared';
+import { BulkTagSchema, ClimbEditSchema, EditManySchema, isBuiltinKey, type BulkTagResult, type MoveWalls } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { mirrorStatement } from './mirror';
+import { checkTags } from './tagCheck';
+import { listTags } from './tags';
 import { staffName } from './staff';
 import { localDay } from './assignment';
 import { climbText, shortDay } from './claims';
@@ -112,16 +114,24 @@ climbRoutes.post('/climbs/tag', async (c) => {
     .all<TagRow>();
   const gyms = [...new Set(results.map((r) => r.gym_id))];
   if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
-  const result: BulkTagResult = { changed: [], skipped: [] };
+  const result: BulkTagResult = { changed: [], skipped: [], saved: [] };
   if (gyms.length === 0) {
     result.skipped = ids.map((id) => ({ id, reason: 'not_found' }));
     return c.json(result);
   }
   const me = await requireStaff(c, gyms[0]!);
+  // Every key to add must be a live tag at the gym; one read (skipped when all are skills, which no gym can retire),
+  // and nothing is written if one isn't.
+  if (b.add.some((t) => !isBuiltinKey(t))) {
+    const live = new Set((await listTags(db, gyms[0]!)).filter((t) => !t.retired).map((t) => t.key));
+    const unknown = b.add.find((t) => !live.has(t));
+    if (unknown) return c.json({ error: 'unknown_tag', tag: unknown }, 400);
+  }
   const byId = new Map(results.map((r) => [r.id, r]));
   const now = Date.now();
   const statements: D1PreparedStatement[] = [];
   const updateAt = new Map<string, number>(); // id -> index of its setter_climbs UPDATE in the batch
+  const nextTags = new Map<string, string[]>();
   for (const id of ids) {
     const r = byId.get(id);
     // Stripped climbs and climbs in past sets are out of reach.
@@ -135,8 +145,11 @@ climbRoutes.post('/climbs/tag', async (c) => {
     }
     const had = JSON.parse(r.tags_json) as string[];
     const kept = had.filter((t) => !b.remove.includes(t));
-    const next = [...kept, ...SETTER_TAGS.filter((t) => b.add.includes(t) && !kept.includes(t))];
+    const next = [...new Set([...kept, ...b.add])];
     if (next.length === had.length && next.every((t, i) => t === had[i])) continue;
+    // The climb editor's cap: nothing is written when one climb would go past it.
+    if (next.length > 30) return c.json({ error: 'invalid', field: 'tags' }, 400);
+    nextTags.set(id, next);
     const tags_json = JSON.stringify(next);
     updateAt.set(id, statements.length);
     statements.push(
@@ -149,7 +162,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
       statements.push(
         db
           .prepare('UPDATE climbs SET style_tags_json = ? WHERE id = ? AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ? AND tags_json = ?)')
-          .bind(tags_json, r.live_climb_id, id, r.version + 1, tags_json),
+          .bind(JSON.stringify(next.filter(isBuiltinKey)), r.live_climb_id, id, r.version + 1, tags_json),
       );
     }
   }
@@ -168,8 +181,10 @@ climbRoutes.post('/climbs/tag', async (c) => {
     afterResponse(c, pushNotices(c.env, told));
     // A climb someone else saved since we read it wasn't touched (and its mirror did nothing): report it.
     for (const [id, i] of updateAt) {
-      if (done[i]!.meta.changes > 0) result.changed.push(id);
-      else result.skipped.push({ id, reason: 'stale' });
+      if (done[i]!.meta.changes > 0) {
+        result.changed.push(id);
+        result.saved.push({ id, version: byId.get(id)!.version + 1, tags: nextTags.get(id)! });
+      } else result.skipped.push({ id, reason: 'stale' });
     }
   }
   return c.json(result);
@@ -199,6 +214,8 @@ climbRoutes.put('/climbs/:id', async (c) => {
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
   const e = await body(c, ClimbEditSchema);
+  const unknownTag = await checkTags(db, row.gym_id, e.tags, JSON.parse(row.tags_json) as string[]);
+  if (unknownTag) return c.json({ error: 'unknown_tag', tag: unknownTag }, 400);
   // In a pending set the day's plan owns colour and grade, and a taken slot belongs to its holder (an admin may step in).
   // The holder always stays among the setters. A current set keeps round 1's rules.
   const pending = row.set_status === 'pending';

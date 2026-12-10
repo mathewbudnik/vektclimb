@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
 import { editOf } from './api';
 import { afterSwap, doneEdit, heldBy, isDirty, spotOf, statusEdit, tagNotice } from './entry';
-import { tagLabel } from './tags';
+import { tagName } from './tags';
 
 const climb: SetterClimb = {
   id: 'c1', setId: 's1', wallId: 'w1', colorId: 'col1', grade: 4, status: 1, setterIds: ['a', 'b'], tags: ['terrain-slab'],
@@ -44,10 +44,10 @@ describe('doneEdit', () => {
   });
 });
 
-describe('tagLabel', () => {
+describe('a skill id the tag list lacks', () => {
   it('drops the strand prefix', () => {
-    expect(tagLabel('holds-crimp')).toBe('crimp');
-    expect(tagLabel('movement-drop-knee')).toBe('drop knee');
+    expect(tagName([], 'holds-crimp')).toBe('crimp');
+    expect(tagName([], 'movement-drop-knee')).toBe('drop knee');
   });
 });
 

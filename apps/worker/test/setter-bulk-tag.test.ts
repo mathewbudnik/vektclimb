@@ -47,14 +47,36 @@ describe('bulk tagging', () => {
   it('adds a tag to several climbs, bumping each version', async () => {
     const res = await tag({ ids: slots, add: ['holds-crimp'] });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ changed: slots, skipped: [] });
+    expect(await res.json()).toMatchObject({ changed: slots, skipped: [] });
     for (const id of slots) expect(row(id)).toMatchObject({ tags_json: '["holds-crimp"]', version: 2 });
+  });
+
+  it('answers with each changed climb’s new version and tags, so the page can update its copy (audit S1)', async () => {
+    const res = await (await tag({ ids: [slots[0]], add: ['holds-crimp'] })).json();
+    expect(res.saved).toEqual([{ id: slots[0], version: 2, tags: ['holds-crimp'] }]);
+    const none = await (await tag({ ids: [slots[0]], add: ['holds-crimp'] })).json();
+    expect(none.saved).toEqual([]);
+  });
+
+  it('adds a tag named twice once (audit S6)', async () => {
+    await tag({ ids: [slots[0]], add: ['holds-crimp', 'holds-crimp'] });
+    expect(tags(slots[0]!)).toEqual(['holds-crimp']);
+  });
+
+  it('refuses to take a climb past 30 tags, as the climb editor does, and writes nothing (audit S6)', async () => {
+    const many = Array.from({ length: 29 }, (_, i) => String(i + 1));
+    f.db.prepare('update setter_climbs set tags_json = ? where id = ?').run(JSON.stringify(many), slots[0]!);
+    const res = await tag({ ids: [slots[0], slots[1]], add: ['holds-crimp', 'holds-pinch'] });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid', field: 'tags' });
+    expect(tags(slots[0]!)).toEqual(many);
+    expect(tags(slots[1]!)).toEqual([]);
   });
 
   it('changes nothing, and bumps no version, when the tags are already as asked (Focus 4)', async () => {
     await tag({ ids: slots, add: ['holds-crimp'] });
     const again = await (await tag({ ids: slots, add: ['holds-crimp'], remove: ['holds-pinch'] })).json();
-    expect(again).toEqual({ changed: [], skipped: [] });
+    expect(again).toMatchObject({ changed: [], skipped: [] });
     for (const id of slots) expect(row(id)).toMatchObject({ tags_json: '["holds-crimp"]', version: 2 });
   });
 
@@ -70,7 +92,7 @@ describe('bulk tagging', () => {
 
   it('reaches the live climb on the climber map (Focus 3)', async () => {
     const live = f.db.prepare("select id from setter_climbs where live_climb_id = 'c1'").get() as { id: string };
-    expect(await (await tag({ ids: [live.id], add: ['holds-crimp'] })).json()).toEqual({ changed: [live.id], skipped: [] });
+    expect(await (await tag({ ids: [live.id], add: ['holds-crimp'] })).json()).toMatchObject({ changed: [live.id], skipped: [] });
     expect(f.db.prepare("select style_tags_json from climbs where id = 'c1'").get()).toEqual({ style_tags_json: '["holds-crimp"]' });
     await tag({ ids: [live.id], remove: ['holds-crimp'] });
     expect(f.db.prepare("select style_tags_json from climbs where id = 'c1'").get()).toEqual({ style_tags_json: '[]' });
@@ -81,7 +103,7 @@ describe('bulk tagging', () => {
     await f.call('POST', `${API}/climbs/${slots[0]}/take`, { stretch: 0, pos: 0, tag: null }, ana.cookie);
     const pool = slots[1]!;
     const refused = await (await tag({ ids: [slots[0], pool], add: ['holds-crimp'] }, ben.cookie)).json();
-    expect(refused).toEqual({ changed: [pool], skipped: [{ id: slots[0], reason: 'not_yours' }] });
+    expect(refused).toMatchObject({ changed: [pool], skipped: [{ id: slots[0], reason: 'not_yours' }] });
     expect(tags(slots[0]!)).toEqual([]);
     expect((await (await tag({ ids: [slots[0]], add: ['holds-crimp'] }, ana.cookie)).json()).changed).toEqual([slots[0]]);
     expect((await (await tag({ ids: [slots[0]], add: ['holds-pinch'] })).json()).changed).toEqual([slots[0]]);
@@ -110,7 +132,8 @@ describe('bulk tagging', () => {
     }) as typeof f.env.DB.batch;
     const res = await (await tag({ ids: [live.id, slots[0]], add: ['holds-crimp'] })).json();
     f.env.DB.batch = real;
-    expect(res).toEqual({ changed: [slots[0]], skipped: [{ id: live.id, reason: 'stale' }] });
+    expect(res).toMatchObject({ changed: [slots[0]], skipped: [{ id: live.id, reason: 'stale' }] });
+    expect(res.saved.map((x: { id: string }) => x.id)).toEqual([slots[0]]);
     expect(row(live.id)).toMatchObject({ tags_json: '["holds-jug"]', version: 2 });
     expect(f.db.prepare("select style_tags_json from climbs where id = 'c1'").get()).toEqual({ style_tags_json: '[]' });
     expect(tags(slots[0]!)).toEqual(['holds-crimp']);
@@ -119,7 +142,7 @@ describe('bulk tagging', () => {
   it('skips a soft-deleted climb as not_found', async () => {
     f.db.prepare('update setter_climbs set deleted_at = 1 where id = ?').run(slots[0]!);
     const res = await (await tag({ ids: [slots[0], slots[1]], add: ['holds-crimp'] })).json();
-    expect(res).toEqual({ changed: [slots[1]], skipped: [{ id: slots[0], reason: 'not_found' }] });
+    expect(res).toMatchObject({ changed: [slots[1]], skipped: [{ id: slots[0], reason: 'not_found' }] });
   });
 
   it('answers a signed-out caller 401 even with ids from two gyms', async () => {

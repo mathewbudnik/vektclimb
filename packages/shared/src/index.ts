@@ -30,3 +30,4 @@ export * from './setterSwaps';
 export * from './setterFloor';
 export * from './setterSetters';
 export * from './setterLiveSet';
+export * from './setterTags';

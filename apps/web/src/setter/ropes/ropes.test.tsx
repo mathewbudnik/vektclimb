@@ -38,7 +38,7 @@ describe('the anchor board', () => {
   it('draws eight anchors holding 1, 2, 1, 2 and six pairs, one on a single anchor and one across two', () => {
     const d = day([climb('a', { claimedBy: 'ana', stretch: 2, pos: 0, colorId: 'red', grade: 8 })]);
     const html = renderToStaticMarkup(
-      <AnchorBoard day={d} wall={d.walls[0]!} layout={layout} colors={new Map(colors.map((c) => [c.id, c]))} admin={false} busy={false} warned={new Set()} highlighted={new Set()} onPlace={() => {}} onSlot={() => {}} onClaim={() => {}} onAssign={() => {}} onRelease={() => {}} />,
+      <AnchorBoard tags={[]} day={d} wall={d.walls[0]!} layout={layout} colors={new Map(colors.map((c) => [c.id, c]))} admin={false} busy={false} warned={new Set()} highlighted={new Set()} onPlace={() => {}} onSlot={() => {}} onClaim={() => {}} onAssign={() => {}} onRelease={() => {}} />,
     );
     expect(html.split('<span>Anchor</span>').length - 1).toBe(8);
     expect(html).toContain('grid-column:5 / span 2'); // anchor 4 holds places 5 and 6

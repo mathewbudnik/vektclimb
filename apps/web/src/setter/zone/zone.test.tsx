@@ -108,7 +108,7 @@ describe('the list bar', () => {
 
   it('the filter sheet lists Grade, Colour, Setter, Status as Plastic does, then Tag', () => {
     const html = renderToStaticMarkup(
-      <FilterSheet filter={{ ...NO_FILTER, grades: [3] }} onChange={noop} onClose={noop} grades={[{ value: 1, label: 'V1' }, { value: 3, label: 'V3' }]} statuses={[{ value: 1, label: 'Not set' }, { value: 5, label: 'Complete' }]} colorIds={[]} colors={new Map()} setters={[{ id: 's1', name: 'Sam' }]} tags={['terrain-slab']} />,
+      <FilterSheet filter={{ ...NO_FILTER, grades: [3] }} onChange={noop} onClose={noop} grades={[{ value: 1, label: 'V1' }, { value: 3, label: 'V3' }]} statuses={[{ value: 1, label: 'Not set' }, { value: 5, label: 'Complete' }]} colorIds={[]} colors={new Map()} setters={[{ id: 's1', name: 'Sam' }]} tags={['terrain-slab']} gymTags={[]} />,
     );
     const at = (w: string) => html.indexOf(`>${w}</legend>`);
     expect(at('Grade')).toBeLessThan(at('Setter'));

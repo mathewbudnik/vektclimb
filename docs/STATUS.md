@@ -5,7 +5,7 @@ Last updated: 2026-12-09.
 
 ## Live now
 
-vektclimb.com runs `main` at `290284fd` (worker version `53cc73a6`), deployed 2026-12-08. Remote migrations up to 0047, plus 0055, are applied (0042 is held for the setter history import).
+vektclimb.com runs `main` at `0863f502`, deployed 2026-12-09. Remote migrations up to 0047, plus 0055, are applied (0042 is held for the setter history import). #79 needed 0057 applied remotely before its deploy; whether it was is not recorded here.
 
 - **Climber DNA on You:** the 3D cable helix, built from your own sends. Tap it to unravel it into one bar per skill; tap a skill to see its next step and links.
 - **DNA names:** each climber is named after their strongest skill (Undertow, Fine Print, Stillwater...), or Compass when no skill leads.
@@ -36,6 +36,7 @@ vektclimb.com runs `main` at `290284fd` (worker version `53cc73a6`), deployed 20
 - **Test account removed (2026-12-07):** the demo "Smoke Log Tester" held live Silver Street territory; it was purged through the worker's own purge (deleted_at backdated), and territory rebuilt. The crown reads "Crown open".
 - **Setter tool (PRs #30, #31, #51, #52, #54):** `/setter`, a phone-first Plastic replacement for setters. Rounds 1 to 3: due list, walls and stretches, colour families, claims, grade targets, tasks, admin, ropes with anchors and set-age colours (none under 4 weeks, orange 4–8, red 8+), media, notifications, and what climbers see. Migrations 0035–0041 and 0043–0047 applied 2026-12-07. Checked live signed out only (sign-in screen). Setters sign in with the emailed code, which is still off on the live site (`emailOtp:false`, email sending on hold), so nobody can sign in to it live yet.
 - **Setter tool, Plastic baseline and round 4 (PRs #58–#66, deployed 2026-12-08):** the setter app laid out like Plastic. The map shows 3D walls with grades above them and VEKT wall names, and a wall page lists its climbs left to right. + adds a climb, and there are Assignment and Gym overview pages. Round 4 adds wall sections, two statuses (Not set, Complete) with Publish day, duplicate and neighbour checks, grade and colour swaps, rope 5.x grades, and plain wall ages with no "due" wording. The cleanup pass (#66) added quieter charts, 3D walls on the wall cards, and one Gym list. Migration 0055 (planned climbs moved to the two statuses) was applied 2026-12-08. Checked live signed out only; setter sign-in is still off.
+- **Setter tool, Plastic rebuild map PRs (#68–#79, deployed 2026-12-09):** the rebuild map itself (`docs/superpowers/specs/2026-12-09-plastic-rebuild-map.md`, #68); move a climb to another wall set the same day (#70); zone page tabs Map, Wall, Gym, Setters, Tags, Photo (#69); the sidebar's Setters opens setter stats (#71); map marks at each climb's own spot (#72); progress bar and grade and status filters on the zone page (#73); sections replace (#74); small fixes (#75); change the live set from wall settings (#76); the map filter and strip by colour or tag across the filtered walls (#77); reset parity with Plastic's counts and projected charts (#78); hide grades separately for boulders and ropes, migration 0057 (#79).
 - **Climber fixes (PR #53):** the reload guard reloads once more 5 s later if the first reload is also stale, and + Try / Undo work offline (queued in IndexedDB `vekt-tries`, sent in order when back online).
 - **e2e (PR #27):** the signed-in mock answers climbs, projects and progress, and the theme checks use the pass colours. `log-anywhere`, `crew-map` and `multi-gym-fixes` hard-code `localhost:4173`, so run them on the default port.
 
@@ -44,10 +45,7 @@ vektclimb.com runs `main` at `290284fd` (worker version `53cc73a6`), deployed 20
 | Work | Branch | State |
 |---|---|---|
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
-| Zone page polish (rebuild map PR 6): progress bar, grade and status filters | `claude/setter-zone-polish-a5071a` | Parts 1–2 committed, not pushed. The Solo/Collab setter picker and the Location/Tags prompts wait for setter-gym-tags to land, since both touch `ClimbRows.tsx`. |
-| Map filter and map ⋮ (rebuild map PR 9): grade range, date set, age, walls, setters, tags, benchmark, gem; strip by colour or tag across the walls the filter covers | `claude/setter-map-filter-e327e5` | Committed, not pushed. Tags are still the 18 skills (`climbTags` in `zone/zoneList.ts` is the one place to switch to gym tags). |
-| Reset parity (rebuild map PR 7): Clear all, Use current set counts, Reset colours, projected wall and gym charts with targets, Show previous set | `claude/setter-reset-parity-b099fd` | Committed, not pushed; waits on the owner's yes to push and open the PR. |
-| Climber view parity (rebuild map PR 10): hide-grade days set separately for boulders and ropes | `claude/setter-climber-view-68e1b0` | Committed, not pushed. Migration 0057 applied locally only; on ship, apply 0057 remotely before deploying the worker. |
+| Gym tags with tag mode (rebuild map PR 4): each gym's own tags in Plastic's groups, and tag mode on the zone page (pick a tag, tap the climbs that have it) | `claude/setter-plastic-finish-2f16f1` | Committed, not pushed. Carries migration 0056 (applied locally only); on ship, apply 0056 remotely before deploying the worker. Plan: `docs/superpowers/plans/2026-12-09-plastic-rebuild-finish.md`. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
 
 ## Next

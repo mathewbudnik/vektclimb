@@ -11,6 +11,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { call, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { kindOf, useSetterRopes } from './apiRopes';
+import { useGymTags } from './apiTags';
 import { ClimbCard } from './ClimbCard';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
@@ -337,6 +338,7 @@ export function GymScreen() {
   const [editing, setEditing] = useState<DueWall | null>(null);
   const floor = useSetterFloor(slug);
   const ropes = useSetterRopes(slug);
+  const gymTags = useGymTags(slug).data ?? [];
   const navigate = useNavigate();
   const { view, wall: picked } = useSearch({ strict: false }) as { view?: string; wall?: string };
   const [filter, setFilterRaw] = useState<MapFilter>(() => readMapFilter(slug));
@@ -486,6 +488,7 @@ export function GymScreen() {
           walls={g.walls.map((w) => ({ id: w.id, name: wallLabel(g.slug, w.name) }))}
           setters={filterSetters}
           tags={filterTags}
+          gymTags={gymTags}
         />
       )}
       {menuOpen && (
@@ -514,6 +517,7 @@ export function GymScreen() {
           colorIds={stripColorIds}
           colors={colorById}
           tags={stripTags}
+          gymTags={gymTags}
         />
       )}
       {editing && <SettingsSheet slug={g.slug} wall={editing} gymDefault={g.staleWeeks} onClose={() => setEditing(null)} />}
