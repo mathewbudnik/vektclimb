@@ -662,7 +662,6 @@ describe('S5 additions: counts, ticks, sent and liked filters, recent activity',
   it('a cursor made under one sent or liked filter is refused under another', async () => {
     const x = await world();
     seedMany(x, 40);
-    for (const p of seedMany(x, 0)) void p;
     const all = (await pageOf(x.Q, x.p2, 'sent=0')).nextCursor!;
     for (const qs of ['sent=1', 'liked=1', '']) expect((await browse(x.Q, x.p2, `${qs}&cursor=${encodeURIComponent(all)}`)).status, qs).toBe(400);
     expect((await browse(x.Q, x.p2, `sent=0&cursor=${encodeURIComponent(all)}`)).status).toBe(200);

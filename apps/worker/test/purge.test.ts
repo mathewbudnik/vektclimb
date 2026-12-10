@@ -222,6 +222,49 @@ describe('purgeDeleted', () => {
     expect(f.db.prepare("select count(*) n from spray_problem_holds where problem_id = 'pr'").get()).toEqual({ n: 2 });
   });
 
+  it('removes what a player did on spray problems, and what others left on a problem that goes with it (S5)', async () => {
+    deleted('gone', 31);
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    // pub: published by gone. gone1: deleted by gone, others only attempted it. gone2: deleted by gone, mate sent it. mine: mate's.
+    for (const [id, owner, deletedAt] of [['pub', 'gone', 'null'], ['gone1', 'gone', '5'], ['gone2', 'gone', '5'], ['mine', 'mate', 'null']] as const) {
+      f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, grade, foot_rule, status, created_at, updated_at, published_at, deleted_at)
+        values ('${id}', 'sw1', 'sst', 'sp1', '${owner}', 'Line ${id}', 3, 'marked', 'published', 1, 1, 1, ${deletedAt})`);
+      f.db.exec(`insert into spray_grade_history (problem_id, grade, at) values ('${id}', 3, 1)`);
+    }
+    const log = (id: string, user: string, problem: string, result: string, voided = 'null') =>
+      f.db.exec(`insert into spray_logs (id, client_id, user_id, problem_id, wall_id, gym_id, result, tries, day, at, logged_at, updated_at, voided_at)
+        values ('${id}', 'c-${id}', '${user}', '${problem}', 'sw1', 'sst', '${result}', null, '2026-11-01', 1, 1, 1, ${voided})`);
+    log('l1', 'gone', 'mine', 'send');
+    log('l2', 'mate', 'pub', 'send');
+    log('l3', 'mate', 'gone1', 'attempt');
+    log('l4', 'mate', 'gone1', 'send', '9');
+    log('l5', 'mate', 'gone2', 'flash');
+    f.db.exec(`insert into spray_likes (user_id, problem_id, created_at) values ('gone', 'mine', 1), ('mate', 'pub', 1), ('mate', 'gone1', 1), ('mate', 'gone2', 1)`);
+    f.db.exec(`insert into spray_votes (user_id, problem_id, grade, created_at, updated_at) values ('gone', 'mine', 4, 1, 1), ('mate', 'pub', 4, 1, 1), ('mate', 'gone1', 4, 1, 1)`);
+    f.db.exec(`insert into spray_acts (id, user_id, kind, created_at) values ('a1', 'gone', 'log', 1), ('a2', 'mate', 'log', 1)`);
+    f.db.exec(`insert into spray_comments (id, problem_id, author_id, body, created_at) values ('c1', 'mine', 'gone', 'by gone', 1), ('c2', 'pub', 'mate', 'by mate', 1), ('c3', 'gone1', 'mate', 'on a goner', 1), ('c4', 'gone2', 'mate', 'on a kept one', 1)`);
+    for (const c of ['c1', 'c3']) {
+      f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rp-${c}', 'x', 'spray_comment', '${c}', 'spam', 1)`);
+      f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('spray_comment', '${c}', 1)`);
+    }
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+
+    const ids = (sql: string) => (f.db.prepare(sql).all() as { id: string }[]).map((r) => r.id).sort();
+    // gone's own rows go; mate's on problems that stay, and gone2 (mate sent it), stay.
+    expect(ids('select id from spray_logs')).toEqual(['l2', 'l5']);
+    expect(ids("select problem_id as id from spray_likes")).toEqual(['gone2', 'pub']);
+    expect(ids("select problem_id as id from spray_votes")).toEqual(['pub']);
+    expect(ids('select id from spray_acts')).toEqual(['a2']);
+    expect(ids('select id from spray_comments')).toEqual(['c2', 'c4']);
+    expect(ids("select target_id as id from reports where target_type = 'spray_comment'")).toEqual([]);
+    expect(ids("select target_id as id from moderation_holds where target_type = 'spray_comment'")).toEqual([]);
+    // gone1 (nobody else sent it) is hard-deleted with its history; gone2 and pub stay, anonymous; mate's own problem is untouched.
+    expect(ids('select id from spray_problems')).toEqual(['gone2', 'mine', 'pub']);
+    expect(ids('select problem_id as id from spray_grade_history')).toEqual(['gone2', 'mine', 'pub']);
+    expect(f.db.prepare("select setter_id from spray_problems where id = 'gone2'").get()).toEqual({ setter_id: null });
+  });
+
   it('a climber reads a purged setter’s published problem with no setter (S3)', async () => {
     deleted('gone', 31);
     f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);

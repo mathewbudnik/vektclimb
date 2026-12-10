@@ -344,7 +344,7 @@ spraySocialRoutes.get('/problems/:id/social', async (c) => {
         sent: n.sent === 1,
         flashed: n.flashed === 1,
         liked: n.liked === 1,
-        vote: vote,
+        vote,
         canVote: n.sent === 1 && row.setter_id !== player.id,
       },
       sends: n.sends,

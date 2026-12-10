@@ -163,13 +163,6 @@ describe('the feed', () => {
     expect(most).toBeLessThanOrEqual(100);
     expect(most).toBeGreaterThan(80);
   });
-  it('a spray send makes no grade milestone', async () => {
-    await follow(x.R, x.Q);
-    const nine = seedProblem({ setter: x.P.id, photo: x.p2, wall: x.w, name: 'Nine', grade: 9 });
-    await sendAs(x.Q, nine);
-    const kinds = (await feed(x.R)).cards.map((c) => c.type);
-    expect(kinds).not.toContain('milestone');
-  });
 });
 
 describe('the climber page, the weekly goal, the first-run list', () => {

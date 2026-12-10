@@ -299,6 +299,35 @@ describe('export route', () => {
     expect(text).not.toContain('0.1,0.1'); // no outlines: they are the gym's data
   });
 
+  it('has your spray logs (undone ones with voidedAt), likes, votes and comments, and nothing of anyone else (S5)', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, grade, foot_rule, status, created_at, updated_at, published_at)
+      values ('pr', 'sw1', 'sst', 'sp1', '${other.id}', 'Line', 3, 'marked', 'published', 1, 1, 1)`);
+    const log = (id: string, user: string, result: string, at: number, voided: number | null, note: string | null) =>
+      f.db.exec(`insert into spray_logs (id, client_id, user_id, problem_id, wall_id, gym_id, result, tries, day, at, logged_at, note, updated_at, voided_at)
+        values ('${id}', 'c-${id}', '${user}', 'pr', 'sw1', 'sst', '${result}', null, '2026-11-01', ${at}, ${at + 1}, ${note ? `'${note}'` : 'null'}, 1, ${voided})`);
+    log('l1', me.id, 'send', 10, null, 'mine');
+    log('l2', me.id, 'attempt', 20, 30, null);
+    log('l3', other.id, 'send', 40, null, 'secret');
+    f.db.exec(`insert into spray_likes (user_id, problem_id, created_at) values ('${me.id}', 'pr', 5), ('${other.id}', 'pr', 6)`);
+    f.db.exec(`insert into spray_votes (user_id, problem_id, grade, created_at, updated_at) values ('${me.id}', 'pr', 4, 7, 8), ('${other.id}', 'pr', 9, 1, 1)`);
+    f.db.exec(`insert into spray_comments (id, problem_id, author_id, body, created_at, edited_at, deleted_at) values
+      ('c1', 'pr', '${me.id}', 'mine', 1, 2, null), ('c2', 'pr', '${me.id}', '', 3, null, 4), ('c3', 'pr', '${other.id}', 'theirs', 5, null, null)`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as Record<string, unknown[]>;
+    expect(body.sprayLogs).toEqual([
+      { id: 'l1', problemId: 'pr', result: 'send', tries: null, day: '2026-11-01', at: 10, loggedAt: 11, note: 'mine', voidedAt: null },
+      { id: 'l2', problemId: 'pr', result: 'attempt', tries: null, day: '2026-11-01', at: 20, loggedAt: 21, note: null, voidedAt: 30 },
+    ]);
+    expect(body.sprayLikes).toEqual([{ problemId: 'pr', createdAt: 5 }]);
+    expect(body.sprayVotes).toEqual([{ problemId: 'pr', grade: 4, createdAt: 7, updatedAt: 8 }]);
+    expect(body.sprayComments).toEqual([{ id: 'c1', problemId: 'pr', body: 'mine', createdAt: 1, editedAt: 2 }]);
+    for (const leak of ['secret', 'theirs', other.id]) expect(text).not.toContain(leak);
+  });
+
   it('exports 200 spray problems with their own holds only (S3)', async () => {
     const me = await player('Mat');
     f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);

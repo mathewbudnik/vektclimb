@@ -6,6 +6,7 @@
 import { weekOf } from '@vekt/engine';
 import { deleteClipObjects, extFor } from './beta';
 import type { Env } from './index';
+import { SPRAY_SEND_LIVE } from './spray/history';
 
 /** Days a deleted account can still be restored by signing back in. */
 export const RESTORE_DAYS = 30;
@@ -19,8 +20,15 @@ const OWN_TABLES = [
   'ascent_voids', // before 'ascents': a void row names a send, and both go in the same batch in this order
   'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'export_requests', 'kaya_links',
   'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'gym_follows',
-  'imported_sends', 'logbook_imports', 'spray_problem_saves',
+  'imported_sends', 'logbook_imports', 'spray_problem_saves', 'spray_logs', 'spray_likes', 'spray_votes', 'spray_acts',
 ] as const;
+
+/**
+ * The setter's spray problems that are hard-deleted (?1 is the setter): a draft, or a deleted one that no other player has a live send of.
+ * A deleted problem others sent (a moderation removal) is anonymised like a published one, so their history keeps its join.
+ */
+const SPRAY_GONE = `(status = 'draft' OR (deleted_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = spray_problems.id AND s.user_id != ?1 AND ${SPRAY_SEND_LIVE})))`;
+const SPRAY_GONE_IDS = `SELECT id FROM spray_problems WHERE setter_id = ?1 AND ${SPRAY_GONE}`;
 
 export async function purgeDeleted(env: Env, now: number): Promise<{ purged: number }> {
   const db = env.DB;
@@ -126,15 +134,20 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     ),
     q('DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE owner_id = ?1)', id),
     q('DELETE FROM lists WHERE owner_id = ?1', id),
-    // Their spray problems: drafts and deleted ones go with their holds, reports and holds; a published one stays, anonymous.
+    // Comments they wrote on spray problems go, with the reports and holds on them.
     ...['reports', 'moderation_holds'].map((t) =>
-      q(
-        `DELETE FROM ${t} WHERE target_type = 'spray_problem' AND target_id IN (SELECT id FROM spray_problems WHERE setter_id = ?1 AND (status = 'draft' OR deleted_at IS NOT NULL))`,
-        id,
-      ),
+      q(`DELETE FROM ${t} WHERE target_type = 'spray_comment' AND target_id IN (SELECT id FROM spray_comments WHERE author_id = ?1)`, id),
     ),
-    q(`DELETE FROM spray_problem_holds WHERE problem_id IN (SELECT id FROM spray_problems WHERE setter_id = ?1 AND (status = 'draft' OR deleted_at IS NOT NULL))`, id),
-    q(`DELETE FROM spray_problems WHERE setter_id = ?1 AND (status = 'draft' OR deleted_at IS NOT NULL)`, id),
+    q('DELETE FROM spray_comments WHERE author_id = ?1', id),
+    // Their spray problems that go (drafts, and deleted ones nobody else sent): what others left on them goes first (comments with their
+    // reports and holds, likes, votes, attempts and undone logs, the grade history), then the problems with their holds, reports and holds.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'spray_comment' AND target_id IN (SELECT id FROM spray_comments WHERE problem_id IN (${SPRAY_GONE_IDS}))`, id),
+    ),
+    ...['spray_comments', 'spray_likes', 'spray_votes', 'spray_logs', 'spray_grade_history'].map((t) => q(`DELETE FROM ${t} WHERE problem_id IN (${SPRAY_GONE_IDS})`, id)),
+    ...['reports', 'moderation_holds'].map((t) => q(`DELETE FROM ${t} WHERE target_type = 'spray_problem' AND target_id IN (${SPRAY_GONE_IDS})`, id)),
+    q(`DELETE FROM spray_problem_holds WHERE problem_id IN (${SPRAY_GONE_IDS})`, id),
+    q(`DELETE FROM spray_problems WHERE setter_id = ?1 AND ${SPRAY_GONE}`, id),
     q('UPDATE spray_problems SET setter_id = NULL WHERE setter_id = ?', id),
     // Reports and holds on their clips go before the clips do.
     ...(beta

@@ -20,7 +20,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds, sprayLogs, sprayLikes, sprayVotes, sprayComments] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, private_account, created_at, terms_version, terms_accepted_at, height_cm, reach_cm, invited_at, checklist_hidden_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -76,6 +76,11 @@ exportRoutes.get('/', async (c) => {
        FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN gyms g ON g.id = k.gym_id WHERE k.setter_id = ? ORDER BY k.created_at, k.id`),
     q(`SELECT ph.problem_id AS problemId, ph.hold_id AS holdId, ph.role FROM spray_problem_holds ph JOIN spray_problems k ON k.id = ph.problem_id
        WHERE k.setter_id = ? ORDER BY ph.problem_id, CASE ph.role WHEN 'start' THEN 0 WHEN 'hand' THEN 1 WHEN 'foot' THEN 2 ELSE 3 END, ph.hold_id`),
+    // S5: what they logged, liked, voted and wrote on spray problems. Their own rows only; undone logs keep `voidedAt`.
+    q('SELECT id, problem_id AS problemId, result, tries, day, at, logged_at AS loggedAt, note, voided_at AS voidedAt FROM spray_logs WHERE user_id = ? ORDER BY at, id'),
+    q('SELECT problem_id AS problemId, created_at AS createdAt FROM spray_likes WHERE user_id = ? ORDER BY created_at, problem_id'),
+    q('SELECT problem_id AS problemId, grade, created_at AS createdAt, updated_at AS updatedAt FROM spray_votes WHERE user_id = ? ORDER BY created_at, problem_id'),
+    q('SELECT id, problem_id AS problemId, body, created_at AS createdAt, edited_at AS editedAt FROM spray_comments WHERE author_id = ? AND deleted_at IS NULL ORDER BY created_at, id'),
   ]);
 
   // Hold rows grouped once by problem (they arrive in draw order), not filtered per problem.
@@ -129,6 +134,10 @@ exportRoutes.get('/', async (c) => {
         missingClimbReports: named(missingClimbReports.results),
         importedSends: importedSends.results,
         logbookImports: logbookImports.results,
+        sprayLogs: sprayLogs.results,
+        sprayLikes: sprayLikes.results,
+        sprayVotes: sprayVotes.results,
+        sprayComments: sprayComments.results,
         sprayProblems: (sprayProblems.results as { id: string; footRule: string; footRuleText: string | null; tags: string; hiddenAt: number | null }[]).map(
           ({ footRule, footRuleText, tags, hiddenAt, ...k }) => ({
             ...k,

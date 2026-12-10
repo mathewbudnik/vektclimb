@@ -983,6 +983,13 @@ describe('S5: sends, deleting and the grade history', () => {
     await sendBy(x.P, two);
     expect((await del(x.P, two)).status).toBe(204);
   });
+  it('staff can still hide a problem that others have sent', async () => {
+    const x = await world();
+    const { id } = await create(x.P, x);
+    await sendBy(x.Q, id);
+    expect((await hide(x.S, id)).status).toBe(200);
+    expect(rowsOf('select hidden_at is not null as h from spray_problems where id = ?', id)).toEqual([{ h: 1 }]);
+  });
   it('a race: a send lands after the reads, so the delete writes nothing', async () => {
     const x = await world();
     const { id } = await create(x.P, x);
