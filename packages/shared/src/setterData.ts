@@ -228,7 +228,16 @@ export const MENU_KINDS = [
 export type GymMenuKind = (typeof MENU_KINDS)[number]['kind'];
 
 const menuTitle = z.string().trim().min(1).max(40);
-const MenuLinkSchema = z.object({ type: z.literal('link'), url: z.string().url().max(500).startsWith('https://') });
+/** A menu link: parses as a URL, is https, and has a dotted host (so not "localhost" and not "https://http://x"). */
+export const isMenuUrl = (s: string): boolean => {
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && u.hostname.includes('.') && !u.hostname.includes('%');
+  } catch {
+    return false;
+  }
+};
+const MenuLinkSchema = z.object({ type: z.literal('link'), url: z.string().max(500).refine(isMenuUrl, 'Use a full web address starting with https://.') });
 const MenuTextSchema = z.object({ type: z.literal('text'), text: z.string().min(1).max(2000) });
 const MenuLeafSchema = z.discriminatedUnion('type', [MenuLinkSchema, MenuTextSchema]);
 /** An entry of a submenu: a title and a link or text, one level deep. */

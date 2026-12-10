@@ -2,11 +2,24 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GymMenuSchema, type GymMenu } from '@vekt/shared';
+import { GymMenuSchema, isMenuUrl, type GymMenu } from '@vekt/shared';
 import { GymMenuForm, newItem } from './GymMenuScreen';
 
 const show = (menu: GymMenu) =>
   renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><GymMenuForm slug="sst" start={menu} /></QueryClientProvider>);
+
+describe('a menu link', () => {
+  it('needs a real https address', () => {
+    expect(isMenuUrl('https://momentumclimbing.com/waiver')).toBe(true);
+    expect(['', 'https://', 'https://http://x.com/a', 'https://localhost', 'http://x.com'].map(isMenuUrl)).toEqual([false, false, false, false, false]);
+  });
+
+  it('warns under a bad link and starts a new link empty', () => {
+    const bad = show({ items: [{ id: 'a', kind: 'waiver', title: 'Waiver', body: { type: 'link', url: 'https://http://x.com' } }] });
+    expect(bad).toContain('Use a full web address starting with https://.');
+    expect(newItem('waiver').body).toEqual({ type: 'link', url: '' });
+  });
+});
 
 describe('the gym menu screen', () => {
   it('with no items says so and offers to add one', () => {

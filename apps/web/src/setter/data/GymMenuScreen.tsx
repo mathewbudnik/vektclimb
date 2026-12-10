@@ -3,7 +3,7 @@
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { MENU_KINDS, type GymMenu, type GymMenuEntry, type GymMenuItem, type GymMenuKind } from '@vekt/shared';
+import { MENU_KINDS, isMenuUrl, type GymMenu, type GymMenuEntry, type GymMenuItem, type GymMenuKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { moved } from '../apiAdmin';
 import { DATA_KEYS, saveGymMenu, useGymMenu } from '../apiData';
@@ -18,7 +18,7 @@ const MAX_ENTRIES = 10;
 const KIND_LABEL: Record<Kind, string> = { link: 'Link', text: 'Text', submenu: 'Submenu' };
 
 const emptyBody = (type: Kind): GymMenuItem['body'] =>
-  type === 'link' ? { type, url: 'https://' } : type === 'text' ? { type, text: '' } : { type, items: [{ title: '', body: { type: 'link', url: 'https://' } }] };
+  type === 'link' ? { type, url: '' } : type === 'text' ? { type, text: '' } : { type, items: [{ title: '', body: { type: 'link', url: '' } }] };
 
 /** A new item of one of the five kinds, with its default title; a waiver starts as a link and the rest as text. */
 export function newItem(kind: GymMenuKind): GymMenuItem {
@@ -37,7 +37,10 @@ function BodyFields({ body, label, onChange, kinds }: { body: GymMenuItem['body'
         ))}
       </div>
       {body.type === 'link' && (
-        <input type="url" className={input} aria-label={`${label} link`} placeholder="https://" value={body.url} onChange={(e) => onChange({ type: 'link', url: e.target.value })} />
+        <>
+          <input type="url" className={input} aria-label={`${label} link`} placeholder="https://" value={body.url} onChange={(e) => onChange({ type: 'link', url: e.target.value.trim() })} />
+          {body.url !== '' && !isMenuUrl(body.url) && <p className="text-[14px] text-ink-vermilion-text">Use a full web address starting with https://.</p>}
+        </>
       )}
       {body.type === 'text' && (
         <textarea className={`${input} py-2`} rows={4} maxLength={2000} aria-label={`${label} text`} value={body.text} onChange={(e) => onChange({ type: 'text', text: e.target.value })} />
@@ -61,7 +64,7 @@ function Entries({ title, entries, onChange }: { title: string; entries: GymMenu
       ))}
       {entries.length < MAX_ENTRIES && (
         <li>
-          <button type="button" className={chipTall} onClick={() => onChange([...entries, { title: '', body: { type: 'link', url: 'https://' } }])}>
+          <button type="button" className={chipTall} onClick={() => onChange([...entries, { title: '', body: { type: 'link', url: '' } }])}>
             Add an entry
           </button>
         </li>
@@ -70,7 +73,7 @@ function Entries({ title, entries, onChange }: { title: string; entries: GymMenu
   );
 }
 
-const complete = (b: Body) => (b.type === 'link' ? /^https:\/\/\S+$/.test(b.url) : b.text.trim().length > 0);
+const complete = (b: Body) => (b.type === 'link' ? isMenuUrl(b.url) : b.text.trim().length > 0);
 const itemOk = (it: GymMenuItem) =>
   it.title.trim().length > 0 &&
   (it.body.type === 'submenu' ? it.body.items.every((e) => e.title.trim().length > 0 && complete(e.body)) : complete(it.body));
@@ -84,7 +87,11 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const dirty = JSON.stringify(items) !== saved;
   const valid = items.every(itemOk);
-  const set = (i: number, it: GymMenuItem) => setItems(items.map((x, j) => (j === i ? it : x)));
+  const edit = (next: GymMenuItem[]) => {
+    setNote(null);
+    setItems(next);
+  };
+  const set = (i: number, it: GymMenuItem) => edit(items.map((x, j) => (j === i ? it : x)));
 
   const submit = async () => {
     setBusy(true);
@@ -115,20 +122,23 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
               <Entries title={it.title || `Item ${i + 1}`} entries={it.body.items} onChange={(e) => set(i, { ...it, body: { type: 'submenu', items: e } })} />
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={chipTall} aria-label={`Move ${it.title} up`} disabled={i === 0} onClick={() => setItems(moved(items, i, -1))}>Up</button>
-              <button type="button" className={chipTall} aria-label={`Move ${it.title} down`} disabled={i === items.length - 1} onClick={() => setItems(moved(items, i, 1))}>Down</button>
-              <button type="button" className={chipTall} onClick={() => setItems(items.filter((_, j) => j !== i))}>Remove</button>
+              <button type="button" className={chipTall} aria-label={`Move ${it.title} up`} disabled={i === 0} onClick={() => edit(moved(items, i, -1))}>Up</button>
+              <button type="button" className={chipTall} aria-label={`Move ${it.title} down`} disabled={i === items.length - 1} onClick={() => edit(moved(items, i, 1))}>Down</button>
+              <button type="button" className={chipTall} onClick={() => edit(items.filter((_, j) => j !== i))}>Remove</button>
             </div>
           </li>
         ))}
       </ul>
       {adding ? (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of item">
-          {MENU_KINDS.map((k) => (
-            <button key={k.kind} type="button" className={chipTall} onClick={() => { setItems([...items, newItem(k.kind)]); setAdding(false); }}>
-              {k.title}
-            </button>
-          ))}
+        <div className="flex flex-col gap-2">
+          <p className="text-[15px] font-semibold">Add which item?</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of item">
+            {MENU_KINDS.map((k) => (
+              <button key={k.kind} type="button" className={chipTall} onClick={() => { edit([...items, newItem(k.kind)]); setAdding(false); }}>
+                {k.title}
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
         <button type="button" className={`${chipTall} self-start`} disabled={items.length >= MAX_ITEMS} onClick={() => setAdding(true)}>
@@ -138,7 +148,7 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
       <button type="button" className={`${primary} self-start`} disabled={busy || !dirty || !valid} onClick={submit}>
         Save
       </button>
-      {!valid && <p className="text-[14px] text-fg-muted">Every item needs a title, and each link needs an https:// address.</p>}
+      {!valid && <p className="text-[14px] text-fg-muted">Every item needs a title, and each link needs a full https:// address.</p>}
       {note && (
         <p className={`text-[15px] ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>
           {note.text}

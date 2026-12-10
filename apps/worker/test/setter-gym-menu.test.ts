@@ -50,6 +50,13 @@ describe('the gym menu', () => {
     expect((await put({ items: [nested] })).status).toBe(400);
   });
 
+  it('refuses a link that is not a real https address, and accepts one that is', async () => {
+    const withUrl = (url: string) => ({ items: [{ ...link(1), body: { type: 'link', url } }] });
+    expect((await put(withUrl('https://http://x.com/a'))).status).toBe(400);
+    expect((await put(withUrl('https://localhost'))).status).toBe(400);
+    expect((await put(withUrl('https://momentumclimbing.com/waiver'))).status).toBe(200);
+  });
+
   it('refuses an empty or over-long title and text', async () => {
     expect((await put({ items: [{ ...link(1), title: '   ' }] })).status).toBe(400);
     expect((await put({ items: [{ ...link(1), title: 'x'.repeat(41) }] })).status).toBe(400);
