@@ -137,7 +137,7 @@ describe('two climbs, two timers', () => {
     const data = new Map<string, string>();
     const store = timerStore(mapStorage(data));
     store.write('c1', start(IDLE, t0));
-    store.write('c2', pause(start(IDLE, t0 + 10_000), t0 + 40_000));
+    store.write('c2', pause(start(IDLE, t0 + 10_000), t0 + 40_000), t0 + 40_000);
     const a = store.read('c1', t0 + 60_000);
     const b = store.read('c2', t0 + 60_000);
     expect(isRunning(a)).toBe(true);
@@ -155,6 +155,44 @@ describe('two climbs, two timers', () => {
     expect(timerKey('a/b c')).not.toBe(timerKey('a'));
     expect(isIdle(store.read('a', t0 + 1))).toBe(true);
     expect(isRunning(store.read('a/b c', t0 + 1))).toBe(true);
+  });
+});
+
+describe('a paused timer goes stale too', () => {
+  const paused = { carriedMs: 30_000, startedAt: null };
+  it('paused 7 h ago reads as IDLE and the store removes the key', () => {
+    const value = raw({ ...paused, savedAt: t0 - 7 * HOUR });
+    expect(parseTimer(value, t0)).toEqual(IDLE);
+    const data = new Map([[timerKey('c1'), value]]);
+    expect(timerStore(mapStorage(data)).read('c1', t0)).toEqual(IDLE);
+    expect(data.has(timerKey('c1'))).toBe(false);
+  });
+  it('a paused timer saved without a time reads as IDLE', () => {
+    expect(parseTimer(raw(paused), t0)).toEqual(IDLE);
+  });
+  it('a paused timer saved an hour ago is kept', () => {
+    expect(parseTimer(raw({ ...paused, savedAt: t0 - HOUR }), t0)).toEqual({ startedAt: null, carriedMs: 30_000, restMs: null });
+  });
+  it('the store stamps the save time, so a paused timer survives a reload and then expires', () => {
+    const data = new Map<string, string>();
+    timerStore(mapStorage(data)).write('c1', pause(start(IDLE, t0), t0 + 30_000), t0 + 30_000);
+    expect(timerStore(mapStorage(data)).read('c1', t0 + HOUR).carriedMs).toBe(30_000);
+    expect(isIdle(timerStore(mapStorage(data)).read('c1', t0 + 30_000 + 7 * HOUR))).toBe(true);
+  });
+});
+
+describe('two tabs on one storage', () => {
+  it('a read sees what the other store wrote, and a reset there', () => {
+    const data = new Map<string, string>();
+    const a = timerStore(mapStorage(data));
+    const b = timerStore(mapStorage(data));
+    a.write('c1', start(IDLE, t0), t0);
+    expect(isRunning(b.read('c1', t0 + 1))).toBe(true);
+    b.write('c1', pause(start(IDLE, t0), t0 + 5_000), t0 + 5_000);
+    expect(isRunning(a.read('c1', t0 + 6_000))).toBe(false);
+    expect(a.read('c1', t0 + 6_000).carriedMs).toBe(5_000);
+    b.write('c1', IDLE);
+    expect(isIdle(a.read('c1', t0 + 7_000))).toBe(true);
   });
 });
 

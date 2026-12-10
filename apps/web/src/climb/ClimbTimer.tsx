@@ -11,8 +11,9 @@ const getStore = () => (store ??= timerStore(browserStorage()));
 const CHIP = `vekt-chip px-3 text-[14px] ${FOCUS}`;
 
 export function ClimbTimer({ climbId }: { climbId: string }) {
-  const [s, setS] = useState<TimerState>(IDLE);
-  const [now, setNow] = useState(0);
+  // Read on the client when the component is created, so a tap never lands on a wrong idle. Server markup stays idle.
+  const [s, setS] = useState<TimerState>(() => (typeof window === 'undefined' ? IDLE : getStore().read(climbId, Date.now())));
+  const [now, setNow] = useState(() => (typeof window === 'undefined' ? 0 : Date.now()));
   const buzzedFor = useRef<number | null>(null);
   const prevLeft = useRef<number | null>(null);
 
@@ -21,21 +22,23 @@ export function ClimbTimer({ climbId }: { climbId: string }) {
     setNow(Date.now());
   }, [climbId]);
 
+  const left = remainingMs(s, now);
+  const running = isRunning(s);
+  const over = left === 0;
+
+  // Ticks only while the stopwatch or the countdown is moving: not paused, not at zero.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') setNow(Date.now());
       else prevLeft.current = null;
     };
     document.addEventListener('visibilitychange', onVisible);
-    const id = s.startedAt === null ? null : setInterval(() => setNow(Date.now()), 500);
+    const id = s.startedAt === null || over ? null : setInterval(() => setNow(Date.now()), 500);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       if (id !== null) clearInterval(id);
     };
-  }, [s.startedAt]);
-
-  const left = remainingMs(s, now);
-  const running = isRunning(s);
+  }, [s.startedAt, over]);
 
   useEffect(() => {
     const was = prevLeft.current;
@@ -52,7 +55,6 @@ export function ClimbTimer({ climbId }: { climbId: string }) {
     setNow(Date.now());
   };
 
-  const over = left === 0;
   const idle = !running && s.carriedMs === 0 && s.restMs === null;
   const status = over ? 'Rest over' : !running && !idle ? 'Paused' : left !== null ? 'Resting' : '';
   const button = (label: string, name: string, onClick: () => void) => (
@@ -60,7 +62,7 @@ export function ClimbTimer({ climbId }: { climbId: string }) {
       {label}
     </button>
   );
-  const rest = button('Rest 3:00', 'Start a 3 minute rest', () => act(startRest(Date.now(), REST_PRESETS_MS[0])));
+  const rest = button('Rest 3:00', 'Rest 3:00, start a 3 minute rest', () => act(startRest(Date.now(), REST_PRESETS_MS[0])));
   const reset = button('Reset', 'Reset the timer', () => act(IDLE));
 
   return (

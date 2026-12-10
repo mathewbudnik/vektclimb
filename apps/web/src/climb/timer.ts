@@ -71,10 +71,15 @@ export function parseTimer(raw: string | null, now: number): TimerState {
   if (!isNum(carriedMs) || carriedMs < 0 || carriedMs > MAX_MS) return IDLE;
   if (restMs !== null && !(isNum(restMs) && isPreset(restMs))) return IDLE;
   if (startedAt !== null && Math.abs(now - startedAt) > MAX_MS) return IDLE;
+  // A paused timer goes stale like a running one: it needs the time it was saved, and that must be within MAX_MS of now.
+  if (startedAt === null) {
+    const savedAt = get('savedAt');
+    if (!isNum(savedAt) || Math.abs(now - savedAt) > MAX_MS) return IDLE;
+  }
   return { startedAt, carriedMs, restMs };
 }
 
-export const serializeTimer = (s: TimerState): string => JSON.stringify({ v: 1, ...s });
+export const serializeTimer = (s: TimerState, savedAt: number = Date.now()): string => JSON.stringify({ v: 1, ...s, savedAt });
 
 /** localStorage, or null when even reading the global throws (older private modes). */
 export function browserStorage(): StorageLike | null {
@@ -85,43 +90,43 @@ export function browserStorage(): StorageLike | null {
   }
 }
 
-/** Storage with a per-page-session memory in front; every storage call is try/catch. */
+/** Storage is the truth, so two tabs agree. The memory copy only holds what storage could not keep (private mode, full). */
 export function timerStore(storage: StorageLike | null): {
   read(climbId: string, now: number): TimerState;
-  write(climbId: string, s: TimerState): void;
+  write(climbId: string, s: TimerState, now?: number): void;
 } {
   const memory = new Map<string, TimerState>();
-  const attempt = (fn: (st: StorageLike) => void): void => {
-    if (!storage) return;
+  const attempt = (fn: (st: StorageLike) => void): boolean => {
+    if (!storage) return false;
     try {
       fn(storage);
+      return true;
     } catch {
-      /* private mode or full: the memory copy carries on */
+      return false;
     }
   };
   return {
     read(climbId, now) {
       const key = timerKey(climbId);
-      const held = memory.get(key);
-      if (held) return held;
       let stored: string | null = null;
       attempt((st) => {
         stored = st.getItem(key);
       });
+      if (stored === null) return memory.get(key) ?? IDLE;
       const s = parseTimer(stored, now);
-      if (stored !== null && isIdle(s)) attempt((st) => st.removeItem(key));
-      if (!isIdle(s)) memory.set(key, s);
+      if (isIdle(s)) {
+        memory.delete(key);
+        attempt((st) => st.removeItem(key));
+      }
       return s;
     },
-    write(climbId, s) {
+    write(climbId, s, now = Date.now()) {
       const key = timerKey(climbId);
       if (isIdle(s)) {
         memory.delete(key);
         attempt((st) => st.removeItem(key));
-      } else {
-        memory.set(key, s);
-        attempt((st) => st.setItem(key, serializeTimer(s)));
-      }
+      } else if (attempt((st) => st.setItem(key, serializeTimer(s, now)))) memory.delete(key);
+      else memory.set(key, s);
     },
   };
 }
