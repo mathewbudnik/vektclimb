@@ -19,6 +19,7 @@ const ReportsScreen = lazyRouteComponent(() => import('./ReportsScreen'), 'Repor
 const AssignmentScreen = lazyRouteComponent(() => import('./AssignmentScreen'), 'AssignmentScreen');
 const WallsAdminScreen = lazyRouteComponent(() => import('./admin/WallsAdminScreen'), 'WallsAdminScreen');
 const NewWallScreen = lazyRouteComponent(() => import('./admin/NewWallScreen'), 'NewWallScreen');
+const WallLineScreen = lazyRouteComponent(() => import('./admin/WallLineScreen'), 'WallLineScreen');
 const GymSettingsScreen = lazyRouteComponent(() => import('./admin/GymSettingsScreen'), 'GymSettingsScreen');
 const CardsScreen = lazyRouteComponent(() => import('./data/CardsScreen'), 'CardsScreen');
 const ExportScreen = lazyRouteComponent(() => import('./data/ExportScreen'), 'ExportScreen');
@@ -102,6 +103,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls', component: WallsAdminScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls/new', component: NewWallScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls/$wall/line', component: WallLineScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/settings', component: GymSettingsScreen }),
   createRoute({
     getParentRoute: () => root,

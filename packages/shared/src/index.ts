@@ -21,6 +21,7 @@ export * from './setterColorNames';
 export * from './weeks';
 export * from './setterMedia';
 export * from './setterAdmin';
+export * from './setterWallLine';
 export * from './setterRopes';
 export * from './setterData';
 export * from './setterReports';

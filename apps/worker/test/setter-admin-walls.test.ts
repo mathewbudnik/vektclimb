@@ -183,3 +183,62 @@ describe('who may', () => {
     expect((await f.call('GET', '/api/setter/gyms/sst/admin/walls')).status).toBe(401);
   });
 });
+
+describe('wall line', () => {
+  const putLine = (id: string, line: unknown, ck = cookie) => f.call('PUT', `/api/setter/walls/${id}/line`, { line }, ck);
+  const made = async () =>
+    (await (await f.call('POST', '/api/setter/gyms/sst/admin/walls', { name: 'Slab', line: [[300, 300], [400, 300]] }, cookie)).json()).id as string;
+  const setUp = async (id: string) => {
+    const color = (f.db.prepare('select id from setter_colors limit 1').get() as { id: string }).id;
+    await f.call('POST', `/api/setter/walls/${id}/sets`, { name: 'First', setDate: NOW, distribution: [{ colorId: color, counts: { '3': 2 } }], setNow: true }, cookie);
+    f.db.exec(`update setter_climbs set pin_x = 350, pin_y = 305 where id = (select id from setter_climbs where wall_id = '${id}' order by id limit 1)`);
+  };
+
+  it('refuses a seeded wall with 409 and changes nothing', async () => {
+    f.db.exec("update walls set source_id = 'plastic-1' where id = 'w1'");
+    const before = f.db.prepare("select polyline_json, label_at_json from walls where id = 'w1'").get();
+    const res = await putLine('w1', [[0, 0], [100, 50]]);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'seeded_wall' });
+    expect(f.db.prepare("select polyline_json, label_at_json from walls where id = 'w1'").get()).toEqual(before);
+    expect((await admin()).walls.find((w: { id: string }) => w.id === 'w1').editable).toBe(false);
+  });
+
+  it('saves the new line, rebuilds the outline and iso geometry, and recomputes the label point', async () => {
+    const id = await made();
+    expect((await admin()).walls.find((w: { id: string }) => w.id === id).editable).toBe(true);
+    const res = await putLine(id, [[100, 100], [100, 200]]);
+    expect(res.status).toBe(200);
+    const row = f.db.prepare('select polyline_json, iso_geometry_json, label_at_json from walls where id = ?').get(id) as { polyline_json: string; iso_geometry_json: string; label_at_json: string };
+    expect(row.label_at_json).toBe('[100,150]');
+    const outline = JSON.parse(row.polyline_json) as [number, number][];
+    expect(outline[0]).toEqual([100, 100]);
+    expect(outline[outline.length - 1]).toEqual([100, 100]);
+    expect(Object.keys(JSON.parse(row.iso_geometry_json))).toEqual(expect.arrayContaining(['footprint', 'face', 'cap']));
+  });
+
+  it('moves the placed climbs of the current set with the line, keeping share and distance off it', async () => {
+    const id = await made();
+    await setUp(id);
+    const live = f.db.prepare("select live_climb_id as l from setter_climbs where pin_x = 350 and wall_id = ?").get(id) as { l: string | null };
+    // the line moves 100 right and 50 down: the pin at 350,305 (halfway, 5 off the line) goes to 450,355
+    expect((await putLine(id, [[400, 350], [500, 350]])).status).toBe(200);
+    expect(f.db.prepare('select pin_x, pin_y from setter_climbs where wall_id = ? and pin_y = 355').all(id)).toEqual([{ pin_x: 450, pin_y: 355 }]);
+    if (live.l) expect(f.db.prepare('select pin_x, pin_y from climbs where id = ?').get(live.l)).toEqual({ pin_x: 450, pin_y: 355 });
+    // a 90 degree turn takes the same pin to the matching spot beside the turned line
+    expect((await putLine(id, [[450, 300], [450, 400]])).status).toBe(200);
+    expect(f.db.prepare('select pin_x, pin_y from setter_climbs where wall_id = ? and pin_x = 445', ).all(id)).toEqual([{ pin_x: 445, pin_y: 350 }]);
+  });
+
+  it('refuses a line too short to be a wall, and a setter, and a Plastic-run gym', async () => {
+    const id = await made();
+    const short = await putLine(id, [[10, 10], [10.2, 10]]);
+    expect(short.status).toBe(400);
+    expect(await short.json()).toEqual({ error: 'line_too_short' });
+    const s = await f.signIn('sam');
+    f.addStaff(s.email, 'setter');
+    expect((await putLine(id, [[0, 0], [90, 0]], s.cookie)).status).toBe(403);
+    f.db.exec("update setter_gyms set run_by_vekt = 0 where gym_id = 'sst'");
+    expect((await putLine(id, [[0, 0], [90, 0]])).status).toBe(409);
+  });
+});

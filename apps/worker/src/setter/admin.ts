@@ -13,7 +13,11 @@ import {
   RetireSchema,
   RoleChangeSchema,
   WallLabelSchema,
+  WallLineSchema,
   WallOrderSchema,
+  carryPin,
+  faceOf,
+  midpoint,
   pieceName,
   type AdminWalls,
   type GymDrawing,
@@ -146,6 +150,7 @@ adminRoutes.get('/gyms/:slug/admin/walls', async (c) => {
       setDate: w.set_date,
       pending: w.pending === 1,
       madeHere: w.source_id == null,
+      editable: w.source_id == null,
       rotationWeeks: w.rotation_weeks,
       stretchSize: w.stretch_size ?? DEFAULT_STRETCH,
     })),
@@ -300,19 +305,13 @@ export function outlineOf(face: Pt[]): Pt[] {
   return [...face, ...back.reverse(), face[0]!];
 }
 
-/** The point halfway along a line, for the wall's label. */
-export function midpoint(line: Pt[]): Pt {
-  const seg = line.slice(1).map((p, i) => Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]));
-  let d = seg.reduce((a, b) => a + b, 0) / 2;
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i]!) {
-      const t = seg[i] ? d / seg[i]! : 0;
-      const [a, b] = [line[i]!, line[i + 1]!];
-      return [round1(a[0] + (b[0] - a[0]) * t), round1(a[1] + (b[1] - a[1]) * t)];
-    }
-    d -= seg[i]!;
-  }
-  return line[line.length - 1]!;
+export { midpoint };
+
+/** Everything a wall's line becomes in the database: its stored outline, its 3D geometry and where its label sits. */
+export function wallGeometry(face: Pt[]) {
+  const outline = outlineOf(face);
+  const iso = buildIsoWall(outline, [], { height: 40 }); // as the seed builds it (db/snapshot.ts)
+  return { outline, iso, labelAt: midpoint(face) };
 }
 
 adminRoutes.post('/gyms/:slug/admin/walls', async (c) => {
@@ -330,8 +329,7 @@ adminRoutes.post('/gyms/:slug/admin/walls', async (c) => {
   if (walls.some((w) => taken(w.name) || taken(shownName(gym.slug, w.name, w.label)))) return fail(c, 409, 'name_taken');
 
   const id = `${gym.slug}-wv${crypto.randomUUID().slice(0, 8)}`;
-  const outline = outlineOf(face);
-  const iso = buildIsoWall(outline, [], { height: 40 }); // as the seed builds it (db/snapshot.ts)
+  const { outline, iso, labelAt } = wallGeometry(face);
   const order = await db.prepare('SELECT coalesce(max(display_order), -1) + 1 AS n FROM walls WHERE gym_id = ?').bind(gym.id).first<{ n: number }>();
   // Its region: that of a wall it touches (the seed's own grouping rule), else a region of its own.
   const cfg = await db.prepare('SELECT config_json FROM gyms WHERE id = ?').bind(gym.id).first<{ config_json: string }>();
@@ -356,9 +354,47 @@ adminRoutes.post('/gyms/:slug/admin/walls', async (c) => {
         `INSERT INTO walls (id, gym_id, source_id, name, kind, polyline_json, label_at_json, zone_json, parts_json, iso_geometry_json, region_id, display_order)
          VALUES (?, ?, NULL, ?, 'boulder', ?, ?, NULL, NULL, ?, ?, ?)`,
       )
-      .bind(id, gym.id, b.name, JSON.stringify(outline), JSON.stringify(midpoint(face)), JSON.stringify(iso), regionId, order?.n ?? 0),
+      .bind(id, gym.id, b.name, JSON.stringify(outline), JSON.stringify(labelAt), JSON.stringify(iso), regionId, order?.n ?? 0),
   ]);
   return c.json({ id });
+});
+
+/** Move, turn or redraw the line of a wall added in VEKT. Its placed climbs keep their share along it and their distance off it. */
+adminRoutes.put('/walls/:id/line', async (c) => {
+  const { w } = await adminOfWall(c, c.req.param('id'));
+  await requireVektRun(c, w.gym_id);
+  const b = await body(c, WallLineSchema);
+  const db = c.env.DB;
+  const made = await db.prepare('SELECT source_id FROM walls WHERE id = ?').bind(w.id).first<{ source_id: string | null }>();
+  // A seeded wall's shape is the owner's gym map (its parts and zones), not something the setter app edits.
+  if (made?.source_id != null) return fail(c, 409, 'seeded_wall');
+  const face = cleanLine(b.line as Pt[]);
+  if (!face) return fail(c, 400, 'line_too_short');
+  const was = faceOf(JSON.parse(w.polyline_json) as Pt[]);
+  const { outline, iso, labelAt } = wallGeometry(face);
+  const { results: pins } = await db
+    .prepare(
+      `SELECT c.id, c.pin_x, c.pin_y, c.live_climb_id FROM setter_climbs c JOIN setter_sets s ON s.id = c.set_id
+       WHERE s.wall_id = ? AND s.status = 'current' AND c.deleted_at IS NULL AND c.pin_x IS NOT NULL AND c.pin_y IS NOT NULL`,
+    )
+    .bind(w.id)
+    .all<{ id: string; pin_x: number; pin_y: number; live_climb_id: string | null }>();
+  const at = Date.now();
+  const moves = pins.flatMap((p) => {
+    const [x, y] = carryPin(was, face, [p.pin_x, p.pin_y]);
+    return [
+      // Guarded on the pin read above, so a climb moved since then keeps the spot it was just given.
+      db
+        .prepare('UPDATE setter_climbs SET pin_x = ?, pin_y = ?, version = version + 1, updated_at = max(updated_at + 1, ?) WHERE id = ? AND pin_x IS ? AND pin_y IS ?')
+        .bind(x, y, at, p.id, p.pin_x, p.pin_y),
+      ...(p.live_climb_id ? [db.prepare('UPDATE climbs SET pin_x = ?, pin_y = ? WHERE id = ?').bind(x, y, p.live_climb_id)] : []),
+    ];
+  });
+  await db.batch([
+    db.prepare('UPDATE walls SET polyline_json = ?, iso_geometry_json = ?, label_at_json = ? WHERE id = ? AND source_id IS NULL').bind(JSON.stringify(outline), JSON.stringify(iso), JSON.stringify(labelAt), w.id),
+    ...moves,
+  ]);
+  return c.json({ ok: true, moved: pins.length });
 });
 
 // ---- gym settings ----
