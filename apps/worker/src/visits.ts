@@ -94,12 +94,12 @@ export function backdatedAt(
 
 // ---------- rows ----------
 
-/** The upsert as a statement: first sighting of the day inserts, later ones move `last_seen` only. */
+/** The upsert as a statement: first sighting of the day inserts, later ones move `last_seen` only, and never backwards (a late offline send replays an older time). */
 export function visitStatement(db: D1Database, userId: string, gymId: string, day: string, now: number): D1PreparedStatement {
   return db
     .prepare(
       `INSERT INTO visits (user_id, gym_id, local_day, first_seen, last_seen) VALUES (?1, ?2, ?3, ?4, ?4)
-       ON CONFLICT (user_id, gym_id, local_day) DO UPDATE SET last_seen = excluded.last_seen`,
+       ON CONFLICT (user_id, gym_id, local_day) DO UPDATE SET last_seen = MAX(last_seen, excluded.last_seen)`,
     )
     .bind(userId, gymId, day, now);
 }

@@ -134,6 +134,20 @@ describe('climb page route', () => {
     expect(p.recentSenders).toEqual([{ id: 'p2', name: 'Bo', at: NOW - 1000, flash: true }]);
   });
 
+  it('a signed-in account with no finished profile gets the anonymous view', async () => {
+    addPlayer(f.db, 'p1', 'Ann');
+    send('p1');
+    const res = await app.request(`${ORIGIN}/api/auth/preview`, {
+      method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.8.3.${++ip}` },
+      body: JSON.stringify({ key: 'a'.repeat(32), name: 'Newbie' }),
+    }, f.env);
+    const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    const p = await page('c1', cookie);
+    expect(p.sends).toBe(1);
+    expect(p.recentSenders).toEqual([]);
+    expect(p.rating).toBeNull();
+  });
+
   it('orders senders by when the send happened, not when it arrived', async () => {
     const me = await player('Mat');
     addPlayer(f.db, 'p1', 'Ann');

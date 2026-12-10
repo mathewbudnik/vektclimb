@@ -26,7 +26,7 @@ inboxRoutes.get('/', async (c) => {
   const gym = await gymFromQuery(c);
   if (gym instanceof Response) return gym;
   const mine = await db.prepare('SELECT inbox_seen_at FROM players WHERE id = ?').bind(player.id).first<{ inbox_seen_at: number | null }>();
-  const sourced = await inboxItems(db, player.id, { since, now, selectedGym: gym.slug, leagueGyms: 'selected', limit: MAX_ITEMS });
+  const sourced = await inboxItems(db, player.id, { since, now, selectedGym: gym.slug, leagueGyms: 'selected', limit: MAX_ITEMS, env: c.env });
   // `href`: where a tap opens, the same place its push would. Crew sends have nowhere better than the list.
   const report = await lostReport(c.env, player.id, sourced);
   const items = sourced.map((sourcedItem) => {

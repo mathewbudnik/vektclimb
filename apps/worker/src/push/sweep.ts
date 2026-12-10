@@ -115,6 +115,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
     leagueGyms: 'all',
     limit: ITEM_LIMIT,
     unitNames: units,
+    env,
   });
   const items = nudge ? inbox.filter((i) => i.kind === 'wall_taken') : inbox;
   const record = (list: SourcedItem[]) =>

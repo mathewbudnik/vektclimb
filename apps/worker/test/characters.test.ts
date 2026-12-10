@@ -214,6 +214,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('game characters', () => {
+  it('a game-off gym gets no character sends', async () => {
+    addWalls(['Arch']);
+    setCharacters(true);
+    vi.setSystemTime(T0);
+    await r.rebuild();
+    await runCharacters({ ...env, GAME_OFF_GYMS: 'sst' } as Env, T0);
+    expect(charSends()).toHaveLength(0);
+    await runCharacters(env, T0);
+    expect(charSends()).toHaveLength(1);
+  });
+
   it('take and lose: a character takes an open piece, a climber takes it with one flash, and the character wins it back once the climber has left it alone for a week', async () => {
     addWalls(['Arch']);
     setCharacters(true);

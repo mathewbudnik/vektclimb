@@ -4,6 +4,7 @@ import { GymSlugSchema, TierSchema, isGymSlug, regionName, type LeagueBoard, typ
 import { Hono, type Context } from 'hono';
 import { requirePlayer } from '../auth';
 import { ensureBounties } from '../bounties';
+import { gameOn } from '../game';
 import { gradeBadges } from '../grade';
 import type { Env } from '../index';
 import { ensureWeek, gymLeague, standings } from '../league';
@@ -32,7 +33,7 @@ leagueRoutes.get('/:slug/league', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
   const room = c.env.GYM_ROOM.get(c.env.GYM_ROOM.idFromName(gym.slug));
-  try {
+  if (gameOn(c.env, gym.slug)) try {
     // One try, bounties first, as in the cron: a failed hold settle keeps the league week open.
     await ensureBounties(db, gym.id, now, {
       layers: async () => (await room.getState(gym.slug)).layers,

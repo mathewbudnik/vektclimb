@@ -304,6 +304,15 @@ describe('reactions', () => {
     expect(mine.feed[0]).toMatchObject({ targetId: 'as1', own: false, label: 'V3', counts: { RESPECT: 1, SEND: 0 }, mine: ['RESPECT'] });
   });
 
+  it('a game-off send shows in the crew feed; an unscored send does not', async () => {
+    const { a, b } = await crewWithSend();
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+      values ('as2', 'cl2', '${b.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - 2 * HOUR}, ${NOW - 2 * HOUR}, 'verified', 0, 'game_off'),
+             ('as3', 'cl3', '${b.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${NOW - 3 * HOUR}, ${NOW - 3 * HOUR}, 'verified', 0, 'stale')`);
+    const mine = await json<{ feed: { targetId: string }[] }>(await call('GET', '/api/crews/mine', undefined, a.cookie));
+    expect(mine.feed.map((i) => i.targetId).sort()).toEqual(['as1', 'as2']);
+  });
+
   it("can't react to your own ascent: 400", async () => {
     const { b } = await crewWithSend();
     const res = await react(b, 'as1');

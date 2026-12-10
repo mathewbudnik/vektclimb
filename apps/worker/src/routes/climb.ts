@@ -50,7 +50,11 @@ const strings = (json: string | null): string[] => {
 async function viewerId(c: { req: { raw: Request }; env: Env } & Parameters<typeof getAuth>[0]): Promise<string | null> {
   if (!c.req.raw.headers.get('cookie') && !c.req.raw.headers.get('authorization')) return null;
   try {
-    return (await getAuth(c).api.getSession({ headers: c.req.raw.headers }))?.user.id ?? null;
+    const id = (await getAuth(c).api.getSession({ headers: c.req.raw.headers }))?.user.id;
+    if (!id) return null;
+    // Only a finished, live profile gets the viewer-specific parts (as requirePlayer decides); the rest read as signed out.
+    const p = await c.env.DB.prepare('SELECT birth_year, deleted_at FROM players WHERE id = ?').bind(id).first<{ birth_year: number | null; deleted_at: number | null }>();
+    return p && p.birth_year != null && p.deleted_at == null ? id : null;
   } catch {
     return null;
   }

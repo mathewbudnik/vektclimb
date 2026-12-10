@@ -5,6 +5,7 @@
 // "bounties are up" is the home gym only.
 import { DEFAULT_GYM, SCOUT_CAP, TierSchema, divisionMeta, gymInfo, holdName, isGymSlug, pieceName, theIfNamed, type InboxItem } from '@vekt/shared';
 import { weekOf, type Tier } from '@vekt/engine';
+import { gameOn } from '../game';
 import { namesSeenBy } from '../names';
 import { unitNames } from '../routes/crew';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
@@ -29,6 +30,8 @@ export type InboxOptions = {
   limit: number;
   /** Every gym's wall and region names by id. The sweep loads this once for all players; the route leaves it out. */
   unitNames?: Map<string, string>;
+  /** Gyms with the game off get no "bounties are up" item. */
+  env?: { GAME_OFF_GYMS?: string };
 };
 
 const ordinal = (n: number) => {
@@ -103,7 +106,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
          JOIN players p ON p.id = m.user_id
          JOIN ascents a ON a.user_id = m.user_id
          JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-         WHERE mine.user_id = ?1 AND (a.is_repeat = 0 OR ${REPEAT_LIVE}) AND a.counts_for_territory = 1 AND ${NOT_VOID}
+         WHERE mine.user_id = ?1 AND (a.is_repeat = 0 OR ${REPEAT_LIVE}) AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND ${NOT_VOID}
            AND (a.hold_until IS NULL OR a.hold_until <= ?2) AND a.logged_at > ?3 AND a.logged_at <= ?2
            -- A crewmate either one blocked stays in the crew, but their sends leave this inbox.
            AND m.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
@@ -211,7 +214,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
         ...plain,
       };
     }),
-    ...up.results.map((r): SourcedItem => ({
+    ...up.results.filter((r) => gameOn(opts.env ?? {}, r.slug)).map((r): SourcedItem => ({
       id: `bounties:${r.slug}:${r.week_start}`,
       kind: 'bounties_up',
       at: r.week_start + MORNING_MS,

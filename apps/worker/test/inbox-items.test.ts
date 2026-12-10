@@ -133,6 +133,21 @@ describe('inboxItems', () => {
     expect(got.map((i) => i.title)).toEqual(['Ana took Passed Wall']);
   });
 
+  it('a crewmate game-off send is a crew_send item; an unscored one is not', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'sam', 'Sam');
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', '${me.id}', 0)`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr1', '${me.id}', 0), ('cr1', 'sam', 0)`);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('s1', 'w1', 'turf', ${NOW - 3 * HOUR})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('c1', 's1', 1, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+      values ('a1', 'ca1', 'sam', 'c1', 's1', 'w1', 'sst', 'vekt', 0, 'CORE', ${NOW - 2 * HOUR}, ${NOW - 2 * HOUR}, 'verified', 0, 'game_off'),
+             ('a2', 'ca2', 'sam', 'c1', 's1', 'w1', 'sst', 'vekt', 0, 'CORE', ${NOW - HOUR}, ${NOW - HOUR}, 'verified', 0, 'stale')`);
+    const got = (await items(me.id, 'sst', 'selected')).filter((i) => i.kind === 'crew_send');
+    expect(got.map((i) => i.id)).toEqual(['send:a1']);
+  });
+
   describe('bounties', () => {
     // NOW is Wednesday noon in Houston; this week opened Monday 00:00 there (06:00 UTC).
     const THIS_WEEK = Date.UTC(2026, 10, 23, 6);

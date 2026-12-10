@@ -8,7 +8,7 @@ const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 28;
 const MAX = 5;
 
-const SCORED = `a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}`;
+const SCORED = `(a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}`;
 const REAL = 'JOIN players p ON p.id = a.user_id AND p.is_character = 0 AND p.deleted_at IS NULL';
 
 /**

@@ -46,6 +46,7 @@ import { lockDueScouts } from './scout';
 import { adminSyncRoutes } from './routes/sync';
 import { setterRoutes } from './setter/routes';
 import { SYNC_CRON, syncTurn } from './sync/scheduled';
+import { gameOn } from './game';
 
 export type Env = {
   DB: D1Database;
@@ -170,6 +171,7 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
   }
   const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
   for (const g of results) {
+    if (!gameOn(env, g.slug)) continue; // no bounties or league weeks where the game is off
     const room = env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug));
     try {
       // One try, bounties first: a failed hold settle keeps the league week open (the payout lands before
