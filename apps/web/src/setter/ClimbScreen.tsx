@@ -194,7 +194,7 @@ export function ClimbScreen() {
             return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };
           })}
           media={<ClimbMedia slug={slug} climb={c} readOnly={c.stripped} />}
-          feedback={<FeedbackRow slug={slug} climbId={c.id} />}
+          feedback={<FeedbackRow slug={slug} climbId={c.id} stripped={c.stripped} />}
           move={
             wall.data
               ? {

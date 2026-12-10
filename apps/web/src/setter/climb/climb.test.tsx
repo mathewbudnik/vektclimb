@@ -309,11 +309,16 @@ describe('the Comments & ratings row', () => {
     id: 'live1', setterClimbId: 'c1', wallName: 'Wall 3', colorName: 'Red', hex: '#e02020', hex2: null, grade: 4, consensus: 4,
     votes: { easier: 1, asSet: 2, harder: 0 }, sends: 4, tries: 9, setterTags: [], climberStyles: {}, reactions: { fire: 2, wow: 1 }, setters: [], mine: false,
   };
-  const show = (climbs: FeedbackClimb[]) => {
+  const show = (climbs: FeedbackClimb[], stripped = false) => {
     const qc = new QueryClient();
     qc.setQueryData(DATA_KEYS.feedback('sst', false), { climbs });
-    return renderToStaticMarkup(<QueryClientProvider client={qc}><FeedbackRow slug="sst" climbId="c1" /></QueryClientProvider>);
+    return renderToStaticMarkup(<QueryClientProvider client={qc}><FeedbackRow slug="sst" climbId="c1" stripped={stripped} /></QueryClientProvider>);
   };
+
+  it('is left out on a stripped climb', () => {
+    expect(show([entry], true)).toBe('');
+    expect(show([], true)).not.toContain('Comments');
+  });
 
   it('shows sends and votes', () => {
     const page = show([entry]);

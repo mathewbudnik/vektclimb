@@ -24,9 +24,10 @@ function Counts({ c }: { c: FeedbackClimb }) {
   );
 }
 
-/** `climbId` is the setter climb's id. */
-export function FeedbackRow({ slug, climbId }: { slug: string; climbId: string }) {
+/** `climbId` is the setter climb's id. A stripped climb has no row: it came off the wall, so "published" would mislead. */
+export function FeedbackRow({ slug, climbId, stripped = false }: { slug: string; climbId: string; stripped?: boolean }) {
   const feedback = useFeedback(slug, false);
+  if (stripped) return null;
   const entry = feedback.data?.climbs.find((c) => c.setterClimbId === climbId);
   const empty = !!entry && entry.sends + entry.tries + entry.votes.easier + entry.votes.asSet + entry.votes.harder === 0;
   return (
