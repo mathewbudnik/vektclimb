@@ -290,6 +290,8 @@ export const ascents = sqliteTable(
     index('ascents_gym_set_idx').on(t.gymId, t.setId),
     index('ascents_user_idx').on(t.userId, t.effectiveAt),
     index('ascents_climb_idx').on(t.climbId),
+    index('ascents_user_climb_idx').on(t.userId, t.climbId), // Classics and REPEAT_LIVE read a player's sends of one climb
+    index('ascents_user_climb_idx').on(t.userId, t.climbId), // Classics and REPEAT_LIVE read a player's sends of one climb
     index('ascents_set_user_idx').on(t.setId, t.userId),
     index('ascents_user_logged_idx').on(t.userId, t.loggedAt), // hourly send cap
     index('ascents_gym_logged_idx').on(t.gymId, t.loggedAt), // the feed's window at one gym

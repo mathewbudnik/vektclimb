@@ -28,6 +28,8 @@ async function player(name: string): Promise<P> {
 const staff = async (name: string, gym = 'sst', role: 'admin' | 'setter' = 'setter') => {
   const p = await player(name);
   f.addStaff(p.email, role, gym);
+  // addStaff names the row after the email's local part, which the page treats as no name; give a real one.
+  f.db.prepare('update setter_staff set name = ? where email = ? and gym_id = ?').run(`${name} Setter`, p.email.toLowerCase(), gym);
   return p;
 };
 const get = (p: P | null, slug = 'sst') => f.call('GET', `/api/gyms/${slug}/page`, undefined, p?.cookie);
@@ -186,8 +188,13 @@ describe('review focus 2: staff of another gym, and owners', () => {
 
   it('the email match ignores case and spaces', async () => {
     const p = await player('Pat');
+    // The staff row is stored lower case; the signed-in account's email comes in with capitals and spaces.
     f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('st-x', 'sst', '${p.email.toLowerCase()}', 'Pat S', 'setter', 0)`);
+    expect((await post(p, { body: 'before' })).status).toBe(201);
+    f.db.prepare('update user set email = ? where id = ?').run(`  ${p.email.toUpperCase()}  `, p.id);
     expect((await post(p, { body: 'ok' })).status).toBe(201);
+    f.db.exec(`update setter_staff set removed_at = ${NOW}`);
+    expect((await post(p, { body: 'removed' })).status).toBe(403);
   });
 });
 
@@ -398,6 +405,39 @@ describe('classics', () => {
   });
 });
 
+describe('classics: the viewer\'s own stars never count', () => {
+  beforeEach(() => mkSet('s1', 'w1', NOW - 20 * DAY));
+  const viewerRates = (viewer: P, climb: string, stars: number) => {
+    send(viewer.id, climb);
+    f.db.exec(`insert or replace into climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at) values ('${viewer.id}', '${climb}', ${stars}, null, ${NOW}, ${NOW})`);
+  };
+  const inClassics = async (viewer: P) => (await page(viewer)).classics.map((r) => r.climbId);
+
+  it('two others at 5 and the viewer at 1 or 5 never make a classic', async () => {
+    const v = await player('Vee');
+    mkClimb('c', 's1');
+    rate('c', 5, 5);
+    viewerRates(v, 'c', 1);
+    expect(await inClassics(v)).toEqual([]);
+    viewerRates(v, 'c', 5);
+    expect(await inClassics(v)).toEqual([]);
+  });
+
+  it('three others at 4 or more make it a classic whatever the viewer rated', async () => {
+    const v = await player('Vee');
+    mkClimb('c', 's1');
+    rate('c', 4, 4, 5);
+    expect(await inClassics(v)).toEqual(['c']);
+    viewerRates(v, 'c', 1);
+    expect(await inClassics(v)).toEqual(['c']);
+    // Others below 4.0 stay out even when the viewer rates 5.
+    mkClimb('d', 's1');
+    rate('d', 4, 4, 3);
+    viewerRates(v, 'd', 5);
+    expect(await inClassics(v)).toEqual(['c']);
+  });
+});
+
 describe('news', () => {
   it('lists posts and new sets newest first with the staff name', async () => {
     const s = await staff('Sam');
@@ -477,6 +517,35 @@ describe('news', () => {
     putPost(s.id, { staff: staffRow(s.email) });
     f.db.exec(`update players set deleted_at = ${NOW} where id = '${s.id}'`);
     expect((await page(p)).news).toEqual([]);
+  });
+});
+
+describe('post author and held posts', () => {
+  it('an owner whose staff row was auto-added (name is the email local part) shows the gym name', async () => {
+    const o = await player('Boss');
+    f.env.OWNER_EMAILS = o.email;
+    f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('st-o', 'sst', '${o.email.toLowerCase()}', '${o.email.split('@')[0]!.toUpperCase()}', 'admin', 0)`);
+    const res = await post(o, { body: 'From the owner' });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ author: 'SST', fromGym: true });
+    const text = await (await get(o)).text();
+    expect(JSON.parse(text).news[0]).toMatchObject({ author: 'SST', fromGym: true });
+    expect(text).not.toContain(o.email.split('@')[0]!);
+  });
+
+  it('other staff cannot delete a held post (404); its author can; a resolved hold lets them', async () => {
+    const s = await staff('Sam');
+    const mate = await staff('Mate');
+    const id = putPost(s.id, { staff: staffRow(s.email) });
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('gym_post', '${id}', ${NOW})`);
+    const res = await del(mate, id);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not_found' });
+    expect(posts()[0]!.deleted_at).toBeNull();
+    expect((await del(s, id)).status).toBe(204);
+    const id2 = putPost(s.id, { staff: staffRow(s.email) });
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at, resolved_at) values ('gym_post', '${id2}', ${NOW}, ${NOW})`);
+    expect((await del(mate, id2)).status).toBe(204);
   });
 });
 

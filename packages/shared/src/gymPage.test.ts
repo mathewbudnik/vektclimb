@@ -9,6 +9,14 @@ describe('GymPostBodySchema', () => {
     expect(GymPostBodySchema.parse({ body: '  Hours:\nMon 6-10\nTue 6-10  ' }).body).toBe('Hours:\nMon 6-10\nTue 6-10');
     expect(ok('Send it 🧗‍♀️').success).toBe(true);
     expect(ok('x'.repeat(GYM_POST_MAX)).success).toBe(true);
+    expect(ok('🧗').success).toBe(true);
+    expect(ok('Открыто 6-10').success).toBe(true);
+    expect(ok('!!!').success).toBe(true);
+    expect(ok('\u3164 ok').success).toBe(true);
+    expect(ok('🧗').success).toBe(true);
+    expect(ok('Открыто 6-10').success).toBe(true);
+    expect(ok('!!!').success).toBe(true);
+    expect(ok('\u3164 ok').success).toBe(true);
   });
 
   it.each([
@@ -22,6 +30,11 @@ describe('GymPostBodySchema', () => {
     ['more than 500 characters', 'x'.repeat(GYM_POST_MAX + 1)],
     ['nothing', ''],
     ['only a joiner', '‍'],
+    ['only a Hangul filler', '\u3164\u115F\u1160\uFFA0'],
+    ['only a braille blank', '\u2800'],
+    ['only a combining grapheme joiner', '\u034F'],
+    ['only a variation selector', '\uFE0F'],
+    ['only blanks that look empty', ' \u3164\u2800\u034F\uFE0F\n'],
   ])('refuses %s', (_name, body) => {
     expect(ok(body).success).toBe(false);
   });

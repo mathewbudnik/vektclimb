@@ -11,6 +11,9 @@ export const CLASSICS_MAX = 10;
 export const CLASSIC_MIN_STARS = 4;
 export const CLASSIC_MIN_RATERS = RATING_MIN_VOTES;
 
+/** Code points that draw nothing but are letters, symbols or marks: Hangul fillers, the braille blank, the grapheme joiner, variation selectors. */
+const BLANK_LOOKING = /[\u115F\u1160\u3164\uFFA0\u2800\u034F\uFE00-\uFE0F]|\uDB40[\uDD00-\uDDEF]/g;
+
 /** Newlines and the emoji joiner (U+200D) are the only control or format characters allowed; a visible character is required. */
 export const GymPostBodySchema = z.object({
   body: z
@@ -18,7 +21,7 @@ export const GymPostBodySchema = z.object({
     .trim()
     .min(1)
     .max(GYM_POST_MAX)
-    .refine((b) => !/[\p{Cc}\p{Cf}]/u.test(b.replace(/[\n‍]/g, '')) && /[^\s\p{Cf}\p{Cc}]/u.test(b)),
+    .refine((b) => !/[\p{Cc}\p{Cf}]/u.test(b.replace(/[\n\u200D]/g, '')) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(b.replace(BLANK_LOOKING, ''))),
 });
 
 export const GymClimbRowSchema = z.object({

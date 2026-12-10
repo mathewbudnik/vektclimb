@@ -65,6 +65,11 @@ async function staffAt(c: C, gymId: string): Promise<{ staffId: string | null } 
   return ownerEmails(c.env).has(email) ? { staffId: null } : null;
 }
 
+type StaffName = { id: string; name: string; email: string };
+/** Staff names by row id. A name that is just the email's local part is what an owner's auto-added row gets, so it is left out (the gym's name shows instead). */
+const nameMap = (rows: StaffName[]): Map<string, string> =>
+  new Map(rows.filter((s) => s.name.toLowerCase() !== s.email.split('@')[0]!.toLowerCase()).map((s) => [s.id, s.name]));
+
 /** The name a post shows: the poster's staff name, unless the gym hides setters or the poster has no staff row (then the gym's). */
 const authorOf = (gym: GymRef, hideSetters: boolean, staffId: string | null, names: Map<string, string>): { author: string; fromGym: boolean } => {
   const name = !hideSetters && staffId ? names.get(staffId) : undefined;
@@ -105,7 +110,7 @@ gymPageRoutes.get('/:slug/page', async (c) => {
     staffAt(c, gym.id),
     hidesSetters(db, gym.id),
     hiddenGradeSets(db, gym.id, now),
-    db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(gym.id).all<{ id: string; name: string }>(),
+    db.prepare('SELECT id, name, email FROM setter_staff WHERE gym_id = ?').bind(gym.id).all<StaffName>(),
     db
       .prepare(
         `SELECT s.id, w.id AS wall_id, ${WALL_NAME_SQL} AS wall_name, s.started_at AS at,
@@ -132,18 +137,19 @@ gymPageRoutes.get('/:slug/page', async (c) => {
       .bind(gym.id, now - 7 * DAY_MS, now, NEW_THIS_WEEK_MAX)
       .all<ClimbRow>(),
     db.prepare(`SELECT count(*) AS n ${NEW_FROM}`).bind(gym.id, now - 7 * DAY_MS, now).first<{ n: number }>(),
-    // The crowd is K7's: a real player, not deleted, with a send that was not deleted. Membership only; the average never leaves here.
+    // The crowd is K7's, without the viewer: their own stars never count, so probing them can't reveal the others'. A real player, not deleted, with a send that was not deleted. Membership only; the average never leaves here.
     db
       .prepare(
         `SELECT ${CLIMB_COLUMNS} ${LIVE_FROM}
          JOIN climb_ratings r ON r.climb_id = c.id JOIN players p ON p.id = r.user_id
          WHERE w.gym_id = ?1 AND s.status != 'archived' AND c.removed_at IS NULL AND r.stars IS NOT NULL
            AND p.is_character = 0 AND p.deleted_at IS NULL
+           AND r.user_id != ?5
            AND EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = r.user_id AND a.climb_id = r.climb_id AND ${NOT_VOID})
          GROUP BY c.id HAVING count(r.stars) >= ?2 AND avg(r.stars) >= ?3
          ORDER BY avg(r.stars) DESC, count(r.stars) DESC, set_date DESC, c.id LIMIT ?4`,
       )
-      .bind(gym.id, CLASSIC_MIN_RATERS, CLASSIC_MIN_STARS, CLASSICS_MAX)
+      .bind(gym.id, CLASSIC_MIN_RATERS, CLASSIC_MIN_STARS, CLASSICS_MAX, player.id)
       .all<ClimbRow>(),
   ]);
 
@@ -162,7 +168,7 @@ gymPageRoutes.get('/:slug/page', async (c) => {
     };
   };
 
-  const names = new Map(staffNames.results.map((s) => [s.id, s.name]));
+  const names = nameMap(staffNames.results);
   const news: GymNewsItem[] = [
     ...postRows.results.map((p): GymNewsPost => ({ kind: 'post', id: p.id, at: p.created_at, body: p.body, ...authorOf(gym, hideSetters, p.staff_id, names), canDelete: staff !== null })),
     ...sets.results.map((s): GymNewsItem => ({ kind: 'set', id: `set:${s.id}`, at: s.at, wallId: s.wall_id, wallName: wallLabel(s.wall_name), climbs: s.climbs })),
@@ -212,29 +218,32 @@ gymPageRoutes.post('/:slug/posts', async (c) => {
 
   const [hideSetters, named] = await Promise.all([
     hidesSetters(db, gym.id),
-    staff.staffId ? db.prepare('SELECT id, name FROM setter_staff WHERE id = ?').bind(staff.staffId).all<{ id: string; name: string }>() : Promise.resolve({ results: [] }),
+    staff.staffId ? db.prepare('SELECT id, name, email FROM setter_staff WHERE id = ?').bind(staff.staffId).all<StaffName>() : Promise.resolve({ results: [] }),
   ]);
   const post: GymNewsPost = {
     kind: 'post',
     id,
     at: now,
     body: parsed.data.body,
-    ...authorOf(gym, hideSetters, staff.staffId, new Map(named.results.map((s) => [s.id, s.name]))),
+    ...authorOf(gym, hideSetters, staff.staffId, nameMap(named.results)),
     canDelete: true,
   };
   return c.json(post, 201);
 });
 
 gymPageRoutes.delete('/:slug/posts/:id', async (c) => {
-  await requirePlayer(c);
+  const player = await requirePlayer(c);
   c.header('Cache-Control', NO_STORE);
   const gym = await gymFor(c);
   if (gym instanceof Response) return gym;
   if (!(await staffAt(c, gym.id))) return notStaff();
-  // No suspension check: a suspended staff member may still take a post down. The body is wiped; the row stays for the daily count.
+  // No suspension check: a suspended staff member may still take a post down. A held post can be deleted only by its author (the app owner's Remove handles the rest). The body is wiped; the row stays for the daily count.
   const r = await c.env.DB
-    .prepare("UPDATE gym_posts SET deleted_at = ?, body = '' WHERE id = ? AND gym_id = ? AND deleted_at IS NULL")
-    .bind(Date.now(), c.req.param('id'), gym.id)
+    .prepare(
+      `UPDATE gym_posts SET deleted_at = ?1, body = '' WHERE id = ?2 AND gym_id = ?3 AND deleted_at IS NULL
+         AND (author_id = ?4 OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'gym_post' AND h.target_id = gym_posts.id AND h.resolved_at IS NULL))`,
+    )
+    .bind(Date.now(), c.req.param('id'), gym.id, player.id)
     .run();
   if (r.meta.changes === 0) return fail('not_found', 404);
   return c.body(null, 204);
