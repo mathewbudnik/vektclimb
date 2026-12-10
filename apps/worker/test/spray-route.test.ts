@@ -114,7 +114,7 @@ describe('a plain flow', () => {
     const lj = SprayWallListSchema.parse(await l.json());
     expect(lj.canEdit).toBe(false);
     expect(lj.canAdd).toBe(false);
-    expect(lj.walls).toEqual([{ id, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: photoId, width: 640, height: 480, version: 1 } }]);
+    expect(lj.walls).toEqual([{ id, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: photoId, width: 640, height: 480, version: 1 }, problemCount: 0 }]);
 
     const w = await wallGet(p, id);
     expect(w.status).toBe(200);
@@ -811,5 +811,64 @@ describe('statements per request', () => {
     expect(counts.wall).toBeLessThanOrEqual(8);
     // 11 prepared statements = 10 round trips: the insert-and-discard batch is one.
     expect(counts.upload).toBeLessThanOrEqual(11);
+  });
+});
+
+describe('problem counts on the gym list (S4)', () => {
+  const uuid = () => crypto.randomUUID();
+  const seed = (o: { setter: string; photo: string; wall: string; status?: string; hidden?: boolean; deleted?: boolean }) =>
+    f.db
+      .prepare(
+        `insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, grade, foot_rule, tags, status, version, created_at, updated_at, published_at, deleted_at, hidden_at)
+         values (?, ?, 'sst', ?, ?, 'Seeded', 3, 'marked', '[]', ?, 0, 1, 1, 1, ?, ?)`,
+      )
+      .run(uuid(), o.wall, o.photo, o.setter, o.status ?? 'published', o.deleted ? 1 : null, o.hidden ? 1 : null);
+  const counts = async (p: P | null) => {
+    const r = await list(p);
+    expect(r.status).toBe(200);
+    return SprayWallListSchema.parse(await r.json()).walls.map((w) => ({ id: w.id, n: w.problemCount }));
+  };
+
+  it('counts the current photo\'s published, visible problems per viewer', async () => {
+    const s = await staff('Sam');
+    const pat = await player('Pat');
+    const q = await player('Quin');
+    const { id, photoId } = await live(s, 'Spray A');
+    const { id: other } = await live(s, 'Spray B', 20);
+    expect(await counts(q)).toEqual([{ id, n: 0 }, { id: other, n: 0 }]);
+    // An older published photo's problems and the current one's.
+    const old = photoId;
+    const next = await mkPhoto(s, id);
+    expect((await publish(s, id, { photoId: next })).status).toBe(200);
+    seed({ setter: pat.id, photo: old, wall: id });
+    for (let i = 0; i < 3; i++) seed({ setter: pat.id, photo: next, wall: id });
+    seed({ setter: q.id, photo: next, wall: id });
+    seed({ setter: pat.id, photo: next, wall: id, status: 'draft' });
+    seed({ setter: pat.id, photo: next, wall: id, deleted: true });
+    seed({ setter: pat.id, photo: next, wall: id, hidden: true });
+    expect(await counts(q)).toEqual([{ id, n: 4 }, { id: other, n: 0 }]);
+    // The same number the climber's list reports as its total.
+    const total = ((await (await f.call('GET', `/api/spray/photos/${next}/problems`, undefined, q.cookie)).json()) as { total: number }).total;
+    expect(total).toBe(4);
+    // Staff do not count the hidden one either; the setter's own draft is not published.
+    expect(await counts(s)).toEqual([{ id, n: 4 }, { id: other, n: 0 }]);
+    expect(await counts(pat)).toEqual([{ id, n: 4 }, { id: other, n: 0 }]);
+    // Q blocks Pat: Pat's three go.
+    expect((await f.call('POST', '/api/blocks', { userId: pat.id }, q.cookie)).status).toBeLessThan(300);
+    expect(await counts(q)).toEqual([{ id, n: 1 }, { id: other, n: 0 }]);
+    expect(await counts(pat)).toEqual([{ id, n: 3 }, { id: other, n: 0 }]);
+  });
+
+  it('counts 0 on a draft wall, and keeps the list at the same statement count', async () => {
+    const s = await staff('Sam');
+    const draft = await mkWall(s, 'Not yet', 30);
+    expect(await counts(s)).toEqual([{ id: draft, n: 0 }]);
+    const real = f.env.DB.prepare.bind(f.env.DB);
+    let n = 0;
+    f.env.DB.prepare = ((sql: string) => (n++, real(sql))) as typeof f.env.DB.prepare;
+    await list(s);
+    f.env.DB.prepare = real as typeof f.env.DB.prepare;
+    expect(n).toBeLessThanOrEqual(8);
+    console.info('walls list statements with counts', n);
   });
 });

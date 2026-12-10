@@ -62,7 +62,7 @@ describe('sprayPhotoTypeOf', () => {
 });
 
 describe('SprayWallListSchema', () => {
-  const wall = (n: number) => ({ id: `w${n}`, name: `W${n}`, angleDeg: 30, symmetric: false, status: 'published', photo: null });
+  const wall = (n: number) => ({ id: `w${n}`, name: `W${n}`, angleDeg: 30, symmetric: false, status: 'published', photo: null, problemCount: 0 });
   it('refuses more walls than a gym may have', () => {
     const list = (n: number) => ({ canEdit: false, canAdd: false, walls: Array.from({ length: n }, (_, i) => wall(i)) });
     expect(SprayWallListSchema.safeParse(list(SPRAY_WALLS_PER_GYM)).success).toBe(true);

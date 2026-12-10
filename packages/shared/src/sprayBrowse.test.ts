@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { SETTER_TAGS } from './setter';
+import {
+  FootPresetCreateSchema,
+  SPRAY_BROWSE_PAGE,
+  SprayBrowseQuerySchema,
+  SprayFootPresetsSchema,
+  SprayProblemPageSchema,
+  browseKey,
+  browseParams,
+  decodeCardHolds,
+  decodeCursor,
+  encodeCursor,
+  filterHash,
+  parseBrowseKey,
+  type SprayBrowseQuery,
+} from './sprayBrowse';
+
+const PHOTO = 'photo-1';
+const parse = (o: Record<string, string | string[]>) => SprayBrowseQuerySchema.safeParse(o);
+type Q = Omit<SprayBrowseQuery, 'cursor'>;
+const base: Q = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null };
+const card = {
+  id: 'a', name: 'n', grade: 3, footRule: { key: 'marked', text: null }, tags: [], status: 'published', hidden: false, own: false,
+  setter: { userId: 'u', name: 'U' }, publishedAt: 1, updatedAt: 2, holds: 'sA,hB', gone: 0,
+};
+
+describe('SprayBrowseQuerySchema', () => {
+  it('defaults', () => {
+    expect(parse({})).toMatchObject({ success: true, data: { ...base, cursor: null } });
+    expect(parse({ gmin: '2', gmax: '5' })).toMatchObject({ success: true, data: { gmin: 2, gmax: 5, vq: false } });
+    expect(parse({ gmin: '2', vq: '1' })).toMatchObject({ success: true, data: { vq: true } });
+    expect(parse({ mine: '1', sort: 'hard' })).toMatchObject({ success: true, data: { view: 'mine', sort: 'hard' } });
+  });
+  it('refuses bad values and ignores unknown keys', () => {
+    for (const bad of [
+      { sort: 'fresh' }, { gmin: '-1' }, { gmax: '18' }, { gmin: '3.5' }, { gmin: '6', gmax: '2' },
+      { tag: [SETTER_TAGS[0]!, SETTER_TAGS[1]!, SETTER_TAGS[2]!, SETTER_TAGS[3]!] }, { tag: 'not-a-tag' },
+      { q: 'x'.repeat(41) }, { q: '   ' }, { q: '' }, { q: '‮x' }, { foot: 'p:../x' }, { foot: 'custom' }, { setter: 'a b' }, { vq: 'yes' },
+    ]) {
+      expect(parse(bad as unknown as Record<string, string | string[]>).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(parse({ limit: '100', zzz: 'x' })).toMatchObject({ success: true });
+    expect(parse({ q: ' Crim ' })).toMatchObject({ success: true, data: { q: 'Crim' } });
+    expect(parse({ foot: 'p:abc-1' }).success).toBe(true);
+    expect(parse({ tag: SETTER_TAGS[0]! }).success).toBe(true);
+  });
+});
+
+describe('browseKey', () => {
+  const full: Q = { view: 'mine', sort: 'hard', gmin: 2, gmax: 9, vq: false, foot: 'p:abc', tags: [SETTER_TAGS[1]!, SETTER_TAGS[0]!], setter: 'sss', q: 'a&b=c,%d#' };
+  it('is stable across tag order and differs when any field changes', () => {
+    const k = browseKey(PHOTO, full);
+    expect(browseKey(PHOTO, { ...full, tags: [...full.tags].reverse() })).toBe(k);
+    const changed: Q[] = [
+      { ...full, view: 'all' }, { ...full, sort: 'new' }, { ...full, gmin: 3 }, { ...full, gmax: 8 }, { ...full, vq: true },
+      { ...full, foot: 'none' }, { ...full, tags: [SETTER_TAGS[0]!] }, { ...full, setter: 'ttt' }, { ...full, q: 'zzz' },
+    ];
+    for (const c of changed) expect(browseKey(PHOTO, c)).not.toBe(k);
+    expect(browseKey('photo-2', full)).not.toBe(k);
+    expect(browseKey(PHOTO, { ...full, q: 'CRIM' })).toBe(browseKey(PHOTO, { ...full, q: 'crim' }));
+  });
+  it('round-trips through parseBrowseKey', () => {
+    for (const q of [base, full, { ...base, gmin: 0, gmax: 17, vq: true }, { ...base, q: 'é ü' }]) {
+      const got = parseBrowseKey(browseKey(PHOTO, q));
+      expect(got).toEqual({ photoId: PHOTO, query: { ...q, tags: [...q.tags].sort(), q: q.q === null ? null : q.q.toLowerCase() } });
+    }
+  });
+  it('refuses a bad key', () => {
+    expect(parseBrowseKey('x'.repeat(401))).toBeNull();
+    expect(parseBrowseKey(`photo=${'p'.repeat(65)}`)).toBeNull();
+    expect(parseBrowseKey('photo=a%20b')).toBeNull();
+    expect(parseBrowseKey('view=all')).toBeNull();
+    expect(parseBrowseKey(`photo=${PHOTO}&sort=fresh`)).toBeNull();
+  });
+  it('browseParams carries the filter and the cursor', () => {
+    const p = browseParams(full, 'CUR');
+    expect(p.get('cursor')).toBe('CUR');
+    expect(p.get('mine')).toBe('1');
+    expect(p.getAll('tag')).toHaveLength(2);
+    expect(SprayBrowseQuerySchema.parse(Object.fromEntries(p))).toMatchObject({ gmin: 2, q: 'a&b=c,%d#' });
+    expect(browseParams(base).has('cursor')).toBe(false);
+  });
+});
+
+describe('cursor', () => {
+  const c = { v: 1 as const, s: 'easy' as const, f: filterHash('x'), k: [3, 1700000000000], id: 'abc' };
+  it('round-trips', () => {
+    expect(decodeCursor(encodeCursor(c))).toEqual(c);
+    expect(decodeCursor(encodeCursor({ ...c, s: 'mine', k: [5] }))).toMatchObject({ s: 'mine' });
+  });
+  it('refuses a malformed one', () => {
+    const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(decodeCursor(enc({ ...c, extra: 1 }))).toBeNull();
+    expect(decodeCursor(enc({ ...c, k: [1.5, 2] }))).toBeNull();
+    expect(decodeCursor(enc({ ...c, id: 'a b' }))).toBeNull();
+    expect(decodeCursor(enc({ ...c, v: 2 }))).toBeNull();
+    expect(decodeCursor(enc({ ...c, k: [1] }))).toBeNull();
+    expect(decodeCursor('!!!')).toBeNull();
+    const good = encodeCursor(c);
+    for (let i = 0; i < good.length; i++) {
+      const flipped = good.slice(0, i) + (good[i] === 'A' ? 'B' : 'A') + good.slice(i + 1);
+      const d = decodeCursor(flipped);
+      expect(d === null || d.f !== c.f || d.id !== c.id || d.k.join() !== c.k.join() || d.s !== c.s).toBe(true);
+    }
+  });
+  it('filterHash is 8 hex characters and stable', () => {
+    expect(filterHash('abc')).toMatch(/^[0-9a-f]{8}$/);
+    expect(filterHash('abc')).toBe(filterHash('abc'));
+    expect(filterHash('abc')).not.toBe(filterHash('abd'));
+    expect(filterHash('')).toBe('811c9dc5');
+  });
+});
+
+describe('decodeCardHolds', () => {
+  it('decodes what the SQL produces', () => {
+    expect(decodeCardHolds('sA,hB,fC,tD')).toEqual([{ h: 'A', r: 'start' }, { h: 'B', r: 'hand' }, { h: 'C', r: 'foot' }, { h: 'D', r: 'finish' }]);
+    const u = '0b7e5f1a-1111-4222-8333-944455556666';
+    expect(decodeCardHolds(`s${u}`)).toEqual([{ h: u, r: 'start' }]);
+  });
+  it('is empty when anything is malformed', () => {
+    for (const s of ['', 'xA', 's', 'sA,,hB', 'sA,hB,', 'sA hB', 'sA,h!']) expect(decodeCardHolds(s), s).toEqual([]);
+  });
+});
+
+describe('page and preset schemas', () => {
+  it('is strict', () => {
+    expect(SprayProblemPageSchema.safeParse({ items: [card], nextCursor: null, total: 1 }).success).toBe(true);
+    expect(SprayProblemPageSchema.safeParse({ items: [{ ...card, description: 'x' }], nextCursor: null, total: 1 }).success).toBe(false);
+    expect(SprayProblemPageSchema.safeParse({ items: Array.from({ length: SPRAY_BROWSE_PAGE + 1 }, () => card), nextCursor: null, total: null }).success).toBe(false);
+    expect(SprayProblemPageSchema.safeParse({ items: [], nextCursor: null, total: null, extra: 1 }).success).toBe(false);
+    expect(SprayFootPresetsSchema.safeParse({ canEdit: true, presets: [{ id: 'a', label: 'Red feet' }] }).success).toBe(true);
+    expect(SprayFootPresetsSchema.safeParse({ canEdit: true, presets: [{ id: 'a', label: 'x', extra: 1 }] }).success).toBe(false);
+  });
+  it('FootPresetCreateSchema', () => {
+    for (const label of ['', ' ', 'x'.repeat(31), 'see www.x', '‮x']) expect(FootPresetCreateSchema.safeParse({ label }).success, label).toBe(false);
+    expect(FootPresetCreateSchema.parse({ label: '  Red feet ' })).toEqual({ label: 'Red feet' });
+    expect(FootPresetCreateSchema.safeParse({ label: 'a', extra: 1 }).success).toBe(false);
+  });
+});

@@ -7,7 +7,7 @@ let q: { isPending: boolean; isError: boolean; data: SprayWallList | undefined }
 vi.mock('./useSpray', () => ({ useSprayList: () => q, useSprayActions: () => ({ create: async () => ({}), save: async () => ({}) }) }));
 const { SprayWallLinks } = await import('./SprayWallLinks');
 
-const wall = (id: string, name: string, angleDeg: number, status: 'draft' | 'published' = 'published') => ({ id, name, angleDeg, symmetric: false, status, photo: null });
+const wall = (id: string, name: string, angleDeg: number, status: 'draft' | 'published' = 'published') => ({ id, name, angleDeg, symmetric: false, status, photo: null, problemCount: 0 });
 const html = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>

@@ -30,6 +30,7 @@ import { gymBySlug } from '../routes/gym';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { inspectImage } from './image';
+import { problemVisibleSql } from './problems';
 
 export const NO_STORE = 'private, no-store';
 const IMMUTABLE = 'private, max-age=31536000, immutable';
@@ -108,7 +109,7 @@ async function gymFor(c: C): Promise<{ id: string } | Response> {
 }
 
 sprayGymRoutes.get('/:slug/spray-walls', async (c) => {
-  await requirePlayer(c);
+  const player = await requirePlayer(c);
   c.header('Cache-Control', NO_STORE);
   c.header('Vary', 'Cookie');
   const gym = await gymFor(c);
@@ -116,13 +117,17 @@ sprayGymRoutes.get('/:slug/spray-walls', async (c) => {
   const canEdit = (await staffAt(c, gym.id)) !== null;
   const rows = await c.env.DB
     .prepare(
-      `SELECT ${WALL_COLUMNS} FROM spray_walls w ${PHOTO_JOIN}
+      `SELECT ${WALL_COLUMNS},
+         (SELECT count(*) FROM spray_problems k JOIN spray_wall_photos p ON p.id = k.photo_id
+           WHERE k.wall_id = w.id AND k.photo_id = w.current_photo_id AND k.status = 'published' AND k.deleted_at IS NULL AND k.hidden_at IS NULL
+             AND ${problemVisibleSql('?3', '?2')}) AS problem_count
+       FROM spray_walls w ${PHOTO_JOIN}
        WHERE w.gym_id = ?1 AND w.status != 'retired' AND (?2 = 1 OR w.status = 'published')
        ORDER BY w.angle_deg DESC, lower(w.name), w.id`,
     )
-    .bind(gym.id, canEdit ? 1 : 0)
-    .all<WallRow>();
-  const walls = rows.results.map(toWall);
+    .bind(gym.id, canEdit ? 1 : 0, player.id)
+    .all<WallRow & { problem_count: number }>();
+  const walls = rows.results.map((r) => ({ ...toWall(r), problemCount: r.problem_count }));
   return c.json(SprayWallListSchema.parse({ canEdit, canAdd: canEdit && walls.length < SPRAY_WALLS_PER_GYM, walls }));
 });
 

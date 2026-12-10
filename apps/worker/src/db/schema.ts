@@ -844,6 +844,27 @@ export const sprayProblems = sqliteTable(
     index('spray_problems_photo_idx').on(t.photoId, t.status, t.deletedAt, t.publishedAt),
     index('spray_problems_setter_idx').on(t.setterId, t.wallId, t.status),
     index('spray_problems_wall_idx').on(t.wallId, t.publishedAt),
+    // S4 browse sorts: partial on what the list can show (published, not deleted).
+    index('spray_problems_browse_new').on(t.photoId, sql`${t.publishedAt} DESC`, sql`${t.id} DESC`).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
+    index('spray_problems_browse_easy').on(t.photoId, sql`ifnull(${t.grade}, 18)`, sql`${t.publishedAt} DESC`, sql`${t.id} DESC`).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
+    index('spray_problems_browse_hard').on(t.photoId, sql`ifnull(${t.grade}, -1) DESC`, sql`${t.publishedAt} DESC`, sql`${t.id} DESC`).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
+  ],
+);
+
+/** A staff foot-rule preset for a gym (S4), shared by its spray walls and soft-removed. A problem stores the label as its own custom text. */
+export const sprayFootPresets = sqliteTable(
+  'spray_foot_presets',
+  {
+    id: text('id').primaryKey(),
+    gymId: text('gym_id').notNull(),
+    label: text('label').notNull(),
+    createdByStaff: text('created_by_staff'),
+    createdAt: integer('created_at').notNull(),
+    removedAt: integer('removed_at'),
+  },
+  (t) => [
+    uniqueIndex('spray_foot_presets_label_uq').on(t.gymId, sql`lower(${t.label})`).where(sql`${t.removedAt} IS NULL`),
+    index('spray_foot_presets_gym_idx').on(t.gymId, t.createdAt),
   ],
 );
 

@@ -96,6 +96,18 @@ const PROBLEM_COLUMNS = `k.id, k.wall_id, k.gym_id, k.photo_id, k.setter_id, k.n
 const PROBLEM_JOINS = `FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id JOIN gyms g ON g.id = k.gym_id`;
 
 /**
+ * S3's visibility rule for a problem row `k` joined to its wall `w` and photo `p` (the text uses all three). `viewer` and `staff` are
+ * SQL placeholders (staff is 0/1). The problem page, the browse list and the gym row's count all use this one text.
+ */
+export const problemVisibleSql = (viewer: string, staff: string): string =>
+  `k.deleted_at IS NULL AND w.status != 'retired' AND p.discarded_at IS NULL
+         AND (k.status = 'published' OR k.setter_id = ${viewer})
+         AND (k.hidden_at IS NULL OR k.setter_id = ${viewer} OR ${staff} = 1)
+         AND (k.setter_id IS NULL OR k.setter_id = ${viewer} OR k.setter_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ${viewer} UNION SELECT blocker_id FROM blocks WHERE blocked_id = ${viewer}))
+         AND (k.setter_id = ${viewer} OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'spray_problem' AND h.target_id = k.id AND h.resolved_at IS NULL))
+         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ${viewer} AND r.target_type = 'spray_problem' AND r.target_id = k.id)`;
+
+/**
  * The problem as this viewer may see it, or the 404 to send (the same 404 for every hidden case). Reads the gym id first, because
  * whether the viewer is that gym's staff decides the hidden rule.
  */
@@ -109,12 +121,7 @@ export async function problemFor(c: C, id: string, viewerId: string): Promise<(P
   const row = await db
     .prepare(
       `SELECT ${PROBLEM_COLUMNS} ${PROBLEM_JOINS}
-       WHERE k.id = ?1 AND k.deleted_at IS NULL AND w.status != 'retired' AND p.discarded_at IS NULL
-         AND (k.status = 'published' OR k.setter_id = ?2)
-         AND (k.hidden_at IS NULL OR k.setter_id = ?2 OR ?3 = 1)
-         AND (k.setter_id IS NULL OR k.setter_id = ?2 OR k.setter_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2))
-         AND (k.setter_id = ?2 OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'spray_problem' AND h.target_id = k.id AND h.resolved_at IS NULL))
-         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ?2 AND r.target_type = 'spray_problem' AND r.target_id = k.id)`,
+       WHERE k.id = ?1 AND ${problemVisibleSql('?2', '?3')}`,
     )
     .bind(id, viewerId, staff ? 1 : 0)
     .first<ProblemRow>();

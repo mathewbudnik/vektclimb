@@ -36,10 +36,12 @@ export const SprayWallSchema = z.object({
   /** The current published photo. */
   photo: SprayPhotoSchema.nullable(),
 });
+/** A wall as the gym's list shows it: the problems this viewer can browse on its current photo. */
+export const SprayWallListItemSchema = SprayWallSchema.extend({ problemCount: z.number().int().min(0) });
 export const SprayWallListSchema = z.object({
   canEdit: z.boolean(),
   canAdd: z.boolean(),
-  walls: z.array(SprayWallSchema).max(SPRAY_WALLS_PER_GYM),
+  walls: z.array(SprayWallListItemSchema).max(SPRAY_WALLS_PER_GYM),
 });
 export const SprayWallPageSchema = z.object({
   gym: z.object({ slug: z.string(), name: z.string() }),
@@ -52,6 +54,7 @@ export const SprayWallPageSchema = z.object({
 });
 
 export type SprayWall = z.infer<typeof SprayWallSchema>;
+export type SprayWallListItem = z.infer<typeof SprayWallListItemSchema>;
 export type SprayWallList = z.infer<typeof SprayWallListSchema>;
 export type SprayWallPage = z.infer<typeof SprayWallPageSchema>;
 export type SprayPhoto = z.infer<typeof SprayPhotoSchema>;
