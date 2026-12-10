@@ -13,6 +13,8 @@ const row = (climbId: string, over: Record<string, unknown> = {}) => ({
 });
 const pagePayload = (over: Record<string, unknown> = {}) => ({
   gym: { slug: 'sst', name: 'Silver Street' },
+  home: false,
+  following: false,
   canPost: false,
   news: [
     { kind: 'set', id: 's1', at: T - 3_600_000, wallId: 'w1', wallName: 'Comp Wall 15', climbs: 2 },
@@ -158,4 +160,48 @@ test('signed out: the map has no Gym page link and /gym/sst asks to sign in', as
   await page.goto('/gym/sst');
   await expect(page.getByText("Sign in to see this gym's page.")).toBeVisible();
   expect(asked).toBe(0);
+});
+
+test('Follow sends PUT and reads Following; tapping again sends DELETE; a failed save restores the button and says so', async ({ page }) => {
+  const errors = collectErrors(page);
+  await serve(page);
+  const calls: string[] = [];
+  let following = false;
+  let fail = false;
+  await page.route('**/api/gyms/memorial/page', (r) =>
+    json(r, pagePayload({ gym: { slug: 'memorial', name: 'Memorial City' }, home: false, following })));
+  await page.route('**/api/gyms/memorial/follow', (r) => {
+    const method = r.request().method();
+    calls.push(`${method} ${new URL(r.request().url()).pathname}`);
+    if (fail) return json(r, { error: 'server_error' }, 500);
+    following = method === 'PUT';
+    return json(r, { following });
+  });
+  await page.goto('/gym/memorial');
+  const btn = page.getByRole('button', { name: /^(Follow|Following)$/ });
+  await expect(btn).toHaveText('Follow');
+  await btn.click();
+  await expect(btn).toHaveText('Following');
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await btn.click();
+  await expect(btn).toHaveText('Follow');
+  await expect(btn).toHaveAttribute('aria-pressed', 'false');
+  expect(calls).toEqual(['PUT /api/gyms/memorial/follow', 'DELETE /api/gyms/memorial/follow']);
+
+  fail = true;
+  await btn.click();
+  await expect(page.getByText("Couldn't save. Try again.")).toBeVisible();
+  await expect(btn).toHaveText('Follow');
+  await expect(btn).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('the home gym shows "Home gym" and no Follow button', async ({ page }) => {
+  const errors = collectErrors(page);
+  await serve(page);
+  await page.route('**/api/gyms/sst/page', (r) => json(r, pagePayload({ home: true })));
+  await page.goto('/gym/sst');
+  await expect(page.getByText('Home gym', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Follow|Following)$/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
