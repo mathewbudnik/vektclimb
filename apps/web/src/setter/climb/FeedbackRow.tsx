@@ -16,8 +16,14 @@ function Counts({ c }: { c: FeedbackClimb }) {
   return (
     <div className="flex flex-col gap-1 text-[15px]">
       <p>{line}</p>
-      <p className="text-fg-muted">Easier {easier} · As set {asSet} · Harder {harder}</p>
-      <p className="text-fg-muted">{leanLine(c)}</p>
+      {easier + asSet + harder > 0 ? (
+        <>
+          <p className="text-fg-muted">Easier {easier} · As set {asSet} · Harder {harder}</p>
+          <p className="text-fg-muted">{leanLine(c)}</p>
+        </>
+      ) : (
+        <p className="text-fg-muted">No grade votes yet</p>
+      )}
     </div>
   );
 }

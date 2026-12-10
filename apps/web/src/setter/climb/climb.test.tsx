@@ -339,6 +339,13 @@ describe('the Comments & ratings row', () => {
     expect(show([{ ...entry, setterClimbId: 'other' }])).toContain('Climbers see this climb once it’s published.');
   });
 
+  it('says there are no votes once, with no row of zeros, when climbs are sent but not voted on', () => {
+    const page = show([{ ...entry, consensus: null, votes: { easier: 0, asSet: 0, harder: 0 } }]);
+    expect(page).toContain('4 sends');
+    expect(page).toContain('No grade votes yet');
+    expect(page).not.toContain('Easier 0');
+  });
+
   it('says so when a live climb has nothing logged', () => {
     const page = show([{ ...entry, sends: 0, tries: 0, consensus: null, votes: { easier: 0, asSet: 0, harder: 0 }, reactions: {} }]);
     expect(page).toContain('No sends or grade votes yet.');
