@@ -1,11 +1,11 @@
-// S2: spray wall holds. A hold is a simple polygon on one published photo: 3 to 24 points, each [x, y] in 0..1 of the photo's
+// S2: spray wall holds. A hold is a simple polygon on one published photo: 3 to 16 points, each [x, y] in 0..1 of the photo's
 // width and height, 4 decimals. Area and crossings are judged in photo pixels (a tall photo would otherwise distort both), after
 // rounding. Pure functions only: the worker validates a save with `parseHoldSet`, the phone edits and hit-tests with the rest.
 import { z } from 'zod';
 
 export const SPRAY_HOLDS_MAX = 600;
 export const SPRAY_HOLD_POINTS_MIN = 3;
-export const SPRAY_HOLD_POINTS_MAX = 24;
+export const SPRAY_HOLD_POINTS_MAX = 16;
 export const SPRAY_COORD_DECIMALS = 4;
 export const SPRAY_HOLD_MIN_AREA_PX = 36;
 export const SPRAY_HOLD_MAX_AREA_FRACTION = 0.1;
@@ -20,8 +20,8 @@ export type PhotoSize = { width: number; height: number };
 export type SprayHold = { id: string; points: Pt[] };
 
 /**
- * 3 to 24 pairs of finite numbers (JSON.parse turns 1e999 into Infinity). The 0..1 range is checked after rounding. One plain loop
- * instead of a schema node per number: a 600 x 24 save is 14,400 points, and the Workers Free plan allows 10 ms of CPU a request.
+ * 3 to 16 pairs of finite numbers (JSON.parse turns 1e999 into Infinity). The 0..1 range is checked after rounding. One plain loop
+ * instead of a schema node per number: a 600 x 16 save is 9,600 points, and the Workers Free plan allows 10 ms of CPU a request.
  */
 const isPoints = (v: unknown): v is [number, number][] =>
   Array.isArray(v) &&
@@ -88,6 +88,13 @@ function segmentsTouch(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
   return (d1 === 0 && onSegment(a, b, c)) || (d2 === 0 && onSegment(a, b, d)) || (d3 === 0 && onSegment(c, d, a)) || (d4 === 0 && onSegment(c, d, b));
 }
 
+/**
+ * Points on the 1e-4 grid, scaled by the photo's pixel size, as whole numbers: x * 1e4 * width is at most 1e4 * 4096 = 4.1e7, a product
+ * of two of those is under 1.7e15 and a difference of two under 3.4e15, all below 2^53, so every orientation test below is exact.
+ */
+const gridOf = (points: Pt[], photo: PhotoSize): Pt[] =>
+  points.map((p): Pt => [Math.round(p[0] * SCALE) * photo.width, Math.round(p[1] * SCALE) * photo.height]);
+
 function simplePx(px: Pt[]): boolean {
   const n = px.length;
   if (n < 3) return false;
@@ -109,7 +116,7 @@ function simplePx(px: Pt[]): boolean {
 
 /** No repeated point, no two non-adjacent edges that touch or cross, and no two adjacent edges that fold back over each other. */
 export function isSimplePolygon(points: Pt[], photo: PhotoSize): boolean {
-  return simplePx(pxOf(points, photo));
+  return simplePx(gridOf(points, photo));
 }
 
 /** The first thing wrong with an outline whose coordinates are already rounded, or null. */
@@ -119,11 +126,10 @@ export function checkHold(points: Pt[], photo: PhotoSize): Exclude<HoldProblem['
     const q = points[(i + 1) % points.length]!;
     return p[0] === q[0] && p[1] === q[1];
   })) return 'repeat';
-  const px = pxOf(points, photo);
-  const area = shoelace(px);
+  const area = polygonAreaPx(points, photo);
   if (area < SPRAY_HOLD_MIN_AREA_PX) return 'small';
   if (area > SPRAY_HOLD_MAX_AREA_FRACTION * photo.width * photo.height) return 'large';
-  return simplePx(px) ? null : 'crosses';
+  return isSimplePolygon(points, photo) ? null : 'crosses';
 }
 
 const bodyProblem = (reason: HoldProblem['reason'], index = -1): { ok: false; problem: HoldProblem } => ({ ok: false, problem: { index, reason } });

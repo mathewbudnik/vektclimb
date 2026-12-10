@@ -183,7 +183,7 @@ describe('hostile bodies', () => {
     await bad(`{"baseVersion":0,"holds":[{"id":"${id()}","role":"start","points":${JSON.stringify(sq(0.1, 0.1, 0.2, 0.2))}}]}`, 'shape');
     await bad(`{"baseVersion":0,"extra":1,"holds":[]}`, 'shape');
     await bad(one([[0.1, 0.1], [0.2, 0.2]]), 'shape');
-    await bad(one(ringAt([0.5, 0.5], 30, PHOTO, 25)), 'shape');
+    await bad(one(ringAt([0.5, 0.5], 30, PHOTO, 17)), 'shape');
     await bad(JSON.stringify(save(0, rings(601, undefined, 8))), 'too_many');
     const a = id();
     await bad(JSON.stringify(save(0, [...rings(1, [a]), { ...rings(1)[0]!, id: id() }, ...rings(1, [a])])), 'duplicate_id', 2);
@@ -235,16 +235,16 @@ describe('hostile bodies', () => {
     expect((await e.json()).error).toBe('empty');
     nothingWritten(x.p2);
   });
-  it('takes the worst case, 600 holds of 24 points, under the byte cap', async () => {
+  it('takes the worst case, 600 holds of 16 points, under the byte cap', async () => {
     const holds = Array.from({ length: 600 }, (_, i) => ({
       id: id(),
-      points: ringAt([(24 + (i % 40) * 50) / PHOTO.width, (24 + Math.floor(i / 40) * 90) / PHOTO.height], 12, PHOTO, 24),
+      points: ringAt([(24 + (i % 40) * 50) / PHOTO.width, (24 + Math.floor(i / 40) * 90) / PHOTO.height], 12, PHOTO, 16),
     }));
     const text = JSON.stringify(save(0, holds));
     expect(text.length).toBeLessThan(SPRAY_HOLDS_MAX_BYTES);
     const t0 = performance.now();
     const r = await putHolds(x.S, x.p2, text);
-    console.log(`worst-case save (600 x 24, ${text.length} bytes) through the route: ${(performance.now() - t0).toFixed(0)} ms`);
+    console.log(`worst-case save (600 x 16, ${text.length} bytes) through the route: ${(performance.now() - t0).toFixed(0)} ms`);
     expect(r.status).toBe(200);
     expect(count('spray_holds')).toBe(600);
   });
@@ -293,6 +293,20 @@ describe('who may write and read', () => {
     expect(r.status).toBe(403);
     expect(r.pulled).toBe(0);
     nothingWritten(x.p2);
+  });
+  it('sends no-store on the 401 and 403 from the sign-in checks, PUT with Vary: Cookie', async () => {
+    const raw = await f.signIn('Raw2');
+    f.db.prepare('update players set suspended_until = ? where id = ?').run(Date.now() + 86_400_000, x.S.id);
+    const cases = [
+      await holdsGet(null, x.p2),
+      await holdsGet(raw, x.p2),
+      (await putHolds(null, x.p2, save(0, []))).res,
+      (await putHolds(raw, x.p2, save(0, []))).res,
+      (await putHolds(x.S, x.p2, save(0, rings(2)))).res, // suspended
+    ];
+    expect(cases.map((r) => r.status)).toEqual([401, 403, 401, 403, 403]);
+    for (const r of cases) expect(r.headers.get('cache-control')).toBe('private, no-store');
+    for (const r of cases.slice(2)) expect(r.headers.get('vary')).toContain('Cookie');
   });
   it('answers signed out 401 and an unfinished profile 403 on both routes', async () => {
     expect((await holdsGet(null, x.p2)).status).toBe(401);
@@ -440,6 +454,21 @@ describe('ids and soft delete', () => {
     expect(version(x.p2)).toBe(0);
     expect(count('spray_hold_saves', "where gym_id = 'sst'")).toBe(0);
   });
+  it('aborts the save when a foreign id appears between the check and the batch', async () => {
+    const racer = crypto.randomUUID();
+    const real = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (stmts: Parameters<typeof real>[0]) => {
+      f.env.DB.batch = real;
+      f.db.prepare("insert into spray_holds (id, photo_id, wall_id, points, created_at, updated_at) values (?, ?, ?, '[[0.1,0.1],[0.2,0.1],[0.2,0.2]]', 1, 1)").run(racer, x.p1, x.w);
+      return real(stmts);
+    }) as typeof f.env.DB.batch;
+    const r = await putHolds(x.S, x.p2, save(0, [{ ...rings(1)[0]!, id: racer }, ...rings(2)]));
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ error: 'invalid', reason: 'foreign_id' });
+    expect(count('spray_holds')).toBe(1);
+    expect(count('spray_hold_saves')).toBe(0);
+    expect(version(x.p2)).toBe(0);
+  });
   it('writes one hold row when one of 300 holds changes', async () => {
     const holds = rings(300);
     expect((await putHolds(x.S, x.p2, save(0, holds))).status).toBe(200);
@@ -550,10 +579,10 @@ describe('statement counts and the id shape', () => {
     const read = await measure(() => holdsGet(x.P, x.p2));
     const holds = Array.from({ length: 600 }, (_, i) => ({
       id: crypto.randomUUID(),
-      points: ringAt([(24 + (i % 40) * 50) / PHOTO.width, (24 + Math.floor(i / 40) * 90) / PHOTO.height], 12, PHOTO, 24),
+      points: ringAt([(24 + (i % 40) * 50) / PHOTO.width, (24 + Math.floor(i / 40) * 90) / PHOTO.height], 12, PHOTO, 16),
     }));
     const worst = await measure(() => putHolds(x.S, x.p2, save(1, holds)));
-    console.log(`statements: GET holds ${read}, 3-hold save ${small}, 600 x 24 save ${worst}`);
+    console.log(`statements: GET holds ${read}, 3-hold save ${small}, 600 x 16 save ${worst}`);
     expect(worst).toBeLessThanOrEqual(20);
     expect(count('spray_holds', 'where removed_at is null')).toBe(600);
   });

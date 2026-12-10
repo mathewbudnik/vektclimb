@@ -54,11 +54,13 @@ describe('parseHoldSet', () => {
     expect(problemOf(body([hold(square(0.95, 0.1, 0.05, 0.1))]))).toBeNull(); // right edge exactly 1
     expect(problemOf(body([hold(square(-0.00004, 0.1, 0.05, 0.1))]))).toBeNull(); // rounds to -0, then 0
   });
-  it('refuses extra keys, point counts outside 3..24 and bad ids', () => {
+  it('refuses extra keys, point counts outside 3..16 and bad ids', () => {
     expect(problemOf(body([{ ...hold(GOOD), role: 'start' }]))?.reason).toBe('shape');
     expect(problemOf({ ...body([]), extra: 1 })?.reason).toBe('shape');
     expect(problemOf(body([hold([[0.1, 0.1], [0.2, 0.2]])]))?.reason).toBe('shape');
-    expect(problemOf(body([hold(ringAt([0.5, 0.5], 40, P, 25))]))?.reason).toBe('shape');
+    expect(problemOf(body([hold(ringAt([0.5, 0.5], 40, P, 17))]))?.reason).toBe('shape');
+    expect(problemOf(body([hold(ringAt([0.5, 0.5], 40, P, 16))]))).toBeNull();
+    expect(problemOf(body([hold(`${id()}`.replace(/[0-9]/, '\u0663'))]))?.reason).toBe('shape'); // ids are ASCII, which chunksOf relies on
     expect(problemOf(body([hold(GOOD, 'not-a-uuid')]))?.reason).toBe('shape');
     expect(problemOf(body([hold(GOOD)], -1))?.reason).toBe('shape');
     expect(problemOf(null)?.reason).toBe('shape');
@@ -93,17 +95,17 @@ describe('parseHoldSet', () => {
     const touch: Pt[] = [[0.1, 0.1], [0.3, 0.1], [0.3, 0.3], [0.2, 0.1], [0.2, 0.4], [0.1, 0.3]]; // fourth edge starts on the first
     expect(problemOf(body([hold(touch)]))?.reason).toBe('crosses');
   });
-  it('passes the worst case, 600 holds of 24 points, under the byte cap', () => {
+  it('passes the worst case, 600 holds of 16 points, under the byte cap', () => {
     const holds = Array.from({ length: 600 }, (_, i) => {
       const c: Pt = [0.03 + (i % 30) * 0.032, 0.03 + Math.floor(i / 30) * 0.045];
-      return hold(ringAt(c, 12, P, 24));
+      return hold(ringAt(c, 12, P, 16));
     });
     const text = JSON.stringify(body(holds));
     expect(text.length).toBeLessThan(SPRAY_HOLDS_MAX_BYTES);
     const t0 = performance.now();
     const r = parseHoldSet(JSON.parse(text), P);
     const ms = performance.now() - t0;
-    console.log(`parseHoldSet worst case (600 x 24): ${ms.toFixed(1)} ms, ${text.length} bytes`);
+    console.log(`parseHoldSet worst case (600 x 16): ${ms.toFixed(1)} ms, ${text.length} bytes`);
     expect(r.ok).toBe(true);
   });
 });
@@ -121,6 +123,16 @@ describe('geometry', () => {
     expect(centroid(s, P)[1]).toBeCloseTo(0.5);
     expect(isSimplePolygon(s, P)).toBe(true);
     expect(checkHold([[0.1, 0.1], [0.5, 0.1], [0.2, 0.1]], P)).toBe('small');
+  });
+  it('refuses a T-touch that float products would miss, and a collinear fold-back on an odd-sized photo', () => {
+    const odd: PhotoSize = { width: 1001, height: 1003 };
+    const t: Pt[] = [[0.1, 0.1], [0.1012, 0.1006], [0.1012, 0.1506], [0.1006, 0.1003], [0.1, 0.15]];
+    expect(isSimplePolygon(t, P)).toBe(false);
+    expect(checkHold(t, P)).toBe('crosses');
+    // A -> B -> C where C lies on A-B in pixels (1001 x 1003): the second edge folds back over the first
+    const spike: Pt[] = [[0.1, 0.1], [0.3006, 0.3002], [0.2003, 0.2001], [0.1, 0.5]];
+    expect(isSimplePolygon(spike, odd)).toBe(false);
+    expect(checkHold(spike, odd)).toBe('crosses');
   });
   it('treats a spike that folds back as not simple', () => {
     expect(isSimplePolygon([[0.1, 0.1], [0.4, 0.1], [0.2, 0.1], [0.3, 0.4]], P)).toBe(false);
