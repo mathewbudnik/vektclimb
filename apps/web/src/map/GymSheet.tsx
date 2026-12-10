@@ -236,13 +236,13 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
           territory && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-                {firstDay ? `${firstDay.month} starts today, so every piece is open. Send any climb to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
+                {game && firstDay ? `${firstDay.month} starts today, so every piece is open. Send any climb to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
               </p>
             </Enter>
           )
         )}
       </header>
-      {offline ? null : firstDay && firstDay.fresh.length > 0 ? (
+      {offline ? null : game && firstDay && firstDay.fresh.length > 0 ? (
         <ul aria-label="New this week" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
           {firstDay.fresh.map(({ wall, n }) => (
             <Enter as="li" reduced={reduced} key={wall.id} className="border-t border-hair">

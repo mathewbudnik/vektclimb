@@ -503,7 +503,7 @@ export function MapScreen() {
               onArea={setArea}
               onWall={setSelected}
               offline={offline ? { since, onRetry: retry } : undefined}
-              firstDay={firstDay}
+              firstDay={gameOn ? firstDay : undefined}
               hold={intro === 'wait'}
               view={view}
               crewMap={gameOn ? live.territory?.crewMap : undefined}

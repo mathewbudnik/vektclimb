@@ -138,5 +138,15 @@ describe('GymSheet with the game off', () => {
     expect(html).not.toContain('data-bounties-row');
     expect(html).not.toContain('data-month');
   });
-});
 
+  it('ignores firstDay: the wall list stays', () => {
+    const w = [{ id: 'w1', name: 'Hummingbird 1', regionId: 'r1' }, { id: 'w2', name: 'Cave', regionId: null }] as never;
+    const out = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <GymSheet gymName="Momentum" territory={null} sides={{}} viewer={{ userId: 'me', crewUserIds: new Set(['me']), sideId: null, crewed: false }} walls={w} layerFor={() => undefined} perSend={100} areaId={null} onArea={() => {}} onWall={() => {}} game={false} firstDay={{ month: 'December', fresh: [{ wall: (w as { id: string }[])[0], n: 2 }] as never }} />
+      </QueryClientProvider>,
+    );
+    expect(out).toContain('data-area-wall="w2"');
+    expect(out).not.toContain('New this week');
+  });
+});
