@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterDay, WallKind } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
-import { firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
+import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
 import { StyleChips } from '../StyleChips';
 import { Sheet } from '../Sheet';
@@ -185,7 +185,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                   )}
                 </div>
               )}
-              {left.length > 0 && (s.staffId === null || (mine && row.every((c) => c === null))) && (
+              {canTakeStretch(wall, s.n, day.me, kind) && (
                 <button type="button" className={pill} disabled={busy} onClick={() => void on.takeStretch(wall, s.n)}>
                   Take my stretch
                 </button>

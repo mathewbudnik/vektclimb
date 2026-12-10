@@ -157,6 +157,12 @@ export function styleWarnings(day: SetterDay, climbId: string, stretch: number, 
   return out;
 }
 
+/** Whether "Take my stretch" is offered on stretch `n`: a boulder wall, slots left in the pool, and the stretch open or mine with nothing in it. */
+export function canTakeStretch(w: DayWall, n: number, me: string, kind: 'boulder' | 'rope'): boolean {
+  const holder = w.stretches.find((s) => s.n === n)?.staffId ?? null;
+  return kind === 'boulder' && poolOf(w).length > 0 && (holder === null || (holder === me && placed(w, n).every((c) => c === null)));
+}
+
 /** `day` with the picked slots already placed in `stretch` (position = index) for the caller, so each later pick is checked against the earlier ones. */
 const withPlaced = (day: SetterDay, stretch: number, ids: string[]): SetterDay => ({
   ...day,
@@ -185,10 +191,16 @@ export function pickStretch(day: SetterDay, wall: DayWall, stretch: number): str
     [],
   ];
   const chosen: SetterClimb[] = [];
-  for (const tier of rules) for (const c of alternating) if (chosen.length < size && !chosen.includes(c) && tier.every((ok) => ok(c, chosen))) chosen.push(c);
+  const clean = (placedIds: string[], c: SetterClimb) => wouldWarn(withPlaced(day, stretch, placedIds), c.id, stretch, placedIds.length).length === 0;
+  // Clean in some place still free: the slots go in left to right for now, and the arrangement below moves them.
+  const fitsClean = (placedIds: string[], c: SetterClimb) => Array.from({ length: size - placedIds.length }, (_, i) => placedIds.length + i).some((pos) => wouldWarn(withPlaced(day, stretch, placedIds), c.id, stretch, pos).length === 0);
+  // Within a rule tier, slots that add no warning beside the picks so far come first; the rest only fill what is left.
+  for (const tier of rules)
+    for (const wantClean of [true, false])
+      for (const c of alternating)
+        if (chosen.length < size && !chosen.includes(c) && tier.every((ok) => ok(c, chosen)) && (!wantClean || fitsClean(chosen.map((x) => x.id), c))) chosen.push(c);
 
   // Arrange them: depth first over the places, trying slots that add no warning first.
-  const clean = (placedIds: string[], c: SetterClimb) => wouldWarn(withPlaced(day, stretch, placedIds), c.id, stretch, placedIds.length).length === 0;
   const arrange = (placedIds: string[], left: SetterClimb[], strict: boolean): string[] | null => {
     if (left.length === 0) return placedIds;
     const prev = chosen.find((c) => c.id === placedIds[placedIds.length - 1]);

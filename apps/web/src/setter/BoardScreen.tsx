@@ -89,6 +89,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   // when the next action goes through, when a sheet opens, or after 6 s.
   const [error, setError] = useState<{ text: string; at: number; inSheet: boolean } | null>(null);
   const sheets = useRef(0);
+  const taking = useRef(false);
   const refuse = (text: string) => setError({ text, at: Date.now(), inSheet: sheets.current > 0 });
   useEffect(() => {
     if (!error) return;
@@ -152,6 +153,9 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
     releaseSlot: (c) => run(post(`/climbs/${c.id}/release`), that(c)),
     // One tap: claim the stretch if it is open, then take the picked slots one after another, stopping at the first refusal (whose line is already up).
     takeStretch: async (w, n) => {
+      if (taking.current) return;
+      taking.current = true;
+      try {
       const picks = pickStretch(day, w, n).flatMap((id) => w.set!.climbs.filter((c) => c.id === id));
       if (w.stretches.find((s) => s.n === n)?.staffId !== day.me) {
         if (offToday && !window.confirm('You’re marked off this day. Claim anyway?')) return;
@@ -163,6 +167,9 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
         took += 1;
       }
       refuse(took < w.stretchSize ? `Took ${took}. The pool is empty.` : `Took ${took}.`);
+      } finally {
+        taking.current = false;
+      }
     },
   };
 

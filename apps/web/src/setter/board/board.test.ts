@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, Warning } from '@vekt/shared';
-import { dottedSlots, firstOpenPlace, groupWarnings, handsOf, isNote, placed, poolOf, pickStretch, poolOrder, reasonLine, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
+import { canTakeStretch, dottedSlots, firstOpenPlace, groupWarnings, handsOf, isNote, placed, poolOf, pickStretch, poolOrder, reasonLine, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
 
 type DayWall = SetterDay['walls'][number];
 
@@ -268,10 +268,12 @@ describe('pickStretch', () => {
     for (let i = 1; i < fams.length; i++) expect(fams[i] === 'warm' && fams[i - 1] === 'warm').toBe(false);
   });
   it('spreads from both ends of the pool', () => {
-    const climbs = [climb('v1', 'w1', 1), climb('v2', 'c1', 2), climb('v3', 'w2', 3), climb('v4', 'c2', 4), climb('v5', 'w3', 5), climb('v6', 'c3', 6), climb('v7', 'w4', 7), climb('v8', 'c4', 8)];
+    // 12 grades, so what is left in the pool stays wide
+    const pal = palette.map((c) => c.id);
+    const climbs = Array.from({ length: 12 }, (_, i) => climb(`v${i + 1}`, i % 2 === 0 ? pal[(i / 2) % 4]! : pal[4 + ((i - 1) / 2) % 4]!, i + 1));
     const w = wall({ id: 'a', stretchSize: 4, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
     const ids = pickStretch(day([w], { colors: palette, clashes: [] }), w, 0);
-    expect(new Set(ids)).toEqual(new Set(['v1', 'v8', 'v2', 'v7']));
+    expect(new Set(ids)).toEqual(new Set(['v1', 'v12', 'v2', 'v11']));
   });
   it('takes what there is when the pool is short', () => {
     const w = wall({ id: 'a', stretchSize: 4, stretches: [{ n: 0, staffId: null }], set: pending([climb('a1', 'w1', 2), climb('a2', 'c1', 5), climb('a3', 'c2', 7)]) });
@@ -288,9 +290,53 @@ describe('pickStretch', () => {
     expect(ids).toHaveLength(4);
     expect(new Set(ids.map((id) => climbs.find((c) => c.id === id)!.grade)).size).toBe(4);
   });
-  it('uses the wall’s stretch size', () => {
-    const climbs2 = [climb('n0', 'k', 1), climb('n1', 'c1', 2), climb('n2', 'c2', 3), climb('n3', 'c3', 4), climb('n4', 'c4', 5), climb('n5', 'w1', 6)];
-    const w = wall({ id: 'a', stretchSize: 2, stretches: [{ n: 0, staffId: null }], set: pending(climbs2) });
-    expect(pickStretch(day([w], { colors: palette.concat(colour('k', 'Black', 'neutral')), clashes: [] }), w, 0)).toHaveLength(2);
+  it('uses the wall’s stretch size and takes the two ends', () => {
+    const climbs = [climb('n0', 'k', 1), climb('n1', 'c1', 2), climb('n2', 'c2', 3), climb('n3', 'c3', 4), climb('n4', 'c4', 5), climb('n5', 'w1', 6)];
+    const w = wall({ id: 'a', stretchSize: 2, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
+    expect(new Set(pickStretch(day([w], { colors: palette.concat(colour('k', 'Black', 'neutral')), clashes: [] }), w, 0))).toEqual(new Set(['n0', 'n5']));
+  });
+  it('picks a clean set over a clashing one when the pool has it', () => {
+    // red V1 and green V8 (a clash pair) would sit side by side in a stretch of 2: the pick swaps green for blue V7
+    const climbs = [climb('r1', 'w1', 1), climb('c2', 'c2', 2), climb('c7', 'c3', 7), climb('g8', 'g', 8)];
+    const w = wall({ id: 'a', stretchSize: 2, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
+    const d = day([w], { colors: [...palette, colour('g', 'Green', 'cool')], clashes: [['w1', 'g']] });
+    const ids = pickStretch(d, w, 0);
+    expect(new Set(ids)).toEqual(new Set(['r1', 'c7']));
+  });
+  it('keeps a clashing slot away from the neighbouring stretch’s last place', () => {
+    const climbs = [held('red4', 'w1', 4, 'z', 0, 1), climb('g1', 'g', 1), climb('b2', 'c2', 2), climb('b3', 'c3', 3)];
+    const w = wall({ id: 'a', stretchSize: 2, stretches: [{ n: 0, staffId: 'z' }, { n: 1, staffId: null }], set: pending(climbs) });
+    const d = day([w], { colors: [...palette, colour('g', 'Green', 'cool')], clashes: [['w1', 'g']] });
+    const ids = pickStretch(d, w, 1);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe('g1');
+  });
+  it('lets neutral colours sit anywhere, between or beside warm ones', () => {
+    const climbs = [climb('w1', 'w1', 1), climb('w2', 'w2', 2), climb('k1', 'k', 3), climb('k2', 'k2', 4)];
+    const w = wall({ id: 'a', stretchSize: 4, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
+    const d = day([w], { colors: [...palette, colour('k', 'Black', 'neutral'), colour('k2', 'White', 'neutral')], clashes: [] });
+    const ids = pickStretch(d, w, 0);
+    expect(ids).toHaveLength(4);
+    const fams = ids.map((id) => familyOf(d, climbs.find((c) => c.id === id)!.colorId!));
+    for (let i = 1; i < fams.length; i++) expect(fams[i] === 'warm' && fams[i - 1] === 'warm').toBe(false);
+  });
+  it('skips a repeated colour when another grade has a fresh one', () => {
+    const climbs = [climb('a1', 'w1', 1), climb('a2', 'w1', 2), climb('a7', 'c2', 7), climb('a8', 'c1', 8)];
+    const w = wall({ id: 'a', stretchSize: 3, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
+    expect(new Set(pickStretch(day([w], { colors: palette, clashes: [] }), w, 0))).toEqual(new Set(['a1', 'a8', 'a7']));
+  });
+});
+
+describe('canTakeStretch', () => {
+  const w = wall({ id: 'a', stretches: [{ n: 0, staffId: null }, { n: 1, staffId: 'me' }, { n: 2, staffId: 'me' }, { n: 3, staffId: 'z' }], set: pending([climb('p', 'r', 3), held('m', 'g', 4, 'me', 2, 0)]) });
+  it('is offered on an open stretch and on mine with nothing in it, for a boulder wall', () => {
+    expect(canTakeStretch(w, 0, 'me', 'boulder')).toBe(true);
+    expect(canTakeStretch(w, 1, 'me', 'boulder')).toBe(true);
+  });
+  it('is not offered on my stretch with climbs, someone else’s, an empty pool, or a rope wall', () => {
+    expect(canTakeStretch(w, 2, 'me', 'boulder')).toBe(false);
+    expect(canTakeStretch(w, 3, 'me', 'boulder')).toBe(false);
+    expect(canTakeStretch(w, 0, 'me', 'rope')).toBe(false);
+    expect(canTakeStretch(wall({ id: 'b', stretches: [{ n: 0, staffId: null }], set: pending([]) }), 0, 'me', 'boulder')).toBe(false);
   });
 });
