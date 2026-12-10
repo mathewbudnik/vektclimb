@@ -51,12 +51,17 @@ export function BodySizeForm({ initial }: { initial: BodySize }) {
     setBusy(true);
     setError(null);
     setSaved(false);
-    const result = await saveBody(height, reach);
-    if (result.ok) {
-      await refresh();
-      setSaved(true);
-    } else setError(result);
-    setBusy(false);
+    try {
+      const result = await saveBody(height, reach);
+      if (result.ok) {
+        await refresh();
+        setSaved(true);
+      } else setError(result);
+    } catch {
+      setError({ field: null, message: SAVE_ERROR });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const field = (label: string, value: string, set: (v: string) => void, which: 'height' | 'reach', note?: string) => (

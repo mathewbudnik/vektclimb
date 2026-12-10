@@ -1,9 +1,11 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { Checklist } from '@vekt/shared';
+import { isValidElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChecklistCard } from './Checklist';
-import { CHECKLIST_KEY, fetchChecklist, hideAction, inviteAction, inviteUrl } from './checklistApi';
+import { CHECKLIST_KEY, checklistStaleTime, currentInviteUrl, fetchChecklist, hideAction, inviteAction, inviteUrl } from './checklistApi';
+import type { ReactElement, ReactNode } from 'react';
 import { useShare } from './ShareNote';
 
 const shareSession = vi.hoisted(() => vi.fn());
@@ -142,5 +144,67 @@ describe('Invite', () => {
       expect(await share('t', 'u')).toBe(r);
     }
     expect(shareSession).toHaveBeenCalledWith({ title: 't', url: 'u' });
+  });
+});
+
+// No DOM here: call the card (it has no hooks) and press the elements in the tree it returns.
+const find = (node: ReactNode, pick: (e: ReactElement<Record<string, unknown>>) => boolean, out: ReactElement<Record<string, unknown>>[] = []) => {
+  if (Array.isArray(node)) node.forEach((n) => find(n, pick, out));
+  else if (isValidElement<Record<string, unknown>>(node)) {
+    if (pick(node)) out.push(node);
+    find(node.props.children as ReactNode, pick, out);
+  }
+  return out;
+};
+const pressed = (tree: ReactNode, label: string): ReactElement<Record<string, unknown>> => {
+  const hit = find(tree, (e) => (e.type === 'button' || e.type === 'a') && JSON.stringify(e.props.children).includes(label));
+  expect(hit).toHaveLength(1);
+  return hit[0]!;
+};
+
+describe('pressing the rows', () => {
+  const props = () => ({ data: { show: true, done: none }, busy: false, error: '', note: null, onHide: vi.fn(), onFollow: vi.fn(), onInvite: vi.fn(), go: vi.fn() });
+  it('Follow, Invite and Hide fire their handlers; the links go through go()', () => {
+    const p = props();
+    const tree = ChecklistCard(p);
+    (pressed(tree, 'Follow a friend').props.onClick as () => void)();
+    (pressed(tree, 'Invite a friend').props.onClick as () => void)();
+    (pressed(tree, 'Hide').props.onClick as () => void)();
+    expect([p.onFollow, p.onInvite, p.onHide].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+    const preventDefault = vi.fn();
+    (pressed(tree, 'Turn on notifications').props.onClick as (e: unknown) => void)({ preventDefault });
+    (pressed(tree, 'Log your first climb').props.onClick as (e: unknown) => void)({ preventDefault });
+    expect(p.go.mock.calls).toEqual([['/settings'], ['/']]);
+    expect(preventDefault).toHaveBeenCalledTimes(2);
+  });
+  it('gives every row a spoken state', () => {
+    const html = card({ show: true, done: { ...none, follow: true } });
+    expect(html.match(/Not done: /g)).toHaveLength(3);
+    expect(html.match(/Done: /g)).toHaveLength(1);
+  });
+});
+
+describe('the invite link on this device', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('is the page origin plus the climber page, or the front page for a hidden name', () => {
+    vi.stubGlobal('location', { origin: 'https://app.test' });
+    expect(currentInviteUrl('u1', true)).toBe('https://app.test/climber/u1');
+    expect(currentInviteUrl('u1', false)).toBe('https://app.test/');
+  });
+});
+
+describe('keeping a "no list" answer', () => {
+  it('never goes stale once the answer is no list, always does while it shows', () => {
+    expect(checklistStaleTime({ show: false, done: none })).toBe(Infinity);
+    expect(checklistStaleTime(null)).toBe(Infinity);
+    expect(checklistStaleTime({ show: true, done: none })).toBe(0);
+    expect(checklistStaleTime(undefined)).toBe(0);
+  });
+  it('refetches after a successful Hide', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(CHECKLIST_KEY, { show: true, done: none });
+    const inv = vi.spyOn(qc, 'invalidateQueries');
+    await hideAction(qc, async () => {});
+    expect(inv).toHaveBeenCalledWith({ queryKey: CHECKLIST_KEY });
   });
 });

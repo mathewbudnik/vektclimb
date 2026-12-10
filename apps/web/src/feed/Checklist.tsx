@@ -4,9 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Checklist as ChecklistData } from '@vekt/shared';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
-import { API_BASE, isNative } from '../native/platform';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
-import { hideAction, inviteAction, inviteUrl, useChecklist } from './checklistApi';
+import { currentInviteUrl, hideAction, inviteAction, useChecklist } from './checklistApi';
 import { ShareNote, useShare } from './ShareNote';
 
 const ROW = 'flex min-h-14 w-full items-center gap-3 border-t border-hair px-4 text-left text-[15px]';
@@ -41,6 +40,7 @@ export function ChecklistCard({ data, busy, error, note, onHide, onFollow, onInv
     const inner = (
       <>
         <Ring />
+        <span className="sr-only">Not done: </span>
         <span>{label}</span>
       </>
     );
@@ -88,6 +88,7 @@ export function ChecklistCard({ data, busy, error, note, onHide, onFollow, onInv
             {data.done[step] ? (
               <div className={`${ROW} text-fg-muted`}>
                 <RemixIcon name="check" className="size-5 shrink-0" />
+                <span className="sr-only">Done: </span>
                 <span>{label}</span>
               </div>
             ) : (
@@ -107,6 +108,8 @@ export function Checklist({ meId, showName, onFollow, go }: { meId: string; show
   const { note, share } = useShare();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // From the tap on Hide until the server says so, a refetch must not bring the card back.
+  const [hiding, setHiding] = useState(false);
 
   const run = async (job: () => Promise<string>) => {
     setBusy(true);
@@ -120,13 +123,20 @@ export function Checklist({ meId, showName, onFollow, go }: { meId: string; show
 
   return (
     <ChecklistCard
-      data={q.data}
+      data={hiding ? null : q.data}
       busy={busy}
       error={error}
       note={note}
-      onHide={() => void run(() => hideAction(qc))}
+      onHide={() =>
+        void run(async () => {
+          setHiding(true);
+          const failed = await hideAction(qc);
+          if (failed) setHiding(false);
+          return failed;
+        })
+      }
       onFollow={onFollow}
-      onInvite={() => void run(() => inviteAction(qc, share, inviteUrl(meId, showName, { native: isNative(), origin: location.origin, apiBase: API_BASE })))}
+      onInvite={() => void run(() => inviteAction(qc, share, currentInviteUrl(meId, showName)))}
       go={go}
     />
   );

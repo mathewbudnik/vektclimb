@@ -3,6 +3,7 @@
 // Its key sits under ['feed'], so FollowButton's invalidation of ['feed'] refetches it with no edit there.
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { BodySize, Checklist } from '@vekt/shared';
+import { API_BASE, isNative } from '../native/platform';
 import { ApiError, post } from '../session';
 import type { ShareResult } from './share';
 
@@ -41,8 +42,22 @@ export async function putBodySize(b: BodySize): Promise<BodySize> {
 export const inviteUrl = (meId: string, showName: boolean, env: { native: boolean; origin: string; apiBase: string }): string =>
   `${env.native ? env.apiBase : env.origin}${showName ? `/climber/${encodeURIComponent(meId)}` : '/'}`;
 
+/** Once the answer is "no list" (hidden, too old, or an older server) it holds for the session; while the list shows, every visit refetches. */
+export const checklistStaleTime = (data: Checklist | null | undefined): number => (data === null || data?.show === false ? Infinity : 0);
+
 export const useChecklist = (enabled: boolean) =>
-  useQuery({ queryKey: CHECKLIST_KEY, queryFn: fetchChecklist, enabled, staleTime: 0, retry: false });
+  useQuery({
+    queryKey: CHECKLIST_KEY,
+    queryFn: fetchChecklist,
+    enabled,
+    staleTime: (q) => checklistStaleTime(q.state.data),
+    gcTime: Infinity,
+    retry: false,
+  });
+
+/** The invite link for this device: the page's origin in a browser, the site in the apps. */
+export const currentInviteUrl = (meId: string, showName: boolean): string =>
+  inviteUrl(meId, showName, { native: isNative(), origin: location.origin, apiBase: API_BASE });
 
 export const HIDE_ERROR = "Couldn't hide it. Try again.";
 export const SAVE_ERROR = "Couldn't save. Try again.";
@@ -55,6 +70,7 @@ export async function hideAction(qc: QueryClient, hide: () => Promise<unknown> =
   if (before) qc.setQueryData(CHECKLIST_KEY, { ...before, show: false });
   try {
     await hide();
+    await qc.invalidateQueries({ queryKey: CHECKLIST_KEY });
     return '';
   } catch {
     qc.setQueryData(CHECKLIST_KEY, before);

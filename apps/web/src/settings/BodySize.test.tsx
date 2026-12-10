@@ -82,3 +82,11 @@ describe('the form', () => {
     expect(html.match(/>cm</g)).toHaveLength(2);
   });
 });
+
+describe('a failed save', () => {
+  it('leaves nothing to clear: the form keeps its typed state and the 400 line names the field', async () => {
+    stub(400, { error: 'invalid', field: 'reachCm' });
+    const r = await saveBody('182', '240');
+    expect(r).toEqual({ ok: false, field: 'reach', message: REACH_ERROR });
+  });
+});
