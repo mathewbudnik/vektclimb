@@ -533,7 +533,7 @@ function SheetContent({
       startedAt: tappedAt,
       // Still claimable by you: a bounty on a climb you have not yet been paid for. No number until the server answers.
       bountyClimb: picks.some((p) => climbBounty(p.climb.id)?.youClaimed === null),
-      firstAscents: picks.filter((p) => faOpen(wall, p.climb)).map((p) => p.clientId),
+      firstAscents: picks.filter((p) => gameOn && faOpen(wall, p.climb)).map((p) => p.clientId),
       scoutables: picks.map(({ climb, clientId, tries }) => ({
         clientId,
         climbId: climb.id,
@@ -708,7 +708,7 @@ function SheetContent({
             const scoutLine = scoutRowLabel(c.scout, c.grade);
             const setLine = wall.setStartedAt ? `Set ${shortDate(wall.setStartedAt, timeZone)}` : 'No set date';
             const bounty = climbBounty(c.id);
-            const fa = faOpen(wall, c);
+            const fa = gameOn && faOpen(wall, c);
             return (
               <li
                 key={c.id}

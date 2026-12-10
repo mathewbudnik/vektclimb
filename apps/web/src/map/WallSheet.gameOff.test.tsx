@@ -5,7 +5,7 @@ import type { GymClimb, GymWall } from '@vekt/shared';
 
 let mockGameOn = true;
 let mockSignedIn = true;
-const SENT = new Set(['c0', 'c2', 'c5']);
+let mockSent: Set<string> | undefined = new Set(['c0', 'c2', 'c5']);
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => mockGameOn }));
 
 const noop = () => {};
@@ -23,14 +23,14 @@ vi.mock('../session', () => ({
     data: mockSignedIn ? { id: 'u1', crewId: null, profileComplete: true, tier: { tier: 'V3' } } : undefined,
   }),
 }));
-vi.mock('../sent/useSent', () => ({ useSent: () => ({ data: SENT }) }));
+vi.mock('../sent/useSent', () => ({ useSent: () => ({ data: mockSent }) }));
 vi.mock('../safety/useNameFor', () => ({
   useNameFor: () => (_id: string, name: string) => name,
   useMyReports: () => ({ player: new Set(), fa: new Set() }),
 }));
 vi.mock('../safety/PersonMenu', () => ({ PersonMenu: () => <i data-holder-menu />, ReportMenu: () => null }));
 vi.mock('../log/useLogQueue', () => ({ useLogQueue: () => ({ log: noop }), cachedFix: () => null, getFix: async () => null }));
-vi.mock('../log/CheckInStatus', () => ({ CheckInStatus: () => null, useCheckIn: () => ({ state: null, closed: noop }) }));
+vi.mock('../log/CheckInStatus', () => ({ CheckInStatus: () => <i data-checkin-status />, useCheckIn: () => ({ state: null, closed: noop }) }));
 vi.mock('../projects/useClimbState', () => ({
   MY_CLIMBS_KEY: ['my-climbs'],
   useClimbState: () => ({ data: undefined }),
@@ -44,12 +44,13 @@ vi.mock('./useRecaps', () => ({ useRecaps: () => ({ data: undefined }) }));
 
 const { WallSheet, LogResultLine } = await import('./WallSheet');
 
-const wall = { id: 'w1', name: 'Wall 1', setStatus: 'turf', setStartedAt: null, freshProgress: 0, freshTarget: null } as unknown as GymWall;
+let mockSetStatus = 'turf';
+const wallNow = () => ({ id: 'w1', name: 'Wall 1', setStatus: mockSetStatus, setStartedAt: null, freshProgress: 0, freshTarget: null }) as unknown as GymWall;
 // Grades V3 (own tier), V5 (harder), V1 and ungraded (easier), set out of wall order on purpose.
 const grades: (number | null)[] = [5, 3, 1, null, 3, 5, 1, null];
 const climbs = grades.map((g, i) => ({
   id: `c${i}`, wallId: 'w1', setId: 's', grade: g === null ? 'V?' : `V${g}`, gradeNumeric: g, holdColor: '#ff0000', holdColor2: null,
-  spatialIndex: 7 - i, isFeature: false, faName: null,
+  spatialIndex: 7 - i, isFeature: false, faName: null, scout: { scouts: 0, lockedAt: null, canScout: true },
 })) as unknown as GymClimb[];
 const bands = [
   { tier: 'BASE', min: 0, max: 2 },
@@ -66,7 +67,7 @@ const shown = () => {
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <WallSheet
-        wall={wall}
+        wall={wallNow()}
         climbs={climbs}
         layer={layer}
         area={{ name: 'Zones 6–12', line: 'Holds the area' }}
@@ -122,6 +123,15 @@ describe('WallSheet with the game off', () => {
     mockSignedIn = false;
     expect(shown()).not.toContain('of 8 sent');
     mockSignedIn = true;
+  });
+
+  it('game off: no "FA open" on a fresh wall; game on still shows it', () => {
+    mockSetStatus = 'fresh';
+    mockGameOn = false;
+    expect(shown()).not.toContain('data-climb-fa');
+    mockGameOn = true;
+    expect(shown()).toContain('data-climb-fa');
+    mockSetStatus = 'turf';
   });
 
   it('game on: tier groups are unchanged', () => {
