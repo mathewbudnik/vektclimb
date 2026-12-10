@@ -43,6 +43,19 @@ describe('wire', () => {
   });
 });
 
+describe('wire day', () => {
+  it('copies day when set and omits it otherwise', async () => {
+    const q = fresh();
+    const post = vi.fn(async (req: LogRequest) => ok(req));
+    await q.enqueue(send({ clientId: 'd1', day: '2026-12-02' }));
+    await q.enqueue(send({ clientId: 'd2' }));
+    await q.flush(post, ME);
+    const sent = post.mock.calls[0]![0].sends;
+    expect(sent[0]!.day).toBe('2026-12-02');
+    expect('day' in sent[1]!).toBe(false);
+  });
+});
+
 describe('log queue (IndexedDB)', () => {
   it('enqueue twice → 2 pending, oldest first', async () => {
     const q = fresh();

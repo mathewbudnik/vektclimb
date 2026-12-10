@@ -80,7 +80,35 @@ export function reduceCheckIn(
   return { state: next, stored: null };
 }
 
-export type LogWhen = 'today' | 'yesterday';
+/** Which day a LOG is for: 'today', or an earlier calendar day as YYYY-MM-DD in the gym's zone. */
+export type LogWhen = 'today' | string;
+
+const DAY_MS = 86_400_000;
+/** How far back a send may be dated (the You window; the server refuses older with bad_day). */
+export const LOG_BACK_DAYS = 84;
+
+/** The calendar day (YYYY-MM-DD) `ms` falls on in `tz`. */
+const dayIn = (ms: number, tz: string): string => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+
+/** A calendar day moved by `n` days. Dates are noon UTC, so no zone or DST can shift the result. */
+export const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+/** The gym's local today, whatever zone the phone is in. */
+export const gymToday = (tz: string, now: number = Date.now()): string => dayIn(now, tz);
+
+/** The gym's local day before today. */
+export const gymYesterday = (tz: string, now: number = Date.now()): string => addDays(gymToday(tz, now), -1);
+
+/** The `day` sent with a log: undefined for today (the send then behaves as before), else the picked day. */
+export const dayFor = (when: LogWhen, tz: string, now: number = Date.now()): string | undefined =>
+  when === 'today' || when === gymToday(tz, now) ? undefined : when;
+
+/** The earliest day the picker offers: the later of the climb's set start day and 84 days back. */
+export const earliestDay = (setAt: number | null, tz: string, now: number = Date.now()): string => {
+  const back = addDays(gymToday(tz, now), -LOG_BACK_DAYS);
+  const set = setAt === null ? back : dayIn(setAt, tz);
+  return set > back ? set : back;
+};
 
 /** True when the position is one the server would accept as at the gym (the same check as POST /api/checkin). */
 export const fixAtGym = (fix: GeoFix | null, gym: { lat: number; lng: number }): boolean =>
@@ -92,11 +120,3 @@ export const fixAtGym = (fix: GeoFix | null, gym: { lat: number; lng: number }):
  */
 export const canTake = (state: CheckInState, when: LogWhen, atGym: boolean, closed: boolean): boolean =>
   when === 'today' && (state === 'checked_in' || (atGym && !closed));
-
-/** The tap time sent with a log: now, or for yesterday the device's local midnight minus 60 s. */
-export function tappedAtFor(when: LogWhen, now: number): number {
-  if (when === 'today') return now;
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
-  return midnight.getTime() - 60_000;
-}

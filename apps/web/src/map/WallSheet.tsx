@@ -19,7 +19,9 @@ import { clearPendingMarks, pendingMarksFor, savePendingMarks } from './pendingM
 import { predictLog, type Prediction } from './logReaction';
 import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
-import { canTake, fixAtGym, tappedAtFor, type LogWhen } from '../log/checkIn';
+import { canTake, dayFor, earliestDay, fixAtGym, gymToday, type LogWhen } from '../log/checkIn';
+import { LogWhenPicker } from '../log/LogWhenPicker';
+import { GYM_TZ } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { useGameOn } from '../gym/useGameOn';
 import { nearestGym } from '../gym/nearestGym';
@@ -390,6 +392,9 @@ export function notices(r: LogResult): { code: string; text: string }[] {
   if (accepted.some((a) => a.reason === 'held')) {
     out.push({ code: 'held', text: 'Held for a day. Saved. A send this far above your tier waits 24 hours before it takes territory.' });
   }
+  if (rejected.some((x) => x.reason === 'bad_day')) {
+    out.push({ code: 'bad-day', text: "That day isn't open for this climb" });
+  }
   if (rejected.some((x) => x.reason === 'set_ended_before_tap')) {
     out.push({ code: 'new-set', text: 'New set. This wall was reset before these sends were tapped, so they weren’t saved.' });
   }
@@ -408,6 +413,10 @@ function ClearFilters({ onClick }: { onClick?: () => void }) {
     </button>
   );
 }
+
+/** The latest set start among the marked climbs (a day before it is not open for all of them); null when none is marked. */
+const latestSetAt = (climbs: GymClimb[], marks: Record<string, ChipState>): number | null =>
+  climbs.reduce<number | null>((m, c) => ((marks[c.id] ?? 'idle') === 'idle' || c.setAt === null ? m : Math.max(m ?? 0, c.setAt)), null);
 
 function SheetContent({
   wall,
@@ -470,6 +479,8 @@ function SheetContent({
   const { state: checkIn, closed } = useCheckIn();
   /** Which day this LOG is for; a LOG and the sheet closing reset it to today. */
   const [when, setWhen] = useState<LogWhen>('today');
+  /** Days are the gym's own; the payload's zone, else the pilot gym's. */
+  const zone = timeZone ?? GYM_TZ;
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
   const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
   const canLog = me.data?.profileComplete === true;
@@ -563,7 +574,8 @@ function SheetContent({
     const fix = cachedFix();
     const tappedAt = Date.now();
     // Without a check-in or a position at the gym, or for an earlier day, the server will not give the wall: the map must not promise it.
-    const takes = canTake(checkIn, when, fixAtGym(fix, gymInfo(slug)), closed);
+    const day = dayFor(when, zone);
+    const takes = canTake(checkIn, day ?? 'today', fixAtGym(fix, gymInfo(slug)), closed);
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
     const predicted = predictLog({
@@ -622,11 +634,12 @@ function SheetContent({
         climbId: climb.id,
         isFlash,
         isRepeat: false,
-        tappedAt: tappedAtFor(when, tappedAt),
+        tappedAt,
+        ...(day ? { day } : {}),
         ...(tries > 0 ? { tries } : {}),
       })),
-      // Today's position says nothing about yesterday: an earlier day's send goes out with none.
-      when === 'yesterday' ? false : fix,
+      // Today's position says nothing about an earlier day: that send goes out with none.
+      day ? false : fix,
     ).catch(() => ({ status: 'failed' }) as const);
     // The sent climbs' tries are frozen now, and a sent project moves lists.
     void qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY, slug] });
@@ -996,13 +1009,12 @@ function SheetContent({
       {canLog && (
         // wrap-reverse: when the check-in line doesn't fit beside the chips, it takes its own row above them.
         <div data-log-when-row className="flex shrink-0 flex-wrap-reverse items-center gap-x-3 gap-y-1 border-t border-hair px-4 py-1 lg:px-6">
-          <div role="group" aria-label="When" className="flex shrink-0 gap-2">
-            {(['today', 'yesterday'] as const).map((w) => (
-              <button key={w} type="button" data-log-when={w} aria-pressed={when === w} onClick={() => setWhen(w)} className="vekt-chip px-3 text-[13px]">
-                {w === 'today' ? 'Today' : 'Yesterday'}
-              </button>
-            ))}
-          </div>
+          <LogWhenPicker
+            value={when}
+            onChange={setWhen}
+            min={earliestDay(latestSetAt(climbs, marks), zone)}
+            max={gymToday(zone)}
+          />
           {gameOn && <CheckInStatus />}
         </div>
       )}

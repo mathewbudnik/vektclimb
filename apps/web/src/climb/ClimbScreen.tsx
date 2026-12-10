@@ -6,6 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { gradeLabelOf, holdName, isGymSlug, type ClimbPage, type GymSlug } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
+import { dayFor, earliestDay, gymToday, type LogWhen } from '../log/checkIn';
+import { LogWhenPicker } from '../log/LogWhenPicker';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { pressFeedback } from '../design/haptics';
@@ -69,7 +71,7 @@ function Head({ c }: { c: Facts }) {
 }
 
 /** Log send, Flash and the try and project strip, on the wall sheet's queues. */
-function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean }) {
+function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent: boolean; setDate: number | null }) {
   const me = useMe();
   const qc = useQueryClient();
   const { log } = useLogQueue();
@@ -83,6 +85,7 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
   const [done, setDone] = useState<'sent' | 'flash' | null>(null);
   const [result, setResult] = useState<LogResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [when, setWhen] = useState<LogWhen>('today');
   const [tagRun, setTagRun] = useState<TickRun | null>(null);
   const tries = state?.tries ?? 0;
   const sent = done !== null || youSent || Boolean(sentIds?.has(c.id));
@@ -113,11 +116,14 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
     const isFlash = flash && tries === 0;
     const clientId = crypto.randomUUID();
     const tappedAt = Date.now();
+    const day = dayFor(when, GYM_TZ);
+    setWhen('today');
     setDone(isFlash ? 'flash' : 'sent');
     setResult({ sends: 1, xp: 0, state: 'syncing' });
     const outcome: LogOutcome = await log(
-      [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(tries > 0 ? { tries } : {}) }],
-      cachedFix(),
+      [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(day ? { day } : {}), ...(tries > 0 ? { tries } : {}) }],
+      // Today's position says nothing about an earlier day: that send goes out with none.
+      day ? false : cachedFix(),
     ).catch(() => ({ status: 'failed' }) as const);
     void qc.invalidateQueries({ queryKey: climbPageKey(c.id) });
     setResult(outcome.status === 'synced' ? { sends: 1, xp: 0, state: 'saved', outcome } : { sends: 1, xp: 0, state: outcome.status, outcome });
@@ -138,6 +144,7 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
 
   return (
     <div data-climb-actions className="flex flex-col gap-2 px-4 pt-3">
+      <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(setDate, GYM_TZ)} max={gymToday(GYM_TZ)} />
       {sent && (
         <p className="flex items-center gap-1.5 text-[15px] font-semibold text-yours">
           <RemixIcon name="check" className="size-5" />
@@ -270,7 +277,7 @@ function Body({ id }: { id: string }) {
       ) : p && !p.live ? (
         <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
       ) : null}
-      {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} /> : null}
+      {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} /> : null}
       {p && <Details p={p} />}
       {p?.live ? <ReportGate id={p.id} /> : null}
     </article>

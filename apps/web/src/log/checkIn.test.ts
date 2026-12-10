@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerFor, canTake, checkInLabel, fixAtGym, nextAttemptDue, reduceCheckIn, shouldApply, shownAfterFailure, stateFrom, tappedAtFor } from "./checkIn";
+import { answerFor, canTake, checkInLabel, fixAtGym, nextAttemptDue, reduceCheckIn, shouldApply, shownAfterFailure, stateFrom, dayFor, earliestDay, gymToday, gymYesterday } from "./checkIn";
 
 const res = (state: "checked_in" | "not_at_gym" | "closed") => ({
   state,
@@ -72,9 +72,9 @@ describe("canTake", () => {
     expect(canTake("can_ask", "today", false, false)).toBe(false);
     expect(canTake("unknown", "today", false, false)).toBe(false);
   });
-  it("is false for yesterday, whatever the state", () => {
-    expect(canTake("checked_in", "yesterday", true, false)).toBe(false);
-    expect(canTake("not_checked_in", "yesterday", true, false)).toBe(false);
+  it("is false for any picked day, whatever the state", () => {
+    expect(canTake("checked_in", "2026-12-02", true, false)).toBe(false);
+    expect(canTake("not_checked_in", "2026-12-02", true, false)).toBe(false);
   });
   it("is false at the gym while it is closed and not checked in", () =>
     expect(canTake("not_checked_in", "today", true, true)).toBe(false));
@@ -138,11 +138,31 @@ describe("checkInLabel", () => {
   });
 });
 
-describe("tappedAtFor", () => {
-  const now = new Date(2026, 11, 3, 15, 30).getTime();
-  it("is now for today", () => expect(tappedAtFor("today", now)).toBe(now));
-  it("is local midnight minus 60 s for yesterday", () =>
-    expect(tappedAtFor("yesterday", now)).toBe(new Date(2026, 11, 3).getTime() - 60_000));
+describe("the gym's day", () => {
+  // 03:30 UTC on 4 Dec is still 3 Dec in Houston (CST, UTC-6) and already 4 Dec in Houston's east.
+  const now = Date.UTC(2026, 11, 4, 3, 30);
+  it("today follows the gym's zone, not the device's", () => {
+    expect(gymToday("America/Chicago", now)).toBe("2026-12-03");
+    expect(gymToday("Asia/Tokyo", now)).toBe("2026-12-04");
+  });
+  it("yesterday is the day before the gym's today, across a month start", () => {
+    expect(gymYesterday("America/Chicago", now)).toBe("2026-12-02");
+    expect(gymYesterday("UTC", Date.UTC(2026, 11, 1, 12))).toBe("2026-11-30");
+  });
+  it("dayFor is undefined for today, and for a picked day that is the gym's today", () => {
+    expect(dayFor("today", "America/Chicago", now)).toBeUndefined();
+    expect(dayFor("2026-12-03", "America/Chicago", now)).toBeUndefined();
+  });
+  it("dayFor passes an earlier day through", () => {
+    expect(dayFor("2026-12-02", "America/Chicago", now)).toBe("2026-12-02");
+    expect(dayFor("2026-12-03", "Asia/Tokyo", now)).toBe("2026-12-03");
+  });
+  it("earliestDay is the later of the set's start day and 84 days back", () => {
+    const tz = "America/Chicago";
+    expect(earliestDay(null, tz, now)).toBe("2026-09-10");
+    expect(earliestDay(Date.UTC(2026, 10, 20, 18), tz, now)).toBe("2026-11-20");
+    expect(earliestDay(Date.UTC(2025, 0, 1), tz, now)).toBe("2026-09-10");
+  });
 });
 
 describe("fixAtGym", () => {
