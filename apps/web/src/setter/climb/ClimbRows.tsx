@@ -301,7 +301,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
         ) : (
           <p className="text-[15px] text-fg-muted">Loading the wall…</p>
         )}
-        {!readOnly && !movedTo && <p className="text-[13px] text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb.' : 'Tap the wall or the floor where this climb starts.'}</p>}
+        {!readOnly && !movedTo && <p className="text-[13px] text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb, or drag its dot along the wall.' : 'Tap the wall or the floor where this climb starts.'}</p>}
       </Row>
 
       {mediaOn && (

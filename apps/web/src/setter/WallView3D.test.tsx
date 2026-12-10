@@ -38,6 +38,13 @@ describe('WallView3D', () => {
     expect(html).toContain('cursor-pointer');
   });
 
+  it('puts a drag handle over the picked climb’s dot only when the drawing takes a pick', () => {
+    const on = renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} focusClimbId="a" onPick={() => {}} />);
+    expect(on.match(/data-dot-handle/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} focusClimbId="c" onPick={() => {}} />)).not.toContain('data-dot-handle');
+    expect(renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} focusClimbId="a" />)).not.toContain('data-dot-handle');
+  });
+
   it('draws the Arch pieces: both blocks and both ribs, plus the deck between the ribs', () => {
     const parts = [
       { kind: 'block' as const, poly: [[770, 93], [778, 101], [779, 112], [783, 115], [783, 98], [772, 89]] as [number, number][] },

@@ -7,6 +7,8 @@ import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { SpotPills, spotOnWall } from './GradeDots';
 import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
+import { snapToLine } from './zone/dotDrag';
+import { useDotDrag } from './zone/useDotDrag';
 
 type Pt = [number, number];
 
@@ -93,7 +95,21 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
   const faces = buildFaces(pieces, WALL_HEIGHT, view);
   const floor = (p: Pt): Pt => proj(p[0], p[1], 0);
 
-  const placed = climbs.filter((c): c is DrawnClimb & { pin: Pt } => c.pin !== null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  // Where a screen point lands on the wall: the same spot a tap gives, and on a plain wall kept on its line.
+  const spotAt = (clientX: number, clientY: number): Pt | null => {
+    const m = svgRef.current?.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+    const { pin } = tapOnParts(pieces, WALL_HEIGHT, view, [p.x, p.y]);
+    const spot: Pt = [round1(pin[0]), round1(pin[1])];
+    return parts?.length ? spot : snapToLine(polyline, spot);
+  };
+  const drag = useDotDrag({ spotAt, onDrop: (spot) => onPick?.(spot) });
+  // The picked climb's dot can be dragged along the wall when the drawing takes a pick; it follows the finger until it is let go.
+  const dragId = onPick ? selectedId : undefined;
+  const placed = climbs.filter((c): c is DrawnClimb & { pin: Pt } => c.pin !== null).map((c) => (c.id === dragId && drag.spot ? { ...c, pin: drag.spot } : c));
+  const grabbed = dragId ? placed.find((c) => c.id === dragId) : undefined;
   const items = [...faces].sort((a, b) => a.depth - b.depth);
 
   const box = boxOf([...faces.flatMap((f) => f.pts), ...(zone ?? []).map(floor), ...placed.map((c) => proj(...spotOnWall(c.pin, parts, WALL_HEIGHT)))]);
@@ -112,11 +128,12 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
   return (
     <div ref={frame} className="relative">
       <svg
+        ref={svgRef}
         viewBox={box.join(' ')}
         className={`block ${compact ? 'h-[32dvh] max-h-[300px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-manipulation bg-tile ${onPick ? 'cursor-crosshair' : ''}`}
         onClick={pick}
         role={onPick ? 'button' : 'img'}
-        aria-label={onPick ? 'The wall in 3D: tap a face or the floor where the climb starts' : 'The wall in 3D'}
+        aria-label={onPick ? 'The wall in 3D: tap a face or the floor where the climb starts, or drag its dot along the wall' : 'The wall in 3D'}
         data-turn={Math.round((turn - angle) / SNAP)}
       >
         {pads.map((p, i) => (
@@ -150,6 +167,19 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
           selectedId={selectedId}
           onSelect={onPick ? undefined : onSelect}
         />
+        {grabbed && (
+          <circle
+            data-dot-handle
+            cx={proj(...spotOnWall(grabbed.pin, parts, WALL_HEIGHT))[0]}
+            cy={proj(...spotOnWall(grabbed.pin, parts, WALL_HEIGHT))[1]}
+            r={dot * 1.1}
+            fill="transparent"
+            className="cursor-grab"
+            style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
+            onContextMenu={(e) => e.preventDefault()}
+            {...drag.handle}
+          />
+        )}
       </svg>
       {/* Round icon buttons in the drawing's corner, as the map's zoom buttons sit, instead of a row of text pills. */}
       <div className="absolute bottom-3 right-3 flex gap-2">
