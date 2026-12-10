@@ -58,6 +58,13 @@ const turn = (at: number, r: ReturnType<typeof recordedFetch>) => syncTurn(f.env
 const runs = () => f.db.prepare('select source, ok, summary_json from sync_runs order by started_at').all() as { source: string; ok: number; summary_json: string }[];
 const state = (slug = 'sst') => JSON.parse(f.kv.get(syncStateKey(slug)) ?? '{}');
 
+const targetsOf = () => f.db.prepare("select grade_targets_json as j from setter_gyms where gym_id = (select id from gyms where slug = 'sst')").get() as { j: string | null } | undefined;
+const withTargets = (rows: unknown, r = plastic(['a', 'b', 'c', 'd'], ['e', 'f'])) => {
+  const gradeIds = Object.values(r)[0]!;
+  gradeIds.grades = [{ id: '501', name: 'V3' }, { id: '504', name: 'V4' }, { id: '99', name: 'Warmup' }];
+  return recordedFetch(r, (call) => (call === 'gradeTargets' ? new Response(JSON.stringify({ data: { gradeTargets: rows } })) : undefined));
+};
+
 describe('scheduled Plastic sync', () => {
   it('takes the three gyms in turn, one per run', () => {
     const at = turnOf('sst');
@@ -194,5 +201,34 @@ describe('scheduled Plastic sync', () => {
     delete f.env.PLASTIC_REFRESH_TOKEN;
     await worker.scheduled!({ cron: SYNC_CRON, scheduledTime: turnOf('sst') } as ScheduledController, f.env, {} as ExecutionContext);
     expect(runs()).toEqual([]);
+  });
+});
+
+describe('gym targets from Plastic', () => {
+  it('fills null targets once, by grade name, capped at 99', async () => {
+    const rows = [{ id: '1', grade_id: '504', target: 38 }, { id: '2', grade_id: '501', target: 250 }, { id: '3', grade_id: '99', target: 5 }];
+    const r = withTargets(rows);
+    expect(await turn(turnOf('sst'), r)).toEqual({ slug: 'sst', outcome: 'synced' });
+    expect(JSON.parse(targetsOf()!.j!)).toEqual({ '3': 99, '4': 38 });
+    expect(r.documents.every((d) => !/mutation/i.test(d))).toBe(true);
+  });
+
+  it('never overwrites targets VEKT already has', async () => {
+    f.db.exec("insert into setter_gyms (gym_id, grade_targets_json) select id, '{\"2\":10}' from gyms where slug = 'sst'");
+    await turn(turnOf('sst'), withTargets([{ id: '1', grade_id: '504', target: 38 }]));
+    expect(targetsOf()!.j).toBe('{"2":10}');
+  });
+
+  it('fills targets that are all zero', async () => {
+    f.db.exec("insert into setter_gyms (gym_id, grade_targets_json) select id, '{\"2\":0}' from gyms where slug = 'sst'");
+    await turn(turnOf('sst'), withTargets([{ id: '1', grade_id: '504', target: 38 }]));
+    expect(JSON.parse(targetsOf()!.j!)).toEqual({ '4': 38 });
+  });
+
+  it('a failed targets read leaves the sync result unchanged and writes nothing', async () => {
+    const r = recordedFetch(plastic(['a', 'b', 'c', 'd'], ['e', 'f']), (call) => (call === 'gradeTargets' ? new Response('', { status: 500 }) : undefined));
+    expect(await turn(turnOf('sst'), r)).toEqual({ slug: 'sst', outcome: 'synced' });
+    expect(r.calls).toContain('gradeTargets');
+    expect(targetsOf()?.j ?? null).toBeNull();
   });
 });
