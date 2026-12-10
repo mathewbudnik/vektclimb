@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GymClimb } from '@vekt/shared';
 import { FilterButton, FilterSheet } from './FilterSheet';
 import { NO_FILTER } from './climbFilter';
+import { changeFrom } from './FilterSheet';
 
 const noop = () => {};
 const climb = (id: string, over: Partial<GymClimb> = {}): GymClimb => ({
@@ -56,6 +57,35 @@ describe('FilterSheet', () => {
   });
   it('says nothing about the game', () => {
     expect(sheet()).not.toMatch(/xp|territory|tier|holder/i);
+  });
+});
+
+describe('grades and saved values', () => {
+  it('labels grades from the climbs themselves, so rope grades read as rope grades', () => {
+    const html = sheet({ climbs: [climb('a', { grade: '5.10b', gradeNumeric: 10 })] });
+    expect(html).toContain('5.10b');
+    expect(html).not.toContain('V10');
+  });
+  it('keeps a saved bound no climb has as a selected option', () => {
+    const html = sheet({ filter: { ...NO_FILTER, gradeMin: 9 } });
+    expect(html).toMatch(/<option value="9" selected="">V9<\/option>/);
+  });
+  it('drops tags that are not known styles', () => {
+    const html = sheet({ climbs: [climb('a', { tags: ['movement-dyno', 'zzz-weird'] })] });
+    expect(html).toContain('Dyno');
+    expect(html).not.toContain('Weird');
+  });
+});
+
+describe('changeFrom', () => {
+  it('builds a change from the stored filter, so a saved colour with no climbs survives', () => {
+    const stored = { ...NO_FILTER, colors: ['Blue'] };
+    expect(changeFrom(stored, { newOnly: true })).toEqual({ ...stored, newOnly: true });
+  });
+  it('does not mutate the stored filter', () => {
+    const stored = { ...NO_FILTER, colors: ['Blue'] };
+    changeFrom(stored, { colors: ['Red'] });
+    expect(stored.colors).toEqual(['Blue']);
   });
 });
 

@@ -1,6 +1,6 @@
 // The map's Filters: a bottom sheet over the map, and the tool button that opens it.
 import { useEffect, useMemo, useRef } from 'react';
-import { gradeLabelOf, holdName, type GymClimb } from '@vekt/shared';
+import { STYLE_IDS, gradeLabelOf, holdName, type GymClimb, type StyleId } from '@vekt/shared';
 import { Segmented } from '../design/Segmented';
 import { skillLabel } from '../log/tags';
 import { ToolButton } from '../map/ToolButton';
@@ -29,8 +29,16 @@ const toggle = (list: string[], v: string): string[] => (list.includes(v) ? list
 const chip = (on: boolean) =>
   `vekt-press flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] ring-1 ring-inset ${on ? 'bg-bg font-semibold text-yours ring-yours' : 'text-fg-muted ring-hair-strong'}`;
 
+/** A change built from the stored filter, so a saved choice the gym has no climbs for this week isn't lost by an edit. */
+export const changeFrom = (base: ClimbFilter, over: Partial<ClimbFilter>): ClimbFilter => ({ ...base, ...over });
+
+const isStyle = (t: string): t is StyleId => (STYLE_IDS as readonly string[]).includes(t);
+
 type Props = {
+  /** What narrows the map now: the stored choice less colours and tags no climb has. Shown, and counted. */
   filter: ClimbFilter;
+  /** The stored choice, which every change is built from. Defaults to `filter`. */
+  base?: ClimbFilter;
   climbs: GymClimb[];
   signedIn: boolean;
   /** Your sends, for "Unsent only" and the count. */
@@ -39,7 +47,7 @@ type Props = {
   onClose(): void;
 };
 
-export function FilterSheet({ filter, climbs, signedIn, sent, onChange, onClose }: Props) {
+export function FilterSheet({ filter, base = filter, climbs, signedIn, sent, onChange, onClose }: Props) {
   const sheet = useRef<HTMLElement>(null);
   const dismiss = useRef(onClose);
   dismiss.current = onClose;
@@ -62,16 +70,22 @@ export function FilterSheet({ filter, climbs, signedIn, sent, onChange, onClose 
   }, []);
 
   const real = useMemo(() => climbs.filter((c) => !c.isFeature), [climbs]);
-  const grades = useMemo(() => [...new Set(real.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric])))].sort((a, b) => a - b), [real]);
+  // Each grade is labelled the way a climb on it is (V4, 5.10b), plus any saved bound no climb has.
+  const grades = useMemo(() => {
+    const labels = new Map<number, string>();
+    for (const c of real) if (c.gradeNumeric !== null && !labels.has(c.gradeNumeric)) labels.set(c.gradeNumeric, c.grade);
+    for (const g of [filter.gradeMin, filter.gradeMax]) if (g !== null && !labels.has(g)) labels.set(g, gradeLabelOf(g, 'boulder'));
+    return [...labels].sort((a, b) => a[0] - b[0]);
+  }, [real, filter.gradeMin, filter.gradeMax]);
   const colors = useMemo(() => {
     const seen = new Map<string, string>();
     for (const c of real) for (const hex of [c.holdColor, c.holdColor2]) if (hex) seen.set(holdName(hex), seen.get(holdName(hex)) ?? hex);
     return [...seen];
   }, [real]);
-  const tags = useMemo(() => [...new Set(real.flatMap((c) => c.tags))], [real]);
+  const tags = useMemo(() => [...new Set(real.flatMap((c) => c.tags))].filter(isStyle), [real]);
   const count = useMemo(() => filterClimbs(real, filter, { sent, now: Date.now() }).length, [real, filter, sent]);
 
-  const set = (over: Partial<ClimbFilter>) => onChange({ ...filter, ...over });
+  const set = (over: Partial<ClimbFilter>) => onChange(changeFrom(base, over));
   const idle = activeCount(filter, signedIn) === 0 && filter.order === 'wall';
   const gradeSelect = (label: string, value: number | null, pick: (n: number | null) => void) => (
     <label className="flex flex-1 flex-col gap-1 text-[13px] text-fg-muted">
@@ -82,9 +96,9 @@ export function FilterSheet({ filter, climbs, signedIn, sent, onChange, onClose 
         className="min-h-11 rounded-xl bg-tile px-3 text-[15px] text-fg ring-1 ring-inset ring-hair-strong"
       >
         <option value="">Any</option>
-        {grades.map((g) => (
+        {grades.map(([g, label]) => (
           <option key={g} value={g}>
-            {gradeLabelOf(g, 'boulder')}
+            {label}
           </option>
         ))}
       </select>
@@ -93,7 +107,7 @@ export function FilterSheet({ filter, climbs, signedIn, sent, onChange, onClose 
   const heading = 'mt-5 mb-2 text-[13px] font-semibold text-fg-muted';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <section
         ref={sheet}
         role="dialog"
@@ -113,8 +127,8 @@ export function FilterSheet({ filter, climbs, signedIn, sent, onChange, onClose 
 
         <h3 className={heading}>Grade</h3>
         <div className="flex gap-3">
-          {gradeSelect('From', filter.gradeMin, (n) => set({ gradeMin: n, gradeMax: n !== null && filter.gradeMax !== null && filter.gradeMax < n ? n : filter.gradeMax }))}
-          {gradeSelect('To', filter.gradeMax, (n) => set({ gradeMax: n, gradeMin: n !== null && filter.gradeMin !== null && filter.gradeMin > n ? n : filter.gradeMin }))}
+          {gradeSelect('From', filter.gradeMin, (n) => set({ gradeMin: n, gradeMax: n !== null && base.gradeMax !== null && base.gradeMax < n ? n : base.gradeMax }))}
+          {gradeSelect('To', filter.gradeMax, (n) => set({ gradeMax: n, gradeMin: n !== null && base.gradeMin !== null && base.gradeMin > n ? n : base.gradeMin }))}
         </div>
 
         <h3 className={heading}>Colour</h3>
@@ -122,7 +136,7 @@ export function FilterSheet({ filter, climbs, signedIn, sent, onChange, onClose 
           {colors.map(([name, hex]) => {
             const on = filter.colors.includes(name);
             return (
-              <button key={name} type="button" aria-pressed={on} onClick={() => set({ colors: toggle(filter.colors, name) })} className={chip(on)}>
+              <button key={name} type="button" aria-pressed={on} onClick={() => set({ colors: toggle(base.colors, name) })} className={chip(on)}>
                 <span aria-hidden="true" className="size-4 rounded-full ring-1 ring-hair-strong" style={{ background: hex }} />
                 {name}
               </button>
@@ -149,8 +163,8 @@ export function FilterSheet({ filter, climbs, signedIn, sent, onChange, onClose 
               {tags.map((t) => {
                 const on = filter.tags.includes(t);
                 return (
-                  <button key={t} type="button" aria-pressed={on} onClick={() => set({ tags: toggle(filter.tags, t) })} className={chip(on)}>
-                    {skillLabel(t as Parameters<typeof skillLabel>[0])}
+                  <button key={t} type="button" aria-pressed={on} onClick={() => set({ tags: toggle(base.tags, t) })} className={chip(on)}>
+                    {skillLabel(t)}
                   </button>
                 );
               })}

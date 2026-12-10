@@ -316,6 +316,12 @@ export function MapScreen() {
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filter = useMemo(() => effectiveFilter(storedFilter, payload?.climbs ?? []), [storedFilter, payload]);
+  // Closing the sheet puts focus back on the button that opened it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !filtersOpen) document.querySelector<HTMLElement>('[data-open-filters]')?.focus({ preventScroll: true });
+    wasOpen.current = filtersOpen;
+  }, [filtersOpen]);
   const filterOn = activeCount(filter, Boolean(me.data));
   // Taken once per change of the filter or the climbs, not per climb.
   const shown = useMemo(() => {
@@ -473,7 +479,7 @@ export function MapScreen() {
           tools={
             !wall && !zonesOpen ? (
               <>
-                <FilterButton count={filterOn} onClick={() => setFiltersOpen(true)} />
+                {(!gameOn || live.territory || offline) && <FilterButton count={filterOn} onClick={() => setFiltersOpen(true)} />}
                 {(!gameOn || live.territory || offline) && <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />}
               </>
             ) : undefined
@@ -571,7 +577,7 @@ export function MapScreen() {
         </AnimatePresence>
         {!gameOn && tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
         <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} capture={capture} />}</AnimatePresence>
-        {filtersOpen && <FilterSheet filter={filter} climbs={payload.climbs} signedIn={signedIn} sent={sent.data} onChange={setFilter} onClose={() => setFiltersOpen(false)} />}
+        {filtersOpen && <FilterSheet filter={filter} base={storedFilter} climbs={payload.climbs} signedIn={signedIn} sent={sent.data} onChange={setFilter} onClose={() => setFiltersOpen(false)} />}
         {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
