@@ -522,7 +522,7 @@ function SheetContent({
   const twins = twinNumbers(allClimbs);
   // The game off: no tiers, one list of every climb in wall order (features keep their own list below).
   const plain = orderRows(climbs.filter((c) => !c.isFeature), order);
-  const noMatch = filtered && plain.length === 0;
+  const noMatch = filtered && plain.length === 0 && allCount > 0;
   const sentCount = plain.filter((c) => canLog && sentIds?.has(c.id)).length;
   const anyTried = (gameOn ? [...mine, ...harder, ...(moreOpen ? more : [])] : plain).some((c) => triesOf(c.id) > 0);
   const holdBounty = gameOn ? bounties.find((b) => b.kind === 'hold') : undefined;
@@ -660,7 +660,7 @@ function SheetContent({
           </div>
         </div>
         <div className="mt-1 max-w-[46ch]">
-          {!gameOn && canLog && sentIds && (
+          {!gameOn && canLog && sentIds && !noMatch && (
             <p data-sent-count className="text-[15px] leading-[1.4] tabular-nums">
               {sentCount} of {plain.length} sent
             </p>

@@ -544,6 +544,8 @@ export function MapScreen() {
               climbs={payload.climbs}
               shownClimbs={shownClimbs}
               sent={signedIn ? sent.data : undefined}
+              signedIn={signedIn}
+              onClearFilter={clearFilter}
               filtered={filterOn > 0}
               layerFor={(w) => layers.find((l) => l.unit === w.id)}
               perSend={payload.gym.config.atTierPoints}

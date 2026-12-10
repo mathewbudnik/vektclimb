@@ -66,6 +66,10 @@ type Props = {
   shownClimbs?: GymClimb[];
   /** Climb ids the signed-in climber has sent; undefined signed out or while they load. */
   sent?: ReadonlySet<string>;
+  /** Signed in: counts wait for `sent` to load instead of showing the signed-out wording first. */
+  signedIn?: boolean;
+  /** Resets the filter; offered when nothing matches. */
+  onClearFilter?: () => void;
   /** A filter is narrowing the list: walls with nothing shown go last and say so. */
   filtered?: boolean;
   layerFor: (w: GymWall) => LayerStateDTO | undefined;
@@ -106,33 +110,62 @@ function wallCounts(shown: GymClimb[], sent: ReadonlySet<string> | undefined): M
 
 const climbsText = (n: number) => `${n} ${n === 1 ? 'climb' : 'climbs'}`;
 
+type Sent = ReadonlySet<string> | undefined;
+
+/** The count's words: done/total signed in, the climb count signed out, nothing while a signed-in climber's sends load. */
+function countWords(done: number, total: number, sent: Sent, signedIn: boolean, form: 'ratio' | 'topped'): string | null {
+  if (sent) return form === 'ratio' ? `${done}/${total}` : `${done} of ${total} topped`;
+  return signedIn ? null : climbsText(total);
+}
+
 /** Under the gym name: how many shown climbs the climber has topped, or just how many there are signed out. */
-function GymCount({ counts, sent, filtered }: { counts: Map<string, WallCount>; sent: ReadonlySet<string> | undefined; filtered: boolean }) {
+function GymCount({ counts, sent, signedIn, filtered, onClearFilter }: { counts: Map<string, WallCount>; sent: Sent; signedIn: boolean; filtered: boolean; onClearFilter?: () => void }) {
   const all = [...counts.values()];
   const total = all.reduce((n, c) => n + c.total, 0);
   if (total === 0 && !filtered) return null;
-  const done = all.reduce((n, c) => n + c.done, 0);
+  if (total === 0)
+    return (
+      <div data-gym-count data-no-match className="flex flex-wrap items-center gap-x-3">
+        <p className="text-[15px] leading-[1.4]">No climbs match your filters</p>
+        <button type="button" data-clear-filters onClick={onClearFilter} className="vekt-press inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">
+          Clear filters
+        </button>
+      </div>
+    );
+  const text = countWords(all.reduce((n, c) => n + c.done, 0), total, sent, signedIn, 'topped');
+  if (text === null) return null;
   return (
     <p data-gym-count className="text-[15px] leading-[1.4] tabular-nums">
-      {sent ? `${done} of ${total} topped` : climbsText(total)}
+      {text}
     </p>
   );
 }
 
-/** The end of a wall's row: done/total signed in, the climb count signed out, "None match" when a filter empties it. */
-function WallCountText({ count, sent, filtered }: { count: WallCount | undefined; sent: ReadonlySet<string> | undefined; filtered: boolean }) {
-  if (filtered && !count) return <span data-none-match className="text-[13px] text-fg-muted">None match</span>;
+/** The end of a row: done/total signed in, the climb count signed out, "None match" when a filter empties it. */
+function RowCount({ count, sent, signedIn, filtered }: { count: WallCount | undefined; sent: Sent; signedIn: boolean; filtered: boolean }) {
+  if (filtered && !count) return <span data-none-match className="shrink-0 text-[13px] text-fg-muted">None match</span>;
   const n = count ?? { done: 0, total: 0 };
+  const text = countWords(n.done, n.total, sent, signedIn, 'ratio');
+  if (text === null) return null;
   return (
     <span data-wall-count className="shrink-0 text-[13px] text-fg-muted tabular-nums">
-      {sent ? `${n.done}/${n.total}` : climbsText(n.total)}
+      {text}
     </span>
   );
 }
 
-/** Walls with nothing shown go after the others when a filter is on; otherwise the order is kept. */
-const emptiedLast = (walls: GymWall[], counts: Map<string, WallCount>, filtered: boolean) =>
-  filtered ? [...walls.filter((w) => counts.has(w.id)), ...walls.filter((w) => !counts.has(w.id))] : walls;
+/** A section's count: its walls' counts added up; undefined when none of them has a shown climb. */
+function sectionCount(walls: GymWall[], regionId: string, counts: Map<string, WallCount>): WallCount | undefined {
+  const mine = walls.filter((w) => w.regionId === regionId).flatMap((w) => counts.get(w.id) ?? []);
+  return mine.length === 0 ? undefined : { done: mine.reduce((n, c) => n + c.done, 0), total: mine.reduce((n, c) => n + c.total, 0) };
+}
+
+/** Rows with nothing shown go after the others when a filter is on; otherwise the order is kept. */
+const emptiedLast = <T,>(rows: T[], hasShown: (row: T) => boolean, filtered: boolean): T[] =>
+  filtered ? [...rows.filter(hasShown), ...rows.filter((r) => !hasShown(r))] : rows;
+
+/** A row's name, muted when a filter leaves it nothing to show. */
+const nameClass = (dim: boolean) => `text-[15px] font-medium ${dim ? 'text-fg-muted' : ''}`;
 
 /** The sheet's X, the same mark as the wall sheet's. */
 function CloseSheet({ onClose }: { onClose?: () => void }) {
@@ -207,7 +240,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, sent, filtered = false, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
+function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, sent, signedIn = false, filtered = false, onClearFilter, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
@@ -233,7 +266,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
           </OfflineSlot>
           {offline ? null : (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-              <GymCount counts={counts} sent={sent} filtered={filtered} />
+              <GymCount counts={counts} sent={sent} signedIn={signedIn} filtered={filtered} onClearFilter={onClearFilter} />
               <p data-crew-header className="text-[15px] leading-[1.4] font-semibold tabular-nums">{crewHeader(crewMap, viewer.sideId ?? null, sides)}</p>
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
                 <Parts parts={crewGymLine(crewMap.gym, who, now, timeZone)} />
@@ -243,15 +276,20 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
         </header>
         {offline ? null : (
           <ul aria-label="Walls" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
-            {crewMap.sections.map((sec) => {
+            {emptiedLast(crewMap.sections, (sec) => sectionCount(walls, sec.regionId, counts) !== undefined, filtered).map((sec) => {
               const r = crewSectionRow(sec, who);
+              const count = sectionCount(walls, sec.regionId, counts);
+              const dim = filtered && !count;
               return (
                 <Enter as="li" reduced={reduced} key={r.regionId} className="border-t border-hair">
                   <button type="button" data-area-row={r.regionId} onClick={() => onArea(r.regionId)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
                     <span className="flex items-baseline justify-between gap-3">
-                      <span className="text-[15px] font-medium">{r.name}</span>
-                      <span data-holder className={`text-[13px] font-semibold ${r.hex ? '' : 'font-normal text-fg-muted'}`} style={r.hex ? { color: readableInk(r.hex) } : undefined}>
-                        {r.holder}
+                      <span className={nameClass(dim)}>{r.name}</span>
+                      <span className="flex shrink-0 items-baseline gap-3">
+                        <span data-holder className={`text-[13px] font-semibold ${r.hex ? '' : 'font-normal text-fg-muted'}`} style={r.hex ? { color: readableInk(r.hex) } : undefined}>
+                          {r.holder}
+                        </span>
+                        <RowCount count={count} sent={sent} signedIn={signedIn} filtered={filtered} />
                       </span>
                     </span>
                     {r.contested && <span data-contested className="text-[13px] text-fg-muted">Contested</span>}
@@ -288,7 +326,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
         {offline ? null : (
           (territory || !game) && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-              <GymCount counts={counts} sent={sent} filtered={filtered} />
+              <GymCount counts={counts} sent={sent} signedIn={signedIn} filtered={filtered} onClearFilter={onClearFilter} />
               {territory && (
                 <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
                   {game && firstDay ? `${firstDay.month} starts today, so every piece is open. Send any climb to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
@@ -313,15 +351,17 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
         </ul>
       ) : (
       <ul aria-label="Walls" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
-        {!game && emptiedLast(walls, counts, filtered).map((w) => (
-          <Enter as="li" reduced={reduced} key={w.id} className={`border-t border-hair ${filtered && !counts.has(w.id) ? 'opacity-60' : ''}`}>
+        {!game && emptiedLast(walls, (w) => counts.has(w.id), filtered).map((w) => (
+          <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
             <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full items-center justify-between gap-3 py-2 text-left">
-              <span className="text-[15px] font-medium">{w.name}</span>
-              <WallCountText count={counts.get(w.id)} sent={sent} filtered={filtered} />
+              <span className={nameClass(filtered && !counts.has(w.id))}>{w.name}</span>
+              <RowCount count={counts.get(w.id)} sent={sent} signedIn={signedIn} filtered={filtered} />
             </button>
           </Enter>
         ))}
-        {(game ? (territory?.areas ?? []) : []).map((a) => {
+        {emptiedLast(game ? (territory?.areas ?? []) : [], (a) => sectionCount(walls, a.regionId, counts) !== undefined, filtered).map((a) => {
+          const count = sectionCount(walls, a.regionId, counts);
+          const dim = filtered && !count;
           // The Individual Map has no section holder: name and counts only, the same for everyone.
           const individual = view === 'individual';
           const r = areaRow(a, individual ? { sides, mine: null } : who);
@@ -330,12 +370,15 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
             <Enter as="li" reduced={reduced} key={a.regionId} className="flex items-start border-t border-hair">
               <button type="button" data-area-row={a.regionId} onClick={() => onArea(a.regionId)} className="vekt-press flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[15px] font-medium">{r.name}</span>
-                  {!individual && (
-                    <span data-holder className={`text-[13px] font-semibold ${INK[r.ink]}`}>
-                      {r.holder}
-                    </span>
-                  )}
+                  <span className={nameClass(dim)}>{r.name}</span>
+                  <span className="flex shrink-0 items-baseline gap-3">
+                    {!individual && (
+                      <span data-holder className={`text-[13px] font-semibold ${INK[r.ink]}`}>
+                        {r.holder}
+                      </span>
+                    )}
+                    <RowCount count={count} sent={sent} signedIn={signedIn} filtered={filtered} />
+                  </span>
                 </span>
                 <span className="text-[13px] text-fg-muted tabular-nums">{r.counts}</span>
                 {!individual && r.tied && <span data-tied className="text-[13px] text-fg-muted">{r.tied}</span>}
@@ -415,14 +458,14 @@ function SectionStats({ stats, section, who, viewerSide, sides }: { stats: Retur
   );
 }
 
-function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = climbs, sent, filtered = false, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
+function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = climbs, sent, signedIn = false, filtered = false, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
   const nameFor = useNameFor();
   const area = territory?.areas.find((a) => a.regionId === areaId);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const counts = wallCounts(shownClimbs, sent);
-  const members = emptiedLast(walls.filter((w) => w.regionId === areaId), counts, filtered);
+  const members = emptiedLast(walls.filter((w) => w.regionId === areaId), (w) => counts.has(w.id), filtered);
   // The Crew Map's section view; an older payload without `crewMap` falls back to the area view.
   const section = view === 'crew' ? crewMap?.sections.find((x) => x.regionId === areaId) : undefined;
   const standings = section ? sectionStandings(section, who) : [];
@@ -501,13 +544,15 @@ function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = 
           const name = holder ? (viewer.userId !== null && holder.userId === viewer.userId ? 'You' : nameFor(holder.userId, holder.displayName).trim() || 'Someone') : null;
           const status = w.setStatus === 'fresh' ? 'Fresh set' : w.setStatus === 'stripped' ? 'Stripped' : null;
           return (
-            <Enter as="li" reduced={reduced} key={w.id} className={`border-t border-hair ${filtered && !counts.has(w.id) ? 'opacity-60' : ''}`}>
+            <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
               <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[15px] font-medium">{w.name}</span>
-                  <WallCountText count={counts.get(w.id)} sent={sent} filtered={filtered} />
-                  <span data-holder className={`text-[13px] font-semibold ${name ? (mine ? INK.c : INK.v) : status ? 'font-normal text-fg-muted' : ''}`}>
-                    {name ?? status ?? 'Open'}
+                  <span className={nameClass(filtered && !counts.has(w.id))}>{w.name}</span>
+                  <span className="flex shrink-0 items-baseline gap-3">
+                    <span data-holder className={`text-[13px] font-semibold ${name ? (mine ? INK.c : INK.v) : status ? 'font-normal text-fg-muted' : ''}`}>
+                      {name ?? status ?? 'Open'}
+                    </span>
+                    <RowCount count={counts.get(w.id)} sent={sent} signedIn={signedIn} filtered={filtered} />
                   </span>
                 </span>
                 {layer?.contested && <span data-contested className="text-[13px] text-fg-muted tabular-nums">{contestedLine(layer, viewer.userId, perSend, nameFor)}</span>}

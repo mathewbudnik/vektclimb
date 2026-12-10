@@ -216,6 +216,43 @@ describe('GymSheet counts and the filter', () => {
     expect(h).not.toMatch(/\b(XP|territory|tier|holder)\b/i);
   });
 
+  it('signed in with the sent list still loading: no count shows yet', () => {
+    const h = html({ shownClimbs: shown, sent: undefined, signedIn: true, filtered: false });
+    expect(h).not.toContain('data-wall-count');
+    expect(h).not.toContain('data-gym-count');
+    expect(h).not.toContain('climbs</');
+  });
+
+  it('a filter that matches nothing: the header says so with a Clear filters button; rows read None match', () => {
+    const h = html({ shownClimbs: [], sent: new Set(), signedIn: true, filtered: true, onClearFilter: () => {} });
+    expect(h.replace(/<[^>]+>/g, ' ')).toContain('No climbs match your filters');
+    expect(h).toContain('data-clear-filters');
+    expect(h).not.toContain('0 of 0 topped');
+    expect(h.match(/data-none-match/g)).toHaveLength(3); // the three walls; the header has its own message
+  });
+
+  it('game on: section rows (crew map and territory) end with the sum over their walls; an emptied section is dimmed and last', () => {
+    const secWalls = [wall('w1', 'Hummingbird 1', 'r1'), wall('w2', 'Hummingbird 2', 'r1'), wall('w9', 'Cave', 'r2')];
+    const secShown = [climb('a', 'w1'), climb('b', 'w1'), climb('c', 'w2')];
+    const terr = { ...territory, areas: [{ regionId: 'r2', name: 'Cave', holder: null, counts: {}, open: 1, ranked: [] }, ...territory.areas] } as unknown as Territory;
+    const cm = { ...crewMap, sections: [{ ...crewMap.sections[0]!, regionId: 'r2', name: 'Cave' }, ...crewMap.sections] } as CrewMapDTO;
+    const gameHtml = (view: 'crew' | 'individual', extra: Record<string, unknown>) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <GymSheet gymName="Momentum" territory={terr} sides={sides} viewer={viewer} walls={secWalls} layerFor={() => undefined} perSend={100} areaId={null} onArea={() => {}} onWall={() => {}} onClose={() => {}} view={view} crewMap={cm} shownClimbs={secShown} {...extra} />
+        </QueryClientProvider>,
+      );
+    const areaRow = (h: string, id: string) => h.split(`data-area-row="${id}"`)[1]!.split('</li>')[0]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    for (const view of ['crew', 'individual'] as const) {
+      const h = gameHtml(view, { sent: new Set(['a']), signedIn: true, filtered: true });
+      expect(areaRow(h, 'r1')).toContain('1/3');
+      expect(areaRow(h, 'r2')).toContain('None match');
+      expect(h.indexOf('data-area-row="r2"')).toBeGreaterThan(h.indexOf('data-area-row="r1"'));
+      const out = gameHtml(view, { sent: undefined, filtered: false });
+      expect(areaRow(out, 'r1')).toContain('3 climbs');
+    }
+  });
+
   it('game on: the gym header also reads the count, and the wall rows in an area carry done/total', () => {
     const gameHtml = (areaId: string | null) =>
       renderToStaticMarkup(

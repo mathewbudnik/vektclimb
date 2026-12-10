@@ -5,6 +5,7 @@ import type { GymClimb, GymWall } from '@vekt/shared';
 
 let mockGameOn = true;
 let mockSignedIn = true;
+let mockTier = 'V3';
 let mockSent: Set<string> | undefined = new Set(['c0', 'c2', 'c5']);
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => mockGameOn }));
 
@@ -20,7 +21,7 @@ vi.mock('../session', () => ({
   useMe: () => ({
     isPending: false,
     isSuccess: true,
-    data: mockSignedIn ? { id: 'u1', crewId: null, profileComplete: true, tier: { tier: 'V3' } } : undefined,
+    data: mockSignedIn ? { id: 'u1', crewId: null, profileComplete: true, tier: { tier: mockTier } } : undefined,
   }),
 }));
 vi.mock('../sent/useSent', () => ({ useSent: () => ({ data: mockSent }) }));
@@ -225,9 +226,32 @@ describe('WallSheet with a filter', () => {
 
   it('game on: the stand-in tier reads the whole wall, not the filtered rows', () => {
     mockGameOn = true;
-    const onlyHard = climbs.filter((c) => c.gradeNumeric === 5);
-    const html = shown({ climbs: onlyHard, allClimbs: climbs, allCount: 8, filtered: true, onClearFilter: noop });
-    expect(html).not.toContain('data-stand-in');
+    mockSignedIn = true;
+    const onlyEasy = climbs.filter((c) => c.gradeNumeric === 1);
+    // Real tier names here: the stand-in rule works on the engine's tier order.
+    mockTier = 'CORE';
+    const realBands = [{ tier: 'BASE', min: 0, max: 2 }, { tier: 'CORE', min: 3, max: 4 }, { tier: 'PRIME', min: 5, max: 6 }];
+    const base = { climbs: onlyEasy, allCount: 8, filtered: true, onClearFilter: noop, bands: realBands };
+    // The whole wall has V3 climbs, so the filter hiding them must not bring the stand-in line in.
+    expect(shown({ ...base, allClimbs: climbs })).not.toContain('data-stand-in');
+    // A wall that really has nothing at V3 shows it (allClimbs omitted: the list stands for the wall).
+    expect(shown(base)).toContain('data-stand-in');
+    mockTier = 'V3';
+  });
+
+  it('a wall with no climbs at all uses the normal empty state, not the no-match message', () => {
+    mockGameOn = false;
+    mockSignedIn = true;
+    const html = shown({ climbs: [], allCount: 0, filtered: true, onClearFilter: noop });
+    expect(html).not.toContain('No climbs match your filters');
+  });
+
+  it('no matches: the "0 of 0 sent" line is hidden', () => {
+    mockGameOn = false;
+    mockSignedIn = true;
+    const html = shown({ climbs: [], allCount: 14, filtered: true, onClearFilter: noop });
+    expect(html).not.toContain('data-sent-count');
+    expect(html).toContain('Showing 0 of 14 climbs');
   });
 });
 
