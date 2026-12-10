@@ -132,7 +132,8 @@ export const BulkTagSchema = z.object({
   remove: z.array(TagKey).max(30).default([]),
 });
 export type BulkTag = z.infer<typeof BulkTagSchema>;
-export type BulkTagResult = { changed: string[]; skipped: { id: string; reason: 'not_yours' | 'not_found' | 'stale' }[] };
+/** `saved`: each changed climb as it now is (its new version and tags), so a page can update its copy without a re-read. */
+export type BulkTagResult = { changed: string[]; skipped: { id: string; reason: 'not_yours' | 'not_found' | 'stale' }[]; saved: { id: string; version: number; tags: string[] }[] };
 
 export const SetterSetSchema = z.object({
   id: z.string(),

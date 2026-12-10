@@ -184,7 +184,8 @@ describe('exports', () => {
     setterSet('s1', d, 'w1', 'past');
     setterSet('s2', shift(today(), -40), 'w2', 'past');
     setterSet('p', d, 'w2', 'pending');
-    setterClimb({ set: 's1', setters: ['ana'], color: 'red', grade: 4, tags: ['holds-crimp', 'terrain-slab'], stripped: Date.now() });
+    const league = ((await (await f.call('POST', `${API}/tags`, { name: 'League Boulder', type: 'general', color: '#aa2200', icon: 'star' }, cookie)).json()) as { key: string; name: string }[]).find((t) => t.name === 'League Boulder')!;
+    setterClimb({ set: 's1', setters: ['ana'], color: 'red', grade: 4, tags: ['holds-crimp', 'terrain-slab', league.key, '252'], stripped: Date.now() });
     setterClimb({ set: 's1', setters: [], grade: null, status: 1 });
     setterClimb({ set: 's2', setters: ['ana'], wall: 'w2' }); // outside the range
     setterClimb({ set: 'p', setters: ['ana'], wall: 'w2' }); // planned, not set
@@ -195,7 +196,7 @@ describe('exports', () => {
     const lines = parseCsv(await res.text());
     expect(lines[0]).toBe('Wall,Colour,Grade,Setters,Style,Date set,Date stripped,Status');
     expect(lines).toHaveLength(3);
-    expect(lines[1]).toBe(`The Arch,Red,V4,Ana,holds-crimp; terrain-slab,${d},${today()},Complete`);
+    expect(lines[1]).toBe(`The Arch,Red,V4,Ana,Crimp; Slab; League Boulder; Plastic tag 252,${d},${today()},Complete`);
     expect(lines[2]).toBe(`The Arch,,V?,,,${d},,Not set`);
   });
 
@@ -221,6 +222,18 @@ describe('exports', () => {
       expect(res.headers.get('content-disposition'), tab).toContain(`sst-${tab}`);
     }
     expect((await get('export/nope.csv')).status).toBe(404);
+  });
+
+  it('names tags in the setters, spread and feedback CSVs, not their stored keys (audit S4)', async () => {
+    seedGym();
+    const setters = await (await get('export/setters.csv')).text();
+    expect(setters).toContain('Overhang 1');
+    expect(setters).not.toContain('terrain-overhang');
+    const spread = await (await get('export/spread.csv')).text();
+    expect(spread).toContain('Style,Overhang,1');
+    const feedback = await (await get('export/feedback.csv')).text();
+    expect(feedback).toContain('Overhang');
+    expect(feedback).not.toMatch(/terrain-|holds-/);
   });
 
   it('needs staff', async () => {

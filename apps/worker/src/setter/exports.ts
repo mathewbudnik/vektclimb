@@ -24,6 +24,7 @@ import { dayRange } from './days';
 import { climberViewRoutes } from './climberView';
 import { feedbackReport, feedbackRoutes } from './feedback';
 import { climbsReport, colorsOf, engagementReport, rangeOf, settersReport, spreadReport } from './reports';
+import { tagNamer } from './tags';
 
 export const exportRoutes = new Hono<{ Bindings: Env }>();
 
@@ -78,9 +79,10 @@ export async function settingData(db: D1Database, gym: GymRef, from: string, to:
     )
     .bind(gym.id, lo, hi)
     .all<SettingRow>();
-  const [colors, people] = await Promise.all([
+  const [colors, people, tagName] = await Promise.all([
     colorsOf(db, gym.id),
     db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(gym.id).all<{ id: string; name: string }>(),
+    tagNamer(db, gym.id),
   ]);
   const names = new Map(people.results.map((p) => [p.id, p.name]));
   const rows = results.flatMap((r) => {
@@ -92,7 +94,7 @@ export async function settingData(db: D1Database, gym: GymRef, from: string, to:
         r.color_id ? (colors.get(r.color_id)?.name ?? '') : '',
         grade(r.grade),
         list(strings(r.setter_ids_json).map((id) => names.get(id) ?? 'Former setter')),
-        list(strings(r.tags_json)),
+        list(strings(r.tags_json).map(tagName)),
         day,
         r.stripped_at ? localDay(r.stripped_at, gym.timezone) : '',
         STATUS_NAMES[r.status] ?? String(r.status),
@@ -129,10 +131,12 @@ exportRoutes.get('/gyms/:slug/export/:report{[a-z]+\\.csv}', async (c) => {
   const db = c.env.DB;
   const report = c.req.param('report').replace(/\.csv$/, '');
   const file = (body: string) => csvFile(c, `${gym.slug}-${report}.csv`, body);
+  // Climbs store tag keys; every CSV prints the gym's names for them.
+  const tagNameOf = () => tagNamer(db, gym.id);
   switch (report) {
     case 'setters': {
       const { from, to } = rangeOf(c, gym.timezone);
-      const r = await settersReport(db, gym, from, to);
+      const [r, tagName] = await Promise.all([settersReport(db, gym, from, to), tagNameOf()]);
       return csvFile(
         c,
         `${gym.slug}-setters-${from}-to-${to}.csv`,
@@ -147,19 +151,19 @@ exportRoutes.get('/gyms/:slug/export/:report{[a-z]+\\.csv}', async (c) => {
             s.gems,
             s.topColor ? `${s.topColor.name} (${s.topColor.count})` : '',
             list(Object.entries(s.grades).map(([g, n]) => `${g === 'none' ? 'V?' : grade(Number(g))} ${n}`)),
-            list(Object.entries(s.styles).map(([t, n]) => `${t} ${n}`)),
+            list(Object.entries(s.styles).map(([t, n]) => `${tagName(t)} ${n}`)),
           ]),
         ),
       );
     }
     case 'spread': {
-      const r = await spreadReport(db, gym);
+      const [r, tagName] = await Promise.all([spreadReport(db, gym), tagNameOf()]);
       const gradeName = (g: string) => (g === 'none' ? 'V?' : grade(Number(g)));
       return file(
         toCsv(['Section', 'Name', 'Climbs'], [
           ...Object.entries(r.grades).map(([g, n]) => ['Grade', gradeName(g), n]),
           ...r.colors.map((k) => ['Colour', k.name, k.count]),
-          ...Object.entries(r.styles).map(([t, n]) => ['Style', t, n]),
+          ...Object.entries(r.styles).map(([t, n]) => ['Style', tagName(t), n]),
           ...r.walls.map((w) => ['Wall', w.name, w.total]),
         ]),
       );
@@ -170,7 +174,7 @@ exportRoutes.get('/gyms/:slug/export/:report{[a-z]+\\.csv}', async (c) => {
       return file(await climbsCsv(db, gym, pick(c.req.query('filter'), QUICK_FILTERS), sort, dir));
     }
     case 'feedback': {
-      const r = await feedbackReport(db, gym, staff.staffId, c.req.query('mine') === '1');
+      const [r, tagName] = await Promise.all([feedbackReport(db, gym, staff.staffId, c.req.query('mine') === '1'), tagNameOf()]);
       return file(
         toCsv(
           ['Wall', 'Colour', 'Grade', 'Climbers’ grade', 'Votes harder', 'Votes as set', 'Votes easier', 'Sends', 'Tries', 'Setter styles', 'Climber styles', 'Reactions', 'Setters'],
@@ -184,8 +188,8 @@ exportRoutes.get('/gyms/:slug/export/:report{[a-z]+\\.csv}', async (c) => {
             f.votes.easier,
             f.sends,
             f.tries,
-            list(f.setterTags),
-            list(Object.entries(f.climberStyles).map(([t, n]) => `${t} ${n}`)),
+            list(f.setterTags.map(tagName)),
+            list(Object.entries(f.climberStyles).map(([t, n]) => `${tagName(t)} ${n}`)),
             list(Object.entries(f.reactions).map(([k, n]) => `${k} ${n}`)),
             list(f.setters),
           ]),

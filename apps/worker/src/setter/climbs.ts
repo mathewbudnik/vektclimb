@@ -114,7 +114,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
     .all<TagRow>();
   const gyms = [...new Set(results.map((r) => r.gym_id))];
   if (gyms.length > 1) return fail(c, 400, 'mixed_gyms');
-  const result: BulkTagResult = { changed: [], skipped: [] };
+  const result: BulkTagResult = { changed: [], skipped: [], saved: [] };
   if (gyms.length === 0) {
     result.skipped = ids.map((id) => ({ id, reason: 'not_found' }));
     return c.json(result);
@@ -131,6 +131,7 @@ climbRoutes.post('/climbs/tag', async (c) => {
   const now = Date.now();
   const statements: D1PreparedStatement[] = [];
   const updateAt = new Map<string, number>(); // id -> index of its setter_climbs UPDATE in the batch
+  const nextTags = new Map<string, string[]>();
   for (const id of ids) {
     const r = byId.get(id);
     // Stripped climbs and climbs in past sets are out of reach.
@@ -144,8 +145,11 @@ climbRoutes.post('/climbs/tag', async (c) => {
     }
     const had = JSON.parse(r.tags_json) as string[];
     const kept = had.filter((t) => !b.remove.includes(t));
-    const next = [...kept, ...b.add.filter((t) => !kept.includes(t))];
+    const next = [...new Set([...kept, ...b.add])];
     if (next.length === had.length && next.every((t, i) => t === had[i])) continue;
+    // The climb editor's cap: nothing is written when one climb would go past it.
+    if (next.length > 30) return c.json({ error: 'invalid', field: 'tags' }, 400);
+    nextTags.set(id, next);
     const tags_json = JSON.stringify(next);
     updateAt.set(id, statements.length);
     statements.push(
@@ -177,8 +181,10 @@ climbRoutes.post('/climbs/tag', async (c) => {
     afterResponse(c, pushNotices(c.env, told));
     // A climb someone else saved since we read it wasn't touched (and its mirror did nothing): report it.
     for (const [id, i] of updateAt) {
-      if (done[i]!.meta.changes > 0) result.changed.push(id);
-      else result.skipped.push({ id, reason: 'stale' });
+      if (done[i]!.meta.changes > 0) {
+        result.changed.push(id);
+        result.saved.push({ id, version: byId.get(id)!.version + 1, tags: nextTags.get(id)! });
+      } else result.skipped.push({ id, reason: 'stale' });
     }
   }
   return c.json(result);

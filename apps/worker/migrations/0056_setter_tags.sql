@@ -16,6 +16,9 @@ CREATE TABLE `setter_tags` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `setter_tags_gym_key` ON `setter_tags` (`gym_id`, `key`);
 --> statement-breakpoint
+-- Two live tags at a gym never share a name, in any case: the worker's check reads before it writes, this settles a race.
+CREATE UNIQUE INDEX `setter_tags_gym_name` ON `setter_tags` (`gym_id`, lower(`name`)) WHERE `retired_at` IS NULL;
+--> statement-breakpoint
 -- The built-ins for every gym there is now (BUILTIN_TAGS in packages/shared/src/setterTags.ts; the worker adds them for later gyms).
 WITH b(`key`, `name`, `type`, `color`, `icon`, `sort`) AS (VALUES
 	('movement-mantle', 'Mantle', 'movement', '#2f7fd1', 'child', 0),

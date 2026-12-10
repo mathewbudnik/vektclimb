@@ -37,6 +37,17 @@ describe('listing tags', () => {
     expect((await f.call('PUT', `${TAGS}/${crimp.id}`, { ...league, name: 'Crimp', type: 'grip' }, setter.cookie)).status).toBe(403);
   });
 
+  it('reads the tag list in one query once the built-ins are there (audit S15)', async () => {
+    await list();
+    const real = f.env.DB.prepare.bind(f.env.DB);
+    const seen: string[] = [];
+    f.env.DB.prepare = ((sql: string) => (sql.includes('setter_tags') && seen.push(sql), real(sql))) as typeof f.env.DB.prepare;
+    const tags = await list();
+    f.env.DB.prepare = real;
+    expect(tags).toHaveLength(18);
+    expect(seen).toHaveLength(1);
+  });
+
   it('keeps each gym to its own tags', async () => {
     addMemorial(f.db);
     await f.call('POST', TAGS, league, cookie);
@@ -63,6 +74,26 @@ describe('adding a tag', () => {
     expect(again.status).toBe(409);
     expect(await again.json()).toEqual({ error: 'name_taken' });
     expect((await f.call('POST', TAGS, { ...league, name: 'crimp' }, cookie)).status).toBe(409);
+  });
+
+  it('refuses a second live tag of the same name even when two setters pass the check at once (audit S7)', async () => {
+    // Both requests read "no such name" before either writes: the check is skipped, the unique index decides.
+    const real = f.env.DB.prepare.bind(f.env.DB);
+    f.env.DB.prepare = ((sql: string) => {
+      const stmt = real(sql);
+      if (!sql.includes('lower(name) = lower(?)')) return stmt;
+      return { bind: () => ({ first: async () => null }) } as unknown as D1PreparedStatement;
+    }) as typeof f.env.DB.prepare;
+    expect((await f.call('POST', TAGS, league, cookie)).status).toBe(200);
+    const again = await f.call('POST', TAGS, { ...league, name: 'LEAGUE boulder' }, cookie);
+    const other = ((await (await f.call('POST', TAGS, { ...league, name: 'Comp' }, cookie)).json()) as SetterTag[]).find((t) => t.name === 'Comp')!;
+    const rename = await f.call('PUT', `${TAGS}/${other.id}`, { ...league, name: 'league boulder' }, cookie);
+    f.env.DB.prepare = real;
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: 'name_taken' });
+    expect(rename.status).toBe(409);
+    expect(await rename.json()).toEqual({ error: 'name_taken' });
+    expect((await list()).filter((t) => t.name.toLowerCase() === 'league boulder')).toHaveLength(1);
   });
 
   it('refuses a bad body', async () => {
