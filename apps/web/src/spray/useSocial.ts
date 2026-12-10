@@ -44,8 +44,12 @@ const refreshSocial = (qc: QueryClient, id: string) =>
 export function usePendingLogs(problemId: string): { rows: PendingLog[]; reload: () => void } {
   const userId = useMe().data?.id ?? null;
   const [rows, setRows] = useState<PendingLog[]>([]);
+  const qc = useQueryClient();
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    alive.current = true; // StrictMode runs the cleanup once and then the effect again
+    return () => void (alive.current = false);
+  }, []);
   const reload = useCallback(() => {
     if (!userId) return setRows([]);
     void sprayLogQueue.pending(userId, problemId).then((r) => alive.current && setRows(r));
@@ -53,8 +57,16 @@ export function usePendingLogs(problemId: string): { rows: PendingLog[]; reload:
   useEffect(reload, [reload]);
   useEffect(() => {
     window.addEventListener('online', reload);
-    return () => window.removeEventListener('online', reload);
-  }, [reload]);
+    // The queue tells us when a flush has finished: the waiting rows are re-read and the page's server state is refreshed.
+    const off = sprayLogQueue.subscribe((flushed) => {
+      reload();
+      if (flushed) void Promise.all([refreshSocial(qc, problemId), refreshAfterAscentChange(qc)]);
+    });
+    return () => {
+      window.removeEventListener('online', reload);
+      off();
+    };
+  }, [reload, qc, problemId]);
   return { rows, reload };
 }
 

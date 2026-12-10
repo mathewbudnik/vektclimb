@@ -325,7 +325,7 @@ test('offline: Attempt queues, back online exactly one POST arrives with the sam
 
 // Found in the S5 check: after the flush that follows `online`, "Waiting to send" stays and Your logs does not gain the log until the page is
 // opened again (the spray flush refreshes no query and the pending list is only re-read on `online`, before the flush ends).
-test.fixme('offline: back online, the waiting row clears and the log shows without reopening the page', async ({ page, context }) => {
+test('offline: back online, the waiting row clears and the log shows without reopening the page', async ({ page, context }) => {
   const mock = await serve(page);
   await open(page);
   await goOffline(context, mock, true);

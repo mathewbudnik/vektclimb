@@ -30,6 +30,8 @@ export type SprayLogQueue = {
   remove(clientId: string): Promise<void>;
   /** Deletes every pending log not saved by `userId`. */
   discardOthers(userId: string): Promise<void>;
+  /** Hears every change to the queue: `flushed` is true once a flush run has finished (rows may have reached the server). Returns the way to stop listening. */
+  subscribe(listener: (flushed: boolean) => void): () => void;
 };
 
 type Options = {
@@ -57,6 +59,7 @@ export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, 
     }));
 
   const all = async () => (await (await open()).getAll(STORE)).sort((a, b) => a.at - b.at);
+  let cleared = false; // a row left the queue during this run (sent, or refused for good)
   const drop = async (clientId: string) => (await open()).delete(STORE, clientId);
   const errorOf = async (res: Response) => ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
 
@@ -76,7 +79,10 @@ export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, 
     }
     try {
       if (getUser && (await getUser().catch(() => null)) !== row.userId) return false;
-      if (await isFinal(await post(row.problemId, row.body))) await drop(row.body.clientId);
+      if (await isFinal(await post(row.problemId, row.body))) {
+        await drop(row.body.clientId);
+        cleared = true;
+      }
     } catch {
       // offline: keep it
     }
@@ -87,6 +93,9 @@ export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, 
     for (const row of await all()) if (row.userId === userId && !(await sendOne(row))) return;
   }
 
+  const listeners = new Set<(flushed: boolean) => void>();
+  const tell = (flushed: boolean) => listeners.forEach((l) => l(flushed));
+
   let inFlight: Promise<void> | null = null;
   let rerun: Promise<void> | null = null;
   let rerunFor = '';
@@ -95,10 +104,13 @@ export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, 
       .catch(() => undefined) // no IndexedDB: nothing is ever queued
       .finally(() => {
         inFlight = null;
+        if (cleared) tell(true);
+        cleared = false;
       }));
   return {
     async put(p) {
       await (await open()).put(STORE, p);
+      tell(false);
     },
     async pending(userId, problemId) {
       try {
@@ -107,10 +119,18 @@ export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, 
         return []; // no IndexedDB: nothing is ever queued
       }
     },
-    remove: (clientId) => drop(clientId),
+    async remove(clientId) {
+      await drop(clientId);
+      tell(false);
+    },
     async discardOthers(userId) {
       const d = await open();
       for (const row of await d.getAll(STORE)) if (row.userId !== userId) await d.delete(STORE, row.body.clientId);
+      tell(false);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
     },
     flush(userId) {
       if (!inFlight) return start(userId);

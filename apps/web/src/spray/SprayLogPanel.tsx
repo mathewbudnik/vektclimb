@@ -90,7 +90,10 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
   const [asking, setAsking] = useState(false);
   const [voteMsg, setVoteMsg] = useState('');
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    alive.current = true; // StrictMode runs the cleanup once and then the effect again
+    return () => void (alive.current = false);
+  }, []);
   // Once the server's own state arrives it carries the Sent line; the tap's stand-in goes.
   useEffect(() => {
     if (social) setDone(null);
@@ -174,7 +177,8 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
       )}
       <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
       <div role="group" aria-label={logGroup} className="flex flex-wrap items-center gap-2">
-        <button type="button" data-log-sent disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void tap('send')} className={`vekt-cta min-h-11 px-5 text-[15px] ${FOCUS_RING}`}>
+        <button type="button" data-log-sent disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void tap('send')} className={showSent ? `${ACTION} text-fg-muted` : `vekt-cta min-h-11 px-5 text-[15px] ${FOCUS_RING}`}>
+          {showSent && <RemixIcon name="check" className="size-4" />}
           {logButtons.sentIt}
         </button>
         {canFlash(social, pending) && done === null && (
@@ -188,7 +192,7 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
         </button>
       </div>
       <div className="flex">
-        <button type="button" data-like aria-pressed={isLiked} disabled={likes.busy} onClick={() => void toggleLike()} className={`${ACTION} border-0 px-0 pr-2 aria-pressed:text-yours`}>
+        <button type="button" data-like aria-pressed={isLiked} disabled={likes.busy} onClick={() => void toggleLike()} className={`vekt-press inline-flex min-h-11 shrink-0 items-center gap-1.5 pr-3 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING} aria-pressed:text-yours`}>
           <RemixIcon name="thumbUp" filled={isLiked} className="size-5" />
           {isLiked ? liked : like}
         </button>

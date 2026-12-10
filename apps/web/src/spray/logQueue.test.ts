@@ -123,4 +123,18 @@ describe('spray log queue', () => {
     await q.flush(B); // signed in as A: B's row is never posted
     expect(post).not.toHaveBeenCalled();
   });
+  it('tells listeners after a put, a remove and when a flush has finished', async () => {
+    const q = fresh(async () => answer(201));
+    const heard: boolean[] = [];
+    const off = q.subscribe((flushed) => heard.push(flushed));
+    await q.put(row(1));
+    expect(heard).toEqual([false]);
+    await q.flush(A);
+    expect(heard).toEqual([false, true]);
+    await q.remove(id(9));
+    expect(heard).toEqual([false, true, false]);
+    off();
+    await q.put(row(2));
+    expect(heard).toHaveLength(3);
+  });
 });
