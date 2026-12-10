@@ -124,14 +124,14 @@ function Shell() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTE[theme].bg);
   }, [theme]);
 
+  // Keyed on the screen that is actually showing, so a slow load doesn't remount the old one.
+  const shownPath = useRouterState({ select: (s) => s.resolvedLocation?.pathname ?? s.location.pathname });
   // The TV is a bare wall display, and the setter app has its own frame: neither gets the tab bar, log queue or gates.
   if (pathname === '/tv' || pathname.startsWith('/tv/') || isSetterPath(pathname)) {
     return (
       <MotionConfig reducedMotion="user">
         <DitherDefs />
-        <div key={pathname} className="vekt-page-in">
-          <Outlet />
-        </div>
+        <Outlet />
       </MotionConfig>
     );
   }
@@ -149,7 +149,7 @@ function Shell() {
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             {/* Keyed by path: each new screen slides in once (design pass, 2026-12-09). */}
-            <div key={pathname} className="vekt-page-in flex min-h-0 flex-1 flex-col">
+            <div key={shownPath} className="vekt-page-in flex min-h-0 flex-1 flex-col">
               <Outlet />
             </div>
           </main>

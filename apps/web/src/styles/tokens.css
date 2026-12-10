@@ -33,8 +33,8 @@
   --tile: #FFFFFF; /* raised: cards, grouped rows, nav */
   --overlay: #FFFFFF; /* over the raised level: sheets, menus, chips, pressed rows */
   --overlay-shadow: 0 -8px 32px rgb(22 20 28 / 0.16);
-  --done: #12805A;
-  --done-tint: rgb(18 128 90 / 0.11);
+  --done: #0E6B4A;
+  --done-tint: rgb(14 107 74 / 0.10);
   --warn: #A35F00;
   --warn-tint: rgb(242 161 58 / 0.2);
   --fg: #16141C;

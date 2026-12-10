@@ -11,12 +11,20 @@ export function Sheet({ label, onClose, children, footer }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   // Closing plays the exit (200 ms) before the parent unmounts the sheet; reduced motion closes at once.
+  // If the parent keeps the sheet open (unsaved-changes prompt), the sheet slides back in.
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => () => clearTimeout(timer.current), []);
   const leave = useRef(() => {});
   leave.current = () => {
     if (leaving) return;
     if (typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
     setLeaving(true);
-    setTimeout(onClose, 200);
+    timer.current = setTimeout(() => {
+      onCloseRef.current();
+      setLeaving(false);
+    }, 200);
   };
   const close = useRef(() => leave.current());
 

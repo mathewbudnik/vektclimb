@@ -72,7 +72,7 @@ export function TabBar() {
                 }}
                 className={`${TAB_CLASS} ${active ? 'text-fg font-semibold' : 'text-fg-muted font-medium'}`}
               >
-                <span className={`${PILL_CLASS} ${active ? 'bg-yours-tint text-yours' : ''}`}>
+                <span className={`${PILL_CLASS} ${active ? 'bg-indigo/20 text-yours' : ''}`}>
                   <RemixIcon name={tab.icon} filled={active} className="vekt-tab-icon size-6" />
                 </span>
                 <span className="text-caption lg:text-body">{tab.label}</span>

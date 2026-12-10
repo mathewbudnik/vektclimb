@@ -148,8 +148,8 @@ function BottomNav({ gym, onMore }: { gym: NonNullable<Props['gym']>; onMore: ()
       <ul className="grid grid-cols-5">
         {items.map((it) => (
           <li key={it.key}>
-            <Link to={it.to} search={it.search ?? {}} aria-current={it.active ? 'page' : undefined} className={`${TAB} ${it.active ? 'text-fg font-semibold' : 'text-fg-muted font-medium'}`}>
-              <span className={`${PILL} ${it.active ? 'bg-yours-tint text-yours' : ''}`}>
+            <Link to={it.to} search={it.search ?? {}} activeOptions={{ exact: true, includeSearch: true }} aria-current={it.active ? 'page' : undefined} className={`${TAB} ${it.active ? 'text-fg font-semibold' : 'text-fg-muted font-medium'}`}>
+              <span className={`${PILL} ${it.active ? 'bg-indigo/20 text-yours' : ''}`}>
                 <RemixIcon name={it.icon} className="size-6" />
               </span>
               <span className="text-caption">{it.label}</span>
@@ -157,7 +157,7 @@ function BottomNav({ gym, onMore }: { gym: NonNullable<Props['gym']>; onMore: ()
           </li>
         ))}
         <li>
-          <button type="button" onClick={onMore} className={`${TAB} text-fg-muted font-medium`}>
+          <button type="button" onClick={onMore} aria-haspopup="dialog" className={`${TAB} text-fg-muted font-medium`}>
             <span className={PILL}>
               <RemixIcon name="dotsThree" className="size-6" />
             </span>
@@ -177,7 +177,7 @@ export function SetterShell({ gym, title, back, action, children }: Props) {
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      <aside className="hidden min-h-0 border-r border-hair bg-tile lg:block lg:row-span-1 lg:col-start-1 lg:row-start-1">
+      <aside className="hidden min-h-0 border-r border-hair lg:block lg:row-span-1 lg:col-start-1 lg:row-start-1">
         <Sidebar gym={gym} />
       </aside>
       <div className="flex min-h-0 flex-col lg:col-start-2 lg:row-start-1">
