@@ -312,7 +312,7 @@ function SignInNote({ signedIn, marked }: { signedIn: boolean; marked: boolean }
 }
 
 /** The last log from this sheet: the XP the server paid (none before it answers), and how it stands. */
-type LogResult = { sends: number; xp: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
+export type LogResult = { sends: number; xp: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
 
 const STATE_TEXT: Record<LogResult['state'], string> = {
   syncing: 'syncing',
@@ -322,7 +322,7 @@ const STATE_TEXT: Record<LogResult['state'], string> = {
 };
 
 /** Why some of this log earned no territory, in plain words. */
-function notices(r: LogResult): { code: string; text: string }[] {
+export function notices(r: LogResult): { code: string; text: string }[] {
   if (r.state === 'failed') {
     return [
       {

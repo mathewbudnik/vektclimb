@@ -9,6 +9,7 @@ import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
 import { useGym } from '../gym/GymContext';
+import { GymNotFoundError, fetchGym } from '../gym/fetchGym';
 import { InboxBell } from '../inbox/InboxBell';
 import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy';
 import { PushAskSheet } from '../push/PushAskSheet';
@@ -47,24 +48,7 @@ import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { useSent } from '../sent/useSent';
 
-/** The gym is not in the database (404): not a connection problem, so no retry and no offline notice. */
-export class GymNotFoundError extends Error {}
-
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url);
-  if (res.status === 404) throw new GymNotFoundError(`${url} → 404`);
-  if (!res.ok) throw new Error(`${url} → ${res.status}`);
-  return res.json();
-}
-
-// Responses are validated against the shared zod schemas. The schemas load as their own
-// chunk, in parallel with the request, so zod stays out of the main bundle.
-const schemas = () => import('@vekt/shared');
-
-export async function fetchGym(slug: GymSlug): Promise<GymPayload> {
-  const [body, api] = await Promise.all([getJson(`/api/gyms/${slug}`), schemas()]);
-  return shownGym(slug, api.GymPayloadSchema.parse(body));
-}
+export { GymNotFoundError, fetchGym };
 
 export const noRetryIfMissing = (failures: number, error: Error) => !(error instanceof GymNotFoundError) && failures < 1;
 
