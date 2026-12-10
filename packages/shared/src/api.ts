@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isGymSlug, type GymSlug } from './gyms';
 import { InkIdSchema } from './inks';
 import { LOG_MAX_SENDS } from './limits';
+import { IMPORT_COLUMNS, IMPORT_ERRORS_SHOWN } from './logbookImport';
 import { SCOUT_CAP } from './scout';
 import { STYLE_IDS } from './styles';
 import { TIERS } from './tiers';
@@ -695,11 +696,53 @@ export const SessionSchema = z.object({
   seenFrom: z.number().optional(),
   seenTo: z.number().optional(),
 });
+// ---------- K24: logbook import (climbs logged before VEKT) ----------
+
+export const ImportedClimbSchema = z.object({
+  id: z.string(),
+  grade: z.string(),
+  flash: z.boolean(),
+  stars: z.number().int().nullable(),
+  note: z.string().nullable(),
+});
+/** One day of imported climbs. `hardest` is a V label such as `V5`, null when the day has none. */
+export const ImportedDaySchema = z.object({
+  day: z.string(),
+  sends: z.number().int(),
+  flashes: z.number().int(),
+  hardest: z.string().nullable(),
+  climbs: z.array(ImportedClimbSchema),
+});
+export type ImportedClimb = z.infer<typeof ImportedClimbSchema>;
+export type ImportedDay = z.infer<typeof ImportedDaySchema>;
 /** `weeks`: last 8 gym-local weeks (weekStart = the Monday, YYYY-MM-DD), oldest first, zero weeks included. */
 export const SessionsSchema = z.object({
   sessions: z.array(SessionSchema),
   weeks: z.array(z.object({ weekStart: z.string(), sends: z.number().int() })),
+  /** K24: days of climbs imported from a CSV, newest first, at most 100 days. */
+  imported: z.array(ImportedDaySchema).optional(),
+  importedMoreDays: z.number().int().optional(),
 });
+
+/** `POST /api/me/imports/preview`: counts, the first problems and the first rows as they will read. Writes nothing. */
+export const ImportPreviewSchema = z.object({
+  toAdd: z.number().int(),
+  alreadyImported: z.number().int(),
+  errorCount: z.number().int(),
+  errors: z.array(z.object({ line: z.number().int(), column: z.enum(IMPORT_COLUMNS).nullable(), message: z.string() })).max(IMPORT_ERRORS_SHOWN),
+  sample: z
+    .array(z.object({ day: z.string(), grade: z.string(), flash: z.boolean(), stars: z.number().int().nullable(), note: z.string().nullable() }))
+    .max(5),
+});
+/** `POST /api/me/imports` */
+export const ImportResultSchema = z.object({ id: z.string(), added: z.number().int(), skipped: z.number().int() });
+/** `GET /api/me/imports`: imports that have not been removed, newest first. */
+export const ImportListSchema = z.object({
+  imports: z.array(z.object({ id: z.string(), at: z.number(), added: z.number().int() })),
+});
+export type ImportPreview = z.infer<typeof ImportPreviewSchema>;
+export type ImportResult = z.infer<typeof ImportResultSchema>;
+export type ImportList = z.infer<typeof ImportListSchema>;
 export type SessionClimb = z.infer<typeof SessionClimbSchema>;
 export type PlayerSession = z.infer<typeof SessionSchema>;
 export type Sessions = z.infer<typeof SessionsSchema>;
