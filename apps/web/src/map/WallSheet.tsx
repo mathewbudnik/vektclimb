@@ -592,8 +592,9 @@ function SheetContent({
   // Ask for the position at the first mark (not on opening the sheet), so the wrong-gym check at LOG reads it from the cache.
   const marked = count > 0;
   useEffect(() => {
-    if (canLog && marked) void getFix();
-  }, [canLog, marked]);
+    // The position only gates territory, so with the game off there is nothing to ask for.
+    if (canLog && marked && gameOn) void getFix();
+  }, [canLog, marked, gameOn]);
 
   return (
     <>
@@ -905,7 +906,7 @@ function SheetContent({
               </button>
             ))}
           </div>
-          <CheckInStatus />
+          {gameOn && <CheckInStatus />}
         </div>
       )}
       <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-2 lg:px-6 lg:py-3">

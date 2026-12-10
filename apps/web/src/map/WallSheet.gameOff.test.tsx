@@ -125,6 +125,22 @@ describe('WallSheet with the game off', () => {
     mockSignedIn = true;
   });
 
+  it('game off: no check-in status in the sheet', () => {
+    mockGameOn = false;
+    expect(shown()).not.toContain('data-checkin-status');
+    mockGameOn = true;
+    expect(shown()).toContain('data-checkin-status');
+  });
+
+  it('game off: no "FA open" on a fresh wall; game on still shows it', () => {
+    mockSetStatus = 'fresh';
+    mockGameOn = false;
+    expect(shown()).not.toContain('data-climb-fa');
+    mockGameOn = true;
+    expect(shown()).toContain('data-climb-fa');
+    mockSetStatus = 'turf';
+  });
+
   it('game off: no "of N sent" count while the sent list loads', () => {
     mockGameOn = false;
     mockSent = undefined;
