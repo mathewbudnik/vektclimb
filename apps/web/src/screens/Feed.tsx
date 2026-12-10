@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
+import { Checklist } from '../feed/Checklist';
 import { CrewJoin } from '../feed/CrewJoin';
 import { UnderlineTabs } from '../feed/Tabs';
 import { pill } from '../feed/cards/parts';
@@ -162,6 +163,7 @@ export function FeedScreen() {
   else
     body = (
       <>
+        <Checklist meId={user.id} showName={user.showName} onFollow={() => setView('following')} go={go} />
         <UnderlineTabs label="Feed views" value={view} options={OPTIONS} onChange={setView} dataAttr={{ 'data-feed-view': view }} />
         {view === 'crew' && user.crewId === null ? <CrewJoin /> : <FeedList view={view} meId={user.id} meName={user.displayName} go={go} />}
       </>

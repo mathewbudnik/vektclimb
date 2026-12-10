@@ -1,7 +1,7 @@
 // What a share says under the Respect bar: "Link copied" for a moment, or, when nothing could share or copy,
 // the link itself in a read-only field that selects itself, to copy by hand. A closed share sheet says nothing.
 import { useEffect, useRef, useState } from 'react';
-import { shareSession } from './share';
+import { shareSession, type ShareResult } from './share';
 
 type Note = { kind: 'copied' } | { kind: 'failed'; url: string } | null;
 
@@ -9,7 +9,7 @@ export function useShare() {
   const [note, setNote] = useState<Note>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const share = async (title: string, url: string) => {
+  const share = async (title: string, url: string): Promise<ShareResult> => {
     const result = await shareSession({ title, url });
     clearTimeout(timer.current);
     if (result === 'copied') {
@@ -17,6 +17,7 @@ export function useShare() {
       timer.current = setTimeout(() => setNote(null), 2000);
     } else if (result === 'failed') setNote({ kind: 'failed', url });
     else setNote(null);
+    return result;
   };
   return { note, share };
 }

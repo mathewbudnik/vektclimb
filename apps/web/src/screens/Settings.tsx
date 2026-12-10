@@ -14,6 +14,7 @@ import { openInBrowser } from '../native/feel';
 import { HealthSettings } from '../health/HealthSettings';
 import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
+import { BodySizeForm } from '../settings/BodySize';
 import { CrewSettings } from '../settings/CrewSettings';
 import { FollowingSettings } from '../settings/FollowingSettings';
 import { climberKey } from '../climber/api';
@@ -407,6 +408,9 @@ export function SettingsScreen() {
         </Section>
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
+        </Section>
+        <Section title="Height and reach">
+          <BodySizeForm initial={me.data.body} />
         </Section>
         <Section title="Crew">
           <CrewSettings />
