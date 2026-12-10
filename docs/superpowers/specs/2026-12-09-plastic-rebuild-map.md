@@ -484,7 +484,7 @@ Keep all of these through the rebuild. "Faithful" means the screens and flows, n
 7. **Admin-only gaps:**
    - Wall-shape editing and the map editor are missing. Plastic staff do these, not gym staff.
    - Automated email reports are missing and blocked on email sending.
-8. **RIC scale** (only if a gym turns RIC on). VEKT uses 0–3; Plastic uses 1–5. **Dropped (2026-12-09):** RIC is off at SST: no RIC tab on the zone page and no RIC section in the map filter. Memorial and Katy were not checked, because opening another gym in Plastic saves it as the default gym (a write).
+8. **RIC scale** (only if a gym turns RIC on). VEKT uses 0–3; Plastic uses 1–5. **Dropped (2026-12-09):** RIC is off at SST: no RIC tab on the zone page and no RIC section in the map filter. The owner confirmed Momentum doesn't use RIC at any gym (2026-12-09).
 
 ## 8. Build order (small PRs, one session each)
 
@@ -499,7 +499,7 @@ Each PR is about half a day, phone-first, and checked in the browser at 390 px a
 | | • a tags table with type groups (General, Movement, Grip, Footwork, Style, Custom), colour and icon | | |
 | | • the dialog's Tags row is grouped | | |
 | | • VEKT's 18 skills become the built-in set | | |
-| 5 | ~~**RIC 1–5**~~ **Dropped 2026-12-09:** RIC is off at SST (§7 item 8). Revisit if Memorial or Katy score RIC in Plastic. | | |
+| 5 | ~~**RIC 1–5**~~ **Dropped 2026-12-09:** RIC is off at SST (§7 item 8). The owner confirmed Momentum doesn't use RIC at any gym. | | |
 | 6 | **Zone page polish**: progress bar; status and grade filters; Location/Tags prompts after a status change; Solo/Collab setter picker | `W/WallScreen.tsx`, `zone/*`, `ClimbRows` | Matches §5.1 rows marked Missing |
 | 7 | **Reset parity** (done 2026-12-09, branch `claude/setter-reset-parity-b099fd`): "Use Current Set Counts", "Reset Colors", projected wall and gym charts with targets and Show Previous Set | `W/ResetScreen.tsx`, `CountGrid.tsx` | Same numbers as Plastic's Projected Stats for the same counts |
 | 8 | **Comments & ratings row** (read only), from VEKT's ascents, scouts and reactions: stars only if VEKT adds ratings; consensus grade and soft/solid/hard now | `ClimbRows`, `A/feedback.ts` | The row shows on a climb with ascents |
