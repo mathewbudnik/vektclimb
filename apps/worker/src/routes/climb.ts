@@ -36,7 +36,7 @@ type Row = {
 const MAX_SENDERS = 10;
 // A real send: not a repeat and past any hold. Whether it scored for territory is none of this page's business.
 // A deleted send is not one; a repeat counts when its unique send was deleted (REPEAT_LIVE).
-const REAL_SEND = `(a.is_repeat = 0 OR ${REPEAT_LIVE}) AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}`;
+export const REAL_SEND = `(a.is_repeat = 0 OR ${REPEAT_LIVE}) AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}`;
 
 const strings = (json: string | null): string[] => {
   try {

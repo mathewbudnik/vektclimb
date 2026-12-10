@@ -680,6 +680,31 @@ export const climbComments = sqliteTable(
   ],
 );
 
+/** A climber's named list of climbs (K11). A deleted list keeps its row with `name` wiped, so the hourly create count holds. */
+export const lists = sqliteTable(
+  'lists',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    name: text('name').notNull(),
+    isPublic: integer('is_public').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [index('lists_owner_idx').on(t.ownerId, t.createdAt)],
+);
+
+export const listItems = sqliteTable(
+  'list_items',
+  {
+    listId: text('list_id').notNull(),
+    climbId: text('climb_id').notNull(),
+    addedAt: integer('added_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.listId, t.climbId] })],
+);
+
 // ---------- safety ----------
 
 export const blocks = sqliteTable(
